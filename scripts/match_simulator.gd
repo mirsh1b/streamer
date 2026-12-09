@@ -48,7 +48,6 @@ var private_ac_events: Dictionary = {}
 var incident_history: Array = []
 var incident_seed: int = 0
 var incident_pending: Dictionary = {}
-var incident_career: Dictionary = {}
 var interactive_incidents := false
 
 # The synchronous career path and the live room both drive this same state machine.
@@ -68,7 +67,6 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	incident_seed = int(rng.seed)
 	incident_history = []
 	incident_pending = {}
-	incident_career = {}
 	interactive_incidents = false
 	lobby = lobby.duplicate(true)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
