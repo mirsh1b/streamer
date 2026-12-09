@@ -47,9 +47,9 @@ static func identity(ui, parent: Control) -> void:
 	var body := Design.accent_card(ui,parent,"PLAYER STATUS")
 	body.name = "CyberIdentity"
 	var line := Design.row(body,true)
-	line.add_child(Art.view(Art.avatar("you"),Vector2(70,70)))
+	line.add_child(Art.view(Art.account_avatar(c,"you"),Vector2(70,70)))
 	var text := Design.column(line)
-	var nickname: Label = ui._label(str(c.get("player_name","ROOKIE")),27,Design.WHITE,true)
+	var nickname: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),27,Design.WHITE,true)
 	nickname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(nickname)
 	text.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,true))
@@ -161,12 +161,16 @@ static func live_list(ui, parent: Control, detailed: bool = false) -> void:
 		var lobby: Dictionary = game.get("lobby",{})
 		if lobby.get("ours",[]).is_empty() or lobby.get("theirs",[]).is_empty():
 			continue
-		var result: Dictionary = ui.live_world.match_result(game)
+		var result: Dictionary = {}
+		# During scene handover, do not replay saved NPC games just to build a dashboard.
+		if detailed or ui.startup_complete:
+			result = ui.live_world.match_result(game)
 		var box := Design.row(card,true,5)
 		box.add_child(ui._label("#%d" % (count+1),13,Design.PINK,true))
 		var info := Design.column(box)
 		info.add_child(ui._label("%s  ·  %.0f ELO" % [str(lobby.get("map","—")),(float(lobby.get("our_avg",0))+float(lobby.get("enemy_avg",0)))/2.0],11,Design.MUTED,false))
-		var names: Label = ui._label("%s  %d:%d  %s" % [str(lobby["ours"][0].get("name","A")),int(result.get("our_score",0)),int(result.get("enemy_score",0)),str(lobby["theirs"][0].get("name","B"))],14,Design.CYAN,true)
+		var score := "—:—" if result.is_empty() else "%d:%d" % [int(result.get("our_score",0)),int(result.get("enemy_score",0))]
+		var names: Label = ui._label("%s  %s  %s" % [str(lobby["ours"][0].get("name","A")),score,str(lobby["theirs"][0].get("name","B"))],14,Design.CYAN,true)
 		names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(names)
 		var watch: Button = ui._button("WATCH",Callable(ui,"_watch_live").bind(str(game["id"])),true)
@@ -182,7 +186,7 @@ static func live_list(ui, parent: Control, detailed: bool = false) -> void:
 
 static func friends(ui, parent: Control) -> void:
 	var s := Rules.social(ui.career)
-	var contacts: Array = SocialUI._contacts(ui,s,World.live_ids(ui.career))
+	var contacts: Array = SocialUI._contacts(ui,s,World.live_ids(ui.career)) if AccountModel.signed_in(ui.career) else []
 	var online := 0
 	for contact in contacts:
 		online+=int(contact["status"] in ["ONLINE","PARTY","IN MATCH"])

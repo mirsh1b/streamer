@@ -147,9 +147,9 @@ func _build_shell() -> void:
 	frame.add_child(top)
 	var mark := PanelContainer.new()
 	mark.custom_minimum_size = Vector2(32, 32)
-	mark.add_theme_stylebox_override("panel", _style(LIME, LIME, 8))
+	mark.add_theme_stylebox_override("panel", _style(Color("#142337"), Color("#ed52dd"), 5))
 	top.add_child(mark)
-	var monogram := _label("N", 26, BG)
+	var monogram := _label("N", 26, LIME)
 	monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mark.add_child(monogram)
 	top.add_child(_label("NEXT ROUND", 26, TEXT))

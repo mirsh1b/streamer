@@ -31,11 +31,9 @@ func _run() -> void:
 	var compact_nav: Dictionary = game.get("nav_buttons")
 	assert(compact_nav.size() == 18)
 	assert(compact_nav.has("PROFILE"))
-	var nav_index := 0
 	for id in compact_nav:
-		nav_index += 1
 		var nav: Button = compact_nav[id]
-		assert(nav.text.begins_with("%02d " % nav_index) and nav.icon != null)
+		assert(not nav.text.is_empty() and nav.icon != null)
 	assert((compact_nav["OVERVIEW"] as Button).custom_minimum_size.y <= 30.0)
 	var overview_box := game.get("page_container") as Control
 	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
@@ -57,9 +55,9 @@ func _run() -> void:
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
 	game.call("_set_ui_preferences", "ru", 1.0, false, false)
 	var russian_nav: Dictionary = game.get("nav_buttons")
-	assert(russian_nav["AIM"].text == "03   АИМ 1 НА 1")
+	assert(russian_nav["AIM"].text == "АИМ 1 НА 1")
 	assert(russian_nav["LIVE"].text == "LIVE")
-	assert(russian_nav["FACEIT_SEASON"].text == "17   ТОП-20 FACEIT")
+	assert(russian_nav["FACEIT_SEASON"].text == "ТОП-20 FACEIT")
 	for size in sizes:
 		root.size = size
 		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:

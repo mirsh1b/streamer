@@ -95,6 +95,8 @@ var clock_label: Label
 var cyber_energy_label: Label
 var cyber_motivation_label: Label
 var cyber_balance_label: Label
+var cyber_layout_band := -1
+var cyber_resize_queued := false
 var calendar_status_label: Label
 var calendar_progress_label: Label
 var calendar_energy_bar: ProgressBar
@@ -397,6 +399,7 @@ func _build_shell() -> void:
 	page_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_container.add_theme_constant_override("separation", 8)
 	content_margin.add_child(page_container)
+	page_scroll.resized.connect(_cyber_resize)
 
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
@@ -457,7 +460,7 @@ func _show_page(page_id: String) -> void:
 		page_scroll.set_deferred("scroll_horizontal", 0)
 
 	var nav_page := page_id
-	if page_id == "PROFILE":
+	if page_id == "PROFILE" and profile_id != "you":
 		nav_page = profile_return
 	if nav_page in ["CLUBS","MARKET"]:
 		nav_page = "SCENE"
@@ -531,6 +534,7 @@ func _show_page(page_id: String) -> void:
 			_build_overview()
 
 	top_title.text = _t(top_title.text)
+	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
 	if changed_page and animate_pages:
 		page_container.modulate.a = 0.35
@@ -1882,7 +1886,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 7)
-	bar.add_theme_stylebox_override("background", _make_style(CyberDesign.ALT if CyberDesign.enabled(active_page) else PANEL_ALT, LINE, 5))
+	bar.add_theme_stylebox_override("background", _make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5))
 	var ink := CyberDesign.ink(fill_color) if CyberDesign.enabled(active_page) else fill_color
 	bar.add_theme_stylebox_override("fill", _make_style(ink, ink, 5))
 	return bar
@@ -2557,29 +2561,35 @@ func _build_live_matches() -> void:
 			page_container.add_child(_label("This match has left the recent feed.", 15, MUTED, true))
 			return
 		var result: Dictionary = live_world.match_result(game)
-		var card := _card(page_container, str(game["lobby"]["map"]), "FINAL" if bool(game.get("finished", false)) else "LIVE", 0)
-		card.add_child(_label("%s  %d : %d  %s" % [str(game["lobby"]["ours"][0]["name"]), int(result["our_score"]), int(result["enemy_score"]), str(game["lobby"]["theirs"][0]["name"])], 24, ACCENT, true))
+		var lobby: Dictionary = game["lobby"]
+		var scorecard := CyberDesign.accent_card(self,page_container,str(lobby["map"]),"FINAL" if bool(game.get("finished",false)) else "LIVE",CyberDesign.PINK)
+		scorecard.name = "CyberSpectatorScore"
+		var summary := CyberDesign.row(scorecard,true)
+		summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
+		CyberDesign.metric(self,summary,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
+		CyberDesign.metric(self,summary,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
+		CyberDesign.metric(self,summary,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
+		var teams := CyberDesign.row(page_container,CyberDesign.width(self)>=1000.0)
 		for side in range(2):
-			card.add_child(_label(_t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side == 0 else "B", float(game["lobby"]["our_avg" if side == 0 else "enemy_avg"])], 14, TEXT, true))
-			for p in result["scoreboard"]:
-				if int(p["team"]) != side:
+			var team_card := CyberDesign.accent_card(self,teams,_t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side==0 else "B",float(lobby["our_avg" if side==0 else "enemy_avg"])],"K / D / A · RATING",CyberDesign.CYAN if side==0 else CyberDesign.PINK)
+			for player in result["scoreboard"]:
+				if int(player["team"]) != side:
 					continue
-				var row := HBoxContainer.new()
-				card.add_child(row)
-				var name_button := _profile_button(str(p["id"]), str(p["name"]), 24)
+				var player_row := HFlowContainer.new()
+				team_card.add_child(player_row)
+				var name_button := _profile_button(str(player["id"]),str(player["name"]),24)
 				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				row.add_child(name_button)
-				row.add_child(_label("%s · %d K / %d D / %d A · %.2f" % [p["role"], int(p["kills"]), int(p["deaths"]), int(p["assists"]), float(p["rating"])], 12, TEXT, false))
-				var friend := FaceitRules.is_friend(career, str(p["id"]))
-				var add := _button("REMOVE FRIEND" if friend else "SEND REQUEST", Callable(self, "_set_friend").bind(str(p["id"]), not friend), not friend)
-				add.disabled = match_busy or activity_busy or FaceitRules.is_blocked(career, str(p["id"])) or (not friend and not FaceitRules.friend_request_reason(career,str(p["id"])).is_empty())
-				add.tooltip_text = FaceitRules.friend_request_reason(career,str(p["id"])) if not friend else "REMOVE FRIEND"
-				row.add_child(add)
-		var log := _card(page_container, "ROUND LOG", "LATEST ROUNDS", 0)
+				player_row.add_child(name_button)
+				player_row.add_child(_label("%s · %d/%d/%d · %.2f" % [player["role"],int(player["kills"]),int(player["deaths"]),int(player["assists"]),float(player["rating"])],12,TEXT,false))
+				var friend := FaceitRules.is_friend(career,str(player["id"]))
+				var add := _button("REMOVE FRIEND" if friend else "ADD FRIEND",Callable(self,"_set_friend").bind(str(player["id"]),not friend),not friend)
+				add.disabled = match_busy or activity_busy or not FaceitAccounts.signed_in(career) or FaceitRules.is_blocked(career,str(player["id"]))
+				player_row.add_child(add)
+		var log := CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")
 		var rounds: Array = result["rounds"]
-		for i in range(rounds.size() - 1, maxi(-1, rounds.size() - 9), -1):
+		for i in range(rounds.size()-1,maxi(-1,rounds.size()-9),-1):
 			var r: Dictionary = rounds[i]
-			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]), int(r["our_score"]), int(r["enemy_score"]), str(r["note"])], 13, TEXT, false))
+			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
 		return
 	var workspace := CyberDesign.row(page_container, CyberDesign.width(self)>=850.0)
 	CyberDashboard.live_list(self, workspace, true)
@@ -2898,3 +2908,35 @@ func _build_dynamic_career(parent: Control) -> void:
 	if not ps["contract"].is_empty() and ps["loan"].is_empty() and int(career["day"])>=int(d["request_cooldown"]) and not request.get("status","") in ["PENDING","APPROVED"]:
 		_career_button(transfer,"REQUEST TRANSFER","transfer_request")
 
+
+
+func _cyber_band() -> int:
+	var width := CyberDesign.width(self)
+	var band := 0
+	for boundary in [740.0,760.0,850.0,880.0,1000.0,1150.0,1370.0]:
+		if width >= float(boundary):
+			band += 1
+	return band
+
+func _cyber_resize() -> void:
+	if not is_instance_valid(page_scroll):
+		return
+	var available := get_viewport_rect().size.x
+	if is_instance_valid(cyber_balance_label):
+		cyber_balance_label.visible = available >= 1120.0
+	if is_instance_valid(cyber_motivation_label):
+		cyber_motivation_label.visible = available >= 930.0
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE"] or match_busy or activity_busy:
+		return
+	if _cyber_band() != cyber_layout_band:
+		cyber_resize_queued = true
+		_cyber_reflow.call_deferred()
+
+func _cyber_reflow() -> void:
+	cyber_resize_queued = false
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE"]:
+		return
+	if active_page == "SOCIAL" and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	if _cyber_band() != cyber_layout_band:
+		_show_page(active_page)

@@ -195,3 +195,5 @@ The local FACEIT portal has Play, Accounts, Avatar and Reports sections, with sh
 ## Neon career interface
 
 NEON1 introduces an original cyan/magenta cyberpunk shell, an adaptive multi-column career overview, separated goals/transfer requests/scouting cards, and existing-data social and LIVE previews. The original FACEIT matchmaking, player profile, ladder and AIM screens keep their existing page builders and styles; the shared navigation shell is the only intentional visual change there. No new gameplay or save format is required. The dashboard reads real tracked statistics, contacts and live lobbies; no simulated video, fictitious viewer counts or placeholder club offers are introduced.
+
+The responsive shell reflows overview, career, social and LIVE at width boundaries without rebuilding a focused search field. Spectator detail uses the original map illustration and real simulated scores/rounds, not a fictional video stream. The overview skips replaying saved spectator matches during initial scene handover.

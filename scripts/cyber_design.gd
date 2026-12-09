@@ -120,6 +120,7 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 	col.add_child(caption)
 	var number: Label = ui._label(value, 20, color, true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(number)
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
