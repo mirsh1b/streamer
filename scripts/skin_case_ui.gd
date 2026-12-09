@@ -19,7 +19,9 @@ var busy := false
 var last: Dictionary = {}
 var confirmation: ConfirmationDialog
 var confirmed_price := 0
-var confirmed_index := 0
+var confirmed_index := -1
+var winning_card: Control
+var reveal_target := 0.0
 var preview_list: HFlowContainer
 
 func loc(ru: String,en: String) -> String:
@@ -52,6 +54,7 @@ func setup(ui: Control,page: Control) -> void:
 	reel=Control.new()
 	reel.custom_minimum_size=Vector2(0,142)
 	reel.clip_contents=true
+	reel.resized.connect(_center_last)
 	add_child(reel)
 	var bg := ColorRect.new()
 	bg.color=Color("#151a23")
@@ -85,21 +88,32 @@ func setup(ui: Control,page: Control) -> void:
 	actions.add_child(skip_button)
 	add_child(_label(loc("Примеры содержимого по редкости","Example contents by rarity"),14))
 	preview_list=HFlowContainer.new()
-	preview_list.add_theme_constant_override("separation",6)
+	preview_list.add_theme_constant_override("h_separation",6)
+	preview_list.add_theme_constant_override("v_separation",6)
 	add_child(preview_list)
 	confirmation=ConfirmationDialog.new()
 	confirmation.title=loc("Подтверждение открытия","Confirm opening")
 	confirmation.ok_button_text=loc("Открыть","Open")
 	confirmation.cancel_button_text=loc("Отмена","Cancel")
 	confirmation.confirmed.connect(_open)
+	confirmation.canceled.connect(_cancel_confirmation)
 	add_child(confirmation)
 	last=host.career.get("skin_market",{}).get("case_last",{}).duplicate(true)
 	if not last.is_empty():
-		strip.add_child(_card(str(last["id"]),true))
-		strip.position.x=maxf(0.0,reel.size.x*0.5-70.0)
+		winning_card=_card(str(last["id"]),true)
+		strip.add_child(winning_card)
+		_center_last.call_deferred()
 	_update()
 	_preview()
 	_show_last()
+
+func _center_last() -> void:
+	if not busy and is_instance_valid(winning_card):
+		strip.position.x=_target()
+
+func _target() -> float:
+	if not is_instance_valid(winning_card): return 0.0
+	return reel.size.x*0.5-winning_card.position.x-winning_card.size.x*0.5
 
 func _select(index: int) -> void:
 	if busy: return
@@ -153,7 +167,7 @@ func _show_last() -> void:
 		return
 	var id := str(last["id"])
 	var name_label := str(Market.item(id).get("name",id))
-	result_label.text=loc("Выпало: %s · Цена открытия $%d","Received: %s · Opening cost $%d")%[name_label,int(last["cost"])]
+	result_label.text=loc("Выпало: %s · Стоимость на момент открытия $%d · Цена кейса $%d","Received: %s · Value at opening $%d · Case price $%d")%[name_label,int(last.get("value",0)),int(last["cost"])]
 	if bool(last.get("duplicate",false)):
 		result_label.text+=loc(" · Дубликат продан за $%d"," · Duplicate sold for $%d")%int(last["payout"])
 	else: result_label.text+=loc(" · Получен в инвентарь"," · Added to inventory")
@@ -166,14 +180,22 @@ func _confirm() -> void:
 	confirmation.dialog_text=loc("Потратить $%d игровых денег на одно открытие? Результат случайный.","Spend $%d of career money on one random opening?")%confirmed_price
 	confirmation.popup_centered()
 
+func _cancel_confirmation() -> void:
+	confirmed_index=-1
+	confirmed_price=0
+
 func _open() -> void:
-	if busy or not page_ui.owns() or not page_ui._peer_allowed(): return
+	if busy or confirmed_index<0 or confirmed_price<=0: return
+	var index := confirmed_index
+	var expected := confirmed_price
+	_cancel_confirmation()
+	if not page_ui.owns() or not page_ui._peer_allowed(): return
 	var market := Market.state(host.career)
 	var before := {}
 	for key in ["own","stock","flow","case_minted","case_last","player_history"]: before[key]=market[key].duplicate(true)
 	for key in ["treasury","case_total","case_npc","case_spent","case_player_day","case_player_count","case_player_total","case_player_spent"]: before[key]=market[key]
 	var cash := Market.wallet(host.career)
-	var result := Cases.open_player(host.career,confirmed_index,confirmed_price)
+	var result := Cases.open_player(host.career,index,expected)
 	if result.is_empty():
 		result_label.text=loc("Открытие недоступно. Проверь баланс, цену и дневной лимит.","Opening unavailable. Check balance, price and daily limit.")
 		_update()
@@ -199,21 +221,24 @@ func _animate() -> void:
 	rng.randomize()
 	# Decorative tiles use the same distribution as actual drops; they never
 	# influence the recorded outcome or imply an increased chance of rare loot.
+	winning_card=null
 	for i in range(17):
 		var id := str(last["id"]) if i==12 else str(Cases._roll(int(last["case"]),rng)["id"])
-		strip.add_child(_card(id,true))
+		var card := _card(id,true)
+		strip.add_child(card)
+		if i==12: winning_card=card
 	strip.position=Vector2.ZERO
 	await get_tree().process_frame
 	if not is_inside_tree() or not busy: return
-	var target := reel.size.x*0.5-(12.0*148.0+70.0)
+	reveal_target=_target()
 	animation=create_tween()
-	animation.tween_property(strip,"position:x",target,2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	animation.tween_property(strip,"position:x",reveal_target,2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	animation.finished.connect(_finish)
 
 func _finish() -> void:
 	if not busy: return
 	if animation!=null and animation.is_valid(): animation.kill()
-	strip.position.x=reel.size.x*0.5-(12.0*148.0+70.0)
+	strip.position.x=_target()
 	busy=false
 	_show_last()
 	_update()
