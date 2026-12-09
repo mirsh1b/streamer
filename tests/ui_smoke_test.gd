@@ -487,7 +487,7 @@ func _run() -> void:
 	await process_frame
 	assert(UIStrings.layout_defects(social_box).is_empty(),"Rebuilt friend details have collapsed labels.")
 	for tab in ["INVITES","MESSAGES","COMMUNITY","FILTERS","FRIENDS"]:
-		_press_named(social_box,"SocialTab"+tab)
+		_press_named(game.get("fixed_page_bar"),"SocialTab"+tab)
 		await process_frame
 		await process_frame
 		assert(str(game.get("social_tab")) == tab)
@@ -557,7 +557,7 @@ func _run() -> void:
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	social_box = game.get("page_container") as Control
 	for tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
-		_press_named(social_box,"SocialTab"+tab)
+		_press_named(game.get("fixed_page_bar"),"SocialTab"+tab)
 		await process_frame
 		await process_frame
 		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
@@ -713,7 +713,7 @@ func _run() -> void:
 	_assert_page_theme(game,"PROFILE")
 	assert(game.get("profile_tab")=="SOCIAL" and game.get("profile_id")==report_target)
 	assert(game.get("page_container").find_child("FaceitReportReason",true,false)!=null,"Report action did not open the report form.")
-	_press_named(game.get("page_container"),"ProfileBack")
+	_press_named(game.get("fixed_page_bar"),"ProfileBack")
 	_assert_page_theme(game,"FACEIT")
 	assert(game.get("room_open"),"Returning from report form lost the matchroom")
 	assert(last_match["lobby"]["ours"][1]["id"] == "npc_0000" and last_match["lobby"]["ours"][2]["id"] == "npc_0001")

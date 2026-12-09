@@ -117,12 +117,19 @@ func _run() -> void:
 	game.set("room_stage","LIVE")
 	game.set("section_preferences",{"MATCH":"BOARD"})
 	var scroll := game.get("page_scroll") as ScrollContainer
+	root.mode = Window.MODE_WINDOWED
+	# Test actual logical viewport dimensions, even in the headless driver.
+	# The shipping canvas stretch normally retains a 1600x900 base canvas.
+	root.content_scale_size = Vector2i.ZERO
+	root.content_scale_factor = 1.0
 	for resolution in [Vector2i(1920,1080),Vector2i(1280,720)]:
 		root.size=resolution
 		await process_frame
 		game.call("_show_page","FACEIT")
 		for frame in range(4):
 			await process_frame
+		var viewport_size := root.get_visible_rect().size
+		assert(absf(viewport_size.y-resolution.y)<2.0,"Test did not resize actual logical viewport: "+str(viewport_size))
 		var fixed := game.get("fixed_page_bar") as Control
 		assert(fixed.is_visible_in_tree() and not scroll.is_ancestor_of(fixed))
 		assert(scroll.size.y>180.0,"Pinned controls collapsed content at "+str(resolution))
@@ -140,7 +147,7 @@ func _run() -> void:
 			var player: Control = row[0]
 			assert(player.is_visible_in_tree())
 			bottom=maxf(bottom,player.get_global_rect().end.y)
-		print("MATCH GEOMETRY ",resolution," board_bottom=",bottom," viewport_bottom=",scroll.get_global_rect().end.y," board_height=",board.size.y," viewport_height=",scroll.size.y)
+		print("MATCH GEOMETRY ",resolution," viewport=",viewport_size," board_bottom=",bottom," viewport_bottom=",scroll.get_global_rect().end.y," board_height=",board.size.y," viewport_height=",scroll.size.y)
 		assert(bottom<=scroll.get_global_rect().end.y+2.0,"Scoreboard extends below visible viewport at "+str(resolution))
 		var events := fixed.find_child("PageSection_EVENTS",true,false) as Button
 		events.pressed.emit()

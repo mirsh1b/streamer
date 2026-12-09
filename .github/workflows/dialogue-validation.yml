@@ -7,6 +7,10 @@ on:
       - 'scripts/social_dialogue.gd'
       - 'scripts/social_message_policy.gd'
       - 'scripts/faceit_ui.gd'
+      - 'scripts/main.gd'
+      - 'scripts/faceit_portal.gd'
+      - 'scripts/profile_layout.gd'
+      - 'scripts/aim_hub_ui.gd'
       - 'tests/career_boot_fast_test.gd'
       - 'scripts/faceit_rules.gd'
       - 'scripts/faceit_followers.gd'
@@ -48,4 +52,20 @@ jobs:
           timeout 180s godot --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee /tmp/chat-ui.log
           grep -F 'PASS: actual career chat UI' /tmp/chat-ui.log
           grep -F 'PASS: actual career incoming/outgoing tabs' /tmp/chat-ui.log
+          grep -F 'PASS: fixed match controls' /tmp/chat-ui.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/chat-ui.log; then exit 1; fi
+      - name: Render compact match at both desktop sizes
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth
+          mkdir -p test-output
+          timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee test-output/compact-layout.log
+          grep -F 'PASS: fixed match controls' test-output/compact-layout.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/compact-layout.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-match-screenshots
+          path: test-output/compact-*
+          if-no-files-found: ignore
