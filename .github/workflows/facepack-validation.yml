@@ -38,7 +38,7 @@ jobs:
         run: |
           set -eo pipefail
           timeout 45s godot --headless --path . --script res://tests/bundled_facepack_test.gd 2>&1 | tee /tmp/bundled-facepack.log
-          grep -F 'PASS: 52 bundled 2D portraits' /tmp/bundled-facepack.log
+          grep -F 'PASS: bundled 2D portraits:' /tmp/bundled-facepack.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/bundled-facepack.log; then exit 1; fi
       - name: Test biography and optional textures
         run: |

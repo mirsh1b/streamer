@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 52,
+  "count": 68,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -15,10 +15,52 @@
       "git_blob": "d070b57bdd2b78dcede1aa53c24f8de0a9006da8"
     },
     {
+      "id": "npc_0015",
+      "name": "Aleksib",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8c0cc451209a2aff8a15044447045f7ad44a9b61"
+    },
+    {
       "id": "npc_0017",
       "name": "sh1ro",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "b50299d7f33efe53760344423884bb41418abd91"
+    },
+    {
+      "id": "npc_0018",
+      "name": "molodoy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "623d53ae998241587c26b7c2116066782d9ae525"
+    },
+    {
+      "id": "npc_0019",
+      "name": "b1t",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "edce8ad03a61ebac68dc60c4abb4bd186859a0aa"
+    },
+    {
+      "id": "npc_0020",
+      "name": "w0nderful",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a1975fefbfce8bfcf664bb870fb952cd3d33654f"
+    },
+    {
+      "id": "npc_0023",
+      "name": "broky",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a5d3b8bc70cc2ddb1a4124607e77f1e963922c77"
+    },
+    {
+      "id": "npc_0024",
+      "name": "XANTARES",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "305030c5d1495d23f40553553f6385472c9b7ca8"
+    },
+    {
+      "id": "npc_0025",
+      "name": "KSCERATO",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "aff1d314a4765d8e9267d3928a149ebea3304081"
     },
     {
       "id": "npc_0030",
@@ -43,6 +85,12 @@
       "name": "apEX",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "75889af52f4994872e33ca8134c148871c2dd12f"
+    },
+    {
+      "id": "npc_0038",
+      "name": "Twistzz",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "af4f3a8b976528717705b1458e736092e130cb01"
     },
     {
       "id": "npc_0039",
@@ -303,6 +351,30 @@
       "git_blob": "1454dfd6d77c70332c100046acd0431a9bd88427"
     },
     {
+      "id": "npc_900003",
+      "name": "ct0m",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d66fcc183423230ba75696913de2b088f573c5a3"
+    },
+    {
+      "id": "npc_900004",
+      "name": "auNkeRe",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "822e2b0f2f43469088824892097a52b99c5af8c6"
+    },
+    {
+      "id": "npc_900005",
+      "name": "kelieN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ae62637d962ded0fb49b88e2f76cdca4317a6d4e"
+    },
+    {
+      "id": "npc_900006",
+      "name": "kise",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a0f4d4b7c9f52e758e6e05b1eeb10b00d375d0a8"
+    },
+    {
       "id": "npc_900010",
       "name": "buster",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
@@ -315,10 +387,34 @@
       "git_blob": "5b6eefb1ff89e7fcf60de750858986e4b991c5dd"
     },
     {
+      "id": "npc_900012",
+      "name": "Shadowkek",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3dea0bd05157352c993be15af9eda57ac045236b"
+    },
+    {
+      "id": "npc_900013",
+      "name": "Mokrivskyi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "964065f2626bbebc6117eced812cf799a8a382c3"
+    },
+    {
+      "id": "npc_900014",
+      "name": "OverDrive",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dfe5d321d0080c72cae1d4a9940a151acb081dcc"
+    },
+    {
       "id": "npc_900018",
       "name": "skywhywalker",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "8f7e612916c695df38273d7a3002124bb12cd68f"
+    },
+    {
+      "id": "npc_900021",
+      "name": "Recrent",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a3355ddd01d407a800ceaad921107ccd524382af"
     }
   ]
 }
