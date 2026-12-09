@@ -211,12 +211,17 @@ func _build_overview() -> void:
 	intro.add_child(_button("ENTER FACEIT HUB   →", Callable(self, "_show_page").bind("FACEIT"), true))
 
 	var target_card := _card(hero_row, "NEXT MILESTONE", "YOUR FIRST PROFESSIONAL GATE", 225)
-	var target: Dictionary = GameData.next_target(int(career.get("elo", 650)))
-	target_card.add_child(_label(str(target["tier"]) + " SCENE ACCESS", 23, TEXT, true))
-	target_card.add_child(_label("%s / %s ELO" % [str(int(career.get("elo", 650))), str(int(target["elo"]))], 12, MUTED, true))
-	var progress := _progress(_tier_progress(), ACCENT)
-	target_card.add_child(progress)
-	target_card.add_child(_label("%d ELO TO QUALIFY" % maxi(0, int(target["elo"]) - int(career.get("elo", 650))), 11, ACCENT, true))
+	var current_elo := int(career.get("elo", 650))
+	var target: Dictionary = GameData.next_target(current_elo)
+	if current_elo >= 2100:
+		target_card.add_child(_label("T1 / INTERNATIONAL STAGE", 22, ACCENT, true))
+		target_card.add_child(_progress(100.0, ACCENT))
+		target_card.add_child(_label("TOP TIER REACHED  ·  KEEP YOUR PLACE", 10, ACCENT, true))
+	else:
+		target_card.add_child(_label(str(target["tier"]) + " SCENE ACCESS", 23, TEXT, true))
+		target_card.add_child(_label("%s / %s ELO" % [str(current_elo), str(int(target["elo"]))], 12, MUTED, true))
+		target_card.add_child(_progress(_tier_progress(), ACCENT))
+		target_card.add_child(_label("%d ELO TO QUALIFY" % maxi(0, int(target["elo"]) - current_elo), 11, ACCENT, true))
 
 	var stats_row := HBoxContainer.new()
 	stats_row.add_theme_constant_override("separation", 12)
@@ -295,8 +300,12 @@ func _build_faceit() -> void:
 	rank_card.add_child(_label(GameData.tier_for_elo(int(career.get("elo", 650))) + " DIVISION", 11, TEXT, true))
 	rank_card.add_child(_progress(_tier_progress(), ACCENT))
 	var target: Dictionary = GameData.next_target(int(career.get("elo", 650)))
-	rank_card.add_child(_label("NEXT GATE  ·  %s" % str(target["tier"]), 10, MUTED, true))
-	rank_card.add_child(_label("%d ELO REQUIRED" % int(target["elo"]), 11, TEXT, true))
+	if int(career.get("elo", 650)) >= 2100:
+		rank_card.add_child(_label("TOP TIER  ·  T1", 10, ACCENT, true))
+		rank_card.add_child(_label("INTERNATIONAL STAGE UNLOCKED", 11, TEXT, true))
+	else:
+		rank_card.add_child(_label("NEXT GATE  ·  %s" % str(target["tier"]), 10, MUTED, true))
+		rank_card.add_child(_label("%d ELO REQUIRED" % int(target["elo"]), 11, TEXT, true))
 	rank_card.add_child(_label("ELO uses a 32-point K-factor and opponent strength.", 10, FAINT, false))
 
 	var last_match: Dictionary = career.get("last_match", {})
