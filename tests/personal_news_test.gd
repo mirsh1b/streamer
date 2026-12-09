@@ -124,6 +124,19 @@ func _run() -> void:
 	await process_frame
 	assert(game.get("active_page")=="INBOX" and game.get("mail_selected")==int(message["id"]))
 	assert(int(career["day"])==day and int(career["elo"])==elo and float(career["calendar"]["energy"])==energy)
+	# Search before truncation, not just the first 60 cards in the current filter.
+	for i in range(1,101):
+		career["player_mail"]["messages"].push_front({"id":1000+i,"day":day,"kind":"CAREER","subject":"CAREER_UPDATE","detail":"QA Ancient Unique Story" if i==1 else "QA Other news"})
+	game.set_meta("news_filter","PERSONAL")
+	game.call("_open_career_page","NEWS")
+	await process_frame
+	search=body.find_child("NewsSearch",true,false) as LineEdit
+	search.text="aNcient Qa"
+	search.text_submitted.emit(search.text)
+	await process_frame
+	assert(body.find_child("NewsMail_1001",true,false)!=null)
+	assert(body.find_child("NewsMail_1100",true,false)==null)
+	assert(int(career["day"])==day and int(career["elo"])==elo and float(career["calendar"]["energy"])==energy)
 	game.queue_free()
 	await process_frame
 	var music := root.get_node_or_null("Soundtrack")

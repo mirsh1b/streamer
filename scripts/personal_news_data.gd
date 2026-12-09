@@ -264,7 +264,7 @@ static func mark_read(c: Dictionary,rows: Array) -> void:
 		keys.sort_custom(func(a,b): return int(entries[a])<int(entries[b]) if int(entries[a])!=int(entries[b]) else str(a)<str(b))
 		for key in keys.slice(0,entries.size()-READ_LIMIT): entries.erase(key)
 
-static func collect(c: Dictionary,category: String = "ALL") -> Array:
+static func collect(c: Dictionary,category: String = "ALL",predicate: Callable = Callable()) -> Array:
 	var today := int(c.get("day",1))
 	var merged := {}
 	var s := _state(c)
@@ -298,8 +298,14 @@ static func collect(c: Dictionary,category: String = "ALL") -> Array:
 		row = row.duplicate(false)
 		if bool(row.get("profile",false)) and not profiles.has(str(row.get("id",""))): row["profile"] = false
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]): row["mail_missing"] = true
+		if predicate.is_valid() and not bool(predicate.call(row)): continue
 		buckets[row["category"]].append(row)
 		selected.append(row)
+	# Search all retained stories in the chosen category before applying the feed cap.
+	# Matching rows are paginated by the UI; do not silently drop older matches.
+	if predicate.is_valid():
+		selected.sort_custom(_sort)
+		return selected
 	if category not in ["ALL","UNREAD"]:
 		selected.sort_custom(_sort)
 		return selected.slice(0,ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT)
@@ -311,6 +317,18 @@ static func collect(c: Dictionary,category: String = "ALL") -> Array:
 			if not buckets[key].is_empty() and out.size()<LIMIT: out.append(buckets[key].pop_front())
 		if before==out.size(): break
 	return out
+
+# A historical match summary is not a full replay. Only link the actual last
+# match of the signed-in primary account, never a similarly numbered smurf match.
+static func can_review_match(c: Dictionary,row: Dictionary) -> bool:
+	if row.get("source","")!="MATCH": return false
+	var accounts := _dict(c.get("faceit_accounts"))
+	if str(accounts.get("active","main"))!="main" or not bool(accounts.get("signed_in",true)): return false
+	var m := _dict(row.get("data"))
+	var last := _dict(c.get("last_match"))
+	if not m.has("number") or int(m["number"])!=int(c.get("matches",0)) or _dict(last.get("lobby")).is_empty(): return false
+	if _array(last.get("rounds")).is_empty(): return false
+	return str(last.get("map",""))==str(m.get("map","?")) and str(m.get("score",""))=="%d:%d"%[int(last.get("our_score",-1)),int(last.get("enemy_score",-1))]
 
 # Feature the strongest fresh story, not an undated match forever.
 static func featured(c: Dictionary,rows: Array) -> int:

@@ -91,6 +91,17 @@ static func _category(ui, key: String) -> String:
 		"ARCHIVE": return _t(ui,"АРХИВ","ARCHIVE")
 	return _t(ui,"ВСЕ","ALL")
 
+static func _matches_query(row: Dictionary,ui,query: String) -> bool:
+	var haystack := (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))+" "+_category(ui,str(row["category"]))).to_lower()
+	for term in query.to_lower().split(" ",false):
+		if not haystack.contains(term): return false
+	return true
+
+static func _open_match_review(ui,row: Dictionary) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running or not Data.can_review_match(ui.career,row): return
+	ui._open_previous_room()
+	if ui.active_page=="FACEIT" and ui.room_open: ui._select_page_section("ANALYSIS")
+
 static func _open_mail(ui, id: int) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	ui._open_career_page("INBOX")
@@ -177,6 +188,11 @@ static func _article(ui, parent: Control, row: Dictionary, hero: bool) -> void:
 		button.custom_minimum_size.x = 110
 		button.custom_minimum_size.y = 25
 		actions.add_child(button)
+	elif Data.can_review_match(ui.career,row):
+		var button: Button = ui._button(_t(ui,"Разбор матча","Match review"),_open_match_review.bind(ui,row),hero)
+		button.name = "NewsMatchReview"
+		button.custom_minimum_size.y = 25
+		actions.add_child(button)
 	elif bool(row.get("profile",false)):
 		var button: Button = ui._button(_t(ui,"Профиль →","Profile →"),Callable(ui,"_open_profile").bind(str(row["id"]),"CAREER"),false)
 		button.custom_minimum_size.x = 92
@@ -205,7 +221,8 @@ static func build(ui, parent: Control) -> void:
 	var query := str(ui.get_meta("news_query", ""))
 	var search := LineEdit.new()
 	search.name = "NewsSearch"
-	search.placeholder_text = _t(ui,"Поиск в ленте","Search feed")
+	search.placeholder_text = _t(ui,"Поиск по новостям","Search stories")
+	search.tooltip_text = _t(ui,"Ищет по всем доступным новостям выбранной категории, включая архив.","Searches all retained stories in the selected category, including archived stories.")
 	search.max_length = 80
 	search.text = query
 	search.custom_minimum_size = Vector2(150,30)
@@ -223,11 +240,10 @@ static func build(ui, parent: Control) -> void:
 		clear.name = "NewsSearchClear"
 		clear.custom_minimum_size.x = 28
 		bar.add_child(clear)
-	var rows := collect(ui.career,filter)
+	var rows := collect(ui.career,filter) if query.is_empty() else Data.collect(ui.career,filter,_matches_query.bind(ui,query))
 	if not query.is_empty():
-		var needle := query.to_lower()
-		rows = rows.filter(func(row): return (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))).to_lower().contains(needle))
-	if filter=="ALL" and not rows.is_empty():
+		root.add_child(ui._label(_t(ui,"Найдено: %d · включая архив выбранной категории","Found: %d · includes retained archive in this category")%rows.size(),12,ui.MUTED,false))
+	if filter=="ALL" and query.is_empty() and not rows.is_empty():
 		var featured := Data.featured(ui.career,rows)
 		if featured>0:
 			var headline: Dictionary = rows.pop_at(featured)

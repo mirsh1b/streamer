@@ -70,4 +70,34 @@ func _run() -> void:
 	News.capture(empty)
 	assert(empty["personal_news"]["archive"].is_empty())
 	print("PASS: journal JSON round trip, malformed snapshot isolation, mute policy and saved-mail provenance")
+	# Reproduce the old search truncation on a full mailbox and retained archive.
+	var search_case := {"day":200,"player_mail":{"messages":[]},"personal_news":{"archive":{}}}
+	for i in range(1,101):
+		search_case["player_mail"]["messages"].push_front({"id":i,"day":i,"kind":"CAREER","subject":"CAREER_UPDATE","detail":"Ancient unique story" if i==1 else "Other news"})
+	var query := func(row): return str(row["data"].get("detail","")).contains("Ancient unique story")
+	assert(News.collect(search_case,"ALL").size()==60)
+	assert(News.collect(search_case,"ALL").filter(query).is_empty())
+	assert(News.collect(search_case,"ALL",query).size()==1)
+	assert(News.collect(search_case,"SCENE",query).is_empty())
+	assert(News.collect(search_case,"PERSONAL",func(_row): return true).size()==100)
+	var old_story := {"key":"old-transfer","source":"TRANSFER","category":"SCENE","day":1,"person":"OldPlayer","data":{"kind":"SIGN","to":"LostClub"}}
+	search_case["personal_news"]["archive"]["old-transfer"]=old_story
+	for i in range(2,81):
+		var key := "recent-transfer-%d"%i
+		search_case["personal_news"]["archive"][key]={"key":key,"source":"TRANSFER","category":"SCENE","day":i,"person":"RecentPlayer","data":{"kind":"SIGN","to":"OtherClub"}}
+	var old_query := func(row): return row.get("person","")=="OldPlayer"
+	assert(News.collect(search_case,"SCENE").filter(old_query).is_empty())
+	assert(News.collect(search_case,"SCENE",old_query).size()==1)
+	assert(News.collect(search_case,"ARCHIVE",old_query).size()==1)
+	var current := {"matches":3,"last_match":{"map":"NUKE","our_score":13,"enemy_score":8,"rounds":[{}],"lobby":{"map":"NUKE"}}}
+	var match_row := {"source":"MATCH","data":{"number":3,"map":"NUKE","score":"13:8"}}
+	assert(News.can_review_match(current,match_row))
+	match_row["data"]["number"]=2
+	assert(not News.can_review_match(current,match_row))
+	match_row["data"]["number"]=3
+	current["faceit_accounts"]={"active":"alt","signed_in":true}
+	assert(not News.can_review_match(current,match_row))
+	current["faceit_accounts"]={"active":"main","signed_in":false}
+	assert(not News.can_review_match(current,match_row))
+	print("PASS: complete category search beyond 60 stories, archive search and exact primary match review eligibility")
 	quit()
