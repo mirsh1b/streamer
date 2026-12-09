@@ -1393,6 +1393,24 @@ const VERIFIED = {
     "ru": "Дамьян Стоилковски — македонский игрок, дошедший до полуфинала Paris Major 2023 вместе с Apeks. В 2025 году продолжил выступать на высшем уровне и достиг четвертьфинала Budapest Major с Falcons.",
     "en": "Damjan Stoilkovski is a Macedonian player who reached the Paris Major 2023 semifinals with Apeks. In 2025 he continued competing at the top level and made the Budapest Major quarterfinals with Falcons.",
     "source": "https://www.hltv.org/player/19677/kyxsan"
+  },
+  "npc_0096": {
+    "name": "lauNX",
+    "ru": "Лауренциу Цырля выступал за Sprout и Nexus, а в августе 2025 года присоединился к FUT. В апреле 2026 года выиграл PGL Bucharest и получил награду EVP.",
+    "en": "Laurențiu Țârlea played for Sprout and Nexus before joining FUT in August 2025. He won PGL Bucharest in April 2026 and earned an EVP award.",
+    "source": "https://www.hltv.org/player/20761/launx"
+  },
+  "npc_0113": {
+    "name": "Jeorge",
+    "ru": "Джордж Эндикотт выступал за Evil Geniuses и Nouns, а в составе NRG сыграл на двух Major в 2025 году.",
+    "en": "Jeorge Endicott played for Evil Geniuses and Nouns before attending two Majors with NRG in 2025.",
+    "source": "https://www.hltv.org/player/20333/jeorge"
+  },
+  "npc_0149": {
+    "name": "maxster",
+    "ru": "Макс Янссон перешёл из Young Ninjas в основной состав NIP в марте 2024 года. Вместе с командой занял второе место на YaLLa Compass 2024.",
+    "en": "Max Jansson graduated from Young Ninjas to the main NIP roster in March 2024 and helped the team finish second at YaLLa Compass 2024.",
+    "source": "https://www.hltv.org/news/40916/maxster-departs-nip"
   }
 }
 const CUSTOM_FICTION = {
