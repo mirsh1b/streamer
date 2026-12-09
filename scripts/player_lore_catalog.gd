@@ -283,8 +283,8 @@ static func fictional(id: String, ru: bool) -> String:
 	var origin: String = ORIGINS[code % 16][lang]
 	var habit: String = HABITS[(code >> 4) % 16][lang]
 	var goal: String = GOALS[(code >> 8) % 16][lang]
-	var trait: String = TRAITS[posmod((id+"/lore-detail").hash(),TRAITS.size())][lang]
-	return origin+" "+habit+(" и " if ru else " and ")+goal+". "+trait
+	var personality_detail: String = TRAITS[posmod((id+"/lore-detail").hash(),TRAITS.size())][lang]
+	return origin+" "+habit+(" и " if ru else " and ")+goal+". "+personality_detail
 
 static func describe_reference(id: String, ru: bool) -> Dictionary:
 	if not REFERENCE.has(id):
