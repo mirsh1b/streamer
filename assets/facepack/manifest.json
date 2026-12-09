@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 778,
+  "count": 789,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -505,6 +505,12 @@
       "name": "nilo",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "a1d95a89991818638e47b3426b82b3b735d0f4d4"
+    },
+    {
+      "id": "npc_0338",
+      "name": "rav3n",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0ddfcb0447bd5b62fa80f2c421ae4601f83fa7ef"
     },
     {
       "id": "npc_0340",
@@ -2929,6 +2935,66 @@
       "name": "defuse.faith",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "a5c8b4e28054adc104d7a8cdeb5193cd7dcf1fbb"
+    },
+    {
+      "id": "npc_0800",
+      "name": "-pixel-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4489c41251ef659387010242e015fad51e249168"
+    },
+    {
+      "id": "npc_0804",
+      "name": "pizza_night",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "adaa2e07cd279c89c70e9a2f6c985e7fbaeb7c13"
+    },
+    {
+      "id": "npc_0807",
+      "name": "cave.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "7b2244dd667ced44642e0bc3f438ccdcea7c5c64"
+    },
+    {
+      "id": "npc_0808",
+      "name": "-byte-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "792b5422a25fe2163567fda67da9b0ab13269721"
+    },
+    {
+      "id": "npc_0809",
+      "name": "b_site_life.sonic",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5fbbcf100648aa7f82280a4f103dfdf9ccd5c770"
+    },
+    {
+      "id": "npc_0811",
+      "name": "bacon_66",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "697d86f4d2ff66c41382857006b52d3807db99f5"
+    },
+    {
+      "id": "npc_0812",
+      "name": "tape",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bdc887a204bb4016eaa6c63c8e61f752ae3d5ce0"
+    },
+    {
+      "id": "npc_0813",
+      "name": "dustzz",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0f3e81339f6b7c8e5b8d0a5070b64e6e241b0f2d"
+    },
+    {
+      "id": "npc_0819",
+      "name": "peach2004",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "784e85ce89ee1e2af05009da1e5b51970ce33585"
+    },
+    {
+      "id": "npc_0822",
+      "name": "awp_wolf",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "00b4ee5ce482d0899c5e6bbb036638a2c72f4741"
     },
     {
       "id": "npc_0828",
