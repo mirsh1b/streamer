@@ -173,7 +173,8 @@ static func age_ceiling(data: Dictionary) -> float:
 	if bool(data["is_player"]):
 		var progress := clampf((age - START_AGE) / float(int(data["peak_age"]) - START_AGE), 0.0, 1.0)
 		var ceiling := lerpf(float(data["start_ceiling"]), MAX_OVR, pow(progress, 0.85))
-		if int(data["age"]) < 22:
+		# The displayed OVR must not round up to 99 before the forecast birthday.
+		if int(data["age"]) < int(data["peak_age"]):
 			ceiling = minf(98.4, ceiling)
 		if age > 30.0:
 			ceiling = minf(ceiling, MAX_OVR - (age - 30.0) * 1.2)
@@ -188,7 +189,7 @@ static func age_ceiling(data: Dictionary) -> float:
 static func _record_peak(data: Dictionary) -> void:
 	var current := overall(data)
 	data["peak_ovr"] = maxf(float(data.get("peak_ovr", current)), current)
-	if bool(data["is_player"]) and int(data["age"]) >= 22 and current >= MAX_OVR and int(data["peak_reached_age"]) < 0:
+	if bool(data["is_player"]) and int(data["age"]) >= int(data["peak_age"]) and current >= MAX_OVR and int(data["peak_reached_age"]) < 0:
 		data["peak_reached_age"] = int(data["age"])
 		data["peak_age"] = clampi(int(data["age"]), 22, 25)
 
