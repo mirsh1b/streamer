@@ -319,6 +319,8 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		return false
 	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
 	var result: Dictionary = _simulator_script().new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]), false, "AMATEUR", result["rounds"].size())
+	Roles.experience(Roles.player_data(c), str(result["scoreboard"][0]["role"]), 0.35)
 	Form.update(c,"MATCH",int(c["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
 	a["matches"] = int(a["matches"])+1
 	a["next_day"] = int(c["day"])+1
@@ -554,11 +556,10 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(c["day"])+1)
 		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"])
 		_life_script().record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"])
-	Roles.experience(Roles.player_data(c),str(result["scoreboard"][0]["role"]),0.45)
-	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]))
+	# Credit the actual played day before optional legacy day advancement.
+	record(c, trial_match, result)
 	if advance_day:
 		c["day"] = int(c["day"]) + 1
-	record(c, trial_match, result)
 	tick(c)
 	return true
 
@@ -571,7 +572,12 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	var rating := float(result["player_rating"])
 	var won := bool(result["won"])
 	DynamicCareer.match_result(c, "TRIAL" if trial_match else "OFFICIAL", rating, won)
-	if result.has("scoreboard"):
+	if result.get("scoreboard", []) is Array and not result.get("scoreboard", []).is_empty():
+		var personal: Dictionary = result["scoreboard"][0]
+		var role := str(personal.get("role", c.get("preferred_role", "RIFLER")))
+		var source := "TRIAL" if trial_match else ("TOURNAMENT" if bool(result.get("official_cup", false)) else "TEAM")
+		Attributes.practice(c, str(result["map"]), role, rating, false, source, result.get("rounds", []).size())
+		Roles.experience(Roles.player_data(c), role, 0.45)
 		Form.update(c,"MATCH",int(c["day"]),rating,won,result.get("rounds",[]).size())
 	var history: Array = s["history"]
 	history.push_front({"day": c["day"], "tag": deal["tag"], "trial": trial_match, "opponent": result["opponent"], "map": result["map"], "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "won": won, "rating": rating})

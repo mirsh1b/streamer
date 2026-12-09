@@ -8,6 +8,10 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
+const DAILY_PRACTICE_LIMIT := 2.8
+const FULL_QUALITY_BUDGET := 1.6
+const LATE_SESSION_FACTOR := 0.65
+const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18}
 const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
@@ -151,7 +155,7 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 			data["maps"][map_name] = minf(float(data["maps"][map_name]),map_limit(data))
 
 const LABELS = {"aim": "Aim", "reaction": "Reaction", "spray": "Spray control", "movement": "Movement", "crosshair": "Crosshair placement", "game_sense": "Game sense", "positioning": "Positioning", "utility": "Utility", "communication": "Communication", "clutch": "Clutch"}
-const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"]}
+const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"], "CLUTCH": ["clutch", "game_sense", "aim"], "TEAM PLAY": ["communication", "positioning", "utility", "game_sense"]}
 const ROLE_KEYS = {"RIFLER": ["aim", "spray", "crosshair"], "ENTRY": ["reaction", "movement", "aim"], "SUPPORT": ["utility", "communication", "positioning"], "AWP": ["reaction", "positioning", "crosshair"], "IGL": ["game_sense", "communication", "positioning"]}
 
 static func _bounded(value: float) -> float:
@@ -226,26 +230,101 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 		a[key] = snappedf(minf(maxf(old,ceiling),old+gain),0.001)
 	_record_peak(data)
 
+# Human-only learning ledger; NPC growth and talent caps stay independent.
+static func progress_state(data: Dictionary) -> Dictionary:
+	var ledger: Dictionary = data.get("practice_v2", {}) if data.get("practice_v2", {}) is Dictionary else {}
+	if not (ledger.get("day") is int or ledger.get("day") is float):
+		ledger["day"] = int(data["age_day"])
+	if not (ledger.get("used") is int or ledger.get("used") is float):
+		ledger["used"] = 0.0
+	for key in ["sources", "counts", "last"]:
+		if not ledger.get(key) is Dictionary:
+			ledger[key] = {}
+	if int(ledger["day"]) < int(data["age_day"]):
+		ledger["day"] = int(data["age_day"])
+		ledger["used"] = 0.0
+	ledger["used"] = clampf(float(ledger["used"]), 0.0, DAILY_PRACTICE_LIMIT)
+	data["practice_v2"] = ledger
+	return ledger
+
+static func practice_quality(profile: Dictionary) -> float:
+	var condition: Dictionary = profile.get("condition", {}) if profile.get("condition", {}) is Dictionary else {}
+	return clampf(1.0 - 0.006 * float(condition.get("fatigue", 0.0)), 0.60, 1.0)
+
+static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0) -> float:
+	var ledger := progress_state(data)
+	var used := float(ledger["used"])
+	var raw := float(SOURCE_UNITS.get(source, 0.0))
+	var accepted := minf(raw, maxf(0.0, DAILY_PRACTICE_LIMIT - used))
+	if accepted <= 0.00001:
+		ledger["last"] = {"source":source,"units":0.0,"gain":0.0,"quality":0.0,"attributes":{}}
+		return 0.0
+	var fresh := minf(accepted, maxf(0.0, FULL_QUALITY_BUDGET - used))
+	var credit := fresh + (accepted - fresh) * LATE_SESSION_FACTOR
+	ledger["used"] = minf(DAILY_PRACTICE_LIMIT, used + accepted)
+	ledger["sources"][source] = float(ledger["sources"].get(source, 0.0)) + credit
+	ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
+	data["training_units"] = float(data["training_units"]) + credit
+	if source in ["FOCUS", "ROLE"]:
+		data["training_sessions"] = int(data["training_sessions"]) + 1
+	_refresh_peak_forecast(data)
+	var quality := practice_quality(profile) * clampf(intensity, 0.65, 1.15)
+	var cap := age_ceiling(data)
+	var attrs: Dictionary = data["attributes"]
+	var gains := {}
+	var total := 0.0
+	for key in MECHANICS + MENTAL:
+		var weight := 1.0 if key in keys else broad
+		if weight <= 0.0:
+			continue
+		var old := float(attrs[key])
+		var ceiling := minf(attribute_limit(data, str(key)), cap)
+		var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
+		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality), 0.001)
+		attrs[key] = value
+		if value > old:
+			gains[key] = value - old
+			total += value - old
+	ledger["last"] = {"source":source,"units":credit,"gain":total / 10.0,"quality":quality,"attributes":gains}
+	_record_peak(data)
+	profile["skill"] = overall(data)
+	return credit
+
 static func train(profile: Dictionary, focus: String, intensity: float = 1.0) -> bool:
 	if not FOCUS.has(focus):
 		return false
 	var data := ensure(profile)
-	_note_training(data, 1.0)
-	_improve(data, FOCUS[focus], 0.85 * clampf(intensity, 0.65, 1.15))
+	if bool(data["is_player"]):
+		_player_growth(profile, data, "FOCUS", FOCUS[focus], 0.0, intensity)
+	else:
+		_note_training(data, 1.0)
+		_improve(data, FOCUS[focus], 0.85 * clampf(intensity, 0.65, 1.15))
 	profile["skill"] = overall(data)
 	return true
 
-static func practice(profile: Dictionary, map_name: String, role: String, rating: float, npc: bool = false) -> void:
+static func preview_training(profile: Dictionary, focus: String, intensity: float = 1.0) -> Dictionary:
+	var data := ensure(profile)
+	var snapshot := {"day":int(profile.get("day",1)),"skill":overall(data),"development":data.duplicate(true),"condition":profile.get("condition",{}).duplicate(true)}
+	train(snapshot, focus, intensity)
+	return progress_state(snapshot["development"])["last"]
+
+static func practice(profile: Dictionary, map_name: String, role: String, rating: float, npc: bool = false, source: String = "FACEIT", rounds: int = 24) -> void:
 	var data := ensure(profile)
 	var gain := clampf(rating, 0.5, 1.5)
 	var map_rate := 0.25 if npc else 0.65
+	var credit := 1.0
+	if not npc and bool(data["is_player"]):
+		var kind := source if source in ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"] else "FACEIT"
+		var quality := clampf(0.94 + (gain - 1.0) * 0.20 + (float(rounds) - 24.0) * 0.003, 0.78, 1.12)
+		var broad := 0.45 if kind == "FACEIT" else 0.70
+		credit = _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality) / float(SOURCE_UNITS[kind])
+	elif not npc or int(profile.get("matches", 0)) % 20 == 0:
+		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
 	if map_name in MAPS:
 		var old_map := float(data["maps"][map_name])
 		var cap := map_limit(data)
-		var growth := gain * map_rate * clampf((cap-old_map)/40.0,0.0,1.0)
+		var growth := gain * map_rate * credit * clampf((cap-old_map)/40.0,0.0,1.0)
 		data["maps"][map_name] = snappedf(minf(maxf(old_map,cap),old_map+growth),0.001)
-	if not npc or int(profile.get("matches", 0)) % 20 == 0:
-		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
 	profile["skill"] = overall(data)
 
 
@@ -277,7 +356,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	data["training_sessions"] = int(data.get("training_sessions", 0)) if data.get("training_sessions", 0) is int or data.get("training_sessions", 0) is float else 0
 	data["training_units"] = float(data.get("training_units", 0.0)) if data.get("training_units", 0.0) is int or data.get("training_units", 0.0) is float else 0.0
 	data["training_start_day"] = int(data.get("training_start_day", day)) if data.get("training_start_day", day) is int or data.get("training_start_day", day) is float else day
-	data["peak_age"] = 25 if player else rng.randi_range(22, 25)
+	data["peak_age"] = 26 if player else rng.randi_range(22, 25)
 	data["peak_ovr"] = overall(data)
 	data["peak_reached_age"] = -1
 	var initial := 52.0
@@ -341,7 +420,7 @@ static func _refresh_peak_forecast(data: Dictionary) -> void:
 	if not bool(data["is_player"]) or int(data["peak_reached_age"]) >= 0:
 		return
 	var pace := training_pace(data)
-	data["peak_age"] = 22 if pace >= 1.4 else (23 if pace >= 1.0 else (24 if pace >= 0.65 else 25))
+	data["peak_age"] = 22 if pace >= 1.9 else (23 if pace >= 1.45 else (24 if pace >= 1.05 else (25 if pace >= 0.75 else 26)))
 
 static func _note_training(data: Dictionary, units: float) -> void:
 	data["training_sessions"] = int(data["training_sessions"]) + 1
@@ -353,7 +432,7 @@ static func age_ceiling(data: Dictionary) -> float:
 	var age := float(data["age_exact"])
 	if bool(data["is_player"]):
 		var progress := clampf((age - START_AGE) / float(int(data["peak_age"]) - START_AGE), 0.0, 1.0)
-		var ceiling := lerpf(float(data["start_ceiling"]), MAX_OVR, pow(progress, 0.85))
+		var ceiling := lerpf(float(data["start_ceiling"]), MAX_OVR, pow(progress, 0.62))
 		# The displayed OVR must not round up to 99 before the forecast birthday.
 		if int(data["age"]) < int(data["peak_age"]):
 			ceiling = minf(98.4, ceiling)
@@ -372,14 +451,17 @@ static func _record_peak(data: Dictionary) -> void:
 	data["peak_ovr"] = maxf(float(data.get("peak_ovr", current)), current)
 	if bool(data["is_player"]) and int(data["age"]) >= int(data["peak_age"]) and current >= MAX_OVR and int(data["peak_reached_age"]) < 0:
 		data["peak_reached_age"] = int(data["age"])
-		data["peak_age"] = clampi(int(data["age"]), 22, 25)
+		data["peak_age"] = clampi(int(data["age"]), 22, 26)
 
 static func train_role(profile: Dictionary, role: String, intensity: float = 1.0) -> void:
 	if not ROLE_KEYS.has(role):
 		return
 	var data := ensure(profile)
-	_note_training(data, 0.8)
-	_improve(data, ROLE_KEYS[role], 0.72 * clampf(intensity, 0.65, 1.15))
+	if bool(data["is_player"]):
+		_player_growth(profile, data, "ROLE", ROLE_KEYS[role], 0.0, intensity)
+	else:
+		_note_training(data, 0.8)
+		_improve(data, ROLE_KEYS[role], 0.72 * clampf(intensity, 0.65, 1.15))
 	profile["skill"] = overall(data)
 
 static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
@@ -392,5 +474,8 @@ static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
 static func practice_aim(profile: Dictionary, mode: String) -> void:
 	var data := ensure(profile)
 	var keys: Array = {"RIFLE": ["aim", "spray", "crosshair"], "PISTOL": ["aim", "movement", "reaction"], "AWP": ["aim", "reaction", "crosshair"]}.get(mode, ["aim"])
-	_improve(data, keys, 0.08)
+	if bool(data["is_player"]):
+		_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
+	else:
+		_improve(data, keys, 0.08)
 	profile["skill"] = overall(data)

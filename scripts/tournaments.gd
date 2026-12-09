@@ -133,6 +133,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]))
 		if not player_tag.is_empty():
 			result["opponent"] = second["name"]
+			result["official_cup"] = true
 			Pro.record(c, false, result)
 			var career_state := ContractData.state(c)
 			career_state["tournament_maps"] = int(career_state["tournament_maps"])+1

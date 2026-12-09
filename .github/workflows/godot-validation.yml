@@ -59,6 +59,8 @@ jobs:
         run: timeout 300s godot --headless --path . --script res://tests/world_prehistory_test.gd
       - name: Validate Match Engine 2.0 event ledger
         run: timeout 90s godot --headless --path . --script res://tests/match_engine_test.gd
+      - name: Validate unified training and match progression
+        run: timeout 90s godot --headless --path . --script res://tests/training_progression_test.gd
       - name: Validate long-term age and OVR progression
         run: timeout 90s godot --headless --path . --script res://tests/age_progression_test.gd
       - name: Validate real-world roster database

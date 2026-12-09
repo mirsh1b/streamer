@@ -5,18 +5,20 @@ const A = preload("res://scripts/player_attributes.gd")
 const W = preload("res://scripts/faceit_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 
-func path(rate: float, years: int) -> Dictionary:
+func path(sessions_per_day: int, matches_per_day: int, days_per_week: int, years: int) -> Dictionary:
 	var c := Data.fresh_career()
 	var d := A.ensure(c)
-	var focus := ["AIM", "UTILITY", "GAME SENSE", "MOVEMENT"]
+	var focus := ["AIM","UTILITY","GAME SENSE","MOVEMENT"]
 	var sessions := 0
 	for day in range(1, years * 366 + 1):
 		c["day"] = day
 		A.sync_age(c, day)
-		var count := floori(day * rate) - floori((day - 1) * rate)
-		for session in range(count):
-			assert(A.train(c, focus[sessions % focus.size()]))
-			sessions += 1
+		if (day - 1) % 7 < days_per_week:
+			for session in range(sessions_per_day):
+				assert(A.train(c, focus[sessions % focus.size()], 0.9))
+				sessions += 1
+			for match_index in range(matches_per_day):
+				A.practice(c, "MIRAGE", "RIFLER", 1.0, false, "FACEIT", 24)
 		if int(d["age"]) < 22:
 			assert(A.overall(d) < 98.5, "99 OVR before the 22nd birthday.")
 	return c
@@ -29,15 +31,17 @@ func _initialize() -> void:
 	for n in range(500):
 		A.train(fresh, ["AIM", "UTILITY", "GAME SENSE", "MOVEMENT"][n % 4])
 	assert(A.overall(d) <= 52.1, "Training spam bypassed the age ceiling.")
-	var fast := path(1.7, 7)
-	var moderate := path(1.1, 8)
-	var regular := path(0.8, 9)
-	var slow := path(0.6, 10)
-	var idle := path(0.0, 10)
+	var fast := path(1, 3, 6, 7)
+	var moderate := path(1, 2, 5, 8)
+	var regular := path(1, 1, 5, 9)
+	var slow := path(1, 1, 4, 10)
+	var casual := path(1, 1, 3, 11)
+	var idle := path(0, 0, 0, 10)
 	assert(fast["development"]["peak_reached_age"] == 22)
 	assert(moderate["development"]["peak_reached_age"] == 23)
 	assert(regular["development"]["peak_reached_age"] == 24)
 	assert(slow["development"]["peak_reached_age"] == 25)
+	assert(casual["development"]["peak_reached_age"] == 26)
 	assert(A.overall(idle["development"]) < 40.0)
 	assert(A.overall(fast["development"]) == 99.0)
 	var before := A.overall(fast["development"])
@@ -70,5 +74,5 @@ func _initialize() -> void:
 	var old_ovr := float(npc["skill"])
 	A.sync_age(npc, old_day + 367)
 	assert(float(npc["skill"]) == old_ovr)
-	print("PASS: birthday, age ceiling, peak ages 22/23/24/25, inactivity, decline, NPC aging, migration and save persistence.")
+	print("PASS: birthday, age ceiling, peak ages 22/23/24/25/26, inactivity, decline, NPC aging, migration and save persistence.")
 	quit()
