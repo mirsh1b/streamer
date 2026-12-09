@@ -17,6 +17,8 @@ func _initialize() -> void:
 		assert(seen.size() == 6144)
 	# Exhaustively exercise each authored topic / real presence / tone.
 	var situations := 0
+	var unique_ru := {}
+	var unique_en := {}
 	for key in Situations.TOPICS:
 		for lang in ["ru","en"]:
 			for phrase in Situations.TOPICS[key][lang]:
@@ -27,6 +29,9 @@ func _initialize() -> void:
 				assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
 				assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
 				assert(str(answer["ru"]).contains(str(Situations.TONES[tone][0])))
+				assert(not unique_ru.has(answer["ru"]) and not unique_en.has(answer["en"]),"Duplicate composed situation")
+				unique_ru[answer["ru"]]=true
+				unique_en[answer["en"]]=true
 				situations += 1
 	assert(situations==Situations.SITUATION_COUNT and situations>=5000)
 	for status in Situations.CONTEXTS:
@@ -59,7 +64,7 @@ func _initialize() -> void:
 	c["calendar"]["minute"] = 720
 	assert(D.contact(c, s, id, "APOLOGY"))
 	assert(int(value["tension"]) == 0)
-	var previous := s["dialogue_feed"].size()
+	var previous: int = s["dialogue_feed"].size()
 	Rules.set_restriction(c, id, "muted", true)
 	assert(D.emit(c, s, id, "WIN", "MATCH").is_empty())
 	assert(s["dialogue_feed"].size() == previous)

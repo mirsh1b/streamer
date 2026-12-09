@@ -1,0 +1,29 @@
+name: Dialogue validation
+on:
+  push:
+    paths:
+      - 'scripts/npc_dialogue_situations.gd'
+      - 'scripts/npc_chat_personality.gd'
+      - 'scripts/social_dialogue.gd'
+      - 'scripts/faceit_rules.gd'
+      - 'tests/social_dialogue_test.gd'
+      - '.github/workflows/dialogue-validation.yml'
+  workflow_dispatch:
+jobs:
+  dialogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -o /tmp/godot.zip -d "$HOME/bin"
+          mv "$HOME/bin/Godot_v4.7.2-stable_linux.x86_64" "$HOME/bin/godot"
+          chmod +x "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Import project
+        run: timeout 120s godot --headless --path . --editor --import
+      - name: Validate dialogue situation matrix and chat persistence
+        run: timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd

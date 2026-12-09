@@ -184,7 +184,9 @@ static func suggestions(id: String,status: String,relation: Dictionary,friend: b
 		if item.get("source","")!="PLAYER":
 			continue
 		var text := str(item.get("text",""))
-		var key := str(item.get("topic",classify(text)))
+		var key := str(item.get("topic",""))
+		if key.is_empty():
+			key = classify(text)
 		if last.is_empty():
 			last = key
 		recent_topics.append(key)
@@ -214,9 +216,10 @@ static func suggestions(id: String,status: String,relation: Dictionary,friend: b
 		var key := str(chosen[index])
 		var variants: Array = TOPICS[key][lang]
 		var phrase := _pick(variants,seed+index*17)
-		for variant in variants:
-			if not str(variant).to_lower() in recent_text:
-				phrase = str(variant)
+		for offset in range(variants.size()):
+			var variant := _pick(variants,seed+index*17+offset)
+			if not variant.to_lower() in recent_text:
+				phrase = variant
 				break
 		result.append({"topic":key,"text":phrase})
 	return result

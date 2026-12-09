@@ -436,7 +436,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	quick.add_theme_constant_override("separation",4)
 	panel.add_child(quick)
 	quick.add_child(ui._label("Что написать?" if ui.ui_language=="ru" else "Suggested messages",12,MUTED,true))
-	var options := Rules.message_suggestions(ui.career,id,ui.ui_language)
+	var options := Rules.message_suggestions(ui.career,id,ui.ui_language,ui.party_ids)
 	for i in range(options.size()):
 		var phrase := str(options[i]["text"])
 		var suggestion: Button = ui._button(phrase,Callable(ui,"_send_social_message").bind(id,phrase),false)
