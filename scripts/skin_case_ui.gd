@@ -29,7 +29,8 @@ var case_cards: Array[Button]=[]
 var case_prices: Array[Label]=[]
 var batch: Array=[]
 var confirmed_count := 0
-var extra_box: VBoxContainer
+var extra_box: HBoxContainer
+var reels_box: HBoxContainer
 var extra_tracks: Array=[]
 const ART_PATH := "res://assets/cases/case_art.webp"
 
@@ -63,11 +64,16 @@ func setup(ui: Control,page: Control) -> void:
 	odds_label=_label("",12,Color("#a5b5c5"))
 	add_child(odds_label)
 	add_child(_label(loc("Дубликат автоматически продаётся рынку по 95% текущей цены. Нельзя вывести деньги из игры.","Duplicates are sold to the exchange for 95% of the current quote. No cash-out."),12,Color("#a5b5c5")))
+	reels_box=HBoxContainer.new()
+	reels_box.add_theme_constant_override("separation",8)
+	reels_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	add_child(reels_box)
 	reel=Control.new()
+	reel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	reel.custom_minimum_size=Vector2(0,142)
 	reel.clip_contents=true
 	reel.resized.connect(_center_last)
-	add_child(reel)
+	reels_box.add_child(reel)
 	var bg := ColorRect.new()
 	bg.color=Color("#151a23")
 	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -85,9 +91,12 @@ func setup(ui: Control,page: Control) -> void:
 	marker.anchor_bottom=1.0
 	marker.offset_left=-1
 	marker.offset_right=1
-	extra_box=VBoxContainer.new()
-	extra_box.add_theme_constant_override("separation",6)
-	add_child(extra_box)
+	extra_box=HBoxContainer.new()
+	extra_box.add_theme_constant_override("separation",8)
+	extra_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	extra_box.size_flags_stretch_ratio=2.0
+	reels_box.add_child(extra_box)
+	extra_box.hide()
 	result_label=_label("",16)
 	add_child(result_label)
 	var actions := HFlowContainer.new()
@@ -102,7 +111,7 @@ func setup(ui: Control,page: Control) -> void:
 	triple_button.custom_minimum_size=Vector2(220,40)
 	triple_button.pressed.connect(_confirm.bind(3))
 	actions.add_child(triple_button)
-	move_child(actions,reel.get_index())
+	move_child(actions,reels_box.get_index())
 	skip_button=Button.new()
 	skip_button.text=loc("Пропустить анимацию","Skip animation")
 	skip_button.pressed.connect(_finish)
@@ -209,7 +218,7 @@ func _show_last() -> void:
 		spent+=int(result["cost"])
 		returned+=value
 		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
-	lines.append(loc("Затраты $%d · Стоимость полученного $%d · Итог %+d $","Spent $%d · Received value $%d · Net %+d $")%[spent,returned,returned-spent])
+	lines.append(loc("Затраты $%d · Стоимость полученного $%d · Оценочная разница %+d $","Spent $%d · Received value $%d · Estimated difference %+d $")%[spent,returned,returned-spent])
 	result_label.text="\n".join(lines)
 
 func _confirm(count: int = 1) -> void:
@@ -304,6 +313,7 @@ func _build_cases() -> void:
 
 func _new_lane() -> Dictionary:
 	var lane := Control.new()
+	lane.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	lane.custom_minimum_size=Vector2(0,142)
 	lane.clip_contents=true
 	extra_box.add_child(lane)
@@ -335,6 +345,7 @@ func _populate_tracks(animated: bool) -> void:
 		extra_box.remove_child(child)
 		child.queue_free()
 	extra_tracks.clear()
+	extra_box.visible=batch.size()>1
 	winning_card=null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -351,6 +362,9 @@ func _populate_tracks(animated: bool) -> void:
 			if is_winner:
 				track["winner"]=card
 				card.name="CaseResult_%d"%i
+				var emphasis := SharedUI.surface(Color("#293241"),Color(str(Market.item(id).get("color","#64748b"))),6)
+				emphasis.set_border_width_all(2)
+				card.add_theme_stylebox_override("panel",emphasis)
 		if i==0: winning_card=track["winner"]
 		else: extra_tracks.append(track)
 	_center_last.call_deferred()
@@ -361,6 +375,7 @@ func _animate() -> void:
 	if not is_inside_tree() or not busy: return
 	await get_tree().process_frame
 	if not is_inside_tree() or not busy: return
+	_scroll_to(reels_box)
 	reveal_target=_target()
 	animation=create_tween().set_parallel(true)
 	animation.tween_property(strip,"position:x",reveal_target,2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -381,6 +396,15 @@ func _finish() -> void:
 	_center_last.call_deferred()
 	_show_last()
 	_update()
+	_scroll_to(result_label)
 	if page_ui.embedded and is_instance_valid(page_ui.wallet_value):
 		page_ui.wallet_value.text="$%d"%Market.wallet(host.career)
 		page_ui.collection_value.text="$%d"%Market.value(Market.inventory(host.career,page_ui.person),host.career)
+
+func _scroll_to(target: Control) -> void:
+	var ancestor := get_parent()
+	while ancestor!=null:
+		if ancestor is ScrollContainer:
+			ancestor.ensure_control_visible.call_deferred(target)
+			return
+		ancestor=ancestor.get_parent()
