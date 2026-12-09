@@ -130,7 +130,10 @@ static func player_maps(maps: Array,id: String,team_filter: String = "") -> Arra
 				if team_filter.is_empty() or str(m["a"] if int(p[SIDE])==0 else m["b"]) == team_filter:
 					result.append({"match":m,"row":p})
 				break
-	result.reverse()
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var am: Dictionary = a["match"]
+		var bm: Dictionary = b["match"]
+		return int(am["day"])>int(bm["day"]) if int(am["day"])!=int(bm["day"]) else int(am["id"])>int(bm["id"]))
 	return result
 
 static func groups(maps: Array,key: String) -> Array:
@@ -154,3 +157,61 @@ static func groups(maps: Array,key: String) -> Array:
 			return int(a["last_day"]) > int(b["last_day"])
 		return str(a["name"]) < str(b["name"]))
 	return out
+
+
+# History is keyed by stable official player IDs, including transferred/retired players.
+static func player_won(entry: Dictionary) -> bool:
+	var m: Dictionary = entry["match"]
+	return (int(entry["row"][SIDE])==0)==(int(m["score_a"])>int(m["score_b"]))
+
+static func history(played: Array,day: int,period: int,map_name: String,outcome: String,order: String) -> Array:
+	var result: Array = []
+	for entry in played:
+		var m: Dictionary = entry["match"]
+		if period>0 and int(m["day"])<day-period+1: continue
+		if not map_name.is_empty() and str(m["map"])!=map_name: continue
+		if outcome=="win" and not player_won(entry): continue
+		if outcome=="loss" and player_won(entry): continue
+		result.append(entry)
+	if order=="rating":
+		result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var ar := float(a["row"][RATING])
+			var br := float(b["row"][RATING])
+			if not is_equal_approx(ar,br): return ar>br
+			var am: Dictionary = a["match"]
+			var bm: Dictionary = b["match"]
+			return int(am["day"])>int(bm["day"]) if int(am["day"])!=int(bm["day"]) else int(am["id"])>int(bm["id"]))
+	return result
+
+static func player_summary(played: Array) -> Dictionary:
+	var personal: Array = []
+	# Aggregate only the requested player, not every participant on their maps.
+	for entry in played:
+		var m: Dictionary = entry["match"].duplicate()
+		m["rows"] = [entry["row"]]
+		personal.append(m)
+	# rankings expects chronological input for the most recent nickname.
+	personal.reverse()
+	var result := rankings(personal)
+	return result[0] if not result.is_empty() else {}
+
+static func roster(c: Dictionary) -> Array:
+	var index := {}
+	for p in c.get("faceit_players",[]):
+		if p is Dictionary: index[str(p.get("id",""))] = p
+	var result: Array = []
+	var market: Dictionary = c.get("club_market",{}) if c.get("club_market",{}) is Dictionary else {}
+	var clubs: Dictionary = market.get("clubs",{}) if market.get("clubs",{}) is Dictionary else {}
+	for tag in clubs:
+		if not clubs[tag] is Dictionary: continue
+		var club: Dictionary = clubs[tag]
+		for deal in club.get("roster",[]):
+			if not deal is Dictionary: continue
+			var id := str(deal.get("id",""))
+			if not index.has(id): continue
+			var p: Dictionary = index[id]
+			result.append({"id":id,"name":str(p.get("name",id)),"team":str(tag),"role":str(deal.get("role",""))})
+	var contract: Dictionary = c.get("pro_career",{}).get("contract",{})
+	if not str(contract.get("tag","")).is_empty():
+		result.append({"id":"you","name":str(c.get("player_name","you")),"team":str(contract["tag"]),"role":str(c.get("preferred_role",""))})
+	return result
