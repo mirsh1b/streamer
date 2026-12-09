@@ -479,7 +479,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 					var value: Variant = saved_fields.get(field,VIEW_DEFAULTS[field])
 					var fallback: Variant = VIEW_DEFAULTS[field]
 					if fallback is int and (value is int or value is float) and is_finite(float(value)):
-						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field=="aim_history_index" else 0,4 if field=="social_status_filter" else (2 if field=="dm_server" else 10000))
+						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field in ["aim_history_index","cs_update_serial"] else 0,4 if field=="social_status_filter" else (2 if field=="dm_server" else 10000))
 					elif fallback is String and value is String:
 						if VIEW_ENUMS.has(field) and not value in VIEW_ENUMS[field]:
 							continue

@@ -62,6 +62,7 @@ func _run() -> void:
 				assert(int(game.get("cs_update_serial"))==-1)
 				await press("CSRelease_%d"%(latest-1))
 				assert(int(game.get("cs_update_serial"))==latest-1)
+				await measure("historical-%d"%(latest-1))
 			await press("CSCurrentMeta")
 			await measure("meta-%d"%day)
 			for group in Meta.GROUPS:
@@ -85,7 +86,7 @@ func _run() -> void:
 	await settle()
 	assert((game.find_child("CSMetaVersion",true,false) as Label).text!=before)
 	assert(int(c["day"])==next_day)
-	print("PASS: native CS 2 Updates browser, eight layouts, archive, actual coefficients, restored tab, new release refresh")
+	print("PASS: native CS 2 Updates browser, ten layouts, archive, actual coefficients, restored tab, new release refresh")
 	game.queue_free()
 	await process_frame
 	quit()
