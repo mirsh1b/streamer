@@ -57,6 +57,7 @@ static func normalize(data: Dictionary) -> Dictionary:
 	for key in ["development", "calendar", "club_market", "faceit_season_clock", "aim_hub"]:
 		if not c.get(key, {}) is Dictionary:
 			c[key] = {}
+	c["live_faceit"] = normalize_live(c.get("live_faceit", {}))
 	# Revalidate after loading rather than trusting a flag written by an older build.
 	c.erase("population_schema_v3")
 	c.erase("world_fields_checked_v4")
@@ -82,4 +83,63 @@ static func valid_match(match_data: Dictionary) -> bool:
 	for row in match_data["scoreboard"]:
 		if not row is Dictionary or not row.has("id") or not row.has("name") or not row.has("rating"):
 			return false
+	return true
+
+
+# Retain valid spectator matches independently; broken fixtures must not
+# enter the simulator or reserve players forever.
+static func normalize_live(value: Variant) -> Dictionary:
+	var s: Dictionary = value if value is Dictionary else {}
+	fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0})
+	var seen := {}
+	var active_players := {}
+	var serial := maxi(0, int(s["serial"]))
+	for key in ["active", "recent"]:
+		var rows: Array = []
+		for game in dictionary_rows(s[key]):
+			var id := str(game.get("id",""))
+			if id.is_empty() or seen.has(id) or not valid_live_game(game):
+				continue
+			if key == "active":
+				var conflict := false
+				for p in game["lobby"]["ours"] + game["lobby"]["theirs"]:
+					if active_players.has(str(p["id"])):
+						conflict = true
+				if conflict:
+					continue
+				for p in game["lobby"]["ours"] + game["lobby"]["theirs"]:
+					active_players[str(p["id"])] = true
+			game["finished"] = key == "recent"
+			seen[id] = true
+			if id.is_valid_int():
+				serial = maxi(serial,int(id))
+			rows.append(game)
+			if rows.size() >= 5:
+				break
+		s[key] = rows
+	s["serial"] = serial
+	s["carry"] = maxi(0, int(s["carry"]))
+	return s
+
+static func valid_live_game(game: Dictionary) -> bool:
+	if not compatible(game.get("seed"),0) or not compatible(game.get("rounds"),0):
+		return false
+	if int(game["rounds"]) < 0 or int(game["rounds"]) > 220:
+		return false
+	var lobby: Dictionary = game.get("lobby",{}) if game.get("lobby",{}) is Dictionary else {}
+	if not lobby.get("ours") is Array or not lobby.get("theirs") is Array:
+		return false
+	if lobby["ours"].size()!=5 or lobby["theirs"].size()!=5 or not lobby.get("map") is String or not compatible(lobby.get("our_avg"),0.0) or not compatible(lobby.get("enemy_avg"),0.0):
+		return false
+	var ids := {}
+	for p in lobby["ours"]+lobby["theirs"]:
+		if not p is Dictionary or not p.get("id") is String or not p.get("name") is String:
+			return false
+		var id := str(p["id"])
+		if id == "you" or id.is_empty() or ids.has(id) or not compatible(p.get("elo"),0) or not compatible(p.get("skill"),0.0):
+			return false
+		ids[id] = true
+		for field in ["development","condition","role_skills","role_matches"]:
+			if p.has(field) and not p[field] is Dictionary:
+				return false
 	return true

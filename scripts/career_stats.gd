@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
@@ -89,12 +90,12 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 
 static func record(career: Dictionary, result: Dictionary) -> void:
 	var personal: Dictionary = result["scoreboard"][0]
-	var totals: Dictionary = career.get("stats_totals", {})
-	if totals.is_empty():
-		totals = empty_stats()
-	var maps: Dictionary = career.get("map_stats", {})
+	var totals: Dictionary = career.get("stats_totals", {}) if career.get("stats_totals", {}) is Dictionary else {}
+	Schema.fill(totals,empty_stats())
+	var maps: Dictionary = career.get("map_stats", {}) if career.get("map_stats", {}) is Dictionary else {}
 	var map_name := str(result["map"])
-	var map_data: Dictionary = maps.get(map_name, empty_stats())
+	var map_data: Dictionary = maps.get(map_name, {}) if maps.get(map_name,{}) is Dictionary else {}
+	Schema.fill(map_data,empty_stats())
 	for bucket in [totals, map_data]:
 		bucket["matches"] += 1
 		bucket["wins"] += int(bool(result["won"]))

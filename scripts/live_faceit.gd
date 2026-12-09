@@ -1,4 +1,5 @@
 extends RefCounted
+const Schema = preload("res://scripts/save_schema.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -11,11 +12,9 @@ var simulators: Dictionary = {}
 
 
 func state(career: Dictionary) -> Dictionary:
-	var s: Dictionary = career.get("live_faceit", {})
-	var defaults := {"active": [], "recent": [], "serial": 0, "carry": 0}
-	for key in defaults:
-		if not s.has(key):
-			s[key] = defaults[key]
+	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
+	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0})
+	s["carry"] = clampi(int(s["carry"]),0,ROUND_MINUTES-1)
 	career["live_faceit"] = s
 	return s
 

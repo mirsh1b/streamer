@@ -28,6 +28,7 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 var aim_mode := "RIFLE"
 var aim_opponent := ""
+var aim_busy_ids: Array = []
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const SocialDialogue = preload("res://scripts/social_dialogue.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
@@ -2040,7 +2041,7 @@ func _refresh_clock() -> void:
 
 
 func _advance_clock(minutes: int, occupied: bool = false) -> void:
-	var excluded: Array = []
+	var excluded: Array = aim_busy_ids.duplicate()
 	if match_busy:
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
@@ -2459,7 +2460,9 @@ func _aim_play(cup: bool = false) -> void:
 		s["aim"] = maxi(0, int(s["aim"]) - 1)
 		_show_page("AIM")
 		return
+	aim_busy_ids = [str(result["b"])]
 	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
+	aim_busy_ids.clear()
 	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
 	_finish_activity()
 

@@ -6,6 +6,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const MODES = ["RIFLE", "PISTOL", "AWP"]
 const WEIGHTS = {
 	"RIFLE": {"aim": 0.30, "reaction": 0.16, "spray": 0.25, "movement": 0.12, "crosshair": 0.12, "clutch": 0.05},
@@ -18,11 +19,32 @@ const PRIZES = [0, 0, 50, 200]
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("aim_hub", {}) if c.get("aim_hub", {}) is Dictionary else {}
 	var defaults := {"elo": 1000, "peak": 1000, "played": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "npc_delta": {}, "cup": {}, "cups": [], "titles": 0, "prize": 0, "next_cup_day": 1, "mode_stats": {}, "serial": 0}
-	for key in defaults:
-		if not s.has(key):
-			s[key] = defaults[key]
+	Schema.fill(s,defaults)
+	s["elo"] = clampi(int(s["elo"]),100,4000)
+	s["peak"] = maxi(int(s["elo"]),int(s["peak"]))
+	var cup: Dictionary = s["cup"]
+	if cup.get("status","") == "ACTIVE" and not _valid_active_cup(cup):
+		s["legacy_cup"] = cup.duplicate(true)
+		s["cup"] = {}
 	c["aim_hub"] = s
 	return s
+
+static func _valid_active_cup(cup: Dictionary) -> bool:
+	for key in ["stage","deadline","seed"]:
+		if not Schema.compatible(cup.get(key),0):
+			return false
+	var stage := int(cup["stage"])
+	if stage < 0 or stage > 2 or not cup.get("mode","") in MODES or not cup.get("remaining") is Array or not cup.get("results") is Array:
+		return false
+	var remaining: Array = cup["remaining"]
+	if remaining.size() != (8 >> stage) or remaining[0] != "you":
+		return false
+	var seen := {}
+	for id in remaining:
+		if not id is String or str(id).is_empty() or seen.has(id):
+			return false
+		seen[id] = true
+	return true
 
 static func power(p: Dictionary, mode: String) -> float:
 	return _weighted(Attributes.ensure(p)["attributes"], mode)
@@ -102,7 +124,8 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	result["ranked"] = ranked
 	var won := bool(result["won"])
 	var mode: String = result["mode"]
-	var stats: Dictionary = s["mode_stats"].get(mode, {"played": 0, "wins": 0})
+	var stats: Dictionary = s["mode_stats"].get(mode, {}) if s["mode_stats"].get(mode,{}) is Dictionary else {}
+	Schema.fill(stats,{"played":0,"wins":0})
 	stats["played"] = int(stats["played"]) + 1
 	stats["wins"] = int(stats["wins"]) + int(won)
 	s["mode_stats"][mode] = stats
@@ -172,7 +195,7 @@ static func enter_cup(c: Dictionary, mode: String, seed_value: int) -> bool:
 	return true
 
 static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
-	var s := state(c)
+	var s: Dictionary = c["aim_hub"]
 	var cup: Dictionary = s["cup"]
 	cup["status"] = status
 	cup["prize"] = prize
@@ -208,10 +231,10 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		winners.append(a_id if result["won"] else b_id)
 		if a_id == "you":
 			own = result
-	cup["remaining"] = winners
-	cup["stage"] = stage + 1
 	if not own.is_empty():
 		_remember(c, own, false)
+	cup["remaining"] = winners
+	cup["stage"] = stage + 1
 	if winners.size() == 1:
 		cup["champion"] = winners[0]
 		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", PRIZES[3] if winners[0] == "you" else PRIZES[stage])

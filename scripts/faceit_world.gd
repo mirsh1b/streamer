@@ -315,7 +315,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.online_at(id, day, hour)):
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.online_at(id, day, hour)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
@@ -599,7 +599,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 			var owner := Accounts.owner_id(id)
 			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
 				return {}
-			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or live_ids(career).has(owner) or Moderation.banned(career, id):
+			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or Rules.is_blocked(career, owner) or live_ids(career).has(owner) or Moderation.banned(career, id):
 				return {}
 			used[owner] = true
 			teams[side].append(by_id[id])
@@ -612,9 +612,14 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 
 static func live_ids(career: Dictionary) -> Array:
 	var ids: Array = []
-	for game in career.get("live_faceit", {}).get("active", []):
-		var lobby: Dictionary = game.get("lobby", {})
+	var live: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
+	for game in Schema.dictionary_rows(live.get("active", [])):
+		var lobby: Dictionary = game.get("lobby", {}) if game.get("lobby", {}) is Dictionary else {}
+		if not lobby.get("ours",[]) is Array or not lobby.get("theirs",[]) is Array:
+			continue
 		for p in lobby.get("ours", []) + lobby.get("theirs", []):
+			if not p is Dictionary or not p.has("id"):
+				continue
 			var id := str(p["id"])
 			ids.append(id)
 			var owner := Accounts.owner_id(id)

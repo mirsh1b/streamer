@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ContractData = preload("res://scripts/career_contract_data.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
@@ -29,9 +30,7 @@ const EPOCH := 1767571200 # 2026-01-05, Monday
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
 	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "history": []}
-	for key in defaults:
-		if not s.has(key):
-			s[key] = defaults[key]
+	Schema.fill(s,defaults)
 	s["minute"] = clampi(int(s["minute"]), 0, 1439)
 	s["energy"] = clampi(int(s["energy"]), 0, 100)
 	s["training"] = maxi(0, int(s["training"]))
@@ -57,6 +56,8 @@ static func minutes_to_morning(c: Dictionary) -> int:
 	return MORNING - minute if minute < MORNING else 1440 - minute + MORNING
 
 static func reason(c: Dictionary, kind: String) -> String:
+	if not kind in ["FACEIT","OFFICIAL","TRIAL","TRAINING","REST","AIM_DUEL"]:
+		return "Unknown activity."
 	if kind == "FACEIT" and Moderation.banned(c, "you"):
 		return "FACEIT matchmaking suspended."
 	var s := state(c)
