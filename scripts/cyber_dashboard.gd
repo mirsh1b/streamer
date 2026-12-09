@@ -1,0 +1,250 @@
+extends RefCounted
+
+const Design = preload("res://scripts/cyber_design.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Ledger = preload("res://scripts/career_contract_data.gd")
+const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+const FormModel = preload("res://scripts/player_form.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Clock = preload("res://scripts/career_calendar.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const AccountModel = preload("res://scripts/faceit_accounts.gd")
+const Stats = preload("res://scripts/career_stats.gd")
+const Graph = preload("res://scripts/elo_graph.gd")
+const SocialUI = preload("res://scripts/faceit_ui.gd")
+
+static func jump(ui, parent: Control, title: String, page: String, primary: bool = false) -> void:
+	parent.add_child(ui._button(title, Callable(ui, "_show_page").bind(page), primary))
+
+static func overview(ui) -> void:
+	var c: Dictionary = ui.career
+	var root: Control = ui.page_container
+	var width := Design.width(ui)
+	Design.header(ui, root, "NEXT ROUND / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "Career, current form and upcoming events")
+	var workspace := Design.row(root, width >= 1150.0)
+	workspace.name = "CyberOverview"
+	var center := Design.column(workspace, 2.0)
+	var rail := Design.column(workspace, 1.0)
+	var pair := Design.row(center, width >= 740.0)
+	identity(ui, pair)
+	phase(ui, pair)
+	var analytics := Design.row(center, width >= 740.0)
+	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
+	trend.name = "CyberElo"
+	var graph := Graph.new()
+	trend.add_child(graph)
+	graph.set_values(c.get("match_archive", []))
+	today(ui, analytics)
+	var bottom := Design.row(center, width >= 740.0)
+	results(ui, bottom)
+	statistics(ui, bottom)
+	live_list(ui, rail, false)
+	friends(ui, rail)
+
+static func identity(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var body := Design.accent_card(ui,parent,"PLAYER STATUS")
+	body.name = "CyberIdentity"
+	var line := Design.row(body,true)
+	line.add_child(Art.view(Art.avatar("you"),Vector2(70,70)))
+	var text := Design.column(line)
+	var nickname: Label = ui._label(str(c.get("player_name","ROOKIE")),27,Design.WHITE,true)
+	nickname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(nickname)
+	text.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,true))
+	text.add_child(ui._label("%s  ·  %d ELO" % [ui._t(Ledger.status(c)),int(c.get("elo",650))],13,Design.CYAN,true))
+	Design.metric(ui,line,"OVR","%.0f" % float(c.get("skill",34.0)),Design.GOLD)
+	var totals := Stats.safe_stats(c.get("stats_totals",{}))
+	var numbers := Design.row(body,true,4)
+	Design.metric(ui,numbers,"K/D",Stats.ratio(float(totals["kills"]),float(totals["deaths"])))
+	Design.metric(ui,numbers,"RATING",Stats.ratio(float(totals["rating_sum"]),float(totals["matches"])),Design.CYAN)
+	Design.metric(ui,numbers,"HS%",Stats.percent(float(totals["headshots"]),float(totals["kills"])))
+	var controls := HFlowContainer.new()
+	body.add_child(controls)
+	controls.add_child(ui._button("MY PROFILE",Callable(ui,"_open_profile").bind("you"),false))
+	jump(ui,controls,"FACEIT", "FACEIT",true)
+
+static func phase(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var d := DynamicCareer.state(c)
+	var form := FormModel.ensure(c)
+	var status := str(d["phase"])
+	var tint := Design.RED if status=="CAREER CRISIS" else (Design.GREEN if status=="BREAKTHROUGH" else Design.PINK)
+	var card := Design.accent_card(ui,parent,"DYNAMIC CAREER","",tint)
+	card.name = "CyberPhase"
+	card.add_child(ui._badge(ui._t(status),Design.ALT,tint))
+	Design.meter(ui,card,"MOTIVATION",float(d["motivation"]),Design.PINK)
+	Design.meter(ui,card,"CONFIDENCE",float(form["confidence"]),Design.CYAN)
+	Design.meter(ui,card,"FORM",float(form["form"]),Design.VIOLET)
+	Design.separator(card)
+	var events: Array = d["events"]
+	for i in range(mini(2,events.size())):
+		if events[i] is Dictionary:
+			var entry: Dictionary = events[i]
+			card.add_child(ui._label("%s %d · %s" % [ui._t("DAY"),int(entry.get("day",1)),ui._t(str(entry.get("kind","")))],12,Design.MUTED,false))
+	if events.is_empty():
+		card.add_child(ui._label("No messages yet.",12,Design.MUTED,false))
+	jump(ui,card,"CAREER & TRANSFERS","CAREER",true)
+
+static func today(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var calendar := Clock.state(c)
+	var card := Design.accent_card(ui,parent,"TODAY",Clock.stamp(c))
+	card.name = "CyberToday"
+	Design.meter(ui,card,"ENERGY",float(calendar["energy"]),Design.CYAN)
+	var buttons := HFlowContainer.new()
+	card.add_child(buttons)
+	jump(ui,buttons,"TRAINING","TRAINING")
+	jump(ui,buttons,"FACEIT","FACEIT")
+	jump(ui,buttons,"OPEN CALENDAR","CALENDAR",true)
+	var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),false)
+	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
+	buttons.add_child(rest)
+	var sleep: Button = ui._button("END DAY / SLEEP",Callable(ui,"_calendar_sleep"),false)
+	sleep.disabled = ui.match_busy or ui.activity_busy
+	buttons.add_child(sleep)
+	var count := 0
+	for entry in calendar["history"]:
+		if not entry is Dictionary or int(entry.get("day",0))!=int(c.get("day",1)):
+			continue
+		card.add_child(ui._label("%s · %s" % [str(entry.get("start","")),ui._t(str(entry.get("activity","")))],11,Design.MUTED,false))
+		count+=1
+		if count>=2:
+			break
+
+static func results(ui, parent: Control) -> void:
+	var card := Design.accent_card(ui,parent,"RECENT RESULTS","",Design.PINK)
+	card.name = "CyberRecentResults"
+	var history: Array = ui.career.get("match_archive",[])
+	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
+		if not history[i] is Dictionary:
+			continue
+		var m: Dictionary = history[i]
+		var line := Design.row(card,true,4)
+		var won := bool(m.get("won",false))
+		line.add_child(ui._badge("W" if won else "L",Design.ALT,Design.GREEN if won else Design.RED))
+		var name_label: Label = ui._label(str(m.get("map","—"))+"  "+str(m.get("score","—")),12,Design.WHITE,true)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_child(name_label)
+		line.add_child(ui._label("%+d" % int(m.get("delta",0)),12,Design.GREEN if int(m.get("delta",0))>=0 else Design.RED,true))
+	if history.is_empty():
+		card.add_child(ui._label("NO MATCHES YET",12,Design.MUTED,false))
+	jump(ui,card,"OPEN STATISTICS","STATS")
+
+static func statistics(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var s := Stats.safe_stats(c.get("stats_totals",{}))
+	var card := Design.accent_card(ui,parent,"KEY STATISTICS","ALL TRACKED FACEIT MATCHES")
+	card.name = "CyberStats"
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(grid)
+	Design.metric(ui,grid,"MATCHES",str(int(s["matches"])))
+	Design.metric(ui,grid,"WIN RATE",Stats.percent(float(s["wins"]),float(s["matches"])),Design.GREEN)
+	Design.metric(ui,grid,"K/D",Stats.ratio(float(s["kills"]),float(s["deaths"])))
+	Design.metric(ui,grid,"RATING",Stats.ratio(float(s["rating_sum"]),float(s["matches"])),Design.CYAN)
+	Design.metric(ui,grid,"ADR",Stats.ratio(float(s["damage"]),float(s["rounds"])))
+	Design.metric(ui,grid,"HS%",Stats.percent(float(s["headshots"]),float(s["kills"])))
+
+static func live_list(ui, parent: Control, detailed: bool = false) -> void:
+	var card := Design.accent_card(ui,parent,"LIVE MATCHES","TOP 5 / AVG ELO",Design.PINK)
+	card.name = "CyberLiveList"
+	# Read existing match snapshots only. No queue, simulation or reservation changes.
+	var games: Array = ui.live_world.top_games(ui.career)
+	var count := 0
+	for game in games:
+		if not game is Dictionary or not game.get("lobby",{}) is Dictionary:
+			continue
+		var lobby: Dictionary = game.get("lobby",{})
+		if lobby.get("ours",[]).is_empty() or lobby.get("theirs",[]).is_empty():
+			continue
+		var result: Dictionary = ui.live_world.match_result(game)
+		var box := Design.row(card,true,5)
+		box.add_child(ui._label("#%d" % (count+1),13,Design.PINK,true))
+		var info := Design.column(box)
+		info.add_child(ui._label("%s  ·  %.0f ELO" % [str(lobby.get("map","—")),(float(lobby.get("our_avg",0))+float(lobby.get("enemy_avg",0)))/2.0],11,Design.MUTED,false))
+		var names: Label = ui._label("%s  %d:%d  %s" % [str(lobby["ours"][0].get("name","A")),int(result.get("our_score",0)),int(result.get("enemy_score",0)),str(lobby["theirs"][0].get("name","B"))],14,Design.CYAN,true)
+		names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(names)
+		var watch: Button = ui._button("WATCH",Callable(ui,"_watch_live").bind(str(game["id"])),true)
+		box.add_child(watch)
+		count+=1
+		if count>=5:
+			break
+		Design.separator(card)
+	if count==0:
+		card.add_child(ui._label("No active matches. Open LIVE to load the feed.",12,Design.MUTED,false))
+	if not detailed:
+		jump(ui,card,"ALL LIVE MATCHES","LIVE")
+
+static func friends(ui, parent: Control) -> void:
+	var s := Rules.social(ui.career)
+	var contacts: Array = SocialUI._contacts(ui,s,World.live_ids(ui.career))
+	var online := 0
+	for contact in contacts:
+		online+=int(contact["status"] in ["ONLINE","PARTY","IN MATCH"])
+	var card := Design.accent_card(ui,parent,"FRIENDS","%d / %d · %s" % [online,contacts.size(),ui._t("ONLINE")])
+	card.name = "CyberFriends"
+	for index in range(mini(5,contacts.size())):
+		var p: Dictionary = contacts[index]
+		var line := Design.row(card,true,5)
+		line.add_child(Art.view(Art.avatar(str(p["id"])),Vector2(29,29)))
+		var info := Design.column(line)
+		var name_label: Label = ui._label(str(p["name"]),13,Design.WHITE,true)
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		info.add_child(name_label)
+		info.add_child(ui._label("%s · %d ELO" % [ui._t(str(p["status"])),int(p["elo"])],11,Design.GREEN if p["status"] in ["ONLINE","PARTY"] else Design.MUTED,false))
+		line.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(str(p["id"])),false))
+	if contacts.is_empty():
+		card.add_child(ui._label("No friends yet.",12,Design.MUTED,false))
+	var actions := HFlowContainer.new()
+	card.add_child(actions)
+	jump(ui,actions,"FRIENDS","SOCIAL",true)
+	jump(ui,actions,"FIND PLAYERS","LADDER")
+
+static func social_extras(ui) -> void:
+	if ui.social_tab!="FRIENDS":
+		return
+	var root: Control = ui.page_container
+	var workspace := root.get_node_or_null("SocialWorkspace") as Control
+	var wide := Design.width(ui)>=1370.0
+	if workspace!=null and wide:
+		var layout := HBoxContainer.new()
+		layout.name = "CyberSocial"
+		layout.add_theme_constant_override("separation",8)
+		var index := workspace.get_index()
+		root.remove_child(workspace)
+		root.add_child(layout)
+		root.move_child(layout,index)
+		workspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		workspace.size_flags_stretch_ratio = 2.2
+		layout.add_child(workspace)
+		var side := Design.column(layout,1.0)
+		live_list(ui,side)
+		social_events(ui,side)
+	else:
+		var row := Design.row(root,Design.width(ui)>=760.0)
+		live_list(ui,row)
+		social_events(ui,row)
+
+static func social_events(ui, parent: Control) -> void:
+	var s := Rules.social(ui.career)
+	var card := Design.accent_card(ui,parent,"REQUESTS & REACTIONS","",Design.PINK)
+	card.name = "CyberSocialEvents"
+	Design.metric(ui,card,"INVITATIONS",str(s["invites"].size()),Design.PINK)
+	card.add_child(ui._button("INVITATIONS",Callable(ui,"_set_social_tab").bind("INVITES"),false))
+	var count := 0
+	for entry in s.get("dialogue_feed",[]):
+		if not entry is Dictionary or str(entry.get("id","")) in s["blocked"] or str(entry.get("id","")) in s["muted"]:
+			continue
+		var profile := World.profile(ui.career,str(entry.get("id","")))
+		if profile.is_empty():
+			continue
+		card.add_child(ui._label("%s · %s" % [str(profile.get("name","")),ui._t(str(entry.get("intent","")))],12,Design.MUTED,false))
+		count+=1
+		if count>=3:
+			break
+	card.add_child(ui._button("MESSAGES",Callable(ui,"_set_social_tab").bind("MESSAGES"),true))

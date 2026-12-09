@@ -5,12 +5,12 @@ const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
 const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
-const BG := Color("#090e17")
-const PANEL := Color("#121e2c")
+const BG := Color("#070c15")
+const PANEL := Color("#0c1521")
 const LINE := Color("#293748")
 const TEXT := Color("#edf3fa")
 const MUTED := Color("#91a4b8")
-const LIME := Color("#c4f447")
+const LIME := Color("#29e8f4")
 const ORANGE := Color("#ff904d")
 const RED := Color("#ff7781")
 
@@ -64,7 +64,7 @@ func _draw() -> void:
 	for i in range(-3, 10):
 		var x := size.x * 0.56 + float(i) * 75.0
 		draw_line(Vector2(x, 0), Vector2(x - size.y * 0.40, size.y), Color(0.21, 0.34, 0.43, 0.12), 1.0)
-	draw_line(Vector2(size.x * 0.59, 0), Vector2(size.x * 0.35, size.y), Color(0.75, 0.95, 0.26, 0.20), 3.0)
+	draw_line(Vector2(size.x * 0.59, 0), Vector2(size.x * 0.35, size.y), Color(0.93, 0.26, 0.78, 0.27), 3.0)
 
 
 func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
@@ -106,7 +106,7 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_color_override("font_pressed_color", BG if primary else TEXT)
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("normal", _style(LIME if primary else PANEL, LIME if primary else LINE, 8))
-	button.add_theme_stylebox_override("hover", _style(Color("#d8ff75") if primary else Color("#1b2b3d"), LIME, 8))
+	button.add_theme_stylebox_override("hover", _style(Color("#9af8ff") if primary else Color("#1b2b3d"), LIME, 8))
 	button.add_theme_stylebox_override("pressed", _style(LIME if primary else PANEL, LIME, 8))
 	button.add_theme_stylebox_override("disabled", _style(Color("#17212e"), LINE, 8))
 	button.pressed.connect(action)
@@ -202,7 +202,7 @@ func _show_view(view: String) -> void:
 		var item: Button = nav[key]
 		var active: bool = key == view or (key == "SLOTS" and view == "CREATE")
 		item.add_theme_color_override("font_color", LIME if active else TEXT)
-		item.add_theme_stylebox_override("normal", _style(Color("#263821") if active else PANEL, LIME if active else LINE, 8))
+		item.add_theme_stylebox_override("normal", _style(Color("#12323d") if active else PANEL, LIME if active else LINE, 8))
 	match view:
 		"SLOTS":
 			_build_slots()

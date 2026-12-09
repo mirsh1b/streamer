@@ -191,3 +191,7 @@ The validation workflow includes the complete prehistory ledger test. A new slot
 ## FACEIT platform redesign
 
 The local FACEIT portal has Play, Accounts, Avatar and Reports sections, with shortcuts to profiles, ladder, friends and history. Existing accounts remain signed in; sign out or select another account to use the local login picker. Optional per-account PINs are convenience locks only; never use real FACEIT credentials. Up to three existing isolated rating histories remain intact. Each account has a persistent avatar choice from 30 original deterministic SVG variants, while NPC/alias identities receive their own anime, mascot, emblem, pixel or cyber portraits. No external network or image download is required. Matchrooms display both five-player rosters, recent stats, average Elo, map/server and current score while retaining live round controls and scoreboards.
+
+## Neon career interface
+
+NEON1 introduces an original cyan/magenta cyberpunk shell, an adaptive multi-column career overview, separated goals/transfer requests/scouting cards, and existing-data social and LIVE previews. The original FACEIT matchmaking, player profile, ladder and AIM screens keep their existing page builders and styles; the shared navigation shell is the only intentional visual change there. No new gameplay or save format is required. The dashboard reads real tracked statistics, contacts and live lobbies; no simulated video, fictitious viewer counts or placeholder club offers are introduced.

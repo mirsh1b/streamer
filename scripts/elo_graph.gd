@@ -39,7 +39,14 @@ func _draw() -> void:
 		var x := plot.position.x + float(i) / float(values.size()-1) * plot.size.x
 		var y := plot.position.y + (high-values[i])/(high-low)*plot.size.y
 		points.append(Vector2(x,y))
-	draw_polyline(points, Color(0.76, 0.96, 0.28), 2.5, true)
-	draw_circle(points[points.size()-1], 4.0, Color(0.76, 0.96, 0.28))
+	var area := PackedVector2Array([Vector2(points[0].x, plot.end.y)])
+	area.append_array(points)
+	area.append(Vector2(points[points.size()-1].x, plot.end.y))
+	draw_colored_polygon(area, Color(0.12,0.82,0.91,0.09))
+	draw_polyline(points, Color(0.14,0.89,0.96,0.16), 6.0, true)
+	draw_polyline(points, Color("#29e8f4"), 2.1, true)
+	for point in points:
+		draw_circle(point, 2.4, Color("#29e8f4"))
+	draw_circle(points[points.size()-1], 4.0, Color("#b5faff"))
 	draw_string(font, Vector2(plot.position.x, size.y-5), UI.translate("EARLIER",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 	draw_string(font, Vector2(plot.end.x-38, size.y-5), UI.translate("NOW",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)

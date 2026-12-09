@@ -22,6 +22,19 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","NOTIFICATIONS","УВЕДОМЛЕНИЯ"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"SETTINGS": "НАСТРОЙКИ",
+	"KEY STATISTICS": "КЛЮЧЕВАЯ СТАТИСТИКА",
+	"ALL TRACKED FACEIT MATCHES": "ВСЕ УЧТЁННЫЕ МАТЧИ FACEIT",
+	"TOP 5 / AVG ELO": "ТОП-5 / СРЕДНИЙ ELO",
+	"ALL LIVE MATCHES": "ВСЕ LIVE-МАТЧИ",
+	"REQUESTS & REACTIONS": "ЗАПРОСЫ И РЕАКЦИИ",
+	"No active matches. Open LIVE to load the feed.": "Нет активных матчей. Открой LIVE для загрузки ленты.",
+	"No friends yet.": "Друзей пока нет.",
+	"Career, current form and upcoming events": "Карьера, текущая форма и ближайшие события",
+	"No active transfer request.": "Нет активного трансферного запроса.",
+	"SEASON": "СЕЗОН",
+	"CONFIDENCE": "УВЕРЕННОСТЬ",
+	"FORM": "ФОРМА",
 	"EARLIER": "РАНЬШЕ",
 	"NOW": "СЕЙЧАС",
 	"Complete two tracked matches to see your ELO trend.": "Сыграйте два матча, чтобы увидеть динамику Elo.",

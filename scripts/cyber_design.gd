@@ -1,0 +1,150 @@
+extends RefCounted
+
+const BaseUI = preload("res://scripts/interface_ui.gd")
+const BG := Color("#070c15")
+const PANEL := Color("#0c1521")
+const ALT := Color("#101d2a")
+const CYAN := Color("#29e8f4")
+const PINK := Color("#ed52dd")
+const VIOLET := Color("#ad8dff")
+const GREEN := Color("#42e6ad")
+const RED := Color("#ff668b")
+const GOLD := Color("#ffd073")
+const WHITE := Color("#eef5ff")
+const MUTED := Color("#a5b8ce")
+const LINE := Color("#284356")
+const NAV := ["OVERVIEW","FACEIT","ROSTER","CAREER","CALENDAR","SOCIAL","LIVE","TRAINING","PROFILE","MENU","AIM","SCENE","LADDER","STATS","TOURNAMENTS","INBOX","AWARDS","FACEIT_SEASON"]
+const UNCHANGED := ["FACEIT","LADDER","PROFILE","FACEIT_SEASON","AIM"]
+
+static func enabled(page: String) -> bool:
+	return not page in UNCHANGED
+
+static func ink(color: Color) -> Color:
+	return CYAN if color == BaseUI.ACCENT else color
+
+static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
+	var style := BaseUI.surface(PANEL, color.darkened(0.52), 7)
+	style.border_width_top = 2 if strong else 1
+	style.shadow_color = Color(color, 0.13 if strong else 0.055)
+	style.shadow_size = 5 if strong else 3
+	style.shadow_offset = Vector2.ZERO
+	style.content_margin_left = 0
+	style.content_margin_right = 0
+	style.content_margin_top = 0
+	style.content_margin_bottom = 0
+	return style
+
+static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
+	var style := BaseUI.surface(Color("#12323d") if selected else (ALT if hover else Color("#0a121d")), CYAN if selected else LINE.darkened(0.28), 5)
+	style.border_width_left = 3 if selected else 1
+	style.content_margin_left = 9
+	if selected:
+		style.shadow_color = Color(PINK, 0.24)
+		style.shadow_size = 4
+	return style
+
+static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
+	var normal := BaseUI.surface(Color("#11323b") if primary else ALT, color.darkened(0.18) if primary else LINE, 5)
+	var hover := BaseUI.surface(Color("#20434d") if primary else Color("#1b2c3f"), color, 5)
+	hover.shadow_color = Color(color, 0.18)
+	hover.shadow_size = 4
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
+	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 5))
+	button.add_theme_color_override("font_color", color if primary else WHITE)
+	button.add_theme_color_override("font_hover_color", WHITE)
+	button.add_theme_color_override("font_pressed_color", WHITE)
+	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
+
+static func width(ui) -> float:
+	var viewport_width: float = ui.get_viewport_rect().size.x
+	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x > 100.0:
+		return float(ui.page_scroll.size.x) - 30.0
+	return maxf(320.0, viewport_width - 225.0)
+
+static func row(parent: Control, horizontal: bool, gap: int = 8) -> BoxContainer:
+	var box: BoxContainer = HBoxContainer.new() if horizontal else VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", gap)
+	parent.add_child(box)
+	return box
+
+static func column(parent: Control, ratio: float = 1.0) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_stretch_ratio = ratio
+	box.add_theme_constant_override("separation", 8)
+	parent.add_child(box)
+	return box
+
+static func accent_card(ui, parent: Control, heading: String, subtitle: String = "", color: Color = CYAN) -> VBoxContainer:
+	var body: VBoxContainer = ui._card(parent, heading, subtitle, 0)
+	var frame := body.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel", panel(color))
+	return body
+
+static func separator(parent: Control) -> void:
+	var line := HSeparator.new()
+	line.add_theme_stylebox_override("separator", BaseUI.surface(LINE, LINE, 0))
+	parent.add_child(line)
+
+static func meter(ui, parent: Control, title: String, value: float, color: Color) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	parent.add_child(line)
+	var heading: Label = ui._label(title, 12, MUTED, false)
+	heading.custom_minimum_size.x = 94
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_child(heading)
+	var bar: ProgressBar = ui._progress(value, color)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(bar)
+	var number: Label = ui._label("%d%%" % roundi(value), 12, WHITE, true)
+	number.custom_minimum_size.x = 35
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(number)
+
+static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", BaseUI.surface(ALT, LINE, 5))
+	parent.add_child(frame)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	frame.add_child(col)
+	var caption: Label = ui._label(title, 11, MUTED, false)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(caption)
+	var number: Label = ui._label(value, 20, color, true)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(number)
+
+static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size.y = 76
+	frame.add_theme_stylebox_override("panel", panel(CYAN, true))
+	parent.add_child(frame)
+	var art := TextureRect.new()
+	art.texture = preload("res://assets/cyber_header.svg")
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, 9)
+	frame.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	margin.add_child(box)
+	box.add_child(ui._label(kicker, 11, CYAN, true))
+	var title_label: Label = ui._label("//  " + str(ui._t(title)), 27, WHITE, true)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title_label)
+	if not description.is_empty():
+		var detail: Label = ui._label(description, 12, MUTED, false)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(detail)
