@@ -94,7 +94,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS", "MARKET"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -114,7 +114,7 @@ func _run() -> void:
 	assert(russian_nav["FACEIT_SEASON"].text == "ТОП-20 FACEIT")
 	for size in sizes:
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS", "MARKET"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
