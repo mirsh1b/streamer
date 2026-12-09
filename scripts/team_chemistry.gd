@@ -181,6 +181,19 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		v[5]=maxi(int(v[5]),at)
 		v[6]=snappedf(lerpf(prior,evidence,0.16),0.1)
 		_store(graph,a,b,v,at)
+	# Apply resolved conflicts to the same persistent pair graph used by matchmaking.
+	for event in result.get("incidents",[]):
+		var i := int(event.get("speaker_index",-1))
+		var j := int(event.get("target_index",-1))
+		if i<0 or j<0 or i>=10 or j>=10 or i==j or (i<5)!=(j<5): continue
+		var a := str(ids[i])
+		var b := str(ids[j])
+		if a.is_empty() or b.is_empty() or a==b: continue
+		var v := row(c,a,b).duplicate()
+		if v.is_empty(): continue
+		var effects: Dictionary = event.get("effects",{})
+		v[6]=snappedf(clampf(float(v[6])+float(effects.get("trust",0))*0.6-float(effects.get("tension",0))*0.35,0.0,100.0),0.1)
+		_store(graph,a,b,v,at)
 	result["chemistry_recorded"]=true
 
 static func prune(c: Dictionary,day: int) -> void:
