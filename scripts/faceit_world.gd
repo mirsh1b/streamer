@@ -273,7 +273,7 @@ static func reward(ours: float, theirs: float, won: bool) -> int:
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
-	if Moderation.banned(career, "you"):
+	if Moderation.banned(career, "you") or not Rules.validate_party(career,party).is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
@@ -289,7 +289,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if live.has(id) or Moderation.banned(career, str(id)):
+		if live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -300,6 +300,8 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if not used.has(owner) and by_id.has(id) and not live.has(owner) and Rules.is_friend(career, str(id)):
 			fixed.append(by_id[id])
 			used[owner] = true
+	if fixed.size() != party.size()+1:
+		return {}
 	var center := average(fixed)
 	var candidates: Array = []
 	var rare_candidates: Array = []
@@ -373,7 +375,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
-	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range}
+	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
 
 static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
@@ -597,6 +599,9 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	if previous.is_empty() or Moderation.banned(career, "you"):
 		return {}
+	var old_party: Array = previous.get("party_ids", []) if previous.get("party_ids", []) is Array else []
+	if not Rules.validate_party(career,old_party).is_empty():
+		return {}
 	var by_id := {}
 	var ranks := {}
 	var table := account_ladder(career)
@@ -619,7 +624,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 		return {}
 	var a := average(teams[0])
 	var b := average(teams[1])
-	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true}
+	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}
 
 
 static func live_ids(career: Dictionary) -> Array:
