@@ -1,6 +1,5 @@
 extends SceneTree
 
-const MAIN = preload("res://scenes/main.tscn")
 const UIStrings = preload("res://scripts/interface_ui.gd")
 const NeonSkin = preload("res://scripts/cyber_design.gd")
 const EloTrend = preload("res://scripts/elo_graph.gd")
@@ -31,7 +30,7 @@ func _run() -> void:
 	var saves := root.get_node("SaveManager")
 	var test_path := "user://ui_smoke_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path", test_path)
-	var game := MAIN.instantiate() as Control
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path", "user://ui_prefs_test_%d.cfg" % Time.get_ticks_usec())
 	root.add_child(game)
 	game.call("_set_ui_preferences", "en", 0.8, false, false)

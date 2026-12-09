@@ -123,9 +123,9 @@ func _initialize() -> void:
 	var lobby := FaceitWorld.make_lobby(world, [], "ANCIENT", 77)
 	var jobs: Array = []
 	for seed_value in range(12):
-		var a: Array = world["faceit_players"].slice(seed_value * 10, seed_value * 10 + 5)
-		var b: Array = world["faceit_players"].slice(seed_value * 10 + 5, seed_value * 10 + 10)
-		jobs.append(Batch.job(a, b, "ANCIENT", 2000 + seed_value))
+		var team_a: Array = world["faceit_players"].slice(seed_value * 10, seed_value * 10 + 5)
+		var team_b: Array = world["faceit_players"].slice(seed_value * 10 + 5, seed_value * 10 + 10)
+		jobs.append(Batch.job(team_a, team_b, "ANCIENT", 2000 + seed_value))
 	var serial: Array = Batch.new().run(jobs, false, true)
 	var parallel: Array = Batch.new().run(jobs, true, true)
 	assert(serial == parallel, "Parallel workers must produce identical round ledgers.")

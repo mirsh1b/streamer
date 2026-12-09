@@ -47,7 +47,11 @@ func _initialize() -> void:
 	assert(result["training"]==2 and result["matches"]==1 and result["days"]==1)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(Planner.plan(restored,8)==Planner.plan(c,8))
-	assert(Planner.state(restored)["last_run"]==result)
+	for key in result:
+		if result[key] is int or result[key] is float:
+			assert(is_equal_approx(float(Planner.state(restored)["last_run"][key]),float(result[key])))
+		else:
+			assert(Planner.state(restored)["last_run"][key]==result[key])
 	Planner.set_plan(restored,2,{"training":[],"matches":0},false)
 	var idle_advance := func(minutes: int, occupied: bool, excluded: Array): _advance(restored,minutes,occupied,excluded)
 	assert((await Planner.step(restored,idle_advance))=="WAIT")

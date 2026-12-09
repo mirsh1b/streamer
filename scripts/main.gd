@@ -2929,22 +2929,25 @@ func _refresh_time_controls() -> void:
 		if activity_busy:
 			status += " · %d%%" % activity_progress
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
-	for button in clock_toggle_buttons.duplicate():
+	for index in range(clock_toggle_buttons.size()-1,-1,-1):
+		var button := clock_toggle_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
-			clock_toggle_buttons.erase(button)
+			clock_toggle_buttons.remove_at(index)
 			continue
 		button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
 		button.tooltip_text = button.text
 		button.disabled = busy or (not room_clock and night and not running)
-	for button in clock_speed_buttons.duplicate():
+	for index in range(clock_speed_buttons.size()-1,-1,-1):
+		var button := clock_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
-			clock_speed_buttons.erase(button)
+			clock_speed_buttons.remove_at(index)
 			continue
 		button.disabled = busy
 		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), shown_speed))
-	for button in clock_sleep_buttons.duplicate():
+	for index in range(clock_sleep_buttons.size()-1,-1,-1):
+		var button := clock_sleep_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
-			clock_sleep_buttons.erase(button)
+			clock_sleep_buttons.remove_at(index)
 			continue
 		button.disabled = busy or match_busy
 
