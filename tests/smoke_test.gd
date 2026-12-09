@@ -115,7 +115,39 @@ func _initialize() -> void:
 	var loaded := save_manager.load_career()
 	assert(int(loaded["elo"]) == 777, "Career save must round-trip.")
 	assert(loaded["faceit_players"].size() == 1000 and loaded["faceit_history"].size() == 1)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_manager.save_path))
+	# Rotation, corrupted primary, old-schema fields and interrupted first save.
+	save_probe["elo"] = 888
+	assert(save_manager.save_career(save_probe))
+	assert(int(save_manager.load_career()["elo"]) == 888)
+	var damaged := FileAccess.open(save_manager.save_path, FileAccess.WRITE)
+	assert(damaged != null)
+	damaged.store_string("{truncated")
+	damaged.close()
+	assert(int(save_manager.load_career()["elo"]) == 777)
+	save_probe["elo"] = 999
+	assert(save_manager.save_career(save_probe))
+	assert(int(save_manager.load_career()["elo"]) == 999)
+	assert(int(save_manager._read(save_manager.save_path + ".bak")["elo"]) == 777)
+	var legacy := {"player_name": "legacy", "elo": 912, "day": 7, "future_field": "keep"}
+	assert(save_manager.save_career(legacy))
+	var migrated := save_manager.load_career()
+	assert(int(migrated["elo"]) == 912 and migrated["faceit_players"].is_empty())
+	assert(migrated["future_field"] == "keep")
+	# Simulate a crash after a staged write but before the primary exists.
+	for suffix in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(save_manager.save_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_manager.save_path + suffix))
+	var staged := FileAccess.open(save_manager.save_path + ".tmp", FileAccess.WRITE)
+	assert(staged != null)
+	staged.store_string(JSON.stringify(legacy))
+	staged.close()
+	assert(int(save_manager.load_career()["elo"]) == 912)
+	assert(save_manager.save_career(legacy))
+	assert(int(save_manager.load_career()["elo"]) == 912)
+	for suffix in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(save_manager.save_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_manager.save_path + suffix))
+	print("PASS: save rotation, recovery, legacy migration and interrupted write.")
 	save_manager.free()
 
 	print("PASS: 500 match simulations, %d overtimes, %d rounds, tier gates, training impact and save/load validated." % [overtime_count, checked_rounds])

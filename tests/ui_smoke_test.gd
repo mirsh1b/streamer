@@ -110,6 +110,10 @@ func _run() -> void:
 	var last_match: Dictionary = career["last_match"]
 	assert(not bool(game.get("match_busy")), "Search did not finish.")
 	assert(int(career["matches"]) == 1, "Match should be counted exactly once.")
+	var settled_elo := int(career["elo"])
+	assert(settled_elo == 650 + int(last_match["elo_delta"]))
+	game.call("_finish_match", last_match)
+	assert(int(career["matches"]) == 1 and int(career["elo"]) == settled_elo, "Repeated completion must not award Elo twice.")
 	assert(str(last_match["map"]) == "ANCIENT", "Selected map was not used.")
 	assert(maxi(int(last_match["our_score"]), int(last_match["enemy_score"])) >= 13)
 	assert(game.get("room_open"), "Completed match room must remain visible.")

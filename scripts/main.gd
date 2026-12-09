@@ -6,6 +6,7 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
+const CareerProgress = preload("res://scripts/career_progress.gd")
 
 const BG := Color(0.027, 0.035, 0.051, 1.0)
 const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
@@ -568,7 +569,9 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var card := _card(parent, title, "FOCUS SESSION", 235)
 	card.add_child(_label("+%.1f SKILL" % gain, 24, ACCENT, true))
 	card.add_child(_label(description, 11, MUTED, false))
-	card.add_child(_button("START SESSION", Callable(self, "_train").bind(category), false))
+	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
+	button.disabled = match_busy
+	card.add_child(button)
 
 
 func _train(category: String) -> void:
@@ -580,8 +583,10 @@ func _train(category: String) -> void:
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
 	ProCareer.tick(career, 6)
-	SaveManager.save_career(career)
+	var saved: bool = SaveManager.save_career(career)
 	_show_page("TRAINING")
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
@@ -626,6 +631,12 @@ func _run_match() -> void:
 			return
 		_set_match_status("Searching ladder · %s · 00:%02d" % [queued_map, elapsed])
 	pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map)
+	if pending_lobby.get("ours", []).size() != 5 or pending_lobby.get("theirs", []).size() != 5:
+		pending_lobby = {}
+		match_busy = false
+		_set_match_status("Matchmaking failed. Ready to retry.")
+		_show_page(active_page)
+		return
 	_set_match_status("Match found · waiting for your confirmation.")
 	if active_page == "FACEIT":
 		_show_page("FACEIT")
@@ -696,41 +707,15 @@ func _accept_match() -> void:
 
 
 func _finish_match(result: Dictionary) -> void:
-	if pending_lobby.is_empty() or not match_busy:
+	if pending_lobby.is_empty() or not match_busy or not room_open:
 		return
-	career["matches"] = int(career.get("matches", 0)) + 1
-	if bool(result["won"]):
-		career["wins"] = int(career.get("wins", 0)) + 1
-		career["streak"] = maxi(0, int(career.get("streak", 0))) + 1
-	else:
-		career["losses"] = int(career.get("losses", 0)) + 1
-		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
-
-	FaceitWorld.apply_match(career, pending_lobby, result)
-	var previous_elo := int(career.get("elo", 650))
-	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
-	result["elo_delta"] = int(career["elo"]) - previous_elo
-	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + 0.15), 0.1)
-	career["day"] = int(career.get("day", 1)) + 1
-
-	var history: Array = career.get("history", [])
-	history.append({
-		"won": bool(result["won"]),
-		"score": "%d-%d" % [int(result["our_score"]), int(result["enemy_score"])],
-		"opponent": str(result["opponent"]),
-		"elo_delta": int(result["elo_delta"])
-	})
-	while history.size() > 20:
-		history.pop_front()
-	career["history"] = history
-	career["last_match"] = result
-	CareerStats.record(career, result)
-	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
+	# Claim completion before mutating any career counters.
+	match_busy = false
+	CareerProgress.apply_faceit_result(career, pending_lobby, result)
 	room_result = result
 	pending_lobby = {}
 	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.save_career(career)
-	match_busy = false
 	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
 	if not saved:
 		match_status += "  |  Save failed. Progress is only in memory."

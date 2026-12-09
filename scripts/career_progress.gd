@@ -1,0 +1,37 @@
+extends RefCounted
+
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const CareerStats = preload("res://scripts/career_stats.gd")
+const ProCareer = preload("res://scripts/pro_career.gd")
+
+
+# Called only by the match room after claiming the completion.
+static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> void:
+	career["matches"] = int(career.get("matches", 0)) + 1
+	if bool(result["won"]):
+		career["wins"] = int(career.get("wins", 0)) + 1
+		career["streak"] = maxi(0, int(career.get("streak", 0))) + 1
+	else:
+		career["losses"] = int(career.get("losses", 0)) + 1
+		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
+
+	FaceitWorld.apply_match(career, pending_lobby, result)
+	var previous_elo := int(career.get("elo", 650))
+	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
+	result["elo_delta"] = int(career["elo"]) - previous_elo
+	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + 0.15), 0.1)
+	career["day"] = int(career.get("day", 1)) + 1
+
+	var history: Array = career.get("history", [])
+	history.append({
+		"won": bool(result["won"]),
+		"score": "%d-%d" % [int(result["our_score"]), int(result["enemy_score"])],
+		"opponent": str(result["opponent"]),
+		"elo_delta": int(result["elo_delta"])
+	})
+	while history.size() > 20:
+		history.pop_front()
+	career["history"] = history
+	career["last_match"] = result
+	CareerStats.record(career, result)
+	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)

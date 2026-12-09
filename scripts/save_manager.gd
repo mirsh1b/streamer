@@ -15,15 +15,39 @@ func _read(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parser := JSON.new()
+	var status := parser.parse(file.get_as_text())
 	file.close()
-	if parsed is Dictionary and parsed.has("player_name") and parsed.has("elo"):
-		return parsed
-	return {}
+	if status != OK or not parser.data is Dictionary:
+		return {}
+	var parsed: Dictionary = parser.data
+	if not parsed.has("player_name") or not parsed.has("elo"):
+		return {}
+	# Old saves can omit newer fields; reject invalid types without losing the backup.
+	var defaults := GameData.fresh_career()
+	for key in defaults:
+		if not parsed.has(key):
+			continue
+		var expected := typeof(defaults[key])
+		var actual := typeof(parsed[key])
+		if expected == TYPE_INT or expected == TYPE_FLOAT:
+			if actual != TYPE_INT and actual != TYPE_FLOAT:
+				return {}
+		elif actual != expected:
+			return {}
+		if expected == TYPE_ARRAY:
+			for entry in parsed[key]:
+				if not entry is Dictionary:
+					return {}
+	return parsed
 
 
 func _read_recoverable(path: String) -> Dictionary:
 	var parsed := _read(path)
+	if not parsed.is_empty():
+		return parsed
+	# A fully written temporary file can survive an interrupted commit.
+	parsed = _read(path + ".tmp")
 	return _read(path + ".bak") if parsed.is_empty() else parsed
 
 
@@ -44,6 +68,10 @@ func _write(path: String, career: Dictionary) -> bool:
 		return false
 	var temp := absolute + ".tmp"
 	var backup := absolute + ".bak"
+	# Preserve an interrupted write if it is the only recoverable copy.
+	if _read(absolute).is_empty() and _read(backup).is_empty() and not _read(temp).is_empty():
+		if DirAccess.rename_absolute(temp, backup) != OK:
+			return false
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
@@ -120,10 +148,10 @@ func slot_info(slot: int) -> Dictionary:
 	if path.is_empty():
 		return {}
 	var parsed := _read_recoverable(path)
-	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")
+	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	if parsed.is_empty():
 		return {"slot": slot, "occupied": exists, "damaged": exists}
-	var modified := maxi(FileAccess.get_modified_time(path), FileAccess.get_modified_time(path + ".bak"))
+	var modified := maxi(FileAccess.get_modified_time(path), maxi(FileAccess.get_modified_time(path + ".bak"), FileAccess.get_modified_time(path + ".tmp")))
 	return {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day", 1)), "matches": int(parsed.get("matches", 0)), "modified": modified}
 
 
