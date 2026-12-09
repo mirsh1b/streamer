@@ -23,6 +23,15 @@ var confirmed_index := -1
 var winning_card: Control
 var reveal_target := 0.0
 var preview_list: HFlowContainer
+var triple_button: Button
+var odds_label: Label
+var case_cards: Array[Button]=[]
+var case_prices: Array[Label]=[]
+var batch: Array=[]
+var confirmed_count := 0
+var extra_box: VBoxContainer
+var extra_tracks: Array=[]
+const ART_PATH := "res://assets/cases/case_art.webp"
 
 func loc(ru: String,en: String) -> String:
 	return page_ui.loc(ru,en)
@@ -47,9 +56,12 @@ func setup(ui: Control,page: Control) -> void:
 	for i in range(3): picker.add_item(Cases.LABELS[i] if host.ui_language=="ru" else Cases.LABELS_EN[i])
 	picker.item_selected.connect(_select)
 	add_child(picker)
+	picker.hide()
+	_build_cases()
 	cost_label=_label("",16,ACCENT)
 	add_child(cost_label)
-	add_child(_label(loc("Обычный 80% · Запрещённый 16% · Засекреченный 3,2% · Тайный 0,6% · Особый 0,2%","Common 80% · Restricted 16% · Classified 3.2% · Covert 0.6% · Special 0.2%"),12,Color("#a5b5c5")))
+	odds_label=_label("",12,Color("#a5b5c5"))
+	add_child(odds_label)
 	add_child(_label(loc("Дубликат автоматически продаётся рынку по 95% текущей цены. Нельзя вывести деньги из игры.","Duplicates are sold to the exchange for 95% of the current quote. No cash-out."),12,Color("#a5b5c5")))
 	reel=Control.new()
 	reel.custom_minimum_size=Vector2(0,142)
@@ -73,6 +85,9 @@ func setup(ui: Control,page: Control) -> void:
 	marker.anchor_bottom=1.0
 	marker.offset_left=-1
 	marker.offset_right=1
+	extra_box=VBoxContainer.new()
+	extra_box.add_theme_constant_override("separation",6)
+	add_child(extra_box)
 	result_label=_label("",16)
 	add_child(result_label)
 	var actions := HFlowContainer.new()
@@ -80,8 +95,14 @@ func setup(ui: Control,page: Control) -> void:
 	open_button=Button.new()
 	open_button.name="SkinCaseOpen"
 	open_button.custom_minimum_size=Vector2(220,40)
-	open_button.pressed.connect(_confirm)
+	open_button.pressed.connect(_confirm.bind(1))
 	actions.add_child(open_button)
+	triple_button=Button.new()
+	triple_button.name="SkinCaseOpenTriple"
+	triple_button.custom_minimum_size=Vector2(220,40)
+	triple_button.pressed.connect(_confirm.bind(3))
+	actions.add_child(triple_button)
+	move_child(actions,reel.get_index())
 	skip_button=Button.new()
 	skip_button.text=loc("Пропустить анимацию","Skip animation")
 	skip_button.pressed.connect(_finish)
@@ -99,17 +120,21 @@ func setup(ui: Control,page: Control) -> void:
 	confirmation.canceled.connect(_cancel_confirmation)
 	add_child(confirmation)
 	last=host.career.get("skin_market",{}).get("case_last",{}).duplicate(true)
-	if not last.is_empty():
-		winning_card=_card(str(last["id"]),true)
-		strip.add_child(winning_card)
-		_center_last.call_deferred()
+	batch=host.career.get("skin_market",{}).get("case_last_batch",[]).duplicate(true)
+	if batch.is_empty() and not last.is_empty(): batch=[last]
+	if not batch.is_empty(): _populate_tracks(false)
 	_update()
 	_preview()
 	_show_last()
 
 func _center_last() -> void:
-	if not busy and is_instance_valid(winning_card):
-		strip.position.x=_target()
+	if busy: return
+	if is_instance_valid(winning_card): strip.position.x=_target()
+	for track in extra_tracks:
+		var lane: Control=track["reel"]
+		var belt: HBoxContainer=track["strip"]
+		var winner: Control=track["winner"]
+		if is_instance_valid(winner): belt.position.x=lane.size.x*0.5-winner.position.x-winner.size.x*0.5
 
 func _target() -> float:
 	if not is_instance_valid(winning_card): return 0.0
@@ -118,6 +143,7 @@ func _target() -> float:
 func _select(index: int) -> void:
 	if busy: return
 	choice=index
+	picker.select(index)
 	_update()
 	_preview()
 
@@ -125,8 +151,17 @@ func _update() -> void:
 	var s: Dictionary=host.career.get("skin_market",{})
 	var price := Cases.price(s,choice)
 	cost_label.text=loc("Цена $%d · Осталось открытий сегодня: %d / %d · NPC открыли: %d","Price $%d · Openings left today: %d / %d · NPC openings: %d")%[price,Cases.remaining(host.career),Cases.MAX_DAILY,int(s.get("case_npc",0))]
-	open_button.text=loc("Открыть за $%d","Open for $%d")%price
+	open_button.text=loc("Открыть ×1 · $%d","Open ×1 · $%d")%price
+	triple_button.text=loc("Открыть ×3 · $%d","Open ×3 · $%d")%(price*3)
+	var odds: Array=Cases.ODDS[choice]
+	odds_label.text=loc("Обычный %.2f%% · Запрещённый %.2f%% · Засекреченный %.2f%% · Тайный %.2f%% · Особый %.2f%%","Common %.2f%% · Restricted %.2f%% · Classified %.2f%% · Covert %.2f%% · Special %.2f%%")%[float(odds[0])/100.0,float(odds[1])/100.0,float(odds[2])/100.0,float(odds[3])/100.0,float(odds[4])/100.0]
+	odds_label.text+="\n"+loc("Средняя стоимость выпадения $%d · Вероятность получить предмет дешевле кейса %.1f%%","Average drop value $%d · Chance of drop worth less than case %.1f%%")%[roundi(Cases.expected_value(s,choice)),Cases.loss_probability(s,choice)*100.0]
+	for i in range(case_cards.size()):
+		case_prices[i].text="$%d"%Cases.price(s,i)
+		case_cards[i].disabled=busy
+		case_cards[i].add_theme_stylebox_override("normal",SharedUI.surface(Color("#222937"),Color(Cases.COLORS[i]) if i==choice else Color("#344051"),8))
 	open_button.disabled=busy or not page_ui.owns() or not page_ui._peer_allowed() or Cases.remaining(host.career)<=0 or Market.wallet(host.career)<price or s.get("own",[]).size()>=Cases.MAX_ITEMS or price<=0
+	triple_button.disabled=open_button.disabled or Cases.remaining(host.career)<3 or Market.wallet(host.career)<price*3 or s.get("own",[]).size()+3>Cases.MAX_ITEMS
 	picker.disabled=busy
 	skip_button.visible=busy
 
@@ -165,38 +200,47 @@ func _show_last() -> void:
 	if last.is_empty():
 		result_label.text=loc("Предмет появится здесь после открытия.","Your item will appear here after opening.")
 		return
-	var id := str(last["id"])
-	var name_label := str(Market.item(id).get("name",id))
-	result_label.text=loc("Выпало: %s · Стоимость на момент открытия $%d · Цена кейса $%d","Received: %s · Value at opening $%d · Case price $%d")%[name_label,int(last.get("value",0)),int(last["cost"])]
-	if bool(last.get("duplicate",false)):
-		result_label.text+=loc(" · Дубликат продан за $%d"," · Duplicate sold for $%d")%int(last["payout"])
-	else: result_label.text+=loc(" · Получен в инвентарь"," · Added to inventory")
+	var lines: PackedStringArray=[]
+	var spent := 0
+	var returned := 0
+	for result in batch:
+		var id := str(result["id"])
+		var value := int(result.get("payout",0)) if bool(result.get("duplicate",false)) else int(result.get("value",0))
+		spent+=int(result["cost"])
+		returned+=value
+		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
+	lines.append(loc("Затраты $%d · Стоимость полученного $%d · Итог %+d $","Spent $%d · Received value $%d · Net %+d $")%[spent,returned,returned-spent])
+	result_label.text="\n".join(lines)
 
-func _confirm() -> void:
-	if busy or not page_ui.owns() or not page_ui._peer_allowed(): return
+func _confirm(count: int = 1) -> void:
+	if busy or not page_ui.owns() or not page_ui._peer_allowed() or count not in [1,3]: return
+	if Cases.remaining(host.career)<count: return
 	host._pause_clock(false)
 	confirmed_index=choice
-	confirmed_price=Cases.price(host.career.get("skin_market",{}),choice)
-	confirmation.dialog_text=loc("Потратить $%d игровых денег на одно открытие? Результат случайный.","Spend $%d of career money on one random opening?")%confirmed_price
+	confirmed_count=count
+	confirmed_price=Cases.price(host.career.get("skin_market",{}),choice)*count
+	confirmation.dialog_text=loc("Открыть %d × %s за $%d игровых денег? Результаты случайные.","Open %d × %s for $%d career money? Results are random.")%[count,Cases.LABELS[choice],confirmed_price]
 	confirmation.popup_centered()
 
 func _cancel_confirmation() -> void:
 	confirmed_index=-1
 	confirmed_price=0
+	confirmed_count=0
 
 func _open() -> void:
 	if busy or confirmed_index<0 or confirmed_price<=0: return
 	var index := confirmed_index
 	var expected := confirmed_price
+	var count := confirmed_count
 	_cancel_confirmation()
 	if not page_ui.owns() or not page_ui._peer_allowed(): return
 	var market := Market.state(host.career)
 	var before := {}
-	for key in ["own","stock","flow","case_minted","case_last","player_history"]: before[key]=market[key].duplicate(true)
+	for key in ["own","stock","flow","case_minted","case_last","case_last_batch","player_history"]: before[key]=market[key].duplicate(true)
 	for key in ["treasury","case_total","case_npc","case_spent","case_player_day","case_player_count","case_player_total","case_player_spent"]: before[key]=market[key]
 	var cash := Market.wallet(host.career)
-	var result := Cases.open_player(host.career,index,expected)
-	if result.is_empty():
+	var results := Cases.open_batch(host.career,index,count,expected)
+	if results.is_empty():
 		result_label.text=loc("Открытие недоступно. Проверь баланс, цену и дневной лимит.","Opening unavailable. Check balance, price and daily limit.")
 		_update()
 		return
@@ -206,40 +250,135 @@ func _open() -> void:
 		result_label.text=loc("Не удалось сохранить. Деньги возвращены.","Save failed. Money restored.")
 		_update()
 		return
-	last=result
+	batch=results
+	last=results[-1]
 	if is_instance_valid(host.browser_shell): host.browser_shell.refresh_status()
 	busy=true
 	_update()
 	result_label.text=loc("Результат сохранён. Открытие…","Result saved. Revealing…")
 	_animate()
 
-func _animate() -> void:
+
+func _build_cases() -> void:
+	var cards := HFlowContainer.new()
+	cards.add_theme_constant_override("h_separation",10)
+	cards.add_theme_constant_override("v_separation",8)
+	add_child(cards)
+	var art: Texture2D=load(ART_PATH) as Texture2D if ResourceLoader.exists(ART_PATH) else null
+	for i in range(3):
+		var button := Button.new()
+		button.name="SkinCaseCard_%d"%i
+		button.custom_minimum_size=Vector2(180,154)
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_select.bind(i))
+		cards.add_child(button)
+		case_cards.append(button)
+		var col := VBoxContainer.new()
+		col.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		button.add_child(col)
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		col.offset_left=8
+		col.offset_right=-8
+		col.offset_top=5
+		col.offset_bottom=-5
+		var picture := TextureRect.new()
+		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		picture.custom_minimum_size.y=94
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if art!=null:
+			var atlas := AtlasTexture.new()
+			atlas.atlas=art
+			atlas.region=Rect2(float(art.get_width())*i/3.0,0,float(art.get_width())/3.0,art.get_height())
+			picture.texture=atlas
+		col.add_child(picture)
+		var title := _label(Cases.LABELS[i],16,Color(Cases.COLORS[i]))
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		col.add_child(title)
+		var amount := _label("",14,Color("#e5edf6"))
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		amount.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		col.add_child(amount)
+		case_prices.append(amount)
+
+func _new_lane() -> Dictionary:
+	var lane := Control.new()
+	lane.custom_minimum_size=Vector2(0,142)
+	lane.clip_contents=true
+	extra_box.add_child(lane)
+	var bg := ColorRect.new()
+	bg.color=Color("#151a23")
+	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	lane.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var belt := HBoxContainer.new()
+	belt.add_theme_constant_override("separation",8)
+	lane.add_child(belt)
+	var marker := ColorRect.new()
+	marker.color=Color(Cases.COLORS[choice])
+	marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	lane.add_child(marker)
+	marker.anchor_left=0.5
+	marker.anchor_right=0.5
+	marker.anchor_bottom=1.0
+	marker.offset_left=-1
+	marker.offset_right=1
+	lane.resized.connect(_center_last)
+	return {"reel":lane,"strip":belt,"winner":null}
+
+func _populate_tracks(animated: bool) -> void:
 	for child in strip.get_children():
 		strip.remove_child(child)
 		child.queue_free()
+	for child in extra_box.get_children():
+		extra_box.remove_child(child)
+		child.queue_free()
+	extra_tracks.clear()
+	winning_card=null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	# Decorative tiles use the same distribution as actual drops; they never
-	# influence the recorded outcome or imply an increased chance of rare loot.
-	winning_card=null
-	for i in range(17):
-		var id := str(last["id"]) if i==12 else str(Cases._roll(int(last["case"]),rng)["id"])
-		var card := _card(id,true)
-		strip.add_child(card)
-		if i==12: winning_card=card
-	strip.position=Vector2.ZERO
+	for i in range(batch.size()):
+		var result: Dictionary=batch[i]
+		var track: Dictionary={"reel":reel,"strip":strip,"winner":null} if i==0 else _new_lane()
+		var belt: HBoxContainer=track["strip"]
+		belt.position=Vector2.ZERO
+		for j in range(17 if animated else 1):
+			var is_winner := j==12 or not animated
+			var id := str(result["id"]) if is_winner else str(Cases._roll(int(result["case"]),rng)["id"])
+			var card := _card(id,true)
+			belt.add_child(card)
+			if is_winner:
+				track["winner"]=card
+				card.name="CaseResult_%d"%i
+		if i==0: winning_card=track["winner"]
+		else: extra_tracks.append(track)
+	_center_last.call_deferred()
+
+func _animate() -> void:
+	_populate_tracks(true)
+	await get_tree().process_frame
+	if not is_inside_tree() or not busy: return
 	await get_tree().process_frame
 	if not is_inside_tree() or not busy: return
 	reveal_target=_target()
-	animation=create_tween()
+	animation=create_tween().set_parallel(true)
 	animation.tween_property(strip,"position:x",reveal_target,2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for i in range(extra_tracks.size()):
+		var track: Dictionary=extra_tracks[i]
+		var lane: Control=track["reel"]
+		var belt: HBoxContainer=track["strip"]
+		var winner: Control=track["winner"]
+		var target := lane.size.x*0.5-winner.position.x-winner.size.x*0.5
+		animation.tween_property(belt,"position:x",target,2.4+0.25*float(i+1)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	animation.finished.connect(_finish)
 
 func _finish() -> void:
 	if not busy: return
 	if animation!=null and animation.is_valid(): animation.kill()
-	strip.position.x=_target()
 	busy=false
+	_center_last()
+	_center_last.call_deferred()
 	_show_last()
 	_update()
 	if page_ui.embedded and is_instance_valid(page_ui.wallet_value):
