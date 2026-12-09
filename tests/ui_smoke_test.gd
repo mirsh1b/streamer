@@ -190,6 +190,10 @@ func _run() -> void:
 	assert(profile_box.find_child("ProfileColumns",true,false) is HFlowContainer)
 	assert(profile_box.find_child("RatingTrend",true,false)!=null)
 	assert(UIStrings.layout_defects(profile_box).is_empty(),"NPC profile has collapsed labels.")
+	var attributes := profile_box.find_child("ProfileAttributes",true,false) as Control
+	assert(attributes.size.y<600.0,"Attributes card grew beyond a readable layout.")
+	var identity := profile_box.find_child("ProfileIdentity",true,false) as Control
+	assert(identity.size.y<600.0,"Identity card grew beyond a readable layout.")
 	for tab in ["FACEIT","CAREER","SOCIAL","ATTRIBUTES"]:
 		game.call("_set_profile_tab",tab)
 		await process_frame

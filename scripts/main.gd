@@ -427,7 +427,11 @@ func _build_shell() -> void:
 	var available := get_viewport_rect().size.x
 	cyber_balance_label.visible = available >= 1120.0
 	cyber_motivation_group.visible = available >= 1030.0
-	notices.clip_text = true
+	notices.tooltip_text = _t("NOTIFICATIONS")
+	notices.text = ""
+	notices.icon = VisualAssets.nav_icon("INBOX",false)
+	notices.add_theme_constant_override("icon_max_width",18)
+	notices.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notices.custom_minimum_size.x = 38
 	top_title.clip_text = true
 	faceit_top = HBoxContainer.new()
@@ -3123,7 +3127,7 @@ func _cyber_resize() -> void:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS"]:
 		return
 	if active_page == "SOCIAL" and get_viewport().gui_get_focus_owner() is LineEdit:
 		return

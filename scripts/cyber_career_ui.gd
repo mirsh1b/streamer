@@ -108,8 +108,8 @@ static func _value(ui,parent: Control,title: String,value: String,tint: Color = 
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(heading)
 	var number: Label = ui._label(value,12,tint,true)
-	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	number.size_flags_horizontal = Control.SIZE_FILL
+	number.autowrap_mode = TextServer.AUTOWRAP_OFF if value.length()<=18 else TextServer.AUTOWRAP_WORD_SMART
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(number)
 

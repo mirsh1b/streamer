@@ -343,6 +343,7 @@ func _show_view(view: String) -> void:
 		message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		notice.add_child(message)
 		content.move_child(notice.get_parent().get_parent(), 0)
+	InterfaceUI.stabilize_layout(content)
 	if view_tween != null and view_tween.is_valid():
 		view_tween.kill()
 	content.modulate.a = 1.0

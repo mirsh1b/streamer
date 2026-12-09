@@ -72,6 +72,9 @@ func _run() -> void:
 			await process_frame
 			var body := menu.get("content") as Control
 			assert(body.size.x > 0 and body.get_global_rect().end.x <= menu.size.x + 1.0, "Menu layout overflow: " + view)
+			var layout: Script = load("res://scripts/interface_ui.gd") as Script
+			var defects: PackedStringArray = layout.call("layout_defects",body)
+			assert(defects.is_empty(),"Collapsed menu text: "+"; ".join(defects))
 	root.size = Vector2i(1920, 1080)
 	menu.call("_show_view", "HOME")
 	await process_frame
