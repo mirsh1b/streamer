@@ -39,7 +39,8 @@ var settings: Dictionary = {}
 var pinned_commit := ""
 var selected_tab := 0
 var check_button: Button
-var offline_button: Button
+var update_button: Button
+var checking_remote := false
 var tab_status: Label
 var self_button: Button
 var self_version: Label
@@ -216,8 +217,11 @@ func build() -> void:
 	label("FROM FACEIT",Rect2(55,171,575,68),53,WHITE,true)
 	label("TO LEGEND",Rect2(55,240,575,86),69,Color("#ff573c"),true)
 	label("ПУТЬ КИБЕРСПОРТСМЕНА",Rect2(58,340,540,40),22,MUTED,true)
-	play = button("▶  УСТАНОВИТЬ И ИГРАТЬ",Rect2(40,471,421,74),primary,true)
+	play = button("▶  ИГРАТЬ",Rect2(40,471,242,74),launch_installed,true)
 	play.name = "Play"
+	update_button = button("↻  ОБНОВИТЬ",Rect2(294,471,198,74),update_game)
+	update_button.name = "UpdateGame"
+	update_button.add_theme_font_size_override("font_size",19)
 	repair = button("✓  Проверить файлы",Rect2(502,483,206,49),repair_files)
 	repair.name = "Repair"
 	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4)).name = "Settings"
@@ -230,9 +234,7 @@ func build() -> void:
 	check_button = button("Проверить обновления",Rect2(64,646,220,30),check_remote)
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
-	offline_button = button("Играть установленную",Rect2(293,646,207,30),launch_installed)
-	offline_button.name = "OfflinePlay"
-	offline_button.add_theme_font_size_override("font_size",14)
+	label("Обновление по желанию",Rect2(293,646,220,30),14,MUTED)
 	status = label("Готов к проверке",Rect2(526,574,568,32),17,WHITE,true)
 	progress = ProgressBar.new()
 	progress.position = Vector2(526,616)
@@ -394,11 +396,14 @@ func refresh() -> void:
 	self_button.text = "↻  Установить лаунчер v%d" % int(self_remote["number"]) if self_available() else "↻  Обновить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
 	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("1a1a1e"),ORANGE if self_available() else Color("303035")))
-	play.disabled = locked
+	play.disabled = (busy and not checking_remote) or _game_running() or not U.present(local)
 	repair.disabled = locked
 	check_button.disabled = locked
-	offline_button.disabled = locked or not U.valid(local)
-	play.text = "ИГРА ЗАПУЩЕНА" if _game_running() else ("▶  УСТАНОВИТЬ И ИГРАТЬ" if local.is_empty() else ("▶  ОБНОВИТЬ И ИГРАТЬ" if update_available() else "▶  ИГРАТЬ"))
+	play.text = "ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ"
+	play.tooltip_text = "Запустить установленную версию без скачивания обновлений"
+	update_button.text = "↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ"
+	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (remote_ok and same_build)))
+	update_button.tooltip_text = "Установка обновления по желанию, без автоматического запуска игры"
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	if not remote.is_empty():
@@ -773,6 +778,7 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 
 func check_remote() -> bool:
 	if busy or _game_running(): return false
+	checking_remote = true
 	busy = true
 	status.text = "Проверка обновлений…"
 	refresh()
@@ -800,6 +806,7 @@ func check_remote() -> bool:
 		details.tooltip_text = ""
 	online = ok
 	if not ok: remote = {}
+	checking_remote = false
 	busy = false
 	if ok:
 		status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Установлена актуальная версия" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
@@ -808,16 +815,22 @@ func check_remote() -> bool:
 	refresh()
 	return ok
 
-func primary() -> void:
+func update_game() -> void:
 	if busy or _game_running(): return
-	if local.is_empty() and not online:
-		if not await check_remote(): return
-	if local.is_empty() or update_available():
-		if not await install(remote): return
-	launch_installed()
+	# Freeze the chosen manifest until completion; checking never starts a download.
+	if not pinned_commit.is_empty():
+		status.text = "Сначала сними фиксацию версии в настройках"
+		return
+	if not online and not await check_remote(): return
+	if _game_running(): return
+	if not U.valid(remote): return
+	if U.valid(local) and remote["commit"]==local["commit"]:
+		status.text = "Установлена актуальная версия"
+		return
+	await install(remote.duplicate(true))
 
 func launch_installed() -> void:
-	if busy or _game_running(): return
+	if (busy and not checking_remote) or _game_running(): return
 	if not U.verify(local):
 		status.text = "Файлы отсутствуют или повреждены. Проверь файлы."
 		return
