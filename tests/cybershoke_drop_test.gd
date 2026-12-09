@@ -22,14 +22,26 @@ func _winning(seed_value: String,quality: String) -> int:
 func _run() -> void:
 	# Distribution uses the actual production roll, not a mock RNG.
 	var outcomes := {"COMMON":0,"MEDIUM":0,"RARE":0}
+	var baseline := {"COMMON":0,"MEDIUM":0,"RARE":0}
+	var rng := RandomNumberGenerator.new()
 	for i in range(1,240001):
+		rng.seed = ("long-run-balance/attempt/%d"%i).hash()
+		var old := ""
+		if rng.randi_range(1,240)==1:
+			var quality := rng.randi_range(0,999)
+			old = "COMMON" if quality<950 else ("MEDIUM" if quality<990 else "RARE")
+			baseline[old] += 1
 		var result := Drop.roll("long-run-balance",i)
+		if old=="COMMON":
+			assert(result=="" or result=="COMMON")
+		else:
+			assert(result==old,"Medium/rare/empty outcomes must remain unchanged")
 		if not result.is_empty():
 			outcomes[result] += 1
-	var total := int(outcomes["COMMON"])+int(outcomes["MEDIUM"])+int(outcomes["RARE"])
-	assert(total>850 and total<1150)
-	assert(float(outcomes["COMMON"])/total>0.90 and int(outcomes["RARE"])>0 and float(outcomes["RARE"])/total<0.03)
-	print("DROP_DISTRIBUTION ",JSON.stringify(outcomes))
+	var ratio := float(outcomes["COMMON"])/maxi(1,int(baseline["COMMON"]))
+	assert(ratio>0.20 and ratio<0.30)
+	assert(outcomes["MEDIUM"]==baseline["MEDIUM"] and outcomes["RARE"]==baseline["RARE"])
+	print("DROP_DISTRIBUTION ",JSON.stringify({"before":baseline,"after":outcomes,"common_ratio":ratio}))
 	var c := Data.fresh_career()
 	c["day"] = 20
 	Calendar.state(c)["minute"] = 600

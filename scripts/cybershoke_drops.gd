@@ -34,7 +34,11 @@ static func roll(seed_value: String,attempt: int) -> String:
 	if rng.randi_range(1,ODDS)!=1:
 		return ""
 	var quality := rng.randi_range(0,999)
-	return "COMMON" if quality<950 else ("MEDIUM" if quality<990 else "RARE")
+	# Only common gifts become four times rarer. Rejected common rolls
+	# remain empty; medium and rare outcomes retain their original odds.
+	if quality<950:
+		return "COMMON" if rng.randi_range(1,4)==1 else ""
+	return "MEDIUM" if quality<990 else "RARE"
 
 static func eligible_price(quality: String,amount: int) -> bool:
 	match quality:
