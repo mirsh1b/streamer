@@ -31,13 +31,16 @@ func _run() -> void:
 		assert(site.get("section")==key)
 		if key=="sell":
 			var draft := site.find_child("DarknetSaveSale",true,false) as Button
-			assert(is_instance_valid(draft) and not draft.disabled)
+			assert(is_instance_valid(draft) and draft.disabled)
+			for checkbox in site.find_children("*","CheckBox",true,false):
+				checkbox.button_pressed=true
+			assert(not draft.disabled)
 			draft.pressed.emit()
 			await process_frame
-			assert(game.get("career")["darknet_drafts"]["sale"].has("main"))
+			assert(game.get("career")["darknet_market"]["listings"].has("faceit_you_main"))
 			assert(int(game.get("career")["pro_career"]["balance"])==balance)
 			var disk: Dictionary=saves.call("load_career")
-			assert(disk["darknet_drafts"]["sale"].has("main"))
+			assert(disk["darknet_market"]["listings"].has("faceit_you_main"))
 	browser.call("_address_entered","next-round.local/darknet")
 	assert(game.get("active_page")=="DARKNET")
 	browser.call("open_site","home")

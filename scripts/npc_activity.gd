@@ -272,6 +272,8 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	var kind := category(p)
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
 	if rating_reaction(p,day)=="TRAIN": chance += 25
+	if bool(p.get("faceit_no_account",false)) and p.get("faceit_reentry",{}).get("decision")=="TRAIN":
+		chance+=20
 	chance = clampi(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day),5,95)
 	return _roll(p,day,"training")<chance
 
@@ -374,7 +376,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	return "ONLINE"
 
 static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> bool:
-	return not dm_busy(c,str(p.get("id","")),day,minute) and routine_status(c,p,day,minute,background)=="ONLINE"
+	return not bool(p.get("faceit_no_account",false)) and not dm_busy(c,str(p.get("id","")),day,minute) and routine_status(c,p,day,minute,background)=="ONLINE"
 
 static func aim_busy(p: Dictionary,day: int,minute: int) -> bool:
 	var at := (day-1)*1440+minute

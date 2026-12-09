@@ -431,6 +431,8 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 	return true
 
 static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> String:
+	if bool(Accounts.owner(c,id).get("faceit_no_account",false)):
+		return "NO FACEIT ACCOUNT"
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
 		return "RETIRED"
 	var reservation := Activity.commitment_for(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60)))
@@ -828,6 +830,7 @@ static func reset_elo(elo: int) -> int:
 static func _season_baseline(career: Dictionary, accounts: Dictionary) -> Dictionary:
 	var baseline := {}
 	for p in career.get("faceit_players", []):
+		if bool(p.get("faceit_no_account",false)): continue
 		baseline[p["id"]] = int(p["elo"])
 	for p in accounts["npc"].values():
 		baseline[p["id"]] = int(p["elo"])
@@ -924,6 +927,7 @@ static func sync_season(career: Dictionary) -> Dictionary:
 				q["status"] = "EXPIRED"
 		var removed := 0
 		for p in career.get("faceit_players", []):
+			if bool(p.get("faceit_no_account",false)): continue
 			var old_elo := int(p["elo"])
 			p["elo"] = reset_elo(old_elo)
 			removed += old_elo - int(p["elo"])

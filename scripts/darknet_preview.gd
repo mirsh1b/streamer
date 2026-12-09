@@ -4,6 +4,7 @@ extends RefCounted
 # published listing, and neither a draft nor an estimate authorizes a payment.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
+const Trade = preload("res://scripts/darknet_trade.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const SECTIONS := ["market","sell","boost","boosters","deals","messages","risks"]
@@ -57,25 +58,19 @@ static func public_history(history: Array) -> Array:
 	return result
 
 static func offers(c: Dictionary) -> Array:
-	var result: Array = []
-	var day := int(c.get("day",1))
-	var intentions: Dictionary = c.get("faceit_account_economy",{}).get("intentions",{})
-	var people := {}
-	for p in c.get("faceit_players",[]):
-		people[str(p.get("id",""))]=p
-	var aliases: Dictionary = c.get("faceit_accounts",{}).get("npc",{})
-	for owner in intentions:
-		var intent: Dictionary = intentions[owner]
-		if intent.get("kind","")!="SELL" or not people.has(owner): continue
-		var p: Dictionary = people[owner]
-		if p.has("retired_day") or AntiCheat.protected_identity(p) or Moderation.banned(c,str(owner)): continue
-		var id := str(intent.get("account_id",""))
-		var source: Dictionary = p if id==str(owner) else aliases.get(id,{})
-		if source.is_empty() or (id!=str(owner) and str(source.get("owner",""))!=str(owner)) or bool(source.get("locked",false)) or Moderation.banned(c,id): continue
-		var price := Market.quote(source,day)
-		if price<=0: continue
-		var history := public_history(source.get("history",[]))
-		result.append({"lot":("darknet-lot/"+id).sha256_text().substr(0,10),"seller":alias(str(owner)),"elo":int(source.get("elo",650)),"matches":int(source.get("matches",0)),"created":int(source.get("created",source.get("joined",day))),"history":history,"price":price})
+	var result: Array=[]
+	var day:=int(c.get("day",1))
+	for row in Trade.state(c)["listings"].values():
+		var owner:=str(row["seller"])
+		if not Trade.eligible(c,owner,day) or day-int(row["day"])>=Trade.EXPIRY: continue
+		var a:=Trade.find(c,owner,str(row["uid"]))
+		if a.is_empty() or a["locked"]: continue
+		var data: Dictionary=a["data"]
+		var nickname:=str(a["name"])
+		# Legacy NPC identity and main account share a name; mask this until transfer.
+		if owner!="you" and nickname==str(Trade.person(c,owner).get("name","")):
+			nickname=nickname.left(2)+"•••"
+		result.append({"lot":Trade.public_lot(row),"seller":alias(owner),"name":nickname,"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"created":int(a["created"]),"history":public_history(data.get("faceit_history",[])),"price":int(row["price"]),"own":owner=="you","available":not Trade.busy(c,owner),"listed":int(row["day"])})
 	result.sort_custom(func(a: Dictionary,b: Dictionary):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["lot"])<str(b["lot"]))
 	return result
 

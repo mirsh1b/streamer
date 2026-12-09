@@ -99,7 +99,7 @@ static func refresh(c: Dictionary, day: int, protected_identity: Callable) -> vo
 		if id.is_empty() or not c.get("skin_market",{}).get("npc",{}).has(id): continue
 		# Primary accounts still use the legacy identity projection until task 1
 		# migration is complete. Never fabricate a replacement or a listing.
-		var owned: Array = [p]+aliases.get(id,[])
+		var owned: Array = ([] if bool(p.get("faceit_no_account",false)) else [p])+aliases.get(id,[])
 		var choice := intent(p,funds(c,id),owned,day)
 		if not choice.is_empty(): intentions[id]=choice
 	s["last_day"]=day

@@ -47,6 +47,7 @@ static func standings(c: Dictionary, day: int = -1) -> Array:
 	var profiles: Array = c.get("faceit_players", []).duplicate()
 	profiles.append_array(accounts["npc"].values())
 	for p in profiles:
+		if bool(p.get("faceit_no_account",false)): continue
 		var id := str(p["id"])
 		var played := maxi(0, int(p.get("matches", 0)) - int(baseline.get(id, 0)))
 		if played < MIN_MATCHES or Moderation.banned(c, id, at):

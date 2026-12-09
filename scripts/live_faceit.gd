@@ -109,7 +109,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if busy.has(owner) or excluded_owners.has(owner): continue
 		var p: Dictionary = by_id.get(owner,{})
 		if p.is_empty() or Moderation.banned(career,str(owner),day) or not Activity.can_play(career,p,day,at): continue
-		var profile := Accounts.background_profile(career,p,day,aliases) if clock_driven else p
+		var profile := Accounts.background_profile(career,p,day,aliases) if clock_driven else Accounts.primary_profile(p)
 		if profile.is_empty() or Moderation.banned(career,str(profile["id"]),day): continue
 		if World.potential_account_buyer(profile):
 			rare.append(profile)

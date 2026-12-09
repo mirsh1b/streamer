@@ -147,7 +147,7 @@ static func valid_name(c: Dictionary, raw: String, exclude: String = "") -> bool
 		if id != exclude and str(s["own"][id]["name"]).nocasecmp_to(name) == 0:
 			return false
 	for p in c.get("faceit_players", []):
-		if str(p["name"]).nocasecmp_to(name) == 0:
+		if str(p["name"]).nocasecmp_to(name) == 0 or str(p.get("faceit_name","")).nocasecmp_to(name)==0:
 			return false
 	for p in s["npc"].values():
 		if str(p["name"]).nocasecmp_to(name) == 0:
@@ -370,6 +370,7 @@ static func aliases_for(c: Dictionary, id: String) -> Array:
 static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator, established: bool) -> bool:
 	var s := state(c)
 	var existing := aliases_for(c, str(p["id"]))
+	if bool(p.get("faceit_no_account",false)): return false
 	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
 		return false
 	var owner_key := str(p["id"])
@@ -404,7 +405,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 
 static func _candidates(c: Dictionary) -> Array:
 	return c.get("faceit_players", []).filter(func(p: Dictionary) -> bool:
-		return not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
+		return not bool(p.get("faceit_no_account",false)) and not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
 
 static func ensure_npcs(c: Dictionary) -> void:
 	var s := state(c)
@@ -464,6 +465,12 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 	view["account_buyer"] = false
 	return view
 
+static func primary_profile(p: Dictionary) -> Dictionary:
+	if not p.has("faceit_name"): return p
+	var view:=p.duplicate()
+	view["name"]=p["faceit_name"]
+	return view
+
 static func npc_profiles(c: Dictionary) -> Array:
 	var result: Array = []
 	for id in state(c)["npc"]:
@@ -484,10 +491,10 @@ static func aliases_by_owner(c: Dictionary) -> Dictionary:
 static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary) -> Dictionary:
 	var alternatives: Array = by_owner.get(p["id"], [])
 	if alternatives.is_empty():
-		return p
+		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100
 	if roll >= 20 and str(p.get("_ac_return_account","")).is_empty():
-		return p
+		return primary_profile(p)
 	if not str(p.get("_ac_return_account","")).is_empty() and roll<75:
 		var returned := npc_profile(c,str(p["_ac_return_account"]))
 		if not returned.is_empty(): return returned

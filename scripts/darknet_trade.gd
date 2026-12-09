@@ -1,0 +1,344 @@
+extends RefCounted
+# Offline fictional economy. Listing IDs identify accounts, not their current
+# owner or local slot. No external credentials, accounts or payment services.
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Pricing = preload("res://scripts/faceit_account_market.gd")
+const Registration = preload("res://scripts/faceit_registration.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
+const Anti = preload("res://scripts/faceit_anticheat.gd")
+const Lookup = preload("res://scripts/roster_lookup.gd")
+const Special = preload("res://scripts/special_npc.gd")
+const FEE_PERCENT := 5
+const MAX_PRICE := 10000000
+const MAX_LISTINGS := 200
+const EXPIRY := 28
+
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary=c.get("darknet_market",{}) if c.get("darknet_market",{}) is Dictionary else {}
+	for key in ["listings","history"]:
+		if not s.get(key) is Dictionary: s[key]={}
+	if not s.has("fees"): s["fees"]=0
+	if not s.has("serial"): s["serial"]=0
+	c["darknet_market"]=s
+	return s
+
+static func person(c: Dictionary, owner: String) -> Dictionary:
+	return Lookup.active(c.get("faceit_players",[]),owner)
+
+static func eligible(c: Dictionary, owner: String, day: int) -> bool:
+	if Moderation.banned(c,owner,day): return false
+	if owner=="you": return true
+	if not owner.begins_with("npc_") or owner.trim_prefix("npc_").contains("_") or Special.is_identity(owner): return false
+	var p := person(c,owner)
+	return not p.is_empty() and not p.has("retired_day") and not Anti.protected_identity(p) and str(p.get("career_life",{}).get("club","")).is_empty()
+
+static func busy(c: Dictionary, owner: String) -> bool:
+	var q: Dictionary=c.get("shared_faceit_queue",{})
+	if owner=="you": return Accounts.session_busy(c)
+	if q.get("entries",{}).has(owner) or owner in q.get("human",{}).get("ids",[]): return true
+	for game in c.get("live_faceit",{}).get("active",[]):
+		var lobby: Dictionary=game.get("lobby",{})
+		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
+			if Accounts.owner_id(str(p.get("id","")))==owner: return true
+	return false
+
+static func _payload(record: Dictionary) -> Dictionary:
+	var data := Accounts._fresh()
+	var stored: Dictionary=record.get("faceit_account_payload",{})
+	data.merge(stored.duplicate(true),true)
+	for key in ["elo","matches","peak_elo"]:
+		if record.has(key): data[key]=record[key]
+	data["faceit_history"]=record.get("history",[]).duplicate(true)
+	if stored.is_empty():
+		for entry in data["faceit_history"]:
+			if bool(entry.get("won",false)): data["wins"]=int(data["wins"])+1
+			elif entry.has("won"): data["losses"]=int(data["losses"])+1
+	return data
+
+static func inventory(c: Dictionary, owner: String) -> Array:
+	var result: Array=[]
+	var s:=Accounts.state(c)
+	if owner=="you":
+		for key in s["own"]:
+			var row: Dictionary=s["own"][key]
+			var data: Dictionary=Accounts._capture(c) if key==s["active"] else row.get("data",{}).duplicate(true)
+			result.append({"slot":str(key),"uid":str(row.get("account_uid","faceit_you_"+str(key))),"name":str(row["name"]),"created":int(row.get("created",1)),"data":data,"locked":bool(row.get("locked",false))})
+		return result
+	var p:=person(c,owner)
+	if p.is_empty() or p.has("retired_day"): return result
+	if not bool(p.get("faceit_no_account",false)):
+		result.append({"slot":owner,"uid":str(p.get("faceit_account_uid","faceit_primary_"+owner)),"name":str(p.get("faceit_name",p.get("name",owner))),"created":int(p.get("faceit_account_created",p.get("debut_day",1))),"data":_payload(p),"locked":bool(p.get("locked",false))})
+	for row in Accounts.aliases_for(c,owner):
+		result.append({"slot":str(row["id"]),"uid":str(row.get("account_uid",row["id"])),"name":str(row["name"]),"created":int(row.get("created",1)),"data":_payload(row),"locked":bool(row.get("locked",false))})
+	return result
+
+static func find(c: Dictionary, owner: String, uid: String) -> Dictionary:
+	for a in inventory(c,owner):
+		if a["uid"]==uid: return a
+	return {}
+
+static func slot_uid(c: Dictionary, owner: String, slot: String) -> String:
+	for a in inventory(c,owner):
+		if a["slot"]==slot: return str(a["uid"])
+	return ""
+
+static func public_lot(row: Dictionary) -> String:
+	return ("darknet-lot/"+str(row["uid"])+"/"+str(row["serial"])).sha256_text().substr(0,16)
+
+static func resolve_lot(c: Dictionary, lot: String) -> String:
+	for row in state(c)["listings"].values():
+		if public_lot(row)==lot: return str(row["uid"])
+	return ""
+
+static func fee(price: int) -> int:
+	return ceili(float(price)*FEE_PERCENT/100.0)
+
+static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
+	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
+	var a:=find(c,owner,uid)
+	if a.is_empty() or a["locked"]: return false
+	if owner=="you" and inventory(c,owner).size()==1 and not confirmed: return false
+	var s:=state(c)
+	var rows: Dictionary=s["listings"]
+	if rows.has(uid):
+		if rows[uid]["seller"]!=owner: return false
+		if int(rows[uid]["price"])!=price:
+			s["serial"]=int(s["serial"])+1
+			rows[uid]["serial"]=s["serial"]
+		rows[uid]["price"]=price
+		rows[uid]["last_confirmed"]=bool(rows[uid].get("last_confirmed",false)) or confirmed
+		return true
+	if rows.size()>=MAX_LISTINGS: return false
+	s["serial"]=int(s["serial"])+1
+	rows[uid]={"seller":owner,"uid":uid,"price":price,"day":day,"serial":s["serial"],"last_confirmed":confirmed}
+	return true
+
+static func cancel(c: Dictionary, owner: String, uid: String) -> bool:
+	var rows: Dictionary=state(c)["listings"]
+	if not rows.has(uid) or rows[uid]["seller"]!=owner: return false
+	rows.erase(uid)
+	return true
+
+static func _install_primary(p: Dictionary, a: Dictionary) -> void:
+	var data: Dictionary=a["data"]
+	p["faceit_account_uid"]=a["uid"]
+	p["faceit_name"]=a["name"]
+	p["faceit_account_created"]=a["created"]
+	p["faceit_account_payload"]=data.duplicate(true)
+	p["elo"]=int(data.get("elo",650))
+	p["matches"]=int(data.get("matches",0))
+	p["history"]=data.get("faceit_history",[]).duplicate(true)
+	p["peak_elo"]=int(data.get("peak_elo",p["elo"]))
+	p["faceit_no_account"]=false
+	p.erase("faceit_reentry")
+
+static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void:
+	var s:=Accounts.state(c)
+	var slot:=str(a["slot"])
+	if owner=="you":
+		s["own"].erase(slot)
+		if s["active"]==slot:
+			s["active"]=""
+			s["signed_in"]=false
+			if s["own"].is_empty():
+				var fresh:=Accounts._fresh()
+				for key in Accounts.ACCOUNT_KEYS: c[key]=fresh[key]
+			else:
+				var next:=str(s["own"].keys()[0])
+				var data: Dictionary=s["own"][next]["data"]
+				var fresh:=Accounts._fresh()
+				fresh.merge(data,true)
+				for key in Accounts.ACCOUNT_KEYS: c[key]=fresh[key]
+				s["own"][next]["data"]={}
+				s["active"]=next
+		return
+	if slot!=owner:
+		s["npc"].erase(slot)
+		return
+	var p:=person(c,owner)
+	var others:=Accounts.aliases_for(c,owner)
+	if not others.is_empty():
+		var other: Dictionary=others[0]
+		var promoted:=find(c,owner,str(other.get("account_uid",other["id"])))
+		_install_primary(p,promoted)
+		s["npc"].erase(other["id"])
+	else:
+		p["faceit_no_account"]=true
+		p.erase("faceit_account_uid")
+		p.erase("faceit_account_payload")
+		p.erase("faceit_name")
+		p["elo"]=650 # compatibility placeholder, never enters ranked play
+		p["matches"]=0
+		p["history"]=[]
+		p["peak_elo"]=650
+		p["faceit_reentry"]={"since":day,"next_day":day+7,"decision":"TRAIN"}
+
+static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
+	var s:=Accounts.state(c)
+	if owner=="you":
+		var serial:=maxi(1,int(s.get("next_alt_serial",1)))
+		var slot:="alt_%d"%serial
+		while s["own"].has(slot):
+			serial+=1
+			slot="alt_%d"%serial
+		s["next_alt_serial"]=serial+1
+		var empty: bool=s["own"].is_empty()
+		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"data":a["data"].duplicate(true)}
+		if empty:
+			var data:=Accounts._fresh()
+			data.merge(a["data"],true)
+			for key in Accounts.ACCOUNT_KEYS: c[key]=data[key]
+			s["own"][slot]["data"]={}
+			s["active"]=slot
+			s["signed_in"]=false
+		return
+	var p:=person(c,owner)
+	if bool(p.get("faceit_no_account",false)):
+		_install_primary(p,a)
+		return
+	var serials: Dictionary=s["next_npc_serial"]
+	var serial:=maxi(1,int(serials.get(owner,1)))
+	var prefix:="npc_alt_%s_"%owner.trim_prefix("npc_")
+	var id:=prefix+str(serial)
+	while s["npc"].has(id) or c.get("npc_generations",{}).get("retired_aliases",{}).has(id):
+		serial+=1
+		id=prefix+str(serial)
+	serials[owner]=serial+1
+	var data: Dictionary=a["data"]
+	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true)}
+
+static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
+	var row: Dictionary=state(c)["listings"].get(uid,{})
+	if row.is_empty(): return false
+	var seller:=str(row["seller"])
+	var price:=int(row["price"])
+	if price<1 or price>MAX_PRICE or (expected_price>=0 and price!=expected_price) or day-int(row["day"])>=EXPIRY: return false
+	if seller=="you" and inventory(c,seller).size()==1 and not bool(row.get("last_confirmed",false)): return false
+	if seller==buyer or not eligible(c,buyer,day) or not eligible(c,seller,day) or busy(c,buyer) or busy(c,seller): return false
+	var a:=find(c,seller,uid)
+	if a.is_empty() or a["locked"]: return false
+	if Registration.wallet(c,seller).is_empty() or Registration.wallet(c,buyer).is_empty(): return false
+	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size())
+
+static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
+	if not can_purchase(c,buyer,uid,day,expected_price): return false
+	var s:=state(c)
+	var row: Dictionary=s["listings"][uid]
+	var seller:=str(row["seller"])
+	var a:=find(c,seller,uid)
+	var price:=int(row["price"])
+	var commission:=fee(price)
+	var paid:=price-commission
+	var debit:=Registration.wallet(c,buyer)
+	var credit:=Registration.wallet(c,seller)
+	# Everything above is preflight; synchronous settlement cannot interleave.
+	_take(c,seller,a,day)
+	_give(c,buyer,a)
+	debit["balance"]=int(debit["balance"])-price
+	debit["faceit_accounts_bought"]=int(debit.get("faceit_accounts_bought",0))+price
+	credit["balance"]=int(credit["balance"])+paid
+	credit["faceit_accounts_sold"]=int(credit.get("faceit_accounts_sold",0))+paid
+	s["fees"]=int(s["fees"])+commission
+	s["serial"]=int(s["serial"])+1
+	s["history"][str(s["serial"])]={"uid":uid,"name":a["name"],"buyer":buyer,"seller":seller,"price":price,"fee":commission,"day":day,"elo":a["data"].get("elo",650)}
+	s["listings"].erase(uid)
+	return true
+
+# Human actions commit on disk before replacing the in-memory career.
+static func action(c: Dictionary,kind: String,uid: String,price: int,persist: Callable,confirmed: bool=false) -> bool:
+	if not persist.is_valid() or Accounts.session_busy(c): return false
+	var staged:=c.duplicate(true)
+	var day:=int(c.get("day",1))
+	var ok:=false
+	match kind:
+		"publish": ok=publish(staged,"you",uid,price,day,confirmed)
+		"cancel": ok=cancel(staged,"you",uid)
+		"buy": ok=purchase(staged,"you",resolve_lot(staged,uid),day,price)
+	if not ok or not bool(persist.call(staged)): return false
+	# Keep root Dictionary identity (controller, page and save references).
+	c.clear()
+	c.merge(staged)
+	return true
+
+static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var owner:=str(p["id"])
+	if not bool(p.get("faceit_no_account",false)) or not eligible(c,owner,day) or busy(c,owner) or int(Pricing.funds(c,owner)["available"])<Registration.FEE: return false
+	var s:=Accounts.state(c)
+	var serials: Dictionary=s["next_npc_serial"]
+	var serial:=maxi(1,int(serials.get(owner,1)))
+	var name:="new_"+owner.trim_prefix("npc_")+"_"+str(serial)
+	while not Accounts.valid_name(c,name):
+		serial+=1
+		name="new_"+owner.trim_prefix("npc_")+"_"+str(serial)
+	if not Registration.charge(c,s,owner): return false
+	serials[owner]=serial+1
+	_install_primary(p,{"uid":"faceit_registered_"+owner+"_"+str(serial),"name":name,"created":day,"data":Accounts._fresh()})
+	s["minted_elo"]=int(s.get("minted_elo",0))+Accounts.START_ELO
+	return true
+
+static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
+	var s:=state(c)
+	if day<=int(s.get("last_day",0)): return
+	s["last_day"]=day
+	var rows: Dictionary=s["listings"]
+	for uid in rows.keys():
+		var row: Dictionary=rows[uid]
+		var owner:=str(row["seller"])
+		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or find(c,owner,str(uid)).is_empty(): rows.erase(uid)
+	var intentions: Dictionary=c.get("faceit_account_economy",{}).get("intentions",{})
+	if day%7==0:
+		for owner in intentions:
+			if owner in excluded: continue
+			var intent: Dictionary=intentions[owner]
+			if intent.get("kind")=="SELL":
+				publish(c,str(owner),slot_uid(c,str(owner),str(intent.get("account_id",""))),int(intent.get("ask",0)),day)
+	# Owners who sold their only account reconsider periodically, not immediately.
+	for p in c.get("faceit_players",[]):
+		if not bool(p.get("faceit_no_account",false)) or str(p["id"]) in excluded: continue
+		var owner:=str(p["id"])
+		var r: Dictionary=p.get("faceit_reentry",{})
+		if day<int(r.get("next_day",day)) or r.get("decision")=="QUIT": continue
+		var roll:=posmod(hash(owner+"/reentry/"+str(day)),100)
+		var age:=int(p.get("development",{}).get("age",p.get("age",22)))
+		var traits=load("res://scripts/social_dialogue.gd")
+		var ambition:=float(traits.traits(owner).get("ambition",50))
+		var funds:=Pricing.funds(c,owner)
+		var available:=int(funds["available"])
+		var style:=str(funds["style"])
+		var driven:=ambition>=65 or style=="GRINDER"
+		r["next_day"]=day+7+roll%22
+		r["decision"]="SAVE" if available<100 else ("TRAIN" if driven else "BREAK")
+		if age>=32 and roll<12 and not driven:
+			r["decision"]="QUIT"
+		elif roll<35 and available>0:
+			r["decision"]="BUY_CHEAP"
+			var best:=""
+			var price:=mini(available,350)+1
+			for uid in rows:
+				var lot: Dictionary=rows[uid]
+				if lot["seller"] in excluded or int(lot["price"])>=price: continue
+				if can_purchase(c,owner,str(uid),day):
+					best=str(uid)
+					price=int(lot["price"])
+			if not best.is_empty() and purchase(c,owner,best,day,price): continue
+		elif available>=100 and roll<(85 if driven else 65):
+			if register_npc(c,p,day): continue
+		p["faceit_reentry"]=r
+	if day%7!=0: return
+	var completed:=0
+	for owner in intentions:
+		if completed>=6: break
+		if owner in excluded or intentions[owner].get("kind")!="BUY": continue
+		var intent: Dictionary=intentions[owner]
+		var best:=""
+		var gap:=100000
+		for uid in rows:
+			var lot: Dictionary=rows[uid]
+			if lot["seller"] in excluded or int(lot["price"])>int(intent.get("budget",0)): continue
+			if not can_purchase(c,str(owner),str(uid),day): continue
+			var a:=find(c,str(lot["seller"]),str(uid))
+			var diff:=absi(int(a["data"]["elo"])-int(intent.get("target_elo",650)))
+			if diff<gap:
+				gap=diff
+				best=str(uid)
+		if not best.is_empty() and purchase(c,str(owner),best,day): completed+=1

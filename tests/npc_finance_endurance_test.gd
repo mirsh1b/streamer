@@ -15,7 +15,7 @@ func _audit(c: Dictionary,initial: Dictionary,day: int) -> void:
 	var styles := {}
 	for owner in s["npc"]:
 		var f: Dictionary = s["npc"][owner]
-		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])-int(f.get("faceit_registration_spent",0))
+		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])-int(f.get("faceit_registration_spent",0))+int(f.get("faceit_accounts_sold",0))-int(f.get("faceit_accounts_bought",0))
 		assert(int(f["balance"])==expected and expected>=0)
 		assert(f["ids"].size()<=100)
 		assert(f["ids"].size()==Market.clean(f["ids"]).size())

@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
+const Trade = preload("res://scripts/darknet_trade.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -144,7 +145,7 @@ func _render() -> void:
 	_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
 	var warning := _box(self,Color("#271116"))
 	_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
-	_label(warning,trn("Внутриигровая площадка. Сделки и заказы пока не исполняются; предложения NPC и черновики не списывают деньги.","In-game site. Trades and orders are not settled yet; NPC intentions and drafts do not charge money."),12,TEXT)
+	_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст пока в разработке.","In-game market · 5% fee. Buying transfers account ownership. Boost is not active yet."),12,TEXT)
 	var wide := size.x>=1000.0 or (size.x<=1.0 and host.get_viewport_rect().size.x>=1200.0)
 	var layout: Container = HBoxContainer.new() if wide else VBoxContainer.new()
 	layout.add_theme_constant_override("separation",12)
@@ -171,15 +172,16 @@ func _render() -> void:
 		"messages": _empty(trn("Сообщения","Messages"),trn("Нет переписок. Анонимные контакты появятся после подключения системы сделок и бустеров.","No messages. Anonymous contacts require the deal and booster systems."))
 		"risks": _risks()
 	_remember()
+	SharedUI.stabilize_layout(self)
 
 func _market() -> void:
 	_label(root_body,trn("Рынок аккаунтов","Account market"),26)
-	_label(root_body,trn("Реальные намерения NPC продать аккаунт · предварительные предложения","Real NPC sale intentions · preliminary offers"),12,MUTED)
+	_label(root_body,trn("Реальные объявления персонажей · комиссия 5%","Real character listings · 5% fee"),12,MUTED)
 	var filters := _box(root_body)
 	var row := _flow(filters)
 	var search := LineEdit.new()
 	search.name="DarknetSearch"
-	search.placeholder_text=trn("Лот или анонимный продавец","Lot or anonymous seller")
+	search.placeholder_text=trn("Никнейм, лот или продавец","Nickname, lot or seller")
 	search.text=needle
 	search.custom_minimum_size.x=190
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -219,7 +221,7 @@ func _market() -> void:
 		_render())
 	search.text_submitted.connect(func(_value):apply.pressed.emit())
 	var offers := Data.offers(c)
-	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])).to_lower().contains(needle.to_lower())))
+	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])+" "+str(a["name"])).to_lower().contains(needle.to_lower())))
 	if ascending: filtered.reverse()
 	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
@@ -238,7 +240,7 @@ func _market() -> void:
 	for a in visible_rows:
 		var id := str(a["lot"])
 		var metric := Data.metrics(a["history"])
-		var button := _button(list,"%d ELO  ·  $%d  ·  K/D %s\n%s  /  #%s"%[int(a["elo"]),int(a["price"]),str(metric["kd"]),str(a["seller"]),id],_select_lot.bind(id),id==selected)
+		var button := _button(list,"%s  ·  %d ELO  ·  $%d\nK/D %s  ·  %s"%[str(a["name"]),int(a["elo"]),int(a["price"]),str(metric["kd"]),str(a["seller"])],_select_lot.bind(id),id==selected)
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y=55
 	var pagination := _flow(list)
@@ -260,7 +262,9 @@ func _change_page(delta: int) -> void:
 
 func _detail(parent: Control,a: Dictionary) -> void:
 	var box := _box(parent,Color("#211317"),300)
+	_label(box,str(a["name"]),22)
 	_label(box,"FACEIT // #%s"%str(a["lot"]),13,MUTED)
+	_label(box,trn("Твоё объявление","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Владелец занят","Seller busy")),12,GREEN if a["available"] else MUTED)
 	var head := _flow(box)
 	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",32.0))
 	_label(head,"%d ELO"%int(a["elo"]),28,RED)
@@ -274,10 +278,17 @@ func _detail(parent: Control,a: Dictionary) -> void:
 	_label(box,trn("Матчей всего: %d","Total matches: %d")%int(a["matches"]))
 	_label(box,trn("Возраст аккаунта: %d дн.","Account age: %d days")%maxi(0,int(c.get("day",1))-int(a["created"])),12,MUTED)
 	_label(box,trn("Продавец: %s","Seller: %s")%str(a["seller"]),13,MUTED)
-	_label(box,trn("Расчётная цена","Estimated price"),12,MUTED)
+	_label(box,trn("Цена объявления","Listing price"),12,MUTED)
 	_label(box,"$ %d"%int(a["price"]),28,RED)
-	_button(box,trn("Покупка пока недоступна","Purchase not available"),Callable(),true)
-	_label(box,trn("Это намерение NPC, а не размещённое объявление. Репутация продавца неизвестна.","This is an NPC intention, not a published listing. Seller reputation is unknown."),12,MUTED)
+	if a["own"]:
+		_button(box,trn("Изменить объявление","Manage listing"),_view.bind("sell"),true)
+	else:
+		var allowed:=Trade.can_purchase(c,"you",Trade.resolve_lot(c,str(a["lot"])),int(c.get("day",1)),int(a["price"]))
+		var buy:=_button(box,trn("Купить аккаунт","Buy account"),_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
+		buy.name="DarknetBuy"
+		buy.disabled=not allowed
+		if not allowed: _label(box,trn("Недостаточно денег, нет свободного слота или владелец занят.","Insufficient funds, no free slot or seller is busy."),12,MUTED)
+	_label(box,trn("Комиссия удерживается у продавца. Покупка не повышает навыки персонажа.","The fee is withheld from the seller. Buying does not improve character skill."),12,MUTED)
 	_label(box,trn("Последние матчи","Recent matches"),16)
 	var history: Array=a["history"]
 	if history.is_empty(): _label(box,trn("Нет доступной истории","No available history"),12,MUTED)
@@ -285,6 +296,23 @@ func _detail(parent: Control,a: Dictionary) -> void:
 		var won: bool=bool(row.get("won",false))
 		var outcome := (trn("Победа","Win") if won else trn("Поражение","Loss")) if row.has("won") else "—"
 		_label(box,"%s  %s  %s"%[str(row.get("map","—")),str(row.get("score","—")),outcome],12,(GREEN if won else RED) if row.has("won") else MUTED)
+
+func _confirm_buy(lot: String,price: int,nickname: String) -> void:
+	var dialog:=ConfirmationDialog.new()
+	dialog.title=trn("Подтверждение покупки","Confirm purchase")
+	dialog.dialog_text=trn("Купить %s за $%d? Аккаунт займёт свободный слот. Навыки не изменятся.","Buy %s for $%d? It will occupy a free slot. Skills do not change.")%[nickname,price]
+	add_child(dialog)
+	dialog.confirmed.connect(func():dialog.queue_free();_trade("buy",lot,price))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+func _trade(kind: String,uid: String,price: int,confirmed: bool=false) -> void:
+	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var saver:=host.get_node_or_null("/root/SaveManager")
+	var ok:=saver!=null and Trade.action(c,kind,uid,price,Callable(saver,"save_career"),confirmed)
+	notice=trn("Операция сохранена.","Operation saved.") if ok else trn("Операция отклонена: проверь деньги, слот, статус объявления и сохранение.","Operation rejected: check funds, slot, listing status and save.")
+	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	_render()
 
 func _own_picker(parent: Control, owned: Array) -> Dictionary:
 	if owned.is_empty(): return {}
@@ -321,18 +349,29 @@ func _sell() -> void:
 	_label(box,trn("2. Расчёт стоимости","2. Estimate"),16)
 	_label(box,"$ %d"%int(a["quote"]),28,RED)
 	_label(box,trn("Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100.","After selling the last account, FACEIT requires another account. New registration costs $100.") if owned.size()==1 else trn("Навыки, деньги и карьера останутся у персонажа.","Skills, money and career stay with the character."),13,MUTED)
-	var existing: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
+	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
+	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
+	var draft: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
 	var price := SpinBox.new()
 	price.name="DarknetSalePrice"
 	price.min_value=1
 	price.max_value=10000000
 	price.prefix="$ "
-	price.value=maxi(1,int(existing.get("amount",a["quote"])))
+	price.value=maxi(1,int(existing.get("price",draft.get("amount",a["quote"]))))
 	box.add_child(price)
-	var btn := _button(box,trn("Сохранить черновик объявления","Save listing draft"),func():_save("sale",str(a["id"]),int(price.value)),true)
+	var net:=_label(box,trn("К получению: $%d (комиссия 5%%)","You receive: $%d (5%% fee)")%(int(price.value)-Trade.fee(int(price.value))),16,RED)
+	price.value_changed.connect(func(v):net.text=trn("К получению: $%d (комиссия 5%%)","You receive: $%d (5%% fee)")%(int(v)-Trade.fee(int(v))))
+	var check:=CheckBox.new()
+	check.text=trn("Подтверждаю риск потери доступа к FACEIT","Confirm loss-of-access risk")
+	check.visible=owned.size()==1
+	box.add_child(check)
+	var btn := _button(box,trn("Выставить на продажу","Publish listing") if existing.is_empty() else trn("Изменить цену","Change price"),func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0
-	_label(box,trn("Публикация и передача аккаунта ещё не подключены.","Publishing and account transfer are not connected yet."),12,MUTED)
+	btn.disabled=int(a["quote"])<=0 or (owned.size()==1 and not check.button_pressed)
+	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not v)
+	if not existing.is_empty():
+		_button(box,trn("Снять объявление","Cancel listing"),_trade.bind("cancel",uid,0))
+	_label(box,trn("Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.","Listing expires after 28 game days. You retain the account until purchase."),12,MUTED)
 
 func _boost() -> void:
 	_label(root_body,trn("Буст · заказы","Boost · orders"),26)
@@ -371,7 +410,33 @@ func _boosters() -> void:
 
 func _deals() -> void:
 	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
-	_label(root_body,trn("Завершённых сделок пока нет. Черновики не являются сделками.","No completed deals yet. Drafts are not transactions."),13,MUTED)
+	var market:=Trade.state(c)
+	var active:=_box(root_body)
+	_label(active,trn("Мои объявления","My listings"),18)
+	var found:=false
+	for uid in market["listings"]:
+		var lot: Dictionary=market["listings"][uid]
+		if lot["seller"]!="you": continue
+		found=true
+		var account:=Trade.find(c,"you",str(uid))
+		var row:=_flow(active)
+		_label(row,"%s · $%d"%[str(account.get("name","—")),int(lot["price"])])
+		_button(row,trn("Снять","Cancel"),_trade.bind("cancel",str(uid),0))
+	if not found: _label(active,trn("Нет активных объявлений","No active listings"),12,MUTED)
+	var history:=_box(root_body)
+	_label(history,trn("История сделок","Trade history"),18)
+	var ids: Array=market["history"].keys()
+	ids.sort_custom(func(a,b):return int(a)>int(b))
+	var count:=0
+	for id in ids:
+		var deal: Dictionary=market["history"][id]
+		var sold: bool=deal["seller"]=="you"
+		if not sold and deal["buyer"]!="you": continue
+		_label(history,"%s · %s · %d ELO · %s$%d"%[trn("Продажа","Sale") if sold else trn("Покупка","Purchase"),str(deal["name"]),int(deal["elo"]),"+" if sold else "-",int(deal["price"])-int(deal["fee"]) if sold else int(deal["price"])],13,GREEN if sold else RED)
+		count+=1
+		if count>=50: break
+	if count==0: _label(history,trn("Пока нет завершённых сделок","No completed trades yet"),12,MUTED)
+	_label(root_body,trn("Старые черновики и заказы буста","Legacy drafts and boost orders"),14,MUTED)
 	var data := Data.drafts(c)
 	for kind in ["sale","boost"]:
 		var card := _box(root_body)

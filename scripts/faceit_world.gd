@@ -423,7 +423,7 @@ static func player_profile(career: Dictionary) -> Dictionary:
 	return {"condition": Form.ensure(career,"you"), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": Accounts.nickname(career), "account_id": Accounts.active_id(career), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
-	var entries: Array = career.get("faceit_players", []).duplicate()
+	var entries: Array = career.get("faceit_players", []).filter(func(p):return not bool(p.get("faceit_no_account",false))).map(func(p):return Accounts.primary_profile(p))
 	if Accounts.has_account(career):
 		entries.append(player_profile(career))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -433,7 +433,7 @@ static func ladder(career: Dictionary) -> Array:
 	return entries
 
 static func account_entries(career: Dictionary) -> Array:
-	var entries: Array = career.get("faceit_players", []).duplicate()
+	var entries: Array = career.get("faceit_players", []).filter(func(p):return not bool(p.get("faceit_no_account",false))).map(func(p):return Accounts.primary_profile(p))
 	if Accounts.has_account(career):
 		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
@@ -451,7 +451,7 @@ static func account_rank(career: Dictionary, id: String) -> int:
 	var elo := int(target["elo"])
 	var found := false
 	var rank := 1
-	var entries: Array = career.get("faceit_players",[]).duplicate()
+	var entries: Array = career.get("faceit_players",[]).filter(func(p):return not bool(p.get("faceit_no_account",false)))
 	if Accounts.has_account(career):
 		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
@@ -771,6 +771,13 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	if profile.has("peak_elo"):
 		profile["peak_elo"] = maxi(int(profile["peak_elo"]), int(profile["elo"]))
 	profile["matches"] = int(profile["matches"]) + 1
+	if profile.has("faceit_account_payload"):
+		var payload: Dictionary=profile["faceit_account_payload"]
+		var outcome:="wins" if bool(entry.get("won",false)) else "losses"
+		payload[outcome]=int(payload.get(outcome,0))+1
+		var archive: Array=payload.get("history",[])
+		archive.append(entry.duplicate(true))
+		payload["history"]=archive
 	var history: Array = profile["history"]
 	history.append(entry)
 	if not bool(profile.get("is_alias",false)) and profile.has("career_life"):
@@ -859,6 +866,8 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		else:
 			Life.daily(career,day,reserved)
 		Accounts.daily(career, day)
+		var trading = load("res://scripts/darknet_trade.gd")
+		trading.daily(career,day,reserved)
 		Moderation.review(career, day)
 		AntiCheat.daily(career,day)
 		if not clock_driven:
@@ -888,7 +897,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	var aliases := Accounts.aliases_by_owner(career)
 	for p in career["faceit_players"]:
 		persons[p["id"]] = p
-		if excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
+		if bool(p.get("faceit_no_account",false)) or excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
 			continue
 		if not Activity.commitment(career,p,day,0,true).is_empty():
 			continue
@@ -1007,7 +1016,7 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id.begins_with("npc_alt_"):
 		return Accounts.npc_profile(career, id)
 	var active := RosterLookup.active(career.get("faceit_players",[]),id)
-	return Generations.archived(career,id) if active.is_empty() else active
+	return Generations.archived(career,id) if active.is_empty() else Accounts.primary_profile(active)
 
 static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: bool = false) -> Dictionary:
 	if previous.is_empty() or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you"):

@@ -1,5 +1,6 @@
 extends SceneTree
 const Data = preload("res://scripts/darknet_preview.gd")
+const Trade = preload("res://scripts/darknet_trade.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 var saved: Dictionary={}
 func _persist(c: Dictionary) -> bool:
@@ -12,6 +13,7 @@ func _initialize() -> void:
 	Accounts.state(c)
 	var owned := Data.own_accounts(c)
 	assert(owned.size()==1 and int(owned[0]["elo"])==2350)
+	assert(Trade.publish(c,"npc_0999",Trade.slot_uid(c,"npc_0999","npc_0999"),1000,21))
 	var offers := Data.offers(c)
 	assert(offers.size()==1 and offers[0]["seller"]!= "Secret")
 	assert(not JSON.stringify(offers).contains("npc_0999") and not JSON.stringify(offers).contains("Secret"))
