@@ -1535,6 +1535,10 @@ func _signed(value: int) -> String:
 func _career_action(action: String, tag: String = "") -> void:
 	if match_busy or activity_busy:
 		return
+	if action == "amateur_map":
+		var amateur: Dictionary = ProCareer.state(career)["amateur"]
+		if amateur.is_empty() or not ProCareer.state(career)["contract"].is_empty() or int(career["day"]) < int(amateur["next_day"]):
+			return
 	if action in ["trial_match", "official"]:
 		var kind := "TRIAL" if action == "trial_match" else "OFFICIAL"
 		var ps := ProCareer.state(career)
@@ -1553,7 +1557,28 @@ func _career_action(action: String, tag: String = "") -> void:
 		"trial":
 			ProCareer.start_trial(career, tag)
 		"sign":
-			ProCareer.sign(career)
+			ProCareer.sign(career, tag)
+		"coach_support":
+			ProCareer.coach_talk(career,true)
+		"coach_conflict":
+			ProCareer.coach_talk(career,false)
+		"loan":
+			ProCareer.loan(career,tag)
+		"negotiate_salary":
+			ProCareer.negotiate(career,tag,115,100)
+		"negotiate_bonus":
+			ProCareer.negotiate(career,tag,100,125)
+		"amateur_create":
+			ProCareer.create_amateur(career,tag)
+		"amateur_map":
+			if not Calendar.begin(career,"OFFICIAL"):
+				return
+			var start := Calendar.stamp(career)
+			await _timed_activity("AMATEUR CUP",60)
+			if ProCareer.amateur_match(career):
+				Calendar.record(career,"AMATEUR CUP",start)
+			_finish_activity()
+			return
 		"decline":
 			ProCareer.decline(career)
 		"renew":
@@ -1582,10 +1607,34 @@ func _build_career() -> void:
 	var trial: Dictionary = s["trial"]
 	var day := int(career["day"])
 	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
-	var summary := _card(page_container, "CAREER STATUS", ProCareer.status(career), 110)
+	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
+	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 110)
+	_career_line(summary,"REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d" % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
 	_career_line(summary, "BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d" % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, "AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances" % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
+	_career_line(summary,"BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d" % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
+	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
+	if deal.is_empty() and s["amateur"].is_empty():
+		var input := LineEdit.new()
+		input.placeholder_text = "Team name (2–24 characters)"
+		input.max_length = 24
+		amateur.add_child(input)
+		var create := _button("FOUND TEAM WITH FOUR FRIENDS",func(): _career_action("amateur_create",input.text),true)
+		create.disabled = match_busy or activity_busy or int(career["matches"]) < 10
+		amateur.add_child(create)
+		_career_line(amateur,"Requires 10 FACEIT matches and four available friends.")
+	elif not s["amateur"].is_empty():
+		var mix: Dictionary = s["amateur"]
+		_career_line(amateur,"%s · %d wins / %d maps · %d trophies · cup round %d / 3" % [mix["name"],mix["wins"],mix["matches"],mix["titles"],int(mix["cup_round"])+1],true)
+		for id in mix["roster"]:
+			var member := FaceitWorld.profile(career,str(id))
+			if not member.is_empty():
+				amateur.add_child(_profile_button(str(id),str(member["name"]),26))
+		if deal.is_empty():
+			var cup := _button("PLAY AMATEUR CUP MAP",Callable(self,"_career_action").bind("amateur_map",""),true)
+			cup.disabled = match_busy or activity_busy or int(career["day"]) < int(mix["next_day"]) or not Calendar.reason(career,"OFFICIAL").is_empty()
+			amateur.add_child(cup)
 	var club := _card(page_container, "CURRENT CONTRACT", "TEAM / ROLE / COACH TRUST", 100)
 	if deal.is_empty():
 		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
@@ -1595,6 +1644,15 @@ func _build_career() -> void:
 		_career_line(club, "%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING" % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
 		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
 		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
+		_career_line(club,"Win bonus $%d / map · Coach relationship %d / 100" % [int(deal.get("win_bonus",0)),int(s["coach_relation"])])
+		_career_line(club,"Role skill %.0f vs club standard %d" % [Roles.skill(Roles.player_data(career),str(career["preferred_role"])),int(team["rating"])])
+		if not s["loan"].is_empty():
+			_career_line(club,"ON LOAN FROM %s · return day %d" % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
+		if int(s["last_coach_day"]) != day:
+			_career_button(club,"DISCUSS DEVELOPMENT WITH COACH","coach_support")
+			_career_button(club,"CHALLENGE COACH DECISION","coach_conflict")
+		for loan_tag in ProCareer.loan_options(career):
+			_career_button(club,"REQUEST LOAN TO "+str(loan_tag),"loan",str(loan_tag))
 		club.add_child(_label("STARTING FIVE", 12, MUTED, true))
 		var lineup_flow := HFlowContainer.new()
 		club.add_child(lineup_flow)
@@ -1608,32 +1666,35 @@ func _build_career() -> void:
 			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", false)
 		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
 			_career_button(club, "RENEW CONTRACT", "renew")
-	var market := _card(page_container, "TRANSFER INBOX", "INVITATIONS / TRIALS / OFFERS", 120)
-	if not trial.is_empty():
-		var t := ProCareer.team(str(trial["tag"]))
-		_career_line(market, "%s  ·  %s  ·  %d days left" % [t["name"], t["tier"], int(trial["expires"]) - day], true)
-		if bool(trial.get("offer", false)):
-			var terms := ProCareer.terms(str(trial["tag"]))
-			_career_line(market, "CONTRACT OFFER  ·  $%d / week  ·  %d days  ·  starter role" % [int(terms["daily"]) * 7, int(terms["duration"])], true)
-			if not deal.is_empty():
-				_career_line(market, "Accepting transfers you immediately; the acquiring club pays the buyout. Your personal balance is unchanged.")
-			_career_button(market, "ACCEPT CONTRACT", "sign", "", true)
-		else:
-			_career_line(market, "TRIAL %d / 3  ·  %d wins  ·  avg %.2f  ·  target 1.00 rating or 2 wins + 0.90 rating" % [int(trial["games"]), int(trial["wins"]), float(trial["rating_sum"]) / maxf(1.0, float(trial["games"]))])
-			_career_button(market, "PLAY TRIAL MAP", "trial_match", "", true)
-		_career_button(market, "DECLINE / WITHDRAW", "decline")
-	elif not s["invitations"].is_empty():
+	var market := _card(page_container,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",0)
+	for offer in ProCareer.offers(career):
+		var tag: String = offer["tag"]
+		_career_line(market,"%s · %s · $%d/week + $%d/win · %d days · expires day %d" % [tag,offer["tier"],int(offer["daily"])*7,offer["win_bonus"],offer["duration"],offer["expires"]],true)
+		_career_line(market,"Negotiation attempts %d / 3 · Buyout $%d" % [offer["rounds"],offer["buyout"]])
+		if int(offer["rounds"]) < 3:
+			_career_button(market,"REQUEST +15% SALARY","negotiate_salary",tag)
+			_career_button(market,"REQUEST +25% WIN BONUS","negotiate_bonus",tag)
+		if s["loan"].is_empty():
+			_career_button(market,"ACCEPT CONTRACT — "+tag,"sign",tag,true)
+	if not trial.is_empty() and not bool(trial.get("offer",false)):
+		_career_line(market,"TRIAL %s · %d / 3 maps · avg %.2f · expires day %d" % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
+		_career_button(market,"PLAY TRIAL MAP","trial_match","",true)
+	elif trial.is_empty():
 		for invite in s["invitations"]:
-			var t := ProCareer.team(str(invite["tag"]))
-			_career_line(market, "%s  ·  %s  ·  expires day %d" % [t["name"], t["tier"], int(invite["expires"])], true)
-			_career_button(market, "ACCEPT TRIAL — " + str(t["tag"]), "trial", str(t["tag"]), true)
-		_career_button(market, "DECLINE ALL INVITATIONS", "decline")
+			_career_button(market,"ACCEPT TRIAL — "+str(invite["tag"]),"trial",str(invite["tag"]))
+	if not s["offers"].is_empty() or not s["invitations"].is_empty() or not trial.is_empty():
+		_career_button(market,"DECLINE ALL OPPORTUNITIES","decline")
 	else:
-		_career_line(market, "No invitations. Scouts check your progress after completed career days.")
-	var gates := _card(page_container, "ROAD TO T1", "SCOUT REQUIREMENTS", 100)
-	_career_line(gates, "T3: 1,400 ELO / 55 skill / 15 FACEIT matches")
-	_career_line(gates, "T2: 1,750 ELO / 70 skill / 15 official T3 maps")
-	_career_line(gates, "T1: 2,100 ELO / 85 skill / 20 official T2 maps")
+		_career_line(market,"No active offers. Scouts evaluate your performances regularly.")
+	var gates := _card(page_container,"SCOUT REPORT","ELO IS ONLY ONE OF EIGHT FACTORS",0)
+	for i in range(3):
+		var report := ProCareer.assessment(career,i)
+		_career_line(gates,"%s · %.1f / %.1f · %s" % [ProCareer.TIERS[i],report["score"],report["minimum"],"ELIGIBLE" if report["eligible"] else "DEVELOPING"],true)
+		var factors: Dictionary = report["factors"]
+		var values := PackedStringArray()
+		for key in factors:
+			values.append("%s %.0f" % [key,float(factors[key])])
+		_career_line(gates," · ".join(values))
 	var results := _card(page_container, "RECENT TEAM RESULTS", "OFFICIAL MAPS AND TRIALS", 100)
 	for i in range(mini(8, s["history"].size())):
 		var entry: Dictionary = s["history"][i]
@@ -1805,7 +1866,6 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
-	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	Calendar.advance(career, minutes, occupied, excluded)
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	live_world.advance(career, start, finish - start, excluded + party_ids)

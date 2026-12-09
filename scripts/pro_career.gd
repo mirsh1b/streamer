@@ -5,6 +5,8 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 const TIERS := ["T3", "T2", "T1"]
 const MIN_MATCHES := [15, 15, 20]
 const MIN_SKILL := [55, 70, 85]
@@ -12,7 +14,7 @@ const SALARY := [140, 700, 2100]
 const TERM := [56, 84, 112]
 
 static func fresh() -> Dictionary:
-	return {"balance": 0, "earned": 0, "contract": {}, "invitations": [], "trial": {}, "next_scout": 1, "paid_through": 1, "confidence": 60, "bench_since": 0, "appearances": {"T3": 0, "T2": 0, "T1": 0}, "wins": 0, "matches": 0, "rating_sum": 0.0, "history": [], "events": []}
+	return {"balance": 0, "earned": 0, "contract": {}, "invitations": [], "trial": {}, "next_scout": 1, "paid_through": 1, "confidence": 60, "bench_since": 0, "appearances": {"T3": 0, "T2": 0, "T1": 0}, "wins": 0, "matches": 0, "rating_sum": 0.0, "history": [], "events": [], "offers": [], "loan": {}, "amateur": {}, "reputation": 0.0, "professionalism": 65.0, "coach_relation": 65, "win_bonuses": 0, "tournament_maps": 0, "highest_tier": -1, "last_coach_day": -1, "last_loan_day": -100, "transfer_fees": 0, "best_rating": 0.0, "t1_titles": 0, "transfer_history": []}
 
 static func state(c: Dictionary) -> Dictionary:
 	if not c.has("pro_career") or not c["pro_career"] is Dictionary:
@@ -46,33 +48,259 @@ static func note(c: Dictionary, message: String) -> void:
 	while events.size() > 30:
 		events.pop_back()
 
-static func eligible(c: Dictionary, tier: int) -> bool:
+static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	var s := state(c)
-	var threshold := int(GameData.scene_rosters()[tier]["threshold"])
-	if int(c["elo"]) < threshold or float(c["skill"]) < MIN_SKILL[tier]:
-		return false
-	if tier == 0:
-		return int(c["matches"]) >= MIN_MATCHES[0]
-	return int(s["appearances"].get(TIERS[tier - 1], 0)) >= MIN_MATCHES[tier]
+	var dev := Attributes.ensure(c)
+	var role := Roles.player_data(c)
+	var recent: Array = c.get("faceit_history", [])
+	var samples: Array[float] = []
+	for row in recent:
+		if row.has("rating"):
+			samples.append(float(row["rating"]))
+	if tier > 0:
+		samples.clear()
+		for row in s["history"]:
+			if not bool(row.get("trial", false)) and row.has("rating"):
+				samples.append(float(row["rating"]))
+			if samples.size() >= 20:
+				break
+	var mean := 1.0
+	if not samples.is_empty():
+		mean = 0.0
+		for value in samples:
+			mean += value / float(samples.size())
+	var spread := 0.0
+	for value in samples:
+		spread += absf(value - mean) / float(samples.size())
+	var skill := float(c["skill"])
+	var elo_target := float(GameData.scene_rosters()[tier]["threshold"])
+	var exposure := int(c["matches"]) if tier == 0 else int(s["appearances"].get(TIERS[tier-1], 0))
+	var factors := {
+		"ELO": clampf(float(c["elo"]) / elo_target * 75.0, 0.0, 100.0),
+		"FORM": clampf(mean * 65.0, 0.0, 100.0),
+		"CONSISTENCY": clampf(float(dev["consistency"]) * 0.5 + (100.0 - spread * 180.0) * 0.5, 0.0, 100.0),
+		"ROLE": Roles.skill(role, str(role["preferred_role"])),
+		"POTENTIAL": float(dev["potential"]),
+		"CHARACTER": float(s["professionalism"]),
+		"TOURNAMENTS": minf(100.0, 35.0 + 8.0 * float(s["tournament_maps"]) + 15.0 * float(c.get("tournaments", {}).get("player_titles", 0)) + 12.0 * float(s["amateur"].get("titles", 0))),
+		"EXPERIENCE": minf(100.0, float(exposure) / float(MIN_MATCHES[tier]) * 85.0)
+	}
+	var score := 0.0
+	var weights := {"ELO":0.12,"FORM":0.20,"CONSISTENCY":0.12,"ROLE":0.16,"POTENTIAL":0.08,"CHARACTER":0.10,"TOURNAMENTS":0.10,"EXPERIENCE":0.12}
+	for key in factors:
+		score += float(factors[key]) * float(weights[key])
+	var minimum: float = [60.0, 67.0, 74.0][tier]
+	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum,"samples":samples.size()}
+
+static func eligible(c: Dictionary, tier: int) -> bool:
+	return bool(assessment(c, tier)["eligible"])
+
+static func stage(c: Dictionary) -> int:
+	var s := state(c)
+	var highest := int(s["highest_tier"])
+	for i in range(TIERS.size()):
+		if int(s["appearances"].get(TIERS[i],0)) > 0:
+			highest = maxi(highest,i)
+	var deal: Dictionary = s["contract"]
+	if not deal.is_empty():
+		highest = maxi(highest, TIERS.find(deal["tier"]))
+	if highest >= 2 and int(s["t1_titles"]) >= 3 and int(s["appearances"]["T1"]) >= 60 and float(s["reputation"]) >= 80.0:
+		return 6
+	if highest >= 0:
+		return highest + 3
+	if not s["amateur"].is_empty():
+		return 2
+	if int(c["matches"]) >= 10 and (int(c["elo"]) >= 1100 or float(c["skill"]) >= 48.0):
+		return 1
+	return 0
 
 static func scout(c: Dictionary) -> void:
 	var s := state(c)
 	var day := int(c["day"])
-	if day < int(s["next_scout"]) or not s["trial"].is_empty() or not s["invitations"].is_empty():
+	if day < int(s["next_scout"]):
 		return
 	var current: Dictionary = s["contract"]
 	var current_tier := -1 if current.is_empty() else TIERS.find(current["tier"])
 	for i in range(2, -1, -1):
-		if i <= current_tier or not eligible(c, i):
+		if i < current_tier or not eligible(c, i):
 			continue
 		var teams: Array = GameData.scene_rosters()[i]["teams"]
 		var index := (day + int(c["matches"])) % teams.size()
-		for offset in range(2):
+		for offset in range(teams.size()):
 			var tag: String = teams[(index + offset) % teams.size()]["tag"]
-			s["invitations"].append({"tag": tag, "expires": day + 7})
-			note(c, "Trial invitation from %s." % tag)
+			if tag == current.get("tag", "") or tag == s["trial"].get("tag", ""):
+				continue
+			var exists := false
+			for invite in s["invitations"] + s["offers"]:
+				if invite["tag"] == tag:
+					exists = true
+			if exists:
+				continue
+			if current_tier >= 0 and float(assessment(c,i)["score"]) >= 70.0:
+				s["offers"].append(_offer(c, tag))
+				note(c, "Direct contract offer from %s." % tag)
+			else:
+				s["invitations"].append({"tag":tag,"expires":day+10})
+				note(c, "Trial invitation from %s." % tag)
+			if s["invitations"].size() + s["offers"].size() >= 3:
+				break
 		s["next_scout"] = day + 14
 		return
+
+static func _offer(c: Dictionary, tag: String) -> Dictionary:
+	var deal := terms(tag)
+	var s := state(c)
+	var tier := TIERS.find(deal["tier"])
+	var quality := float(assessment(c,tier)["score"])
+	deal["daily"] = maxi(1, roundi(float(deal["daily"]) * (0.85 + quality / 200.0)))
+	deal["win_bonus"] = maxi(1, roundi(float(deal["daily"]) * 0.75))
+	deal["cap"] = roundi(float(deal["daily"]) * (1.15 + float(s["reputation"]) / 250.0))
+	deal["expires"] = int(c["day"]) + 10
+	deal["rounds"] = 0
+	return deal
+
+static func offers(c: Dictionary) -> Array:
+	var s := state(c)
+	var trial: Dictionary = s["trial"]
+	if bool(trial.get("offer",false)):
+		var exists := false
+		for item in s["offers"]:
+			if item["tag"] == trial["tag"]:
+				exists = true
+		if not exists:
+			var item := _offer(c,str(trial["tag"]))
+			item["expires"] = trial["expires"]
+			s["offers"].append(item)
+	return s["offers"]
+
+static func negotiate(c: Dictionary, tag: String, salary_percent: int, bonus_percent: int) -> bool:
+	for item in offers(c):
+		if item["tag"] != tag or int(c["day"]) >= int(item["expires"]) or int(item["rounds"]) >= 3:
+			continue
+		item["rounds"] = int(item["rounds"]) + 1
+		var salary := roundi(float(item["daily"]) * clampf(float(salary_percent)/100.0, 1.0, 1.4))
+		var bonus := roundi(float(item["win_bonus"]) * clampf(float(bonus_percent)/100.0, 1.0, 1.5))
+		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]):
+			item["daily"] = salary
+			item["win_bonus"] = bonus
+			note(c, "%s accepted your counteroffer." % tag)
+			return true
+		note(c, "%s rejected your counteroffer. Original terms remain." % tag)
+		return false
+	return false
+
+static func coach_talk(c: Dictionary, constructive: bool) -> bool:
+	var s := state(c)
+	if s["contract"].is_empty() or int(s["last_coach_day"]) == int(c["day"]):
+		return false
+	s["last_coach_day"] = int(c["day"])
+	s["coach_relation"] = clampi(int(s["coach_relation"]) + (7 if constructive else -15),0,100)
+	s["professionalism"] = clampf(float(s["professionalism"]) + (2.0 if constructive else -8.0),0.0,100.0)
+	s["confidence"] = clampi(int(s["confidence"]) + (5 if constructive else -12),0,100)
+	if int(s["confidence"]) <= 25:
+		s["bench_since"] = int(c["day"])
+	note(c, "Constructive coach meeting." if constructive else "Public disagreement with coach.")
+	return true
+
+static func loan_options(c: Dictionary) -> Array:
+	var s := state(c)
+	var deal: Dictionary = s["contract"]
+	if deal.is_empty() or not s["loan"].is_empty() or int(s["bench_since"]) == 0 or int(c["day"])-int(s["last_loan_day"]) < 28 or int(deal["end"])-int(c["day"]) < 14:
+		return []
+	var tier := maxi(0, TIERS.find(deal["tier"])-1)
+	var tags: Array = []
+	for club in GameData.scene_rosters()[tier]["teams"]:
+		if club["tag"] != deal["tag"]:
+			tags.append(club["tag"])
+	return tags
+
+static func loan(c: Dictionary, tag: String) -> bool:
+	if not tag in loan_options(c):
+		return false
+	var s := state(c)
+	var parent: Dictionary = s["contract"].duplicate(true)
+	var deal := terms(tag)
+	deal["start"] = int(c["day"])
+	deal["end"] = mini(int(parent["end"]),int(c["day"])+28)
+	deal["daily"] = maxi(int(parent["daily"]),int(deal["daily"]))
+	s["loan"] = {"parent":parent,"end":deal["end"]}
+	s["last_loan_day"] = int(c["day"])
+	s["contract"] = deal
+	s["paid_through"] = int(c["day"])
+	s["confidence"] = 60
+	s["bench_since"] = 0
+	note(c, "Loan to %s until day %d." % [tag,deal["end"]])
+	return true
+
+static func create_amateur(c: Dictionary, title: String) -> bool:
+	var s := state(c)
+	if not s["contract"].is_empty() or not s["amateur"].is_empty() or int(c["matches"]) < 10:
+		return false
+	var nickname := title.strip_edges()
+	if nickname.length() < 2 or nickname.length() > 24:
+		return false
+	var roster: Array = []
+	for id in Rules.social(c)["friends"]:
+		if not Rules.is_blocked(c,str(id)) and not World.profile(c,str(id)).is_empty():
+			roster.append(str(id))
+		if roster.size() == 4:
+			break
+	if roster.size() != 4:
+		return false
+	s["amateur"] = {"name":nickname,"roster":roster,"matches":0,"wins":0,"titles":0,"cup_round":0,"next_day":int(c["day"])}
+	note(c,"Founded amateur team " + nickname)
+	return true
+
+static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
+	var s := state(c)
+	var a: Dictionary = s["amateur"]
+	if a.is_empty() or not s["contract"].is_empty() or int(c["day"]) < int(a["next_day"]):
+		return false
+	var ours: Array = [World.player_profile(c)]
+	for id in a["roster"]:
+		var profile := World.profile(c,str(id))
+		if profile.is_empty():
+			return false
+		ours.append(profile)
+	var theirs: Array = []
+	var picked := World.make_lobby(c, [], "MIRAGE", seed_value)
+	for profile in picked.get("theirs",[]):
+		var duplicate := false
+		for own in ours:
+			if own["id"] == profile["id"]:
+				duplicate = true
+		if not duplicate:
+			theirs.append(profile)
+	if theirs.size() != 5:
+		for profile in World.ladder(c):
+			var used := false
+			for own in ours + theirs:
+				if own["id"] == profile["id"]:
+					used = true
+			if not used:
+				theirs.append(profile)
+			if theirs.size() == 5:
+				break
+	if theirs.size() != 5:
+		return false
+	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
+	var result := MatchSimulator.new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	a["matches"] = int(a["matches"])+1
+	a["next_day"] = int(c["day"])+1
+	s["tournament_maps"] = int(s["tournament_maps"])+1
+	s["reputation"] = minf(100.0,float(s["reputation"])+1.0)
+	if bool(result["won"]):
+		a["wins"] = int(a["wins"])+1
+		a["cup_round"] = int(a["cup_round"])+1
+		if int(a["cup_round"]) == 3:
+			a["titles"] = int(a["titles"])+1
+			a["cup_round"] = 0
+			s["balance"] = int(s["balance"])+150
+			note(c,"Amateur cup champion — $150 personal prize.")
+	else:
+		a["cup_round"] = 0
+	note(c,"Amateur cup map %d:%d." % [result["our_score"],result["enemy_score"]])
+	return true
 
 static func tick(c: Dictionary, recovery: int = 0) -> void:
 	var s := state(c)
@@ -86,7 +314,18 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		s["earned"] = int(s["earned"]) + amount
 		s["paid_through"] = maxi(int(s["paid_through"]), until)
 		if day >= int(contract["end"]):
-			release(c, "Contract expired")
+			if not s["loan"].is_empty():
+				var parent: Dictionary = s["loan"]["parent"]
+				s["loan"] = {}
+				s["contract"] = parent
+				s["paid_through"] = day
+				s["confidence"] = 55
+				s["bench_since"] = 0
+				note(c,"Loan ended; returned to " + str(parent["tag"]))
+				if day >= int(parent["end"]):
+					release(c,"Parent contract expired")
+			else:
+				release(c, "Contract expired")
 		elif int(s["bench_since"]) > 0:
 			s["confidence"] = mini(100, int(s["confidence"]) + recovery)
 			if int(s["confidence"]) >= 55:
@@ -94,6 +333,10 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 				note(c, "Coach restored your starting spot.")
 			elif day - int(s["bench_since"]) >= 14:
 				release(c, "Released after unsuccessful bench period")
+	var available: Array = s["offers"]
+	for i in range(available.size()-1,-1,-1):
+		if day >= int(available[i]["expires"]):
+			available.remove_at(i)
 	var invitations: Array = s["invitations"]
 	for i in range(invitations.size() - 1, -1, -1):
 		if day >= int(invitations[i]["expires"]):
@@ -110,6 +353,7 @@ static func release(c: Dictionary, reason: String) -> void:
 		return
 	note(c, "%s — %s." % [reason, s["contract"]["tag"]])
 	s["contract"] = {}
+	s["loan"] = {}
 	s["confidence"] = 60
 	s["bench_since"] = 0
 	s["next_scout"] = maxi(int(s["next_scout"]), int(c["day"]) + 3)
@@ -121,7 +365,7 @@ static func start_trial(c: Dictionary, tag: String) -> bool:
 	for invitation in s["invitations"]:
 		if str(invitation["tag"]) == tag and int(c["day"]) < int(invitation["expires"]):
 			s["trial"] = {"tag": tag, "games": 0, "wins": 0, "rating_sum": 0.0, "expires": int(c["day"]) + 10, "offer": false}
-			s["invitations"] = []
+			s["invitations"].erase(invitation)
 			note(c, "Started a three-map trial at %s." % tag)
 			return true
 	return false
@@ -130,6 +374,7 @@ static func decline(c: Dictionary) -> void:
 	var s := state(c)
 	s["trial"] = {}
 	s["invitations"] = []
+	s["offers"] = []
 	s["next_scout"] = maxi(int(s["next_scout"]), int(c["day"]) + 7)
 	note(c, "Declined current opportunities.")
 
@@ -140,34 +385,47 @@ static func terms(tag: String) -> Dictionary:
 	var i := TIERS.find(t["tier"])
 	return {"tag": tag, "tier": t["tier"], "daily": int(SALARY[i]) / 7, "duration": TERM[i], "buyout": SALARY[i] * 8}
 
-static func sign(c: Dictionary) -> bool:
+static func sign(c: Dictionary, tag: String = "") -> bool:
 	var s := state(c)
-	var trial: Dictionary = s["trial"]
-	if trial.is_empty() or not bool(trial.get("offer", false)) or int(c["day"]) >= int(trial["expires"]):
+	if not s["loan"].is_empty():
 		return false
-	var deal := terms(str(trial["tag"]))
+	if tag.is_empty():
+		tag = str(s["trial"].get("tag",""))
+	var deal: Dictionary = {}
+	for offer in offers(c):
+		if offer["tag"] == tag and int(c["day"]) < int(offer["expires"]):
+			deal = offer.duplicate(true)
+			break
 	if deal.is_empty():
 		return false
 	var previous: Dictionary = s["contract"]
 	if not previous.is_empty():
-		note(c, "Transfer %s → %s; club fee $%d." % [previous["tag"], deal["tag"], int(previous["buyout"])])
+		var fee := int(previous.get("buyout",0))
+		s["transfer_fees"] = int(s["transfer_fees"])+fee
+		s["transfer_history"].push_front({"from":previous["tag"],"to":deal["tag"],"fee":fee,"day":c["day"]})
+		if s["transfer_history"].size()>30:
+			s["transfer_history"].pop_back()
+		note(c, "Transfer %s → %s; acquiring club pays $%d." % [previous["tag"], deal["tag"], fee])
 	else:
 		note(c, "Signed first-team contract with %s." % deal["tag"])
 	deal["start"] = int(c["day"])
 	deal["end"] = int(c["day"]) + int(deal["duration"])
 	s["contract"] = deal
+	s["highest_tier"] = maxi(int(s["highest_tier"]), TIERS.find(deal["tier"]))
 	s["trial"] = {}
 	s["invitations"] = []
+	s["offers"] = []
 	s["paid_through"] = int(c["day"])
 	s["confidence"] = 60
 	s["bench_since"] = 0
+	s["coach_relation"] = 65
 	s["next_scout"] = int(c["day"]) + 14
 	return true
 
 static func renew(c: Dictionary) -> bool:
 	var s := state(c)
 	var deal: Dictionary = s["contract"]
-	if deal.is_empty() or int(s["confidence"]) < 55 or int(deal["end"]) - int(c["day"]) > 14 or int(c["day"]) >= int(deal["end"]):
+	if deal.is_empty() or not s["loan"].is_empty() or int(s["confidence"]) < 55 or int(deal["end"]) - int(c["day"]) > 14 or int(c["day"]) >= int(deal["end"]):
 		return false
 	deal["end"] = int(deal["end"]) + int(deal["duration"])
 	note(c, "Contract extended with %s." % deal["tag"])
@@ -256,9 +514,23 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	var appearances: Dictionary = s["appearances"]
 	var tier: String = deal["tier"]
 	appearances[tier] = int(appearances.get(tier, 0)) + 1
+	if won:
+		var bonus := int(deal.get("win_bonus",0))
+		s["balance"] = int(s["balance"])+bonus
+		s["win_bonuses"] = int(s["win_bonuses"])+bonus
+	s["best_rating"] = maxf(float(s["best_rating"]),rating)
+	s["reputation"] = clampf(float(s["reputation"])+(1.2 if rating >= 1.05 else 0.3)+(0.5 if won else 0.0),0.0,100.0)
+	var rival_skill := float(team(str(deal["tag"])).get("rating",75))
+	var role_score := Roles.skill(Roles.player_data(c),str(c.get("preferred_role","ENTRY")))
 	var change := 6 if rating >= 1.05 else (-10 if rating < 0.85 else -2)
+	if rating < 1.0 and role_score < rival_skill-12.0:
+		change -= 3
+	if int(s["coach_relation"]) < 40:
+		change -= 2
+	if deal["tier"] == "T1" and rating < 0.95:
+		change -= 3
 	change += 3 if won else -2
 	s["confidence"] = clampi(int(s["confidence"]) + change, 0, 100)
-	if int(s["confidence"]) <= 25:
+	if int(s["confidence"]) <= 25 and int(s["bench_since"]) == 0:
 		s["bench_since"] = int(c["day"])
 		note(c, "Coach benched you. Train or perform well in FACEIT to regain trust.")

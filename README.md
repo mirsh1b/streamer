@@ -81,3 +81,7 @@ Calendar dates begin 5 January 2026, 08:00. Training costs 90 minutes and 28 ene
 ## Live FACEIT spectator
 
 The career clock drives five high-ELO NPC lobbies, assembled from online players not already in another live match or the player's party. Each round uses the existing Match Engine and three in-game minutes. Select Live Matches from the sidebar or FACEIT hub, then Watch. Match scores, all ten players' K/D/A and round logs update as time advances. Add a friend or open a profile directly from the spectator screen. Results update NPC Elo and experience only; live lobbies resume from their saved seed and round count. Time pauses on leaving the spectator page. Run `godot --headless --path . --script res://tests/live_faceit_test.gd`.
+
+## Career progression
+
+Seven career stages track the highest achieved tier, amateur team formation and legacy. Scouts evaluate Elo, recent form, consistency, role skill, potential, professionalism, tournament exposure and experience. Multiple trial invitations and direct contract offers can coexist. Negotiation has three attempts per offer; wins earn contractual bonuses. Benched players can request 28-day loans and return to their parent club. Amateur teams use four FACEIT friends and play a three-win knockout-style cup through the calendar. No amateur or pro maps alter FACEIT Elo.

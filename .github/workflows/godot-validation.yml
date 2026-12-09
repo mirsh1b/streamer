@@ -46,6 +46,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/live_faceit_test.gd
       - name: Validate calendar and scheduled fixtures
         run: timeout 90s godot --headless --path . --script res://tests/calendar_test.gd
+      - name: Validate progression and contract market
+        run: timeout 90s godot --headless --path . --script res://tests/career_progression_test.gd
       - name: Validate career and transfers
         run: timeout 90s godot --headless --path . --script res://tests/pro_career_test.gd
       - name: Validate vector assets and profile lookup

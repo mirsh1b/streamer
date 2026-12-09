@@ -11,9 +11,11 @@ func _initialize() -> void:
 	assert(s["invitations"].is_empty())
 	c["elo"] = 2100
 	c["skill"] = 90.0
+	c.erase("development")
+	c["role_skills"] = {}
 	c["matches"] = 15
 	Pro.scout(c)
-	assert(s["invitations"].size() == 2)
+	assert(s["invitations"].size() >= 2)
 	var tag := str(s["invitations"][0]["tag"])
 	assert(Pro.team(tag)["tier"] == "T3")
 	assert(not Pro.sign(c))
@@ -29,9 +31,9 @@ func _initialize() -> void:
 	assert(s["contract"]["tier"] == "T3")
 	c["day"] += 7
 	Pro.tick(c)
-	assert(int(s["balance"]) == 140)
+	assert(int(s["balance"]) == int(s["contract"]["daily"])*7)
 	Pro.tick(c)
-	assert(int(s["balance"]) == 140)
+	assert(int(s["balance"]) == int(s["contract"]["daily"])*7)
 	var elo := int(c["elo"])
 	var matches := int(c["matches"])
 	assert(Pro.play(c, false, 42))
@@ -48,28 +50,30 @@ func _initialize() -> void:
 		c["day"] += 1
 		Pro.tick(c, 6)
 	assert(int(s["bench_since"]) == 0)
-	s["appearances"]["T3"] = 15
+	s["appearances"]["T3"] = 25
+	s["tournament_maps"] = 15
+	s["professionalism"] = 90
+	c["development"]["consistency"] = 90
+	for role in c["role_skills"]:
+		c["role_skills"][role] = 95.0
+	s["history"] = []
+	for i in range(20):
+		s["history"].append({"trial":false,"rating":1.25})
 	s["invitations"] = []
+	s["offers"] = []
 	s["next_scout"] = c["day"]
 	Pro.scout(c)
-	tag = str(s["invitations"][0]["tag"])
+	assert(not s["offers"].is_empty())
+	tag = str(s["offers"][0]["tag"])
 	assert(Pro.team(tag)["tier"] == "T2")
-	assert(Pro.start_trial(c, tag))
-	for i in range(3):
-		Pro.record(c, true, good)
-	var balance := int(s["balance"])
-	assert(Pro.sign(c))
-	assert(s["contract"]["tier"] == "T2" and int(s["balance"]) == balance)
-	s["appearances"]["T2"] = 20
+	assert(Pro.sign(c,tag))
+	s["appearances"]["T2"] = 30
 	s["next_scout"] = c["day"]
 	Pro.scout(c)
-	tag = str(s["invitations"][0]["tag"])
+	assert(not s["offers"].is_empty())
+	tag = str(s["offers"][0]["tag"])
 	assert(Pro.team(tag)["tier"] == "T1")
-	assert(Pro.start_trial(c, tag))
-	for i in range(3):
-		Pro.record(c, true, good)
-	assert(Pro.sign(c))
-	assert(s["contract"]["tier"] == "T1")
+	assert(Pro.sign(c,tag))
 	var saves := Save.new()
 	saves.save_path = "user://pro_test_%d.json" % Time.get_ticks_usec()
 	assert(saves.save_career(c))

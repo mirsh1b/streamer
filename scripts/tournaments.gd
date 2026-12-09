@@ -105,6 +105,8 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			b_score = int(result["enemy_score"])
 			result["opponent"] = second["name"]
 			Pro.record(c, false, result)
+			var career_state := Pro.state(c)
+			career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
 			if not Pro.state(c)["history"].is_empty():
 				Pro.state(c)["history"][0]["tournament"] = event["name"]
 		else:
@@ -163,6 +165,8 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 			p["balance"] = int(p["balance"]) + personal
 			s["player_prize"] = int(s["player_prize"]) + personal
 			s["player_titles"] = int(s["player_titles"]) + int(tag == champion)
+			if tag == champion and e["tier"] == "T1":
+				p["t1_titles"] = int(p["t1_titles"])+1
 			Pro.note(c, "%s / %s: tournament prize $%d." % [e["name"], tag, personal])
 	s["archive"].push_front(e.duplicate(true))
 	while s["archive"].size() > 30:
