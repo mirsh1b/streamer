@@ -596,9 +596,32 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	s["party_cooldown"][id] = now + 15
 	return "PARTY INVITATION ACCEPTED"
 
-static func request_join_party(c: Dictionary, members: Array) -> String:
+# Preview exact admission constraints without granting a temporary guest pass.
+static func join_party_reason(c: Dictionary, members: Array) -> String:
 	if members.size() not in [2,3]:
 		return "NO AVAILABLE NPC PARTY"
+	var s := social(c)
+	var original: Dictionary = s["requeue_until"]
+	var temporary := original.duplicate()
+	var now := Dialogue.minute(c)
+	for raw in members:
+		var id := str(raw)
+		if not id in s["friends"]:
+			temporary[id]=now+120
+	s["requeue_until"]=temporary
+	var reason := validate_party(c,members)
+	if reason.is_empty():
+		for raw in members:
+			reason=party_invite_reason(c,str(raw))
+			if not reason.is_empty():
+				break
+	s["requeue_until"]=original
+	return reason
+
+static func request_join_party(c: Dictionary, members: Array) -> String:
+	var preview := join_party_reason(c,members)
+	if not preview.is_empty():
+		return preview
 	var s := social(c)
 	var old_guests: Dictionary = s["requeue_until"].duplicate(true)
 	var now := Dialogue.minute(c)

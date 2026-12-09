@@ -151,6 +151,13 @@ jobs:
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives
         run: timeout 90s godot --headless --path . --script res://tests/faceit_season_awards_test.gd
+      - name: Validate persistent NPC social bonds
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 60s godot --headless --path . --script res://tests/npc_social_life_test.gd 2>&1 | tee test-output/npc-social-life.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/npc-social-life.log; then exit 1; fi
+          grep -F 'PASS: persistent mutual trust' test-output/npc-social-life.log
       - name: Validate NPC party relationships and actual matchmaking
         shell: bash
         run: |

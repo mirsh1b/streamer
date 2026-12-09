@@ -1,30 +1,94 @@
 extends RefCounted
 
-# Persistent social graph comes from career_life.relations.
+# Long-lived, symmetric relationship records. Legacy relations remain readable.
+const BOND_LIMIT := 32
+
+static func bond(a: Dictionary,b: Dictionary) -> Dictionary:
+	var life: Dictionary = a.get("career_life",{})
+	var saved = life.get("social_bonds",{})
+	var record = saved.get(str(b.get("id","")),{}) if saved is Dictionary else {}
+	if record is Dictionary and not record.is_empty():
+		var status := str(record.get("status","CONTACT"))
+		return {"trust":clampi(int(record.get("trust",40)),0,100),"tension":clampi(int(record.get("tension",0)),0,100),"games":maxi(0,int(record.get("games",0))),"wins":clampi(int(record.get("wins",0)),0,maxi(0,int(record.get("games",0)))),"conflicts":maxi(0,int(record.get("conflicts",0))),"last_day":maxi(0,int(record.get("last_day",0))),"cooldown":maxi(0,int(record.get("cooldown",0))),"since":maxi(0,int(record.get("since",0))),"status":status if status in ["FRIEND","FORMER","CONTACT"] else "CONTACT"}
+	var other: Dictionary = b.get("career_life",{})
+	var score := mini(int(life.get("relations",{}).get(str(b.get("id","")),0)),int(other.get("relations",{}).get(str(a.get("id","")),0)))
+	var club := str(life.get("club",""))
+	var teammate := not club.is_empty() and club==str(other.get("club","")) and score>=0
+	return {"trust":clampi(40+score*5+(15 if teammate else 0),0,100),"tension":maxi(0,-score*7),"games":0,"wins":0,"conflicts":0,"last_day":0,"cooldown":0,"since":0,"status":"FRIEND" if score>=2 or teammate else "CONTACT"}
+
 static func friends(a: Dictionary,b: Dictionary) -> bool:
-	if str(a.get("id","")) == str(b.get("id","")):
+	if str(a.get("id",""))==str(b.get("id","")):
 		return false
-	var al: Dictionary = a.get("career_life",{})
-	var bl: Dictionary = b.get("career_life",{})
-	var ar: Dictionary = al.get("relations",{})
-	var br: Dictionary = bl.get("relations",{})
-	var score := mini(int(ar.get(str(b.get("id","")),0)),int(br.get(str(a.get("id","")),0)))
-	if score >= 2:
-		return true
-	var club := str(al.get("club",""))
-	return score >= 0 and not club.is_empty() and club == str(bl.get("club","")) and not ar.has(str(b.get("id",""))) and not br.has(str(a.get("id","")))
+	var life: Dictionary = a.get("career_life",{})
+	var other: Dictionary = b.get("career_life",{})
+	# A saved bond is authoritative; legacy scores are the migration fallback.
+	if life.get("social_bonds",{}) is Dictionary and life.get("social_bonds",{}).has(str(b.get("id",""))):
+		return str(bond(a,b)["status"])=="FRIEND"
+	if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
+		return false
+	return str(bond(a,b)["status"])=="FRIEND"
 
-# A mutual friend of the host can still be on bad terms with another
-# invited teammate. Do not form a party across an explicit falling out.
+# Preserve explicit feuds, including old saves without a detailed bond.
 static func compatible(a: Dictionary,b: Dictionary) -> bool:
-	var ar: Dictionary = a.get("career_life",{}).get("relations",{})
-	var br: Dictionary = b.get("career_life",{}).get("relations",{})
-	return int(ar.get(str(b.get("id","")),0))>=0 and int(br.get(str(a.get("id","")),0))>=0
+	var life: Dictionary = a.get("career_life",{})
+	if not life.get("social_bonds",{}).has(str(b.get("id",""))):
+		var other: Dictionary = b.get("career_life",{})
+		if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
+			return false
+	var row := bond(a,b)
+	return int(row["tension"])<55 and str(row["status"])!="FORMER"
 
-# Stable for the game hour. No reroll from opening a profile.
+static func _can_store(a: Dictionary,b: Dictionary) -> bool:
+	var raw = a.get("career_life",{}).get("social_bonds",{})
+	var bonds: Dictionary = raw if raw is Dictionary else {}
+	return bonds.has(str(b["id"])) or bonds.size()<BOND_LIMIT
+
+static func _store(a: Dictionary,b: Dictionary,row: Dictionary) -> void:
+	var life: Dictionary = a["career_life"]
+	if not life.get("social_bonds",{}) is Dictionary or not life.has("social_bonds"):
+		life["social_bonds"] = {}
+	life["social_bonds"][str(b["id"])] = row.duplicate(true)
+
+# Explicit events: party matches count once, other contacts do not inflate stats.
+# A bad match can cause tension, but old friends need repeated friction to split.
+static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: bool=false,won: bool=false) -> String:
+	if a["id"]==b["id"] or not _can_store(a,b) or not _can_store(b,a):
+		return ""
+	var row := bond(a,b)
+	var before := str(row["status"])
+	row["last_day"] = day
+	if played:
+		row["games"] = int(row["games"])+1
+		row["wins"] = int(row["wins"])+int(won)
+	if delta<0:
+		row["conflicts"] = int(row["conflicts"])+1
+		row["tension"] = clampi(int(row["tension"])+absi(delta)*9,0,100)
+		row["trust"] = clampi(int(row["trust"])+delta*5,0,100)
+	elif delta>0:
+		row["trust"] = clampi(int(row["trust"])+delta*4,0,100)
+		row["tension"] = maxi(0,int(row["tension"])-delta*6)
+	if before=="FRIEND" and (int(row["trust"])<=20 or int(row["tension"])>=80):
+		row["status"] = "FORMER"
+		row["cooldown"] = day+14
+	elif before!="FRIEND" and day>=int(row["cooldown"]) and int(row["trust"])>=60 and int(row["tension"])<=25:
+		row["status"] = "FRIEND"
+		row["since"] = day
+		row["cooldown"] = 0
+	_store(a,b,row)
+	_store(b,a,row)
+	return str(row["status"]) if before!=str(row["status"]) else ""
+
+static func can_group(a: Dictionary,b: Dictionary,day: int) -> bool:
+	if not friends(a,b):
+		return false
+	var row := bond(a,b)
+	return int(row["tension"])<55 and day>=int(row["cooldown"])
+
+# Stable daily friend preference, rotating session windows and mutual compatibility.
+# Groups are proposals from available players, not reservations until admitted.
 static func form(players: Array,day: int,minute: int) -> Array:
 	var ordered := players.duplicate()
-	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"]) < str(b["id"]))
+	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"])<str(b["id"]))
 	var by_id := {}
 	var clubs := {}
 	for p in ordered:
@@ -37,37 +101,51 @@ static func form(players: Array,day: int,minute: int) -> Array:
 			clubs[club].append(id)
 	var taken := {}
 	var groups: Array = []
-	var hour := minute / 60.0
+	var session := floori(float(minute)/240.0)
 	for host in ordered:
 		var id := str(host["id"])
 		if taken.has(id):
 			continue
-		var key := "%s/%d/%d/npc-party" % [id,day,floori(hour)]
-		if posmod(key.hash(),100) >= 55:
+		var key := "%s/%d/%d/npc-party-v2" % [id,day,session]
+		if posmod(key.hash(),100)>=60:
 			continue
 		var life: Dictionary = host.get("career_life",{})
 		var contacts: Array = life.get("relations",{}).keys()
-		for member in clubs.get(str(life.get("club","")),[]):
+		for member in life.get("social_bonds",{}).keys()+clubs.get(str(life.get("club","")),[]):
 			if not contacts.has(member):
 				contacts.append(member)
-		contacts.sort()
-		var group: Array = [host]
-		var limit := 3 if posmod((key+"/size").hash(),100)<35 else 2
+		var ranked: Array = []
 		for raw in contacts:
 			var member := str(raw)
-			if member == id or taken.has(member) or not by_id.has(member):
+			if member==id or taken.has(member) or not by_id.has(member):
 				continue
 			var person: Dictionary = by_id[member]
-			if absf(float(host["elo"])-float(person["elo"])) > 1200.0 or not friends(host,person):
+			var gap := absf(float(host["elo"])-float(person["elo"]))
+			if gap>1200.0 or not can_group(host,person,day):
 				continue
-			if not group.all(func(existing: Dictionary) -> bool: return compatible(existing,person) and absf(float(existing["elo"])-float(person["elo"]))<=1200.0):
+			var row := bond(host,person)
+			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))
+			ranked.append({"id":member,"score":score})
+		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
+		var group: Array = [host]
+		var limit := 3 if posmod((key+"/size").hash(),100)<40 else 2
+		for option in ranked:
+			var person: Dictionary = by_id[option["id"]]
+			# Friends of friends are welcome, but not rivals or people cooling off.
+			var allowed := true
+			for existing in group:
+				var row := bond(existing,person)
+				if not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0:
+					allowed=false
+					break
+			if not allowed:
 				continue
 			group.append(person)
-			if group.size() == limit:
+			if group.size()==limit:
 				break
-		if group.size() > 1:
+		if group.size()>1:
 			for member in group:
-				taken[str(member["id"])] = true
+				taken[str(member["id"])]=true
 			groups.append(group)
 	return groups
 

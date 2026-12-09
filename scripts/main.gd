@@ -1340,36 +1340,12 @@ func _toggle_party(enabled: bool, id: String) -> void:
 func _open_npc_parties() -> void:
 	if match_busy or activity_busy or room_open or not FaceitAccounts.signed_in(career):
 		return
-	var dialog := AcceptDialog.new()
-	dialog.title = _t("NPC PARTIES")
-	var layout := VBoxContainer.new()
-	dialog.add_child(layout)
-	var groups := FaceitWorld.open_npc_parties(career)
-	var rows: Array = []
-	for group in groups:
-		var names := PackedStringArray()
-		var distance := 0.0
-		for id in group:
-			var p := FaceitWorld.profile(career,str(id))
-			names.append("%s (%d)" % [p.get("name",id),int(p.get("elo",0))])
-			distance += absf(float(p.get("elo",0))-float(career.get("elo",650)))
-		rows.append({"host":str(group[0]),"text":" + ".join(names),"distance":distance/group.size()})
-	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
-	if rows.is_empty():
-		layout.add_child(_label("NO AVAILABLE NPC PARTY",14,MUTED,true))
-	else:
-		layout.add_child(_label("ASK TO JOIN PARTY",14,TEXT,true))
-		for row in rows.slice(0,8):
-			var host := str(row["host"])
-			var action := _button(str(row["text"]),func():
-				dialog.queue_free()
-				_request_join_npc_party(host),false)
-			action.disabled = not party_ids.is_empty()
-			layout.add_child(action)
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.close_requested.connect(dialog.queue_free)
-	add_child(dialog)
-	dialog.popup_centered(Vector2i(640,420))
+	if is_instance_valid(get_node_or_null("NpcPartyBrowser")):
+		return
+	clock_running = false
+	var browser := preload("res://scripts/npc_party_browser.gd").new()
+	add_child(browser)
+	browser.build(self)
 
 
 func _request_join_npc_party(id: String) -> void:

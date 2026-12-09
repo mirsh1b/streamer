@@ -213,15 +213,15 @@ static func social_match(a: Array, b: Array, won: bool, rng: RandomNumberGenerat
 			if rng.randf() < 0.20:
 				_link(team[i], other[rng.randi_range(0, other.size() - 1)], -1 if rng.randf() < 0.7 else 1)
 
-static func _social_link(c: Dictionary, a: Dictionary, b: Dictionary, delta: int, day: int) -> void:
-	var before := NPCParties.friends(a,b)
-	_link(a,b,delta)
-	var after := NPCParties.friends(a,b)
-	if before != after:
+static func _social_link(c: Dictionary, a: Dictionary, b: Dictionary, delta: int, day: int, played: bool=false, won: bool=false) -> void:
+	var event := NPCParties.interact(a,b,day,delta,played,won)
+	if delta!=0:
+		_link(a,b,delta)
+	if event in ["FRIEND","FORMER"]:
 		var state := ensure(c)
-		var text_a := "%s added %s to friends." if after else "%s removed %s from friends."
-		_note(state,a,day,text_a % [a["name"],b["name"]])
-		_note(state,b,day,text_a % [b["name"],a["name"]])
+		var message := "%s added %s to friends." if event=="FRIEND" else "%s removed %s from friends."
+		_note(state,a,day,message % [a["name"],b["name"]])
+		_note(state,b,day,message % [b["name"],a["name"]])
 
 static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, known_players: Dictionary = {}) -> void:
 	if lobby.get("party_groups",[]).is_empty():
@@ -238,28 +238,51 @@ static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: Random
 			for j in range(i+1,group.size()):
 				var a := str(group[i])
 				var b := str(group[j])
-				if by_id.has(a) and by_id.has(b) and rng.randf()<0.45:
-					_social_link(c,by_id[a],by_id[b],1 if victory or rng.randf()<0.60 else -3,int(c.get("day",1)))
+				if not by_id.has(a) or not by_id.has(b):
+					continue
+				var person: Dictionary = by_id[a]
+				var mate: Dictionary = by_id[b]
+				var stress := float(posmod((a+"/"+b).hash(),100))/100.0
+				var delta := 1 if victory else (-2 if rng.randf()<0.12+stress*0.18 else 0)
+				_social_link(c,person,mate,delta,int(c.get("day",1)),true,victory)
 
+# Sparse, deterministic social activity. Preserve close friendships and let
+# acquaintances slowly grow or former friends reconcile after cooling down.
 static func social_day(c: Dictionary, day: int) -> void:
-	var rng := _rng("npc-friendships-%d" % day)
+	var rng := _rng("npc-friendships-v2-%d" % day)
 	var by_id := index(c)
 	var ordered := by_id.values()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) < int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
 	for i in range(ordered.size()):
-		if rng.randf() >= 0.015:
-			continue
 		var a: Dictionary = ordered[i]
-		var rel: Dictionary = a["career_life"]["relations"]
-		var friends: Array = rel.keys().filter(func(id: Variant) -> bool: return by_id.has(str(id)) and NPCParties.friends(a,by_id[str(id)]))
-		friends.sort()
-		if not friends.is_empty() and rng.randf()<0.25:
-			var b: Dictionary = by_id[str(friends[rng.randi_range(0,friends.size()-1)])]
-			_social_link(c,a,b,-3,day)
+		var life: Dictionary = a["career_life"]
+		var records: Dictionary = life.get("social_bonds",{})
+		if day%7==0:
+			for id in records.keys():
+				var row: Dictionary = records[id]
+				if not by_id.has(id) or (row.get("status","")=="CONTACT" and day-int(row.get("last_day",day))>90):
+					records.erase(id)
+					if by_id.has(id):
+						by_id[id]["career_life"].get("social_bonds",{}).erase(a["id"])
+		if rng.randf()>=0.045:
 			continue
-		var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]
-		if a["id"]!=b["id"] and not NPCParties.friends(a,b) and int(rel.get(str(b["id"]),0))>=0:
-			_social_link(c,a,b,2,day)
+		var contacts: Array = life["relations"].keys()
+		for id in records:
+			if not contacts.has(id):
+				contacts.append(id)
+		contacts.sort()
+		var candidates: Array = contacts.filter(func(id: Variant) -> bool: return by_id.has(str(id)))
+		if not candidates.is_empty() and rng.randf()<0.8:
+			var b: Dictionary = by_id[str(candidates[rng.randi_range(0,candidates.size()-1)])]
+			var row := NPCParties.bond(a,b)
+			if day<int(row["cooldown"]):
+				continue
+			var conflict := NPCParties.friends(a,b) and rng.randf()<0.08
+			_social_link(c,a,b,-2 if conflict else 2,day)
+		else:
+			var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]
+			if a["id"]!=b["id"]:
+				_social_link(c,a,b,2,day)
 
 static func _dissolve(s: Dictionary, by_id: Dictionary, id: String, day: int) -> void:
 	if not s["mixes"].has(id):
