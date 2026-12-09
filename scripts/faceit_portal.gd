@@ -331,21 +331,20 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	nav.add_child(exit_button)
 	nav.move_child(exit_button,2)
 
-	var links := HFlowContainer.new()
-	links.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	links.add_theme_constant_override("h_separation",5)
-	top.add_child(links)
-	for item in [[words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play")]]:
-		var link := orange_button(ui,str(item[0]),item[1],false)
-		link.name = "FaceitTopPlay"
-		link.disabled = busy
-		links.add_child(link)
+	var link := orange_button(ui,words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play"),false)
+	link.name = "FaceitTopPlay"
+	link.disabled = busy
+	link.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	link.clip_text = false
+	link.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(link)
 	var search := LineEdit.new()
 	search.name = "FaceitSearch"
 	search.placeholder_text = words(ui,"Search FACEIT · Enter","Поиск в FACEIT · Enter")
 	if ui.active_page == "LADDER":
 		search.text = ui.ladder_search
 	search.custom_minimum_size.x = 180
+	search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.editable = not busy and logged_in
 	search.text_submitted.connect(_submit_search.bind(ui,search))
@@ -355,10 +354,15 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	account.icon = Art.account_avatar(c,"you")
 	account.add_theme_constant_override("icon_max_width",26)
 	account.custom_minimum_size.x = 100
+	account.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	account.disabled = busy or ui.room_open
 	top.add_child(account)
 	if logged_in:
-		line(ui,top,"%d ELO" % int(c["elo"]),13,ORANGE,true)
+		var elo_label := line(ui,top,"%d ELO" % int(c["elo"]),13,ORANGE,true)
+		elo_label.name = "FaceitTopElo"
+		elo_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		elo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		elo_label.custom_minimum_size.x = 76
 
 static func _submit_search(_value: String, ui, entry: LineEdit) -> void:
 	ui._faceit_search_player(entry)

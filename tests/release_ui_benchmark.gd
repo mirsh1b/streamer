@@ -1,5 +1,4 @@
 extends SceneTree
-const MAIN = preload("res://scenes/main.tscn")
 const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attr = preload("res://scripts/player_attributes.gd")
@@ -23,7 +22,7 @@ func _run() -> void:
 	var saves := root.get_node("SaveManager")
 	var path := "user://release_ui_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path", path)
-	var game := MAIN.instantiate() as Control
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path", path + ".cfg")
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1920,1080)

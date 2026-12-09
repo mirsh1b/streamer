@@ -2876,6 +2876,8 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	var toggle := _button("CONTINUE TIME", Callable(self, "_toggle_clock"), true)
 	toggle.name = "GlobalTimeToggle" if global else "LocalTimeToggle"
 	toggle.custom_minimum_size = Vector2(92, 28)
+	toggle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	toggle.clip_text = false
 	clock_toggle_buttons.append(toggle)
 	parent.add_child(toggle)
 	for speed in CLOCK_SPEEDS:
@@ -2890,7 +2892,9 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	if global:
 		var sleep := _button("NEXT MORNING", Callable(self, "_calendar_sleep"), false)
 		sleep.name = "GlobalNextMorning"
-		sleep.custom_minimum_size.y = 28
+		sleep.custom_minimum_size = Vector2(110, 28)
+		sleep.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		sleep.clip_text = false
 		clock_sleep_buttons.append(sleep)
 		parent.add_child(sleep)
 	_refresh_time_controls()

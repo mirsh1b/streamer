@@ -207,7 +207,11 @@ static func friends(ui, parent: Control) -> void:
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		info.add_child(name_label)
 		info.add_child(ui._label("%s · %d ELO" % [ui._t(str(p["status"])),int(p["elo"])],11,Design.GREEN if p["status"] in ["ONLINE","PARTY"] else Design.MUTED,false))
-		line.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(str(p["id"])),false))
+		var message: Button = ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(str(p["id"])),false)
+		message.custom_minimum_size.x = 86
+		message.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		message.clip_text = false
+		line.add_child(message)
 	if contacts.is_empty():
 		var notice := "No friends yet." if AccountModel.signed_in(ui.career) else ("Sign in to FACEIT to use friends and messages." if ui.ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.")
 		card.add_child(ui._label(notice,12,Design.MUTED,false))

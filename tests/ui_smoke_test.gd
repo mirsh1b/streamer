@@ -489,6 +489,7 @@ func _run() -> void:
 		assert(root.get_texture().get_image().save_png("res://test-output/friends-1920x1080.png") == OK)
 	root.size = Vector2i(1280,720)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
+	social_box = game.get("page_container") as Control
 	for tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
 		_press_named(social_box,"SocialTab"+tab)
 		await process_frame
