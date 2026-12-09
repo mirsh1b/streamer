@@ -41,14 +41,22 @@ func _run() -> void:
 	var pages := ["OVERVIEW", "FACEIT", "LADDER", "STATS", "PROFILE", "SOCIAL", "CALENDAR", "TRAINING", "CAREER", "TOURNAMENTS", "CLUBS"]
 	var baseline_nodes := 0
 	var baseline_memory := 0
+	var page_samples := {}
+	var page_frame_samples := {}
 	for cycle in range(12):
 		for page in pages:
 			if game.get("faceit_workspace") and page not in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]:
 				game.call("_exit_faceit_workspace")
+			var page_start := Time.get_ticks_usec()
 			game.call("_show_page", page)
 			assert(game.get("active_page")==page)
+			if not page_samples.has(page):
+				page_samples[page]=[]
+				page_frame_samples[page]=[]
+			page_samples[page].append(float(Time.get_ticks_usec()-page_start)/1000.0)
 			await process_frame
 			await process_frame
+			page_frame_samples[page].append(float(Time.get_ticks_usec()-page_start)/1000.0)
 		game.call("_show_page", "FACEIT")
 		for i in range(10):
 			await process_frame
@@ -62,6 +70,12 @@ func _run() -> void:
 			push_error("Persistent UI node growth after repeated navigation")
 			quit(1)
 			return
+	for page in pages:
+		var samples: Array = page_samples[page]
+		var frames: Array = page_frame_samples[page]
+		samples.sort()
+		frames.sort()
+		print("BENCH navigation ",page,": build_median_ms=",samples[floori(float(samples.size())/2.0)]," build_max_ms=",samples.back()," two_frame_max_ms=",frames.back())
 	var durations: Array[float] = []
 	var started := Time.get_ticks_usec()
 	for i in range(240):

@@ -98,6 +98,13 @@ jobs:
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
+      - name: Validate exact fast roster lookup and profile ordering
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/roster_lookup_test.gd 2>&1 | tee test-output/roster-lookup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/roster-lookup.log; then exit 1; fi
+          grep -F 'PASS: exact profile selection and rank' test-output/roster-lookup.log
       - name: Validate performance model and snapshot isolation
         run: timeout 90s godot --headless --path . --script res://tests/performance_model_test.gd
       - name: Validate map-to-map performance variance across all players

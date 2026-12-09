@@ -4,17 +4,13 @@ const World = preload("res://scripts/faceit_world.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 
+const RosterLookup = preload("res://scripts/roster_lookup.gd")
+
 static func find(career: Dictionary, id: String, nickname: String = "") -> Dictionary:
-	var ladder := World.account_ladder(career)
-	for i in range(ladder.size()):
-		var p: Dictionary = ladder[i]
-		if str(p["id"]) == id:
-			return {"player": p, "rank": i+1, "population": ladder.size()}
-	# Official team lineup IDs differ from FACEIT IDs; match the persistent nickname.
-	if not nickname.is_empty():
-		for i in range(ladder.size()):
-			var p: Dictionary = ladder[i]
-			if p["id"] != "you" and str(p["name"]) == nickname:
-				return {"player": p, "rank": i+1, "population": ladder.size()}
-	return {}
+	return RosterLookup.find(World.account_entries(career),id,nickname)
+
+# A profile button only needs an identity, not a global ranking.
+static func resolve_id(career: Dictionary,id: String,nickname: String="") -> String:
+	var found := RosterLookup.find(World.account_entries(career),id,nickname,false)
+	return str(found.get("player",{}).get("id",""))
 

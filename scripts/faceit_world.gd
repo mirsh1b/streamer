@@ -28,6 +28,7 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
+const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const BASE_POPULATION := Streamers.BASE_POPULATION
 const POPULATION := Streamers.TOTAL
 const FLOOR := 400
@@ -420,14 +421,16 @@ static func ladder(career: Dictionary) -> Array:
 		return int(a["elo"]) > int(b["elo"]))
 	return entries
 
-static func account_ladder(career: Dictionary) -> Array:
-	# The final comparator is a total order; sorting the base ladder first is redundant.
+static func account_entries(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
 	if Accounts.has_account(career):
 		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
+	return entries
+
+static func account_ladder(career: Dictionary) -> Array:
+	var entries := account_entries(career)
+	entries.sort_custom(RosterLookup.precedes)
 	return entries
 
 # One profile rank is an order statistic, not a full sorted leaderboard.
@@ -990,18 +993,8 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 		return player_profile(career)
 	if id.begins_with("npc_alt_"):
 		return Accounts.npc_profile(career, id)
-	# Most identities are still in their original slot. Keep the fallback for
-	# replacements, shuffled saves and retired generations.
-	var players: Array = career.get("faceit_players", [])
-	var number := id.trim_prefix("npc_")
-	if id.begins_with("npc_") and number.is_valid_int():
-		var slot := int(number)
-		if slot>=0 and slot<players.size() and players[slot]["id"]==id:
-			return players[slot]
-	for p in players:
-		if p["id"] == id:
-			return p
-	return Generations.archived(career, id)
+	var active := RosterLookup.active(career.get("faceit_players",[]),id)
+	return Generations.archived(career,id) if active.is_empty() else active
 
 static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: bool = false) -> Dictionary:
 	if previous.is_empty() or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you"):

@@ -2791,9 +2791,9 @@ func _build_map_cards(parent: Control = null) -> void:
 func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "") -> Button:
 	var identity := id
 	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
-		var found := PlayerProfile.find(career, id, title)
+		var found := PlayerProfile.resolve_id(career,id,title)
 		if not found.is_empty():
-			identity = str(found["player"]["id"])
+			identity = found
 	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
 	var button := _button("", Callable(self, "_open_profile").bind(identity,requested_tab), false)
 	# Nicknames are user data, not translation keys.

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Schema = preload("res://scripts/save_schema.gd")
+const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
 const AccountMarket = preload("res://scripts/faceit_account_market.gd")
 const REGISTRATION_FEE := Registration.FEE
@@ -351,16 +352,8 @@ static func owner_id(id: String) -> String:
 
 static func owner(c: Dictionary, id: String) -> Dictionary:
 	var target := owner_id(id)
-	var players: Array = c.get("faceit_players", [])
-	var number := target.trim_prefix("npc_")
-	if target.begins_with("npc_") and number.is_valid_int():
-		var i := int(number)
-		if i >= 0 and i < players.size() and players[i]["id"] == target:
-			return players[i]
-	for p in players:
-		if p["id"] == target:
-			return p
-	return c.get("npc_generations", {}).get("retired", {}).get(target, {})
+	var active := RosterLookup.active(c.get("faceit_players",[]),target)
+	return c.get("npc_generations", {}).get("retired", {}).get(target, {}) if active.is_empty() else active
 
 static func alias_record(c: Dictionary, id: String) -> Dictionary:
 	var active: Dictionary = state(c)["npc"].get(id, {})

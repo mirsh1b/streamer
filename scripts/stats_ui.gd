@@ -161,37 +161,40 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"), false)
 	reset_button.name = "FaceitLadderReset"
 	controls.add_child(reset_button)
-	var season_rows: Array = rankings.duplicate()
-	season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
 	var season_ranks := {}
-	for i in range(season_rows.size()):
-		season_ranks[season_rows[i]["id"]] = i+1
+	if ui.ladder_sort == "SEASON ELO":
+		var season_rows: Array = rankings.duplicate()
+		season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
+		for i in range(season_rows.size()):
+			season_ranks[season_rows[i]["id"]] = i+1
 	var filtered: Array = []
+	var search_term: String = ui.ladder_search.to_lower()
 	for entry in rankings:
 		if ui.ladder_filter != "ALL" and entry["tier"] != ui.ladder_filter and entry["level"] != ui.ladder_filter and not (ui.ladder_filter == "LVL 10" and entry["level"] == "ELITE"):
 			continue
-		var search_term: String = ui.ladder_search.to_lower()
 		if not search_term.is_empty() and not str(entry["name"]).to_lower().contains(search_term):
 			continue
 		filtered.append(entry)
 	var sort_mode: String = ui.ladder_sort
-	filtered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var av := float(a["elo"])
-		var bv := float(b["elo"])
-		if sort_mode == "SEASON ELO":
-			av = float(a["season_gain"])
-			bv = float(b["season_gain"])
-		elif sort_mode == "WIN RATE":
-			av = float(a["winrate"]) if int(a["count"]) > 0 else -1.0
-			bv = float(b["winrate"]) if int(b["count"]) > 0 else -1.0
-		elif sort_mode == "MATCHES":
-			av = float(a["matches"])
-			bv = float(b["matches"])
-		elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
-			var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
-			av = float(a[key]) if int(a["count"]) > 0 else -1.0
-			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
-		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
+	# The unfiltered rows are already ordered by Elo and rank; filtering preserves order.
+	if sort_mode != "ELO":
+		filtered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var av := float(a["elo"])
+			var bv := float(b["elo"])
+			if sort_mode == "SEASON ELO":
+				av = float(a["season_gain"])
+				bv = float(b["season_gain"])
+			elif sort_mode == "WIN RATE":
+				av = float(a["winrate"]) if int(a["count"]) > 0 else -1.0
+				bv = float(b["winrate"]) if int(b["count"]) > 0 else -1.0
+			elif sort_mode == "MATCHES":
+				av = float(a["matches"])
+				bv = float(b["matches"])
+			elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
+				var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
+				av = float(a[key]) if int(a["count"]) > 0 else -1.0
+				bv = float(b[key]) if int(b["count"]) > 0 else -1.0
+			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
 	var page_size := 3 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
