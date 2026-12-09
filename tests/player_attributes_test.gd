@@ -49,6 +49,14 @@ func _initialize() -> void:
 	assert(first._power(0, 0, true, "BALANCED") > second._power(0, 0, true, "BALANCED"))
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(career))
 	assert(is_equal_approx(Attributes.overall(Attributes.ensure(restored)), float(career["skill"])))
-	assert(restored["development"]["attributes"] == career["development"]["attributes"])
+	# JSON may change the last binary digits of a float even at full precision.
+	# Training uses 0.001 steps; tolerate only serialization noise, not lost gains.
+	var expected_attributes: Dictionary = career["development"]["attributes"]
+	var restored_attributes: Dictionary = restored["development"]["attributes"]
+	assert(restored_attributes.size() == expected_attributes.size())
+	for key in expected_attributes:
+		assert(restored_attributes.has(key))
+		assert(restored_attributes[key] is float or restored_attributes[key] is int)
+		assert(absf(float(restored_attributes[key]) - float(expected_attributes[key])) <= 1e-9, "Attribute changed on JSON round-trip: " + str(key))
 	print("PASS: migration, targeted training, map practice, role migration, 1000 NPC profiles, equal-OVR specialization and JSON persistence.")
 	quit()
