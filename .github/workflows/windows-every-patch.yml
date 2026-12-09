@@ -15,16 +15,18 @@ on:
       - 'tools/fetch_skin_art.py'
       - '.github/workflows/windows-every-patch.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '5,20,35,50 * * * *'
 
 permissions:
   contents: read
 
 # Keep the running build pinned to its SHA; coalesce queued automatic pushes.
-# Manual exports remain independent and cannot be displaced by automatic runs.
+# Manual and scheduled snapshots remain independent of the push queue.
 concurrency:
-  # Explicit release requests have their own queue, just like manual exports.
+  # Scheduled snapshots cannot be displaced by continuous pushes.
   # Normal push builds still coalesce; a subsequent commit cannot cancel a pinned build.
-  group: next-round-game-build-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[pin-build]')) && format('pinned-{0}', github.run_id) || github.ref }}
+  group: next-round-game-build-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-build]')) && format('pinned-{0}', github.run_id) || github.ref }}
   cancel-in-progress: false
 
 jobs:
