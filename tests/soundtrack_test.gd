@@ -7,9 +7,15 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	assert(Music.TRACKS.size()==10)
+	assert(Music.TRACKS.size()==34)
+	assert(Music.Chill.TITLES.size()==24)
 	var seen := {}
 	for track in Music.TRACKS:
+		assert(not seen.has(track["title"]))
+		seen[track["title"]]=true
+		if track.has("original"):
+			assert(int(track["bpm"])>=76 and int(track["bpm"])<=116)
+			continue
 		var path: String = track["path"]
 		assert(not seen.has(path) and ResourceLoader.exists(path))
 		var stream := ResourceLoader.load(path) as AudioStreamWAV
@@ -19,14 +25,14 @@ func _run() -> void:
 	instance.settings_path = "user://soundtrack_test_%d.cfg" % Time.get_ticks_usec()
 	instance.allow_audio = false
 	root.add_child(instance)
-	instance.select_track(9)
+	instance.select_track(Music.TRACKS.size()-1)
 	instance.next_track()
 	assert(instance.track_index==0)
 	instance.previous_track()
-	assert(instance.track_index==9)
+	assert(instance.track_index==Music.TRACKS.size()-1)
 	instance.set_play_mode(Music.SHUFFLE)
 	instance.next_track()
-	assert(instance.track_index!=9)
+	assert(instance.track_index!=Music.TRACKS.size()-1)
 	instance.set_play_mode(Music.REPEAT)
 	instance.select_track(3)
 	instance.set_music_volume(44)
@@ -41,7 +47,7 @@ func _run() -> void:
 	var ui := MusicUI.new()
 	root.add_child(ui)
 	var picker := ui.find_child("TrackPicker",true,false) as OptionButton
-	assert(picker!=null and picker.item_count==10)
+	assert(picker!=null and picker.item_count==34)
 	assert(ui.find_child("MusicVolume",true,false)!=null)
 	ui.free()
 	var path := instance.settings_path
