@@ -94,6 +94,9 @@ func setup(ui: Control,page: Control) -> void:
 	confirmation.confirmed.connect(_open)
 	add_child(confirmation)
 	last=host.career.get("skin_market",{}).get("case_last",{}).duplicate(true)
+	if not last.is_empty():
+		strip.add_child(_card(str(last["id"]),true))
+		strip.position.x=maxf(0.0,reel.size.x*0.5-70.0)
 	_update()
 	_preview()
 	_show_last()
@@ -194,10 +197,10 @@ func _animate() -> void:
 		child.queue_free()
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var filler: Array=[]
-	for tier in range(5): filler.append_array(Cases.pool(int(last["case"]),tier))
+	# Decorative tiles use the same distribution as actual drops; they never
+	# influence the recorded outcome or imply an increased chance of rare loot.
 	for i in range(17):
-		var id := str(last["id"]) if i==12 else str(filler[rng.randi_range(0,filler.size()-1)])
+		var id := str(last["id"]) if i==12 else str(Cases._roll(int(last["case"]),rng)["id"])
 		strip.add_child(_card(id,true))
 	strip.position=Vector2.ZERO
 	await get_tree().process_frame
@@ -214,4 +217,6 @@ func _finish() -> void:
 	busy=false
 	_show_last()
 	_update()
-	if page_ui.embedded and is_instance_valid(page_ui.wallet_value): page_ui.wallet_value.text="$%d"%Market.wallet(host.career)
+	if page_ui.embedded and is_instance_valid(page_ui.wallet_value):
+		page_ui.wallet_value.text="$%d"%Market.wallet(host.career)
+		page_ui.collection_value.text="$%d"%Market.value(Market.inventory(host.career,page_ui.person),host.career)
