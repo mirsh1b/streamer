@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Lore = preload("res://scripts/player_lore_catalog.gd")
+const Expansion = preload("res://scripts/roster_expansion.gd")
 const VERIFIED = {
   "npc_0030": {
     "name": "donk",
@@ -2405,6 +2406,9 @@ static func describe(p: Dictionary, language: String = "ru") -> Dictionary:
 		return {"kind":"PLAYER","text":"Твоя история формируется по ходу карьеры." if ru else "Your story develops as your career progresses."}
 	if bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"):
 		return {"kind":"PRIVATE","text":"Биография этого аккаунта не раскрыта." if ru else "This account has no public biography."}
+	var expansion := Expansion.biography(id,ru)
+	if not expansion.is_empty():
+		return expansion
 	if VERIFIED.has(id):
 		var entry: Dictionary = VERIFIED[id]
 		return {"kind":"VERIFIED","text":entry["ru" if ru else "en"],"source":entry["source"]}

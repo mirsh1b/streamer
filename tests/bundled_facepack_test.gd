@@ -16,7 +16,7 @@ func _initialize() -> void:
 		assert(not identities.has(id), "Duplicate manifest ID: " + id)
 		identities[id] = true
 		var slot := int(id.trim_prefix("npc_"))
-		var streamer := Streamers.lookup_profile(id)
+		var streamer := Streamers.roster_profile(id)
 		var expected := str(streamer.get("name","")) if not streamer.is_empty() else Names.for_index(slot)
 		assert(expected == str(entry["name"]), "Wrong NPC identity: " + id)
 		var texture := Art.facepack_texture(id)

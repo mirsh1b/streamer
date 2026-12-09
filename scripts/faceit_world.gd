@@ -45,19 +45,23 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Form.ensure(career,"you")
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
-	# Old saves gain the extra slots once, without rebuilding existing careers.
-	if players.size()==BASE_POPULATION and not bool(career.get("streamer_expansion_v1",false)):
+	# Append to either historical roster size, retaining existing object records.
+	if players.size() in [BASE_POPULATION,Streamers.LEGACY_TOTAL] and not bool(career.get("roster_expansion_v1",false)):
+		var old_size := players.size()
 		var valid_base := true
-		for i in range(BASE_POPULATION):
+		for i in range(old_size):
 			var row = players[i]
 			if not row is Dictionary or int(row.get("population_slot",i if str(row.get("id",""))=="npc_%04d"%i else -1))!=i:
 				valid_base = false
 				break
 		if valid_base:
-			for slot in range(BASE_POPULATION,POPULATION):
-				players.append(_streamer(career,slot))
 			career["faceit_players"] = players
+			for slot in range(old_size,POPULATION):
+				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
+				players.append(added)
+				Chronicle.observe(added,int(career.get("day",1)),true)
 			career["streamer_expansion_v1"] = true
+			career["roster_expansion_v1"] = true
 	var intact := players.size() == POPULATION
 	if intact and not bool(career.get("population_schema_v3", false)):
 		for i in range(POPULATION):
@@ -180,6 +184,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		else:
 			generated.append(_streamer(career,slot))
 	career["streamer_expansion_v1"] = true
+	career["roster_expansion_v1"] = true
 	career["population_schema_v3"] = true
 	career["world_fields_checked_v4"] = true
 	career["attributes_migrated"] = true
@@ -262,7 +267,7 @@ static func _migrate_npc_sleep(c: Dictionary) -> void:
 # from the monotonically allocated youth generation IDs.
 static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	var id := Streamers.identity(slot)
-	var source := Streamers.lookup_profile(id)
+	var source := Streamers.roster_profile(id)
 	var candidate := str(source["name"])
 	var display := candidate
 	var suffix := 1
@@ -270,8 +275,22 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		display = candidate.left(15)+"_"+str(suffix)
 		suffix += 1
 	var day := int(c.get("day",1))
-	var p := {"id":id,"population_slot":slot,"name":display,"public_handle":candidate,"npc_category":"STREAMER","streamer_pack":true,"reference_stats":source.duplicate(true),"country":"EU","elo":int(source["seed_elo"]),"skill":float(source["base"]),"matches":0,"history":[],"day":day,"preferred_role":source["role"]}
-	Attributes.ensure(p)
+	var category := str(source.get("category","STREAMER"))
+	var p := {"id":id,"population_slot":slot,"name":display,"npc_category":category,"streamer_pack":category=="STREAMER","country":"EU","elo":int(source["seed_elo"]),"skill":float(source["base"]),"matches":0,"history":[],"day":day,"preferred_role":source["role"]}
+	if category!="FACEIT":
+		p["public_handle"]=candidate
+		var reference := source.duplicate(true)
+		reference.erase("ru")
+		reference.erase("en")
+		p["reference_stats"]=reference
+	if slot>=Streamers.LEGACY_TOTAL:
+		p["extra_roster"]=true
+	var development := Attributes.ensure(p)
+	if source.has("age"):
+		development["birth_day"]=day-roundi(float(source["age"])*Attributes.YEAR_DAYS)-90
+		if category!="FACEIT":
+			development["birth_reference_quality"]="UNVERIFIED AGE"
+		Attributes._refresh_age(development,day,false,true)
 	Roles.init_profile(p)
 	Form.ensure(p)
 	Life._init_player(p,day)

@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var sum_ovr := 0.0
 	for p in c["faceit_players"]:
 		var d := A.ensure(p)
-		if not bool(p.get("streamer_pack",false)):
+		if int(p.get("population_slot",0))<W.BASE_POPULATION:
 			counts[d["talent_class"]] += 1
 		assert(float(d["potential"]) + 0.1 >= A.overall(d))
 		high += int(A.overall(d) >= 90.0)
@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var setback_count := 0
 	var focused_count := 0
 	for p in c["faceit_players"]:
-		if bool(p.get("streamer_pack",false)):
+		if int(p.get("population_slot",0))>=W.BASE_POPULATION:
 			continue
 		var kind := A.prospect_kind(p)
 		if kind.is_empty():

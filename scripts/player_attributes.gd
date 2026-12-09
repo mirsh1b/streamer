@@ -27,7 +27,7 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 static func talent_class(identity: String) -> String:
 	if identity == "you":
 		return "PLAYER"
-	var stream := Streamers.lookup_profile(identity)
+	var stream := Streamers.roster_profile(identity)
 	if not stream.is_empty():
 		return str(stream["talent"])
 	var slot := absi(identity.hash()) % 1000

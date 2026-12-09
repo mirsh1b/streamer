@@ -36,7 +36,9 @@ const DATA = [
 	{"name":"Quickhuntik","base":51,"role":"RIFLER","rank":0,"role_known":false,"source":"https://faceitsync.com/en/player/QUICKHUNTIK","source_elo":2074,"seed_elo":2050,"talent":"ORDINARY","reference_status":"PUBLIC_ELO"},
 	{"name":"ByOwl","base":43,"role":"SUPPORT","rank":0,"role_known":false,"source":"https://t.me/s/streaminside/22503?q=%23LeronBaron","source_elo":1586,"seed_elo":1600,"talent":"ORDINARY","reference_status":"PUBLIC_ELO"}
 ]
-const TOTAL := BASE_POPULATION+30
+const Expansion = preload("res://scripts/roster_expansion.gd")
+const LEGACY_TOTAL := BASE_POPULATION+30
+const TOTAL := LEGACY_TOTAL+Expansion.COUNT
 
 static func identity(slot: int) -> String:
 	return "npc_%04d" % (FIRST_ID+slot-BASE_POPULATION)
@@ -45,4 +47,11 @@ static func lookup_profile(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
 		return {}
 	var n := int(id.trim_prefix("npc_"))-FIRST_ID
-	return DATA[n] if n>=0 and n<DATA.size() else {}
+	if n>=0 and n<DATA.size():
+		return DATA[n]
+	var extra := Expansion.lookup(id)
+	return extra if extra.get("category","FACEIT")!="FACEIT" else {}
+
+static func roster_profile(id: String) -> Dictionary:
+	var extra := Expansion.lookup(id)
+	return lookup_profile(id) if extra.is_empty() else extra

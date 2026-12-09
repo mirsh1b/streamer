@@ -67,16 +67,17 @@ func _initialize() -> void:
 	var legacy: Dictionary = independent.duplicate(true)
 	legacy["faceit_players"] = legacy["faceit_players"].slice(0,1000)
 	legacy.erase("streamer_expansion_v1")
+	legacy.erase("roster_expansion_v1")
 	var old_rows: Array = legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
-	assert(legacy["faceit_players"].size()==1030)
+	assert(legacy["faceit_players"].size()==World.POPULATION)
 	for i in range(1000):
 		assert(legacy["faceit_players"][i]==old_rows[i])
-	for i in range(1000,1030):
+	for i in range(1000,World.POPULATION):
 		assert(legacy["faceit_players"][i]["matches"]==0)
 		assert(legacy["faceit_players"][i]["history"].is_empty())
 	World.ensure_world(legacy)
-	assert(legacy["faceit_players"].size()==1030)
+	assert(legacy["faceit_players"].size()==World.POPULATION)
 	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, cache isolation.")
 	quit()
 
