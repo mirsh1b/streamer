@@ -22,6 +22,9 @@ const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
 const TIERS := ["FREE","PREMIUM","ELITE"]
 const Mail = preload("res://scripts/player_mail.gd")
 const MatchPerf = preload("res://scripts/match_performance.gd")
+const Names = preload("res://scripts/npc_nicknames.gd")
+const COMPARISON_WINDOWS := 24
+const PLAYER_COMPARISON_WINDOWS := 96
 # Contact tempo changes encounter frequency, not the underlying skill score.
 const CAREER_TEMPO := {"AGGRESSIVE":1.30,"PRECISION_AWP":0.87,"COMPLETE":1.0,"RIFLE_PRECISION":1.04,"POSITIONAL":0.90,"TEAM_SUPPORT":0.93,"TACTICIAN":0.96}
 const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":0.88,"Desert Eagle":0.94,"USP-S":0.92,"Glock-18":1.06}
@@ -67,19 +70,66 @@ static func state(c: Dictionary) -> Dictionary:
 		s["pro_alerts"] = true
 	c["cybershoke"] = s
 	_migrate_records(s)
+	if not s.get("comparison_samples") is Dictionary:
+		s["comparison_samples"] = {}
+	if not s.get("legends") is Dictionary:
+		s["legends"] = {}
 	return s
 
-# Discard only transient connections on reload. Completed practice and records
-# already live in the regular career save; never re-award a partial window.
+# Retain valid NPC rows and their scores. A reload ends the user's live
+# connection exactly once; it never simulates offline time or credits XP again.
 static func recover(c: Dictionary) -> void:
 	var s := state(c)
-	s["servers"] = [empty_server(),empty_server(),empty_server()]
 	if not s["session"].is_empty():
 		finish(c)
+	var now := stamp(c)
+	var valid_bucket := floori(float(now)/WINDOW)
+	var known := {}
+	for p in c.get("faceit_players",[]):
+		if p is Dictionary:
+			known[str(p.get("id",""))] = p
+	var used := {}
+	for i in range(MAPS.size()):
+		var server = s["servers"][i]
+		if not server is Dictionary or not server.get("rows") is Array:
+			s["servers"][i] = empty_server()
+			continue
+		var rows := []
+		for old in server["rows"]:
+			if not old is Dictionary:
+				continue
+			var id := str(old.get("id",""))
+			if id=="you" or used.has(id) or not known.has(id) or rows.size()>=CAPACITY:
+				continue
+			var p: Dictionary = known[id]
+			if p.get("retired",false) or p.has("retired_day") or c.get("npc_generations",{}).get("retired",{}).has(id):
+				continue
+			var weapon := str(old.get("weapon","AK-47"))
+			if weapon not in WEAPONS:
+				weapon = "AK-47"
+			var style := str(old.get("style","BALANCED"))
+			if style not in styles(weapon):
+				style = "BALANCED"
+			var clean := row(p,weapon,style)
+			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
+				clean[key] = maxi(0,int(old.get(key,0)))
+			clean["hs"] = mini(clean["hs"],clean["k"])
+			clean["sample_hs"] = mini(clean["sample_hs"],clean["sample_k"])
+			if int(clean["sample_minutes"])>=WINDOW:
+				_reset_sample(clean)
+			clean["sample_density"] = clampi(int(old.get("sample_density",0)),0,WINDOW*CAPACITY)
+			clean["sample_opposition"] = clampf(float(old.get("sample_opposition",0.0)),0.0,WINDOW*100.0)
+			rows.append(clean)
+			used[id] = true
+		server["rows"] = rows
+		# No offline accrual, including legacy saves with a stale last timestamp.
+		server["last"] = now
+	if int(s["bucket"])!=valid_bucket:
+		s["bucket"] = -1
+		s["roster_until"] = -1
+	# UI wait loops are transient; cancellation cannot keep a phantom reservation.
 	s["queue_server"] = -1
-	s["bucket"] = -1
-	s["roster_until"] = -1
-	s["ids"] = {}
+	_reindex(s)
 
 static func tier(c: Dictionary) -> String:
 	var s := state(c)
@@ -155,7 +205,20 @@ static func power(p: Dictionary, weapon: String, style: String) -> float:
 	for key in weights:
 		total += float(attrs[key])*float(weights[key])
 	# No overall rating, ELO, role label or subscription multiplier.
-	return clampf(total+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p)),1.0,100.0)
+	return clampf(total+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p))+specialist_bonus(p),1.0,100.0)
+
+# A rare fictional NPC can specialize in this mode without receiving any
+# FACEIT/official attribute bonus. Never assign this trait to a public identity.
+static func specialist_bonus(p: Dictionary) -> float:
+	var id := str(p.get("id","you"))
+	if not id.begins_with("npc_") or Names.REAL_PROFILES.has(id) or bool(p.get("streamer_pack",false)) or p.has("reference_stats") or not str(p.get("career_life",{}).get("club","")).is_empty():
+		return 0.0
+	if _personal_choice(p,"dm-specialist-v1",1000)>=15:
+		return 0.0
+	var skill := float(p.get("skill",0.0))
+	if skill<48.0 or skill>82.0:
+		return 0.0
+	return 10.0+float(_personal_choice(p,"dm-familiarity",6))
 
 static func headshot_rate(p: Dictionary,weapon: String,style: String) -> float:
 	var a: Dictionary = Attributes.ensure(p)["attributes"]
@@ -254,6 +317,7 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
 	r["consistency"] = consistency(p)
 	r["tempo"] = tempo(p,str(r["weapon"]))
+	r["specialist"] = specialist_bonus(p)>0.0
 	r["elo"] = int(p.get("elo",r["elo"]))
 	r["slot"] = int(p.get("population_slot",-1))
 	if str(r["id"])!="you":
@@ -262,7 +326,7 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
 	var strength := power(p,weapon,style)
 	var hs_rate := headshot_rate(p,weapon,style)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -307,6 +371,8 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	var category := Activity.category(p)
 	var baseline := int({"T1":38,"T2":45,"T3":48,"GRINDER":54,"TALENT":55,"STUDENT":26,"CASUAL":18,"STREAMER":32,"VETERAN":15,"SEMI_PRO":42}.get(category,25))
 	var affinity := posmod((str(p["id"])+"/dm-interest").hash(),71)-35
+	if specialist_bonus(p)>0.0:
+		affinity += 35
 	return posmod(("%s/%d/dm"%[p["id"],bucket]).hash(),100)<clampi(baseline+affinity,3,85)
 
 static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
@@ -340,6 +406,10 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 		var cap := CAPACITY-int(player_here)
 		var target := mini(cap,target_load(index,at))
 		var rows: Array = []
+		# A queue claims the next naturally vacated eligible seat; never evict a
+		# retained occupant just to admit a subscription holder.
+		var queued := int(s["queue_server"])==index and not player_here
+		var queue_limit := (PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)-1
 		for old in server["rows"]:
 			var id := str(old.get("id",""))
 			if id=="you" or used.has(id) or not by_id.has(id) or rows.size()>=target:
@@ -356,8 +426,8 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			rows.append(old)
 			used[id] = true
 		var fill_target := target
-		if int(s["queue_server"])==index and not player_here:
-			fill_target = mini(target,(PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)-1)
+		if queued:
+			fill_target = mini(target,queue_limit)
 		if not players.is_empty():
 			var offset := rng.randi_range(0,players.size()-1)
 			for j in range(players.size()):
@@ -415,6 +485,16 @@ static func has_pro(c: Dictionary, server: int) -> bool:
 			return true
 	return false
 
+static func queue(c: Dictionary,index: int) -> bool:
+	var s := state(c)
+	if index<0 or index>=MAPS.size() or not s["session"].is_empty() or not reason(c).is_empty():
+		return false
+	s["queue_server"] = index
+	return true
+
+static func cancel_queue(c: Dictionary) -> void:
+	state(c)["queue_server"] = -1
+
 static func can_join(c: Dictionary, index: int) -> bool:
 	return index>=0 and index<MAPS.size() and state(c)["session"].is_empty() and state(c)["servers"][index]["rows"].size()<(PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)
 
@@ -443,6 +523,7 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 	server["last"] = now
 	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"day":int(c.get("day",1))}
 	server["rows"].append(row(World.player_profile(c),weapon,style))
+	cancel_queue(c)
 	return true
 
 static func change_loadout(c: Dictionary, weapon: String, style: String) -> bool:
@@ -459,6 +540,7 @@ static func change_loadout(c: Dictionary, weapon: String, style: String) -> bool
 			var fresh := row(World.player_profile(c),weapon,style)
 			for key in ["weapon","style","power","hs_rate","consistency","tempo","sample_k","sample_d","sample_hs","sample_minutes"]:
 				p[key] = fresh[key]
+			_reset_sample(p)
 	return true
 
 # Store best windows by historical map, weapon and FACEIT level. A single
@@ -513,6 +595,10 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 	var day := floori(float(maxi(0,end-1))/1440.0)+1
 	_prune_records(s,day)
 	var r := {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":int(p["sample_k"]),"d":int(p["sample_d"]),"hs":int(p["sample_hs"]),"day":day}
+	if int(p.get("sample_minutes",0))==WINDOW and int(p.get("sample_density",0))>=6*WINDOW:
+		_observe_window(s,p,index,day)
+	if s["legends"].has(key):
+		r["legend"] = true
 	_store_best(s["records"],key,r)
 	var scope := _record_key(r)
 	_store_best(s["record_scopes"],scope,r)
@@ -615,6 +701,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		if not profile.is_empty():
 			profiles[p["id"]] = profile
 			_refresh_power(profile,p)
+	var total_base_power := 0.0
+	for member in rows:
+		total_base_power += float(member["power"])
 	var fluctuating := {}
 	var prefix: Array[float] = []
 	var weights: Array[float] = []
@@ -662,6 +751,10 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			p[key] = int(p[key])+int(count[i])
 		if n>=6 and int(p["sample_minutes"])+minutes<=WINDOW:
 			p["sample_minutes"] = int(p["sample_minutes"])+minutes
+			p["sample_density"] = int(p.get("sample_density",0))+n*minutes
+			# Comparable conditions include actual mean opponent power, not Elo.
+			var opposing := (total_base_power-float(p["power"]))/float(n-1)
+			p["sample_opposition"] = float(p.get("sample_opposition",0.0))+opposing*minutes
 			p["sample_k"] = int(p["sample_k"])+int(count[0])
 			p["sample_d"] = int(p["sample_d"])+int(count[1])
 			p["sample_hs"] = int(p["sample_hs"])+int(count[2])
@@ -690,7 +783,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		active["encounters"] = encounters
 
 static func _reset_sample(p: Dictionary) -> void:
-	for key in ["sample_k","sample_d","sample_hs","sample_minutes"]:
+	for key in ["sample_k","sample_d","sample_hs","sample_minutes","sample_density","sample_opposition"]:
 		p[key] = 0
 
 # NPC simulation is batched in fifteen-minute windows; the connected server
@@ -727,6 +820,8 @@ static func train_step(c: Dictionary) -> bool:
 	Calendar.add_energy(c,-1)
 	active["energy"] = int(active["energy"])+1
 	active["minutes"] = int(active["minutes"])+STEP
+	if opponents>=2:
+		active["combat_minutes"] = int(active.get("combat_minutes",0))+STEP
 	var by_weapon: Dictionary = active.get("weapon_stats",{})
 	var weapon := str(active["weapon"])
 	var weapon_stat: Dictionary = by_weapon.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
@@ -759,6 +854,7 @@ static func finish(c: Dictionary) -> Dictionary:
 	if int(active.get("minutes",0))>0:
 		active["map"] = str(MAPS[index]) if index>=0 and index<MAPS.size() else ""
 		_update_personal(s,active)
+		Form.record_dm_warmup(c,int(active.get("minutes",0)),int(active.get("combat_minutes",0)))
 		if int(active.get("minutes",0))>=15:
 			Rules.record_dm_encounters(c,active.get("encounters",{}))
 		s["last_session"] = active.duplicate(true)
@@ -767,6 +863,7 @@ static func finish(c: Dictionary) -> Dictionary:
 			s["history"].pop_back()
 		Calendar.record(c,"DEATHMATCH",str(active.get("start","")),"%d min · %d/%d"%[int(active.get("minutes",0)),int(active.get("k",0)),int(active.get("d",0))])
 	s["session"] = {}
+	_reindex(s)
 	return active
 
 # Lifetime totals are exact for new sessions. Older saves can recover only
@@ -806,3 +903,80 @@ static func weapon_history(c: Dictionary) -> Dictionary:
 				stat[key] = int(stat[key])+int(session["weapon_stats"][weapon].get(key,0))
 			totals[weapon] = stat
 	return totals
+
+# Each compact row is day, map index, weapon, population band, opponent
+# strength band, kills, deaths, headshots. No fabricated legacy windows.
+static func _observe_window(s: Dictionary,p: Dictionary,index: int,day: int) -> void:
+	var id := str(p["id"])
+	var samples: Dictionary = s["comparison_samples"]
+	var history: Array = samples.get(id,[]) if samples.get(id,[]) is Array else []
+	var occupancy := float(p["sample_density"])/WINDOW
+	var enemy_power := float(p["sample_opposition"])/WINDOW
+	var density := 0 if occupancy<10.0 else (1 if occupancy<15.0 else 2)
+	var sample := [day,index,str(p["weapon"]),density,clampi(floori(enemy_power/15.0),0,6),int(p["sample_k"]),int(p["sample_d"]),int(p["sample_hs"])]
+	history.append(sample)
+	var limit := PLAYER_COMPARISON_WINDOWS if id=="you" else COMPARISON_WINDOWS
+	while history.size()>limit:
+		history.pop_front()
+	samples[id] = history
+	if bool(p.get("specialist",false)) and not bool(p.get("pro",false)) and history.size()>=5:
+		var kills := 0
+		var deaths := 0
+		for r in history:
+			kills += int(r[5])
+			deaths += int(r[6])
+		if float(kills)/maxf(1.0,float(deaths))>=1.45 and float(kills)/history.size()>=45.0:
+			s["legends"][id] = {"name":str(p["name"]),"day":day,"windows":history.size(),"k":kills,"d":deaths}
+	# Bounded population history, with old retired identities pruned by age.
+	if samples.size()>1700:
+		var oldest := ""
+		var old_day := day+1
+		for key in samples:
+			var data: Array = samples[key]
+			if key!="you" and (data.is_empty() or int(data[-1][0])<old_day):
+				oldest = str(key)
+				old_day = 0 if data.is_empty() else int(data[-1][0])
+		if not oldest.is_empty():
+			samples.erase(oldest)
+	if s["legends"].size()>128:
+		var oldest := ""
+		for key in s["legends"]:
+			if oldest.is_empty() or int(s["legends"][key]["day"])<int(s["legends"][oldest]["day"]):
+				oldest = str(key)
+		s["legends"].erase(oldest)
+
+static func _condition_key(r: Array) -> String:
+	return "%d|%s|%d|%d"%[int(r[1]),str(r[2]),int(r[3]),int(r[4])]
+
+static func _window_totals(rows: Array) -> Dictionary:
+	var k := 0
+	var d := 0
+	var hs := 0
+	for r in rows:
+		k += int(r[5])
+		d += int(r[6])
+		hs += int(r[7])
+	return {"windows":rows.size(),"k":k,"d":d,"hs":hs,"kd":float(k)/maxf(1.0,float(d)),"kpm":float(k)/maxf(1.0,float(rows.size()*WINDOW)),"hs_pct":100.0*float(hs)/maxf(1.0,float(k))}
+
+static func comparison(c: Dictionary,id: String) -> Dictionary:
+	var samples: Dictionary = state(c)["comparison_samples"]
+	var own: Array = samples.get("you",[])
+	var other: Array = samples.get(id,[])
+	var day := int(c.get("day",1))
+	for i in range(own.size()-1,-1,-1):
+		var focus_row: Array = own[i]
+		if focus_row.size()!=8 or int(focus_row[0])<day-89:
+			continue
+		var key := _condition_key(focus_row)
+		var a := []
+		var b := []
+		for r in own:
+			if r is Array and r.size()==8 and int(r[0])>=day-89 and _condition_key(r)==key:
+				a.append(r)
+		for r in other:
+			if r is Array and r.size()==8 and int(r[0])>=day-89 and _condition_key(r)==key:
+				b.append(r)
+		if a.size()>=2 and b.size()>=2:
+			var mid := floori(float(a.size())/2.0)
+			return {"map":MAPS[int(focus_row[1])],"weapon":focus_row[2],"density":int(focus_row[3]),"opposition":int(focus_row[4]),"own":_window_totals(a),"npc":_window_totals(b),"early":_window_totals(a.slice(0,mid)),"late":_window_totals(a.slice(mid))}
+	return {}

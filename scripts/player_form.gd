@@ -154,3 +154,30 @@ static func freshness(state: Dictionary) -> float:
 static func background_rest(p: Dictionary, day: int) -> bool:
 	var s := ensure(p)
 	return float(s["fatigue"])>=65.0 or _rng(p,s,day).randf()<0.27
+
+# A short live DM warm-up affects the next match only. Consecutive sessions
+# accumulate, so splitting a two-hour grind cannot refresh the bonus.
+static func dm_clock(p: Dictionary) -> int:
+	return (int(p.get("day",1))-1)*1440+int(p.get("calendar",{}).get("minute",0))
+
+static func record_dm_warmup(p: Dictionary,minutes: int,combat_minutes: int) -> void:
+	if minutes<=0:
+		return
+	var f := ensure(p)
+	var now := dm_clock(p)
+	var previous: Dictionary = f.get("dm_warmup",{}) if f.get("dm_warmup",{}) is Dictionary else {}
+	var same := now-minutes-int(previous.get("end",-10000))<=90 and now>=int(previous.get("end",0)) and int(previous.get("day",-1))==int(p.get("day",1))
+	f["dm_warmup"] = {"end":now,"day":int(p.get("day",1)),"minutes":minutes+(int(previous.get("minutes",0)) if same else 0),"combat":combat_minutes+(int(previous.get("combat",0)) if same else 0)}
+
+static func dm_warmup_bonus(p: Dictionary) -> float:
+	var f := ensure(p)
+	var w: Dictionary = f.get("dm_warmup",{}) if f.get("dm_warmup",{}) is Dictionary else {}
+	var minutes := int(w.get("minutes",0))
+	var elapsed := dm_clock(p)-int(w.get("end",-10000))
+	if int(w.get("day",-1))!=int(p.get("day",1)) or elapsed<0 or elapsed>=90 or minutes<9 or minutes>30 or int(w.get("combat",0))<9 or float(f["fatigue"])>=35.0:
+		return 0.0
+	var peak := 3.5*clampf(float(minutes)/15.0,0.0,1.0)*clampf(float(36-minutes)/12.0,0.0,1.0)
+	return peak*(1.0-float(elapsed)/90.0)
+
+static func clear_dm_warmup(p: Dictionary) -> void:
+	ensure(p).erase("dm_warmup")
