@@ -16,7 +16,7 @@ func _initialize() -> void:
 		var group := Aim.activity_group(c,p)
 		population[group] = int(population.get(group,0))+1
 	print("POPULATION ",JSON.stringify(population))
-	var totals := {"events":0,"slots":0,"series_3":0,"maps":0,"rounds_final":0,"prize":0,"entries":{},"titles":{},"payouts":{},"day_entries":{},"evening_entries":{},"day_titles":{},"evening_titles":{},"field":{},"signup_total":0,"signup_early":0,"duplicates":0,"invalid":0,"day_avg_power":0.0,"evening_avg_power":0.0,"day_fav_wins":0,"evening_fav_wins":0}
+	var totals := {"events":0,"slots":0,"series_3":0,"maps":0,"rounds_final":0,"rounds_bo1":0,"prize":0,"entries":{},"titles":{},"payouts":{},"day_entries":{},"evening_entries":{},"day_titles":{},"evening_titles":{},"field":{},"signup_total":0,"signup_early":0,"duplicates":0,"invalid":0,"day_avg_power":0.0,"evening_avg_power":0.0,"day_fav_wins":0,"evening_fav_wins":0}
 	var start := Time.get_ticks_msec()
 	for day in range(1,366):
 		c["day"] = day
@@ -68,6 +68,13 @@ func _initialize() -> void:
 			totals["slots"] += capacity
 			totals["field"][str(capacity)] = int(totals["field"].get(str(capacity),0))+1
 			var results: Array = cup["results"]
+			for j in range(results.size()-1):
+				var early: Dictionary = results[j]
+				var score: PackedStringArray = str(early["score"]).split(":")
+				var rounds: Array = early.get("rounds",[])
+				if score.size()!=2 or maxi(int(score[0]),int(score[1]))!=13 or rounds.count(0)!=int(score[0]) or rounds.count(1)!=int(score[1]) or rounds.size()!=int(score[0])+int(score[1]) or str(early["winner"])!=str(early["a"] if int(score[0])==13 else early["b"]):
+					totals["invalid"] += 1
+				totals["rounds_bo1"] += rounds.size()
 			var final: Dictionary = results.back()
 			var maps: Array = final.get("maps",[])
 			var wins := [0,0]

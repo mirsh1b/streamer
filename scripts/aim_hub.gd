@@ -722,7 +722,7 @@ static func cup_match(c: Dictionary) -> Dictionary:
 			_finish_cup(c, "EXPIRED", 0)
 			return {}
 		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
-		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id})
+		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id,"best_of":1,"rounds":result["rounds"].duplicate()})
 		winners.append(a_id if result["won"] else b_id)
 		if a_id!="you":
 			_cup_load(a,result,true,int(c["day"]))
@@ -808,7 +808,7 @@ static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: St
 		_cup_load(a,result,true,int(c["day"]))
 		_cup_load(b,result,false,int(c["day"]))
 	var winner := a_id if result["won"] else b_id
-	cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner})
+	cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner,"best_of":1,"rounds":result.get("rounds",[]).duplicate(),"forfeit":a.is_empty() or b.is_empty()})
 	return winner
 
 static func _finish_npc_bracket(c: Dictionary, cup: Dictionary, winners: Array) -> void:
