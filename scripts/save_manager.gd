@@ -172,6 +172,9 @@ func create_slot(slot: int, nickname: String) -> bool:
 	Accounts.state(fresh)
 	var world_script = load("res://scripts/faceit_world.gd")
 	world_script.ensure_world(fresh)
+	if fresh.get("world_prehistory", {}).is_empty():
+		push_error("Initial match history could not be generated; no slot was written.")
+		return false
 	if not _write(path, fresh):
 		return false
 	return open_slot(slot)

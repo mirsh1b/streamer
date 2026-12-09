@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
+	assert(int(archive["match_count"]) == 2000 + 10 * Accounts.state(c)["npc"].size())
 	var ratings: Dictionary = archive["seed_ratings"].duplicate()
 	var counts := {}
 	var rounds := 0
@@ -42,6 +43,10 @@ func _initialize() -> void:
 		for row in p["history"]:
 			assert(seen.has(row["prehistory_id"]))
 	assert(int(c["day"]) == 1 and int(c["matches"]) == 0 and int(c["elo"]) == 650)
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
+	World.ensure_world(restored)
+	assert(int(restored["world_prehistory"]["match_count"]) == int(archive["match_count"]))
+	assert(int(restored["faceit_players"][0]["matches"]) == int(c["faceit_players"][0]["matches"]))
 	var independent := Data.fresh_career()
 	World.ensure_world(independent)
 	assert(independent["world_prehistory"]["match_count"] == archive["match_count"])

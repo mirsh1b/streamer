@@ -94,10 +94,30 @@ static func _read_cache(key: String) -> Dictionary:
 		return {}
 	if not data.get("players", []) is Array or data["players"].size() != 1000 or not data.get("aliases", {}) is Dictionary:
 		return {}
+	if not data.get("archive", {}) is Dictionary:
+		return {}
 	var archive: Dictionary = data.get("archive", {})
 	if int(archive.get("version", 0)) != VERSION or not archive.get("maps", []) is Array or archive["maps"].size() < 2000:
 		return {}
+	if not complete(archive, data["players"], data["aliases"]):
+		return {}
 	return data
+
+# Reject incomplete generation and invalid cached templates before saving a slot.
+static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
+	if int(archive.get("match_count", 0)) != MAIN_WAVES * 100 + ALIAS_WAVES * aliases.size():
+		return false
+	if not archive.get("maps", []) is Array or archive["maps"].size() != int(archive["match_count"]):
+		return false
+	if int(archive.get("initial_total_elo", -1)) != int(archive.get("final_total_elo", -2)):
+		return false
+	for p in players:
+		if not p is Dictionary or int(p.get("matches", 0)) < MAIN_WAVES or p.get("history", []).size() != 20:
+			return false
+	for p in aliases.values():
+		if not p is Dictionary or int(p.get("matches", 0)) != ALIAS_WAVES or p.get("history", []).size() != ALIAS_WAVES:
+			return false
+	return true
 
 static func _write_cache(key: String, data: Dictionary) -> void:
 	_cached_key = key
@@ -174,6 +194,9 @@ static func generate(c: Dictionary) -> void:
 	archive["final_total_elo"] = _total(records)
 	archive["final_bands"] = Balance.snapshot(players)["bands"]
 	archive["match_count"] = archive["maps"].size()
+	if not complete(archive, players, aliases):
+		push_error("Initial world simulation did not finish; refusing to cache partial history.")
+		return
 	c["world_prehistory"] = archive
 	_write_cache(key, {"key": key, "players": players, "aliases": aliases, "archive": archive})
 	print("WORLD PREHISTORY: ", archive["match_count"], " real maps / ", archive["rounds"], " rounds in ", Time.get_ticks_msec() - started, " ms.")
