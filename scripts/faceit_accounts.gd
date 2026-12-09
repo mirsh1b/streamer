@@ -289,6 +289,18 @@ static func ensure_npcs(c: Dictionary) -> void:
 
 static func daily(c: Dictionary, day: int) -> void:
 	var s := state(c)
+	# A convicted identity cannot play while suspended. On return, some create a
+	# new FACEIT account at the normal starting rating; prior history is retained.
+	for p in c.get("faceit_players",[]):
+		var expiry := int(p.get("_ac_banned_until",0))
+		if expiry<=0 or day<expiry or bool(p.get("_ac_return_checked",false)): continue
+		p["_ac_return_checked"]=true
+		var return_rng := RandomNumberGenerator.new()
+		return_rng.seed=("%s/%d/ac-return" % [p["id"],expiry]).hash()
+		if return_rng.randf()<0.45 and str(p["id"]).trim_prefix("npc_").is_valid_int():
+			if _create_npc(c,p,return_rng,false):
+				var created: Array=aliases_for(c,str(p["id"]))
+				p["_ac_return_account"]=str(created.back()["id"])
 	if day % 7 != 0 or s["npc"].size() >= NPC_LIMIT:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -337,8 +349,11 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	if alternatives.is_empty():
 		return p
 	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100
-	if roll >= 20:
+	if roll >= 20 and str(p.get("_ac_return_account","")).is_empty():
 		return p
+	if not str(p.get("_ac_return_account","")).is_empty() and roll<75:
+		var returned := npc_profile(c,str(p["_ac_return_account"]))
+		if not returned.is_empty(): return returned
 	var a: Dictionary = alternatives[roll % alternatives.size()]
 	return npc_profile(c, str(a["id"]))
 
