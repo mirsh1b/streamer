@@ -130,7 +130,7 @@ static func filter_items(ids: Array, needle: String) -> Array:
 
 func refresh() -> void:
 	var ids := Market.inventory(ui.career,person)
-	summary.text = loc("Предметов: %d · Стоимость: $%d · Уважение: +%.1f","Items: %d · Value: $%d · Respect: +%.1f") % [ids.size(),Market.value(ids),Market.respect_value(Market.value(ids))]
+	summary.text = loc("Предметов: %d · Стоимость: $%d · Уважение: +%.1f","Items: %d · Value: $%d · Respect: +%.1f") % [ids.size(),Market.value(ids,ui.career),Market.respect_value(Market.value(ids,ui.career))]
 	if owns(): summary.text += loc(" · Баланс: $%d"," · Balance: $%d") % Market.wallet(ui.career)
 	var f := Market.finance(ui.career,person)
 	finance_label.text = ""
@@ -150,7 +150,7 @@ func refresh() -> void:
 	if market_view=="market":
 		shown = []
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
-		shown.sort_custom(func(a,b): return int(Market.item(a)["price"])<int(Market.item(b)["price"]))
+		shown.sort_custom(func(a,b): return Market.price(ui.career,str(a))<Market.price(ui.career,str(b)))
 	var needle := query.text.to_lower()
 	var filtered: Array = filter_items(shown,needle)
 	var pages := maxi(1,ceili(float(filtered.size())/PAGE_SIZE))
@@ -183,13 +183,14 @@ func refresh() -> void:
 		name_label.add_theme_color_override("font_color",Color(str(row["color"])))
 		details.add_child(name_label)
 		var meta := Label.new()
-		meta.text = "%s · %s · $%d" % [row["rarity"],row["wear"],row["price"]] if ui.ui_language=="ru" else "$%d" % int(row["price"])
+		var current_price := Market.price(ui.career,str(id))
+		meta.text = "%s · %s · $%d" % [row["rarity"],row["wear"],current_price] if ui.ui_language=="ru" else "$%d" % current_price
 		if market_view=="market": meta.text += loc(" · В наличии: %d"," · Available: %d") % Market.stock(ui.career,str(id))
 		details.add_child(meta)
 		if owns():
 			var button := Button.new()
-			button.text = loc("Купить","Buy") if market_view=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id))
-			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<int(row["price"]) or Market.stock(ui.career,str(id))<=0)
+			button.text = loc("Купить","Buy") if market_view=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id),ui.career)
+			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<current_price or Market.stock(ui.career,str(id))<=0)
 			button.pressed.connect(_confirm.bind(str(id)))
 			panel.add_child(button)
 		list.add_child(HSeparator.new())
@@ -202,7 +203,7 @@ func _confirm(id: String) -> void:
 	if not owns(): return
 	pending = id
 	var row := Market.item(id)
-	confirm.dialog_text = (loc("Купить %s за $%d?","Buy %s for $%d?") % [row["name"],row["price"]]) if market_view=="market" else (loc("Продать %s за $%d? Комиссия 5%.","Sell %s for $%d? 5% fee.") % [row["name"],Market.sell_price(id)])
+	confirm.dialog_text = (loc("Купить %s за $%d?","Buy %s for $%d?") % [row["name"],Market.price(ui.career,id)]) if market_view=="market" else (loc("Продать %s за $%d? Комиссия 5%.","Sell %s for $%d? 5% fee.") % [row["name"],Market.sell_price(id,ui.career)])
 	confirm.popup_centered()
 
 func _trade() -> void:
