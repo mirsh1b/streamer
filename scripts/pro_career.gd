@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const Roles = preload("res://scripts/role_system.gd")
 const TIERS := ["T3", "T2", "T1"]
 const MIN_MATCHES := [15, 15, 20]
 const MIN_SKILL := [55, 70, 85]
@@ -213,6 +214,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1) -> bool
 	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 	var result := MatchSimulator.new().simulate_match(c, maps[int(c["day"]) % maps.size()], seed_value, lobby)
 	result["opponent"] = theirs["name"]
+	Roles.experience(Roles.player_data(c),str(result["scoreboard"][0]["role"]),0.45)
 	c["day"] = int(c["day"]) + 1
 	record(c, trial_match, result)
 	tick(c)

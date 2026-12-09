@@ -4,6 +4,7 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
+const Roles = preload("res://scripts/role_system.gd")
 
 
 # Called only by the match room after claiming the completion.
@@ -18,6 +19,9 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
 	FaceitWorld.apply_match(career, pending_lobby, result)
+	var personal: Dictionary = result["scoreboard"][0]
+	var role_data := Roles.player_data(career)
+	Roles.experience(role_data, str(personal["role"]), 0.45 if bool(result["won"]) else 0.30)
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo

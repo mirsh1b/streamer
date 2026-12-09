@@ -68,3 +68,7 @@ The career hub and main menu share a desktop palette and native control theme. E
 ## EU competitive circuit
 
 All competitors share one EU ladder and one EU Central server. Country and regional ranking controls are removed; existing career ratings and histories are retained. The nine clubs compete in recurring T3 Challenger, T2 Masters and T1 Premier Cups every 14 career days. Three BO1 group matches determine two BO3 finalists. Club points, wins, titles and prizes persist in each save. Signed starters participate in scheduled matches through the match engine; other series are simulated. A participating player receives 15% of the club's prize. Tournament results do not alter FACEIT Elo.
+
+## Role mastery
+
+Five role ratings, preferred role and experience for all ladder players. Negotiate T roles and CT positions before FACEIT warmup; disputes affect coordination, role mastery affects live duels, and support/IGL/AWP/entry/lurk each have distinct effects. Train and change preference in Training. Official matches use automatic assignments. Existing saves gain role fields without resetting progress.

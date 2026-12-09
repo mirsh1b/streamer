@@ -1,0 +1,184 @@
+extends RefCounted
+
+const ROLES = ["ENTRY", "AWP", "SUPPORT", "LURK", "IGL"]
+const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "LURK":"Flanks / survival", "IGL":"Team coordination"}
+const POSITIONS = {"MIRAGE":["A ANCHOR","CONNECTOR","WINDOW","SHORT","B ANCHOR"], "INFERNO":["A PIT","A SITE","ARCH","BANANA","B SITE"], "ANCIENT":["A SITE","MID","DONUT","CAVE","B SITE"], "NUKE":["A SITE","RAMP","OUTSIDE","SECRET","B SITE"], "ANUBIS":["A SITE","MID","CANAL","CONNECTOR","B SITE"]}
+
+static func positions(map_name: String) -> Array:
+	return POSITIONS.get(map_name, POSITIONS["MIRAGE"])
+
+static func preferred_ct(map_name: String, role: String) -> String:
+	var order: Array = {"MIRAGE":[1,2,4,0,3],"INFERNO":[3,2,4,0,1],"ANCIENT":[1,2,4,0,3],"NUKE":[1,2,4,3,0],"ANUBIS":[1,2,4,0,3]}.get(map_name,[1,2,4,0,3])
+	return str(positions(map_name)[order[maxi(0,ROLES.find(role))]])
+
+static func init_profile(p: Dictionary) -> void:
+	var id := str(p.get("id", "you"))
+	var base := clampf(float(p.get("skill", 34.0)), 1.0, 100.0)
+	var scores: Dictionary = p.get("role_skills", {})
+	if scores.size() == ROLES.size() and p.get("preferred_role","") in ROLES and p.has("role_matches"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(id.hash()) + 9137
+	var main: String = {"you":"ENTRY","npc_0000":"LURK","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id, ROLES[rng.randi_range(0,4)])
+	if not p.get("preferred_role", "") in ROLES:
+		p["preferred_role"] = main
+	for role in ROLES:
+		if not scores.has(role):
+			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
+			scores[role] = snappedf(clampf(base+offset, 1.0, 100.0), 0.1)
+	p["role_skills"] = scores
+	if not p.has("role_matches"):
+		p["role_matches"] = {}
+
+static func player_data(career: Dictionary) -> Dictionary:
+	var p := {"id":"you","skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}
+	init_profile(p)
+	career["preferred_role"] = p["preferred_role"]
+	career["role_skills"] = p["role_skills"]
+	career["role_matches"] = p["role_matches"]
+	return p
+
+static func skill(p: Dictionary, role: String) -> float:
+	init_profile(p)
+	return float(p["role_skills"].get(role,p.get("skill",34.0)))
+
+static func train(p: Dictionary, role: String, amount: float) -> void:
+	if not role in ROLES:
+		return
+	init_profile(p)
+	var scores: Dictionary = p["role_skills"]
+	scores[role] = snappedf(clampf(float(scores[role])+amount,1.0,100.0),0.1)
+
+static func experience(p: Dictionary, role: String, amount: float = 0.35) -> void:
+	if not role in ROLES:
+		return
+	train(p,role,amount)
+	var count: Dictionary = p["role_matches"]
+	count[role] = int(count.get(role,0))+1
+
+static func _permutations(remaining: Array, current: Array, out: Array) -> void:
+	if remaining.is_empty():
+		out.append(current)
+		return
+	for i in range(remaining.size()):
+		var rest := remaining.duplicate()
+		var value: String = rest.pop_at(i)
+		var next := current.duplicate()
+		next.append(value)
+		_permutations(rest,next,out)
+
+static func _temperament(id: String) -> float:
+	var bucket := absi(id.hash()) % 100
+	return 1.0 if bucket < 14 else (0.25 if bucket < 48 else 0.5)
+
+static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE") -> Dictionary:
+	if team.size() != 5:
+		return {}
+	var permutations: Array = []
+	_permutations(ROLES,[],permutations)
+	var best: Array = []
+	var best_score := -INF
+	var own_index := -1
+	for i in range(5):
+		init_profile(team[i])
+		if team[i]["id"] == "you":
+			own_index = i
+	for option in permutations:
+		if insist and own_index >= 0 and requested in ROLES and option[own_index] != requested:
+			continue
+		var score := 0.0
+		for i in range(5):
+			var p: Dictionary = team[i]
+			var role: String = option[i]
+			score += skill(p,role)
+			if role == p["preferred_role"]:
+				score += 7.0 + 8.0*_temperament(str(p["id"]))
+			if i == own_index and role == requested:
+				score += 18.0
+		if score > best_score:
+			best_score = score
+			best = option
+	var assignments := {}
+	var chat: Array = []
+	var friction := 0.0
+	var map_positions := positions(map_name)
+	var ct := {}
+	var available := map_positions.duplicate()
+	if own_index >= 0 and ct_choice in available:
+		ct["you"] = ct_choice
+		available.erase(ct_choice)
+	for i in range(5):
+		var p: Dictionary = team[i]
+		var id := str(p["id"])
+		var role: String = best[i]
+		assignments[id] = role
+		if id != "you":
+			if p["preferred_role"] != role:
+				var temper := _temperament(id)
+				friction += temper * 4.0
+				chat.append("%s: I wanted %s. %s" % [p["name"],p["preferred_role"],"Fine, I will fill %s." % role if temper < 0.9 else "Seriously? Guess I am stuck on %s." % role])
+			else:
+				chat.append("%s: I can take %s." % [p["name"],role])
+		if not ct.has(id):
+			var preferred_position: String = preferred_ct(map_name,role)
+			var chosen: String = preferred_position if preferred_position in available else available[0]
+			ct[id] = chosen
+			available.erase(chosen)
+		if id != "you":
+			if ct[id] != preferred_ct(map_name,role):
+				friction += _temperament(id)*1.5
+				chat.append("%s: Wanted %s. I will cover %s." % [p["name"],preferred_ct(map_name,role),ct[id]])
+			else:
+				chat.append("%s: CT, I take %s." % [p["name"], ct[id]])
+	if own_index >= 0:
+		chat.append("YOU: %s / CT %s" % [assignments["you"],ct["you"]])
+	return {"roles":assignments,"ct":ct,"friction":friction,"chat":chat,"map":map_name}
+
+static func prepare(lobby: Dictionary, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE") -> void:
+	if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5:
+		return
+	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name)
+	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name)
+	for side in ["ours","theirs"]:
+		var plan: Dictionary = lobby["role_plan_"+side]
+		for p in lobby[side]:
+			var id: String = p["id"]
+			p["role"] = plan["roles"][id]
+			p["ct_position"] = plan["ct"][id]
+			p["role_skill"] = skill(p,p["role"])
+
+static func team_power(team: Array, plan: Dictionary, ct: bool) -> float:
+	if team.size()!=5:
+		return 0.0
+	var total := 0.0
+	for p in team:
+		var role := str(p.get("role",p.get("preferred_role","ENTRY")))
+		var aptitude := skill(p,role)
+		var weight: float = {"ENTRY":1.3,"AWP":1.15,"SUPPORT":1.2,"LURK":1.0,"IGL":1.35}.get(role,1.0)
+		if ct:
+			weight = {"ENTRY":0.95,"AWP":1.4,"SUPPORT":1.15,"LURK":1.2,"IGL":1.3}.get(role,1.0)
+		total += (aptitude-float(p.get("skill",34.0)))*weight
+		if ct and p.get("ct_position","") == preferred_ct(str(plan.get("map","MIRAGE")),role):
+			total += 3.0
+	return total*0.9-float(plan.get("friction",0.0))*1.6
+
+static func event_weight(p: Dictionary, event: String) -> float:
+	var role := str(p.get("role","ENTRY"))
+	var aptitude := float(p.get("role_skill",p.get("skill",34.0)))
+	var factor := 1.0
+	match event:
+		"kill": factor = {"ENTRY":1.20,"AWP":1.28,"SUPPORT":0.82,"LURK":1.06,"IGL":0.88}.get(role,1.0)
+		"death": factor = {"ENTRY":1.35,"AWP":0.85,"SUPPORT":1.0,"LURK":0.76,"IGL":1.0}.get(role,1.0)
+		"assist": factor = {"ENTRY":0.85,"AWP":0.65,"SUPPORT":1.9,"LURK":0.7,"IGL":1.35}.get(role,1.0)
+	return maxf(0.1, factor*(0.6+aptitude/55.0) if event!="death" else factor*(1.4-aptitude/150.0))
+
+static func pick(profiles: Array, candidates: Array, event: String, rng: RandomNumberGenerator) -> int:
+	var total := 0.0
+	for i in candidates:
+		total += event_weight(profiles[i],event)
+	var point := rng.randf()*total
+	for i in candidates:
+		point -= event_weight(profiles[i],event)
+		if point <= 0.0:
+			return int(i)
+	return int(candidates.back())

@@ -23,7 +23,10 @@ static func fresh_career() -> Dictionary:
 		"faceit_social": {},
 		"faceit_season": {},
 		"tournaments": {},
-		"single_region_migrated": false
+		"single_region_migrated": false,
+		"preferred_role": "ENTRY",
+		"role_skills": {},
+		"role_matches": {}
 	}
 
 

@@ -129,6 +129,17 @@ func _run() -> void:
 	assert(not game.get("pending_lobby").is_empty(), "Party queue must find a match.")
 	game.call("_accept_match")
 	game.call("_accept_match")
+	assert(bool(game.get("role_selecting")), "Role negotiation must precede warmup.")
+	game.call("_choose_match_role","AWP")
+	game.call("_set_insist",true)
+	assert(game.get("role_preview")["roles"]["you"]=="AWP")
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/role-negotiation-1920x1080.png") == OK)
+	game.call("_confirm_roles")
+	game.call("_confirm_roles")
 	assert(int(game.get("room_round")) == 0, "Warmup must precede round one.")
 	assert(game.get("room_result")["rounds"].is_empty(), "Live match must not be pre-simulated.")
 	game.call("_toggle_room_pause")
@@ -192,6 +203,8 @@ func _run() -> void:
 	assert(int(career["stats_totals"]["matches"]) == 1)
 	assert(career["match_archive"].size() == 1)
 	assert(last_match["scoreboard"].size() == 10)
+	assert(last_match["scoreboard"][0]["role"] == "AWP")
+	assert(int(career["role_matches"]["AWP"]) == 1)
 	game.call("_open_previous_room")
 	game.set("scoreboard_sort", "ADR")
 	game.set("scoreboard_ascending", true)

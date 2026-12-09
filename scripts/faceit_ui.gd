@@ -2,6 +2,7 @@ extends RefCounted
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
@@ -138,6 +139,7 @@ static func profile(ui) -> void:
 		info.add_child(action)
 	else:
 		season_summary(ui, info)
+	role_card(ui, ui.page_container, p, id=="you")
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):
@@ -159,3 +161,25 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	if not lobby.is_empty():
 		card.add_child(ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true))
 	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_show_page").bind("SOCIAL"), false))
+
+static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> void:
+	Roles.init_profile(p)
+	var card: VBoxContainer = ui._card(parent,"ROLE MASTERY","PREFERRED: %s · INDIVIDUAL PROFICIENCY" % p["preferred_role"],0)
+	for role in Roles.ROLES:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",10)
+		card.add_child(row)
+		var description: Label = ui._label("%s · %s" % [role,Roles.DESCRIPTIONS[role]],12,WHITE,true)
+		description.custom_minimum_size.x = 275
+		row.add_child(description)
+		var bar: ProgressBar = ui._progress(Roles.skill(p,role),GREEN)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(bar)
+		row.add_child(ui._label("%.1f / 100  ·  %d games" % [Roles.skill(p,role),int(p["role_matches"].get(role,0))],12,MUTED,true))
+		if editable:
+			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
+			choose.disabled = ui.match_busy or p["preferred_role"]==role
+			row.add_child(choose)
+			var train: Button = ui._button("TRAIN +2.4",Callable(ui,"_train_role").bind(role),false)
+			train.disabled = ui.match_busy or Roles.skill(p,role)>=100.0
+			row.add_child(train)

@@ -13,6 +13,7 @@ const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
+const Roles = preload("res://scripts/role_system.gd")
 const Tournaments = preload("res://scripts/tournaments.gd")
 const TournamentUI = preload("res://scripts/tournament_ui.gd")
 
@@ -71,6 +72,11 @@ var scoreboard_ascending := false
 var queue_generation := 0
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
 var room_stage := "WARMUP"
+var role_selecting := false
+var requested_role := "ENTRY"
+var requested_ct := ""
+var insist_role := false
+var role_preview: Dictionary = {}
 var room_note_label: Label
 var room_simulator: MatchSimulator
 var room_paused := false
@@ -95,6 +101,7 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 func _ready() -> void:
 	career = SaveManager.load_career()
+	Roles.player_data(career)
 	FaceitWorld.ensure_world(career)
 	FaceitRules.social(career)
 	FaceitRules.sync_season(career)
@@ -450,6 +457,9 @@ func _build_overview() -> void:
 
 
 func _build_faceit() -> void:
+	if role_selecting:
+		_build_role_negotiation()
+		return
 	if room_open:
 		_build_match_room()
 		return
@@ -482,6 +492,8 @@ func _build_faceit() -> void:
 	map_row.add_child(map_picker)
 	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
 
+	queue_card.add_child(_label("PREFERRED ROLE: %s" % career["preferred_role"], 12, ACCENT, true))
+	queue_card.add_child(_button("CHANGE ROLE / TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 	FaceitUI.party(self, queue_card)
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = _button("CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"), Callable(self, "_cancel_search") if searching else Callable(self, "_run_match"), not searching)
@@ -569,12 +581,11 @@ func _build_roster() -> void:
 
 	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 310)
 	squad.add_child(VisualAssets.view(VisualAssets.logo("MIX"), Vector2(48, 48)))
-	var players: Array = [{"id": "you", "name": "YOU / " + str(career["player_name"]), "role": "ENTRY / FLEX", "rating": roundi(float(career["skill"])), "you": true}]
-	var roles := ["RIFLER", "SUPPORT", "AWPer", "IGL"]
+	var players: Array = [{"id": "you", "name": "YOU / " + str(career["player_name"]), "role": career["preferred_role"], "rating": roundi(Roles.skill(Roles.player_data(career),career["preferred_role"])), "you": true}]
 	var squadmates: Array = FaceitWorld.squad(career)
 	for i in range(squadmates.size()):
 		var p: Dictionary = squadmates[i]
-		players.append({"id": p["id"], "name": p["name"], "role": "%s · %d ELO" % [roles[i], int(p["elo"])], "rating": roundi(float(p["skill"])), "you": false})
+		players.append({"id": p["id"], "name": p["name"], "role": "%s · %d ELO" % [p["preferred_role"], int(p["elo"])], "rating": roundi(Roles.skill(p,p["preferred_role"])), "you": false})
 	for player in players:
 		var player_row := HBoxContainer.new()
 		player_row.add_theme_constant_override("separation", 12)
@@ -651,6 +662,7 @@ func _build_training() -> void:
 	_add_training_card(training_row, "AIM LAB", "AIM", "Crosshair placement, first bullet accuracy and controlled sprays.", 2.5)
 	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
 	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
+	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, gain: float) -> void:
@@ -681,6 +693,10 @@ func _train(category: String) -> void:
 		return
 	var gains := {"AIM": 2.5, "UTILITY": 2.0, "GAME SENSE": 2.2}
 	var gain: float = float(gains.get(category, 2.0))
+	var role_data := Roles.player_data(career)
+	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","LURK"],"GAME SENSE":["IGL","LURK"]}.get(category,[])
+	for role in trained:
+		Roles.train(role_data,role,1.0)
 	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + gain), 0.1)
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
@@ -813,7 +829,89 @@ func _accept_match() -> void:
 	queue_generation += 1
 	_close_accept_dialog()
 	room_open = true
+	role_selecting = true
 	room_round = 0
+	requested_role = str(career["preferred_role"])
+	requested_ct = ""
+	insist_role = false
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+
+func _refresh_role_preview() -> void:
+	role_preview = Roles.assign(pending_lobby["ours"], requested_role, insist_role, requested_ct, str(pending_lobby["map"]))
+
+
+func _choose_match_role(role: String) -> void:
+	if not role_selecting or not role in Roles.ROLES:
+		return
+	requested_role = role
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+
+func _choose_ct(position: String) -> void:
+	if not role_selecting:
+		return
+	requested_ct = position
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+
+func _set_insist(value: bool) -> void:
+	if not role_selecting:
+		return
+	insist_role = value
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+
+func _build_role_negotiation() -> void:
+	var map_name: String = pending_lobby["map"]
+	_add_page_header("FACEIT / PRE-MATCH", "Who goes where?", "%s · Negotiate your T role and CT position before warmup." % map_name)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	page_container.add_child(row)
+	var choices := _card(row, "YOUR REQUEST", "CHOOSE A ROLE AND CT POSITION", 0)
+	var personal := Roles.player_data(career)
+	var picker := OptionButton.new()
+	for role in Roles.ROLES:
+		picker.add_item("%s  ·  %.1f / 100" % [role, Roles.skill(personal,role)])
+	picker.select(Roles.ROLES.find(requested_role))
+	picker.item_selected.connect(func(i: int): _choose_match_role(Roles.ROLES[i]))
+	choices.add_child(picker)
+	var insist := CheckButton.new()
+	insist.text = "Insist on my requested role"
+	insist.button_pressed = insist_role
+	insist.toggled.connect(_set_insist)
+	choices.add_child(insist)
+	var pos := OptionButton.new()
+	var options: Array = ["AUTO"] + Roles.positions(map_name)
+	for option in options:
+		pos.add_item(option)
+	pos.select(maxi(0,options.find(requested_ct)))
+	pos.item_selected.connect(func(i: int): _choose_ct("" if i==0 else str(options[i])))
+	choices.add_child(pos)
+	choices.add_child(_label("Assigned: %s / %s" % [role_preview["roles"]["you"],role_preview["ct"]["you"]], 16, ACCENT, true))
+	choices.add_child(_label("Friction: %.1f · disputes reduce team coordination." % float(role_preview["friction"]), 12, MUTED, false))
+	choices.add_child(_button("LOCK ROLES & START WARMUP", Callable(self,"_confirm_roles"), true))
+	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
+	for p in pending_lobby["ours"]:
+		var id: String = p["id"]
+		var role: String = role_preview["roles"][id]
+		var line := _label("%s · %s → %s (%.1f) / %s" % [p["name"],p["preferred_role"],role,Roles.skill(p,role),role_preview["ct"][id]], 12, ACCENT if id=="you" else TEXT, false)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lineup.add_child(line)
+	var chat := _card(page_container,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
+	for line in role_preview["chat"]:
+		chat.add_child(_label(str(line),12,MUTED,false))
+
+
+func _confirm_roles() -> void:
+	if not role_selecting or not match_busy or pending_lobby.is_empty():
+		return
+	role_selecting = false
+	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]))
 	room_stage = "WARMUP"
 	room_paused = false
 	room_speed = 1.0
@@ -1083,6 +1181,9 @@ func _build_match_room() -> void:
 		return
 	StatsUI.build_scoreboard(self, page_container, room_result)
 	FaceitUI.post_match(self, page_container, room_result)
+	if lobby.has("role_plan_ours"):
+		var plan := _card(page_container,"ROLE REVIEW","ASSIGNMENT IMPACT",0)
+		plan.add_child(_label("CT fit %.1f · T fit %.1f · team friction %.1f" % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"]["friction"])],12,MUTED,false))
 	_build_round_journal()
 	page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	var columns := HBoxContainer.new()
@@ -1119,6 +1220,8 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	var line_label := _label(line, 11, MUTED, false)
 	line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(line_label)
+	if p.has("role"):
+		card.add_child(_label("%s  ·  %.1f ROLE SKILL  ·  CT %s" % [p["role"],float(p["role_skill"]),p["ct_position"]], 11, ACCENT if p["id"]=="you" else TEXT, false))
 	if not match_busy:
 		var detail: Dictionary = room_result.get("player_stats", {}).get(p["id"], {})
 		if not detail.is_empty():
@@ -1458,6 +1561,32 @@ func _build_career() -> void:
 		_career_line(inbox, str(s["events"][i]))
 	if s["events"].is_empty():
 		_career_line(inbox, "No messages yet.")
+
+func _set_preferred_role(role: String) -> void:
+	if match_busy or not role in Roles.ROLES:
+		return
+	career["preferred_role"] = role
+	Roles.player_data(career)
+	var saved: bool = SaveManager.save_career(career)
+	_show_page(active_page)
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — role preference is only in memory.", 12, RED, true))
+
+
+func _train_role(role: String) -> void:
+	if match_busy or not role in Roles.ROLES:
+		return
+	var personal := Roles.player_data(career)
+	Roles.train(personal,role,2.4)
+	career["day"] = int(career["day"])+1
+	FaceitWorld.advance_world(career)
+	ProCareer.tick(career,6)
+	Tournaments.advance(career)
+	FaceitRules.sync_season(career)
+	var saved: bool = SaveManager.save_career(career)
+	_show_page(active_page)
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — training is only in memory.",12,RED,true))
 
 
 func _t(value: String) -> String:
