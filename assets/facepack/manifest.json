@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 799,
+  "count": 809,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -4801,6 +4801,66 @@
       "name": "AdreN",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "e216dd0e5f40c3cd4d702f01320d6555e03ba52f"
+    },
+    {
+      "id": "npc_900141",
+      "name": "bratishkinoff",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a88dfad66110441f93d0e0fd5be5d9050590a855"
+    },
+    {
+      "id": "npc_900142",
+      "name": "fANDER",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "61cf27e277df5c50408c071ff66a4e92d63bf8c4"
+    },
+    {
+      "id": "npc_900143",
+      "name": "Jerry",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a9599127427b451574da7897add4a3e0541e1cd6"
+    },
+    {
+      "id": "npc_900144",
+      "name": "WorldEdit",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "95a47f31ef2fa51af9a6b13c0a5bedf57826906b"
+    },
+    {
+      "id": "npc_900145",
+      "name": "NS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "805f72a826b5c53a2332301fb79a5410ccee5199"
+    },
+    {
+      "id": "npc_900146",
+      "name": "summit1g",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f414424f6a5292a8aff62291d95d57497c2d0694"
+    },
+    {
+      "id": "npc_900147",
+      "name": "launders",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "aa4dbb1ce7d3b8b571284f7c5d422b051973f89d"
+    },
+    {
+      "id": "npc_900148",
+      "name": "WarOwl",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "95d80233b8a76bf104190f9ef3359aa1c9faf2eb"
+    },
+    {
+      "id": "npc_900149",
+      "name": "m0E",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0454525c22ef72ad3369f957d202de9825a76dc3"
+    },
+    {
+      "id": "npc_900150",
+      "name": "FURIOUSSS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bc1b08ff29a149064d5a474489b66d28b9d63ba8"
     }
   ]
 }
