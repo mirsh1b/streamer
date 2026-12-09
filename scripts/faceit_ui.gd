@@ -39,6 +39,13 @@ static func party(ui, card: Control) -> void:
 	var friends: Array = sorted_friends(state)
 	var row := HFlowContainer.new()
 	card.add_child(row)
+	for id in ui.party_ids:
+		if not Rules.is_friend(ui.career,str(id)):
+			var guest := World.profile(ui.career,str(id))
+			if not guest.is_empty():
+				var leave: Button = ui._button(str(guest["name"])+" ×",Callable(ui,"_toggle_party").bind(false,str(id)),false)
+				leave.disabled = ui.match_busy or ui.activity_busy
+				row.add_child(leave)
 	for i in range(mini(4, friends.size())):
 		var id: String = friends[i]
 		var p := World.profile(ui.career, id)
@@ -382,7 +389,7 @@ static func _open_request_count(state: Dictionary) -> int:
 static func _social_invites(ui, state: Dictionary) -> void:
 	var requests: VBoxContainer = ui._card(ui.page_container,"FRIEND REQUESTS","",0)
 	requests.name = "SocialFriendRequests"
-	requests.add_child(ui._label("3 REQUESTS PER DAY · REPLY NEXT DAY",12,MUTED,false))
+	requests.add_child(ui._label("5 REQUESTS PER DAY · REPLIES DURING THE DAY",12,MUTED,false))
 	var open_count := 0
 	for key in state["friend_requests"]:
 		var id := str(key)
@@ -396,6 +403,8 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		var contact: VBoxContainer = ui._card(requests,"","",0)
 		contact.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
 		contact.add_child(ui._label("%s · %s %d" % [ui._t(str(entry["status"])),ui._t("DAY"),int(entry.get("due",entry.get("resolved",0)))],12,MUTED,false))
+		if entry.has("reason"):
+			contact.add_child(ui._label(str(entry["reason"]),12,GREEN,false))
 		friendship_controls(ui,contact,id)
 	if open_count == 0:
 		requests.add_child(ui._label("No open requests. Meet players in matches first.",12,MUTED,false))
@@ -420,8 +429,10 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		var name_label: Label = ui._label(ui._t("%s · expires day %d") % [p["name"], int(state["invite_expiry"].get(id, 0))], 13, WHITE, true)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
+		if state["requeue_offers"].has(id):
+			row.add_child(ui._label("WANTS TO PLAY AGAIN",11,GREEN,true))
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
-		var reason := Rules.party_reason(ui.career,str(id))
+		var reason := Rules.party_reason(ui.career,str(id),true)
 		accept.disabled = ui.match_busy or ui.activity_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id)) or not reason.is_empty()
 		accept.tooltip_text = ui._t(reason) if not reason.is_empty() else accept.text
 		row.add_child(accept)
@@ -747,7 +758,7 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		row.add_child(remove)
 		return
 	if status == "PENDING":
-		row.add_child(ui._label("REQUEST PENDING · RESPONSE TOMORROW",12,MUTED,true))
+		row.add_child(ui._label("WAITING FOR THEIR RESPONSE",12,MUTED,true))
 		var cancel: Button = ui._button("CANCEL REQUEST",Callable(ui,"_cancel_friend_request").bind(id),false)
 		cancel.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(cancel)
@@ -770,6 +781,9 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		parent.add_child(explanation)
 	var state := Rules.social(ui.career)
+	var impression: Label = ui._label(Rules.impression_label(ui.career,id),12,GREEN if Rules.friend_interest(ui.career,id) >= 0.35 else MUTED,false)
+	impression.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(impression)
 	var played := int(state["shared_matches"].get(id,{}).get("played",0))
 	var trust := int(Dialogue.bond(state,id)["trust"])
 	parent.add_child(ui._label("%s: %d · %s: %d/100" % [ui._t("PLAYED TOGETHER"),played,ui._t("TRUST"),trust],11,MUTED,false))
