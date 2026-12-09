@@ -229,3 +229,10 @@ static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
 	_note_training(data, 1.0)
 	_improve(data, ROLE_KEYS.get(role, MENTAL), gain)
 	profile["skill"] = overall(data)
+
+# Short aim duels improve mechanics, not tactical/communication skills or map knowledge.
+static func practice_aim(profile: Dictionary, mode: String) -> void:
+	var data := ensure(profile)
+	var keys: Array = {"RIFLE": ["aim", "spray", "crosshair"], "PISTOL": ["aim", "movement", "reaction"], "AWP": ["aim", "reaction", "crosshair"]}.get(mode, ["aim"])
+	_improve(data, keys, 0.08)
+	profile["skill"] = overall(data)

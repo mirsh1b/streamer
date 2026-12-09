@@ -1,0 +1,43 @@
+extends SceneTree
+const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
+const Attr = preload("res://scripts/player_attributes.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+
+func _initialize() -> void:
+	var c := Data.fresh_career()
+	World.ensure_world(c)
+	var ids := Aim.opponents(c,7,42)
+	assert(ids.size()==7)
+	var p := World.profile(c,str(ids[0]))
+	var strong := c.duplicate(true)
+	var weak := c.duplicate(true)
+	for key in Attr.MECHANICS:
+		Attr.ensure(strong)["attributes"][key] = 90.0
+		Attr.ensure(weak)["attributes"][key] = 10.0
+	for mode in Aim.MODES:
+		assert(Aim.power(strong,mode)>Aim.power(weak,mode))
+		var wins := 0
+		for i in range(100):
+			var result := Aim.simulate(strong,weak,mode,i)
+			assert(maxi(result["our_score"],result["enemy_score"])==13)
+			assert(result["rounds"].size()==int(result["our_score"])+int(result["enemy_score"]))
+			wins += int(result["won"])
+		assert(wins>90)
+	var elo := int(c["elo"])
+	for i in range(5):
+		assert(not Aim.ranked(c,str(p["id"]),"RIFLE",i).is_empty())
+	assert(int(c["elo"])==elo and int(c["matches"])==0)
+	assert(Aim.enter_cup(c,"AWP",50))
+	while Aim.state(c)["cup"]["status"]=="ACTIVE":
+		assert(not Aim.cup_match(c).is_empty())
+	var cup: Dictionary = Aim.state(c)["cup"]
+	assert(cup["results"].size()==7 and cup.has("champion"))
+	assert(not Aim.enter_cup(c,"AWP",51))
+	for i in range(6):
+		assert(Calendar.begin(c,"AIM_DUEL"))
+	assert(not Calendar.begin(c,"AIM_DUEL"))
+	assert(int(Calendar.state(c)["energy"])==52)
+	print("PASS: stat weighting, 300 duels, independent Elo, eight-player bracket and calendar limits.")
+	quit()

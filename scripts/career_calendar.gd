@@ -12,6 +12,9 @@ const Cups = preload("res://scripts/tournaments.gd")
 const MORNING := 480
 const NIGHT := 1380
 const CUP_TIME := 1080
+const AIM_MINUTES := 15
+const AIM_ENERGY := 8
+const MAX_AIM := 6
 const TRAIN_MINUTES := 90
 const TRAIN_ENERGY := 28
 const MATCH_RESERVE := 90
@@ -24,7 +27,7 @@ const EPOCH := 1767571200 # 2026-01-05, Monday
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
-	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "history": []}
+	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "history": []}
 	for key in defaults:
 		if not s.has(key):
 			s[key] = defaults[key]
@@ -32,6 +35,7 @@ static func state(c: Dictionary) -> Dictionary:
 	s["energy"] = clampi(int(s["energy"]), 0, 100)
 	s["training"] = maxi(0, int(s["training"]))
 	s["matches"] = maxi(0, int(s["matches"]))
+	s["aim"] = maxi(0, int(s["aim"]))
 	if not s["history"] is Array:
 		s["history"] = []
 	c["calendar"] = s
@@ -58,6 +62,11 @@ static func reason(c: Dictionary, kind: String) -> String:
 	var minute := int(s["minute"])
 	var duration := TRAIN_MINUTES if kind == "TRAINING" else (REST_MINUTES if kind == "REST" else MATCH_RESERVE)
 	var cost := TRAIN_ENERGY if kind == "TRAINING" else (0 if kind == "REST" else MATCH_ENERGY)
+	if kind == "AIM_DUEL":
+		duration = AIM_MINUTES
+		cost = AIM_ENERGY
+		if int(s["aim"]) >= MAX_AIM:
+			return "Daily aim duel limit reached."
 	if minute < MORNING or minute + duration > NIGHT:
 		return "Not enough time today. Rest or advance to morning."
 	if int(s["energy"]) < cost:
@@ -77,6 +86,9 @@ static func begin(c: Dictionary, kind: String) -> bool:
 	if kind == "TRAINING":
 		s["energy"] = int(s["energy"]) - TRAIN_ENERGY
 		s["training"] = int(s["training"]) + 1
+	elif kind == "AIM_DUEL":
+		s["energy"] = int(s["energy"]) - AIM_ENERGY
+		s["aim"] = int(s["aim"]) + 1
 	elif kind in ["FACEIT", "OFFICIAL", "TRIAL"]:
 		s["energy"] = int(s["energy"]) - MATCH_ENERGY
 		s["matches"] = int(s["matches"]) + 1
@@ -133,6 +145,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				record(c, "BIRTHDAY", stamp(c), "%d" % age)
 			s["training"] = 0
 			s["matches"] = 0
+			s["aim"] = 0
 			# Archive the old season before any NPC plays on the new day.
 			var season := Rules.sync_season(c)
 			if int(season["number"]) != previous_season:

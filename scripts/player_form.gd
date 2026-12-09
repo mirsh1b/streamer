@@ -59,6 +59,10 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			fatigue += (7.0 if npc else 10.0) + clampf((rounds-20)*0.18,-2.0,5.0)
 			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
 			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
+		"AIM_DUEL":
+			fatigue += 4.0
+			performance = clampf((rating-1.0)*5.0,-2.0,2.0)
+			confidence += 0.7 if won else -0.5
 		"TRAIN":
 			fatigue += 12.0
 			performance = 1.5 if fatigue<60.0 else -2.0

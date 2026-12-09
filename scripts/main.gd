@@ -22,6 +22,10 @@ const VisualAssets = preload("res://scripts/visual_assets.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
+const AimUI = preload("res://scripts/aim_hub_ui.gd")
+var aim_mode := "RIFLE"
+var aim_opponent := ""
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const SocialDialogue = preload("res://scripts/social_dialogue.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
@@ -252,6 +256,7 @@ func _build_shell() -> void:
 	var nav_items := [
 		{"id": "OVERVIEW", "label": "01   OVERVIEW"},
 		{"id": "FACEIT", "label": "02   FACEIT HUB"},
+		{"id": "AIM", "label": "AIM HUB"},
 		{"id": "ROSTER", "label": "03   YOUR SQUAD"},
 		{"id": "SCENE", "label": "04   PRO SCENE"},
 		{"id": "TRAINING", "label": "05   TRAINING"},
@@ -392,6 +397,9 @@ func _show_page(page_id: String) -> void:
 		"FACEIT":
 			top_title.text = "FACEIT MATCHMAKING"
 			_build_faceit()
+		"AIM":
+			top_title.text = "AIM HUB"
+			AimUI.build(self)
 		"PROFILE":
 			top_title.text = "FACEIT PROFILE"
 			FaceitUI.profile(self)
@@ -2385,3 +2393,49 @@ func _social_filter_changed(value: String) -> void:
 
 func _apply_social_filter(_value: String = "") -> void:
 	_show_page("SOCIAL")
+
+func _aim_select_mode(index: int) -> void:
+	if match_busy or activity_busy or index < 0 or index >= Aim.MODES.size():
+		return
+	aim_mode = Aim.MODES[index]
+	aim_opponent = ""
+	_show_page("AIM")
+
+func _aim_find() -> void:
+	if match_busy or activity_busy:
+		return
+	var ids := Aim.opponents(career, 1, randi(), aim_mode)
+	aim_opponent = str(ids[0]) if not ids.is_empty() else ""
+	_show_page("AIM")
+
+func _aim_play(cup: bool = false) -> void:
+	if match_busy or activity_busy:
+		return
+	Aim.expire(career)
+	if cup:
+		if Aim.state(career)["cup"].get("status", "") != "ACTIVE":
+			return
+	elif aim_opponent.is_empty() or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
+		aim_opponent = ""
+		_show_page("AIM")
+		return
+	if not Calendar.begin(career, "AIM_DUEL"):
+		return
+	var start := Calendar.stamp(career)
+	var result := Aim.cup_match(career) if cup else Aim.ranked(career, aim_opponent, aim_mode, randi())
+	aim_opponent = ""
+	if result.is_empty():
+		Calendar.add_energy(career, Calendar.AIM_ENERGY)
+		var s := Calendar.state(career)
+		s["aim"] = maxi(0, int(s["aim"]) - 1)
+		_show_page("AIM")
+		return
+	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
+	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
+	_finish_activity()
+
+func _aim_enter_cup() -> void:
+	if match_busy or activity_busy:
+		return
+	if Aim.enter_cup(career, aim_mode, randi()):
+		_save_faceit_social()

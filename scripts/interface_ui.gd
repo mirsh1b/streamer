@@ -15,6 +15,10 @@ const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
 const RU := {
+	"AIM HUB": "АИМ · 1 НА 1",
+	"AIM HUB / 1V1": "АИМ / 1 НА 1",
+	"AIM_DUEL": "ДУЭЛЬ 1 НА 1",
+	"Daily aim duel limit reached.": "Достигнут дневной лимит дуэлей.",
 	"Shared known contacts": "Общие знакомые",
 	"EVIDENCE STRENGTH": "СИЛА ДОКАЗАТЕЛЬСТВ",
 	"Recent results and account activity": "История матчей и активность аккаунта",

@@ -75,6 +75,8 @@ jobs:
         run: timeout 120s godot --headless --path . --script res://tests/living_world_test.gd
       - name: Validate club market, finance and selection
         run: timeout 120s godot --headless --path . --script res://tests/club_market_test.gd
+      - name: Validate aim duels and weekly cups
+        run: timeout 120s godot --headless --path . --script res://tests/aim_hub_test.gd
       - name: Validate career and transfers
         run: timeout 90s godot --headless --path . --script res://tests/pro_career_test.gd
       - name: Validate vector assets and profile lookup
