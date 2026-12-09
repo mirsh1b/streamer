@@ -33,8 +33,16 @@ static func _profile(c: Dictionary, id: String) -> Dictionary:
 			return p
 	return {}
 
-static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0) -> Dictionary:
-	var daily := maxi(1, roundi(float(BASE_WAGE[tier]) * (0.65 + Roles.skill(p,role)/125.0)))
+# Shared salary valuation for human and NPC contracts. Existing contracts stay fixed.
+static func salary_quote(p: Dictionary, tier: int, role: String, cash: int, rating: float = 1.0, maps: int = 0) -> int:
+	tier = clampi(tier,0,2)
+	var quality := clampf((Roles.skill(p,role)*0.6+float(p.get("skill",50))*0.4)/100.0,0.0,1.0)
+	var performance := lerpf(1.0,clampf(rating,0.65,1.45),clampf(float(maps)/20.0,0.0,1.0))
+	var finances := clampf(sqrt(float(maxi(cash,0))/float(START_CASH[tier])),0.55,1.45)
+	return maxi(1,roundi(float(BASE_WAGE[tier])*(0.45+quality*1.1)*performance*finances))
+
+static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0, cash: int = -1) -> Dictionary:
+	var daily := salary_quote(p,tier,role,START_CASH[tier] if cash<0 else cash)
 	return {"id":p["id"],"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
 
 static func state(c: Dictionary) -> Dictionary:
@@ -408,7 +416,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 					pool.append(p)
 				_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
 			elif not candidate.is_empty():
-				var next := _new_deal(candidate,tier,str(d["role"]),day)
+				var next := _new_deal(candidate,tier,str(d["role"]),day,0,maxi(0,int(b["cash"])))
 				if affordable(c,tag,maxi(0,int(next["daily"])-int(d["daily"]))):
 					roster[i] = next
 					pool.erase(candidate)
@@ -419,6 +427,10 @@ static func _market_day(c: Dictionary, day: int) -> void:
 				else:
 					d["end"] = day+14
 			else:
+				var renewed := salary_quote(p,tier,str(d["role"]),int(b["cash"]),float(d["form"]),int(d["maps"])) if not p.is_empty() else int(d["daily"])
+				if affordable(c,tag,maxi(0,renewed-int(d["daily"]))):
+					d["daily"] = renewed
+					d["buyout"] = renewed*35
 				d["end"] = day+CONTRACT_DAYS[tier]
 				_event(s,day,"RENEW",str(d["id"]),tag,tag)
 		# A club can sign a sixth reserve from the free pool.
@@ -426,7 +438,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 			var role: String = Roles.ROLES[posmod(day+str(tag).hash(),5)]
 			var p := _find_candidate(pool,role,tier,0.0,c)
 			if not p.is_empty():
-				var deal := _new_deal(p,tier,role,day)
+				var deal := _new_deal(p,tier,role,day,0,maxi(0,int(b["cash"])))
 				if affordable(c,tag,int(deal["daily"])):
 					roster.append(deal)
 					pool.erase(p)
