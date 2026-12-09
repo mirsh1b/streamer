@@ -218,12 +218,12 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		buttons.add_child(add)
 	row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(300,132)))
 
-static func room_overview(ui, lobby: Dictionary, live: bool) -> VBoxContainer:
+static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
 	var layout := HFlowContainer.new()
 	layout.name = "FaceitRoomOverview"
 	layout.add_theme_constant_override("h_separation",8)
 	layout.add_theme_constant_override("v_separation",8)
-	ui.page_container.add_child(layout)
+	(ui.page_container if parent==null else parent).add_child(layout)
 	for column in range(3):
 		if column==1:
 			var middle := panel(ui,layout,words(ui,"MATCH DETAILS","ДЕТАЛИ МАТЧА"),185)
@@ -532,6 +532,9 @@ static func dashboard(ui) -> void:
 	nav.add_child(filler)
 	line(ui,nav,"5v5",13,MUTED,true)
 
+	var queue := panel(ui,main,words(ui,"MATCH TYPE   ·   COMPETITIVE 5V5","ТИП МАТЧА   ·   СОРЕВНОВАТЕЛЬНЫЙ 5V5"))
+	queue.name = "FaceitMatchSettings"
+	ui._build_faceit_queue(queue)
 	var strip := HBoxContainer.new()
 	strip.name = "FaceitSkillStrip"
 	strip.add_theme_constant_override("separation",8)
@@ -563,9 +566,6 @@ static func dashboard(ui) -> void:
 	var party := panel(ui,main)
 	party.name = "FaceitPartyCard"
 	ui._build_faceit_party(party)
-	var queue := panel(ui,main,words(ui,"MATCH TYPE   ·   COMPETITIVE 5V5","ТИП МАТЧА   ·   СОРЕВНОВАТЕЛЬНЫЙ 5V5"))
-	queue.name = "FaceitMatchSettings"
-	ui._build_faceit_queue(queue)
 	ui._build_map_cards(main)
 	var tiles := _flow(main)
 	var latest := panel(ui,tiles,words(ui,"LATEST MATCH","ПОСЛЕДНИЙ МАТЧ"),190)

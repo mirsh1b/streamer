@@ -92,6 +92,11 @@ var map_picker_ref: OptionButton
 var active_page := "OVERVIEW"
 var selected_map := "MIRAGE"
 var page_container: VBoxContainer
+var fixed_page_bar: VBoxContainer
+var page_sections: Dictionary = {}
+var page_section_buttons: Dictionary = {}
+var section_preferences: Dictionary = {}
+var section_key := ""
 var top_title: Label
 var career_status_label: Label
 var elo_top_label: Label
@@ -509,6 +514,11 @@ func _build_shell() -> void:
 	time_row.add_child(global_clock_status)
 	_build_clock_controls(time_row, true)
 
+	fixed_page_bar = VBoxContainer.new()
+	fixed_page_bar.name = "FixedPageBar"
+	fixed_page_bar.add_theme_constant_override("separation",4)
+	fixed_page_bar.hide()
+	main_column.add_child(fixed_page_bar)
 	var scroll := ScrollContainer.new()
 	page_scroll = scroll
 	scroll.name = "PageScroll"
@@ -583,6 +593,7 @@ func _show_page(page_id: String) -> void:
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
 	page_container.modulate.a = 1.0
+	_clear_fixed_page_bar()
 	map_cards.clear()
 	map_picker_ref = null
 	find_match_button = null
@@ -692,6 +703,8 @@ func _show_page(page_id: String) -> void:
 	if faceit_workspace:
 		FaceitPortal.chrome(self,faceit_sidebar,faceit_top)
 	InterfaceUI.stabilize_layout(page_container)
+	InterfaceUI.stabilize_layout(fixed_page_bar)
+	fixed_page_bar.visible = fixed_page_bar.get_child_count()>0
 	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
 	if active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
@@ -800,10 +813,82 @@ func _faceit_open_play() -> void:
 	_show_page("FACEIT")
 
 
+# Fixed chrome is outside the scrolling content. Sections remain real nodes,
+# so round updates and existing control references keep working on every tab.
+func _clear_fixed_page_bar() -> void:
+	page_sections.clear()
+	page_section_buttons.clear()
+	section_key = ""
+	for child in fixed_page_bar.get_children():
+		fixed_page_bar.remove_child(child)
+		child.queue_free()
+	fixed_page_bar.hide()
+
+func _section_bar(key: String, options: Array, default_section: String) -> HFlowContainer:
+	section_key = key
+	var bar := HFlowContainer.new()
+	bar.name = "PageSectionTabs"
+	bar.add_theme_constant_override("h_separation",4)
+	bar.add_theme_constant_override("v_separation",3)
+	fixed_page_bar.add_child(bar)
+	var selected := str(section_preferences.get(key,default_section))
+	for item in options:
+		var id := str(item[0])
+		var title := str(item[1] if ui_language=="ru" else item[2])
+		var button := _button(title,Callable(self,"_select_page_section").bind(id),id==selected)
+		button.name = "PageSection_"+id
+		button.toggle_mode = true
+		button.set_pressed_no_signal(id==selected)
+		page_section_buttons[id]=button
+		bar.add_child(button)
+	return bar
+
+func _section_content(id: String) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.name = "PageContent_"+id
+	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	section.add_theme_constant_override("separation",6)
+	page_container.add_child(section)
+	page_sections[id]=section
+	return section
+
+func _select_page_section(id: String) -> void:
+	if not page_sections.has(id):
+		return
+	if section_key=="CALENDAR" and planner_running and id!="PLAN":
+		return
+	section_preferences[section_key]=id
+	if section_key=="MATCH":
+		room_details_open = id=="STATS"
+	for key in page_sections:
+		var section: Control = page_sections[key]
+		section.visible = key==id
+	for key in page_section_buttons:
+		var button: Button = page_section_buttons[key]
+		button.set_pressed_no_signal(key==id)
+		if faceit_workspace:
+			FaceitPortal.decorate_button(self,button,key==id)
+		elif CyberDesign.enabled(active_page):
+			CyberDesign.action(button,key==id)
+	page_scroll.scroll_vertical = 0
+	page_scroll.set_deferred("scroll_vertical",0)
+
+func _finish_sections(default_section: String) -> void:
+	var selected := str(section_preferences.get(section_key,default_section))
+	if not page_sections.has(selected):
+		selected = default_section
+	if section_key=="CALENDAR" and planner_running:
+		selected = "PLAN"
+	_select_page_section(selected)
+
 func _faceit_jump_to(anchor: String) -> void:
 	var target := page_container.find_child(anchor,true,false) as Control
 	if is_instance_valid(target):
-		page_scroll.ensure_control_visible(target)
+		for id in page_sections:
+			if page_sections[id].is_ancestor_of(target):
+				_select_page_section(str(id))
+				break
+		page_scroll.ensure_control_visible.call_deferred(target)
 
 
 func _refresh_topbar() -> void:
@@ -877,8 +962,11 @@ func _build_overview() -> void:
 
 func _build_faceit() -> void:
 	if role_selecting:
-		_build_role_negotiation()
-		FaceitPortal.room_overview(self,pending_lobby,true)
+		_section_bar("NEGOTIATION",[["ROLES","Роли и позиции","Roles & positions"],["TEAMS","Составы","Teams"]],"ROLES")
+		var roles_section := _section_content("ROLES")
+		_build_role_negotiation(roles_section)
+		FaceitPortal.room_overview(self,pending_lobby,true,_section_content("TEAMS"))
+		_finish_sections("ROLES")
 		return
 	if room_open:
 		_build_match_room()
@@ -1104,9 +1192,13 @@ func _living_day() -> void:
 func _build_training() -> void:
 	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
 
+	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки и роли","Skills & roles"]],"SESSIONS")
+	var sessions := _section_content("SESSIONS")
+	var condition_page := _section_content("CONDITION")
+	var skills := _section_content("SKILLS")
 	var development := Attributes.ensure(career)
 	var ledger := Attributes.progress_state(development)
-	var overview := _card(page_container, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
+	var overview := _card(condition_page, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
 	overview.add_child(_label("%.1f / 99" % Attributes.overall(development), 31, ACCENT, true))
 	overview.add_child(_progress(Attributes.overall(development), ACCENT))
 	var forecast := _label("%s %d · %s %d · %s %.1f" % [_t("AGE"), int(development["age"]), _t("PROJECTED PEAK AGE"), int(development["peak_age"]), _t("AGE CEILING"), Attributes.age_ceiling(development)], 13, MUTED, true)
@@ -1141,19 +1233,20 @@ func _build_training() -> void:
 	recovery.add_child(sleep)
 
 	var training_row := GridContainer.new()
-	training_row.columns = 2 if CyberDesign.width(self)>=740.0 else 1
+	training_row.columns = 3 if CyberDesign.width(self)>=1000.0 else (2 if CyberDesign.width(self)>=650.0 else 1)
 	training_row.add_theme_constant_override("h_separation", 13)
 	training_row.add_theme_constant_override("v_separation", 13)
-	page_container.add_child(training_row)
+	sessions.add_child(training_row)
 	_add_training_card(training_row, "AIM LAB", "AIM", "Crosshair placement, first bullet accuracy and controlled sprays.", 2.5)
 	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
 	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
 	_add_training_card(training_row, "MOVEMENT LAB", "MOVEMENT", "Movement, crosshair placement and reaction.", 0.0)
 	_add_training_card(training_row, "CLUTCH LAB", "CLUTCH", "Retakes, duels and late-round decisions.", 0.0)
 	_add_training_card(training_row, "TEAM PLAY LAB", "TEAM PLAY", "Trading, communication, spacing and coordinated utility.", 0.0)
-	FaceitUI.condition_card(self,page_container,career,true)
-	FaceitUI.attribute_panel(self, page_container, Attributes.ensure(career))
-	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
+	FaceitUI.condition_card(self,condition_page,career,true)
+	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
+	FaceitUI.role_card(self,skills,Roles.player_data(career),true)
+	_finish_sections("SESSIONS")
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
@@ -1360,6 +1453,8 @@ func _accept_match() -> void:
 	role_selecting = true
 	room_round = 0
 	room_details_open = false
+	section_preferences["MATCH"]="BOARD"
+	section_preferences["NEGOTIATION"]="ROLES"
 	requested_role = str(career["preferred_role"])
 	requested_ct = ""
 	insist_role = false
@@ -1397,12 +1492,12 @@ func _set_insist(value: bool) -> void:
 	_show_page("FACEIT")
 
 
-func _build_role_negotiation() -> void:
+func _build_role_negotiation(parent: Control) -> void:
 	var map_name: String = pending_lobby["map"]
 	_add_page_header("FACEIT / PRE-MATCH", "Who goes where?", "%s · Negotiate your T role and CT position before warmup." % map_name)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	page_container.add_child(row)
+	parent.add_child(row)
 	var choices := _card(row, "YOUR REQUEST", "CHOOSE A ROLE AND CT POSITION", 0)
 	var personal: Dictionary = Roles.player_data(career)
 	var picker := OptionButton.new()
@@ -1444,7 +1539,9 @@ func _build_role_negotiation() -> void:
 	choices.add_child(_label(_t("Assigned: %s / %s") % [_t(str(role_preview["roles"]["you"])),_t(str(role_preview["ct"]["you"]))], 16, ACCENT, true))
 	choices.add_child(_label(_t("Friction: %.1f · disputes reduce team coordination.") % float(role_preview["friction"]), 12, MUTED, false))
 	choices.add_child(_label(_t("Team commitment: %+.2f") % float(role_preview.get("commitment", 0.0)), 12, ACCENT, true))
-	choices.add_child(_button("LOCK ROLES & START WARMUP", Callable(self,"_confirm_roles"), true))
+	var confirm := _button("LOCK ROLES & START WARMUP",Callable(self,"_confirm_roles"),true)
+	confirm.name = "ConfirmMatchRoles"
+	fixed_page_bar.add_child(confirm)
 	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
 	for p in pending_lobby["ours"]:
 		var id: String = p["id"]
@@ -1455,7 +1552,7 @@ func _build_role_negotiation() -> void:
 		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
 		if not reaction.is_empty() and not FaceitRules.is_muted(career, id):
 			lineup.add_child(_label(_t("%s · commitment %+.2f") % [_t(str(reaction["state"])), float(reaction["commitment"])], 11, MUTED, false))
-	var chat := _card(page_container,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
+	var chat := _card(parent,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
 	for line in role_preview["chat"]:
 		if FaceitRules.visible_chat(career, pending_lobby["ours"], str(line)):
 			chat.add_child(_label(InterfaceUI.event_text(str(line),ui_language),12,MUTED,false))
@@ -1547,10 +1644,11 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 	return option
 
 
-func _build_match_controls() -> void:
-	var box := _match_panel(page_container, "MATCH CONTROL · NEXT ROUND")
-	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation", 10)
+func _build_match_controls(parent: Control) -> void:
+	var box := _match_panel(parent)
+	var controls := HFlowContainer.new()
+	controls.add_theme_constant_override("h_separation",6)
+	controls.add_theme_constant_override("v_separation",3)
 	box.add_child(controls)
 	var speed_option := _room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x", "8x"], ROOM_CLOCK_SPEEDS.find(room_speed), func(i: int) -> void: _set_room_speed(float(ROOM_CLOCK_SPEEDS[i])))
 	speed_option.name = "RoomTimeSpeed"
@@ -1562,7 +1660,7 @@ func _build_match_controls() -> void:
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
 	room_pause_button.disabled = room_quick_sim
 	var actions := HBoxContainer.new()
-	box.add_child(actions)
+	controls.add_child(actions)
 	actions.add_child(room_pause_button)
 	var simulate := _button("SIMULATE REMAINING", Callable(self, "_simulate_remaining"), false)
 	simulate.disabled = room_quick_sim
@@ -1617,16 +1715,19 @@ func _match_metric(value: String, width: float, color: Color, strong: bool = fal
 	return cell
 
 
-func _build_live_board() -> void:
+func _build_live_board(parent: Control) -> void:
 	var board: Array = room_result.get("scoreboard", [])
 	var lobby: Dictionary = room_result.get("lobby", {})
-	var widths := [62.0, 30.0, 30.0, 30.0, 45.0, 52.0, 116.0]
+	var widths := [58.0, 26.0, 26.0, 26.0, 36.0, 43.0, 100.0]
 	var headings := ["ROLE","K","D","A","ADR","RTG","GEAR / CASH"]
-	var boards := VBoxContainer.new()
+	var boards := HFlowContainer.new()
 	boards.name = "FaceitLiveBoard"
-	page_container.add_child(boards)
+	boards.add_theme_constant_override("h_separation",6)
+	boards.add_theme_constant_override("v_separation",6)
+	parent.add_child(boards)
 	for side in range(2):
 		var box := _match_panel(boards)
+		box.add_theme_constant_override("separation",3)
 		var heading := HBoxContainer.new()
 		box.add_child(heading)
 		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
@@ -1657,7 +1758,7 @@ func _build_live_board() -> void:
 			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
 			var identity := str(p["id"])
 			var player := _profile_button(identity, str(p["name"]), 24, 115)
-			player.custom_minimum_size.y = 34
+			player.custom_minimum_size.y = 28
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			player.disabled = player.disabled or match_busy
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -1714,7 +1815,7 @@ func _build_round_journal(parent: Control = null) -> void:
 	room_journal = TextEdit.new()
 	room_journal.editable = false
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	room_journal.custom_minimum_size.y = 145
+	room_journal.custom_minimum_size.y = 205
 	room_journal.add_theme_font_size_override("font_size", 12)
 	room_journal.add_theme_stylebox_override("normal", _make_style(Color("#18191b"), Color("#343539"), 3))
 	room_journal.add_theme_stylebox_override("read_only", _make_style(Color("#18191b"), Color("#343539"), 3))
@@ -1957,6 +2058,7 @@ func _finish_match(result: Dictionary) -> void:
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
+	section_preferences["MATCH"]="BOARD"
 	pending_lobby = {}
 	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.save_career(career)
@@ -1974,6 +2076,7 @@ func _open_previous_room() -> void:
 	if match_busy or activity_busy:
 		return
 	room_details_open = false
+	section_preferences["MATCH"]="BOARD"
 	room_result = career.get("last_match", {})
 	if room_result.get("lobby", {}).is_empty():
 		return
@@ -1990,95 +2093,77 @@ func _close_room() -> void:
 
 
 func _build_match_room() -> void:
-	var lobby: Dictionary = room_result.get("lobby", {})
+	var lobby: Dictionary = room_result.get("lobby",{})
 	if lobby.is_empty():
 		room_open = false
 		_build_faceit()
 		return
-	var nav := HBoxContainer.new()
-	page_container.add_child(nav)
-	var title := _label("EU 5V5  /  MATCHROOM", 14, FACEIT_ORANGE, true)
-	nav.add_child(title)
-	nav.add_child(FaceitPortal.orange_button(self,FaceitPortal.words(self,"OVERVIEW","ОБЗОР"),Callable(self,"_faceit_jump_to").bind("FaceitRoomOverview"),true))
-	nav.add_child(FaceitPortal.orange_button(self,FaceitPortal.words(self,"SCOREBOARD","ТАБЛИЦА СЧЁТА"),Callable(self,"_faceit_jump_to").bind("FaceitLiveBoard"),false))
-	var nav_space := Control.new()
-	nav_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_child(nav_space)
-	if not match_busy:
-		nav.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), false))
-	var header := _match_panel(page_container)
-	_add_match_friend_notice(header)
-	var meta := HBoxContainer.new()
-	header.add_child(meta)
-	meta.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby.get("map","MIRAGE"))), Vector2(96,48)))
+	# Score and actions are not buried beneath roster cards or journals.
+	var header := _match_panel(fixed_page_bar)
+	var summary := HBoxContainer.new()
+	header.add_child(summary)
+	summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby.get("map","MIRAGE"))),Vector2(70,38)))
 	var map_info := VBoxContainer.new()
 	map_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	meta.add_child(map_info)
-	map_info.add_child(_label(str(lobby.get("map","MIRAGE")).to_upper(), 19, TEXT, true))
-	map_info.add_child(_label("CS2  ·  5v5  ·  BO1  ·  " + str(lobby.get("server","EU CENTRAL")), 11, MUTED, false))
-	meta.add_child(_label("LIVE" if match_busy else "FINISHED", 12, FACEIT_ORANGE if match_busy else MUTED, true))
-	var summary := HBoxContainer.new()
-	summary.add_theme_constant_override("separation", 8)
-	header.add_child(summary)
-	for side in range(3):
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		summary.add_child(col)
-		if side == 1:
-			room_score_label = _label("0 : 0", 46, TEXT, true)
-			room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			col.add_child(room_score_label)
-			room_phase_label = _label("MATCH FOUND", 12, FACEIT_ORANGE, true)
-			room_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			room_phase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			col.add_child(room_phase_label)
-			continue
-		var team_side := 0 if side == 0 else 1
-		var crest := VisualAssets.view(VisualAssets.logo(_match_team_name(team_side)), Vector2(44,44))
-		crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(crest)
-		var team_name := _label(_match_team_name(team_side), 15, TEXT, true)
-		team_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		team_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		col.add_child(team_name)
-		var elo := _label(_t("%.0f AVG ELO") % float(lobby.get("our_avg" if team_side == 0 else "enemy_avg",0)), 11, MUTED, false)
-		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(elo)
-	room_note_label = _label("", 11, MUTED, false)
-	room_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_child(map_info)
+	map_info.add_child(_label(str(lobby.get("map","MIRAGE")).to_upper()+" · 5V5",15,FACEIT_ORANGE,true))
+	map_info.add_child(_label("ELO %s / %s" % [_signed(int(lobby.get("gain",0))),_signed(int(lobby.get("loss",0)))],11,MUTED,false))
+	var left := _label(_match_team_name(0),13,TEXT,true)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	summary.add_child(left)
+	room_score_label = _label("0 : 0",32,TEXT,true)
+	room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_child(room_score_label)
+	var right := _label(_match_team_name(1),13,TEXT,true)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	summary.add_child(right)
+	room_phase_label = _label("MATCH FOUND",12,FACEIT_ORANGE,true)
+	room_phase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header.add_child(room_phase_label)
+	var options := [["BOARD","Счёт","Scoreboard"],["OVERVIEW","Составы","Teams"],["EVENTS","Раунды","Rounds"]]
+	if not match_busy:
+		options.append(["STATS","Статистика","Advanced stats"])
+		options.append(["SOCIAL","После матча","Post-match"])
+	var tabs := _section_bar("MATCH",options,"BOARD")
+	if not match_busy:
+		var back := _button("BACK TO MATCHMAKING",Callable(self,"_close_room"),false)
+		back.name = "RoomBack"
+		tabs.add_child(back)
+		var rematch := _button("REMATCH",Callable(self,"_request_rematch"),true)
+		rematch.name = "RoomRematch"
+		rematch.disabled = activity_busy or not Calendar.reason(career,"FACEIT").is_empty()
+		tabs.add_child(rematch)
+	if match_busy:
+		_build_match_controls(fixed_page_bar)
+	var board := _section_content("BOARD")
+	_build_live_board(board)
+	_add_match_friend_notice(board)
+	room_note_label = _label("",11,MUTED,false)
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	header.add_child(room_note_label)
-	if match_busy:
-		var stakes := _label("ELO  %s / %s" % [_signed(int(lobby.get("gain",0))), _signed(int(lobby.get("loss",0)))], 11, FACEIT_ORANGE, true)
-		stakes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		header.add_child(stakes)
-	_build_round_timeline(page_container)
-	var match_side: VBoxContainer = FaceitPortal.room_overview(self,lobby,match_busy)
-	_build_round_journal(match_side)
-	if match_busy:
-		_build_match_controls()
-	_build_live_board()
+	board.add_child(room_note_label)
+	var overview := _section_content("OVERVIEW")
+	var match_side: VBoxContainer = FaceitPortal.room_overview(self,lobby,match_busy,overview)
+	var events := _section_content("EVENTS")
+	_build_round_timeline(events)
+	_build_round_journal(events)
 	if not match_busy:
-		var action := HBoxContainer.new()
-		page_container.add_child(action)
-		action.add_child(_button("HIDE ADVANCED STATS" if room_details_open else "ADVANCED STATS", Callable(self, "_toggle_match_details"), false))
-		action.add_child(_label("K/D · HS% · KAS · sortable statistics", 11, MUTED, false))
-		if room_details_open:
-			StatsUI.build_scoreboard(self, page_container, room_result)
-			if lobby.has("role_plan_ours"):
-				var plan := _match_panel(page_container, "ROLE REVIEW")
-				plan.add_child(_label(_t("CT fit %.1f · T fit %.1f · team friction %.1f") % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
-	if not match_busy:
-		FaceitUI.post_match(self, page_container, room_result)
+		var stats := _section_content("STATS")
+		StatsUI.build_scoreboard(self,stats,room_result)
+		if lobby.has("role_plan_ours"):
+			var plan := _match_panel(stats,"ROLE REVIEW")
+			plan.add_child(_label(_t("CT fit %.1f · T fit %.1f · team friction %.1f") % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
+		var social := _section_content("SOCIAL")
+		FaceitUI.post_match(self,social,room_result)
+	_finish_sections("BOARD")
 	_update_room_score()
-
 
 func _toggle_match_details() -> void:
 	if match_busy:
 		return
-	room_details_open = not room_details_open
-	_show_page("FACEIT")
+	_select_page_section("BOARD" if room_details_open else "STATS")
 
 
 func _add_faceit_player(parent: Control, p: Dictionary) -> void:
@@ -3314,9 +3399,27 @@ func _calendar_change_week(direction: int) -> void:
 
 func _build_calendar() -> void:
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
-	PlannerUI.build_simulation(self,page_container)
+	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
+	var plan_page := _section_content("PLAN")
+	var today_page := _section_content("TODAY")
+	var week_page := _section_content("WEEK")
+	var history_page := _section_content("HISTORY")
+	var planning := HFlowContainer.new()
+	planning.add_theme_constant_override("h_separation",8)
+	planning.add_theme_constant_override("v_separation",8)
+	plan_page.add_child(planning)
+	var sim_column := VBoxContainer.new()
+	sim_column.custom_minimum_size.x = 340
+	sim_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	planning.add_child(sim_column)
+	PlannerUI.build_simulation(self,sim_column)
+	var planner_column := VBoxContainer.new()
+	planner_column.custom_minimum_size.x = 340
+	planner_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	planning.add_child(planner_column)
+	PlannerUI.build(self,planner_column)
 	var s := Calendar.state(career)
-	var summary := _card(page_container, "TODAY", "", 0)
+	var summary := _card(today_page, "TODAY", "", 0)
 	calendar_status_label = _label("", 21, ACCENT, true)
 	summary.add_child(calendar_status_label)
 	calendar_progress_label = _label("", 14, TEXT, true)
@@ -3353,8 +3456,7 @@ func _build_calendar() -> void:
 	calendar_faceit.name = "CalendarOpenFaceit"
 	calendar_faceit.disabled = match_busy or activity_busy
 	controls.add_child(calendar_faceit)
-	PlannerUI.build(self,page_container)
-	var week := _card(page_container, "WEEKLY CALENDAR", "", 0)
+	var week := _card(week_page, "WEEKLY CALENDAR", "", 0)
 	var nav := HFlowContainer.new()
 	week.add_child(nav)
 	var week_min := -floori(float(int(career["day"])-1)/7.0)
@@ -3416,13 +3518,14 @@ func _build_calendar() -> void:
 		var details := _label("\n".join(events), 11, MUTED, false)
 		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.add_child(details)
-	var log := _card(page_container, "ACTIVITY HISTORY", "", 0)
+	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
 	for i in range(mini(20, s["history"].size())):
 		var value = s["history"][i]
 		if value is Dictionary:
 			_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(value.get("activity",""))), value.get("start",""), value.get("end",""), value.get("detail","")])
+	_finish_sections("PLAN")
 
 
 func _open_live_list() -> void:
@@ -3535,12 +3638,17 @@ func _build_live_matches() -> void:
 		var empty := _label("No matching matches. Continue time or choose another filter.",14,MUTED,false)
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		page_container.add_child(empty)
+	var feed_grid := GridContainer.new()
+	feed_grid.columns = 2 if CyberDesign.width(self)>=850.0 else 1
+	feed_grid.add_theme_constant_override("h_separation",8)
+	feed_grid.add_theme_constant_override("v_separation",8)
+	page_container.add_child(feed_grid)
 	for game in games:
 		var lobby: Dictionary = game["lobby"]
 		var result: Dictionary = live_world.match_result(game)
 		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
 		var subtitle := "%s · %.0f AVG ELO" % [_t(status),(float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0]
-		var card := _card(page_container,str(lobby["map"]),subtitle,0)
+		var card := _card(feed_grid,str(lobby["map"]),subtitle,0)
 		var score := _label("%s   %d : %d   %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,TEXT,true)
 		score.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(score)

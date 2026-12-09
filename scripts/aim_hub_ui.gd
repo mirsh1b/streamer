@@ -170,7 +170,8 @@ static func build(ui) -> void:
 	root.name = "AimHubWebsite"
 	root.theme = platform_theme()
 	var outer := root.get_parent() as Control
-	outer.custom_minimum_size.y = maxf(0.0, ui.get_viewport_rect().size.y - 36.0)
+	outer.custom_minimum_size.y = 0.0
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var browser := row(root,8)
 	var brand := label("AIM HUB",23,ORANGE)
 	brand.custom_minimum_size.x = 115

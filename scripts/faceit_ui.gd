@@ -46,21 +46,21 @@ static func party(ui, card: Control) -> void:
 		var occupied := id=="you" or not profile.is_empty()
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(76,154)
+		tile.custom_minimum_size = Vector2(76,112)
 		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#25201c") if occupied else Color("#181818"),Portal.ORANGE if occupied else Color("#303030"),8))
 		roster.add_child(tile)
 		var content := VBoxContainer.new()
-		content.add_theme_constant_override("separation",7)
+		content.add_theme_constant_override("separation",4)
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_child(content)
-		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(66,66)) if occupied else null
+		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(48,48)) if occupied else null
 		if occupied:
 			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			content.add_child(picture)
 		else:
 			var invite := Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
 			invite.name = "FaceitEmptySlot"+str(i)
-			invite.custom_minimum_size = Vector2(0,66)
+			invite.custom_minimum_size = Vector2(0,48)
 			invite.add_theme_font_size_override("font_size",32)
 			invite.disabled = ui.match_busy or ui.activity_busy
 			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
@@ -460,16 +460,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
 	panel.add_child(HSeparator.new())
 	panel.add_child(ui._label("RECENT MESSAGES",12,WHITE,true))
-	var chat_scroll := ScrollContainer.new()
-	chat_scroll.name = "SocialChatHistory"
-	chat_scroll.custom_minimum_size.y = 225
-	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(chat_scroll)
-	var chat_log := VBoxContainer.new()
-	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_scroll.add_child(chat_log)
-	_social_messages(ui,chat_log,s,id,60)
-	chat_scroll.set_deferred("scroll_vertical",1000000)
+
 	panel.add_child(ui._label(("Игровой характер: " if ui.ui_language=="ru" else "In-game style: ")+ui._t(Dialogue.style(id)),12,MUTED,false))
 	var compose := HBoxContainer.new()
 	panel.add_child(compose)
@@ -505,6 +496,16 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		suggestion.disabled = not message.editable
 		quick.add_child(suggestion)
 	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
+	var chat_scroll := ScrollContainer.new()
+	chat_scroll.name = "SocialChatHistory"
+	chat_scroll.custom_minimum_size.y = 225
+	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(chat_scroll)
+	var chat_log := VBoxContainer.new()
+	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_scroll.add_child(chat_log)
+	_social_messages(ui,chat_log,s,id,60)
+	chat_scroll.set_deferred("scroll_vertical",1000000)
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,panel,id,true)
 	RuntimeUI.stabilize_layout(panel)
