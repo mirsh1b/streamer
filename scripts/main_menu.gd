@@ -98,7 +98,13 @@ func _menu_boot_error(reason: String) -> void:
 	menu_boot_failed = true
 	menu_boot_pending = false
 	menu_boot_complete = false
-	var detail := _stop_startup_capture()
+	var detail: String = _stop_startup_capture()
+	var health: Node = get_node_or_null("/root/StartupHealth")
+	if health != null:
+		health.call("mark","Menu failed: "+reason)
+		var first_errors: String = str(health.call("details"))
+		if not first_errors.is_empty():
+			detail = first_errors + "\n" + detail
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.show()
 		move_child(menu_boot_notice,get_child_count()-1)
@@ -135,7 +141,7 @@ func _finish_menu_boot() -> void:
 	menu_boot_stage = "Reading save slots"
 	var saves := get_node_or_null("/root/SaveManager")
 	if saves == null or not saves.has_method("slot_info") or not saves.has_method("migrate_legacy"):
-		_menu_boot_error("SaveManager is unavailable. Check Godot output.")
+		_menu_boot_error("SaveManager is unavailable. Details: user://logs/startup-health.txt")
 		return
 	saves.call("leave_slot")
 	saves.call("migrate_legacy")
@@ -150,6 +156,9 @@ func _finish_menu_boot() -> void:
 	_apply_boot_display.call_deferred()
 	menu_boot_complete = true
 	menu_boot_stage = "Ready"
+	var health: Node = get_node_or_null("/root/StartupHealth")
+	if health != null:
+		health.call("mark","Menu ready")
 	_stop_startup_capture()
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.queue_free()
@@ -751,6 +760,9 @@ func _finish_enter_game() -> void:
 		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
 		return
 	_stop_startup_capture()
+	var health: Node = get_node_or_null("/root/StartupHealth")
+	if health != null:
+		health.call("mark","Career ready")
 	_update_loading({"stage": "ready"})
 	await tree.process_frame
 	candidate.show()
@@ -827,6 +839,9 @@ func _stop_startup_capture() -> String:
 
 func _load_failed(reason: String) -> void:
 	var original_error := _stop_startup_capture()
+	var health: Node = get_node_or_null("/root/StartupHealth")
+	if health != null:
+		health.call("mark","Career failed: "+reason.left(250))
 	if not original_error.is_empty():
 		reason += "\n" + original_error.left(1400)
 	transitioning = false

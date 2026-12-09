@@ -2,6 +2,8 @@ name: Startup diagnostic
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 jobs:
   startup:
@@ -30,6 +32,9 @@ jobs:
           timeout 90s "$godot_bin" --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/compile.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile.log
+          timeout 30s "$godot_bin" --headless --path . --script res://tests/save_recovery_boot_test.gd 2>&1 | tee test-output/save-recovery.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/save-recovery.log; then exit 1; fi
+          grep -F 'PASS: independent save autoload' test-output/save-recovery.log
           timeout 30s "$godot_bin" --headless --path . --script res://tests/menu_boot_test.gd 2>&1 | tee test-output/menu-boot.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/menu-boot.log; then exit 1; fi
           grep -F 'PASS: main menu boot' test-output/menu-boot.log
