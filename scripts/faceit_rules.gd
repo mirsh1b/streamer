@@ -489,6 +489,8 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	var action := {}
 	if Dialogue.Chat.Situations.party_intent(value) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
 		action = {"type":"PARTY","result":chat_party(c,id,party)}
+	elif Dialogue.Chat.Situations.friend_intent(value) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
+		action = {"type":"FRIEND","result":request_friend(c,id)}
 	return Dialogue.send_text(c,social(c),id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true),action)
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:

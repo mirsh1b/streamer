@@ -123,7 +123,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var serial := int(s["dialogue_serial"])+1
 	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
 	if not action.is_empty():
-		answer = Chat.party_reply_text(id,str(action["result"]),status,detail,serial)
+		answer = Chat.party_reply_text(id,str(action["result"]),status,detail,serial) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial)
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":Chat.topic(value),"minute":now,"serial":serial}
 	var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":Chat.topic(value),"minute":now,"serial":serial+1}

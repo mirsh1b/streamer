@@ -25,15 +25,16 @@ func _initialize() -> void:
 				assert(Situations.classify(phrase)==key,"Wrong topic: "+str(phrase))
 		for status in Situations.CONTEXTS:
 			for tone in Situations.TONES:
-				var answer := Situations.compose(key,status,"",tone,0,50.0,true)
-				assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
-				assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
-				assert(str(answer["ru"]).contains(str(Situations.TONES[tone][0])))
-				assert(not unique_ru.has(answer["ru"]) and not unique_en.has(answer["en"]),"Duplicate composed situation")
-				unique_ru[answer["ru"]]=true
-				unique_en[answer["en"]]=true
-				situations += 1
-	assert(situations==Situations.SITUATION_COUNT and situations>=5000)
+				for variant in range(Situations.ANSWER_VARIANTS):
+					var answer := Situations.compose(key,status,"",tone,variant,50.0,true)
+					assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
+					assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
+					assert(str(answer["ru"]).contains(str(Situations.TONES[tone][0])))
+					assert(not unique_ru.has(answer["ru"]) and not unique_en.has(answer["en"]),"Duplicate composed answer: "+str(key))
+					unique_ru[answer["ru"]]=true
+					unique_en[answer["en"]]=true
+					situations += 1
+	assert(situations==Situations.ANSWER_COUNT and situations>=60000)
 	for status in Situations.CONTEXTS:
 		for lang in ["ru","en"]:
 			for relationship in [{"trust":10,"tension":65},{"trust":40,"tension":0},{"trust":90,"tension":0}]:
@@ -48,7 +49,14 @@ func _initialize() -> void:
 					if status not in ["ONLINE","PARTY"]:
 						assert(choice["topic"]!="PLAY")
 					topics[choice["topic"]]=true
-	print("PASS: ",situations," dialogue situations and contextual three-choice suggestions")
+	print("PASS: ",situations," distinct composed answers per language and contextual three-choice suggestions")
+	assert(Situations.party_intent("Го фейсит?"))
+	assert(Situations.party_intent("сыграем одну катку?"))
+	assert(not Situations.party_intent("не го фейсит"))
+	assert(not Situations.party_intent("го фейсит завтра?"))
+	assert(not Situations.party_intent("как играть фейсит?"))
+	assert(Situations.friend_intent("добавь меня в друзья"))
+	assert(not Situations.friend_intent("не добавь в друзья"))
 	var c := Data.fresh_career()
 	var s := Rules.social(c)
 	var id := "npc_0000"
