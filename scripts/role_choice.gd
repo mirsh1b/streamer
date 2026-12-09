@@ -31,5 +31,7 @@ static func picker(role: String, ru: bool) -> OptionButton:
 	option.select(maxi(0,ROLES.find(role)))
 	return option
 
-static func selected(option: OptionButton) -> String:
-	return str(ROLES[clampi(option.selected,0,ROLES.size()-1)])
+static func selected(option: OptionButton, fallback: String = "ENTRY") -> String:
+	if not is_instance_valid(option) or option.selected < 0 or option.selected >= ROLES.size():
+		return fallback if fallback in ROLES else "ENTRY"
+	return str(ROLES[option.selected])
