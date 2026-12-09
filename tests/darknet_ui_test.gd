@@ -1,0 +1,50 @@
+extends SceneTree
+func _initialize() -> void:
+	call_deferred("_run")
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://darknet_qa_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string(JSON.stringify({"player_name":"DarknetQA","elo":1550,"day":12}))
+	file.close()
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	root.size=Vector2i(1280,720)
+	await process_frame
+	var browser := game.get("browser_shell") as Control
+	assert(game.get("browser_state")["tabs"].has("darknet"))
+	browser.call("open_site","darknet")
+	await process_frame
+	assert(game.get("active_page")=="DARKNET" and not game.get("faceit_workspace"))
+	var site := game.find_child("DarknetPage",true,false) as Control
+	assert(is_instance_valid(site))
+	var balance: int=int(game.get("career")["pro_career"]["balance"])
+	for key in ["sell","boost","boosters","deals","messages","risks","market"]:
+		var button := site.find_child("DarknetNav_"+key,true,false) as Button
+		assert(is_instance_valid(button) and not button.disabled)
+		button.pressed.emit()
+		await process_frame
+		assert(site.get("section")==key)
+		if key=="sell":
+			var draft := site.find_child("DarknetSaveSale",true,false) as Button
+			assert(is_instance_valid(draft) and not draft.disabled)
+			draft.pressed.emit()
+			await process_frame
+			assert(game.get("career")["darknet_drafts"]["sale"].has("main"))
+			assert(int(game.get("career")["pro_career"]["balance"])==balance)
+			var disk: Dictionary=saves.call("load_career")
+			assert(disk["darknet_drafts"]["sale"].has("main"))
+	browser.call("_address_entered","next-round.local/darknet")
+	assert(game.get("active_page")=="DARKNET")
+	browser.call("open_site","home")
+	assert(game.get("active_page")!="DARKNET")
+	browser.call("open_site","darknet")
+	assert(game.get("active_page")=="DARKNET")
+	print("PASS: darknet browser route, seven tabs, real draft saved, no charge and return navigation")
+	game.queue_free()
+	await process_frame
+	quit()

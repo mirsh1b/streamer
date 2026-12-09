@@ -599,7 +599,7 @@ func _show_page(page_id: String) -> void:
 	# Standalone sites do not need an empty or unrelated career sidebar.
 	var local_pages: Array = BrowserShell.local_pages(page_id)
 	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
-	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES"]
+	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
 		page_container.theme = AimUI.platform_theme()
@@ -611,6 +611,13 @@ func _show_page(page_id: String) -> void:
 		page_container.theme = DMUI.platform_theme()
 		page_scroll.theme = DMUI.platform_theme()
 		page_scroll.add_theme_stylebox_override("panel",_make_style(DMUI.BG,DMUI.BG,0))
+
+	if page_id == "DARKNET":
+		var site = load("res://scripts/darknet_ui.gd")
+		shell_background.color = site.BG
+		page_container.theme = site.platform_theme()
+		page_scroll.theme = page_container.theme
+		page_scroll.add_theme_stylebox_override("panel",_make_style(site.BG,site.BG,0))
 
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
@@ -697,6 +704,10 @@ func _show_page(page_id: String) -> void:
 		"FACEIT_SEASON":
 			top_title.text = "FACEIT SEASON TOP 20"
 			FaceitSeasonUI.build(self)
+		"DARKNET":
+			top_title.text = "ДАРКНЕТ" if ui_language=="ru" else "DARKNET"
+			if changed_page and not match_busy and not activity_busy: _pause_clock(false)
+			load("res://scripts/darknet_ui.gd").open_site(self)
 		"SKIN_MARKET":
 			top_title.text = "ТОРГОВАЯ ПЛОЩАДКА" if ui_language=="ru" else "SKIN MARKET"
 			if changed_page and not match_busy and not activity_busy: _pause_clock(false)
@@ -4836,7 +4847,7 @@ func _cyber_band() -> int:
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
 		return
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","DARKNET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4848,7 +4859,7 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","DARKNET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return

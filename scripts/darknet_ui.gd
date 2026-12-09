@@ -1,0 +1,400 @@
+extends VBoxContainer
+
+const SharedUI = preload("res://scripts/interface_ui.gd")
+const Data = preload("res://scripts/darknet_preview.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Market = preload("res://scripts/faceit_account_market.gd")
+const Badge = preload("res://scripts/faceit_level_badge.gd")
+const BG := Color("#0d0b0e")
+const PANEL := Color("#171317")
+const RAISED := Color("#21181c")
+const EDGE := Color("#42252e")
+const RED := Color("#f04651")
+const TEXT := Color("#f3eaed")
+const MUTED := Color("#b6a5ad")
+const GREEN := Color("#78c591")
+const PAGE_SIZE := 10
+
+var host: Control
+var c: Dictionary
+var section := "market"
+var selected := ""
+var page := 0
+var min_elo := 400
+var max_price := 10000000
+var needle := ""
+var ascending := false
+var notice := ""
+var form_account := ""
+var root_body: VBoxContainer
+
+static func platform_theme() -> Theme:
+	var t := SharedUI.make_theme().duplicate(true) as Theme
+	SharedUI.apply_control_skin(t,BG,PANEL,EDGE,RED,TEXT,MUTED)
+	return t
+
+static func open_site(ui: Control) -> void:
+	var site = load("res://scripts/darknet_ui.gd").new()
+	site.name = "DarknetPage"
+	ui.page_container.add_child(site)
+	site.setup(ui)
+
+func trn(ru: String,en: String) -> String:
+	return ru if host.ui_language=="ru" else en
+
+func setup(ui: Control) -> void:
+	host=ui
+	c=host.career
+	theme=platform_theme()
+	size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation",10)
+	var memory: Dictionary=host.get_meta("darknet_view",{})
+	section=str(memory.get("section","market"))
+	if not section in Data.SECTIONS: section="market"
+	selected=str(memory.get("selected",""))
+	page=maxi(0,int(memory.get("page",0)))
+	min_elo=int(memory.get("min_elo",400))
+	max_price=int(memory.get("max_price",10000000))
+	needle=str(memory.get("needle",""))
+	ascending=bool(memory.get("ascending",false))
+	_render()
+
+func _remember() -> void:
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_price":max_price,"needle":needle,"ascending":ascending})
+
+func _clear(node: Node) -> void:
+	for child in node.get_children():
+		node.remove_child(child)
+		child.queue_free()
+
+func _label(parent: Control, value: String, size: int = 13, color: Color = TEXT) -> Label:
+	var l := Label.new()
+	l.text=value
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	parent.add_child(l)
+	return l
+
+func _box(parent: Control, tint: Color = PANEL, min_width: float = 0.0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.x=min_width
+	panel.add_theme_stylebox_override("panel",host._make_style(tint,EDGE,5))
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
+	panel.add_child(margin)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation",8)
+	margin.add_child(v)
+	return v
+
+func _flow(parent: Control) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",8)
+	row.add_theme_constant_override("v_separation",8)
+	parent.add_child(row)
+	return row
+
+func _button(parent: Control, value: String, cb: Callable, active: bool = false) -> Button:
+	var btn := Button.new()
+	btn.text=value
+	btn.custom_minimum_size.y=36
+	btn.add_theme_color_override("font_color",TEXT)
+	btn.add_theme_color_override("font_hover_color",TEXT)
+	btn.add_theme_stylebox_override("normal",host._make_style(Color("#73242d") if active else RAISED,RED if active else EDGE,4))
+	btn.add_theme_stylebox_override("hover",host._make_style(Color("#49232c"),RED,4))
+	btn.add_theme_stylebox_override("pressed",host._make_style(Color("#84242d"),RED,4))
+	btn.add_theme_stylebox_override("disabled",host._make_style(PANEL,EDGE,4))
+	btn.add_theme_color_override("font_disabled_color",MUTED)
+	if cb.is_valid(): btn.pressed.connect(cb)
+	else: btn.disabled=true
+	parent.add_child(btn)
+	return btn
+
+func _nav(parent: Control) -> void:
+	var names := {"market":trn("Рынок аккаунтов","Account market"),"sell":trn("Продать аккаунт","Sell account"),"boost":trn("Буст","Boost"),"boosters":trn("Бустеры","Boosters"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Риски","Risks")}
+	for key in Data.SECTIONS:
+		var btn := _button(parent,str(names[key]),_view.bind(key),section==key)
+		btn.name="DarknetNav_"+key
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+
+func _view(key: String) -> void:
+	if not key in Data.SECTIONS: return
+	section=key
+	notice=""
+	form_account=""
+	_remember()
+	_render()
+
+func _render() -> void:
+	_clear(self)
+	var header := _box(self,Color("#241015"))
+	var bar := _flow(header)
+	var brand := VBoxContainer.new()
+	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	bar.add_child(brand)
+	_label(brand,"DARKNET //",30,RED)
+	_label(brand,trn("ТЕНЕВОЙ РЫНОК КИБЕРСПОРТА","SHADOW ESPORTS MARKET"),12,MUTED)
+	var balance := _box(bar, BG,170)
+	_label(balance,trn("ИГРОВОЙ БАЛАНС","GAME BALANCE"),11,MUTED)
+	_label(balance,"$ %d"%int(Market.funds(c,"you")["balance"]),23,TEXT)
+	_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
+	var warning := _box(self,Color("#271116"))
+	_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
+	_label(warning,trn("Внутриигровая площадка. Сделки и заказы пока не исполняются; предложения NPC и черновики не списывают деньги.","In-game site. Trades and orders are not settled yet; NPC intentions and drafts do not charge money."),12,TEXT)
+	var wide := size.x>=1000.0 or (size.x<=1.0 and host.get_viewport_rect().size.x>=1200.0)
+	var layout: Container = HBoxContainer.new() if wide else VBoxContainer.new()
+	layout.add_theme_constant_override("separation",12)
+	add_child(layout)
+	if wide:
+		var side := _box(layout,BG,188)
+		var sidebar_panel := side.get_parent().get_parent() as Control
+		sidebar_panel.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		_label(side,"// "+trn("МЕНЮ","MENU"),12,MUTED)
+		_nav(side)
+	else:
+		_nav(_flow(layout))
+	root_body=VBoxContainer.new()
+	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	root_body.add_theme_constant_override("separation",10)
+	layout.add_child(root_body)
+	if not notice.is_empty(): _label(root_body,notice,13,RED)
+	match section:
+		"market": _market()
+		"sell": _sell()
+		"boost": _boost()
+		"boosters": _boosters()
+		"deals": _deals()
+		"messages": _empty(trn("Сообщения","Messages"),trn("Нет переписок. Анонимные контакты появятся после подключения системы сделок и бустеров.","No messages. Anonymous contacts require the deal and booster systems."))
+		"risks": _risks()
+	_remember()
+
+func _market() -> void:
+	_label(root_body,trn("Рынок аккаунтов","Account market"),26)
+	_label(root_body,trn("Реальные намерения NPC продать аккаунт · предварительные предложения","Real NPC sale intentions · preliminary offers"),12,MUTED)
+	var filters := _box(root_body)
+	var row := _flow(filters)
+	var search := LineEdit.new()
+	search.name="DarknetSearch"
+	search.placeholder_text=trn("Лот или анонимный продавец","Lot or anonymous seller")
+	search.text=needle
+	search.custom_minimum_size.x=190
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(search)
+	var elo := SpinBox.new()
+	elo.min_value=400
+	elo.max_value=10000
+	elo.step=50
+	elo.value=min_elo
+	elo.prefix="ELO ≥ "
+	row.add_child(elo)
+	var price := SpinBox.new()
+	price.min_value=1
+	price.max_value=10000000
+	price.value=max_price
+	price.prefix="$ ≤ "
+	row.add_child(price)
+	var sort := OptionButton.new()
+	sort.add_item(trn("Дорогие первыми","Highest price first"))
+	sort.add_item(trn("Дешёвые первыми","Lowest price first"))
+	sort.select(1 if ascending else 0)
+	row.add_child(sort)
+	var apply := _button(row,trn("Применить","Apply"),func():
+		needle=search.text.strip_edges()
+		min_elo=int(elo.value)
+		max_price=int(price.value)
+		ascending=sort.selected==1
+		page=0
+		_render(),true)
+	apply.name="DarknetApplyFilters"
+	_button(row,trn("Сбросить","Reset"),func():
+		needle=""
+		min_elo=400
+		max_price=10000000
+		ascending=false
+		page=0
+		_render())
+	search.text_submitted.connect(func(_value):apply.pressed.emit())
+	var offers := Data.offers(c)
+	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])).to_lower().contains(needle.to_lower())))
+	if ascending: filtered.reverse()
+	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
+	if filtered.is_empty():
+		_empty(trn("Нет предложений","No offers"),trn("Новые намерения NPC формируются по игровой неделе. Измени фильтры или вернись позже.","New NPC intentions are evaluated each game week. Change filters or return later."))
+		return
+	page=clampi(page,0,maxi(0,ceili(float(filtered.size())/PAGE_SIZE)-1))
+	var visible_rows := filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
+	var current: Dictionary=visible_rows[0]
+	for a in visible_rows:
+		if a["lot"]==selected: current=a; break
+	selected=str(current["lot"])
+	var content: Container = HBoxContainer.new() if host.get_viewport_rect().size.x>=1350 else VBoxContainer.new()
+	content.add_theme_constant_override("separation",10)
+	root_body.add_child(content)
+	var list := _box(content)
+	for a in visible_rows:
+		var id := str(a["lot"])
+		var metric := Data.metrics(a["history"])
+		var button := _button(list,"%d ELO  ·  $%d  ·  K/D %s\n%s  /  #%s"%[int(a["elo"]),int(a["price"]),str(metric["kd"]),str(a["seller"]),id],_select_lot.bind(id),id==selected)
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size.y=55
+	var pagination := _flow(list)
+	var prev := _button(pagination,"‹",_change_page.bind(-1))
+	prev.disabled=page==0
+	_label(pagination,"%d / %d"%[page+1,ceili(float(filtered.size())/PAGE_SIZE)],12,MUTED)
+	var next := _button(pagination,"›",_change_page.bind(1))
+	next.disabled=(page+1)*PAGE_SIZE>=filtered.size()
+	_detail(content,current)
+
+func _select_lot(id: String) -> void:
+	selected=id
+	_render()
+
+func _change_page(delta: int) -> void:
+	page=maxi(0,page+delta)
+	selected=""
+	_render()
+
+func _detail(parent: Control,a: Dictionary) -> void:
+	var box := _box(parent,Color("#211317"),300)
+	_label(box,"FACEIT // #%s"%str(a["lot"]),13,MUTED)
+	var head := _flow(box)
+	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",32.0))
+	_label(head,"%d ELO"%int(a["elo"]),28,RED)
+	var stats := Data.metrics(a["history"])
+	var metrics := _flow(box)
+	for item in [["K/D",stats["kd"]],["ADR",stats["adr"]],["WR",stats["wr"]]]:
+		var card := _box(metrics,BG,68)
+		_label(card,str(item[0]),11,MUTED)
+		_label(card,str(item[1]),18)
+	_label(box,trn("Статистика последних %d матчей","Last %d matches")%a["history"].size(),11,MUTED)
+	_label(box,trn("Матчей всего: %d","Total matches: %d")%int(a["matches"]))
+	_label(box,trn("Возраст аккаунта: %d дн.","Account age: %d days")%maxi(0,int(c.get("day",1))-int(a["created"])),12,MUTED)
+	_label(box,trn("Продавец: %s","Seller: %s")%str(a["seller"]),13,MUTED)
+	_label(box,trn("Расчётная цена","Estimated price"),12,MUTED)
+	_label(box,"$ %d"%int(a["price"]),28,RED)
+	_button(box,trn("Покупка пока недоступна","Purchase not available"),Callable(),true)
+	_label(box,trn("Это намерение NPC, а не размещённое объявление. Репутация продавца неизвестна.","This is an NPC intention, not a published listing. Seller reputation is unknown."),12,MUTED)
+	_label(box,trn("Последние матчи","Recent matches"),16)
+	var history: Array=a["history"]
+	if history.is_empty(): _label(box,trn("Нет доступной истории","No available history"),12,MUTED)
+	for row in history.slice(maxi(0,history.size()-5)):
+		var won: bool=bool(row.get("won",false))
+		var outcome := (trn("Победа","Win") if won else trn("Поражение","Loss")) if row.has("won") else "—"
+		_label(box,"%s  %s  %s"%[str(row.get("map","—")),str(row.get("score","—")),outcome],12,(GREEN if won else RED) if row.has("won") else MUTED)
+
+func _own_picker(parent: Control, owned: Array) -> Dictionary:
+	if owned.is_empty(): return {}
+	var picker := OptionButton.new()
+	picker.name="DarknetOwnAccount"
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var selected_index := 0
+	for i in range(owned.size()):
+		var a: Dictionary=owned[i]
+		picker.add_item("%s · %d ELO"%[str(a["name"]),int(a["elo"])])
+		if str(a["id"])==form_account: selected_index=i
+	picker.select(selected_index)
+	parent.add_child(picker)
+	picker.item_selected.connect(func(i):form_account=str(owned[i]["id"]);_render())
+	form_account=str(owned[selected_index]["id"])
+	return owned[selected_index]
+
+func _save(kind: String,id: String,amount: int,remove: bool = false) -> void:
+	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var saver := host.get_node_or_null("/root/SaveManager")
+	var ok := saver!=null and Data.change_draft(c,kind,id,amount,Callable(saver,"save_career"),remove)
+	notice=trn("Черновик сохранён. Деньги и аккаунты не изменены.","Draft saved. Money and accounts are unchanged.") if ok else trn("Не удалось сохранить черновик.","Could not save draft.")
+	_render()
+
+func _sell() -> void:
+	_label(root_body,trn("Продать аккаунт","Sell account"),26)
+	var box := _box(root_body)
+	_label(box,trn("1. Выбери свой аккаунт","1. Select your account"),16)
+	var owned := Data.own_accounts(c)
+	var a := _own_picker(box,owned)
+	if a.is_empty():
+		_label(box,trn("Нет аккаунтов для продажи.","No owned accounts."),14,MUTED)
+		return
+	_label(box,trn("2. Расчёт стоимости","2. Estimate"),16)
+	_label(box,"$ %d"%int(a["quote"]),28,RED)
+	_label(box,trn("Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100.","After selling the last account, FACEIT requires another account. New registration costs $100.") if owned.size()==1 else trn("Навыки, деньги и карьера останутся у персонажа.","Skills, money and career stay with the character."),13,MUTED)
+	var existing: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
+	var price := SpinBox.new()
+	price.name="DarknetSalePrice"
+	price.min_value=1
+	price.max_value=10000000
+	price.prefix="$ "
+	price.value=maxi(1,int(existing.get("amount",a["quote"])))
+	box.add_child(price)
+	var btn := _button(box,trn("Сохранить черновик объявления","Save listing draft"),func():_save("sale",str(a["id"]),int(price.value)),true)
+	btn.name="DarknetSaveSale"
+	btn.disabled=int(a["quote"])<=0
+	_label(box,trn("Публикация и передача аккаунта ещё не подключены.","Publishing and account transfer are not connected yet."),12,MUTED)
+
+func _boost() -> void:
+	_label(root_body,trn("Буст · заказы","Boost · orders"),26)
+	var box := _box(root_body)
+	_label(box,trn("Рассчитать заказ на своём аккаунте","Estimate an order for your account"),16)
+	var a := _own_picker(box,Data.own_accounts(c))
+	if not a.is_empty():
+		var current := int(a["elo"])
+		if current<5000:
+			var target := SpinBox.new()
+			target.name="DarknetBoostTarget"
+			target.min_value=current+1
+			target.max_value=mini(5000,current+1000)
+			target.step=1
+			var draft: Dictionary=Data.drafts(c).get("boost",{}).get(str(a["id"]),{})
+			target.value=clampi(int(draft.get("amount",current+100)),current+1,int(target.max_value))
+			target.suffix=" ELO"
+			box.add_child(target)
+			var quote := _label(box,"$ %d"%Data.boost_quote(current,int(target.value)),26,RED)
+			target.value_changed.connect(func(v):quote.text="$ %d"%Data.boost_quote(current,int(v)))
+			var btn := _button(box,trn("Сохранить черновик заказа","Save order draft"),func():_save("boost",str(a["id"]),int(target.value)),true)
+			btn.name="DarknetSaveBoost"
+			btn.disabled=int(a["quote"])<=0
+		else: _label(box,trn("Нет доступного диапазона.","No target range available."),13,MUTED)
+	else: _label(box,trn("Нет своих аккаунтов.","No owned accounts."),13,MUTED)
+	_label(box,trn("Оценка по тарифам плана. Оплата и исполнение не запущены.","Estimate based on planned rates. Payment and execution are not active."),12,MUTED)
+	var orders := _box(root_body)
+	_label(orders,trn("Интерес NPC к заказу буста","NPC boost interest"),16)
+	var rows := Data.boost_interest(c)
+	if rows.is_empty(): _label(orders,trn("Нет активных намерений.","No current intentions."),12,MUTED)
+	for row in rows.slice(0,20):
+		_label(orders,"%s  ·  %s $%d"%[row["buyer"],trn("Бюджет","Budget"),int(row["budget"])])
+
+func _boosters() -> void:
+	_empty(trn("Бустеры","Boosters"),trn("Список появится после подключения исполнителей и их репутации. Вымышленные рейтинги и заказы не создаются.","The directory requires the executor and reputation systems. No fabricated ratings or orders."))
+
+func _deals() -> void:
+	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
+	_label(root_body,trn("Завершённых сделок пока нет. Черновики не являются сделками.","No completed deals yet. Drafts are not transactions."),13,MUTED)
+	var data := Data.drafts(c)
+	for kind in ["sale","boost"]:
+		var card := _box(root_body)
+		_label(card,trn("Продажа","Sale") if kind=="sale" else trn("Буст","Boost"),17)
+		var rows: Dictionary=data.get(kind,{})
+		if rows.is_empty(): _label(card,trn("Нет черновиков","No drafts"),12,MUTED)
+		for id in rows:
+			var row: Dictionary=rows[id]
+			var line := _flow(card)
+			_label(line,"%s · %d ELO · %s"%[str(id),int(row["elo"]),("$%d"%int(row["amount"]) if kind=="sale" else "%d ELO"%int(row["amount"]))],13)
+			_button(line,trn("Удалить","Delete"),_save.bind(kind,str(id),0,true))
+
+func _risks() -> void:
+	_label(root_body,trn("Риски и правила","Risks and rules"),26)
+	var box := _box(root_body,Color("#281317"))
+	_label(box,trn("!  Блокировка аккаунта","!  Account suspension"),18,RED)
+	_label(box,trn("Нарушения могут привести к санкциям и последствиям для профессиональной карьеры. Не используй реальные данные или деньги.","Violations may lead to sanctions and career consequences. Do not enter real credentials or money."))
+	_label(box,trn("!  Потеря последнего аккаунта","!  Losing the last account"),18,RED)
+	_label(box,trn("Регистрация нового аккаунта стоит $100. Навыки не передаются при покупке аккаунта.","New registration costs $100. Skills do not transfer with an account."))
+	_label(box,trn("!  Нет гарантии продажи","!  No guaranteed sale"),18,RED)
+	_label(box,trn("Расчётная цена зависит от ELO и истории. NPC ограничены собственными бюджетами.","Estimated price depends on Elo and history. NPCs are limited by their own budgets."))
+
+func _empty(title: String, body: String) -> void:
+	var box := _box(root_body)
+	_label(box,title,20)
+	_label(box,body,14,MUTED)

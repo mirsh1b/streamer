@@ -14,10 +14,11 @@ const SITES := {
 	"team": ["CAREER", "Команды", "Teams"],
 	"market": ["MARKET", "Трансферы", "Transfers"],
 	"skins": ["SKIN_MARKET", "Торговая площадка", "Skin Market"],
+	"darknet": ["DARKNET", "Даркнет", "Darknet"],
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
 const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1}
 const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_server"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"]}
 const VIEW_ENUMS := {"cs_update_tab":["NOTES","META"],"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"dm_tab":["SERVERS","RECORDS","PERSONAL","SUBSCRIPTIONS"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES","CHEMISTRY"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
@@ -28,13 +29,13 @@ const MAX_VISIBLE_TABS := 5
 const MAX_PINNED_TABS := MAX_VISIBLE_TABS-1
 const MANAGE_TABS_ID := 1001
 const RESTORE_ALL_ID := 1000
-const CATALOG_VERSION := 1
+const CATALOG_VERSION := 2
 const SITE_GROUPS := [
 	["Карьера","Career",["home","team","scene"]],
 	["Соревнования","Competition",["faceit"]],
 	["Тренировки","Training",["aim","cybershoke"]],
 	["Общение","Social",["messages","mail"]],
-	["Торговля","Trading",["market","skins"]],
+	["Торговля","Trading",["market","skins","darknet"]],
 	["Обновления","Updates",["cs-updates"]],
 	["Система","System",["settings"]]
 ]
@@ -123,14 +124,16 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		# Always enter a loaded career on its overview, but keep the other sites.
 		state["active"] = "home"
 		if loaded.is_empty():
-			for site in ["home","faceit","aim","cybershoke","skins","cs-updates","team","messages","market"]:
+			for site in ["home","faceit","aim","cybershoke","skins","darknet","cs-updates","team","messages","market"]:
 				_ensure(site)
 		_ensure("home")
 	# One-time migration for old browser memories. Closing a site is respected
 	# on later reloads; reopening is always available in the pinned catalog.
-	if int(state.get("catalog_version",0))<CATALOG_VERSION:
+	if int(state.get("catalog_version",0))<1:
 		for site in ["cybershoke","skins","cs-updates"]:
 			_ensure(site)
+	if int(state.get("catalog_version",0))<CATALOG_VERSION:
+		_ensure("darknet")
 		state["catalog_version"]=CATALOG_VERSION
 	state["pinned"] = _clean_pins(state.get("pinned",[]),state["tabs"])
 	_persist_timer = Timer.new()
@@ -636,7 +639,7 @@ func refresh_status() -> void:
 static func sanitize_memory(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or raw.get("version")!=MEMORY_VERSION or not raw.get("tabs") is Dictionary or not raw.get("order") is Array:
 		return {}
-	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":CATALOG_VERSION if raw.get("catalog_version",0)==CATALOG_VERSION else 0}
+	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":clampi(int(raw.get("catalog_version",0)),0,CATALOG_VERSION) if raw.get("catalog_version",0) is int or raw.get("catalog_version",0) is float else 0}
 	for site in raw["order"]:
 		if not site is String or not SITES.has(site) or result["tabs"].has(site):
 			continue
