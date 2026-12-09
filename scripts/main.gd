@@ -210,7 +210,7 @@ var ui_language := "ru"
 var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
 var preferences_path := InterfaceUI.PREFS_PATH
-var scoreboard_sort := "RATING"
+var scoreboard_sort := "KILLS"
 var scoreboard_ascending := false
 var queue_generation := 0
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
@@ -231,6 +231,7 @@ var room_buy := "AUTO"
 var room_pause_button: Button
 var room_economy_label: Label
 var room_cells: Array = []
+var room_rows: Array[Control] = []
 var room_journal: TextEdit
 var room_journal_round := -1
 var room_timeline: GridContainer
@@ -604,6 +605,7 @@ func _show_page(page_id: String) -> void:
 	room_pause_button = null
 	room_economy_label = null
 	room_cells.clear()
+	room_rows.clear()
 	room_journal = null
 	room_journal_round = -1
 	room_timeline = null
@@ -1784,7 +1786,7 @@ func _confirm_roles() -> void:
 	room_speed = 1.0
 	room_tactic = "BALANCED"
 	room_buy = "AUTO"
-	scoreboard_sort = "RATING"
+	scoreboard_sort = "KILLS"
 	scoreboard_ascending = false
 	pending_lobby["party_ids"] = queued_party.duplicate()
 	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
@@ -1926,7 +1928,7 @@ func _build_live_board(parent: Control) -> void:
 	var board: Array = room_result.get("scoreboard", [])
 	var lobby: Dictionary = room_result.get("lobby", {})
 	var widths := [58.0, 26.0, 26.0, 26.0, 36.0, 43.0, 100.0]
-	var headings := ["ROLE","K","D","A","ADR","RTG","GEAR / CASH"]
+	var headings := ["ROLE","K↓","D","A","ADR","RTG","GEAR / CASH"]
 	var boards := HFlowContainer.new()
 	boards.name = "FaceitLiveBoard"
 	boards.add_theme_constant_override("h_separation",6)
@@ -1951,7 +1953,11 @@ func _build_live_board(parent: Control) -> void:
 		player_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		columns.add_child(player_heading)
 		for j in range(headings.size()):
-			columns.add_child(_match_metric(headings[j], widths[j], MUTED, true))
+			var column := _match_metric(headings[j], widths[j], FACEIT_ORANGE if j == 1 else MUTED, true)
+			if j == 1:
+				column.tooltip_text = "По убийствам, затем ADR" if ui_language == "ru" else "Kills, then ADR"
+				column.mouse_filter = Control.MOUSE_FILTER_PASS
+			columns.add_child(column)
 		for i in range(side*5, mini(side*5+5, board.size())):
 			var p: Dictionary = board[i]
 			var own := str(p["id"]) == "you"
@@ -1991,6 +1997,7 @@ func _build_live_board(parent: Control) -> void:
 				row.add_child(cell)
 				cells.append(cell)
 			room_cells.append(cells)
+			room_rows.append(row_panel)
 
 
 func _build_round_timeline(parent: Control) -> void:
@@ -2041,6 +2048,25 @@ func _build_round_journal(parent: Control = null) -> void:
 	room_journal_round = -1
 
 
+# Presentation only: canonical scoreboard/purchases/event indices stay unchanged.
+func _sort_live_board(board: Array) -> void:
+	if room_round <= 0 or room_rows.size() != board.size():
+		return
+	var slots := {}
+	for i in range(board.size()):
+		slots[str(board[i]["id"])] = i
+	for side in range(2):
+		var ordered := StatsUI.sorted_team(board, side, "KILLS", false, room_round)
+		for rank in range(ordered.size()):
+			var slot := int(slots[str(ordered[rank]["id"])])
+			var row := room_rows[slot]
+			if is_instance_valid(row):
+				# Header and column labels occupy the first two children.
+				var position := rank + 2
+				if row.get_index() != position:
+					row.get_parent().move_child(row, position)
+
+
 func _refresh_live_details() -> void:
 	var board: Array = room_result.get("scoreboard", [])
 	var rounds: Array = room_result.get("rounds", [])
@@ -2066,6 +2092,7 @@ func _refresh_live_details() -> void:
 				cell.set("text", values[j])
 				if j == 6 and cell is Label:
 					cell.add_theme_color_override("font_color", Color("#79cf98") if float(p.get("rating",0)) >= 1.15 else (Color("#eb7878") if room_round > 0 and float(p.get("rating",0)) < 0.85 else TEXT))
+	_sort_live_board(board)
 	if is_instance_valid(room_journal) and room_journal_round != room_round:
 		var lines := PackedStringArray()
 		for i in range(mini(room_round, rounds.size())):

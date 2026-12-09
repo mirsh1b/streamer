@@ -334,6 +334,12 @@ static func sorted_team(players: Array, team_id: int, key: String, ascending: bo
 			return av < bv if ascending else av > bv
 		if int(a["kills"]) != int(b["kills"]):
 			return int(a["kills"]) > int(b["kills"])
+		if int(a.get("damage", 0)) != int(b.get("damage", 0)):
+			return int(a.get("damage", 0)) > int(b.get("damage", 0))
+		if int(a["deaths"]) != int(b["deaths"]):
+			return int(a["deaths"]) < int(b["deaths"])
+		if int(a.get("assists", 0)) != int(b.get("assists", 0)):
+			return int(a.get("assists", 0)) > int(b.get("assists", 0))
 		return str(a["id"]) < str(b["id"]))
 	return team
 

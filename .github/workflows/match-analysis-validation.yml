@@ -8,6 +8,8 @@ on:
       - 'scripts/match_performance.gd'
       - 'scripts/player_attributes.gd'
       - 'scripts/main.gd'
+      - 'scripts/stats_ui.gd'
+      - 'tests/match_scoreboard_sort_test.gd'
       - 'tests/match_analysis*.gd'
       - '.github/workflows/match-analysis-validation.yml'
   workflow_dispatch:
@@ -38,6 +40,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/match_analysis_test.gd 2>&1 | tee test-output/analysis-logic.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-logic.log; then exit 1; fi
           grep -F 'PASS: opposite fixtures' test-output/analysis-logic.log
+      - name: Verify live scoreboard ordering and immutable match ledger
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/match_scoreboard_sort_test.gd 2>&1 | tee test-output/analysis-scoreboard.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-scoreboard.log; then exit 1; fi
+          grep -F 'PASS: live scoreboard order every round' test-output/analysis-scoreboard.log
       - name: Verify completed match and training link in game
         shell: bash
         run: |
