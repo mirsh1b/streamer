@@ -36,6 +36,8 @@ const Tournaments = preload("res://scripts/tournaments.gd")
 const TournamentUI = preload("res://scripts/tournament_ui.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
+const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
+var faceit_award_season := 0
 var awards_year := 0
 const LiveFaceit = preload("res://scripts/live_faceit.gd")
 
@@ -278,7 +280,8 @@ func _build_shell() -> void:
 		{"id": "INBOX", "label": "10   INBOX"},
 		{"id": "MENU", "label": "11   INTERFACE"},
 		{"id": "CALENDAR", "label": "CALENDAR"},
-		{"id": "AWARDS", "label": "AWARDS"}
+		{"id": "AWARDS", "label": "AWARDS"},
+		{"id": "FACEIT_SEASON", "label": "FACEIT SEASON TOP 20"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -431,6 +434,9 @@ func _show_page(page_id: String) -> void:
 		"AWARDS":
 			top_title.text = "AWARDS"
 			AwardsUI.build(self)
+		"FACEIT_SEASON":
+			top_title.text = "FACEIT SEASON TOP 20"
+			FaceitSeasonUI.build(self)
 		"MARKET":
 			top_title.text = "CLUB MARKET"
 			ClubMarketUI.build(self)

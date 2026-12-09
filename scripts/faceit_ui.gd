@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AwardsUI = preload("res://scripts/awards_ui.gd")
+const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -56,6 +57,7 @@ static func season_summary(ui, card: Control) -> void:
 	var gain := int(ui.career["elo"])-int(s["own_start"])
 	card.add_child(ui._label("SEASON %02d  ·  %d DAYS LEFT" % [int(s["number"]), days_left], 12, GREEN, true))
 	card.add_child(ui._label("Season ELO change: %+d" % gain, 12, WHITE, true))
+	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), false))
 	var elo := int(ui.career["elo"])
 	card.add_child(ui._label("Next season reset (3000 cap): %d → %d (%+d)" % [elo, Rules.reset_elo(elo), Rules.reset_elo(elo) - elo], 12, MUTED, false))
 	if int(s.get("last_reset", 0)) > 0:
@@ -210,6 +212,7 @@ static func profile(ui) -> void:
 	attribute_panel(ui, ui.page_container, development)
 	var honors_card: VBoxContainer = ui._card(ui.page_container, "CAREER HONORS", "", 0)
 	AwardsUI.profile(ui, honors_card, id)
+	FaceitSeasonUI.profile(ui, honors_card, id)
 	condition_card(ui,ui.page_container,p,id=="you")
 	role_card(ui, ui.page_container, p, id=="you")
 	var cards := GridContainer.new()

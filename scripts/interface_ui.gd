@@ -577,7 +577,20 @@ const RU := {
 	"No legends inducted yet.": "В зал славы пока никто не вошёл.",
 	"YOUR CAREER HONORS": "ВАШИ НАГРАДЫ",
 	"CAREER HONORS": "НАГРАДЫ КАРЬЕРЫ",
-	"TITLES": "ТИТУЛОВ"
+	"TITLES": "ТИТУЛОВ",
+	"FACEIT / SEASON AWARDS": "FACEIT / СЕЗОННЫЕ НАГРАДЫ",
+	"FACEIT Season Top 20": "Топ-20 FACEIT за сезон",
+	"FACEIT SEASON TOP 20": "ТОП-20 FACEIT ЗА СЕЗОН",
+	"Final Elo before reset decides the ranking. At least 10 season matches are required. Separate from professional awards.": "Рейтинг по итоговому Elo до сброса. Минимум 10 матчей за сезон. Отдельно от профессиональных наград.",
+	"FACEIT SEASON": "СЕЗОН FACEIT",
+	"Partial season: NPC activity tracked from this update; no historic medals.": "Неполный сезон: активность NPC учитывается с обновления; исторические медали не начисляются.",
+	"No eligible accounts yet.": "Пока нет аккаунтов, выполнивших условия.",
+	"FACEIT SEASON WINNER": "ПОБЕДИТЕЛЬ СЕЗОНА FACEIT",
+	"YOUR ACCOUNT": "ВАШ АККАУНТ",
+	"YOUR SEASON RESULT": "ВАШ ИТОГ СЕЗОНА",
+	"Not eligible or not tracked in this season.": "Условия не выполнены или нет данных за этот сезон.",
+	"SEASON WINS": "ПОБЕД В СЕЗОНАХ",
+	"BEST RANK": "ЛУЧШЕЕ МЕСТО"
 }
 
 static func translate(value: String, language: String) -> String:

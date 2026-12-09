@@ -91,6 +91,7 @@ static func build_ladder(ui) -> void:
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])), str(rankings[0]["name"]))
 	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU RANKING / SEASON SORT SHOWS SEASON RANK", 0)
+	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var controls := _row(card)
 	_picker(ui, controls, ["ALL", "ROOKIE", "SEMI-PRO", "T3", "T2", "T1", "LVL 1", "LVL 2", "LVL 3", "LVL 4", "LVL 5", "LVL 6", "LVL 7", "LVL 8", "LVL 9", "LVL 10", "ELITE"], ui.ladder_filter, func(value: String):
 		ui.ladder_filter = value

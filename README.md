@@ -151,3 +151,7 @@ Awards use completed tracked official cups only. The Top 20 requires 12 maps acr
 ## Local 10,000-match regression
 
 Run `powershell -NoProfile -File tools/verify_endurance.ps1` on Windows with Godot installed. The runner imports the project, executes targeted performance, role, form and event-ledger tests, then runs all ten 1,000-match shards. It exits on a failed assertion, script error or missing success marker. Results go to `test-output/endurance-local.log`. Shards cover five maps, five roles and four condition states; each validates scores, unique player IDs, kill/death and round totals. No real career slots are used.
+
+## FACEIT season Top 20
+
+Separate from annual professional awards. Every 182 days the season leaderboard freezes the 20 eligible accounts with the highest pre-reset Elo (ties: season gain, matches, stable account ID), at least ten games and no active ban. It includes NPC main and alternate accounts plus all personal accounts, with account-specific honors and own finishing positions. Old untracked seasons are not fabricated; an incomplete first tracked season is marked partial and awards no historical medals. Existing gain-based rewards are unchanged. Test: `godot --headless --path . --script res://tests/faceit_season_awards_test.gd`.

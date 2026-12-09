@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 
 const Dialogue = preload("res://scripts/social_dialogue.gd")
@@ -154,9 +155,13 @@ static func sync_season(career: Dictionary) -> Dictionary:
 				var q: Dictionary = sd.get("qualification", {})
 				if not q.is_empty():
 					q["season"] = number
+		SeasonAwards.begin(career, number)
 		return career["faceit_season"]
 	var current := season_number(career)
 	if period > int(clock["period"]):
+		var previous_period := int(clock["period"])
+		var previous_number := previous_period + int(clock["offset"])
+		SeasonAwards.close(career, previous_number, previous_period * SEASON_DAYS, (previous_period - 1) * SEASON_DAYS + 1)
 		var final_ratings := _season_baseline(career, accounts)
 		var archives: Array = []
 		var losses: Array = []
@@ -193,6 +198,7 @@ static func sync_season(career: Dictionary) -> Dictionary:
 			_season_account(career, current, _season_baseline(career, accounts), archive)
 		elif not s.get("npc_start") is Dictionary or not s.get("archive") is Array or not (s.get("own_start") is int or s.get("own_start") is float) or not (s.get("matches_start") is int or s.get("matches_start") is float) or not (s.get("wins_start") is int or s.get("wins_start") is float) or not (s.get("last_reset") is int or s.get("last_reset") is float):
 			_repair_season(career, current, _season_baseline(career, accounts))
+	SeasonAwards.begin(career, current)
 	return career["faceit_season"]
 
 static func season_gain(career: Dictionary, profile: Dictionary) -> int:
