@@ -254,6 +254,20 @@ static func build(ui) -> void:
 		_: _duels(ui, page, s, cal)
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
+	var offer := Aim.money_offer(ui.career)
+	if not offer.is_empty():
+		var cash_card := panel(page,_localized(ui,"CASH DUEL","ДЕНЕЖНАЯ ДУЭЛЬ"),ORANGE,PANEL,8)
+		profile_line(ui,cash_card,_localized(ui,"Opponent","Соперник"),str(offer["id"]))
+		cash_card.add_child(label(str(offer["text"]),14,WHITE,true))
+		line(cash_card,_localized(ui,"Entry","Взнос"),"$%d"%int(offer["stake"]))
+		line(cash_card,_localized(ui,"Winner receives","Приз победителя"),"$%d"%(2*int(offer["stake"])),GREEN)
+		var buttons := row(cash_card)
+		var accept := action(buttons,_localized(ui,"ACCEPT","ПРИНЯТЬ"),Callable(ui,"_aim_play").bind(false,"",true),true)
+		accept.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty()
+		action(buttons,_localized(ui,"DECLINE","ОТКАЗАТЬСЯ"),func():
+			Aim.state(ui.career)["money_offer"] = {}
+			ui._save_faceit_social()
+			ui._show_page("AIM"))
 	heading(page, _localized(ui, "Ranked 1v1 duels", "Рейтинговые дуэли 1v1"), _localized(ui, "Separate AIM Elo • FACEIT rating is unaffected", "Отдельный AIM Elo • рейтинг FACEIT не меняется"))
 	var stats := row(panel(page,"",LINE,PANEL,8),7)
 	metric(stats, "AIM Elo", str(int(s["elo"])), ORANGE)
