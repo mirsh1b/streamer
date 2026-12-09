@@ -139,6 +139,9 @@ var room_economy_label: Label
 var room_cells: Array = []
 var room_journal: TextEdit
 var room_journal_round := -1
+var room_timeline: GridContainer
+var room_timeline_round := -1
+var room_details_open := false
 const SEARCH_MIN_SECONDS := 4
 const SEARCH_MAX_SECONDS := 8
 const ACCEPT_SECONDS := 15
@@ -394,6 +397,8 @@ func _show_page(page_id: String) -> void:
 	room_cells.clear()
 	room_journal = null
 	room_journal_round = -1
+	room_timeline = null
+	room_timeline_round = -1
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
@@ -1028,6 +1033,7 @@ func _accept_match() -> void:
 	room_open = true
 	role_selecting = true
 	room_round = 0
+	room_details_open = false
 	requested_role = str(career["preferred_role"])
 	requested_ct = ""
 	insist_role = false
@@ -1204,7 +1210,7 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 
 
 func _build_match_controls() -> void:
-	var box := _card(page_container, "MATCH CONTROL", "Changes affect the next unresolved round.", 0)
+	var box := _match_panel(page_container, "MATCH CONTROL · NEXT ROUND")
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 10)
 	box.add_child(controls)
@@ -1215,10 +1221,12 @@ func _build_match_controls() -> void:
 		room_buy = MatchSimulator.BUY_MODES[i]
 		_refresh_economy_preview())
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
-	controls.add_child(room_pause_button)
+	var actions := HBoxContainer.new()
+	box.add_child(actions)
+	actions.add_child(room_pause_button)
 	var simulate := _button("SIMULATE REMAINING", Callable(self, "_simulate_remaining"), false)
 	simulate.disabled = room_quick_sim
-	box.add_child(simulate)
+	actions.add_child(simulate)
 	room_economy_label = _label("", 12, TEXT, false)
 	room_economy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(room_economy_label)
@@ -1236,35 +1244,137 @@ func _refresh_economy_preview() -> void:
 	room_economy_label.text = "NEXT ROUND · TEAM BANK $%d · %d/5 rifle-ready · %s\nOPPONENT · $%d · %d/5 rifle-ready · %s%s" % [int(ours["cash"]), int(ours["ready"]), str(ours["plan"]), int(theirs["cash"]), int(theirs["ready"]), str(theirs["plan"]), " · ECONOMY RESET" if bool(ours["reset"]) else ""]
 
 
+# Graphite matchroom styling is isolated from the career hub.
+func _match_panel(parent: Control, heading: String = "") -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _make_style(Color("#202124"), Color("#343539"), 6))
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, 10)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	margin.add_child(content)
+	if not heading.is_empty():
+		content.add_child(_label(heading, 11, Color("#b5b6ba"), true))
+	return content
+
+
+func _match_team_name(side: int) -> String:
+	var lobby: Dictionary = room_result.get("lobby", {})
+	var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
+	return "team_" + str(team[0].get("name", "player")) if not team.is_empty() else ("YOUR TEAM" if side == 0 else "OPPONENT")
+
+
+func _match_metric(value: String, width: float, color: Color, strong: bool = false) -> Label:
+	var cell := _label(value, 11, color, strong)
+	cell.custom_minimum_size.x = width
+	cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return cell
+
+
 func _build_live_board() -> void:
-	var box := _card(page_container, "LIVE SCOREBOARD", "K / D / A · average damage per round · simulated rating · current round loadout", 0)
-	var grid := GridContainer.new()
-	grid.columns = 8
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 3)
-	box.add_child(grid)
-	for heading in ["PLAYER", "ROLE", "K", "D", "A", "ADR", "RTG", "LOADOUT / CASH"]:
-		grid.add_child(_label(heading, 11, MUTED, true))
-	for player in room_result.get("scoreboard", []):
-		var cells: Array[Label] = []
-		for j in range(8):
-			var cell := _label("", 12, ACCENT if player["id"] == "you" else (TEXT if int(player["team"]) == 0 else BLUE), j == 0)
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			if j == 0:
-				cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			grid.add_child(cell)
-			cells.append(cell)
-		room_cells.append(cells)
+	var board: Array = room_result.get("scoreboard", [])
+	var lobby: Dictionary = room_result.get("lobby", {})
+	var widths := [62.0, 30.0, 30.0, 30.0, 45.0, 52.0, 116.0]
+	var headings := ["ROLE","K","D","A","ADR","RTG","GEAR / CASH"]
+	for side in range(2):
+		var box := _match_panel(page_container)
+		var heading := HBoxContainer.new()
+		box.add_child(heading)
+		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
+		var name := _label(_match_team_name(side), 16, TEXT, true)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		heading.add_child(name)
+		heading.add_child(_label("YOUR TEAM" if side == 0 else "OPPONENT", 10, FACEIT_ORANGE if side == 0 else MUTED, true))
+		var columns := HBoxContainer.new()
+		columns.add_theme_constant_override("separation", 5)
+		box.add_child(columns)
+		var player_heading := _label("PLAYER / ELO", 10, MUTED, true)
+		player_heading.custom_minimum_size.x = 115
+		player_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		columns.add_child(player_heading)
+		for j in range(headings.size()):
+			columns.add_child(_match_metric(headings[j], widths[j], MUTED, true))
+		for i in range(side*5, mini(side*5+5, board.size())):
+			var p: Dictionary = board[i]
+			var own := str(p["id"]) == "you"
+			var row_panel := PanelContainer.new()
+			row_panel.add_theme_stylebox_override("panel", _make_style(Color("#34271f") if own else (Color("#292a2d") if i%2 == 0 else Color("#242528")), Color("#704524") if own else Color("#303135"), 3))
+			box.add_child(row_panel)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 5)
+			row_panel.add_child(row)
+			var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
+			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
+			var identity := str(p["id"])
+			var player := _profile_button(identity, str(p["name"]), 24, 115)
+			player.custom_minimum_size.y = 34
+			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			player.disabled = player.disabled or match_busy
+			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+			player.add_theme_color_override("font_disabled_color", FACEIT_ORANGE if own else TEXT)
+			player.add_theme_color_override("font_color", FACEIT_ORANGE if own else TEXT)
+			player.tooltip_text = "%s · %d ELO" % [p["name"], int(snapshot.get("elo", 0))]
+			row.add_child(player)
+			var cells: Array[Control] = [player]
+			for j in range(widths.size()):
+				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)
+				row.add_child(cell)
+				cells.append(cell)
+			room_cells.append(cells)
+
+
+func _build_round_timeline(parent: Control) -> void:
+	var box := _match_panel(parent, "ROUND HISTORY · ORANGE / YOUR TEAM   ·   BLUE / OPPONENT")
+	room_timeline = GridContainer.new()
+	room_timeline.columns = 12
+	room_timeline.add_theme_constant_override("h_separation", 4)
+	room_timeline.add_theme_constant_override("v_separation", 4)
+	box.add_child(room_timeline)
+	room_timeline_round = -1
+	_refresh_round_timeline()
+
+
+func _refresh_round_timeline() -> void:
+	if not is_instance_valid(room_timeline) or room_timeline_round == room_round:
+		return
+	for child in room_timeline.get_children():
+		room_timeline.remove_child(child)
+		child.queue_free()
+	var rounds: Array = room_result.get("rounds", [])
+	var count := maxi(24, ceili(float(room_round)/6.0)*6)
+	for i in range(count):
+		var resolved := i < mini(room_round,rounds.size())
+		var entry: Dictionary = rounds[i] if resolved else {}
+		var ours := str(entry.get("winner","")) == "YOU"
+		var fill := Color("#d65f24") if resolved and ours else (Color("#326b9e") if resolved else Color("#303135"))
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.y = 22
+		tile.add_theme_stylebox_override("panel", _make_style(fill, fill, 3))
+		tile.tooltip_text = "R%d · %s" % [i+1, str(entry.get("note","Not played"))]
+		var number := _match_metric(str(i+1), 0.0, Color.WHITE if resolved else MUTED, true)
+		tile.add_child(number)
+		room_timeline.add_child(tile)
+	room_timeline_round = room_round
 
 
 func _build_round_journal() -> void:
-	var box := _card(page_container, "ROUND JOURNAL", "All resolved rounds · buy, duels, utility and objectives", 0)
+	var box := _match_panel(page_container, "MATCH EVENTS")
 	room_journal = TextEdit.new()
 	room_journal.editable = false
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	room_journal.custom_minimum_size.y = 145
 	room_journal.add_theme_font_size_override("font_size", 12)
+	room_journal.add_theme_stylebox_override("normal", _make_style(Color("#18191b"), Color("#343539"), 3))
+	room_journal.add_theme_stylebox_override("read_only", _make_style(Color("#18191b"), Color("#343539"), 3))
 	box.add_child(room_journal)
 	room_journal_round = -1
 
@@ -1280,12 +1390,20 @@ func _refresh_live_details() -> void:
 		var gear := "—"
 		if i < purchases.size():
 			var buy: Dictionary = purchases[i]
-			gear = "%s · $%d%s" % [buy["weapon"], int(buy["cash_end"]), " · S" if bool(buy.get("saved", false)) else ""]
-		var values := [str(p["name"]), str(p["role"]), str(p["kills"]), str(p["deaths"]), str(p["assists"]), "%.0f" % (float(p["damage"]) / maxf(1.0, float(room_round))), "%.2f" % float(p["rating"]), gear]
+			gear = "%s · $%d%s" % [buy.get("weapon","—"), int(buy.get("cash_end",0)), " · S" if bool(buy.get("saved", false)) else ""]
+		var lobby: Dictionary = room_result.get("lobby", {})
+		var team: Array = lobby.get("ours" if i < 5 else "theirs", [])
+		var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
+		var nickname := "%s  ·  %d" % [p.get("name","Player"), int(snapshot.get("elo", 0))]
+		if not match_busy and int(room_result.get("mvp_index",-1)) == i:
+			nickname += " ★"
+		var values := [nickname, str(p.get("role","—")), str(p.get("kills",0)), str(p.get("deaths",0)), str(p.get("assists",0)), "%.0f" % (float(p.get("damage",0)) / maxf(1.0, float(room_round))), "%.2f" % float(p.get("rating",0)), gear]
 		for j in range(values.size()):
-			var cell: Label = room_cells[i][j]
+			var cell: Control = room_cells[i][j]
 			if is_instance_valid(cell):
-				cell.text = values[j]
+				cell.set("text", values[j])
+				if j == 6 and cell is Label:
+					cell.add_theme_color_override("font_color", Color("#79cf98") if float(p.get("rating",0)) >= 1.15 else (Color("#eb7878") if room_round > 0 and float(p.get("rating",0)) < 0.85 else TEXT))
 	if is_instance_valid(room_journal) and room_journal_round != room_round:
 		var lines := PackedStringArray()
 		for i in range(mini(room_round, rounds.size())):
@@ -1363,6 +1481,7 @@ func _finish_match(result: Dictionary) -> void:
 func _open_previous_room() -> void:
 	if match_busy or activity_busy:
 		return
+	room_details_open = false
 	room_result = career.get("last_match", {})
 	if room_result.get("lobby", {}).is_empty():
 		return
@@ -1384,58 +1503,84 @@ func _build_match_room() -> void:
 		room_open = false
 		_build_faceit()
 		return
-	_add_page_header("FACEIT / MATCH ROOM", "5v5 competitive", "%s  ·  %s  ·  BEST OF 1" % [lobby["map"], lobby["server"]])
-	var header := _card(page_container, "", "", 105)
+	var nav := HBoxContainer.new()
+	page_container.add_child(nav)
+	var title := _label("FACEIT  /  MATCHROOM", 14, FACEIT_ORANGE, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(title)
+	if not match_busy:
+		nav.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), false))
+	var header := _match_panel(page_container)
+	var meta := HBoxContainer.new()
+	header.add_child(meta)
+	meta.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby.get("map","MIRAGE"))), Vector2(96,48)))
+	var map_info := VBoxContainer.new()
+	map_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta.add_child(map_info)
+	map_info.add_child(_label(str(lobby.get("map","MIRAGE")).to_upper(), 19, TEXT, true))
+	map_info.add_child(_label("CS2  ·  5v5  ·  BO1  ·  " + str(lobby.get("server","EU CENTRAL")), 11, MUTED, false))
+	meta.add_child(_label("LIVE" if match_busy else "FINISHED", 12, FACEIT_ORANGE if match_busy else MUTED, true))
 	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 8)
 	header.add_child(summary)
-	var a := _card(summary, "TEAM " + str(lobby["ours"][0]["name"]).to_upper(), "", 0)
-	a.add_child(VisualAssets.view(VisualAssets.logo(str(lobby["ours"][0]["id"])), Vector2(40, 40)))
-	a.add_child(_label("AVG ELO %.0f" % float(lobby["our_avg"]), 17, TEXT, true))
-	a.add_child(_label("WIN %s  /  LOSS %s" % [_signed(int(lobby["gain"])), _signed(int(lobby["loss"]))], 12, FACEIT_ORANGE, true))
-	var mid := VBoxContainer.new()
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary.add_child(mid)
-	room_score_label = _label("0 : 0", 40, TEXT, true)
-	room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mid.add_child(room_score_label)
-	room_phase_label = _label("MATCH FOUND", 12, FACEIT_ORANGE, true)
-	room_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mid.add_child(room_phase_label)
-	room_note_label = _label("", 10, MUTED, false)
+	for side in range(3):
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		summary.add_child(col)
+		if side == 1:
+			room_score_label = _label("0 : 0", 46, TEXT, true)
+			room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(room_score_label)
+			room_phase_label = _label("MATCH FOUND", 12, FACEIT_ORANGE, true)
+			room_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			room_phase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(room_phase_label)
+			continue
+		var team_side := 0 if side == 0 else 1
+		var crest := VisualAssets.view(VisualAssets.logo(_match_team_name(team_side)), Vector2(44,44))
+		crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(crest)
+		var team_name := _label(_match_team_name(team_side), 15, TEXT, true)
+		team_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		team_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		col.add_child(team_name)
+		var elo := _label("%.0f AVG ELO" % float(lobby.get("our_avg" if team_side == 0 else "enemy_avg",0)), 11, MUTED, false)
+		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(elo)
+	room_note_label = _label("", 11, MUTED, false)
 	room_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mid.add_child(room_note_label)
-	mid.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])), Vector2(100, 52)))
-	var b := _card(summary, "TEAM " + str(lobby["theirs"][0]["name"]).to_upper(), "", 0)
-	b.add_child(VisualAssets.view(VisualAssets.logo(str(lobby["theirs"][0]["id"])), Vector2(40, 40)))
-	b.add_child(_label("AVG ELO %.0f" % float(lobby["enemy_avg"]), 17, TEXT, true))
-	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
+	header.add_child(room_note_label)
+	if match_busy:
+		var stakes := _label("ELO  %s / %s" % [_signed(int(lobby.get("gain",0))), _signed(int(lobby.get("loss",0)))], 11, FACEIT_ORANGE, true)
+		stakes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		header.add_child(stakes)
+	_build_round_timeline(page_container)
 	if match_busy:
 		_build_match_controls()
-		_build_live_board()
-		_build_round_journal()
-		_update_room_score()
-		return
-	StatsUI.build_scoreboard(self, page_container, room_result)
-	FaceitUI.post_match(self, page_container, room_result)
-	if lobby.has("role_plan_ours"):
-		var plan := _card(page_container,"ROLE REVIEW","ASSIGNMENT IMPACT",0)
-		plan.add_child(_label("CT fit %.1f · T fit %.1f · team friction %.1f" % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"]["friction"])],12,MUTED,false))
+	_build_live_board()
+	if not match_busy:
+		var action := HBoxContainer.new()
+		page_container.add_child(action)
+		action.add_child(_button("HIDE ADVANCED STATS" if room_details_open else "ADVANCED STATS", Callable(self, "_toggle_match_details"), false))
+		action.add_child(_label("K/D · HS% · KAS · sortable statistics", 11, MUTED, false))
+		if room_details_open:
+			StatsUI.build_scoreboard(self, page_container, room_result)
+			if lobby.has("role_plan_ours"):
+				var plan := _match_panel(page_container, "ROLE REVIEW")
+				plan.add_child(_label("CT fit %.1f · T fit %.1f · team friction %.1f" % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
 	_build_round_journal()
-	page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 14)
-	page_container.add_child(columns)
-	for side in ["ours", "theirs"]:
-		var team := VBoxContainer.new()
-		team.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		team.size_flags_stretch_ratio = 1.0
-		team.add_theme_constant_override("separation", 6)
-		columns.add_child(team)
-		team.add_child(_label("YOUR TEAM" if side == "ours" else "OPPONENTS", 12, MUTED, true))
-		for p in lobby[side]:
-			_add_faceit_player(team, p)
+	if not match_busy:
+		FaceitUI.post_match(self, page_container, room_result)
 	_update_room_score()
+
+
+func _toggle_match_details() -> void:
+	if match_busy:
+		return
+	room_details_open = not room_details_open
+	_show_page("FACEIT")
 
 
 func _add_faceit_player(parent: Control, p: Dictionary) -> void:
@@ -1489,6 +1634,7 @@ func _update_room_score() -> void:
 	if match_busy and room_paused:
 		room_phase_label.text = "PAUSED · " + room_phase_label.text.trim_prefix("PAUSED · ")
 	_refresh_live_details()
+	_refresh_round_timeline()
 	_refresh_economy_preview()
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
