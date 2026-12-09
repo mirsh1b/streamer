@@ -127,10 +127,14 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				if map_name=="AUTO":
 					map_name = str(Attributes.MAPS[rng.randi_range(0,Attributes.MAPS.size()-1)])
 				var lobby: Dictionary = {}
+				var social := Rules.social(c)
+				var previous_hour := int(social["queue_hour"])
+				social["queue_hour"] = floori(float(minute)/60.0)
 				for radius in Rules.SEARCH_RANGES:
 					lobby = World.make_lobby(c,[],map_name,seed_value,int(radius))
 					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5:
 						break
+				social["queue_hour"] = previous_hour
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Calendar.begin(c,kind):
 					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
 					var result := Simulator.new().simulate_match(c,map_name,seed_value,lobby)
@@ -148,7 +152,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				# No viable lobby: don't charge energy or invent a result.
 				advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 				return "WAIT"
-		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0))):
+		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0) and int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES)):
 			_rest(c,advance)
 			return "REST"
 		# A scheduled club fixture wins over an optional activity.
@@ -157,7 +161,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 			return "WAIT"
 	# Empty plan, unavailable account, suspension or exhausted day: idle until
 	# bedtime. The ordinary calendar still settles professional fixtures.
-	advance.call(mini(60,Calendar.NIGHT-minute),false,[])
+	advance.call(Calendar.NIGHT-minute if kind.is_empty() else mini(60,Calendar.NIGHT-minute),false,[])
 	return "WAIT"
 
 static func snapshot(c: Dictionary) -> Dictionary:

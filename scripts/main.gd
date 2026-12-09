@@ -2918,6 +2918,17 @@ func _simulate_calendar_days() -> void:
 	if not startup_complete or match_busy or activity_busy or room_open:
 		return
 	_pause_clock(false)
+	for key in planner_drafts.keys():
+		if int(key)<int(career["day"]):
+			planner_drafts.erase(key)
+	if not planner_drafts.is_empty():
+		var notice := AcceptDialog.new()
+		notice.dialog_text = "Сначала сохрани или сбрось изменения расписания." if ui_language=="ru" else "Save or discard schedule changes before simulation."
+		add_child(notice)
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		notice.popup_centered()
+		return
 	planner_running = true
 	planner_cancel = false
 	activity_busy = true
