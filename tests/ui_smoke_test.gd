@@ -930,15 +930,13 @@ func _career_navigation(game: Control, page: String) -> void:
 	if game.get("active_page")=="AIM":
 		_press_named(game.get("page_container"),"AimBrowserClose")
 	var nav: Dictionary = game.get("nav_buttons")
-	if nav.has(page):
+	if nav.has(page) and nav[page].is_visible_in_tree():
 		var button: Button = nav[page]
-		assert(button.is_visible_in_tree() and not button.disabled,"Unavailable career navigation: "+page)
+		assert(not button.disabled,"Unavailable career navigation: "+page)
 		button.pressed.emit()
-	elif page in ["CLUBS","MARKET"]:
-		var scene: Button = nav["SCENE"]
-		scene.pressed.emit()
-		_press_named(game.get("page_container"),"SceneOpen"+page)
 	else:
+		# Legacy native routes are still covered by this layout audit.
+		# The browser integration test covers actual global tab navigation.
 		game.call("_open_career_page",page)
 	assert(game.get("active_page")==page,"Career navigation failed: "+page)
 	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Career navigation inherited FACEIT: "+page)
@@ -964,7 +962,9 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	assert(sidebar.visible == (not in_faceit) and top.visible == (not in_faceit),"Career shell hidden: "+page)
 	assert(faceit_sidebar.visible == in_faceit and faceit_top.visible == in_faceit,"FACEIT shell leaked: "+page)
 	if page!="AIM":
-		assert((game.get("shell_sidebar") as Control).visible and (game.get("shell_topbar") as Control).visible,"AIM shell leaked: "+page)
+		var should_have_sidebar := in_faceit or page not in ["SOCIAL","MARKET","MENU"]
+		assert((game.get("shell_sidebar") as Control).visible==should_have_sidebar,"Unexpected site sidebar: "+page)
+		assert((game.get("shell_topbar") as Control).visible,"AIM topbar leaked: "+page)
 	if in_faceit:
 		assert(body.theme == FaceitSkin.platform_theme() and game.theme == FaceitSkin.platform_theme(),"FACEIT skin changed")
 	elif page=="AIM":

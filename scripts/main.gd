@@ -381,17 +381,15 @@ func _build_shell() -> void:
 	var nav_items := InterfaceUI.NAV_ITEMS
 	for page in CyberDesign.NAV:
 		var page_id := str(page)
-		var groups := {"OVERVIEW":["MY CAREER","МОЯ КАРЬЕРА"],"FACEIT":["PLAY & COMMUNITY","ИГРА И ОБЩЕНИЕ"],"CAREER":["PRO SCENE","ПРО-СЦЕНА"],"INBOX":["SYSTEM","СИСТЕМА"]}
-		if groups.has(page_id):
-			var group_label := _label(str(groups[page_id][1 if ui_language=="ru" else 0]), 11, CyberDesign.MUTED, true)
-			side_column.add_child(group_label)
 		var caption := _t("MY PROFILE") if page_id == "PROFILE" else _t(page_id)
 		for item in nav_items:
 			if item[0] == page_id:
 				caption = str(item[2] if ui_language == "ru" else item[1])
 				break
 		if page_id == "CAREER":
-			caption = _t("CAREER")
+			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
+		elif page_id == "SCENE":
+			caption = "ОБЗОР ПРО-СЦЕНЫ" if ui_language=="ru" else "SCENE OVERVIEW"
 		elif page_id == "LIVE":
 			caption = "LIVE"
 		elif page_id == "MENU":
@@ -410,6 +408,7 @@ func _build_shell() -> void:
 		nav_button.add_theme_constant_override("icon_max_width", 16)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
+		nav_button.visible = page_id in BrowserShell.local_pages(active_page)
 		_style_nav(nav_button, page_id, page_id == active_page)
 
 	var spacer := Control.new()
@@ -595,8 +594,9 @@ func _show_page(page_id: String) -> void:
 	if page_container == null:
 		return
 	_apply_page_theme(page_id)
-	# AIM alone has a full-window website shell.
-	shell_sidebar.visible = page_id != "AIM"
+	# Standalone sites do not need an empty or unrelated career sidebar.
+	var local_pages: Array = BrowserShell.local_pages(page_id)
+	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
 	shell_topbar.visible = page_id != "AIM"
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
@@ -632,10 +632,13 @@ func _show_page(page_id: String) -> void:
 	var nav_page := page_id
 	if page_id == "PROFILE" and profile_id != "you":
 		nav_page = profile_return
-	if nav_page in ["CLUBS","MARKET"]:
+	if nav_page == "CLUBS":
 		nav_page = "SCENE"
+	if not nav_page in local_pages and page_id in local_pages:
+		nav_page = page_id
 	for key in nav_buttons.keys():
 		var button: Button = nav_buttons[key]
+		button.visible = str(key) in local_pages
 		var is_active: bool = str(key) == nav_page
 		_style_nav(button, str(key), is_active)
 

@@ -24,9 +24,23 @@ func _run() -> void:
 	assert(browser!=null)
 	var mem: Dictionary = game.get("browser_state")
 	assert(mem["active"]=="home")
+	_assert_local_nav(game,["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
+	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
+	for site in ["team","scene","messages","market","settings"]:
+		browser.call("open_site",site)
+		match site:
+			"team": _assert_local_nav(game,["CAREER","ROSTER"])
+			"scene": _assert_local_nav(game,["SCENE","TOURNAMENTS","PRO_STATS"])
+			_: _assert_local_nav(game,[])
+		if site in ["messages","market","settings"]:
+			assert(not game.get("shell_sidebar").visible)
+	browser.call("open_site","home")
+	_assert_local_nav(game,["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	var day := int(game.get("career")["day"])
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_workspace"))
+	assert(game.get("faceit_sidebar").is_visible_in_tree())
+	_assert_local_nav(game,[])
 	await process_frame
 	await process_frame
 	game.call("_show_page","LADDER")
@@ -70,3 +84,13 @@ func _run() -> void:
 		music.call("shutdown")
 		await create_timer(0.2).timeout
 	quit()
+
+func _assert_local_nav(game: Control, expected: Array) -> void:
+	var nav: Dictionary = game.get("nav_buttons")
+	var actual: Array = []
+	for key in nav:
+		if nav[key].is_visible_in_tree():
+			actual.append(key)
+	assert(actual.size()==expected.size(),"Unexpected visible sidebar pages: "+str(actual))
+	for key in expected:
+		assert(key in actual,"Missing local sidebar page: "+str(key))

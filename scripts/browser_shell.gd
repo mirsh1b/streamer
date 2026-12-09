@@ -36,7 +36,6 @@ var back: Button
 var forward: Button
 var reload: Button
 var add: MenuButton
-var links: HBoxContainer
 var hint: Label
 var _restoring := false
 var _signature := ""
@@ -120,16 +119,6 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	go_button.name = "BrowserGo"
 	row.add_child(go_button)
 	address.text_changed.connect(func(_value: String): _hint_error=false; hint.hide())
-	var bookmarks := ScrollContainer.new()
-	bookmarks.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	bookmarks.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stack.add_child(bookmarks)
-	links = HBoxContainer.new()
-	bookmarks.add_child(links)
-	for site in SITES:
-		var link := _button(_title(site),_title(site),open_site.bind(site))
-		link.name = "BrowserBookmark_"+site
-		links.add_child(link)
 	var status_row := HFlowContainer.new()
 	status_row.add_theme_constant_override("h_separation",8)
 	stack.add_child(status_row)
@@ -163,6 +152,15 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 	button.add_theme_color_override("font_hover_color",INK)
 	button.pressed.connect(action)
 	return button
+
+# Site tabs own global navigation; the sidebar contains only local pages.
+static func local_pages(page: String) -> Array:
+	match str(ROUTES.get(page,"home")):
+		"home": return ["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"]
+		"team": return ["CAREER","ROSTER"]
+		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
+		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON"]
+		_: return []
 
 func _title(site: String) -> String:
 	return str(SITES[site][1 if game.get("ui_language")=="ru" else 2])
@@ -281,7 +279,7 @@ func _address_entered(raw: String) -> void:
 		value = value.trim_prefix("next-round.local/")
 	var parts := value.split("/",false)
 	if value.contains(":") or parts.is_empty() or not SITES.has(parts[0]) or parts.size()>2:
-		_show_error(tr_ui("Это игровой браузер. Выбери сайт из закладок.","This is a game browser. Choose a site from bookmarks."))
+		_show_error(tr_ui("Это игровой браузер. Выбери вкладку или нажми +.","This is a game browser. Choose a site using the tabs or +."))
 		return
 	var site := str(parts[0])
 	var page := str(SITES[site][0]) if parts.size()==1 else str(parts[1]).to_upper()
@@ -480,7 +478,7 @@ func _set_enabled() -> void:
 	address.editable = not busy
 	go_button.disabled = busy
 	notification_button.disabled = busy
-	for node in tabs.find_children("*","Button",true,false)+links.find_children("*","Button",true,false):
+	for node in tabs.find_children("*","Button",true,false):
 		node.disabled = busy
 
 func _process(_delta: float) -> void:
