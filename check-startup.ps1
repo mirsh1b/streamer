@@ -68,6 +68,7 @@ function Test-Preflight {
     if (-not (Test-Step -Name "$Pass-art" -Arguments @('--headless','--path','.','--script','res://tests/optional_art_test.gd') -PassMarker 'PASS: optional AIM artwork' -TimeoutSeconds 60)) { return $false }
     if (-not (Test-Step -Name "$Pass-save-recovery" -Arguments @('--headless','--path','.','--script','res://tests/save_recovery_boot_test.gd') -PassMarker 'PASS: independent save autoload' -TimeoutSeconds 60)) { return $false }
     if (-not (Test-Step -Name "$Pass-menu" -Arguments @('--headless','--path','.','--script','res://tests/menu_boot_test.gd') -PassMarker 'PASS: main menu boot' -TimeoutSeconds 60)) { return $false }
+    if (-not (Test-Step -Name "$Pass-career-boot" -Arguments @('--headless','--path','.','--script','res://tests/career_boot_fast_test.gd') -PassMarker 'PASS: fast saved-career boot and four AIM tabs' -TimeoutSeconds 180)) { return $false }
     if ($Deep) {
         if (-not (Test-Step -Name "$Pass-career-startup" -Arguments @('--headless','--path','.','--script','res://tests/startup_test.gd') -PassMarker 'PASS: actual menu-to-career transition' -TimeoutSeconds 600)) { return $false }
     }

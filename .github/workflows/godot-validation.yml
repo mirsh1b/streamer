@@ -27,7 +27,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p test-output
-          godot --headless --editor --path . --quit 2>&1 | tee test-output/import.log
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
       - name: Compile every production script independently
         shell: bash
@@ -36,6 +36,19 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Verify missing artwork and real fast career startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60s godot --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee test-output/optional-art.log
+          grep -F 'PASS: optional AIM artwork' test-output/optional-art.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load resource|has no resource loaders' test-output/optional-art.log; then exit 1; fi
+          timeout 180s godot --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee test-output/fast-career.log
+          grep -F 'PASS: fast saved-career boot and four AIM tabs' test-output/fast-career.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/fast-career.log; then exit 1; fi
+          timeout 90s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/recheck.log
+          grep -F 'PASS: all production scripts loaded' test-output/recheck.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/recheck.log; then exit 1; fi
       - name: Validate soundtrack and persistent music settings
         shell: bash
         run: |

@@ -12,12 +12,20 @@ func _run() -> void:
 		return
 	var failed := PackedStringArray()
 	var checked := 0
+	var decorative_preload := RegEx.new()
+	decorative_preload.compile("preload\\s*\\(\\s*[\"\']res://[^\"\']+\\.(webp|png|jpg|jpeg|svg|wav|ogg|mp3)[\"\']")
 	var names := directory.get_files()
 	names.sort()
 	for filename in names:
 		if not filename.ends_with(".gd"):
 			continue
 		var path := "res://scripts/" + filename
+		var source := FileAccess.get_file_as_string(path)
+		var unsafe := decorative_preload.search(source)
+		if unsafe != null:
+			failed.append(path)
+			print("COMPILE FAIL: optional asset preload in ",path,": ",unsafe.get_string())
+			continue
 		var script := ResourceLoader.load(path,"Script") as Script
 		checked += 1
 		if script == null or not script.can_instantiate():
