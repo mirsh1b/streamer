@@ -22,13 +22,54 @@ static func fresh() -> Dictionary:
 	return {"balance": 0, "earned": 0, "contract": {}, "invitations": [], "trial": {}, "next_scout": 1, "paid_through": 1, "confidence": 60, "bench_since": 0, "appearances": {"T3": 0, "T2": 0, "T1": 0}, "wins": 0, "matches": 0, "rating_sum": 0.0, "history": [], "events": [], "offers": [], "loan": {}, "amateur": {}, "reputation": 0.0, "professionalism": 65.0, "coach_relation": 65, "win_bonuses": 0, "tournament_maps": 0, "highest_tier": -1, "last_coach_day": -1, "last_loan_day": -100, "transfer_fees": 0, "best_rating": 0.0, "t1_titles": 0, "transfer_history": []}
 
 static func state(c: Dictionary) -> Dictionary:
-	if not c.has("pro_career") or not c["pro_career"] is Dictionary:
-		c["pro_career"] = fresh()
-	var s: Dictionary = c["pro_career"]
-	for key in fresh():
-		if not s.has(key):
-			s[key] = fresh()[key]
+	if not c.get("pro_career", {}) is Dictionary:
+		c["pro_career"] = {}
+	var s: Dictionary = c.get("pro_career", {})
+	var defaults := fresh()
+	for key in defaults:
+		if not s.has(key) or not _compatible(s[key], defaults[key]):
+			s[key] = defaults[key]
+	for tier in TIERS:
+		if not s["appearances"].has(tier):
+			s["appearances"][tier] = 0
+	# Old contracts lacked fields that newer scouting/finance views require.
+	var deal: Dictionary = s["contract"]
+	if not deal.is_empty():
+		var known := team(str(deal.get("tag", "")))
+		if not known.is_empty():
+			var base := terms(str(deal["tag"]))
+			for key in base:
+				if not deal.has(key):
+					deal[key] = base[key]
+			if not deal.has("start"):
+				deal["start"] = int(c.get("day", 1))
+			if not deal.has("end"):
+				deal["end"] = int(deal["start"]) + int(deal["duration"])
+			if not deal.has("win_bonus"):
+				deal["win_bonus"] = 0
+		else:
+			# Retain a legacy contract with an unknown club for inspection.
+			if not deal.has("tier"):
+				deal["tier"] = "T3"
+			if not deal.has("tag"):
+				deal["tag"] = "LEGACY"
+			for key in ["daily", "buyout", "win_bonus"]:
+				if not deal.has(key):
+					deal[key] = 0
+			if not deal.has("start"):
+				deal["start"] = int(c.get("day", 1))
+			if not deal.has("duration"):
+				deal["duration"] = 56
+			if not deal.has("end"):
+				deal["end"] = int(deal["start"]) + int(deal["duration"])
+	c["pro_career"] = s
 	return s
+
+
+static func _compatible(value: Variant, fallback: Variant) -> bool:
+	if fallback is int or fallback is float:
+		return value is int or value is float
+	return typeof(value) == typeof(fallback)
 
 static func team(tag: String, c: Dictionary = {}) -> Dictionary:
 	if not c.is_empty():
@@ -133,7 +174,10 @@ static func scout(c: Dictionary) -> void:
 	var current: Dictionary = s["contract"]
 	var current_tier := -1 if current.is_empty() else TIERS.find(current["tier"])
 	for i in range(2, -1, -1):
-		if i < current_tier or not eligible(c, i):
+		if i < current_tier:
+			continue
+		var exposure: int = int(Accounts.primary(c, "matches", 0)) if i == 0 else int(s["appearances"].get(TIERS[i - 1], 0))
+		if exposure < (8 if i == 0 else 10) or not eligible(c, i):
 			continue
 		var count_before: int = s["invitations"].size() + s["offers"].size()
 		var teams: Array = GameData.scene_rosters()[i]["teams"]

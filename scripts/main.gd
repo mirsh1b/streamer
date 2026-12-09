@@ -146,10 +146,9 @@ func _ready() -> void:
 	startup_stage = "Restoring social and season data"
 	FaceitRules.social(career)
 	FaceitRules.sync_season(career)
-	startup_stage = "Restoring contracts and tournaments"
+	startup_stage = "Restoring professional contract data"
 	ProCareer.state(career)
-	ClubMarket.state(career)
-	ProCareer.scout(career)
+	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	startup_stage = "Preparing interface"
@@ -169,6 +168,22 @@ func _ready() -> void:
 	startup_stage = "Ready"
 	startup_complete = true
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
+	# Non-essential market generation runs after the core career is usable.
+	# Never write a migrated save during startup; the next explicit save commits it.
+	_initialize_career_market.call_deferred()
+
+
+func _initialize_career_market() -> void:
+	if not startup_complete or career.is_empty():
+		return
+	print("Restoring club market")
+	var clubs := ClubMarket.state(career)
+	if clubs.get("clubs", {}).size() != GameData.scene_rosters().size() * 3:
+		push_warning("Club market is incomplete; career remains open. Market data will be retried on access.")
+		return
+	print("Restoring scouting offers")
+	ProCareer.scout(career)
+	print("Club market and scouting ready")
 
 
 func _build_shell() -> void:

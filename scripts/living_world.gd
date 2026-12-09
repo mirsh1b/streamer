@@ -23,7 +23,7 @@ static func _rng(key: String) -> RandomNumberGenerator:
 	return rng
 
 static func _init_player(p: Dictionary, day: int) -> void:
-	if p.has("career_life"):
+	if p.get("career_life", {}) is Dictionary and not p.get("career_life", {}).is_empty():
 		return
 	var rng := _rng(str(p["id"]))
 	var development := Attributes.ensure(p)
@@ -45,8 +45,30 @@ static func ensure(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("living_world", {})
 	var day := int(c.get("day", 1))
 	if not s.is_empty():
+		if not bool(s.get("startup_schema_v2", false)):
+			var defaults := {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0}
+			for key in defaults:
+				if not s.has(key) or (defaults[key] is Dictionary and not s[key] is Dictionary) or (defaults[key] is Array and not s[key] is Array):
+					s[key] = defaults[key]
+			for p in c.get("faceit_players", []):
+				_init_player(p, day)
+				var details: Dictionary = p["career_life"]
+				var fields := {"birth_day": int(Attributes.ensure(p).get("birth_day", 1)), "talent": 1.0, "form": 0.0, "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
+				for key in fields:
+					if not details.has(key) or (fields[key] is Dictionary and not details[key] is Dictionary) or (fields[key] is Array and not details[key] is Array):
+						details[key] = fields[key]
+			for division in Data.scene_rosters():
+				for club in division["teams"]:
+					var tag := str(club["tag"])
+					var row: Dictionary = s["clubs"].get(tag, {}) if s["clubs"].get(tag, {}) is Dictionary else {}
+					var club_defaults := {"tier": str(division["tier"]), "roster": [], "offer": {}, "maps": 0, "wins": 0}
+					for key in club_defaults:
+						if not row.has(key) or (club_defaults[key] is Array and not row[key] is Array) or (club_defaults[key] is Dictionary and not row[key] is Dictionary):
+							row[key] = club_defaults[key]
+					s["clubs"][tag] = row
+			s["startup_schema_v2"] = true
 		return s
-	s = {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0}
+	s = {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0, "startup_schema_v2": true}
 	var by_id := index(c)
 	var by_name := {}
 	var reserved := {}

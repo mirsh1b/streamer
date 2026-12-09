@@ -417,12 +417,34 @@ func _finish_enter_game() -> void:
 	if not bool(candidate.get("startup_complete")):
 		var stage := str(candidate.get("startup_stage"))
 		candidate.queue_free()
-		_load_failed("Career initialization stopped: " + stage)
+		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
 		return
 	candidate.show()
 	tree.current_scene = candidate
 	hide()
 	queue_free()
+
+
+func _recent_script_error() -> String:
+	var path := "user://logs/godot.log"
+	if not FileAccess.file_exists(path):
+		return ""
+	var log := FileAccess.open(path, FileAccess.READ)
+	if log == null:
+		return ""
+	log.seek(maxi(0, log.get_length() - 16000))
+	var lines := log.get_as_text().split("\n")
+	log.close()
+	for i in range(lines.size() - 1, -1, -1):
+		var line := str(lines[i]).strip_edges()
+		if line.contains("SCRIPT ERROR:"):
+			var detail := line
+			for j in range(i + 1, mini(i + 4, lines.size())):
+				if str(lines[j]).contains(".gd:"):
+					detail += " " + str(lines[j]).strip_edges()
+					break
+			return "\n" + detail.left(360)
+	return ""
 
 
 func _career_compile_diagnostic() -> String:

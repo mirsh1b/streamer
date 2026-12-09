@@ -2,6 +2,9 @@ extends SceneTree
 
 const MENU_PATH := "res://scenes/menu.tscn"
 const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Market = preload("res://scripts/club_market.gd")
+const Pro = preload("res://scripts/pro_career.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -23,6 +26,12 @@ func _run() -> void:
 	existing["elo"] = 1777
 	existing["day"] = 42
 	existing["matches"] = 3
+	World.ensure_world(existing)
+	existing["pro_career"] = {"balance": 4200, "appearances": {"T3": 3}, "contract": {}}
+	existing["tournaments"] = {"player_titles": 2, "archive": []}
+	existing["club_market"] = {"clubs": {"POL": {"cash": 12345, "roster": []}}, "last_day": 42}
+	existing["living_world"].erase("events")
+	existing["faceit_players"][0]["career_life"].erase("events")
 	existing["match_archive"] = [{"number": 1, "score": "13:10"}]
 	assert(saves.call("save_career", existing))
 	saves.call("leave_slot")
@@ -47,6 +56,13 @@ func _run() -> void:
 	assert(int(current_scene.get("career")["elo"]) == 1777)
 	assert(int(current_scene.get("career")["day"]) == 42)
 	assert(current_scene.get("career")["faceit_players"].size() == 1000)
+	var restored: Dictionary = current_scene.get("career")
+	assert(int(Pro.state(restored)["balance"]) == 4200)
+	assert(int(restored["tournaments"]["player_titles"]) == 2)
+	var market := Market.state(restored)
+	assert(market["clubs"].size() == 9)
+	assert(int(market["clubs"]["POL"]["cash"]) == 12345)
+	assert(market["clubs"]["POL"]["roster"].size() >= 5)
 	var page := current_scene.get("page_container") as Control
 	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
 	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "OVERVIEW"]:

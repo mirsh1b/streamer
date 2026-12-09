@@ -13,14 +13,23 @@ const TITLES := ["Challenger Cup", "Masters Cup", "Premier Cup"]
 const PAIRS := [[0, 1], [1, 2], [0, 2]]
 
 static func state(c: Dictionary) -> Dictionary:
-	var s: Dictionary = c.get("tournaments", {})
-	if s.is_empty():
-		var today := int(c.get("day", 1))
-		s = {"next_start": today + 2, "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
-		for tier in Data.scene_rosters():
-			for t in tier["teams"]:
-				s["clubs"][t["tag"]] = {"points": 0, "titles": 0, "series": 0, "wins": 0, "maps_won": 0, "maps_lost": 0, "prize": 0}
-		c["tournaments"] = s
+	var s: Dictionary = c.get("tournaments", {}) if c.get("tournaments", {}) is Dictionary else {}
+	var today := int(c.get("day", 1))
+	var defaults := {"next_start": today + 2, "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
+	for key in defaults:
+		var old = s.get(key)
+		var fallback = defaults[key]
+		if not s.has(key) or (not (old is int or old is float) if fallback is int or fallback is float else typeof(old) != typeof(fallback)):
+			s[key] = fallback
+	for tier in Data.scene_rosters():
+		for t in tier["teams"]:
+			var tag := str(t["tag"])
+			var entry: Dictionary = s["clubs"].get(tag, {}) if s["clubs"].get(tag, {}) is Dictionary else {}
+			for key in ["points", "titles", "series", "wins", "maps_won", "maps_lost", "prize"]:
+				if not entry.has(key):
+					entry[key] = 0
+			s["clubs"][tag] = entry
+	c["tournaments"] = s
 	return s
 
 static func rankings(c: Dictionary) -> Array:

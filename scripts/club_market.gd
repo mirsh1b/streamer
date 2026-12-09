@@ -35,33 +35,65 @@ static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration
 	return {"id":p["id"],"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
 
 static func state(c: Dictionary) -> Dictionary:
-	var current: Dictionary = c.get("club_market", {})
-	if not current.is_empty():
+	var current: Dictionary = c.get("club_market", {}) if c.get("club_market", {}) is Dictionary else {}
+	if bool(current.get("startup_schema_v2", false)) and current.get("clubs", {}) is Dictionary:
 		return current
 	var index := _profile_index(c)
 	var by_name := {}
 	for p in index.values():
 		by_name[str(p["name"])] = p
-	var s := {"clubs":{},"news":[],"last_day":int(c.get("day",1)),"last_market":int(c.get("day",1))-7}
+	var s := current
+	var defaults := {"clubs": {}, "news": [], "last_day": int(c.get("day", 1)), "last_market": int(c.get("day", 1)) - 7}
+	for key in defaults:
+		if not s.has(key) or (defaults[key] is Dictionary and not s[key] is Dictionary) or (defaults[key] is Array and not s[key] is Array):
+			s[key] = defaults[key]
 	var used := {}
 	var pool: Array = index.values()
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["elo"]) > int(b["elo"]))
 	var life: Dictionary = c.get("living_world",{})
 	var reserved := {}
 	for tag in life.get("clubs",{}):
-		for id in life["clubs"][tag]["roster"]:
-			reserved[id] = true
+		for id in life["clubs"][tag].get("roster", []):
+			reserved[str(id)] = true
+	for tag in s["clubs"]:
+		var saved_club = s["clubs"][tag]
+		if saved_club is Dictionary:
+			for entry in saved_club.get("roster", []):
+				var id := str(entry.get("id", "")) if entry is Dictionary else str(entry)
+				if index.has(id):
+					reserved[id] = true
 	var divisions := Data.scene_rosters()
 	for tier in range(divisions.size()):
 		for club in divisions[tier]["teams"]:
 			var tag: String = club["tag"]
 			var roster: Array = []
-			var previous: Array = life.get("clubs",{}).get(tag,{}).get("roster",[])
-			for i in range(maxi(6,previous.size())):
+			var previous: Array = life.get("clubs", {}).get(tag, {}).get("roster", [])
+			var saved: Dictionary = s["clubs"].get(tag, {}) if s["clubs"].get(tag, {}) is Dictionary else {}
+			var saved_roster: Array = saved.get("roster", []) if saved.get("roster", []) is Array else []
+			for entry in saved_roster:
+				var id := str(entry.get("id", "")) if entry is Dictionary else str(entry)
+				if not index.has(id) or used.has(id):
+					continue
+				var p: Dictionary = index[id]
+				var role := str(entry.get("role", p.get("preferred_role", "ENTRY"))) if entry is Dictionary else str(p.get("preferred_role", "ENTRY"))
+				if not role in Roles.ROLES:
+					role = str(Roles.ROLES[roster.size() % 5])
+				var deal := _new_deal(p, tier, role, int(c["day"]))
+				if entry is Dictionary:
+					deal.merge(entry, true)
+				deal["id"] = id
+				deal["role"] = role
+				roster.append(deal)
+				used[id] = true
+			for i in range(maxi(6, previous.size())):
+				if roster.size() >= maxi(6, previous.size()):
+					break
 				var role: String = Roles.ROLES[i % 5] if i < 5 else Roles.ROLES[posmod(str(tag).hash()+i,5)]
 				var p: Dictionary = {}
 				if i < previous.size():
-					p = index.get(str(previous[i]),{})
+					p = index.get(str(previous[i]), {})
+					if not p.is_empty() and used.has(p["id"]):
+						p = {}
 				elif i < 5:
 					p = by_name.get(str(club["players"][i]),{})
 					if not p.is_empty() and used.has(p["id"]):
@@ -81,9 +113,16 @@ static func state(c: Dictionary) -> Dictionary:
 				used[p["id"]] = true
 				var days: int = 7 + posmod(str(p["id"]).hash(), int(CONTRACT_DAYS[tier]))
 				roster.append(_new_deal(p,tier,role,int(c["day"]),days))
-			s["clubs"][tag] = {"tag":tag,"tier":tier,"cash":START_CASH[tier],"roster":roster,"income":0,"wages":0,"operations":0,"transfer_in":0,"transfer_out":0,"prizes":0,"bonuses":0,"sponsor":0,"ledger":[]}
+			var club_defaults := {"tag": tag, "tier": tier, "cash": START_CASH[tier], "income": 0, "wages": 0, "operations": 0, "transfer_in": 0, "transfer_out": 0, "prizes": 0, "bonuses": 0, "sponsor": 0, "ledger": []}
+			for key in club_defaults:
+				if not saved.has(key) or (key == "ledger" and not saved[key] is Array):
+					saved[key] = club_defaults[key]
+			saved["tier"] = tier
+			saved["roster"] = roster
+			s["clubs"][tag] = saved
 	c["club_market"] = s
-	_sync_life(c,s,int(c["day"]))
+	_sync_life(c, s, int(c["day"]))
+	s["startup_schema_v2"] = true
 	return s
 
 static func club(c: Dictionary, tag: String) -> Dictionary:
@@ -407,7 +446,7 @@ static func advance(c: Dictionary, through_day: int = -1) -> void:
 # Market contracts are the sole authority for professional membership.
 static func _sync_life(c: Dictionary, s: Dictionary, day: int) -> void:
 	var life: Dictionary = c.get("living_world",{})
-	if life.is_empty():
+	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
 		return
 	var index := _profile_index(c)
 	var assigned := {}
@@ -440,6 +479,10 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int) -> void:
 				moved[str(data["mix"])] = true
 			life["transfers"] = int(life["transfers"])+1
 		var event := {"day":day,"id":id,"text":"%s: %s → %s" % [p["name"],old if not old.is_empty() else "FREE",next if not next.is_empty() else "FREE"]}
+		if not data.get("events", []) is Array:
+			data["events"] = []
+		if not data.has("events"):
+			data["events"] = []
 		data["events"].push_front(event.duplicate())
 		while data["events"].size()>12:
 			data["events"].pop_back()
