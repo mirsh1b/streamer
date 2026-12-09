@@ -1,5 +1,6 @@
 extends RefCounted
 const Memories = preload("res://scripts/career_memories.gd")
+const Agents = preload("res://scripts/career_agents.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Network = preload("res://scripts/career_network.gd")
@@ -258,6 +259,7 @@ static func _offer(c: Dictionary, tag: String) -> Dictionary:
 	deal["cap"] = roundi(float(deal["daily"]) * 1.15)
 	deal["expires"] = int(c["day"]) + 10
 	deal["rounds"] = 0
+	Agents.baseline(deal)
 	return deal
 
 static func offers(c: Dictionary) -> Array:
@@ -281,19 +283,49 @@ static func offers(c: Dictionary) -> Array:
 
 static func negotiate(c: Dictionary, tag: String, salary_percent: int, bonus_percent: int) -> bool:
 	for item in offers(c):
-		if item["tag"] != tag or int(c["day"]) >= int(item["expires"]) or int(item["rounds"]) >= 3:
-			continue
-		item["rounds"] = int(item["rounds"]) + 1
-		var salary := roundi(float(item["daily"]) * clampf(float(salary_percent)/100.0, 1.0, 1.4))
-		var bonus := roundi(float(item["win_bonus"]) * clampf(float(bonus_percent)/100.0, 1.0, 1.5))
-		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]) and _market_script().affordable(c,tag,salary,DynamicCareer.transfer_fee(c),bonus):
-			item["daily"] = salary
-			item["win_bonus"] = bonus
-			note(c, "%s accepted your counteroffer." % tag)
-			return true
-		note(c, "%s rejected your counteroffer. Original terms remain." % tag)
-		return false
+		if str(item.get("tag",""))==tag:
+			return negotiate_terms(c,tag,roundi(float(item["daily"])*clampf(float(salary_percent)/100.0,1.0,1.4)),roundi(float(item.get("win_bonus",0))*clampf(float(bonus_percent)/100.0,1.0,1.5)),int(item["duration"]),int(item.get("buyout",0)),int(item["expires"]))
 	return false
+
+static func negotiate_terms(c: Dictionary,tag: String,daily: int,bonus: int,duration: int,buyout: int,expires: int) -> bool:
+	for item in offers(c):
+		if str(item.get("tag",""))!=tag or int(item.get("expires",0))!=expires or int(c["day"])>=expires or int(item.get("rounds",0))>=3: continue
+		var b := Agents.baseline(item)
+		if daily==int(item["daily"]) and bonus==int(item.get("win_bonus",0)) and duration==int(item["duration"]) and buyout==int(item.get("buyout",0)): return false
+		item["rounds"] = int(item.get("rounds",0))+1
+		var accepted := Agents.acceptable(c,b,daily,bonus,duration,buyout) and bool(_market_script().affordable(c,tag,daily,DynamicCareer.transfer_fee(c),bonus))
+		item["negotiation_result"] = "ACCEPTED" if accepted else "REJECTED"
+		if accepted:
+			item["daily"] = daily
+			item["win_bonus"] = bonus
+			item["duration"] = duration
+			item["buyout"] = buyout
+			Agents.credit(c,item)
+		note(c,"%s accepted your counteroffer." % tag if accepted else "%s rejected your counteroffer. Original terms remain." % tag)
+		Mail.sync(c)
+		return accepted
+	return false
+
+static func hire_agent(c: Dictionary,id: String) -> bool:
+	if not Agents.hire(c,id): return false
+	note(c,"Agent hired: "+str(Agents.active(c)["name"]))
+	return true
+
+static func dismiss_agent(c: Dictionary) -> bool:
+	if not Agents.dismiss(c): return false
+	note(c,"Agent dismissed. Agreed contract fees remain unchanged.")
+	return true
+
+static func self_buyout(c: Dictionary,tag: String,expected_end: int,expected_fee: int) -> bool:
+	var s := state(c)
+	var deal: Dictionary = s["contract"]
+	if deal.is_empty() or str(deal.get("tag",""))!=tag or not s["loan"].is_empty() or int(c["day"])>=int(deal["end"]) or int(deal["end"])!=expected_end: return false
+	var fee := maxi(0,int(deal.get("buyout",0)))
+	if fee!=expected_fee or int(s["balance"])<fee: return false
+	s["balance"] = int(s["balance"])-fee
+	_market_script().post(c,tag,"transfer_in",fee)
+	release(c,"Player paid release clause")
+	return true
 
 static func coach_talk(c: Dictionary, constructive: bool) -> bool:
 	var s := state(c)
@@ -330,6 +362,8 @@ static func loan(c: Dictionary, tag: String) -> bool:
 	deal["start"] = int(c["day"])
 	deal["end"] = mini(int(parent["end"]),int(c["day"])+28)
 	deal["daily"] = maxi(int(parent["daily"]),int(deal["daily"]))
+	for key in ["agent_name","agent_fee","agent_fee_remainder"]:
+		if parent.has(key): deal[key] = parent[key]
 	s["loan"] = {"parent":parent,"end":deal["end"]}
 	s["last_loan_day"] = int(c["day"])
 	s["contract"] = deal
@@ -448,12 +482,13 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 	if not contract.is_empty():
 		var until := mini(day, int(contract["end"]))
 		var elapsed := maxi(0, until - int(s["paid_through"]))
-		var amount := elapsed * int(contract["daily"])
+		var gross := elapsed * int(contract["daily"])
+		var amount := Agents.net(c,contract,gross)
 		var before_income := Memories.income(c)
 		s["balance"] = int(s["balance"]) + amount
-		s["earned"] = int(s["earned"]) + amount
+		s["earned"] = int(s["earned"]) + gross
 		Memories.income_changed(c,before_income)
-		_market_script().post(c,str(contract["tag"]),"wages",-amount)
+		_market_script().post(c,str(contract["tag"]),"wages",-gross)
 		s["paid_through"] = maxi(int(s["paid_through"]), until)
 		if amount>0:
 			var mail_state := Mail.state(c)
@@ -468,6 +503,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		if day >= int(contract["end"]):
 			if not s["loan"].is_empty():
 				var parent: Dictionary = s["loan"]["parent"]
+				if contract.has("agent_fee_remainder"): parent["agent_fee_remainder"] = contract["agent_fee_remainder"]
 				s["loan"] = {}
 				s["contract"] = parent
 				s["paid_through"] = day
@@ -614,6 +650,7 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 		note(c, "Signed first-team contract with %s." % deal["tag"])
 	deal["start"] = int(c["day"])
 	deal["end"] = int(c["day"]) + int(deal["duration"])
+	Agents.lock_contract(c,deal)
 	s["contract"] = deal
 	Memories.unlock(c,"FIRST_CONTRACT",int(c["day"]),str(deal["tag"]))
 	s["highest_tier"] = maxi(int(s["highest_tier"]), TIERS.find(deal["tier"]))
@@ -745,7 +782,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	appearances[tier] = int(appearances.get(tier, 0)) + 1
 	if won:
 		var bonus := int(deal.get("win_bonus",0))
-		s["balance"] = int(s["balance"])+bonus
+		s["balance"] = int(s["balance"])+Agents.net(c,deal,bonus)
 		var before_income := Memories.income(c)
 		s["win_bonuses"] = int(s["win_bonuses"])+bonus
 		Memories.income_changed(c,before_income)

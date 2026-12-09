@@ -3,6 +3,8 @@ extends SceneTree
 const GameData = preload("res://scripts/game_data.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Save = preload("res://scripts/save_manager.gd")
+const Agents = preload("res://scripts/career_agents.gd")
+const Market = preload("res://scripts/club_market.gd")
 
 func _initialize() -> void:
 	var c := GameData.fresh_career()
@@ -85,5 +87,52 @@ func _initialize() -> void:
 	c["day"] = int(s["contract"]["end"])
 	Pro.tick(c)
 	assert(s["contract"].is_empty())
+	_agent_regression(c)
 	print("PASS: scouting gates, trial, contract, salary, official simulation, bench, recovery, transfers to T1, save and expiry.")
 	quit()
+
+func _agent_regression(c: Dictionary) -> void:
+	var s := Pro.state(c)
+	var tag := str(GameData.scene_rosters()[0]["teams"][0]["tag"])
+	Market.club(c,tag)["cash"] = 100000000
+	var offer := Pro._offer(c,tag)
+	s["offers"] = [offer]
+	var base := Agents.baseline(offer)
+	var daily := int(base["daily"])
+	var bonus := int(base["bonus"])
+	var duration := int(base["duration"])
+	var buyout := int(base["buyout"])
+	var expiry := int(offer["expires"])
+	assert(Pro.hire_agent(c,"elite"))
+	assert(not Pro.hire_agent(c,"local"))
+	assert(not Pro.negotiate_terms(c,tag,daily,bonus,duration,buyout,expiry+1))
+	assert(int(offer["rounds"])==0)
+	assert(Pro.negotiate_terms(c,tag,daily,bonus,duration-7,roundi(buyout*0.85),expiry))
+	assert(int(offer["duration"])==duration-7)
+	assert(int(offer["buyout"])==roundi(buyout*0.85))
+	assert(not Pro.negotiate_terms(c,tag,daily*10,bonus,duration,buyout,expiry))
+	assert(int(offer["daily"])==daily and int(offer["rounds"])==2)
+	assert(Pro.negotiate_terms(c,tag,daily+1,bonus,duration-7,roundi(buyout*0.85),expiry))
+	assert(not Pro.negotiate_terms(c,tag,daily,bonus,duration,buyout,expiry))
+	assert(Pro.dismiss_agent(c))
+	assert(Pro.sign(c,tag))
+	var deal: Dictionary = s["contract"]
+	assert(int(deal["agent_fee"])==8 and int(deal["duration"])==duration-7)
+	var gross := int(deal["daily"])*7
+	var before := int(s["balance"])
+	var fees := int(Agents.state(c)["fees_paid"])
+	c["day"] += 7
+	Pro.tick(c)
+	assert(int(s["balance"])-before==gross-floori(gross*0.08))
+	assert(int(Agents.state(c)["fees_paid"])-fees==floori(gross*0.08))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c))
+	assert(int(Pro.state(saved)["contract"]["agent_fee"])==8)
+	assert(int(Agents.state(saved)["fees_paid"])==int(Agents.state(c)["fees_paid"]))
+	var cost := int(deal["buyout"])
+	var end_day := int(deal["end"])
+	s["balance"] = maxi(0,cost-1)
+	assert(not Pro.self_buyout(c,tag,end_day,cost))
+	s["balance"] = cost+100
+	assert(Pro.self_buyout(c,tag,end_day,cost))
+	assert(int(s["balance"])==100 and s["contract"].is_empty())
+	print("PASS: agent hiring, term negotiation, rejected counteroffers, locked commission, save/load and paid release.")

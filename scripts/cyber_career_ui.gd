@@ -6,6 +6,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const Agents = preload("res://scripts/career_agents.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
 const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY","MUSEUM"]
@@ -39,6 +40,8 @@ static func frame(body: Control) -> Control:
 static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summary: Control, amateur: Control, history: Control, results: Control, timeline: Control, rows: Array) -> void:
 	top.name = "CareerDynamicsGroup"
 	market.name = "CareerTransfersGroup"
+	if market.get_child_count()>1:
+		agent_panel(ui,market.get_child(1) as Control)
 	summary.name = "CareerProgressGroup"
 	amateur.name = "CareerAmateurGroup"
 	history.name = "CareerHistoryGroup"
@@ -149,6 +152,14 @@ static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: 
 	_value(ui,parent,loc(ui,"Weekly salary","Зарплата в неделю"),"$%d" % (int(deal["daily"])*7),Design.WHITE)
 	_value(ui,parent,loc(ui,"Win bonus / map","Бонус за победу / карта"),"$%d" % int(deal.get("win_bonus",0)),Design.GREEN)
 	_value(ui,parent,loc(ui,"Buyout","Выкуп"),"$%d" % int(deal["buyout"]),Design.GOLD)
+	if int(deal.get("agent_fee",0))>0:
+		_value(ui,parent,loc(ui,"Agent commission","Комиссия агента"),"%s · %d%%" % [str(deal.get("agent_name","")),int(deal["agent_fee"])],Design.GOLD)
+		_value(ui,parent,loc(ui,"Approx. net salary / week","Зарплата на руки / нед. ≈"),"$%d" % floori(float(deal["daily"])*7.0*(1.0-float(deal["agent_fee"])/100.0)),Design.GREEN)
+	if s["loan"].is_empty() and day<int(deal["end"]):
+		var release_button: Button = ui._button(loc(ui,"Pay release clause","Выкупить контракт"),func(): _release_dialog(ui,deal),false)
+		release_button.name = "AgentSelfBuyout"
+		release_button.disabled = _busy(ui) or int(s["balance"])<int(deal["buyout"])
+		parent.add_child(release_button)
 	Design.meter(ui,parent,loc(ui,"Coach trust","Доверие"),float(s["confidence"]),Design.CYAN)
 	Design.meter(ui,parent,loc(ui,"Coach relation","Отношения"),float(s["coach_relation"]),Design.PINK)
 
@@ -178,12 +189,20 @@ static func offer(ui, parent: Control, offer_data: Dictionary, s: Dictionary) ->
 	_value(ui,card,loc(ui,"Salary / week","Зарплата / нед."),"$%d" % (int(offer_data["daily"])*7))
 	_value(ui,card,loc(ui,"Bonus / win","Бонус / победа"),"$%d" % int(offer_data.get("win_bonus",0)),Design.GREEN)
 	_value(ui,card,loc(ui,"Term / expires","Срок / до дня"),"%d / %d" % [int(offer_data["duration"]),int(offer_data["expires"])])
-	_value(ui,card,loc(ui,"Negotiations / buyout","Переговоры / выкуп"),"%d/3 · $%d" % [int(offer_data["rounds"]),int(offer_data["buyout"])])
+	_value(ui,card,loc(ui,"Negotiations / buyout","Переговоры / выкуп"),"%d/3 · $%d" % [int(offer_data.get("rounds",0)),int(offer_data.get("buyout",0))])
 	var actions := HFlowContainer.new()
 	card.add_child(actions)
-	if int(offer_data["rounds"])<3:
-		ui._career_button(actions,loc(ui,"+15% salary","+15% зарплаты"),"negotiate_salary",tag)
-		ui._career_button(actions,loc(ui,"+25% bonus","+25% бонуса"),"negotiate_bonus",tag)
+	var last := str(offer_data.get("negotiation_result",""))
+	if not last.is_empty():
+		var feedback: Label = ui._label(loc(ui,"Counteroffer accepted","Контрпредложение принято") if last=="ACCEPTED" else loc(ui,"Rejected · previous terms remain","Отказ · прежние условия сохранены"),12,Design.GREEN if last=="ACCEPTED" else Design.GOLD,true)
+		card.add_child(feedback)
+	var fee := maxi(int(offer_data.get("agent_fee",0)),int(Agents.active(ui.career).get("fee",0)))
+	if fee>0: _value(ui,card,loc(ui,"Agent commission at signing","Комиссия при подписании"),"%d%%"%fee,Design.GOLD)
+	if int(offer_data.get("rounds",0))<3:
+		var negotiate: Button = ui._button(loc(ui,"NEGOTIATE","ПЕРЕГОВОРЫ"),func(): _negotiation_dialog(ui,offer_data),false)
+		negotiate.name = "AgentNegotiate_"+tag
+		negotiate.disabled = _busy(ui)
+		actions.add_child(negotiate)
 	if s["loan"].is_empty() and Market.affordable(ui.career,tag,int(offer_data["daily"]),Dynamic.transfer_fee(ui.career),int(offer_data.get("win_bonus",0))):
 		ui._career_button(actions,loc(ui,"ACCEPT CONTRACT","ПРИНЯТЬ"),"sign",tag,true)
 	else:
@@ -294,3 +313,112 @@ static func _museum(ui,parent: Control) -> void:
 	var record: Label = ui._label(detail,14,Design.WHITE,true)
 	record.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(record)
+
+static func _busy(ui) -> bool:
+	return ui.match_busy or ui.activity_busy or ui.planner_running
+
+static func _save_refresh(ui) -> void:
+	var saved: bool = ui.get_node("/root/SaveManager").save_career(ui.career)
+	ui._show_page("CAREER")
+	if not saved: ui._career_line(ui.page_container,loc(ui,"Save failed · progress is in memory only","Ошибка сохранения · прогресс пока только в памяти"),true)
+
+static func agent_panel(ui,parent: Control) -> void:
+	var a := Agents.state(ui.career)
+	var active := Agents.active(ui.career)
+	var card := Design.accent_card(ui,parent,loc(ui,"CAREER AGENT","КАРЬЕРНЫЙ АГЕНТ"),"",Design.VIOLET)
+	card.name = "CareerAgentPanel"
+	parent.move_child(frame(card),0)
+	ui._career_line(card,loc(ui,"Self-represented · no commission","Без агента · без комиссии") if active.is_empty() else "%s · %d%%" % [str(active["name"]),int(active["fee"])],true)
+	ui._career_line(card,loc(ui,"No upfront fee. Commission on salary and win bonuses of new contracts. Dismissal does not cancel agreed fees.","Без аванса. Комиссия с зарплаты и бонусов по новым контрактам. Отказ от агента не отменяет согласованную комиссию."))
+	_value(ui,card,loc(ui,"Total agent fees","Всего комиссий"),"$%d" % int(a["fees_paid"]))
+	if not active.is_empty():
+		var dismiss: Button = ui._button(loc(ui,"Dismiss agent","Отказаться от агента"),func():
+			if not _busy(ui) and Pro.dismiss_agent(ui.career): _save_refresh(ui),false)
+		dismiss.name = "CareerAgentDismiss"
+		dismiss.disabled = _busy(ui)
+		card.add_child(dismiss)
+	if not Agents.can_hire(ui.career):
+		ui._career_line(card,loc(ui,"Next hire/change in %d days","Новый агент через %d дн.") % maxi(0,Agents.CHANGE_DAYS+int(a["last_change"])-int(ui.career["day"])))
+		return
+	for id in Agents.CATALOG:
+		if id==str(a["id"]): continue
+		var agent_id := str(id)
+		var entry: Dictionary = Agents.CATALOG[id]
+		var line := Design.row(card,true,4)
+		var description: Label = ui._label("%s · %d%% · +%d%% %s" % [str(entry["name"]),int(entry["fee"]),roundi(float(entry["leverage"])*100),loc(ui,"leverage","к торгу")],12,Design.WHITE,true)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(description)
+		var hire: Button = ui._button(loc(ui,"Hire","Нанять"),func():
+			if not _busy(ui) and Pro.hire_agent(ui.career,agent_id): _save_refresh(ui),false)
+		hire.name = "CareerAgentHire_"+agent_id
+		hire.disabled = _busy(ui)
+		line.add_child(hire)
+
+static func _release_dialog(ui,deal: Dictionary) -> void:
+	if _busy(ui): return
+	var tag := str(deal["tag"])
+	var expiry := int(deal["end"])
+	var fee := int(deal["buyout"])
+	var dialog := ConfirmationDialog.new()
+	dialog.title = loc(ui,"Leave club","Расторгнуть контракт")
+	dialog.dialog_text = loc(ui,"Pay $%d from your balance to become a free agent?","Заплатить $%d из своего баланса и стать свободным агентом?") % fee
+	dialog.confirmed.connect(func():
+		if not _busy(ui):
+			Pro.self_buyout(ui.career,tag,expiry,fee)
+			_save_refresh(ui)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	ui.add_child(dialog)
+	dialog.popup_centered()
+
+static func _number_row(ui,parent: Control,title: String,value: int,low: int,high: int) -> SpinBox:
+	var line := HBoxContainer.new()
+	parent.add_child(line)
+	var label: Label = ui._label(title,14,Design.WHITE,false)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_child(label)
+	var field := SpinBox.new()
+	field.min_value = mini(low,value)
+	field.max_value = maxi(high,value)
+	field.step = 1
+	field.value = value
+	field.custom_minimum_size.x = 150
+	field.update_on_text_changed = true
+	line.add_child(field)
+	return field
+
+static func _negotiation_dialog(ui,offer: Dictionary) -> void:
+	if _busy(ui): return
+	var b := Agents.baseline(offer)
+	var limits := Agents.limits(b)
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "AgentNegotiationDialog"
+	dialog.title = loc(ui,"Contract negotiation","Переговоры о контракте")+" · "+str(offer["tag"])
+	dialog.ok_button_text = loc(ui,"Send counteroffer","Отправить предложение")
+	dialog.cancel_button_text = loc(ui,"Cancel","Отмена")
+	var content := VBoxContainer.new()
+	content.custom_minimum_size = Vector2(460,0)
+	content.add_theme_constant_override("separation",10)
+	dialog.add_child(content)
+	var active := Agents.active(ui.career)
+	ui._career_line(content,loc(ui,"Rounds remaining: %d. Rejection keeps the last offer.","Осталось раундов: %d. При отказе прежние условия сохраняются.") % (3-int(offer.get("rounds",0))),true)
+	ui._career_line(content,loc(ui,"Self-represented","Переговоры самостоятельно") if active.is_empty() else loc(ui,"Agent: %s · commission %d%%","Агент: %s · комиссия %d%%") % [active["name"],active["fee"]])
+	var daily := _number_row(ui,content,loc(ui,"Salary / day, $","Зарплата / день, $"),int(offer["daily"]),int(limits["daily_min"]),int(limits["daily_max"]))
+	var bonus := _number_row(ui,content,loc(ui,"Win bonus / map, $","Бонус за победу / карта, $"),int(offer.get("win_bonus",0)),0,int(limits["bonus_max"]))
+	var duration := _number_row(ui,content,loc(ui,"Contract duration, days","Срок контракта, дни"),int(offer["duration"]),int(limits["duration_min"]),int(limits["duration_max"]))
+	var buyout := _number_row(ui,content,loc(ui,"Release clause, $","Сумма выкупа, $"),int(offer.get("buyout",0)),int(limits["buyout_min"]),int(limits["buyout_max"]))
+	ui._career_line(content,loc(ui,"Higher salary, shorter term and lower buyout are harder for a club to accept.","Чем выше зарплата, короче срок и ниже выкуп, тем сложнее клубу согласиться."))
+	var tag := str(offer["tag"])
+	var expiry := int(offer["expires"])
+	dialog.confirmed.connect(func():
+		if not _busy(ui):
+			Pro.negotiate_terms(ui.career,tag,int(daily.value),int(bonus.value),int(duration.value),int(buyout.value),expiry)
+			_save_refresh(ui)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	ui.add_child(dialog)
+	dialog.popup_centered(Vector2i(530,380))
