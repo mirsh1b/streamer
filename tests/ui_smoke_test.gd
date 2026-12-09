@@ -667,9 +667,8 @@ func _run() -> void:
 
 
 func _career_navigation(game: Control, page: String) -> void:
-	if game.get("faceit_workspace"):
-		game.call("_exit_faceit_workspace")
-	game.call("_show_page",page)
+	game.call("_open_career_page",page)
+	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Career navigation inherited FACEIT: "+page)
 
 func _assert_page_theme(game: Control, page: String) -> void:
 	var body := game.get("page_container") as Control

@@ -53,12 +53,14 @@ static func build(ui, parent: Control) -> void:
 		inputs.add_child(column)
 		column.add_child(ui._label(ui._t("TRAINING")+" %d" % (index+1),12,ui.MUTED,true))
 		var choice := _option(column,["NONE"]+Planner.FOCUSES,str(p["training"][index]) if index<p["training"].size() else "NONE",ui)
+		choice.name = "PlannerTraining"+str(index)
 		choice.disabled = busy
 		picks.append(choice)
 	var match_column := VBoxContainer.new()
 	inputs.add_child(match_column)
 	match_column.add_child(ui._label("FACEIT · "+ui._t("MATCHES"),12,ui.MUTED,true))
 	var count := SpinBox.new()
+	count.name = "PlannerMatchCount"
 	count.min_value=0
 	count.max_value=Calendar.MAX_MATCHES
 	count.step=1
@@ -70,6 +72,7 @@ static func build(ui, parent: Control) -> void:
 	inputs.add_child(map_column)
 	map_column.add_child(ui._label(ui._t("MAP"),12,ui.MUTED,true))
 	var map_picker := _option(map_column,["AUTO"]+Attributes.MAPS,str(p["map"]),ui)
+	map_picker.name = "PlannerMap"
 	map_picker.disabled = busy
 	var draft_notice: Label = ui._label("Несохранённые изменения расписания. Сохрани перед симуляцией." if ui.ui_language=="ru" else "Unsaved schedule changes. Save before simulating.",12,ui.MUTED,true)
 	draft_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

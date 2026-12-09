@@ -358,7 +358,7 @@ func _build_shell() -> void:
 			caption = _t("SETTINGS")
 		elif page_id == "AIM":
 			side_column.add_child(_label("MORE", 10, CyberDesign.MUTED, true))
-		var callback := Callable(self,"_open_profile").bind("you") if page_id=="PROFILE" else Callable(self,"_show_page").bind(page_id)
+		var callback := Callable(self,"_open_career_page").bind(page_id)
 		var nav_button := _button("", callback, false)
 		nav_button.text = caption
 		nav_button.tooltip_text = nav_button.text
@@ -528,7 +528,7 @@ func _show_page(page_id: String) -> void:
 	# Career routes cannot silently dismiss the site; only the exit action does.
 	if faceit_workspace and page_id not in FACEIT_PAGES:
 		return
-	if page_id in ["FACEIT","FACEIT_SEASON"]:
+	if page_id == "FACEIT":
 		faceit_workspace = true
 	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
 		room_open = false
@@ -721,6 +721,18 @@ func _sync_faceit_shell() -> void:
 	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.LINE,0))
 	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.CYAN.darkened(0.55),0))
 
+
+func _open_career_page(page_id: String) -> void:
+	# Explicit career navigation must never inherit an embedded site session.
+	if faceit_workspace and page_id!="FACEIT":
+		if match_busy or activity_busy:
+			return
+		faceit_workspace = false
+		room_open = false
+	if page_id=="PROFILE":
+		_open_profile("you")
+	else:
+		_show_page(page_id)
 
 func _exit_faceit_workspace() -> void:
 	if match_busy or activity_busy:
@@ -3054,7 +3066,7 @@ func _build_live_matches() -> void:
 	page_container.add_child(controls)
 	if not faceit_workspace:
 		_build_clock_controls(controls)
-		controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
+		controls.add_child(_button("CALENDAR", Callable(self, "_open_career_page").bind("CALENDAR"), false))
 	controls.add_child(_button("FRIENDS", Callable(self, "_set_social_tab").bind("FRIENDS"), false))
 	var reserved := party_ids.duplicate()
 	for side in ["ours", "theirs"]:

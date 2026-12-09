@@ -13,10 +13,10 @@ const Roles = preload("res://scripts/role_system.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const MAX_DAYS := 3650
-const FOCUSES := ["AIM","UTILITY","GAME SENSE","MOVEMENT"]
+const FOCUSES := ["AIM","UTILITY","GAME SENSE","MOVEMENT","CLUTCH","TEAM PLAY"]
 
 static func default_plan(weekday: int) -> Dictionary:
-	return {"training": [FOCUSES[weekday % FOCUSES.size()]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO"}
+	return {"training": [FOCUSES[weekday % 4]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO"}
 
 static func clean_plan(value: Variant) -> Dictionary:
 	var p: Dictionary = value if value is Dictionary else {}

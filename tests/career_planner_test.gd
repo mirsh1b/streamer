@@ -22,6 +22,7 @@ func _initialize() -> void:
 	Planner.clear_date(c,8)
 	assert(Planner.plan(c,8)["matches"]==1)
 	assert(Planner.clean_plan({"training":["BAD","AIM","UTILITY","MOVEMENT","AIM"],"matches":999})["training"].size()==3)
+	assert(Planner.clean_plan({"training":["CLUTCH","TEAM PLAY"],"matches":0})["training"]==["CLUTCH","TEAM PLAY"])
 	assert(Planner.clean_plan({"matches":INF})["matches"]==0)
 	assert(Planner.clean_plan({"matches":1e30})["matches"]==Calendar.MAX_MATCHES)
 	var before := Planner.snapshot(c)
