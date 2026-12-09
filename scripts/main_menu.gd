@@ -4,7 +4,7 @@ const Settings = preload("res://scripts/game_settings.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
 const BG := Color("#090e17")
-const PANEL := Color("#111b29")
+const PANEL := Color("#121e2c")
 const LINE := Color("#293748")
 const TEXT := Color("#edf3fa")
 const MUTED := Color("#91a4b8")
@@ -29,7 +29,6 @@ var status := ""
 var name_input: LineEdit
 var selected_slot := 0
 var transitioning := false
-var menu_fade: Tween
 var display_options: OptionButton
 var resolution_options: OptionButton
 var fps_options: OptionButton
@@ -133,14 +132,21 @@ func _build_shell() -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 38)
+		margin.add_theme_constant_override("margin_" + side, 30)
 	scroll.add_child(margin)
 	var frame := VBoxContainer.new()
 	frame.add_theme_constant_override("separation", 25)
 	margin.add_child(frame)
 	var top := HBoxContainer.new()
 	frame.add_child(top)
-	top.add_child(_label("N / NEXT ROUND", 24, LIME))
+	var mark := PanelContainer.new()
+	mark.custom_minimum_size = Vector2(44, 44)
+	mark.add_theme_stylebox_override("panel", _style(LIME, LIME, 8))
+	top.add_child(mark)
+	var monogram := _label("N", 26, BG)
+	monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.add_child(monogram)
+	top.add_child(_label("NEXT ROUND", 26, TEXT))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(space)
@@ -152,7 +158,7 @@ func _build_shell() -> void:
 	var sidebar := _panel(body)
 	var sidebar_panel := sidebar.get_parent().get_parent() as PanelContainer
 	sidebar_panel.size_flags_horizontal = Control.SIZE_FILL
-	sidebar_panel.custom_minimum_size.x = 280
+	sidebar_panel.custom_minimum_size.x = 250
 	sidebar.add_child(_label("MAIN MENU", 13, MUTED))
 	for entry in [["HOME", "01   HOME"], ["SLOTS", "02   CAREERS"], ["SETTINGS", "03   SETTINGS"], ["ABOUT", "04   ABOUT"]]:
 		var id: String = entry[0]
@@ -185,7 +191,9 @@ func _show_view(view: String) -> void:
 		child.queue_free()
 	for key in nav:
 		var item: Button = nav[key]
-		item.add_theme_color_override("font_color", LIME if key == view else TEXT)
+		var active: bool = key == view or (key == "SLOTS" and view == "CREATE")
+		item.add_theme_color_override("font_color", LIME if active else TEXT)
+		item.add_theme_stylebox_override("normal", _style(Color("#263821") if active else PANEL, LIME if active else LINE, 8))
 	match view:
 		"SLOTS":
 			_build_slots()
@@ -206,11 +214,6 @@ func _show_view(view: String) -> void:
 		content.modulate.a = 0.65
 		view_tween = create_tween()
 		view_tween.tween_property(content, "modulate:a", 1.0, 0.15)
-	if menu_fade != null and menu_fade.is_valid():
-		menu_fade.kill()
-	content.modulate.a = 0.4
-	menu_fade = create_tween()
-	menu_fade.tween_property(content, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _header(kicker: String, heading: String, description: String) -> void:
@@ -221,28 +224,66 @@ func _header(kicker: String, heading: String, description: String) -> void:
 
 func _build_home() -> void:
 	_header("01 / SEASON ZERO", "YOUR NEXT ROUND.", "From anonymous rookie to the professional stage. Build a name that means something.")
-	var hero := _panel(content, 245)
-	hero.add_child(_label("THE CAREER", 15, LIME))
-	hero.add_child(_label("MAKE IT TO THE TOP.", 38, TEXT, true))
-	hero.add_child(_label("Train. Queue FACEIT. Earn contracts. Compete against a living ladder of 1,000 players.", 19, MUTED, true))
+	var hero := _panel(content, 330)
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 24)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero.add_child(split)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override("separation", 12)
+	split.add_child(copy)
+	copy.add_child(_label("THE CAREER  /  5V5", 14, LIME))
+	copy.add_child(_label("MAKE IT TO THE TOP.", 39, TEXT, true))
+	copy.add_child(_label("Train. Queue FACEIT. Earn contracts. Compete against a living ladder of 1,000 players.", 17, MUTED, true))
 	var latest := SaveManager.latest_slot()
-	var continue_button := _button("CONTINUE CAREER   →", _open_slot.bind(latest), true)
-	continue_button.disabled = latest == 0
-	hero.add_child(continue_button)
+	var vacant := 0
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		if not bool(SaveManager.slot_info(slot).get("occupied", false)):
+			vacant = slot
+			break
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	copy.add_child(gap)
 	if latest > 0:
 		var info := SaveManager.slot_info(latest)
-		hero.add_child(_label("%s  /  %d ELO  /  DAY %d" % [info["name"], info["elo"], info["day"]], 16, MUTED, true))
+		copy.add_child(_label("LAST PLAYED", 12, LIME))
+		copy.add_child(_label("%s  /  %d ELO  /  %s %d" % [info["name"], info["elo"], _t("DAY"), info["day"]], 16, TEXT, true))
+		var resume := _button("CONTINUE CAREER   →", _open_slot.bind(latest), true)
+		resume.name = "PrimaryCareerAction"
+		copy.add_child(resume)
+	elif vacant > 0:
+		copy.add_child(_label("No career yet. Choose a slot to get started.", 15, MUTED, true))
+		var start := _button("START CAREER   →", _start_create.bind(vacant), true)
+		start.name = "PrimaryCareerAction"
+		copy.add_child(start)
 	else:
-		hero.add_child(_label("No career yet. Choose a slot to get started.", 16, MUTED, true))
-	hero.add_child(_button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS")))
+		var recover := _button("MANAGE CAREERS", _show_view.bind("SLOTS"), true)
+		recover.name = "PrimaryCareerAction"
+		copy.add_child(recover)
+	copy.add_child(_button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS")))
+	var art := HeroArt.new()
+	art.custom_minimum_size = Vector2(240, 260)
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art.size_flags_stretch_ratio = 0.8
+	split.add_child(art)
 	var features := HBoxContainer.new()
 	features.add_theme_constant_override("separation", 14)
 	content.add_child(features)
-	for data in [["1,000", "FACEIT COMPETITORS"], ["3", "CAREER SLOTS"], ["T3 → T1", "PROGRESSION"]]:
+	for data in [["1,000", "FACEIT COMPETITORS", "01"], [str(SaveManager.SLOT_COUNT), "CAREER SLOTS", "02"], ["T3 → T1", "PROGRESSION", "03"]]:
 		var feature := _panel(features, 112)
-		feature.add_child(_label(data[0], 28, LIME))
-		feature.add_child(_label(data[1], 13, MUTED, true))
-
+		feature.add_child(_label(data[2] + "  /  " + _t(data[1]), 12, MUTED, true))
+		feature.add_child(_label(data[0], 32, LIME))
+	var journey := _panel(content)
+	journey.add_child(_label("THE ROAD TO PRO", 13, LIME))
+	var stages := HBoxContainer.new()
+	stages.add_theme_constant_override("separation", 12)
+	journey.add_child(stages)
+	for stage in ["ROOKIE", "FACEIT", "T3", "T2", "T1"]:
+		var chip := _label(stage, 17, TEXT if stage != "T1" else LIME)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stages.add_child(chip)
 
 func _build_slots() -> void:
 	_header("02 / SAVE GAMES", "Choose your career.", "Three independent careers. Each slot contains its own progress, statistics and FACEIT world.")
@@ -278,6 +319,8 @@ func _build_slots() -> void:
 
 
 func _start_create(slot: int) -> void:
+	if transitioning:
+		return
 	selected_slot = slot
 	status = ""
 	_show_view("CREATE")
@@ -316,6 +359,7 @@ func _create_from_input() -> void:
 		status = "Could not create career. Check nickname and available disk space."
 		_show_view("CREATE")
 		return
+	status = ""
 	_enter_game()
 
 
@@ -326,6 +370,7 @@ func _open_slot(slot: int) -> void:
 		status = "Unable to load this slot."
 		_show_view("SLOTS")
 		return
+	status = ""
 	_enter_game()
 
 
@@ -335,6 +380,7 @@ func _enter_game() -> void:
 	transitioning = true
 	var loading := _label("LOADING CAREER... / ЗАГРУЗКА КАРЬЕРЫ...", 17, LIME, true)
 	content.add_child(loading)
+	content.move_child(loading, 0)
 	# Keep the menu visible until the new scene proves that it initialized.
 	_finish_enter_game.call_deferred()
 
@@ -342,7 +388,7 @@ func _enter_game() -> void:
 func _finish_enter_game() -> void:
 	await get_tree().process_frame
 	var packed := ResourceLoader.load(MainScene) as PackedScene
-	if packed == null:
+	if packed == null or not packed.can_instantiate():
 		_load_failed("Career scene could not be loaded. Check Godot output.")
 		return
 	var candidate := packed.instantiate() as Control
@@ -373,7 +419,7 @@ func _finish_enter_game() -> void:
 func _load_failed(reason: String) -> void:
 	transitioning = false
 	SaveManager.leave_slot()
-	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + " Save was not changed."
+	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + " Career files retained."
 	push_error(status)
 	_show_view("SLOTS")
 
@@ -392,6 +438,8 @@ func _confirm(title: String, message: String, action: Callable) -> void:
 
 
 func _delete_prompt(slot: int) -> void:
+	if transitioning:
+		return
 	_confirm("DELETE CAREER?", "Permanently delete slot %02d and its backup? This cannot be undone." % slot, _delete_slot.bind(slot))
 
 
@@ -401,6 +449,8 @@ func _delete_slot(slot: int) -> void:
 
 
 func _quit_prompt() -> void:
+	if transitioning:
+		return
 	_confirm("EXIT NEXT ROUND?", "Quit the game? Career progress is saved locally.", get_tree().quit)
 
 
@@ -514,3 +564,34 @@ func _build_about() -> void:
 
 func _t(value: String) -> String:
 	return InterfaceUI.translate(value, ui_language)
+
+
+# Resolution-independent, original vector art. No external asset or runtime download.
+class HeroArt extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var accent := Color("#c4f447")
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#0b1420"))
+		for j in range(1, 10):
+			var x := w * float(j) / 10.0
+			draw_line(Vector2(x, 0), Vector2(x, h), Color("#182838"), 1.0)
+		for j in range(1, 7):
+			var y := h * float(j) / 7.0
+			draw_line(Vector2(0, y), Vector2(w, y), Color("#182838"), 1.0)
+		var center := Vector2(w * 0.53, h * 0.46)
+		var r := minf(w, h) * 0.32
+		draw_circle(center, r * 1.20, Color(0.42, 0.62, 0.25, 0.06))
+		draw_arc(center, r * 1.12, 0.0, TAU, 72, Color("#304154"), 1.0, true)
+		draw_arc(center, r * 0.87, -PI * 0.88, PI * 0.35, 48, accent, 3.0, true)
+		draw_arc(center, r * 0.68, PI * 0.15, PI * 1.50, 48, Color("#426754"), 2.0, true)
+		var shape := PackedVector2Array([center + Vector2(-0.49, 0.53) * r, center + Vector2(-0.49, -0.53) * r, center + Vector2(-0.18, -0.53) * r, center + Vector2(0.28, 0.09) * r, center + Vector2(0.28, -0.53) * r, center + Vector2(0.53, -0.53) * r, center + Vector2(0.53, 0.53) * r, center + Vector2(0.23, 0.53) * r, center + Vector2(-0.22, -0.09) * r, center + Vector2(-0.22, 0.53) * r])
+		draw_colored_polygon(shape, accent)
+		var font := ThemeDB.fallback_font
+		draw_string(font, Vector2(16, 27), "NR / COMPETITIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a5b5c5"))
+		draw_string(font, Vector2(16, h - 17), "MR12   //   5V5   //   EU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
+		draw_line(Vector2(12, h - 42), Vector2(w - 12, h - 42), Color("#304154"), 1.0)

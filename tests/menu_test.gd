@@ -98,6 +98,12 @@ func _run() -> void:
 	await process_frame
 	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), 0.9))
 	assert(menu.call("_t", "MAIN MENU") == "ГЛАВНОЕ МЕНЮ")
+	menu.call("_show_view", "HOME")
+	await process_frame
+	var home := menu.get("content") as Control
+	assert(is_equal_approx(home.modulate.a, 1.0), "Disabled transitions must not fade the menu.")
+	var primary := home.find_child("PrimaryCareerAction", true, false) as Button
+	assert(primary != null and not primary.disabled, "Home must offer an actionable career button.")
 	menu.queue_free()
 	await process_frame
 	saves.call("leave_slot")

@@ -15,6 +15,10 @@ const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
 const RU := {
+	"THE CAREER  /  5V5": "КАРЬЕРА / 5 НА 5",
+	"LAST PLAYED": "ПОСЛЕДНЯЯ КАРЬЕРА",
+	"MANAGE CAREERS": "УПРАВЛЕНИЕ КАРЬЕРАМИ",
+	"THE ROAD TO PRO": "ПУТЬ В ПРОФЕССИОНАЛЫ",
 	"01   OVERVIEW": "01   ОБЗОР",
 	"02   FACEIT HUB": "02   FACEIT",
 	"03   YOUR SQUAD": "03   СОСТАВ",

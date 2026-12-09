@@ -447,20 +447,32 @@ func _return_to_menu() -> void:
 
 func _build_overview() -> void:
 	_add_page_header("CAREER / SEASON 01", _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
-	var day_card := _card(page_container, "DAILY PLAN", Calendar.stamp(career), 0)
-	day_card.add_child(_label("%s: %d / 100" % [_t("ENERGY"), int(Calendar.state(career)["energy"])], 15, ACCENT, true))
-	day_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), true))
-
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
 	page_container.add_child(hero_row)
 
-	var intro := _card(hero_row, "", "", 225)
-	intro.add_child(_badge(ProCareer.status(career), ACCENT_DARK, ACCENT))
-	intro.add_child(_label("FROM PUBLIC LOBBIES\nTO THE BIG STAGE", 29, TEXT, true))
-	intro.add_child(_label("Build your career through FACEIT, team trials and professional contracts.", 13, MUTED, false))
+	var intro := _card(hero_row, "PLAYER STATUS", "", 225)
+	var identity := HBoxContainer.new()
+	identity.add_theme_constant_override("separation", 14)
+	intro.add_child(identity)
+	identity.add_child(VisualAssets.view(VisualAssets.avatar("you"), Vector2(78, 78)))
+	var identity_text := VBoxContainer.new()
+	identity_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(identity_text)
+	var nickname := _label(str(career.get("player_name", "ROOKIE")), 27, TEXT, true)
+	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	identity_text.add_child(nickname)
+	identity_text.add_child(_badge(ProCareer.status(career), ACCENT_DARK, ACCENT))
+	identity_text.add_child(_label("%s  /  %s" % [FaceitRules.label(int(career["elo"])), str(career["preferred_role"])], 13, MUTED, true))
 	intro.add_child(_button("ENTER FACEIT HUB   →", Callable(self, "_show_page").bind("FACEIT"), true))
 	intro.add_child(_button("CAREER & TRANSFERS   →", Callable(self, "_show_page").bind("CAREER"), false))
+
+	var day_card := _card(hero_row, "DAILY PLAN", Calendar.stamp(career), 225)
+	var energy := int(Calendar.state(career)["energy"])
+	day_card.add_child(_label("%s: %d / 100" % [_t("ENERGY"), energy], 22, ACCENT, true))
+	day_card.add_child(_progress(float(energy), ACCENT))
+	day_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), true))
+	day_card.add_child(_button("05   TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 
 	var target_card := _card(hero_row, "NEXT MILESTONE", "YOUR FIRST PROFESSIONAL GATE", 225)
 	var current_elo := int(career.get("elo", 650))
@@ -1460,8 +1472,8 @@ func _add_page_header(kicker: String, title: String, description: String) -> voi
 
 func _add_stat_card(parent: Control, title: String, value: String, note: String) -> void:
 	var card := _card(parent, title, "", 108)
-	card.add_child(_label(value, 24, TEXT, true))
-	card.add_child(_label(note, 10, MUTED, false))
+	card.add_child(_label(value, 30, ACCENT if title == "CURRENT ELO" else TEXT, true))
+	card.add_child(_label(note, 11, MUTED, false))
 
 
 func _card(parent: Control, heading: String = "", subheading: String = "", min_height: float = 0.0) -> VBoxContainer:

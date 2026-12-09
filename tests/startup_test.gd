@@ -50,15 +50,18 @@ func _run() -> void:
 	await process_frame
 	saves.call("leave_slot")
 	assert(saves.call("delete_slot", 1))
-	assert(saves.call("create_slot", 2, "NewProbe"))
-	saves.call("leave_slot")
 	var new_menu := menu_scene.instantiate() as Control
 	new_menu.set("settings_path", folder.path_join("settings.cfg"))
 	new_menu.set("preferences_path", folder.path_join("ui.cfg"))
 	root.add_child(new_menu)
 	current_scene = new_menu
 	await process_frame
-	new_menu.call("_open_slot", 2)
+	new_menu.call("_start_create", 2)
+	await process_frame
+	var input := new_menu.get("name_input") as LineEdit
+	assert(input != null)
+	input.text = "NewProbe"
+	new_menu.call("_create_from_input")
 	for i in range(120):
 		await process_frame
 		if current_scene != new_menu:
