@@ -92,6 +92,50 @@ static func next_opponent(cup: Dictionary) -> String:
 	var index := remaining.find("you")
 	return str(remaining[index ^ 1]) if index>=0 and (index ^ 1)<remaining.size() else ""
 
+static func is_final(cup: Dictionary, stage: int = -1) -> bool:
+	return (int(cup.get("stage",0)) if stage<0 else stage)==rounds_for(int(cup.get("capacity",8)))-1
+
+# A player final advances one map per action, so the existing calendar charges
+# exactly one duel's time and energy and persists the series between maps.
+static func final_series(cup: Dictionary) -> Dictionary:
+	var series: Dictionary = cup.get("final_series",{}) if cup.get("final_series",{}) is Dictionary else {}
+	var remaining: Array = cup.get("remaining",[])
+	if remaining.size()!=2:
+		return {}
+	var maps: Array = series.get("maps",[]) if series.get("maps",[]) is Array else []
+	var score := [0,0]
+	var valid: Array = []
+	if str(series.get("a",""))==str(remaining[0]) and str(series.get("b",""))==str(remaining[1]):
+		for map_result in maps:
+			if not map_result is Dictionary or valid.size()>=3 or maxi(score[0],score[1])>=2:
+				break
+			var a_score := int(map_result.get("our_score",-1))
+			var b_score := int(map_result.get("enemy_score",-1))
+			var timeline = map_result.get("rounds",[])
+			if mini(a_score,b_score)<0 or maxi(a_score,b_score)!=13 or mini(a_score,b_score)>=13 or not timeline is Array or timeline.size()!=a_score+b_score or timeline.count(0)!=a_score or timeline.count(1)!=b_score:
+				break
+			score[0 if a_score>b_score else 1] += 1
+			valid.append(map_result)
+	return {"a":str(remaining[0]),"b":str(remaining[1]),"wins":score,"maps":valid}
+
+static func _series_map(a: Dictionary,b: Dictionary,cup: Dictionary,stage: int,index: int,map_index: int) -> Dictionary:
+	return simulate(a,b,str(cup["mode"]),int(cup["seed"])+stage*100+index+map_index*1009)
+
+static func _own_result(result: Dictionary, a: Dictionary, a_id: String, b_id: String) -> Dictionary:
+	if a_id=="you":
+		return result.duplicate(true)
+	if b_id!="you":
+		return {}
+	var own := result.duplicate(true)
+	own["a"] = "you"
+	own["b"] = a_id
+	own["name"] = str(a.get("name",a_id))
+	own["our_score"] = result["enemy_score"]
+	own["enemy_score"] = result["our_score"]
+	own["won"] = not bool(result["won"])
+	own["rounds"] = result["rounds"].map(func(w): return 1-int(w))
+	return own
+
 static func power(p: Dictionary, mode: String) -> float:
 	return _weighted(Attributes.ensure(p)["attributes"], mode)
 
@@ -369,7 +413,16 @@ static func expire(c: Dictionary) -> void:
 			var b_id := str(remaining[i+1])
 			if a_id == "you" or b_id == "you":
 				var winner := b_id if a_id=="you" else a_id
-				cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"0:13" if a_id=="you" else "13:0","winner":winner,"forfeit":true})
+				var record := {"stage":stage,"a":a_id,"b":b_id,"score":"0:13" if a_id=="you" else "13:0","winner":winner,"forfeit":true}
+				if is_final(cup,stage):
+					var series := final_series(cup)
+					var wins: Array = series["wins"]
+					wins[1 if a_id=="you" else 0] = 2
+					record["score"] = "%d:%d" % wins
+					record["best_of"] = 3
+					record["maps"] = series["maps"]
+					cup.erase("final_series")
+				cup["results"].append(record)
 				winners.append(winner)
 			else:
 				winners.append(_npc_cup_pair(c, cup, a_id, b_id, stage, i))
@@ -639,6 +692,8 @@ static func cup_match(c: Dictionary) -> Dictionary:
 	var cup: Dictionary = state(c)["cup"]
 	if cup.get("status", "") != "ACTIVE":
 		return {}
+	if is_final(cup):
+		return _play_final_map(c,cup)
 	var remaining: Array = cup["remaining"]
 	var stage := int(cup["stage"])
 	var winners: Array = []
@@ -654,18 +709,8 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
 		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id})
 		winners.append(a_id if result["won"] else b_id)
-		if a_id=="you":
-			own = result
-		elif b_id=="you":
-			# Normalize personal history to the user's perspective.
-			own = result.duplicate(true)
-			own["a"] = "you"
-			own["b"] = a_id
-			own["name"] = str(a.get("name",a_id))
-			own["our_score"] = result["enemy_score"]
-			own["enemy_score"] = result["our_score"]
-			own["won"] = not bool(result["won"])
-			own["rounds"] = result["rounds"].map(func(w): return 1-int(w))
+		if a_id=="you" or b_id=="you":
+			own = _own_result(result,a,a_id,b_id)
 	if not own.is_empty():
 		_remember(c, own, false)
 	cup["remaining"] = winners
@@ -678,9 +723,62 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		_finish_cup(c,"ELIMINATED",0)
 	return own
 
+static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
+	var series := final_series(cup)
+	if series.is_empty():
+		return {}
+	var a_id: String = series["a"]
+	var b_id: String = series["b"]
+	var a: Dictionary = c if a_id=="you" else World.profile(c,a_id)
+	var b: Dictionary = c if b_id=="you" else World.profile(c,b_id)
+	if a.is_empty() or b.is_empty():
+		return {}
+	var wins: Array = series["wins"]
+	var maps: Array = series["maps"]
+	if maxi(wins[0],wins[1])>=2:
+		return {}
+	var stage := int(cup["stage"])
+	var result := _series_map(a,b,cup,stage,0,maps.size())
+	maps.append(result.duplicate(true))
+	wins[0 if result["won"] else 1] += 1
+	cup["final_series"] = series
+	var own := _own_result(result,a,a_id,b_id)
+	own["best_of"] = 3
+	own["series_map"] = maps.size()
+	own["series_score"] = "%d:%d" % (wins if a_id=="you" else [wins[1],wins[0]])
+	_remember(c,own,false)
+	var opponent: Dictionary = b if a_id=="you" else a
+	Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(own["enemy_score"])-int(own["our_score"]))/26.0,not bool(own["won"]),own["rounds"].size(),true)
+	if maxi(wins[0],wins[1])<2:
+		return own
+	var winner := a_id if wins[0]==2 else b_id
+	cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"%d:%d"%wins,"winner":winner,"best_of":3,"maps":maps.duplicate(true)})
+	cup["remaining"] = [winner]
+	cup["stage"] = stage+1
+	cup["champion"] = winner
+	cup.erase("final_series")
+	_finish_cup(c,"CHAMPION" if winner=="you" else "ELIMINATED",prize_for(cup,winner=="you"))
+	return own
+
 static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: String, stage: int, index: int) -> String:
 	var a := World.profile(c, a_id)
 	var b := World.profile(c, b_id)
+	if is_final(cup,stage):
+		var maps: Array = []
+		var wins := [0,0]
+		var missing := a.is_empty() or b.is_empty()
+		if missing:
+			wins[1 if a.is_empty() else 0] = 2
+		else:
+			while maxi(wins[0],wins[1])<2:
+				var played := _series_map(a,b,cup,stage,index,maps.size())
+				maps.append(played)
+				wins[0 if played["won"] else 1] += 1
+				Form.update(a,"AIM_DUEL",int(c["day"]),1.0,bool(played["won"]),played["rounds"].size(),true)
+				Form.update(b,"AIM_DUEL",int(c["day"]),1.0,not bool(played["won"]),played["rounds"].size(),true)
+		var champion := a_id if wins[0]==2 else b_id
+		cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"%d:%d"%wins,"winner":champion,"best_of":3,"maps":maps,"forfeit":missing})
+		return champion
 	# Archived or missing contestants cannot crash an unattended bracket.
 	var result := simulate(a,b,str(cup["mode"]),int(cup["seed"])+stage*100+index) if not a.is_empty() and not b.is_empty() else {"won":not a.is_empty(),"our_score":13 if not a.is_empty() else 0,"enemy_score":0 if not a.is_empty() else 13}
 	var winner := a_id if result["won"] else b_id

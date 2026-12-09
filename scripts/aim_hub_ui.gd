@@ -346,6 +346,15 @@ static func cup_pairs(cup: Dictionary) -> Array:
 			var pair := {"a": str(entrants[i*2]) if i*2 < entrants.size() else "", "b": str(entrants[i*2+1]) if i*2+1 < entrants.size() else "", "score":"—:—", "winner":""}
 			if i < played.size():
 				pair = played[i]
+			elif Aim.is_final(cup,stage):
+				pair["best_of"] = 3
+				if cup.get("status","")=="ACTIVE" and Aim.is_final(cup):
+					var series := Aim.final_series(cup)
+					if not series.is_empty():
+						pair["a"] = series["a"]
+						pair["b"] = series["b"]
+						pair["score"] = "%d:%d" % series["wins"]
+						pair["maps"] = series["maps"]
 			stages[stage].append(pair)
 			next.append(str(pair.get("winner","")))
 		entrants = next
@@ -374,7 +383,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	bracket.name = "AimCupBracket"
 	var stages := cup_pairs(cup)
 	var headers := row(bracket, 18)
-	var captions := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
+	var captions := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final · BO3","Финал · BO3")]
 	for caption in captions.slice(4-stages.size()):
 		var h := label(caption, 12, MUTED, true)
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -405,6 +414,11 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 				var score := label(scores[i] if scores.size()==2 else "—",14,tint)
 				score.custom_minimum_size.x = 24
 				r.add_child(score)
+			if int(pair.get("best_of",1))==3:
+				var scores_by_map: Array[String] = []
+				for map_result in pair.get("maps",[]):
+					scores_by_map.append("%d:%d" % [int(map_result["our_score"]),int(map_result["enemy_score"])])
+				c.add_child(label("BO3"+(" · "+" / ".join(scores_by_map) if not scores_by_map.is_empty() else ""),12,MUTED,true))
 		if stage<stages.size()-1:
 			var links := BracketLines.new()
 			links.pairs = stages[stage+1].size()
@@ -453,10 +467,18 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var statuses := {"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок")}
 	if active:
 		var names := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
-		conditions.add_child(label(names[4-Aim.rounds_for(capacity)+int(cup["stage"])],19,ORANGE))
+		var final := Aim.is_final(cup)
+		conditions.add_child(label(names[4-Aim.rounds_for(capacity)+int(cup["stage"])]+(" · BO3" if final else " · BO1"),19,ORANGE))
+		if final:
+			var series := Aim.final_series(cup)
+			var wins: Array = series["wins"]
+			var own_score: Array = wins if series["a"]=="you" else [wins[1],wins[0]]
+			line(conditions,_localized(ui,"Series score","Счёт серии"),"%d:%d"%own_score,ORANGE)
+			line(conditions,_localized(ui,"Next map","Следующая карта"),"%d / 3"%(series["maps"].size()+1))
+			line(conditions,_localized(ui,"Per map","За карту"),"%d %s · %d %s"%[Calendar.AIM_MINUTES,_localized(ui,"min","мин"),Calendar.AIM_ENERGY,_localized(ui,"energy","энергии")])
 		line(conditions,_localized(ui,"Opponent","Соперник"),name_for(ui,Aim.next_opponent(cup)))
 		line(conditions,_localized(ui,"Play before","Сыграть до"),_cup_stamp(Aim.deadline_stamp(cup)))
-		var next := action(conditions,_localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
+		var next := action(conditions,_localized(ui,"PLAY NEXT MAP","ИГРАТЬ СЛЕДУЮЩУЮ КАРТУ") if final else _localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
 		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty() or (int(ui.career["day"])-1)*1440+int(Calendar.state(ui.career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(cup)
 	else:
@@ -470,6 +492,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 			leave.disabled = ui.match_busy or ui.activity_busy
 	var rules := panel(side,_localized(ui,"RULES","ПРАВИЛА"))
 	rules.add_child(label(_localized(ui,"First come, first served. The cup starts at the deadline, even without you. Cup duels do not change AIM Elo.","Места занимают по очереди. Кубок стартует по дедлайну даже без тебя. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
+	line(rules,_localized(ui,"Format","Формат"),"BO1 → BO3")
 	line(rules,_localized(ui,"Finalist prize","Приз финалиста"),"$%d" % Aim.prize_for(reg,false))
 	var body := column(content)
 	body.size_flags_stretch_ratio = 2.4
@@ -598,6 +621,8 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	avatar(b,ui,str(last.get("b","")),42)
 	b.add_child(label(str(last.get("name","—")),16))
 	detail.add_child(label(_localized(ui,"Victory","Победа") if bool(last.get("won",false)) else _localized(ui,"Defeat","Поражение"),17,tint))
+	if int(last.get("best_of",1))==3:
+		line(detail,_localized(ui,"Final · BO3","Финал · BO3"),_localized(ui,"Map %d · series %s","Карта %d · серия %s") % [int(last.get("series_map",1)),str(last.get("series_score",""))],ORANGE)
 	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else _localized(ui,"Cup • unchanged","Кубок • без изменений"),tint)
 	line(detail,_localized(ui,"Round wins / losses","Раунды: победы / поражения"),"%d / %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))])
 	line(detail,_localized(ui,"Day","День"),str(int(last.get("day",1))))

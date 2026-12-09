@@ -140,6 +140,7 @@ func _initialize() -> void:
 	Aim.daily_events(c)
 	assert(large["status"]=="FINISHED" and large["bracket"]["results"].size()==15)
 	assert(large["bracket"]["roster"].size()==16)
+	_assert_bo3(large["bracket"]["results"].back())
 	var unique := {}
 	for contestant in large["bracket"]["roster"]:
 		assert(not unique.has(contestant))
@@ -147,6 +148,30 @@ func _initialize() -> void:
 	for size in [4,8,16]:
 		var bracket := AimSkin.cup_pairs({"capacity":size,"roster":[],"results":[]})
 		assert(bracket.size()==Aim.rounds_for(size) and bracket[0].size()==(size>>1))
+	# Player final with the human in slot B: map-by-map state, no early payout,
+	# and a save/load between the first and second map.
+	var final_probe := c.duplicate(true)
+	var final_state := Aim.state(final_probe)
+	var enemy := str(ids[0])
+	final_state["cup"] = {"status":"ACTIVE","capacity":4,"mode":"RIFLE","stage":1,"remaining":[enemy,"you"],"roster":[enemy,"you"],"results":[],"deadline":99,"seed":9123,"first_prize":80,"second_prize":20}
+	var before_prize := int(Pro.state(final_probe)["balance"])
+	var before_maps := int(final_state["played"])
+	var first_map := Aim.cup_match(final_probe)
+	assert(first_map["a"]=="you" and first_map["b"]==enemy and first_map["best_of"]==3)
+	assert(final_state["cup"]["status"]=="ACTIVE" and final_state["cup"]["results"].is_empty())
+	assert(int(Pro.state(final_probe)["balance"])==before_prize)
+	assert(Aim.final_series(final_state["cup"])["maps"].size()==1)
+	assert(save.save_career(final_probe))
+	final_probe = save.load_career()
+	final_state = Aim.state(final_probe)
+	assert(Aim.final_series(final_state["cup"])["maps"].size()==1)
+	while final_state["cup"]["status"]=="ACTIVE":
+		assert(not Aim.cup_match(final_probe).is_empty())
+	var final_result: Dictionary = final_state["cup"]["results"].back()
+	_assert_bo3(final_result)
+	assert(int(final_state["played"])-before_maps==final_result["maps"].size())
+	assert(int(Pro.state(final_probe)["balance"])==before_prize+(80 if final_result["winner"]=="you" else 20))
+	assert(Aim.cup_match(final_probe).is_empty())
 	var own_matches := int(Aim.state(c)["played"])
 	var own_elo := int(Aim.state(c)["elo"])
 	var before_energy := int(Calendar.state(c)["energy"])
@@ -176,3 +201,17 @@ func _initialize() -> void:
 	assert(int(Calendar.state(c)["energy"])==52)
 	print("PASS: stat weighting, 300 duels, independent Elo, eight-player bracket and calendar limits.")
 	quit()
+
+func _assert_bo3(result: Dictionary) -> void:
+	assert(result["best_of"]==3)
+	var maps: Array = result["maps"]
+	assert(maps.size() in [2,3])
+	var wins := [0,0]
+	for played in maps:
+		assert(maxi(wins[0],wins[1])<2,"Map played after series was decided")
+		assert(maxi(int(played["our_score"]),int(played["enemy_score"]))==13)
+		assert(played["rounds"].size()==int(played["our_score"])+int(played["enemy_score"]))
+		wins[0 if played["won"] else 1] += 1
+	assert(maxi(wins[0],wins[1])==2 and mini(wins[0],wins[1])<=1)
+	assert(result["score"]=="%d:%d"%wins)
+	assert(result["winner"]==(result["a"] if wins[0]==2 else result["b"]))
