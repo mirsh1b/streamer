@@ -133,6 +133,8 @@ static func recover(c: Dictionary) -> void:
 			var clean := row(p,weapon,style)
 			if old.has("departure_bucket"):
 				clean["departure_bucket"] = clampi(int(old["departure_bucket"]),valid_bucket,valid_bucket+6)
+			if old.has("joined_at"):
+				clean["joined_at"] = clampi(int(old["joined_at"]),maxi(0,now-NPC_DM_LIMIT),now)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
 				clean[key] = maxi(0,int(old.get(key,0)))
 			clean["hs"] = mini(clean["hs"],clean["k"])
@@ -424,7 +426,7 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 	return _personal_choice(p,"dm-day/%d"%day,100)<chance
 
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
-	if bucket<int(p.get("dm_rest_until",-1)) or not dm_available(c,p,day,minute):
+	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15 or not dm_available(c,p,day,minute):
 		return false
 	var category := Activity.category(p)
 	if not daily_dm_intent(p,day,category):
@@ -464,12 +466,49 @@ static func npc_pass(p: Dictionary) -> bool:
 	# Everyone else has the same public access restrictions as the player.
 	return _personal_choice(p,"dm-pass-v3",100)<12
 
-static func _departure_bucket(p: Dictionary,bucket: int,day: int) -> int:
-	var category := Activity.category(p)
-	var min_windows := 1 if category in ["CASUAL","STUDENT","VETERAN"] else 2
-	var windows := min_windows+_personal_choice(p,"dm-length/%d"%bucket,3)
-	var remaining := maxi(1,ceili(float(NPC_DM_LIMIT-npc_minutes(p,day))/WINDOW))
-	return bucket+mini(windows,remaining)
+# Different people have different warm-up habits, with per-session variation.
+# Most train for a substantial block; a small minority do a short warm-up.
+static func session_duration(p: Dictionary,at: int) -> int:
+	var bucket := floori(float(at)/WINDOW)
+	var salt := "dm-session-v4/%d"%bucket
+	var habit := _personal_choice(p,"dm-session-habit-v4",21)-10
+	var roll := _personal_choice(p,salt,101)
+	if roll<6:
+		return 15+_personal_choice(p,salt+"/quick",10)
+	var kind := Activity.category(p)
+	var base := int({"CASUAL":32,"STUDENT":36,"VETERAN":30,"STREAMER":42,"T1":38,"T2":44,"T3":47,"SEMI_PRO":46,"GRINDER":55,"TALENT":57}.get(kind,40))
+	if specialist_bonus(p)>0.0:
+		base+=12
+	return clampi(base+habit+_personal_choice(p,salt+"/length",31),30,90)
+
+# Return an absolute departure boundary, measured from the actual entry time
+# rather than from the start of the current 15-minute roster bucket. Do not
+# admit someone whose remaining daily budget / timetable permits only a few
+# minutes. Inspect future boundaries before joining, not on every UI refresh.
+static func _departure_bucket(c: Dictionary,p: Dictionary,at: int) -> int:
+	var day := floori(float(at)/1440.0)+1
+	var minute := posmod(at,1440)
+	var desired := session_duration(p,at)
+	var minimum := 15 if desired<30 else 25
+	var remaining := NPC_DM_LIMIT-npc_minutes(p,day)
+	var fatigue_room := floori(maxf(0.0,60.0-Activity.available_fatigue(p,day,minute))/0.16)
+	var budget := mini(remaining,fatigue_room)
+	var end_bucket := mini(ceili(float(at+desired)/WINDOW),floori(float(at+budget)/WINDOW))
+	if end_bucket*WINDOW-at<minimum:
+		return -1
+	var first := floori(float(at)/WINDOW)+1
+	for boundary in range(first,end_bucket):
+		var next_at := boundary*WINDOW
+		if not dm_available(c,p,floori(float(next_at)/1440.0)+1,posmod(next_at,1440)):
+			end_bucket=boundary
+			break
+	return end_bucket if end_bucket*WINDOW-at>=minimum else -1
+
+static func _rest_after_dm(p: Dictionary,bucket: int) -> void:
+	if p.is_empty(): return
+	# All departures, including a real-life interruption, have a cooldown.
+	# Stable individual breaks of 30–60 game minutes (from bucket start).
+	p["dm_rest_until"]=maxi(int(p.get("dm_rest_until",-1)),bucket+2+_personal_choice(p,"dm-rest-v4/%d"%bucket,3))
 
 static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	var s := state(c)
@@ -486,6 +525,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			var rows: Array = server["rows"]
 			for i in range(rows.size()-1,-1,-1):
 				if forbidden.has(str(rows[i]["id"])) and rows[i]["id"]!="you":
+					_rest_after_dm(World.profile(c,str(rows[i]["id"])),bucket)
 					rows.remove_at(i)
 		_reindex(s)
 		return
@@ -508,23 +548,29 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 		var queue_limit := (PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)-1
 		for old in server["rows"]:
 			var id := str(old.get("id",""))
-			if id=="you" or used.has(id) or not by_id.has(id) or rows.size()>=target:
+			if id=="you" or not by_id.has(id):
 				continue
 			var p: Dictionary = by_id[id]
-			if bucket>=int(old.get("departure_bucket",bucket+1)):
-				# A completed session leads to a real break; do not immediately
-				# reset the same person's scoreboard by letting them rejoin.
-				p["dm_rest_until"] = bucket+1+_personal_choice(p,"dm-rest/%d"%bucket,3)
+			if used.has(id) or rows.size()>=target:
+				if forbidden.has(id) or rows.size()>=target: _rest_after_dm(p,bucket)
 				continue
 			if not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
+				_rest_after_dm(p,bucket)
 				continue
-			if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
+			# Legacy rows have no actual start timestamp. Give them one valid
+			# remaining session without clearing existing kills/deaths.
+			if not old.has("joined_at") or not old.has("departure_bucket"):
+				var departure := _departure_bucket(c,p,at)
+				if departure<0:
+					_rest_after_dm(p,bucket)
+					continue
+				old["departure_bucket"]=departure
+				old["joined_at"]=at
+			if bucket>=int(old["departure_bucket"]):
+				_rest_after_dm(p,bucket)
 				continue
 			_refresh_power(p,old)
-			# Existing occupants keep their seat. Migration or a player's plan
-			# expiry must not evict anyone; only new admissions check reserves.
-			if not old.has("departure_bucket"):
-				old["departure_bucket"] = _departure_bucket(p,bucket,day)
+			# Existing occupants keep their seats; only new admissions check reserves.
 			rows.append(old)
 			used[id] = true
 		var fill_target := target
@@ -541,10 +587,13 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 					continue
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
+				var departure := _departure_bucket(c,p,at)
+				if departure<0: continue
 				var w := npc_weapon(p)
 				Activity.recover_break(p,day,minute)
 				var entry := row(p,w,npc_style(p,w))
-				entry["departure_bucket"] = _departure_bucket(p,bucket,day)
+				entry["joined_at"] = at
+				entry["departure_bucket"] = departure
 				rows.append(entry)
 				used[id] = true
 		if player_here:

@@ -491,11 +491,16 @@ static func refresh(ui) -> void:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),tint)
+		var hint := ""
+		if connected and not own and p.has("joined_at"):
+			hint=localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
 		if bool(p.get("pro",false)) and not own:
 			var profile := Rules.contact_profile(c,str(p["id"]))
 			if not profile.is_empty():
 				var window := DM.pro_window(c,profile,int(c.get("day",1)))
-				item.set_tooltip_text(0,localize(ui,"Обычное игровое время DM: ","Usual career DM time: ")+Calendar.clock_text(window.x)+"–"+Calendar.clock_text(window.y))
+				if not hint.is_empty(): hint+="\n"
+				hint+=localize(ui,"Обычное игровое время DM: ","Usual career DM time: ")+Calendar.clock_text(window.x)+"–"+Calendar.clock_text(window.y)
+		if not hint.is_empty(): item.set_tooltip_text(0,hint)
 	if is_instance_valid(scrollbar):
 		scrollbar.set_deferred("value",scroll)
 	var info := root.find_child("DMRosterInfo",true,false) as Label
