@@ -88,5 +88,24 @@ func _initialize() -> void:
 	assert(Clock.state(loaded)["history"].size() == 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.save_path))
 	save.free()
+	await _check_frame_budget()
 	print("PASS: elapsed minutes, activity limits, NPC daily rollover, scheduled cups and save round trip.")
 	quit()
+
+
+# A sequence of individually cheap LIVE segments must still yield collectively.
+func _check_frame_budget() -> void:
+	var c := Data.fresh_career()
+	var counters := {"frames":0,"minutes":0,"segments":0}
+	var count_frame := func(): counters["frames"] += 1
+	process_frame.connect(count_frame)
+	var simulate := func(_start: int, minutes: int, _excluded: Array) -> void:
+		OS.delay_usec(2000)
+		counters["minutes"] += minutes
+		counters["segments"] += 1
+	await Clock.advance(c,180,false,[],self,simulate)
+	process_frame.disconnect(count_frame)
+	assert(int(counters["frames"])>0,"Small LIVE steps starved rendering")
+	assert(int(counters["minutes"])==180 and int(counters["segments"])==12)
+	assert(int(c["day"])==1 and int(Clock.state(c)["minute"])==660)
+	print("PASS: cumulative frame budget preserves all twelve LIVE segments.")

@@ -152,8 +152,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var s := state(c)
 	var remaining := maxi(0, minutes)
 	Aim.sync_cups(c)
+	# Accumulate work across small steps; resetting on every step can starve rendering.
+	var frame_started := Time.get_ticks_usec()
 	while remaining > 0:
-		var frame_started := Time.get_ticks_usec()
 		var minute := int(s["minute"])
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
@@ -212,3 +213,4 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		Aim.sync_cups(c)
 		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
 			await tree.process_frame
+			frame_started = Time.get_ticks_usec()
