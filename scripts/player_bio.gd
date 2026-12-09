@@ -88,15 +88,15 @@ const VERIFIED = {
   },
   "npc_0297": {
     "name": "Senzu",
-    "ru": "Азбаяр Мунхболд — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 13-е место.",
-    "en": "Azbayar Munkhbold is a professional Counter-Strike player. He placed 13th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Азбаяр Мунхболд перешёл из NKT в The MongolZ в 2023 году. С молодым монгольским составом дошёл до финала Austin Major 2025 и стал 13-м игроком года по HLTV.",
+    "en": "Azbayar Munkhbold moved from NKT to The MongolZ in 2023. He reached the Austin Major 2025 final and finished thirteenth in HLTV's annual ranking.",
+    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
   },
   "npc_0024": {
     "name": "XANTARES",
-    "ru": "Исмаилджан Дёрткардеш — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 14-е место.",
-    "en": "Ismailcan Dörtkardeş is a professional Counter-Strike player. He placed 14th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Исмаилджан Дёрткардеш — турецкий рифлер, выступавший за Eternal Fire. В 2024 году сыграл в финале CCT Global Finals против Liquid; в 2025-м занял 14-е место в рейтинге HLTV.",
+    "en": "Ismailcan Dörtkardeş is a Turkish rifler who represented Eternal Fire in the 2024 CCT Global Finals decider against Liquid. He placed fourteenth in HLTV's 2025 ranking.",
+    "source": "https://www.hltv.org/matches/2372096/liquid-vs-eternal-fire-cct-global-finals-2024"
   },
   "npc_0026": {
     "name": "YEKINDAR",
@@ -106,15 +106,15 @@ const VERIFIED = {
   },
   "npc_0027": {
     "name": "xertioN",
-    "ru": "Дориан Берман — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 16-е место.",
-    "en": "Dorian Berman is a professional Counter-Strike player. He placed 16th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Дориан Берман — израильский рифлер MOUZ. В 2024 году помог команде выиграть ESL Pro League Season 19; в 2025-м занял 16-е место в рейтинге HLTV.",
+    "en": "Dorian Berman is an Israeli MOUZ rifler. He helped win ESL Pro League Season 19 in 2024 and finished sixteenth in HLTV's 2025 ranking.",
+    "source": "https://www.hltv.org/news/38969/mouz-smother-vitality-to-win-esl-pro-league-s19"
   },
   "npc_0044": {
     "name": "torzsi",
-    "ru": "Адам Торжаш — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 17-е место.",
-    "en": "Ádám Torzsás is a professional Counter-Strike player. He placed 17th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Адам Торжаш — венгерский снайпер MOUZ. Вместе с командой выиграл ESL Pro League Season 19 в 2024 году; в 2025-м занял 17-е место в рейтинге HLTV.",
+    "en": "Ádám Torzsás is a Hungarian AWPer who won ESL Pro League Season 19 with MOUZ in 2024 and placed seventeenth in HLTV's 2025 ranking.",
+    "source": "https://www.hltv.org/news/38969/mouz-smother-vitality-to-win-esl-pro-league-s19"
   },
   "npc_0021": {
     "name": "iM",
@@ -166,15 +166,15 @@ const VERIFIED = {
   },
   "npc_0022": {
     "name": "Jimpphat",
-    "ru": "Йими Сало — профессиональный игрок в Counter-Strike. Занял 17-е место в рейтинге HLTV за 2024 год.",
-    "en": "Jimi Salo is a professional Counter-Strike player. He placed 17th in the 2024 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Йими Сало — финский рифлер, выступавший за молодой состав MOUZ. В 2024 году выиграл ESL Pro League Season 19 и занял 17-е место в годовом рейтинге HLTV.",
+    "en": "Jimi Salo is a Finnish rifler who played in MOUZ's young roster. He won ESL Pro League Season 19 in 2024 and finished seventeenth in HLTV's annual ranking.",
+    "source": "https://www.hltv.org/news/38969/mouz-smother-vitality-to-win-esl-pro-league-s19"
   },
   "npc_0042": {
     "name": "EliGE",
-    "ru": "Джонатан Яблоновски — профессиональный игрок в Counter-Strike. Занял 19-е место в рейтинге HLTV за 2024 год.",
-    "en": "Jonathan Jablonowski is a professional Counter-Strike player. He placed 19th in the 2024 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Джонатан Яблоновски — американский рифлер, ставший одним из лидеров Team Liquid. В 2019 году выиграл Intel Grand Slam Season 2, а в 2024-м занял 19-е место в годовом топ-20 HLTV.",
+    "en": "Jonathan Jablonowski is an American rifler who became a leading player for Team Liquid. He won Intel Grand Slam Season 2 in 2019 and finished nineteenth in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/news/33046/nitr0-makes-csgo-return-with-liquid"
   },
   "npc_0037": {
     "name": "Magisk",
@@ -295,6 +295,96 @@ const VERIFIED = {
     "ru": "Камиль Шкарадек — польский капитан, руководивший молодым составом MOUZ. В 2024 году привёл его к победе в ESL Pro League Season 19, обыграв Vitality в финале 3:0.",
     "en": "Kamil Szkaradek is a Polish in-game leader who led the young MOUZ roster. In 2024 he won ESL Pro League Season 19 after sweeping Vitality 3–0.",
     "source": "https://www.hltv.org/news/38969/mouz-smother-vitality-to-win-esl-pro-league-s19"
+  },
+  "npc_0047": {
+    "name": "bLitz",
+    "ru": "Гаридмагнай Бямбасурэн выступал на Major в Антверпене, Рио и Париже. После перестройки команды в 2023 году привёл The MongolZ к финалу Austin Major 2025.",
+    "en": "Garidmagnai Byambasuren competed at the Antwerp, Rio and Paris Majors. After rebuilding the roster in 2023, he led The MongolZ to the Austin Major 2025 final.",
+    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
+  },
+  "npc_0050": {
+    "name": "Techno",
+    "ru": "Содбаяр Мунхболд выступал на трёх Major подряд в Антверпене, Рио и Париже. В 2025 году вместе с The MongolZ дошёл до финала Austin Major.",
+    "en": "Sodbayar Munkhbold competed at three consecutive Majors in Antwerp, Rio and Paris. In 2025 he reached the Austin Major final with The MongolZ.",
+    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
+  },
+  "npc_0046": {
+    "name": "910",
+    "ru": "Усухбаяр Банзрагч присоединился к обновлённому монгольскому составу в 2023 году. В 2025 году вместе с The MongolZ дошёл до финала Austin Major.",
+    "en": "Usukhbayar Banzragch joined the rebuilt Mongolian roster in 2023. In 2025 he reached the Austin Major final with The MongolZ.",
+    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
+  },
+  "npc_0049": {
+    "name": "mzinho",
+    "ru": "Аюш Батболд вошёл в молодой состав The MongolZ в 2023 году. В 2025-м вместе с командой сыграл в финале Austin Major, одном из главных достижений монгольской сцены.",
+    "en": "Ayush Batbold joined The MongolZ's young roster in 2023. In 2025 he played in the Austin Major final, a landmark achievement for Mongolian Counter-Strike.",
+    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
+  },
+  "npc_0048": {
+    "name": "controlez",
+    "ru": "Монгольский игрок, которого The MongolZ привлекла к составу на Budapest Major 2025. Это произошло после сезона, в котором команда дошла до финала Austin Major и выиграла Esports World Cup.",
+    "en": "A Mongolian player who was brought into The MongolZ for the Budapest Major 2025. The call-up followed a season in which the team reached the Austin Major final and won the Esports World Cup.",
+    "source": "https://www.hltv.org/news/43072/the-mongolz-to-play-budapest-major-with-controlez"
+  },
+  "npc_0052": {
+    "name": "MAJ3R",
+    "ru": "Энгин Кюпели — капитан турецкого Counter-Strike, выступавший за Eternal Fire. В 2024 году сыграл в финале CCT Global Finals против Liquid вместе с XANTARES, woxic и Wicadia.",
+    "en": "Engin Küpeli is a Turkish Counter-Strike captain who represented Eternal Fire. In 2024 he played the CCT Global Finals decider against Liquid alongside XANTARES, woxic and Wicadia.",
+    "source": "https://www.hltv.org/matches/2372096/liquid-vs-eternal-fire-cct-global-finals-2024"
+  },
+  "npc_0054": {
+    "name": "woxic",
+    "ru": "Озгюр Экэр — турецкий снайпер, выступавший за Eternal Fire. В 2024 году играл в финале CCT Global Finals против Liquid в составе турецкой пятёрки.",
+    "en": "Özgür Eker is a Turkish AWPer who represented Eternal Fire. In 2024 he played the CCT Global Finals decider against Liquid with the Turkish roster.",
+    "source": "https://www.hltv.org/matches/2372096/liquid-vs-eternal-fire-cct-global-finals-2024"
+  },
+  "npc_0053": {
+    "name": "Wicadia",
+    "ru": "Али Хайдар Ялчын — молодой турецкий рифлер Eternal Fire. В 2024 году сыграл в финале CCT Global Finals против Liquid вместе с опытными соотечественниками.",
+    "en": "Ali Haydar Yalçın is a young Turkish rifler who represented Eternal Fire. In 2024 he played the CCT Global Finals decider against Liquid alongside experienced compatriots.",
+    "source": "https://www.hltv.org/matches/2372096/liquid-vs-eternal-fire-cct-global-finals-2024"
+  },
+  "npc_0335": {
+    "name": "HObbit",
+    "ru": "Абай Хасенов — казахстанский рифлер, который перешёл из Tengri в Gambit на правах аренды в 2016 году. С Gambit выиграл PGL Major Krakow 2017, после чего клуб выкупил его контракт.",
+    "en": "Abay Khassenov is a Kazakh rifler who joined Gambit on loan from Tengri in 2016. He won PGL Major Krakow 2017 with Gambit before the club bought out his contract.",
+    "source": "https://www.hltv.org/news/21183/gambit-buy-out-hobbit-for-100000"
+  },
+  "npc_0310": {
+    "name": "FalleN",
+    "ru": "Габриэл Толедо — бразильский снайпер и капитан, ставший одним из лидеров возвращения Бразилии на вершину CS:GO. В 2016 году выиграл два Major подряд под тегами Luminosity и SK Gaming.",
+    "en": "Gabriel Toledo is a Brazilian AWPer and captain who helped bring Brazil back to the top of CS:GO. In 2016 he won consecutive Majors with Luminosity and SK Gaming.",
+    "source": "https://www.hltv.org/news/19655/top-20-players-of-2016-fallen-2"
+  },
+  "npc_0449": {
+    "name": "electroNic",
+    "ru": "Денис Шарипов — профессиональный рифлер, проявивший себя в составе NAVI. В 2021 году получил девять наград EVP и занял седьмое место в рейтинге HLTV, отличившись на Major и IEM Cologne.",
+    "en": "Denis Sharipov is a professional rifler who made his mark with NAVI. In 2021 he earned nine EVP awards and finished seventh in HLTV's ranking, with strong performances at the Major and IEM Cologne.",
+    "source": "https://www.hltv.org/news/33121/top-20-players-of-2021-electronic-7"
+  },
+  "npc_900014": {
+    "name": "OverDrive",
+    "ru": "Алексей Бирюков — скаут и автор материалов о Counter-Strike. Участвовал в подборе игроков для академии Spirit и в интервью HLTV рассказывал о поиске талантов и работе с молодыми игроками.",
+    "en": "Aleksei Birukov is a Counter-Strike scout and commentator on the scene. He helped select players for Spirit's academy and discussed talent scouting and youth development in an HLTV interview.",
+    "source": "https://www.hltv.org/news/41043/overdrive-interview-scouting-leaks-donk-and-kyousuke"
+  },
+  "npc_0069": {
+    "name": "NAF",
+    "ru": "Кит Маркович — канадский рифлер, выступавший за Team Liquid. В 2019 году вместе с EliGE и nitr0 выиграл второй сезон Intel Grand Slam.",
+    "en": "Keith Markovic is a Canadian rifler who represented Team Liquid. In 2019 he won the second Intel Grand Slam alongside EliGE and nitr0.",
+    "source": "https://www.hltv.org/news/33046/nitr0-makes-csgo-return-with-liquid"
+  },
+  "npc_0148": {
+    "name": "nitr0",
+    "ru": "Николас Каннелла выступал за Team Liquid и выиграл с ней Intel Grand Slam Season 2 в 2019 году. После перерыва в CS:GO вернулся в состав Liquid в 2022-м.",
+    "en": "Nicholas Cannella played for Team Liquid and won Intel Grand Slam Season 2 in 2019. After a break from CS:GO he returned to Liquid in 2022.",
+    "source": "https://www.hltv.org/news/33046/nitr0-makes-csgo-return-with-liquid"
+  },
+  "npc_0247": {
+    "name": "Qikert",
+    "ru": "Алексей Голубев был одним из опытных игроков состава Outsiders перед IEM Rio Major 2022. В ноябре того года выиграл Major вместе с Jame, FL1T, fame и n0rb3r7.",
+    "en": "Aleksei Golubev was an experienced member of Outsiders heading into IEM Rio Major 2022. In November he won the Major alongside Jame, FL1T, fame and n0rb3r7.",
+    "source": "https://www.hltv.org/news/35084/valve-release-iem-rio-major-champions-stickers-announce-new-rmr-invite-system"
   }
 }
 const CUSTOM_FICTION = {
