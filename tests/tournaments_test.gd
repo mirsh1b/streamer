@@ -52,6 +52,24 @@ func _initialize() -> void:
 	assert(appearances == tracked_maps*10 and kills == deaths)
 	var tier_maps := ProStats.filtered(c,0,"T1")
 	assert(not tier_maps.is_empty() and tier_maps.size() < tracked_maps)
+	var groups := ProStats.groups(recorded,"team")
+	var total_team_maps := 0
+	for group in groups:
+		total_team_maps += int(group["maps"])
+	assert(total_team_maps == tracked_maps*2)
+	var chosen: String = str(recorded[0]["a"])
+	var team_maps := ProStats.filtered(c,0,"","","",chosen)
+	assert(not team_maps.is_empty())
+	var team_ranked := ProStats.rankings(team_maps,1,"","rating",chosen)
+	var team_appearances := 0
+	for row in team_ranked:
+		assert(row["teams"].size() == 1 and row["teams"].has(chosen))
+		team_appearances += int(row["maps"])
+	assert(team_appearances == team_maps.size()*5)
+	var event_maps := ProStats.filtered(c,0,"","",str(recorded[0]["event"]))
+	assert(not event_maps.is_empty())
+	for row in event_maps:
+		assert(row["event"] == recorded[0]["event"])
 	var restored_stats: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(ProStats.rankings(ProStats.filtered(restored_stats)) == ranked)
 	var paid := 0
