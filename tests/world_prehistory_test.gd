@@ -3,12 +3,21 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Prehistory = preload("res://scripts/world_prehistory.gd")
 
 func _initialize() -> void:
+	_check_invalid_cache()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
 	assert(int(archive["match_count"]) == 20 * (World.POPULATION / 10) + 10 * Accounts.state(c)["npc"].size())
+	assert(Prehistory.complete(archive, c["faceit_players"], Accounts.state(c)["npc"]))
+	var malformed_archive := archive.duplicate()
+	malformed_archive.erase("maps")
+	assert(not Prehistory.complete(malformed_archive, c["faceit_players"], Accounts.state(c)["npc"]))
+	var malformed_players: Array = c["faceit_players"].duplicate()
+	malformed_players[0] = {"matches":20,"history":null}
+	assert(not Prehistory.complete(archive, malformed_players, Accounts.state(c)["npc"]))
 	var ratings: Dictionary = archive["seed_ratings"].duplicate()
 	var counts := {}
 	var rounds := 0
@@ -70,3 +79,25 @@ func _initialize() -> void:
 	assert(legacy["faceit_players"].size()==1030)
 	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, cache isolation.")
 	quit()
+
+
+func _check_invalid_cache() -> void:
+	var key := "regression_%d" % Time.get_ticks_usec()
+	var path := "user://world_prehistory_%s.bin" % key
+	var players: Array = []
+	players.resize(World.POPULATION)
+	var fixtures := [
+		{"key":key},
+		{"key":key,"players":players,"archive":{}},
+		{"key":key,"players":players,"aliases":{},"archive":{"version":Prehistory.VERSION}},
+		{"key":key,"players":players,"aliases":{},"archive":{"version":Prehistory.VERSION,"maps":null}}
+	]
+	for payload in fixtures:
+		var file := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		assert(file != null)
+		file.store_var(payload, false)
+		file.close()
+		var result := Prehistory._read_cache(key)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		assert(result.is_empty(), "Malformed cache accepted")
+	print("PASS: incomplete cache payloads rejected without loading invalid fields.")

@@ -99,30 +99,46 @@ static func _read_cache(key: String) -> Dictionary:
 	file.close()
 	if not data is Dictionary or str(data.get("key", "")) != key:
 		return {}
-	if not data.get("players", []) is Array or data["players"].size() != 1030 or not data.get("aliases", {}) is Dictionary:
+	# No fallback containers here: a missing key must be rejected before indexing.
+	var players: Variant = data.get("players")
+	var aliases: Variant = data.get("aliases")
+	var archive: Variant = data.get("archive")
+	if not players is Array or players.size() != 1030 or not aliases is Dictionary or not archive is Dictionary:
 		return {}
-	if not data.get("archive", {}) is Dictionary:
+	var version: Variant = archive.get("version")
+	var maps: Variant = archive.get("maps")
+	if not (version is int or version is float) or version != VERSION or not maps is Array or maps.size() < 2000:
 		return {}
-	var archive: Dictionary = data.get("archive", {})
-	if int(archive.get("version", 0)) != VERSION or not archive.get("maps", []) is Array or archive["maps"].size() < 2000:
-		return {}
-	if not complete(archive, data["players"], data["aliases"]):
+	if not complete(archive, players, aliases):
 		return {}
 	return data
 
 # Reject incomplete generation and invalid cached templates before saving a slot.
 static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
-	if int(archive.get("match_count", 0)) != MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size():
+	var count: Variant = archive.get("match_count")
+	var maps: Variant = archive.get("maps")
+	var initial: Variant = archive.get("initial_total_elo")
+	var final: Variant = archive.get("final_total_elo")
+	var expected := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
+	if not (count is int or count is float) or count != expected:
 		return false
-	if not archive.get("maps", []) is Array or archive["maps"].size() != int(archive["match_count"]):
+	if not maps is Array or maps.size() != expected:
 		return false
-	if int(archive.get("initial_total_elo", -1)) != int(archive.get("final_total_elo", -2)):
+	if not (initial is int or initial is float) or not (final is int or final is float) or initial != final:
 		return false
 	for p in players:
-		if not p is Dictionary or int(p.get("matches", 0)) < MAIN_WAVES or p.get("history", []).size() != 20:
+		if not p is Dictionary:
+			return false
+		var matches: Variant = p.get("matches")
+		var history: Variant = p.get("history")
+		if not (matches is int or matches is float) or not is_finite(float(matches)) or matches < MAIN_WAVES or not history is Array or history.size() != 20:
 			return false
 	for p in aliases.values():
-		if not p is Dictionary or int(p.get("matches", 0)) != ALIAS_WAVES or p.get("history", []).size() != ALIAS_WAVES:
+		if not p is Dictionary:
+			return false
+		var matches: Variant = p.get("matches")
+		var history: Variant = p.get("history")
+		if not (matches is int or matches is float) or matches != ALIAS_WAVES or not history is Array or history.size() != ALIAS_WAVES:
 			return false
 	return true
 
