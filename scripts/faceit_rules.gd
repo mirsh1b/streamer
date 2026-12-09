@@ -396,8 +396,7 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 	if playing.has(Accounts.owner_id(id)):
 		return "IN MATCH"
 	var status := Activity.public_status(c,id,day,minute)
-	if status=="ONLINE" and not ((day==1 and Accounts.owner_id(id) in STARTER_FRIENDS) or online_at(Accounts.owner_id(id),day,floori(float(minute)/60.0))):
-		status = "OFFLINE"
+	# The activity schedule is authoritative; do not hide eligible players with a second random filter.
 	return "PARTY" if id in party and status=="ONLINE" else status
 
 static func presence_detail(c: Dictionary, id: String, status: String) -> String:

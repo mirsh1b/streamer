@@ -1,0 +1,40 @@
+extends SceneTree
+
+const Data = preload("res://scripts/game_data.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
+
+func _initialize() -> void:
+	var c := Data.fresh_career()
+	var p := {"id":"npc_0000","name":"Presence probe","elo":700,"skill":40.0,"development":{"age":25},"career_life":{}}
+	c["faceit_players"] = [p]
+	var day_found := -1
+	var minute_found := -1
+	for day in range(2, 60):
+		for hour in range(24):
+			if Activity.can_play(c,p,day,hour*60) and not Rules.online_at(str(p["id"]),day,hour):
+				day_found = day
+				minute_found = hour*60
+				break
+		if day_found>0:
+			break
+	assert(day_found>0,"Expected a scheduled player hidden by the legacy random filter.")
+	c["day"] = day_found
+	c["calendar"] = {"minute":minute_found}
+	assert(Rules.available(c,str(p["id"]),day_found,minute_found))
+	assert(Rules.online_count(c)==1)
+	print("Scheduled player: ",Rules.presence(c,str(p["id"])),"; queue eligible: true; online count: ",Rules.online_count(c))
+	assert(Rules.presence(c,str(p["id"]))=="ONLINE")
+	assert(Rules.availability_reason(c,str(p["id"])).is_empty())
+	assert(Rules.presence(c,str(p["id"]),[p["id"]])=="PARTY")
+	c["live_faceit"] = {"active":[{"lobby":{"ours":[p],"theirs":[]}}]}
+	assert(Rules.presence(c,str(p["id"]))=="IN MATCH")
+	assert(Rules.online_count(c)==0)
+	assert(Rules.availability_reason(c,str(p["id"]))=="IN MATCH")
+	c["live_faceit"] = {"active":[]}
+	Activity.ledger(p)["until"] = (day_found-1)*1440+minute_found+30
+	assert(Rules.presence(c,str(p["id"]))=="ON BREAK")
+	assert(Rules.online_count(c)==0)
+	assert(not Rules.available(c,str(p["id"]),day_found,minute_found))
+	print("PASS: scheduled presence, party admission, active matches and recovery agree with online count.")
+	quit()

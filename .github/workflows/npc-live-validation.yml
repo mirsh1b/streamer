@@ -12,6 +12,7 @@ on:
       - 'tests/npc_activity_test.gd'
       - 'tests/live_faceit_test.gd'
       - 'tests/faceit_rules_test.gd'
+      - 'tests/presence_consistency_test.gd'
       - '.github/workflows/npc-live-validation.yml'
   workflow_dispatch:
 jobs:
@@ -21,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [npc_activity_test, live_faceit_test, faceit_rules_test]
+        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
