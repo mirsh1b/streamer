@@ -1,4 +1,5 @@
 extends RefCounted
+const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const PerformanceModel = preload("res://scripts/match_performance.gd")
@@ -91,11 +92,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
-	var nickname := label(ui,details,"",30,WHITE,true)
-	nickname.text = str(p["name"])
-	nickname.autowrap_mode = TextServer.AUTOWRAP_OFF
-	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nickname.tooltip_text = str(p["name"])
+	ProfileName.add(ui,details,p,str(p["name"]),30,WHITE,132.0)
 	label(ui,details,"%s · %s %d" % [ui._t(str(p["preferred_role"])),localized_text(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)

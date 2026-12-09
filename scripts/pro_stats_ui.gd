@@ -1,4 +1,5 @@
 extends RefCounted
+const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
@@ -437,12 +438,10 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 			break
 	var nickname := str(roster_entry.get("name",p.get("name",opts.get("player_name",id))))
 	if nickname.is_empty(): nickname = id
-	var heading: Label = ui._label(nickname,26,WHITE,true)
-	heading.name = "HLTVProfileName"
-	details.add_child(heading)
+	var identity := World.profile(ui.career,id)
+	ProfileName.add(ui,details,identity,nickname,26,WHITE,200.0,"HLTVProfileName")
 	if not roster_entry.is_empty():
 		details.add_child(ui._label(loc(ui,"Current team: ","Текущая команда: ")+str(roster_entry["team"])+" · "+str(roster_entry["role"]),13,BLUE,false))
-	var identity := World.profile(ui.career,id)
 	if played.is_empty():
 		details.add_child(ui._label(loc(ui,"No official maps recorded yet.","Официальных карт пока нет."),14,MUTED,false))
 		if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):

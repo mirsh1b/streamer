@@ -1,4 +1,5 @@
 extends RefCounted
+const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
@@ -200,7 +201,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	row.add_child(text)
 	text.add_theme_constant_override("separation",3)
 	if not compact: line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
-	line(ui,text,str(profile["name"]),26 if compact else 30,WHITE,true)
+	ProfileName.add(ui,text,profile,str(profile["name"]),26 if compact else 30,WHITE,240.0)
 	line(ui,text,"%d ELO · %s · EU %s" % [int(profile["elo"]),Rules.label(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	var buttons := HFlowContainer.new()
 	text.add_child(buttons)
