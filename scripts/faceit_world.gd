@@ -305,7 +305,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if fixed.size() >= PARTY_LIMIT + 1:
 			break
 		var owner := Accounts.owner_id(str(id))
-		if not used.has(owner) and by_id.has(id) and not live.has(owner) and Rules.is_friend(career, str(id)):
+		if not used.has(owner) and by_id.has(id) and not live.has(owner) and Rules.party_reason(career, str(id)).is_empty():
 			fixed.append(by_id[id])
 			used[owner] = true
 	if fixed.size() != party.size()+1:
