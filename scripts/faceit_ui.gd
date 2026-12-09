@@ -122,9 +122,7 @@ static func social(ui) -> void:
 		"INVITES":
 			_social_invites(ui, state)
 		"MESSAGES":
-			var feed: VBoxContainer = ui._card(ui.page_container, "MESSAGES", "", 0)
-			feed.name = "SocialFeed"
-			_social_messages(ui, feed, state, "", 12)
+			_social_workspace(ui,state,contacts)
 		"COMMUNITY":
 			community(ui)
 		"FILTERS":
@@ -175,9 +173,19 @@ static func presence_signature(ui) -> String:
 
 static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	var contacts: Array = []
-	for raw in s["friends"]:
+	var ids: Array = s["friends"].duplicate()
+	if ui.social_tab=="MESSAGES":
+		if not ui.social_contact_id.is_empty() and not ui.social_contact_id in ids:
+			ids.append(ui.social_contact_id)
+		for msg in s["dialogue_feed"]:
+			var target := str(msg.get("id",""))
+			if ids.size()>=80:
+				break
+			if not target in ids:
+				ids.append(target)
+	for raw in ids:
 		var id := str(raw)
-		if not Rules.is_friend(ui.career, id):
+		if not Rules.is_friend(ui.career,id) and (ui.social_tab!="MESSAGES" or not Rules.can_message(ui.career,id)):
 			continue
 		var p := World.profile(ui.career, id)
 		if p.is_empty():
@@ -198,7 +206,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 
 static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	var workspace: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x >= 880.0 else VBoxContainer.new()
-	workspace.name = "SocialWorkspace"
+	workspace.name = "SocialWorkspace" if ui.social_tab=="FRIENDS" else "SocialMessagesWorkspace"
 	workspace.add_theme_constant_override("separation", 10)
 	ui.page_container.add_child(workspace)
 	var left: VBoxContainer = ui._card(workspace, "CONTACTS", "", 0)
@@ -260,7 +268,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 # When the user is typing in search, update the existing list in place
 # instead of destroying the focused input or losing their filter.
 static func refresh_contacts(ui) -> bool:
-	var workspace := ui.page_container.find_child("SocialWorkspace",true,false) as Control
+	var workspace := ui.page_container.find_child("SocialWorkspace" if ui.social_tab=="FRIENDS" else "SocialMessagesWorkspace",true,false) as Control
 	if not is_instance_valid(workspace):
 		return false
 	var list := workspace.find_child("SocialContactList",true,false) as ItemList
@@ -367,12 +375,14 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(more)
 	var menu := more.get_popup()
 	var bond := Dialogue.bond(s,id)
-	menu.add_item(ui._t("UNPIN FRIEND" if bool(bond["favorite"]) else "PIN FRIEND"),0)
+	if Rules.is_friend(ui.career,id):
+		menu.add_item(ui._t("UNPIN FRIEND" if bool(bond["favorite"]) else "PIN FRIEND"),0)
 	menu.add_item(ui._t("UNMUTE" if id in s["muted"] else "MUTE"),1)
 	if Accounts.encountered(ui.career,id):
 		menu.add_item(ui._t("ACCOUNT INVESTIGATION"),2)
-	menu.add_separator()
-	menu.add_item(ui._t("UNFRIEND"),3)
+	if Rules.is_friend(ui.career,id):
+		menu.add_separator()
+		menu.add_item(ui._t("UNFRIEND"),3)
 	menu.id_pressed.connect(_social_menu_action.bind(ui,panel,s,contacts,id,str(p["name"])))
 	var relation := HFlowContainer.new()
 	panel.add_child(relation)
@@ -381,23 +391,47 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
 	panel.add_child(HSeparator.new())
 	panel.add_child(ui._label("RECENT MESSAGES",12,WHITE,true))
-	_social_messages(ui,panel,s,id,4)
-	var compose := HFlowContainer.new()
+	_social_messages(ui,panel,s,id,12)
+	panel.add_child(ui._label(("Игровой характер: " if ui.ui_language=="ru" else "In-game style: ")+ui._t(Dialogue.style(id)),12,MUTED,false))
+	var compose := HBoxContainer.new()
 	panel.add_child(compose)
-	var message := OptionButton.new()
-	message.name = "SocialMessageAction"
-	for action in Dialogue.ACTIONS:
-		message.add_item(ui._t(action))
+	var message := LineEdit.new()
+	message.name = "SocialMessageInput"
+	message.placeholder_text = "Напиши сообщение..." if ui.ui_language=="ru" else "Write a message..."
+	message.max_length = 300
+	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message.text = str(ui.social_drafts.get(id,""))
+	message.editable = not busy and Rules.can_message(ui.career,id)
 	compose.add_child(message)
-	var send: Button = ui._button("SEND",func(): ui._social_action(id,str(Dialogue.ACTIONS[message.selected])),true)
-	send.disabled = busy or not Dialogue.can_contact(ui.career,s,id)
+	var send: Button = ui._button("SEND",func(): _submit_message(ui,id,message),true)
+	send.name = "SocialSendMessage"
+	send.disabled = not message.editable or message.text.strip_edges().is_empty()
 	compose.add_child(send)
-	panel.add_child(ui._label("One conversation action per in-game hour.",11,MUTED,false))
+	message.text_changed.connect(func(value: String):
+		ui.social_drafts[id] = value
+		send.disabled = not message.editable or value.strip_edges().is_empty())
+	message.text_submitted.connect(func(_value: String): _submit_message(ui,id,message))
+	var quick := HFlowContainer.new()
+	panel.add_child(quick)
+	for phrase in ["ку","го фейсит?","как турнир?","как тренироваться?"]:
+		var text: String = phrase if ui.ui_language=="ru" else str({"ку":"hey","го фейсит?":"FACEIT party?","как турнир?":"How's the tournament?","как тренироваться?":"Any training advice?"}[phrase])
+		var suggestion: Button = ui._button(text,Callable(ui,"_send_social_message").bind(id,text),false)
+		suggestion.disabled = not message.editable
+		quick.add_child(suggestion)
+	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,panel,id,true)
 	RuntimeUI.stabilize_layout(panel)
 
 # A named signal handler avoids GDScript's multiline lambda/match parser ambiguity.
+static func _submit_message(ui,id: String,input: LineEdit) -> void:
+	var value := input.text.strip_edges()
+	if value.is_empty() or not input.editable:
+		return
+	input.clear()
+	ui.social_drafts.erase(id)
+	Callable(ui,"_send_social_message").call_deferred(id,value)
+
 static func _social_menu_action(action: int, ui, panel: Control, s: Dictionary, contacts: Array, id: String, nickname: String) -> void:
 	if not is_instance_valid(ui) or not is_instance_valid(panel):
 		return
@@ -444,7 +478,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation",2)
 		parent.add_child(row)
-		var heading := "%s · D%d %02d:%02d" % [p["name"],floori(float(msg["minute"])/1440.0)+1,floori(float(int(msg["minute"])%1440)/60.0),int(msg["minute"])%60]
+		var heading := "%s · D%d %02d:%02d" % [("Ты" if ui.ui_language=="ru" else "You") if msg.get("source","")=="PLAYER" else p["name"],floori(float(msg["minute"])/1440.0)+1,floori(float(int(msg["minute"])%1440)/60.0),int(msg["minute"])%60]
 		if id.is_empty():
 			var status := Rules.presence(ui.career,sender,ui.party_ids)
 			heading += " · "+presence_text(ui,sender,status)
@@ -454,7 +488,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			row.add_child(open)
 		else:
 			row.add_child(ui._label(heading,11,MUTED,true))
-		var body: Label = ui._label(Dialogue.render(str(msg["intent"]),int(msg["variant"]),ui.ui_language),13,WHITE,false)
+		var body: Label = ui._label(Dialogue.message_text(msg,ui.ui_language),13,WHITE,false)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
 
@@ -600,6 +634,11 @@ static func profile(ui) -> void:
 	if id!="you":
 		var status := Rules.presence(ui.career,id,ui.party_ids)
 		ui.page_container.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
+		if Accounts.signed_in(ui.career):
+			var message_button: Button = ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true)
+			message_button.name = "ProfileMessage"
+			message_button.disabled = ui.match_busy or ui.activity_busy or not Rules.can_message(ui.career,id)
+			ui.page_container.add_child(message_button)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	# Flow layout responds to the actual page width (not the whole window).
@@ -1017,7 +1056,7 @@ static func conversation(ui, parent: Control) -> void:
 		card.add_child(row)
 		var heading := "%s · %s · D%d %02d:%02d" % [p["name"], ui._t(str(msg["source"])), floori(float(msg["minute"]) / 1440.0) + 1, floori(float(int(msg["minute"]) % 1440) / 60.0), int(msg["minute"]) % 60]
 		row.add_child(ui._label(heading, 12, GREEN, true))
-		var body: Label = ui._label(Dialogue.render(str(msg["intent"]), int(msg["variant"]), ui.ui_language), 14, WHITE, false)
+		var body: Label = ui._label(Dialogue.message_text(msg,ui.ui_language), 14, WHITE, false)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
 		count += 1

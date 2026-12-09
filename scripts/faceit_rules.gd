@@ -33,8 +33,8 @@ static func next_elo(elo: int) -> int:
 	return int(LEVEL_MAX[current-1])+1 if current < 10 else ELITE_ELO
 
 static func personality(id: String) -> String:
-	var bucket := absi(id.hash()) % 100
-	return "TOXIC" if bucket < 14 else ("FRIENDLY" if bucket < 48 else "SILENT")
+	var tone := Dialogue.style(id)
+	return "TOXIC" if tone=="IMPULSIVE" else ("FRIENDLY" if tone in ["WARM","LOYAL","CALM"] else "SILENT")
 
 # Friend requests are account-local. Matchmaking never trusts a UI toggle.
 const STARTER_FRIENDS = ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
@@ -415,6 +415,15 @@ static func presence_detail(c: Dictionary, id: String, status: String) -> String
 static func availability_reason(c: Dictionary, id: String) -> String:
 	var status := presence(c,id)
 	return "" if status=="ONLINE" else status
+
+static func can_message(c: Dictionary,id: String) -> bool:
+	return Accounts.signed_in(c) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
+
+static func send_message(c: Dictionary,id: String,value: String) -> bool:
+	if not can_message(c,id):
+		return false
+	var status := presence(c,id)
+	return Dialogue.send_text(c,social(c),id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true))
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:
 	var reason := party_reason(c,id,true)

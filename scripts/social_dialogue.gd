@@ -1,4 +1,5 @@
 extends RefCounted
+const Chat = preload("res://scripts/npc_chat_personality.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -19,10 +20,10 @@ static func render(intent: String, variant: int, language: String = "en") -> Str
 	return "%s %s %s" % [OPEN[lang][a], LINES[key][lang][mid], CLOSE[lang][z]]
 
 static func style(id: String) -> String:
-	return STYLES[absi((id + ":style").hash()) % STYLES.size()]
+	return str(Chat.traits(id)["style"])
 
 static func traits(id: String) -> Dictionary:
-	return {"patience": 25 + absi((id + ":patience").hash()) % 76, "sociability": 25 + absi((id + ":social").hash()) % 76, "ambition": 25 + absi((id + ":ambition").hash()) % 76}
+	return Chat.traits(id)
 
 static func minute(c: Dictionary) -> int:
 	return (maxi(1, int(c.get("day", 1))) - 1) * 1440 + int(c.get("calendar", {}).get("minute", 480))
@@ -78,6 +79,54 @@ static func emit(c: Dictionary, s: Dictionary, id: String, intent: String, sourc
 	while feed.size() > 160:
 		feed.pop_back()
 	return msg
+
+# Direct text is independent of the relationship-action cooldown.
+# Store both sides in the existing account-local, bounded dialogue ledger.
+static func can_write(s: Dictionary,id: String) -> bool:
+	return not id.is_empty() and id!="you" and not id in s["blocked"] and not id in s["muted"]
+
+static func message_text(msg: Dictionary, language: String) -> String:
+	if msg.has("text"):
+		return str(msg["text"])
+	if msg.has("reply"):
+		return str(msg["reply"].get(language,msg["reply"].get("en","")))
+	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),language)
+
+static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float) -> bool:
+	var value := raw.strip_edges().left(300)
+	if value.is_empty() or not can_write(s,id):
+		return false
+	var now := minute(c)
+	var relation := bond(s,id)
+	var count := 0
+	for entry in s["dialogue_feed"]:
+		if now-int(entry.get("minute",now))>15:
+			break
+		if entry.get("id","")==id and entry.get("source","")=="PLAYER":
+			count += 1
+	var serial := int(s["dialogue_serial"])+1
+	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
+	var feed: Array = s["dialogue_feed"]
+	feed.push_front({"id":id,"source":"PLAYER","text":value,"minute":now,"serial":serial})
+	feed.push_front({"id":id,"source":"DIRECT","reply":answer,"minute":now,"serial":serial+1})
+	s["dialogue_serial"] = serial+1
+	relation["last_contact"] = now
+	relation["messages"] = int(relation["messages"])+1
+	# No trust farming by sending the same message repeatedly.
+	if now-int(relation.get("last_action",-10000))>=60:
+		var topic := Chat.topic(value)
+		if topic=="INSULT":
+			adjust(s,id,-3,0,6)
+		elif topic=="APOLOGY":
+			adjust(s,id,2,0,-6)
+		elif topic=="PRAISE" and id in s["friends"]:
+			adjust(s,id,1,0,-1)
+		relation["last_action"] = now
+	elif count==3:
+		adjust(s,id,-1,0,3)
+	while feed.size()>160:
+		feed.pop_back()
+	return true
 
 static func can_contact(c: Dictionary, s: Dictionary, id: String) -> bool:
 	return id in s["friends"] and not id in s["blocked"] and not id in s["muted"] and minute(c) - int(bond(s, id)["last_action"]) >= 60

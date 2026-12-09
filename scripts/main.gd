@@ -156,6 +156,7 @@ var match_friend_notice := ""
 var social_filter := ""
 var social_tab := "FRIENDS"
 var social_status_filter := 0
+var social_drafts: Dictionary = {}
 var social_presence_signature := ""
 var social_show_inquiry := false
 var pending_lobby: Dictionary = {}
@@ -3644,6 +3645,7 @@ func _faceit_account_changed(notice: String) -> void:
 	room_result = {}
 	social_contact_id = ""
 	social_tab = "FRIENDS"
+	social_drafts.clear()
 	social_filter = ""
 	social_status_filter = 0
 	social_show_inquiry = false
@@ -3703,9 +3705,9 @@ func _submit_faceit_report(id: String, reason: String) -> void:
 
 
 func _open_social_contact(id: String) -> void:
-	if not FaceitRules.is_friend(career, id):
+	if not FaceitRules.can_message(career,id):
 		return
-	social_tab = "FRIENDS"
+	social_tab = "FRIENDS" if FaceitRules.is_friend(career,id) else "MESSAGES"
 	social_filter = ""
 	social_status_filter = 0
 	social_show_inquiry = false
@@ -3726,6 +3728,14 @@ func _clear_social_contact() -> void:
 	social_contact_id = ""
 	_show_page("SOCIAL")
 
+
+func _send_social_message(id: String,value: String) -> void:
+	if match_busy or activity_busy or not FaceitRules.can_message(career,id):
+		return
+	if FaceitRules.send_message(career,id,value):
+		social_drafts.erase(id)
+		social_contact_id = id
+		_save_faceit_social()
 
 func _social_action(id: String, action: String) -> void:
 	if match_busy or activity_busy:

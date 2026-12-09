@@ -3,6 +3,7 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const D = preload("res://scripts/social_dialogue.gd")
+const Chat = preload("res://scripts/npc_chat_personality.gd")
 
 func _initialize() -> void:
 	for lang in ["en", "ru"]:
@@ -45,5 +46,19 @@ func _initialize() -> void:
 	assert(s["dialogue_feed"].size() == 160)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(Rules.social(restored)["dialogue_feed"].size() == 160)
-	print("PASS: 6144 distinct lines per language, bond evolution, cooldown, invite decisions, mute/block and persistence")
+	var deko := "npc_900002"
+	var z := "npc_0035"
+	assert(D.style(deko)=="IMPULSIVE" and D.style(z)=="CALM")
+	assert(D.send_text(c,s,deko,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
+	assert(s["dialogue_feed"][0]["reply"]["ru"].contains("Test Cup"))
+	assert(s["dialogue_feed"][1]["text"]=="го фейсит?")
+	assert(D.send_text(c,s,z,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
+	assert(s["dialogue_feed"][0]["reply"]["ru"]!=s["dialogue_feed"][2]["reply"]["ru"])
+	assert(D.send_text(c,s,deko,"привет","ONLINE","",0.0))
+	assert(not D.send_text(c,s,id,"привет","ONLINE","",0.0))
+	var chat_save: Dictionary = JSON.parse_string(JSON.stringify(c))
+	assert(D.message_text(chat_save["faceit_social"]["dialogue_feed"][1],"ru")=="привет")
+	assert(Chat.topic("го фейсит?")=="PLAY")
+	assert(Chat.topic("сорян")=="APOLOGY")
+	print("PASS: 6144 distinct legacy lines, direct text, named styles, busy replies, block and persistence")
 	quit()
