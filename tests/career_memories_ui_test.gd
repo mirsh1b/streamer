@@ -115,7 +115,9 @@ func _run() -> void:
 		await press("RivalProfile_"+rival)
 		assert(game.get("profile_id")==rival and game.get("profile_tab")=="SOCIAL")
 		var history := game.find_child("RivalHistory",true,false) as Control
-		assert(history!=null and history.is_visible_in_tree())
+		assert(history!=null and history.is_visible_in_tree(),"Rival list must open the head-to-head tab directly")
+		var views := game.find_child("ProfileSOCIALViewTabs",true,false) as TabContainer
+		assert(views!=null and views.current_tab==2)
 		var parent := history.get_parent()
 		while parent!=null and not parent is ScrollContainer:
 			parent=parent.get_parent()

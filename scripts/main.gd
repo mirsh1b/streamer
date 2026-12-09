@@ -2054,6 +2054,9 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
 	if requested_tab in ["FACEIT","SOCIAL","CAREER"]:
 		profile_tab = requested_tab
+	if requested_tab == "RIVAL":
+		profile_tab = "SOCIAL"
+		set_meta("ProfileSOCIALView",2)
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")

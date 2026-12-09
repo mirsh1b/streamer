@@ -767,7 +767,7 @@ static func profile(ui) -> void:
 			rank = i+1
 			break
 	var development := Attributes.ensure(p)
-	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day"))
+	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL"))
 	if ui.faceit_workspace:
 		Portal.profile_banner(ui,p,rank)
 
@@ -965,6 +965,13 @@ static func profile(ui) -> void:
 				FaceitSeasonUI.profile(ui,honors,id)
 		"SOCIAL":
 			_profile_social(ui,RuntimeUI.bounded_list(right,260,"ProfileRelationList"),p,id)
+			if id!="you":
+				var state := Rules.social(ui.career)
+				var rival := Memories.dictionary(state["rivals"].get(id))
+				if int(rival.get("played",0))>0:
+					_rival_card(ui,analysis,state,id,rival)
+				else:
+					analysis.add_child(ui._label("Очные встречи пока не записаны." if ui.ui_language=="ru" else "No head-to-head matches recorded yet.",13,MUTED,false))
 			if id!="you" and Accounts.encountered(ui.career,id):
 				account_inquiry(ui,extra,id,false)
 				report_panel(ui,extra,id)
@@ -1027,8 +1034,6 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
 		var shared_card: VBoxContainer = ui._card(parent, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
 		var rival: Dictionary = Memories.dictionary(Rules.social(ui.career)["rivals"].get(id))
-		if int(rival.get("played",0))>0:
-			_rival_card(ui,parent,Rules.social(ui.career),id,rival)
 		shared_card.add_child(ui._label(ui._t("Against: %d games · %d wins | Disputes: %d") % [int(rival.get("played", 0)), int(rival.get("wins", 0)), int(shared.get("conflicts", 0))], 12, WHITE, true))
 		if int(shared.get("rated", 0)) > 0:
 			shared_card.add_child(ui._label(ui._t("Average teammate rating: %.2f") % (float(shared.get("rating_sum", 0.0)) / int(shared["rated"])), 12, WHITE, true))
@@ -1536,16 +1541,19 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 		card.add_child(chat)
 	var recent := Memories.array(r.get("recent")).duplicate()
 	recent.reverse()
-	for raw in recent.slice(0,5):
+	for raw in recent:
 		var entry := Memories.dictionary(raw)
+		var match_row := VBoxContainer.new()
+		match_row.add_theme_constant_override("separation",1)
+		parent.add_child(match_row)
 		var line := ("День %d" if ru else "Day %d")%int(entry.get("day",0))+" · "+str(entry.get("map",""))+" · "+str(entry.get("score",""))
 		if bool(entry.get("known",false)): line += " · %d/%d"%[int(entry.get("kills",0)),int(entry.get("deaths",0))]
 		var label: Label = ui._label(line,12,GREEN if bool(entry.get("won",false)) else MUTED,false)
-		card.add_child(label)
+		match_row.add_child(label)
 		if entry.has("remark") and not id in s.get("blocked",[]) and not id in s.get("muted",[]):
 			var quote: Label = ui._label(_rival_remark(ui,str(entry["remark"])),12,MUTED,false)
 			quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			card.add_child(quote)
+			match_row.add_child(quote)
 
 static func _rival_list(ui,s: Dictionary) -> void:
 	var ru: bool = ui.ui_language=="ru"
@@ -1580,7 +1588,7 @@ static func _rival_list(ui,s: Dictionary) -> void:
 		if p.is_empty():
 			row.add_child(ui._label(name,13,WHITE,true))
 		else:
-			var button: Button = ui._profile_button(id,name,26,120,"SOCIAL")
+			var button: Button = ui._profile_button(id,name,26,120,"RIVAL")
 			button.name = "RivalProfile_"+id
 			row.add_child(button)
 		row.add_child(ui._label("%d/%d · %s"%[int(r.get("wins",0)),int(r["played"]),_rival_status_text(ui,s,id)],13,WHITE,false))
