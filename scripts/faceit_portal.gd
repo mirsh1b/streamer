@@ -1,4 +1,5 @@
 extends RefCounted
+const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
@@ -256,7 +257,9 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			var info := VBoxContainer.new()
 			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(info)
-			var nick: Button = ui._button(str(player.get("name","—")),Callable(ui,"_open_profile").bind(id),false)
+			var nick: Button = ui._button(NPCParties.label(lobby,id)+str(player.get("name","—")),Callable(ui,"_open_profile").bind(id),false)
+			nick.add_theme_color_override("font_color",NPCParties.tint(lobby,id,WHITE))
+			nick.add_theme_color_override("font_disabled_color",NPCParties.tint(lobby,id,WHITE))
 			nick.custom_minimum_size.y = 24
 			nick.clip_text = true
 			nick.disabled = live or id.is_empty()

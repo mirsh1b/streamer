@@ -1,4 +1,5 @@
 extends RefCounted
+const NPCParties = preload("res://scripts/npc_parties.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
@@ -417,7 +418,7 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
-	if Moderation.banned(career, "you") or not Rules.validate_party(career,party).is_empty():
+	if Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
@@ -509,7 +510,20 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if remaining.size() >= 9 - fixed.size():
 			picked.append(alias)
 			pool = remaining
-	for i in range(10 - fixed.size() - picked.size()):
+	var groups := NPCParties.form(candidates,day,minute)
+	var enemy_group: Array = []
+	var ally_group: Array = []
+	if rng.randf() < 0.75:
+		enemy_group = NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
+	if rng.randf() < 0.65:
+		ally_group = NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+	var party_groups: Array = []
+	if not party.is_empty():
+		party_groups.append(["you"]+party)
+	for group in [ally_group,enemy_group]:
+		if not group.is_empty():
+			party_groups.append(NPCParties.ids(group))
+	for i in range(10 - fixed.size() - picked.size() - ally_group.size() - enemy_group.size()):
 		var pick := rng.randi_range(0, pool.size() - 1)
 		picked.append(pool.pop_at(pick))
 	var best_a: Array = []
@@ -518,9 +532,10 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var target_gap := rng.randf_range(-240.0, 240.0) if wide else rng.randf_range(-95.0, 95.0)
 	for attempt in range(36):
 		var remaining: Array = picked.duplicate()
-		var a: Array = fixed.duplicate()
+		var a: Array = fixed + ally_group
 		while a.size() < 5:
 			a.append(remaining.pop_at(rng.randi_range(0, remaining.size() - 1)))
+		remaining.append_array(enemy_group)
 		var cost := absf(average(a) - average(remaining) - target_gap) + 35.0 * float(10 - Rules.role_coverage(a) - Rules.role_coverage(remaining))
 		if cost < best_cost:
 			best_cost = cost
@@ -533,7 +548,38 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
-	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
+	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate(), "party_groups": party_groups}
+
+static func open_npc_parties(career: Dictionary) -> Array:
+	var day := int(career.get("day",1))
+	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
+	var live := live_ids(career)
+	var candidates: Array = []
+	for p in career.get("faceit_players",[]):
+		var member := str(p["id"])
+		if not live.has(member) and not Rules.is_blocked(career,member) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
+			candidates.append(p)
+	return NPCParties.form(candidates,day,minute).map(func(group: Array) -> Array: return NPCParties.ids(group))
+
+static func npc_party(career: Dictionary, id: String) -> Array:
+	if not Rules.available(career,id,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):
+		return []
+	for members in open_npc_parties(career):
+		if id in members:
+			return members
+	return []
+
+static func npc_friends(career: Dictionary, id: String) -> Array:
+	var by_id := Life.index(career)
+	if not by_id.has(id):
+		return []
+	var p: Dictionary = by_id[id]
+	var out: Array = []
+	for other in by_id.values():
+		if NPCParties.friends(p,other):
+			out.append(str(other["id"]))
+	out.sort()
+	return out
 
 static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -> Array:
 	var out: Array = []
@@ -652,6 +698,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
+	_record_party_social(career,lobby,bool(result["won"]),rng)
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
@@ -696,16 +743,29 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
 		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-	# Every eligible identity plays a complete map in nearby-rating groups.
+	# Keep nearby-rating background matches, but admit complete social groups.
 	var jobs: Array = []
 	var groups: Array = []
-	for start in range(0, players.size() - 9, 10):
-		var group: Array = players.slice(start, start + 10)
-		for i in range(9, 0, -1):
-			var j := rng.randi_range(0, i)
-			var swap: Dictionary = group[i]
-			group[i] = group[j]
-			group[j] = swap
+	var group_parties: Array = []
+	var social_groups := NPCParties.form(players,day,1080)
+	while players.size() >= 10:
+		var window := players.slice(0,mini(30,players.size()))
+		var party: Array = NPCParties.take(social_groups,window,3,rng) if rng.randf()<0.65 else []
+		var group := party.duplicate()
+		for member in party:
+			players.erase(member)
+		while group.size()<10:
+			group.append(players.pop_front())
+		if party.is_empty():
+			for i in range(9,0,-1):
+				var j := rng.randi_range(0,i)
+				var swap: Dictionary = group[i]
+				group[i] = group[j]
+				group[j] = swap
+		else:
+			var balanced := NPCParties.balance(group,NPCParties.ids(party))
+			group = balanced[0]+balanced[1]
+		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
@@ -728,6 +788,8 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
+		if not group_parties[n].is_empty():
+			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons)
 		var report_rows := {}
 		var rounds := int(result["round_count"])
 		round_total += rounds
@@ -779,7 +841,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	if previous.is_empty() or Moderation.banned(career, "you"):
 		return {}
 	var old_party: Array = previous.get("party_ids", []) if previous.get("party_ids", []) is Array else []
-	if not Rules.validate_party(career,old_party).is_empty():
+	if not Rules.queue_party_reason(career,old_party).is_empty():
 		return {}
 	var by_id := {}
 	var ranks := {}
@@ -812,7 +874,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	var a := average(teams[0])
 	var b := average(teams[1])
 	var mixed := Rules.mixed_party(career,old_party)
-	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}
+	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
 
 
 static func live_ids(career: Dictionary) -> Array:
@@ -832,6 +894,18 @@ static func live_ids(career: Dictionary) -> Array:
 				ids.append(owner)
 	return ids
 
+
+static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator) -> void:
+	var by_id := Life.index(career)
+	var teams := [[],[]]
+	for side in range(2):
+		for row in lobby.get("ours" if side==0 else "theirs",[]):
+			var id := Accounts.owner_id(str(row.get("id","")))
+			if by_id.has(id):
+				teams[side].append(by_id[id])
+	if not teams[0].is_empty() and not teams[1].is_empty():
+		Life.social_match(teams[0],teams[1],won,rng)
+	Life.party_match(career,lobby,won,rng)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> void:
 	var day := int(career["day"]) if end_day < 0 else end_day
@@ -865,4 +939,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
 	Followers.observe(career,result,Followers.ranks(career),day)
+	var social_rng := RandomNumberGenerator.new()
+	social_rng.seed = int(result.get("seed",day*739391))
+	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng)
 	Moderation.observe_result(career, result, false)

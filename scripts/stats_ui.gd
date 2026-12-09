@@ -1,4 +1,5 @@
 extends RefCounted
+const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const Stats = preload("res://scripts/career_stats.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
@@ -350,6 +351,6 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		table.add_theme_constant_override("h_separation", 8)
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
-			var display_name := str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
+			var display_name := NPCParties.label(result.get("lobby",{}),str(p["id"])) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
 			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))

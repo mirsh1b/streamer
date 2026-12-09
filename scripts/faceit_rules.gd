@@ -596,6 +596,34 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	s["party_cooldown"][id] = now + 15
 	return "PARTY INVITATION ACCEPTED"
 
+static func request_join_party(c: Dictionary, members: Array) -> String:
+	if members.size() not in [2,3]:
+		return "NO AVAILABLE NPC PARTY"
+	var s := social(c)
+	var old_guests: Dictionary = s["requeue_until"].duplicate(true)
+	var now := Dialogue.minute(c)
+	for raw in members:
+		var id := str(raw)
+		if not id in s["friends"]:
+			s["requeue_until"][id] = now+120
+	var reason := validate_party(c,members)
+	if reason.is_empty():
+		for raw in members:
+			var id := str(raw)
+			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"])
+			if accepted != "PARTY INVITATION ACCEPTED":
+				reason = accepted
+				break
+	if not reason.is_empty():
+		s["requeue_until"] = old_guests
+		return reason
+	return "JOINED NPC PARTY"
+
+static func queue_party_reason(c: Dictionary, party: Array) -> String:
+	if party.size() == 3:
+		return "FOUR STACK NOT ALLOWED"
+	return validate_party(c,party)
+
 static func validate_party(c: Dictionary, party: Array, incoming_id: String = "") -> String:
 	if party.size() > 4:
 		return "PARTY FULL"

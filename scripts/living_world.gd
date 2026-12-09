@@ -1,4 +1,5 @@
 extends RefCounted
+const NPCParties = preload("res://scripts/npc_parties.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
@@ -212,6 +213,54 @@ static func social_match(a: Array, b: Array, won: bool, rng: RandomNumberGenerat
 			if rng.randf() < 0.20:
 				_link(team[i], other[rng.randi_range(0, other.size() - 1)], -1 if rng.randf() < 0.7 else 1)
 
+static func _social_link(c: Dictionary, a: Dictionary, b: Dictionary, delta: int, day: int) -> void:
+	var before := NPCParties.friends(a,b)
+	_link(a,b,delta)
+	var after := NPCParties.friends(a,b)
+	if before != after:
+		var state := ensure(c)
+		var text_a := "%s added %s to friends." if after else "%s removed %s from friends."
+		_note(state,a,day,text_a % [a["name"],b["name"]])
+		_note(state,b,day,text_a % [b["name"],a["name"]])
+
+static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, known_players: Dictionary = {}) -> void:
+	if lobby.get("party_groups",[]).is_empty():
+		return
+	var by_id := index(c) if known_players.is_empty() else known_players
+	var own := {}
+	for p in lobby.get("ours",[]):
+		own[str(p.get("id",""))] = true
+	for group in lobby.get("party_groups",[]):
+		if not group is Array or group.size()<2:
+			continue
+		var victory := won == own.has(str(group[0]))
+		for i in range(group.size()):
+			for j in range(i+1,group.size()):
+				var a := str(group[i])
+				var b := str(group[j])
+				if by_id.has(a) and by_id.has(b) and rng.randf()<0.45:
+					_social_link(c,by_id[a],by_id[b],1 if victory or rng.randf()<0.60 else -3,int(c.get("day",1)))
+
+static func social_day(c: Dictionary, day: int) -> void:
+	var rng := _rng("npc-friendships-%d" % day)
+	var by_id := index(c)
+	var ordered := by_id.values()
+	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) < int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
+	for i in range(ordered.size()):
+		if rng.randf() >= 0.015:
+			continue
+		var a: Dictionary = ordered[i]
+		var rel: Dictionary = a["career_life"]["relations"]
+		var friends: Array = rel.keys().filter(func(id: Variant) -> bool: return by_id.has(str(id)) and NPCParties.friends(a,by_id[str(id)]))
+		friends.sort()
+		if not friends.is_empty() and rng.randf()<0.25:
+			var b: Dictionary = by_id[str(friends[rng.randi_range(0,friends.size()-1)])]
+			_social_link(c,a,b,-3,day)
+			continue
+		var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]
+		if a["id"]!=b["id"] and not NPCParties.friends(a,b) and int(rel.get(str(b["id"]),0))>=0:
+			_social_link(c,a,b,2,day)
+
 static func _dissolve(s: Dictionary, by_id: Dictionary, id: String, day: int) -> void:
 	if not s["mixes"].has(id):
 		return
@@ -354,6 +403,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 	if day % 7 == 0:
 		_review_mixes(s, by_id, day, rng, c)
 		_mix_fixtures(s, by_id, day, rng)
+	social_day(c,day)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1
 

@@ -1,4 +1,5 @@
 extends RefCounted
+const NPCParties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
@@ -130,6 +131,10 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
 			special = eligible[rng.randi_range(0, eligible.size() - 1)]
 			rare.erase(special)
+		var npc_group: Array = []
+		if rng.randf()<0.75:
+			var social_groups := NPCParties.form(candidates,day,at).filter(func(group: Array) -> bool: return not chosen in group)
+			npc_group = NPCParties.take(social_groups,pool,3,rng)
 		var ours: Array = []
 		var theirs: Array = []
 		for i in range(10):
@@ -137,6 +142,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			if i==0:
 				selected = chosen
 				pool.erase(chosen)
+			elif i<=npc_group.size():
+				selected = npc_group[i-1]
 			elif i==9 and not special.is_empty():
 				selected = special
 			else:
@@ -157,7 +164,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 				ours.append(p)
 			else:
 				theirs.append(p)
-		if wide_queue:
+		if not npc_group.is_empty():
+			var balanced := NPCParties.balance(ours+theirs,NPCParties.ids(npc_group))
+			ours = balanced[0]
+			theirs = balanced[1]
+		elif wide_queue:
 			# Keep broad individual ratings while balancing the two teams.
 			var mixed_players := ours + theirs
 			mixed_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
@@ -171,7 +182,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
-		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name}
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if npc_group.is_empty() else [NPCParties.ids(npc_group)]}
 		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()

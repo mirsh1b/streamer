@@ -144,6 +144,13 @@ jobs:
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives
         run: timeout 90s godot --headless --path . --script res://tests/faceit_season_awards_test.gd
+      - name: Validate NPC party relationships and actual matchmaking
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 150s godot --headless --path . --script res://tests/npc_parties_integration.gd 2>&1 | tee test-output/npc-parties.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/npc-parties.log; then exit 1; fi
+          grep -F 'PASS: solo lobbies with NPC parties=' test-output/npc-parties.log
       - name: Validate rating-dependent elite matchmaking
         shell: bash
         run: |

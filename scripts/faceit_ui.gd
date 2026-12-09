@@ -31,6 +31,9 @@ static func party(ui, card: Control) -> void:
 	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(online)
 	header.add_child(ui._label(Portal.words(ui,"Online: ","В сети: ")+str(Rules.online_count(ui.career)),12,GREEN,true))
+	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
+	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
+	card.add_child(browse)
 	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
 	var roster := HBoxContainer.new()
 	roster.name = "FaceitPartySlots"
@@ -437,6 +440,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if not joined and not reason.is_empty():
 		panel.add_child(ui._label(ui._t(reason),11,MUTED,false))
 	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
+	var join_party: Button = ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
+	join_party.name = "AskJoinNpcParty"
+	join_party.disabled = busy or not ui.party_ids.is_empty() or status != "ONLINE"
+	actions.add_child(join_party)
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
 	more.custom_minimum_size.y = 30
@@ -895,6 +902,23 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [ui._t(Rules.personality(id)), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
 		friendship_controls(ui,info,id)
+		var members := World.npc_party(ui.career,id)
+		if not members.is_empty():
+			var names := PackedStringArray()
+			for member in members:
+				names.append(str(World.profile(ui.career,str(member)).get("name",member)))
+			info.add_child(ui._label(ui._t("NPC PARTY")+": "+" + ".join(names),12,GREEN,true))
+		var join: Button = ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
+		join.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty() or members.is_empty()
+		info.add_child(join)
+		if not ui.social_notice.is_empty():
+			info.add_child(ui._label(ui.social_notice,12,MUTED,false))
+		var friends_card: VBoxContainer = ui._card(parent,"NPC FRIENDS","",0)
+		var friends := World.npc_friends(ui.career,id)
+		for member in friends:
+			friends_card.add_child(ui._profile_button(str(member),str(World.profile(ui.career,str(member)).get("name",member)),24))
+		if friends.is_empty():
+			friends_card.add_child(ui._label("NO NPC FRIENDS",12,MUTED,false))
 		if friend:
 			info.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
 			var joined: bool = id in ui.party_ids

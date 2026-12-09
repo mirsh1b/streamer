@@ -32,6 +32,7 @@ const LivingWorld = preload("res://scripts/living_world.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const NPCParties = preload("res://scripts/npc_parties.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
 const MusicUI = preload("res://scripts/music_settings_ui.gd")
@@ -1025,6 +1026,11 @@ func _build_faceit_queue(parent: Control) -> void:
 	find_match_button.name = "FindMatch"
 	find_match_button.custom_minimum_size.y = 46
 	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career,"FACEIT").is_empty())
+	if not match_busy and party_ids.size()==3:
+		find_match_button.disabled = true
+		var warning_four := _label("FOUR STACK NOT ALLOWED",12,RED,true)
+		warning_four.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(warning_four)
 	parent.add_child(find_match_button)
 	var condition := Form.ensure(career)
 	var day_state := Calendar.state(career)
@@ -1328,6 +1334,54 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	_save_faceit_social()
 
 
+func _open_npc_parties() -> void:
+	if match_busy or activity_busy or room_open or not FaceitAccounts.signed_in(career):
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = _t("NPC PARTIES")
+	var layout := VBoxContainer.new()
+	dialog.add_child(layout)
+	var groups := FaceitWorld.open_npc_parties(career)
+	var rows: Array = []
+	for group in groups:
+		var names := PackedStringArray()
+		var distance := 0.0
+		for id in group:
+			var p := FaceitWorld.profile(career,str(id))
+			names.append("%s (%d)" % [p.get("name",id),int(p.get("elo",0))])
+			distance += absf(float(p.get("elo",0))-float(career.get("elo",650)))
+		rows.append({"host":str(group[0]),"text":" + ".join(names),"distance":distance/group.size()})
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
+	if rows.is_empty():
+		layout.add_child(_label("NO AVAILABLE NPC PARTY",14,MUTED,true))
+	else:
+		layout.add_child(_label("ASK TO JOIN PARTY",14,TEXT,true))
+		for row in rows.slice(0,8):
+			var host := str(row["host"])
+			var action := _button(str(row["text"]),func():
+				dialog.queue_free()
+				_request_join_npc_party(host),false)
+			action.disabled = not party_ids.is_empty()
+			layout.add_child(action)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640,420))
+
+
+func _request_join_npc_party(id: String) -> void:
+	if match_busy or room_open or activity_busy or not FaceitAccounts.signed_in(career):
+		return
+	if not party_ids.is_empty():
+		social_notice = "LEAVE YOUR PARTY FIRST"
+	else:
+		var members := FaceitWorld.npc_party(career,id)
+		social_notice = FaceitRules.request_join_party(career,members)
+		if social_notice == "JOINED NPC PARTY":
+			party_ids = members.duplicate()
+	_save_faceit_social()
+
+
 func _run_match() -> void:
 	section_preferences["FACEIT_HOME"]="QUEUE"
 	if not FaceitAccounts.signed_in(career):
@@ -1339,7 +1393,7 @@ func _run_match() -> void:
 	for id in party_ids.duplicate():
 		if Generations.retired(career, str(id)):
 			party_ids.erase(id)
-	var party_error := FaceitRules.validate_party(career,party_ids)
+	var party_error := FaceitRules.queue_party_reason(career,party_ids)
 	if not party_error.is_empty():
 		match_status = _t(party_error) + " · " + _t("Remove incompatible party members.")
 		_show_page("FACEIT")
@@ -1582,7 +1636,7 @@ func _confirm_roles() -> void:
 	if not role_selecting or not match_busy or pending_lobby.is_empty():
 		return
 	var queued_party: Array = pending_lobby.get("party_ids",party_ids)
-	var party_error := FaceitRules.validate_party(career,queued_party)
+	var party_error := FaceitRules.queue_party_reason(career,queued_party)
 	if not party_error.is_empty():
 		_cancel_search()
 		match_status = _t(party_error)
@@ -1788,7 +1842,8 @@ func _build_live_board(parent: Control) -> void:
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
 			player.add_theme_color_override("font_disabled_color", FACEIT_ORANGE if own else TEXT)
-			player.add_theme_color_override("font_color", FACEIT_ORANGE if own else TEXT)
+			player.add_theme_color_override("font_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
+			player.add_theme_color_override("font_disabled_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.tooltip_text = "%s · %d ELO" % [p["name"], int(snapshot.get("elo", 0))]
 			row.add_child(player)
 			var cells: Array[Control] = [player]
@@ -1862,7 +1917,7 @@ func _refresh_live_details() -> void:
 		var lobby: Dictionary = room_result.get("lobby", {})
 		var team: Array = lobby.get("ours" if i < 5 else "theirs", [])
 		var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
-		var nickname := "%s  ·  %d" % [p.get("name","Player"), int(snapshot.get("elo", 0))]
+		var nickname := NPCParties.label(lobby,str(p["id"])) + ("%s  ·  %d" % [p.get("name","Player"), int(snapshot.get("elo", 0))])
 		if not match_busy and int(room_result.get("mvp_index",-1)) == i:
 			nickname += " ★"
 		var values := [nickname, str(p.get("role","—")), str(p.get("kills",0)), str(p.get("deaths",0)), str(p.get("assists",0)), "%.0f" % (float(p.get("damage",0)) / maxf(1.0, float(room_round))), "%.2f" % float(p.get("rating",0)), gear]
@@ -3719,7 +3774,8 @@ func _build_live_matches() -> void:
 					continue
 				var player_row := HFlowContainer.new()
 				team_card.add_child(player_row)
-				var name_button := _profile_button(str(player["id"]),str(player["name"]),24)
+				var name_button := _profile_button(str(player["id"]),NPCParties.label(lobby,str(player["id"]))+str(player["name"]),24)
+				name_button.add_theme_color_override("font_color",NPCParties.tint(lobby,str(player["id"]),TEXT))
 				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				player_row.add_child(name_button)
 				player_row.add_child(_label("%s · %d/%d/%d · %.2f" % [player["role"],int(player["kills"]),int(player["deaths"]),int(player["assists"]),float(player["rating"])],12,TEXT,false))

@@ -1,0 +1,94 @@
+extends SceneTree
+const Data = preload("res://scripts/game_data.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Clock = preload("res://scripts/career_calendar.gd")
+const Parties = preload("res://scripts/npc_parties.gd")
+const Live = preload("res://scripts/live_faceit.gd")
+const Mod = preload("res://scripts/faceit_moderation.gd")
+const Dialogue = preload("res://scripts/social_dialogue.gd")
+
+func check_lobby(lobby: Dictionary) -> int:
+	assert(lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5)
+	var ours := Parties.ids(lobby["ours"])
+	var theirs := Parties.ids(lobby["theirs"])
+	var seen := {}
+	for group in lobby.get("party_groups",[]):
+		assert(group.size() in [2,3,5])
+		var side: Array = ours if group[0] in ours else theirs
+		for id in group:
+			assert(id in side and not seen.has(id))
+			seen[id]=true
+			assert(Parties.number(lobby,id)>0)
+	return lobby.get("party_groups",[]).size()
+
+func _initialize() -> void:
+	var c := Data.fresh_career()
+	World.ensure_world(c)
+	Clock.state(c)["minute"] = 1080
+	c["elo"] = 2000
+	var eligible: Array = []
+	for p in c["faceit_players"]:
+		if Rules.available(c,str(p["id"]),1,1080) and not Mod.banned(c,str(p["id"]),1) and not World.potential_account_buyer(p):
+			p["elo"] = 2000
+			eligible.append(p)
+	assert(eligible.size()>30)
+	for i in range(0,eligible.size()-1,2):
+		var a: Dictionary = eligible[i]
+		var b: Dictionary = eligible[i+1]
+		a["career_life"]["relations"] = {b["id"]:4}
+		b["career_life"]["relations"] = {a["id"]:4}
+	var marked := 0
+	for seed_value in range(30):
+		var lobby := World.make_lobby(c,[],"MIRAGE",seed_value,100)
+		if check_lobby(lobby)>0:
+			marked+=1
+			assert(check_lobby(JSON.parse_string(JSON.stringify(lobby)))>0)
+	assert(marked>=15)
+	var s := Rules.social(c)
+	var members := Parties.ids(eligible.slice(0,4))
+	s["friends"] = members.duplicate()
+	for id in members:
+		var bond := Dialogue.bond(s,id)
+		bond["trust"]=100
+		bond["tension"]=0
+	assert(Rules.queue_party_reason(c,members.slice(0,3))=="FOUR STACK NOT ALLOWED")
+	assert(World.make_lobby(c,members.slice(0,3),"MIRAGE",42,100).is_empty())
+	assert(check_lobby(World.make_lobby(c,members,"MIRAGE",42,100))>0)
+	var joined := false
+	for minute in range(1080,1100):
+		Clock.state(c)["minute"]=minute
+		var existing: Array = []
+		for p in eligible.slice(0,20):
+			existing=World.npc_party(c,str(p["id"]))
+			if not existing.is_empty():
+				break
+		if existing.is_empty():
+			continue
+		s["friends"]=existing.duplicate()
+		for id in existing:
+			var bond := Dialogue.bond(s,id)
+			bond["trust"]=100
+			bond["chemistry"]=100
+			bond["tension"]=0
+		var result := Rules.request_join_party(c,existing)
+		if result=="JOINED NPC PARTY":
+			joined=true
+			assert(Rules.request_join_party(c,existing)!="JOINED NPC PARTY")
+			break
+		s["party_cooldown"]={}
+	assert(joined)
+	var live := Live.new()
+	Clock.state(c)["minute"]=1080
+	live.ensure(c,1,18,[],1080)
+	var live_groups:=0
+	for game in live.state(c)["active"]:
+		live_groups+=check_lobby(game["lobby"])
+	var a: Dictionary=eligible[0]
+	var b: Dictionary=eligible[1]
+	assert(Parties.friends(a,b))
+	a["career_life"]["relations"][b["id"]]=-2
+	b["career_life"]["relations"][a["id"]]=-2
+	assert(not Parties.friends(a,b))
+	print("PASS: solo lobbies with NPC parties=",marked,"/30, full five allowed, four rejected, group join and cooldown, live parties=",live_groups)
+	quit()
