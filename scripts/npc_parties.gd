@@ -139,9 +139,13 @@ static func form(players: Array,day: int,minute: int) -> Array:
 			continue
 		var life: Dictionary = host.get("career_life",{})
 		var contacts: Array = life.get("relations",{}).keys()
-		for member in life.get("social_bonds",{}).keys()+clubs.get(str(life.get("club","")),[]):
-			if not contacts.has(member):
-				contacts.append(member)
+		var seen := {}
+		for member in contacts: seen[member]=true
+		for source in [life.get("social_bonds",{}).keys(),clubs.get(str(life.get("club","")),[])]:
+			for member in source:
+				if not seen.has(member):
+					seen[member]=true
+					contacts.append(member)
 		var ranked: Array = []
 		for raw in contacts:
 			var member := str(raw)

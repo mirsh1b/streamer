@@ -128,10 +128,12 @@ static func tournament(c: Dictionary, p: Dictionary, day: int) -> String:
 	if club.is_empty():
 		return ""
 	var cups: Dictionary = c.get("tournaments",{})
-	for event in cups.get("events",[])+cups.get("archive",[]):
-		if event is Dictionary and club in event.get("teams",[]):
+	# Do not allocate a merged archive for every player; filter by date first.
+	for events in [cups.get("events",[]),cups.get("archive",[])]:
+		for event in events:
+			if not event is Dictionary: continue
 			var stage := day-int(event.get("start",-100))
-			if stage>=0 and stage<CUP_DAYS:
+			if stage>=0 and stage<CUP_DAYS and club in event.get("teams",[]):
 				return str(event.get("name","Club tournament"))
 	var upcoming := int(cups.get("next_start",-1))
 	if upcoming>0 and day>=upcoming:
@@ -178,9 +180,10 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 		return "INJURED"
 	if club_day(c,p,day):
 		return "IN TOURNAMENT"
-	var fixture := regular_fixture(c,day)
 	var club := str(p.get("career_life",{}).get("club",""))
-	if not fixture.is_empty() and club in [fixture["tag"],fixture["opponent"]]: return "TEAM MATCH DAY"
+	if not club.is_empty():
+		var fixture := regular_fixture(c,day)
+		if not fixture.is_empty() and club in [fixture["tag"],fixture["opponent"]]: return "TEAM MATCH DAY"
 	if amateur_day(p,day):
 		return "TEAM MATCH DAY"
 	if not background and minute>=21*60:
@@ -286,17 +289,18 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 					return "AT WORK"
 			if not scheduled and ((mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
 				return "SLEEPING"
-			if not marathon(p,day) and training_today(c,p,day) and hour>=11 and hour<(17 if kind in PRO_KINDS else 13):
+			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and training_today(c,p,day):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
 		if (day-1)*1440+minute<int(ledger(p)["until"]):
 			return "ON BREAK"
-	if daily_limit(p,day)==0:
+	var limit := daily_limit(p,day)
+	if limit==0:
 		return "DAY OFF"
 	if week_count(p,day)>=int(CAPS[kind][1]):
 		return "WEEKLY FACEIT LIMIT"
-	if count(p,day)>=daily_limit(p,day):
+	if count(p,day)>=limit:
 		return "FACEIT LIMIT REACHED"
 	return "ONLINE"
 

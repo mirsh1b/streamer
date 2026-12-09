@@ -66,8 +66,11 @@ static func facepack_texture(id: String) -> Texture2D:
 	return null
 
 static func character_texture(id: String) -> Texture2D:
+	var key := "character_art:" + id
+	var cached := _texture_cache.lookup(key)
+	if cached != null: return cached
 	var source := CharacterArt.svg_for(id)
-	return null if source.is_empty() else _texture("character_art:" + id,source)
+	return null if source.is_empty() else _texture(key,source)
 
 static func portrait(id: String) -> Texture2D:
 	var photo := facepack_texture(id)

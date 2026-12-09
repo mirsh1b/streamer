@@ -378,7 +378,9 @@ static func ladder(career: Dictionary) -> Array:
 	return entries
 
 static func account_ladder(career: Dictionary) -> Array:
-	var entries := ladder(career)
+	# The final comparator is a total order; sorting the base ladder first is redundant.
+	var entries: Array = career.get("faceit_players", []).duplicate()
+	entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
@@ -443,7 +445,8 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		var p: Dictionary = table[i]
 		by_id[p["id"]] = p
 		ranks[p["id"]] = i + 1
-	var live := live_ids(career)
+	var live := {}
+	for id in live_ids(career): live[id]=true
 	for id in party:
 		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
@@ -476,7 +479,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,Accounts.owner(career,id),day,minute).is_empty() and (search_range < 0 or Rules.available(career,id,day,minute)):
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,by_id.get(owner,{}),day,minute).is_empty() and (search_range < 0 or Activity.can_play(career,by_id.get(owner,{}),day,minute)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
@@ -564,11 +567,15 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 static func open_npc_parties(career: Dictionary) -> Array:
 	var day := int(career.get("day",1))
 	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
-	var live := live_ids(career)
+	var live := {}
+	for id in live_ids(career): live[id]=true
+	var blocked := {}
+	# Resolve social state once for this synchronous query, not for each NPC.
+	for id in Rules.social(career)["blocked"]: blocked[id]=true
 	var candidates: Array = []
 	for p in career.get("faceit_players",[]):
 		var member := str(p["id"])
-		if not live.has(member) and not Rules.is_blocked(career,member) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
+		if not live.has(member) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
 			candidates.append(p)
 	return NPCParties.form(candidates,day,minute).map(func(group: Array) -> Array: return NPCParties.ids(group))
 
@@ -853,7 +860,15 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 		return player_profile(career)
 	if id.begins_with("npc_alt_"):
 		return Accounts.npc_profile(career, id)
-	for p in career.get("faceit_players", []):
+	# Most identities are still in their original slot. Keep the fallback for
+	# replacements, shuffled saves and retired generations.
+	var players: Array = career.get("faceit_players", [])
+	var number := id.trim_prefix("npc_")
+	if id.begins_with("npc_") and number.is_valid_int():
+		var slot := int(number)
+		if slot>=0 and slot<players.size() and players[slot]["id"]==id:
+			return players[slot]
+	for p in players:
 		if p["id"] == id:
 			return p
 	return Generations.archived(career, id)
@@ -866,6 +881,8 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 		return {}
 	var by_id := {}
 	var ranks := {}
+	var live := {}
+	for id in live_ids(career): live[id]=true
 	var table := account_ladder(career)
 	for i in range(table.size()):
 		by_id[table[i]["id"]] = table[i]
@@ -882,7 +899,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 				return {}
 			if respect_schedule and id != "you" and not Rules.available(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):
 				return {}
-			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or Rules.is_blocked(career, owner) or live_ids(career).has(owner) or Moderation.banned(career, id):
+			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or Rules.is_blocked(career, owner) or live.has(owner) or Moderation.banned(career, id):
 				return {}
 			used[owner] = true
 			teams[side].append(by_id[id])
