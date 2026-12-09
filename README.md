@@ -5,10 +5,10 @@
 ## Current starter build
 
 - Dark esports-style Career Hub with Football Manager-inspired navigation.
-- FACEIT-inspired 5v5 solo matchmaking hub.
+- FACEIT-inspired 5v5 matchmaking, solo or with up to two squadmates, match acceptance, live round scoreboard and match room.
 - Automatic match simulation with a round-by-round log.
 - Regulation matches end when a team reaches 13 rounds; a 12:12 score triggers overtime (first to four overtime rounds, win by two).
-- Elo changes after every match using an Elo expected-score calculation.
+- Persistent ladder of 1,000 fictional competitors plus the career player. Matchmaking samples actual ladder ratings, occasionally widens the range, and awards Elo from both team averages (K=50). Recent 20-match statistics and rankings evolve after career days; starting NPC histories are simulated.
 - Fictional T3, T2 and T1 teams and player scene.
 - Individual skill development through Aim, Utility and Game Sense training.
 - Local career save at user://next_round_career.json.
@@ -29,4 +29,4 @@ The smoke test simulates 500 matches and checks first-to-13 completion, halftime
 
 ## Current scope
 
-This is the first playable foundation: a single-player career loop with simulated opponents. It does not connect to real FACEIT services, Counter-Strike game servers, or real professional player databases. All teams and players in the scene are fictional.
+This is the single-player career loop with a persistent simulated competitive population. It does not connect to real FACEIT services, Counter-Strike game servers, or real professional player databases. All teams and players in the scene are fictional.

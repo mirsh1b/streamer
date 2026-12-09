@@ -1,0 +1,243 @@
+extends RefCounted
+
+const GameData = preload("res://scripts/game_data.gd")
+const POPULATION := 1000
+const FLOOR := 400
+const PARTY_LIMIT := 2
+const SQUAD_NAMES := ["f0x", "mellow", "rune", "vex"]
+const COUNTRIES := ["FI", "SE", "PL", "DE", "UA", "FR", "DK", "CZ", "GB", "NO", "NL", "ES"]
+const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
+const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
+
+static func ensure_world(career: Dictionary) -> void:
+	var players: Array = career.get("faceit_players", [])
+	if players.size() == POPULATION:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 702613
+	var names: Array[String] = []
+	for nickname in SQUAD_NAMES:
+		names.append(nickname)
+	for division in GameData.scene_rosters():
+		for team in division["teams"]:
+			for nickname in team["players"]:
+				if not names.has(str(nickname)):
+					names.append(str(nickname))
+	var used := {}
+	for nickname in names:
+		used[nickname] = true
+	var serial := 0
+	while names.size() < POPULATION:
+		var candidate: String = PREFIXES[serial % PREFIXES.size()] + SUFFIXES[floori(float(serial) / PREFIXES.size()) % SUFFIXES.size()]
+		serial += 1
+		if not used.has(candidate):
+			used[candidate] = true
+			names.append(candidate)
+	var generated: Array = []
+	for i in range(POPULATION):
+		var elo: int
+		if i < 4:
+			elo = [740, 670, 790, 710][i]
+		elif i < 45:
+			elo = rng.randi_range(1900, 4200)
+		else:
+			var percentile := float(i - 45) / float(POPULATION - 46)
+			elo = roundi(400.0 + 3650.0 * pow(1.0 - percentile, 1.65)) + rng.randi_range(-45, 45)
+		elo = maxi(FLOOR, elo)
+		var skill := clampf(25.0 + float(elo - FLOOR) / 55.0 + rng.randf_range(-6.0, 6.0), 15.0, 99.0)
+		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": rng.randi_range(20, 2500), "history": []}
+		for j in range(20):
+			var kills := clampi(roundi(rng.randfn(13.0 + skill * 0.09, 5.0)), 0, 40)
+			var deaths := clampi(roundi(rng.randfn(17.0, 4.0)), 0, 30)
+			player["history"].append({"won": rng.randf() < 0.50, "kills": kills, "deaths": deaths, "headshots": roundi(kills * rng.randf_range(0.35, 0.65))})
+		generated.append(player)
+	career["faceit_players"] = generated
+
+static func player_profile(career: Dictionary) -> Dictionary:
+	return {"id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": "--", "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+
+static func ladder(career: Dictionary) -> Array:
+	var entries: Array = career.get("faceit_players", []).duplicate()
+	entries.append(player_profile(career))
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["elo"]) == int(b["elo"]):
+			return str(a["id"]) < str(b["id"])
+		return int(a["elo"]) > int(b["elo"]))
+	return entries
+
+static func stats(profile: Dictionary) -> Dictionary:
+	var history: Array = profile.get("history", [])
+	var count := mini(20, history.size())
+	var wins := 0
+	var kills := 0
+	var deaths := 0
+	var hs := 0
+	for i in range(history.size() - count, history.size()):
+		var entry: Dictionary = history[i]
+		wins += int(bool(entry.get("won", false)))
+		kills += int(entry.get("kills", 0))
+		deaths += int(entry.get("deaths", 0))
+		hs += int(entry.get("headshots", 0))
+	return {"count": count, "winrate": 100.0 * wins / maxf(1.0, count), "avg_kills": float(kills) / maxf(1.0, count), "kd": float(kills) / maxf(1.0, deaths), "hs": 100.0 * hs / maxf(1.0, kills)}
+
+static func squad(career: Dictionary) -> Array:
+	return career.get("faceit_players", []).slice(0, 4)
+
+static func average(team: Array) -> float:
+	var total := 0.0
+	for p in team:
+		total += float(p["elo"])
+	return total / maxf(1.0, team.size())
+
+static func expected(ours: float, theirs: float) -> float:
+	return 1.0 / (1.0 + pow(10.0, (theirs - ours) / 400.0))
+
+static func reward(ours: float, theirs: float, won: bool) -> int:
+	var gain := clampi(roundi(50.0 * (1.0 - expected(ours, theirs))), 1, 49)
+	return gain if won else gain - 50
+
+static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1) -> Dictionary:
+	ensure_world(career)
+	var rng := RandomNumberGenerator.new()
+	if seed_value >= 0:
+		rng.seed = seed_value
+	else:
+		rng.randomize()
+	var table := ladder(career)
+	var by_id := {}
+	var ranks := {}
+	for i in range(table.size()):
+		var p: Dictionary = table[i]
+		by_id[p["id"]] = p
+		ranks[p["id"]] = i + 1
+	var fixed: Array = [by_id["you"]]
+	var used := {"you": true}
+	for id in party:
+		if fixed.size() >= PARTY_LIMIT + 1:
+			break
+		if not used.has(id) and by_id.has(id) and SQUAD_NAMES.has(str(by_id[id]["name"])) and str(id) in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]:
+			fixed.append(by_id[id])
+			used[id] = true
+	var center := average(fixed)
+	var candidates: Array = []
+	for p in table:
+		if not used.has(p["id"]):
+			candidates.append(p)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return absf(float(a["elo"]) - center) < absf(float(b["elo"]) - center))
+	# Normal searches sample nearby players; wide searches occasionally mix much larger rank ranges.
+	var wide := rng.randf() < 0.22
+	var pool_size := mini(candidates.size(), 260 if wide else 34)
+	var pool: Array = candidates.slice(0, pool_size)
+	var picked: Array = []
+	for i in range(10 - fixed.size()):
+		var pick := rng.randi_range(0, pool.size() - 1)
+		picked.append(pool.pop_at(pick))
+	var best_a: Array = []
+	var best_b: Array = []
+	var best_cost := INF
+	var target_gap := rng.randf_range(-240.0, 240.0) if wide else rng.randf_range(-95.0, 95.0)
+	for attempt in range(36):
+		var remaining: Array = picked.duplicate()
+		var a: Array = fixed.duplicate()
+		while a.size() < 5:
+			a.append(remaining.pop_at(rng.randi_range(0, remaining.size() - 1)))
+		var cost := absf(average(a) - average(remaining) - target_gap)
+		if cost < best_cost:
+			best_cost = cost
+			best_a = a
+			best_b = remaining
+	var our_avg := average(best_a)
+	var enemy_avg := average(best_b)
+	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": ["FINLAND", "GERMANY", "SWEDEN", "POLAND"][rng.randi_range(0, 3)], "wide": wide}
+
+static func _snapshot(team: Array, ranks: Dictionary) -> Array:
+	var out: Array = []
+	for p in team:
+		out.append({"id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p)})
+	return out
+
+static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
+	var amounts: Array = [0, 0, 0, 0, 0]
+	for k in range(mini(total, cap * 5)):
+		var choices: Array[int] = []
+		for i in range(5):
+			if int(amounts[i]) < cap:
+				var weight := maxi(1, roundi(float(team[i]["skill"]) / 12.0)) if weighted else 1
+				for j in range(weight):
+					choices.append(i)
+		if choices.is_empty():
+			break
+		amounts[choices[rng.randi_range(0, choices.size() - 1)]] += 1
+	return amounts
+
+static func match_stats(lobby: Dictionary, result: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var out := {}
+	var rounds: int = result["rounds"].size()
+	for is_ours in [true, false]:
+		var team: Array = lobby["ours"] if is_ours else lobby["theirs"]
+		var kills: int = int(result["our_kills"] if is_ours else result["enemy_kills"])
+		var deaths: int = int(result["enemy_kills"] if is_ours else result["our_kills"])
+		var individual_kills := _allocate(team, kills, rounds * 5, rng, true)
+		var individual_deaths := _allocate(team, deaths, rounds, rng, false)
+		for i in range(5):
+			out[team[i]["id"]] = {"won": bool(result["won"]) == is_ours, "kills": individual_kills[i], "deaths": individual_deaths[i], "headshots": roundi(float(individual_kills[i]) * rng.randf_range(0.32, 0.68))}
+	return out
+
+static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
+	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)
+	profile["matches"] = int(profile["matches"]) + 1
+	var history: Array = profile["history"]
+	history.append(entry)
+	while history.size() > 20:
+		history.pop_front()
+
+static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var details := match_stats(lobby, result, rng)
+	result["player_stats"] = details
+	var history: Array = career.get("faceit_history", [])
+	history.append(details["you"])
+	while history.size() > 20:
+		history.pop_front()
+	career["faceit_history"] = history
+	var by_id := {}
+	for p in career["faceit_players"]:
+		by_id[p["id"]] = p
+	var delta := int(result["elo_delta"])
+	for is_ours in [true, false]:
+		for p in (lobby["ours"] if is_ours else lobby["theirs"]):
+			var id: String = p["id"]
+			if id != "you" and by_id.has(id):
+				_append(by_id[id], details[id], delta if is_ours else -delta)
+	advance_world(career, details.keys())
+
+static func advance_world(career: Dictionary, excluded: Array = []) -> void:
+	ensure_world(career)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var players: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool: return not excluded.has(p["id"]))
+	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
+	# Every career day the rest of the ladder plays in nearby-rating groups.
+	for start in range(0, players.size() - 9, 10):
+		var a: Array = []
+		var b: Array = []
+		for i in range(10):
+			if i % 2 == 0:
+				a.append(players[start + i])
+			else:
+				b.append(players[start + i])
+		var ours := average(a)
+		var theirs := average(b)
+		var won := rng.randf() < expected(ours, theirs)
+		var delta := reward(ours, theirs, won)
+		var rounds := rng.randi_range(16, 24)
+		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
+		var b_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
+		for is_ours in [true, false]:
+			var team: Array = a if is_ours else b
+			var kills := _allocate(team, a_kills if is_ours else b_kills, rounds * 5, rng, true)
+			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
+			for i in range(5):
+				_append(team[i], {"won": won == is_ours, "kills": kills[i], "deaths": deaths[i], "headshots": roundi(float(kills[i]) * rng.randf_range(0.35, 0.65))}, delta if is_ours else -delta)

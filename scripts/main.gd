@@ -2,6 +2,7 @@ extends Control
 
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
 
 const BG := Color(0.027, 0.035, 0.051, 1.0)
 const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
@@ -29,11 +30,23 @@ var find_match_button: Button
 var match_status_label: Label
 var match_busy := false
 var match_status := ""
+var party_ids: Array = []
+var pending_lobby: Dictionary = {}
+var room_result: Dictionary = {}
+var room_open := false
+var room_round := 0
+var room_score_label: Label
+var room_phase_label: Label
+var accept_dialog: ConfirmationDialog
+var ladder_page := 0
+const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
+
 
 
 
 func _ready() -> void:
 	career = SaveManager.load_career()
+	FaceitWorld.ensure_world(career)
 	_build_shell()
 	_show_page("OVERVIEW")
 
@@ -92,7 +105,8 @@ func _build_shell() -> void:
 		{"id": "FACEIT", "label": "02   FACEIT HUB"},
 		{"id": "ROSTER", "label": "03   YOUR SQUAD"},
 		{"id": "SCENE", "label": "04   PRO SCENE"},
-		{"id": "TRAINING", "label": "05   TRAINING"}
+		{"id": "TRAINING", "label": "05   TRAINING"},
+		{"id": "LADDER", "label": "06   FACEIT LADDER"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -173,6 +187,8 @@ func _show_page(page_id: String) -> void:
 
 	find_match_button = null
 	match_status_label = null
+	room_score_label = null
+	room_phase_label = null
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
@@ -192,6 +208,9 @@ func _show_page(page_id: String) -> void:
 		"FACEIT":
 			top_title.text = "FACEIT MATCHMAKING"
 			_build_faceit()
+		"LADDER":
+			top_title.text = "FACEIT LADDER"
+			_build_ladder()
 		"ROSTER":
 			top_title.text = "YOUR SQUAD"
 			_build_roster()
@@ -283,13 +302,16 @@ func _build_overview() -> void:
 
 
 func _build_faceit() -> void:
-	_add_page_header("COMPETITIVE / SOLO QUEUE", "Prove it in the server.", "Queue into a simulated 5v5 match. Every round is calculated, every result changes your ELO.")
+	if room_open:
+		_build_match_room()
+		return
+	_add_page_header("COMPETITIVE / FACEIT", "Prove it in the server.", "Queue solo or with up to two squadmates. Matchmaking uses the current career ladder.")
 
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 15)
 	page_container.add_child(top_row)
 
-	var queue_card := _card(top_row, "MATCHMAKING", "STANDARD 5V5  ·  SOLO QUEUE", 275)
+	var queue_card := _card(top_row, "MATCHMAKING", "STANDARD 5V5  ·  SOLO / PARTY", 275)
 	queue_card.add_child(_label("FIRST TO 13", 25, TEXT, true))
 	queue_card.add_child(_label("MR12 regulation · side switch · overtime at 12:12", 12, MUTED, false))
 	queue_card.add_child(_label("SELECT MAP", 10, FAINT, true))
@@ -311,11 +333,22 @@ func _build_faceit() -> void:
 	map_row.add_child(map_picker)
 	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
 
+	queue_card.add_child(_label("INVITE FROM YOUR SQUAD  ·  %d / 2" % party_ids.size(), 11, TEXT, true))
+	var party_row := HFlowContainer.new()
+	queue_card.add_child(party_row)
+	for p in FaceitWorld.squad(career):
+		var id: String = p["id"]
+		var toggle := CheckButton.new()
+		toggle.text = "%s · %d" % [p["name"], int(p["elo"])]
+		toggle.button_pressed = party_ids.has(id)
+		toggle.disabled = match_busy or (party_ids.size() >= 2 and not toggle.button_pressed)
+		toggle.toggled.connect(_toggle_party.bind(id))
+		party_row.add_child(toggle)
 	find_match_button = _button("SEARCHING..." if match_busy else "FIND MATCH   →", Callable(self, "_run_match"), true)
 	find_match_button.name = "FindMatch"
 	find_match_button.disabled = match_busy
 	queue_card.add_child(find_match_button)
-	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue. Offline 5v5 simulation.", 12, MUTED, false)
+	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue · 1,000 simulated competitors.", 12, MUTED, false)
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	queue_card.add_child(match_status_label)
 
@@ -330,14 +363,17 @@ func _build_faceit() -> void:
 	else:
 		rank_card.add_child(_label("NEXT GATE  ·  %s" % str(target["tier"]), 10, MUTED, true))
 		rank_card.add_child(_label("%d ELO REQUIRED" % int(target["elo"]), 11, TEXT, true))
-	rank_card.add_child(_label("ELO uses a 32-point K-factor and opponent strength.", 10, FAINT, false))
+	rank_card.add_child(_label("ELO gain/loss is based on both five-player team averages.", 10, FAINT, false))
 
+	rank_card.add_child(_button("VIEW LIVE LADDER", Callable(self, "_show_page").bind("LADDER"), false))
 	var last_match: Dictionary = career.get("last_match", {})
 	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
 	if last_match.is_empty():
 		report.add_child(_label("No matches played yet.", 16, TEXT, true))
 		report.add_child(_label("Start your first 5v5 to generate a live scoreline, round timeline and match rating.", 12, MUTED, false))
 	else:
+		if not last_match.get("lobby", {}).is_empty():
+			report.add_child(_button("OPEN MATCH ROOM", Callable(self, "_open_previous_room"), false))
 		var score_row := HBoxContainer.new()
 		score_row.add_theme_constant_override("separation", 15)
 		report.add_child(score_row)
@@ -384,13 +420,12 @@ func _build_roster() -> void:
 	page_container.add_child(row)
 
 	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 310)
-	var players := [
-		{"name": "YOU  /  ROOKIE", "role": "ENTRY / FLEX", "rating": roundi(float(career.get("skill", 34.0))), "you": true},
-		{"name": "f0x", "role": "RIFLER", "rating": 61, "you": false},
-		{"name": "mellow", "role": "SUPPORT", "rating": 57, "you": false},
-		{"name": "rune", "role": "AWPer", "rating": 63, "you": false},
-		{"name": "vex", "role": "IGL", "rating": 59, "you": false}
-	]
+	var players: Array = [{"name": "YOU / " + str(career["player_name"]), "role": "ENTRY / FLEX", "rating": roundi(float(career["skill"])), "you": true}]
+	var roles := ["RIFLER", "SUPPORT", "AWPer", "IGL"]
+	var squadmates: Array = FaceitWorld.squad(career)
+	for i in range(squadmates.size()):
+		var p: Dictionary = squadmates[i]
+		players.append({"name": p["name"], "role": "%s · %d ELO" % [roles[i], int(p["elo"])], "rating": roundi(float(p["skill"])), "you": false})
 	for player in players:
 		var player_row := HBoxContainer.new()
 		player_row.add_theme_constant_override("separation", 12)
@@ -473,28 +508,86 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 
 
 func _train(category: String) -> void:
+	if match_busy:
+		return
 	var gains := {"AIM": 2.5, "UTILITY": 2.0, "GAME SENSE": 2.2}
 	var gain: float = float(gains.get(category, 2.0))
 	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + gain), 0.1)
 	career["day"] = int(career.get("day", 1)) + 1
+	FaceitWorld.advance_world(career)
 	SaveManager.save_career(career)
 	_show_page("TRAINING")
 
 
-func _run_match() -> void:
+func _toggle_party(enabled: bool, id: String) -> void:
 	if match_busy:
 		return
-	match_busy = true
-	var queued_map: String = selected_map
-	match_status = "Searching for opponents on %s..." % queued_map
+	if enabled and id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"] and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
+		party_ids.append(id)
+	elif not enabled:
+		party_ids.erase(id)
 	_show_page("FACEIT")
-	await get_tree().create_timer(0.55).timeout
+
+
+func _run_match() -> void:
+	if match_busy or room_open:
+		return
+	match_busy = true
+	var queued_map := selected_map
+	var queued_party := party_ids.duplicate()
+	match_status = "Searching current ladder on %s..." % queued_map
+	_show_page("FACEIT")
+	await get_tree().create_timer(0.75).timeout
+	pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map)
+	match_status = "Match found · waiting for your confirmation."
+	if active_page == "FACEIT" and is_instance_valid(match_status_label):
+		match_status_label.text = match_status
+	accept_dialog = ConfirmationDialog.new()
+	accept_dialog.title = "FACEIT · MATCH FOUND"
+	accept_dialog.dialog_text = "5v5 · %s · %s\n9/10 players ready. Accept to join the match room." % [pending_lobby["map"], pending_lobby["server"]]
+	accept_dialog.ok_button_text = "ACCEPT"
+	accept_dialog.cancel_button_text = "DECLINE"
+	accept_dialog.confirmed.connect(_accept_match)
+	accept_dialog.canceled.connect(_decline_match)
+	add_child(accept_dialog)
+	accept_dialog.popup_centered(Vector2i(430, 180))
+
+
+func _close_accept_dialog() -> void:
+	if is_instance_valid(accept_dialog):
+		accept_dialog.queue_free()
+		accept_dialog = null
+
+
+func _decline_match() -> void:
+	if pending_lobby.is_empty() or room_open:
+		return
+	_close_accept_dialog()
+	pending_lobby = {}
+	match_busy = false
+	match_status = "Match declined. Ready to search again."
+	_show_page(active_page)
+
+
+func _accept_match() -> void:
+	if not match_busy or pending_lobby.is_empty() or room_open:
+		return
+	_close_accept_dialog()
+	room_open = true
+	room_round = 0
 	var simulator := MatchSimulator.new()
-	var result: Dictionary = simulator.simulate_match(career, queued_map)
-	if result.is_empty() or not result.has("rounds"):
-		match_busy = false
-		match_status = "Match could not be generated. Try again."
-		_show_page(active_page)
+	room_result = simulator.simulate_match(career, str(pending_lobby["map"]), -1, pending_lobby)
+	_show_page("FACEIT")
+	var rounds: Array = room_result["rounds"]
+	for i in range(rounds.size()):
+		await get_tree().create_timer(0.10).timeout
+		room_round = i + 1
+		_update_room_score()
+	_finish_match(room_result)
+
+
+func _finish_match(result: Dictionary) -> void:
+	if pending_lobby.is_empty() or not match_busy:
 		return
 	career["matches"] = int(career.get("matches", 0)) + 1
 	if bool(result["won"]):
@@ -504,6 +597,7 @@ func _run_match() -> void:
 		career["losses"] = int(career.get("losses", 0)) + 1
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
+	FaceitWorld.apply_match(career, pending_lobby, result)
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
@@ -517,16 +611,177 @@ func _run_match() -> void:
 		"opponent": str(result["opponent"]),
 		"elo_delta": int(result["elo_delta"])
 	})
-	while history.size() > 8:
+	while history.size() > 20:
 		history.pop_front()
 	career["history"] = history
 	career["last_match"] = result
+	room_result = result
+	pending_lobby = {}
+	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.save_career(career)
 	match_busy = false
 	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
 	if not saved:
 		match_status += "  |  Save failed. Progress is only in memory."
 	_show_page(active_page)
+
+
+func _open_previous_room() -> void:
+	if match_busy:
+		return
+	room_result = career.get("last_match", {})
+	if room_result.get("lobby", {}).is_empty():
+		return
+	room_round = room_result.get("rounds", []).size()
+	room_open = true
+	_show_page("FACEIT")
+
+
+func _close_room() -> void:
+	if match_busy:
+		return
+	room_open = false
+	_show_page("FACEIT")
+
+
+func _build_match_room() -> void:
+	var lobby: Dictionary = room_result.get("lobby", {})
+	if lobby.is_empty():
+		room_open = false
+		_build_faceit()
+		return
+	_add_page_header("FACEIT / MATCH ROOM", "5v5 competitive", "%s  ·  %s  ·  BEST OF 1" % [lobby["map"], lobby["server"]])
+	var header := _card(page_container, "", "", 105)
+	var summary := HBoxContainer.new()
+	header.add_child(summary)
+	var a := _card(summary, "TEAM " + str(lobby["ours"][0]["name"]).to_upper(), "", 0)
+	a.add_child(_label("AVG ELO %.0f" % float(lobby["our_avg"]), 17, TEXT, true))
+	a.add_child(_label("WIN %s  /  LOSS %s" % [_signed(int(lobby["gain"])), _signed(int(lobby["loss"]))], 12, FACEIT_ORANGE, true))
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(mid)
+	room_score_label = _label("0 : 0", 40, TEXT, true)
+	room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(room_score_label)
+	room_phase_label = _label("MATCH FOUND", 12, FACEIT_ORANGE, true)
+	room_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(room_phase_label)
+	var b := _card(summary, "TEAM " + str(lobby["theirs"][0]["name"]).to_upper(), "", 0)
+	b.add_child(_label("AVG ELO %.0f" % float(lobby["enemy_avg"]), 17, TEXT, true))
+	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	page_container.add_child(columns)
+	for side in ["ours", "theirs"]:
+		var team := VBoxContainer.new()
+		team.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		team.size_flags_stretch_ratio = 1.0
+		team.add_theme_constant_override("separation", 6)
+		columns.add_child(team)
+		team.add_child(_label("YOUR TEAM" if side == "ours" else "OPPONENTS", 12, MUTED, true))
+		for p in lobby[side]:
+			_add_faceit_player(team, p)
+	if not match_busy:
+		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
+	_update_room_score()
+
+
+func _add_faceit_player(parent: Control, p: Dictionary) -> void:
+	var card := _card(parent, "", "", 76)
+	var margin := card.get_parent() as MarginContainer
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	card.add_theme_constant_override("separation", 4)
+	var row := HBoxContainer.new()
+	card.add_child(row)
+	var avatar := PanelContainer.new()
+	avatar.custom_minimum_size = Vector2(30, 30)
+	avatar.add_theme_stylebox_override("panel", _make_style(PANEL_ALT, FACEIT_ORANGE, 6))
+	var initials := _label(str(p["name"]).substr(0, 2).to_upper(), 12, FACEIT_ORANGE, true)
+	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	avatar.add_child(initials)
+	row.add_child(avatar)
+	var nickname := _label("%s  %s%s" % [p["country"], p["name"], " · YOU" if p["id"] == "you" else ""], 13, ACCENT if p["id"] == "you" else TEXT, true)
+	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(nickname)
+	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
+	var s: Dictionary = p["stats"]
+	var line := "%d matches  ·  Last %d:  %.0f%% WR  |  %.1f K  |  %.2f K/D  |  %.0f%% HS" % [int(p["matches"]), int(s["count"]), float(s["winrate"]), float(s["avg_kills"]), float(s["kd"]), float(s["hs"])]
+	if int(s["count"]) == 0:
+		line = "%d matches  ·  No recorded recent stats" % int(p["matches"])
+	var line_label := _label(line, 11, MUTED, false)
+	line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(line_label)
+	if not match_busy:
+		var detail: Dictionary = room_result.get("player_stats", {}).get(p["id"], {})
+		if not detail.is_empty():
+			card.add_child(_label("THIS MATCH  ·  %d K / %d D  ·  %d HS" % [int(detail["kills"]), int(detail["deaths"]), int(detail["headshots"])], 10, TEXT, false))
+
+
+func _update_room_score() -> void:
+	if not is_instance_valid(room_score_label) or not is_instance_valid(room_phase_label):
+		return
+	var rounds: Array = room_result.get("rounds", [])
+	if room_round > 0 and room_round <= rounds.size():
+		var entry: Dictionary = rounds[room_round - 1]
+		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
+		room_phase_label.text = "ROUND %d  ·  %s" % [room_round, entry["side"]]
+	if not match_busy:
+		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
+		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)
+
+
+func _build_ladder() -> void:
+	var table := FaceitWorld.ladder(career)
+	var rank := 0
+	for i in range(table.size()):
+		if table[i]["id"] == "you":
+			rank = i + 1
+			break
+	_add_page_header("FACEIT / CAREER RANKINGS", "Live ladder", "%d simulated competitors + you · Your rank #%d · Rankings update after matches and training." % [FaceitWorld.POPULATION, rank])
+	var page_count := ceili(float(table.size()) / 25.0)
+	ladder_page = clampi(ladder_page, 0, page_count - 1)
+	var controls := HBoxContainer.new()
+	page_container.add_child(controls)
+	var prev := _button("PREVIOUS", Callable(self, "_move_ladder").bind(-1), false)
+	prev.disabled = ladder_page == 0
+	controls.add_child(prev)
+	var title := _label("PAGE %d / %d" % [ladder_page + 1, page_count], 13, TEXT, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls.add_child(title)
+	var next := _button("NEXT", Callable(self, "_move_ladder").bind(1), false)
+	next.disabled = ladder_page >= page_count - 1
+	controls.add_child(next)
+	controls.add_child(_button("MY RANK", Callable(self, "_jump_ladder").bind(rank), true))
+	var card := _card(page_container, "RANK  /  PLAYER  /  ELO  /  LAST 20", "", 0)
+	for i in range(ladder_page * 25, mini(table.size(), ladder_page * 25 + 25)):
+		var p: Dictionary = table[i]
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		var place := _label("#%d" % (i + 1), 12, FACEIT_ORANGE, true)
+		place.custom_minimum_size.x = 64
+		row.add_child(place)
+		var nickname := _label("%s  %s" % [p["country"], p["name"]], 13, ACCENT if p["id"] == "you" else TEXT, true)
+		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(nickname)
+		var s := FaceitWorld.stats(p)
+		row.add_child(_label("%d ELO  ·  %s" % [int(p["elo"]), "%.0f%% WR  ·  %.2f K/D" % [float(s["winrate"]), float(s["kd"])] if int(s["count"]) > 0 else "NO STATS"], 12, MUTED, true))
+		_add_rule(card)
+
+
+func _move_ladder(amount: int) -> void:
+	ladder_page += amount
+	_show_page("LADDER")
+	page_scroll.set_deferred("scroll_vertical", 0)
+
+
+func _jump_ladder(rank: int) -> void:
+	ladder_page = floori(float(rank - 1) / 25.0)
+	_show_page("LADDER")
+	page_scroll.set_deferred("scroll_vertical", 0)
 
 
 func _on_map_selected(index: int) -> void:

@@ -17,7 +17,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -31,6 +31,10 @@ func _run() -> void:
 	game.call("_show_page", "FACEIT")
 	await process_frame
 	await process_frame
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/faceit-queue-1920x1080.png") == OK)
 	var button := game.get("find_match_button") as Button
 	assert(button != null and not button.disabled)
 	assert(button.size.x > 100.0 and button.size.y >= 43.0)
@@ -48,6 +52,29 @@ func _run() -> void:
 	assert(bool(game.get("match_busy")), "Click on Find Match did not enter busy state.")
 	game.call("_run_match") # Repeated input must not queue a second match.
 	await create_timer(1.0).timeout
+	assert(not game.get("pending_lobby").is_empty(), "A match should be found.")
+	assert(int(game.get("career")["matches"]) == 0, "A match must not count before acceptance.")
+	game.call("_decline_match")
+	assert(not bool(game.get("match_busy")), "Decline must unlock queue.")
+	game.call("_toggle_party", true, "npc_0000")
+	game.call("_toggle_party", true, "npc_0001")
+	game.call("_toggle_party", true, "npc_0002")
+	assert(game.get("party_ids").size() == 2, "Party cap must be enforced.")
+	game.call("_run_match")
+	await create_timer(1.0).timeout
+	game.call("_accept_match")
+	game.call("_accept_match")
+	await process_frame
+	await process_frame
+	var room_scroll := game.get("page_scroll") as ScrollContainer
+	assert(not room_scroll.get_h_scroll_bar().visible, "Match room horizontal overflow.")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/faceit-live-1920x1080.png") == OK)
+	for i in range(200):
+		if not bool(game.get("match_busy")):
+			break
+		await create_timer(0.2).timeout
 	await process_frame
 	var career: Dictionary = game.get("career")
 	var last_match: Dictionary = career["last_match"]
@@ -55,7 +82,11 @@ func _run() -> void:
 	assert(int(career["matches"]) == 1, "Match should be counted exactly once.")
 	assert(str(last_match["map"]) == "ANCIENT", "Selected map was not used.")
 	assert(maxi(int(last_match["our_score"]), int(last_match["enemy_score"])) >= 13)
-	assert((game.get("find_match_button") as Button).disabled == false)
+	assert(game.get("room_open"), "Completed match room must remain visible.")
+	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)
+	assert(last_match["lobby"]["ours"][1]["id"] == "npc_0000" and last_match["lobby"]["ours"][2]["id"] == "npc_0001")
+	assert(career["faceit_players"].size() == 1000)
+	assert(career["faceit_history"].size() == 1)
 	assert(int(saves.call("load_career")["matches"]) == 1, "Career was not saved.")
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
@@ -63,6 +94,9 @@ func _run() -> void:
 		var screenshot := root.get_texture().get_image()
 		assert(screenshot.get_width() == 1920 and screenshot.get_height() == 1080, "Unexpected screenshot resolution.")
 		assert(screenshot.save_png("res://test-output/faceit-1920x1080.png") == OK)
+	game.call("_close_room")
+	await process_frame
+	assert(not (game.get("find_match_button") as Button).disabled)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	print("PASS: navigation, responsive page widths, search, duplicate guard, selected map, result and save.")
 	quit()

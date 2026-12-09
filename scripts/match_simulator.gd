@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
 
 const MAP_BONUS := {
 	"MIRAGE": 8.0,
@@ -21,7 +22,7 @@ const ROUND_NOTES := [
 ]
 
 
-func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dictionary:
+func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	if seed >= 0:
 		rng.seed = seed
@@ -37,6 +38,13 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 	var opponent_skill := clampf(30.0 + float(opponent_elo - 650) * 0.035, 30.0, 92.0)
 	var our_power := 800.0 + float(our_elo) * 0.35 + player_skill * 0.5
 	var enemy_power := 800.0 + float(opponent_elo) * 0.35 + opponent_skill * 0.5 + rng.randf_range(-18.0, 18.0)
+	if not lobby.is_empty():
+		our_elo = roundi(float(lobby["our_avg"]))
+		opponent_elo = roundi(float(lobby["enemy_avg"]))
+		opponent_tier = GameData.tier_for_elo(opponent_elo)
+		opponent_name = "team_" + str(lobby["theirs"][0]["name"])
+		our_power = 800.0 + float(lobby["our_avg"]) * 0.35 + player_skill * 0.5
+		enemy_power = 800.0 + float(lobby["enemy_avg"]) * 0.35 + clampf(30.0 + float(opponent_elo - 650) * 0.035, 30.0, 92.0) * 0.5
 	var map_key := map_name.to_upper()
 	var map_bonus: float = MAP_BONUS.get(map_key, 0.0)
 	var starts_ct := rng.randf() >= 0.5
@@ -126,6 +134,9 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 	var actual := 1.0 if won else 0.0
 	var elo_delta := clampi(roundi(32.0 * (actual - expected)), -32, 32)
 
+	if not lobby.is_empty():
+		elo_delta = FaceitWorld.reward(float(lobby["our_avg"]), float(lobby["enemy_avg"]), won)
+
 	var our_kills := 0
 	var enemy_kills := 0
 	for round_data in rounds:
@@ -140,6 +151,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 
 	return {
 		"won": won,
+		"lobby": lobby,
 		"our_score": score[0],
 		"enemy_score": score[1],
 		"opponent": opponent_name,

@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const SaveManagerScript = preload("res://scripts/save_manager.gd")
 
 
@@ -52,12 +53,68 @@ func _initialize() -> void:
 			trained_wins += 1
 	assert(trained_wins > base_wins, "Training must improve match outcomes over the same seed set.")
 
+	var world_career := GameData.fresh_career()
+	FaceitWorld.ensure_world(world_career)
+	var table := FaceitWorld.ladder(world_career)
+	assert(table.size() == 1001)
+	var ids := {}
+	var names := {}
+	for p in world_career["faceit_players"]:
+		assert(not ids.has(p["id"]) and not names.has(p["name"]))
+		ids[p["id"]] = true
+		names[p["name"]] = true
+		assert(p["history"].size() == 20)
+	for i in range(1, table.size()):
+		assert(int(table[i - 1]["elo"]) >= int(table[i]["elo"]))
+	var top := int(table[0]["elo"])
+	world_career["elo"] = top + 1
+	var wide_count := 0
+	var far_count := 0
+	for seed_value in range(1, 81):
+		var lobby := FaceitWorld.make_lobby(world_career, [], "MIRAGE", seed_value)
+		assert(lobby["ours"].size() == 5 and lobby["theirs"].size() == 5)
+		var seen := {}
+		for p in lobby["ours"] + lobby["theirs"]:
+			assert(not seen.has(p["id"]))
+			seen[p["id"]] = true
+			assert(int(p["rank"]) > 0)
+			if int(p["rank"]) >= 190 and int(p["rank"]) <= 220:
+				far_count += 1
+		wide_count += int(bool(lobby["wide"]))
+		assert(int(lobby["gain"]) > 0 and int(lobby["loss"]) < 0)
+		assert(int(lobby["gain"]) - int(lobby["loss"]) == 50)
+	assert(wide_count > 0 and far_count > 0, "Wide top-rank matchmaking should be possible.")
+	assert(FaceitWorld.reward(1800, 2000, true) > FaceitWorld.reward(2000, 1800, true))
+	var party_lobby := FaceitWorld.make_lobby(world_career, ["npc_0000", "npc_0001", "npc_0002"], "ANCIENT", 77)
+	assert(party_lobby["ours"][1]["id"] == "npc_0000" and party_lobby["ours"][2]["id"] == "npc_0001")
+	var faceit_result := simulator.simulate_match(world_career, "ANCIENT", 77, party_lobby)
+	assert(int(faceit_result["elo_delta"]) == int(party_lobby["gain"] if faceit_result["won"] else party_lobby["loss"]))
+	var before := int(world_career["faceit_players"][0]["matches"])
+	FaceitWorld.apply_match(world_career, party_lobby, faceit_result)
+	assert(int(world_career["faceit_players"][0]["matches"]) == before + 1)
+	assert(world_career["faceit_history"].size() == 1)
+	assert(faceit_result["player_stats"].size() == 10)
+	for side in ["ours", "theirs"]:
+		var kills := 0
+		var deaths := 0
+		for p in party_lobby[side]:
+			var detail: Dictionary = faceit_result["player_stats"][p["id"]]
+			kills += int(detail["kills"])
+			deaths += int(detail["deaths"])
+			assert(int(detail["headshots"]) <= int(detail["kills"]))
+		assert(kills == int(faceit_result["our_kills"] if side == "ours" else faceit_result["enemy_kills"]))
+		assert(deaths == int(faceit_result["enemy_kills"] if side == "ours" else faceit_result["our_kills"]))
+	for p in world_career["faceit_players"]:
+		assert(p["history"].size() == 20)
+
 	var save_manager := SaveManagerScript.new()
 	save_manager.save_path = "user://smoke_%d.json" % Time.get_ticks_usec()
-	var save_probe: Dictionary = GameData.fresh_career()
+	var save_probe: Dictionary = world_career
 	save_probe["elo"] = 777
 	assert(save_manager.save_career(save_probe), "Career save must succeed.")
-	assert(int(save_manager.load_career()["elo"]) == 777, "Career save must round-trip.")
+	var loaded := save_manager.load_career()
+	assert(int(loaded["elo"]) == 777, "Career save must round-trip.")
+	assert(loaded["faceit_players"].size() == 1000 and loaded["faceit_history"].size() == 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_manager.save_path))
 	save_manager.free()
 
