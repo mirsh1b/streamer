@@ -76,7 +76,18 @@ func _initialize() -> void:
 	assert(Rules.friend_status(c,contact) == "PENDING")
 	assert(Rules.request_friend(c,contact) == "REQUEST ALREADY OPEN")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(c))
-	assert(Rules.social(saved)["friend_requests"][contact] == s["friend_requests"][contact])
+	var request_before: Dictionary = s["friend_requests"][contact]
+	var request_after: Dictionary = Rules.social(saved)["friend_requests"][contact]
+	# JSON has one number type. Compare the request schema, not Variant types.
+	assert(request_before.size() == request_after.size())
+	for key in request_before:
+		assert(request_after.has(key))
+		if key in ["sent", "due", "due_minute", "resolved"]:
+			assert(int(request_after[key]) == int(request_before[key]))
+		elif key in ["roll", "chance"]:
+			assert(is_equal_approx(float(request_after[key]), float(request_before[key])))
+		else:
+			assert(request_after[key] == request_before[key])
 	s["friend_requests"][contact]["roll"] = 0.0
 	c["day"] += 1
 	assert(Rules.is_friend(c,contact))
