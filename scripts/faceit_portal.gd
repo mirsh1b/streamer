@@ -545,6 +545,7 @@ static func dashboard(ui) -> void:
 	line(ui,season_card,"#%d  ·  %+d ELO" % [int(season["number"]),int(c["elo"])-int(season["own_start"])],18,ORANGE,true)
 	line(ui,season_card,words(ui,"Days remaining","Дней осталось")+": "+str(Rules.season_days_left(c)),12,MUTED)
 	var season_link := orange_button(ui,words(ui,"SEASON TOP 20","ТОП-20 СЕЗОНА"),Callable(ui,"_show_page").bind("FACEIT_SEASON"),false)
+	season_link.name = "FaceitSeasonTop20"
 	season_link.disabled = ui.match_busy or ui.activity_busy
 	season_card.add_child(season_link)
 	_friends(ui,side)

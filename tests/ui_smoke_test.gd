@@ -150,7 +150,7 @@ func _run() -> void:
 	for i in range(10):
 		fixture_rows.append(["ui_fixture_%d"%i,"Player %d"%i,0 if i<5 else 1,16,16,5,1400,7,15,1.08,"RIFLER"])
 	portal_career["pro_stats"] = {"maps":[{"id":1,"day":int(portal_career["day"]),"a":"POL","b":"NAVI","tier":"T1","event":"UI TEST","map":"MIRAGE","score_a":13,"score_b":9,"rounds":22,"rows":fixture_rows}],"serial":1,"discarded":0}
-	game.call("_show_page","PRO_STATS")
+	_career_navigation(game,"PRO_STATS")
 	await process_frame
 	await process_frame
 	var portal: Control = game.get("page_container").find_child("ProStatisticsPortal",true,false)
@@ -181,7 +181,7 @@ func _run() -> void:
 	assert(AimModel.enter_cup(aim_probe,"RIFLE",742))
 	assert(not AimModel.cup_match(aim_probe).is_empty())
 	game.set("career",aim_probe)
-	game.call("_show_page","AIM")
+	_career_navigation(game,"AIM")
 	for resolution in [Vector2i(1280,720),Vector2i(1920,1080)]:
 		root.size = resolution
 		for tab in AimSkin.TABS:
@@ -290,7 +290,10 @@ func _run() -> void:
 			assert(root.get_texture().get_image().save_png("res://test-output/faceit-workspace-"+route+".png")==OK)
 		for forbidden in ["AIM","TOURNAMENTS","HOME","AVATARS","REPORTS","ACCOUNTS"]:
 			assert(site_nav.find_child("FaceitNav"+forbidden,true,false)==null)
-	game.call("_show_page","FACEIT_SEASON")
+	var season_button := (game.get("page_container") as Control).find_child("FaceitSeasonTop20",true,false) as Button
+	assert(is_instance_valid(season_button) and not season_button.disabled)
+	season_button.pressed.emit()
+	_assert_page_theme(game,"FACEIT_SEASON")
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	_assert_page_theme(game,"FACEIT_SEASON")
 	assert(game.get("faceit_workspace"))

@@ -2176,8 +2176,8 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 7)
-	bar.add_theme_stylebox_override("background", _make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5))
-	var ink := CyberDesign.ink(fill_color) if CyberDesign.enabled(active_page) else fill_color
+	bar.add_theme_stylebox_override("background", _make_style(Color("#28282a"),Color("#343436"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
+	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
 	bar.add_theme_stylebox_override("fill", _make_style(ink, ink, 5))
 	return bar
 
@@ -3049,12 +3049,13 @@ func _toggle_live_clock() -> void:
 
 
 func _build_live_matches() -> void:
-	_add_page_header("NEXT ROUND / LIVE", "LIVE MATCHES", "Watch five high-rated NPC lobbies. Three game minutes per round; no personal ELO changes.")
+	_add_page_header("FACEIT / LIVE" if faceit_workspace else "NEXT ROUND / LIVE", "LIVE MATCHES", "Watch five high-rated NPC lobbies. Three game minutes per round; no personal ELO changes.")
 	var controls := HFlowContainer.new()
 	page_container.add_child(controls)
-	_build_clock_controls(controls)
+	if not faceit_workspace:
+		_build_clock_controls(controls)
+		controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	controls.add_child(_button("FRIENDS", Callable(self, "_set_social_tab").bind("FRIENDS"), false))
-	controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	var reserved := party_ids.duplicate()
 	for side in ["ours", "theirs"]:
 		for p in pending_lobby.get(side, []):
@@ -3068,16 +3069,24 @@ func _build_live_matches() -> void:
 			return
 		var result: Dictionary = live_world.match_result(game)
 		var lobby: Dictionary = game["lobby"]
-		var scorecard := CyberDesign.accent_card(self,page_container,str(lobby["map"]),"FINAL" if bool(game.get("finished",false)) else "LIVE",CyberDesign.PINK)
+		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
+		var scorecard := _card(page_container,str(lobby["map"]),status,0) if faceit_workspace else CyberDesign.accent_card(self,page_container,str(lobby["map"]),status,CyberDesign.PINK)
 		scorecard.name = "CyberSpectatorScore"
 		var summary := CyberDesign.row(scorecard,true)
 		summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
-		CyberDesign.metric(self,summary,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
-		CyberDesign.metric(self,summary,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
-		CyberDesign.metric(self,summary,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
+		if faceit_workspace:
+			for item in [[str(lobby["ours"][0]["name"]),str(int(result["our_score"]))],[str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"]))],["ROUNDS",str(result["rounds"].size())]]:
+				var metric := FaceitPortal.panel(self,summary)
+				FaceitPortal.line(self,metric,str(item[0]),12,FaceitPortal.MUTED)
+				FaceitPortal.line(self,metric,str(item[1]),22,FaceitPortal.ORANGE,true)
+		else:
+			CyberDesign.metric(self,summary,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
+			CyberDesign.metric(self,summary,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
+			CyberDesign.metric(self,summary,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
 		var teams := CyberDesign.row(page_container,CyberDesign.width(self)>=1000.0)
 		for side in range(2):
-			var team_card := CyberDesign.accent_card(self,teams,_t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side==0 else "B",float(lobby["our_avg" if side==0 else "enemy_avg"])],"K / D / A · RATING",CyberDesign.CYAN if side==0 else CyberDesign.PINK)
+			var title := _t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side==0 else "B",float(lobby["our_avg" if side==0 else "enemy_avg"])]
+			var team_card := _card(teams,title,"K / D / A · RATING",0) if faceit_workspace else CyberDesign.accent_card(self,teams,title,"K / D / A · RATING",CyberDesign.CYAN if side==0 else CyberDesign.PINK)
 			for player in result["scoreboard"]:
 				if int(player["team"]) != side:
 					continue
@@ -3091,11 +3100,20 @@ func _build_live_matches() -> void:
 				var add := _button("REMOVE FRIEND" if friend else "ADD FRIEND",Callable(self,"_set_friend").bind(str(player["id"]),not friend),not friend)
 				add.disabled = match_busy or activity_busy or not FaceitAccounts.signed_in(career) or FaceitRules.is_blocked(career,str(player["id"]))
 				player_row.add_child(add)
-		var log := CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")
+		var log := _card(page_container,"ROUND LOG","LATEST ROUNDS",0) if faceit_workspace else CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")
 		var rounds: Array = result["rounds"]
 		for i in range(rounds.size()-1,maxi(-1,rounds.size()-9),-1):
 			var r: Dictionary = rounds[i]
 			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
+		return
+	if faceit_workspace:
+		for game in live_world.top_games(career):
+			var lobby: Dictionary = game["lobby"]
+			var result: Dictionary = live_world.match_result(game)
+			var card := FaceitPortal.panel(self,page_container,str(lobby["map"])+" · "+("FINAL" if bool(game.get("finished",false)) else "LIVE"))
+			FaceitPortal.line(self,card,"%s  %d : %d  %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,FaceitPortal.WHITE,true)
+			FaceitPortal.line(self,card,"%.0f / %.0f AVG ELO" % [float(lobby["our_avg"]),float(lobby["enemy_avg"])],12,FaceitPortal.MUTED)
+			card.add_child(FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"]))))
 		return
 	var workspace := CyberDesign.row(page_container, CyberDesign.width(self)>=850.0)
 	var dashboard = _cyber_dashboard()
