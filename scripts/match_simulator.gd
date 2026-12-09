@@ -10,6 +10,7 @@ const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
+const Incidents = preload("res://scripts/match_incidents.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
@@ -44,6 +45,10 @@ var pair_trades: Array[int] = []
 var pair_assists: Array[int] = []
 var chemistry_active := false
 var private_ac_events: Dictionary = {}
+var incident_history: Array = []
+var incident_seed: int = 0
+var incident_pending: Dictionary = {}
+var incident_career: Dictionary = {}
 
 # The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
@@ -59,6 +64,10 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		rng.seed = seed
 	else:
 		rng.randomize()
+	incident_seed = int(rng.seed)
+	incident_history = []
+	incident_pending = {}
+	incident_career = {}
 	lobby = lobby.duplicate(true)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
@@ -615,6 +624,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		note = "CLUTCH · " + note
 	var entry := {"number": index + 1, "winner": "YOU" if winner == 0 else "OPPONENT", "our_score": score[0], "enemy_score": score[1], "side": "CT" if our_ct else "T", "note": note, "our_kills": round_kills[0], "enemy_kills": round_kills[1], "events": events, "purchases": buys, "player_rounds": deltas, "tactic": tactic, "buy_mode": buy_mode, "buy_plans": plans, "team_budgets": budgets, "alive_counts": [alive[0].size(), alive[1].size()], "reason": reason, "morale": morale.duplicate(), "site": site}
 	result["rounds"].append(entry)
+	_check_incident()
 	result["our_score"] = score[0]
 	result["enemy_score"] = score[1]
 	result["our_kills"] += round_kills[0]
@@ -628,6 +638,40 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		_finish()
 	return entry
 
+# Separate deterministic incident rolls from competitive combat RNG.
+# A pending human conflict waits until the live matchroom presents the dialog.
+func _check_incident() -> void:
+	if not incident_pending.is_empty(): return
+	var events: Array = result.get("incidents",[])
+	var board: Array = result.get("scoreboard",[])
+	var found := Incidents.candidate(board,[score[0],score[1]],result["rounds"].size(),incident_seed,events,true)
+	if found.is_empty(): return
+	var speaker := str(found["speaker"])
+	var target := str(found["target"])
+	if speaker=="you" or target=="you":
+		incident_pending = found
+		return
+	resolve_incident(found,Incidents.automatic(found,incident_seed))
+
+func resolve_incident(event: Dictionary,action: String) -> void:
+	if event.is_empty() or not action in Incidents.ACTIONS: return
+	if result.get("incidents",[]).size()>=Incidents.MAX_EVENTS: return
+	var index := int(event.get("target_index",-1))
+	var speaker_index := int(event.get("speaker_index",-1))
+	if index<0 or index>=players.size() or speaker_index<0 or speaker_index>=players.size(): return
+	var side := int(event.get("side",-1))
+	if side<0 or side>1 or int(result["scoreboard"][index].get("team",-1))!=side: return
+	var effects := Incidents.effect(action)
+	players[index]["form"] = clampf(float(players[index]["form"])+float(effects["form"]),-12.0,12.0)
+	cohesion[side] = clampf(cohesion[side]+float(effects["cohesion"]),0.05,1.0)
+	var resolved := event.duplicate(true)
+	resolved["action"] = action
+	resolved["effects"] = effects.duplicate(true)
+	var previous: Array = result.get("incidents",[])
+	previous.append(resolved)
+	result["incidents"] = previous
+	incident_history = previous
+	incident_pending = {}
 func _rating(p: Dictionary, count: int) -> float:
 	return RatingModel.calculate(float(p["kills"]),float(p["deaths"]),float(p["assists"]),float(p["kas"])/maxf(1.0,count),count)
 
