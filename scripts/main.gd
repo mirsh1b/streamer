@@ -2729,6 +2729,7 @@ func _build_career() -> void:
 		CyberCareer.offer(self,contract_list,offer,s)
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
 		_career_line(trial_list,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
+		CyberCareer.referral(self,trial_list,trial)
 		_career_button(trial_list,"PLAY TRIAL MAP","trial_match","",true)
 	elif trial.is_empty():
 		for invite in s["invitations"]:
@@ -2736,22 +2737,16 @@ func _build_career() -> void:
 			invitation.add_child(VisualAssets.view(VisualAssets.logo(str(invite["tag"])),Vector2(30,30)))
 			var action_box := CyberDesign.column(invitation)
 			_career_line(action_box,CyberCareer.loc(self,"Trial until day %d","Просмотр до дня %d") % int(invite.get("expires",day)))
+			CyberCareer.referral(self,action_box,invite)
 			_career_button(action_box,_t("ACCEPT TRIAL — ")+str(invite["tag"]),"trial",str(invite["tag"]))
 	if not s["offers"].is_empty() or not s["invitations"].is_empty() or not trial.is_empty():
 		_career_button(market,"DECLINE ALL OPPORTUNITIES","decline")
 	else:
 		_career_line(market,"No active offers. Scouts evaluate your performances regularly.")
-	var gates := CyberDesign.accent_card(self,scout_col,"SCOUT REPORT","ELO IS ONLY ONE OF EIGHT FACTORS")
+	var gates := CyberDesign.accent_card(self,scout_col,"SCOUT REPORT",CyberCareer.loc(self,"Nine factors determine club interest","Интерес клубов зависит от девяти факторов"))
 	gates.name = "CyberScouts"
 	for i in range(3):
-		var report := ProCareer.assessment(career,i)
-		_career_line(gates,"%s · %.1f / %.1f · %s" % [ProCareer.TIERS[i],report["score"],report["minimum"],"ELIGIBLE" if report["eligible"] else "DEVELOPING"],true)
-		var factors: Dictionary = report["factors"]
-		var values := PackedStringArray()
-		for key in factors:
-			values.append("%s %.0f" % [key,float(factors[key])])
-		gates.add_child(_progress(float(report["score"]), CyberDesign.GREEN if bool(report["eligible"]) else CyberDesign.VIOLET))
-		_career_line(gates," · ".join(values))
+		CyberCareer.scouting(self,gates,ProCareer.TIERS[i],ProCareer.assessment(career,i))
 	var history_row := CyberDesign.row(page_container, CyberDesign.width(self)>=880.0)
 	var results := _card(history_row, "RECENT TEAM RESULTS", "OFFICIAL MAPS AND TRIALS", 0)
 	for i in range(mini(8, s["history"].size())):

@@ -25,9 +25,18 @@ static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: Opt
 	if not ui.activity_busy and not ui.match_busy:
 		ui._save_planner_plan(day,_read_plan(picks,matches,map_picker),weekly)
 
+# A workload preview is descriptive only: rest, sleep and fixtures can
+# change the actual simulated duration. Never imply a guaranteed schedule.
+static func workload(ui,plan: Dictionary) -> String:
+	var minutes := plan["training"].size()*Calendar.TRAIN_MINUTES+int(plan["matches"])*Calendar.MATCH_RESERVE
+	var energy := plan["training"].size()*Calendar.TRAIN_ENERGY+int(plan["matches"])*Calendar.MATCH_ENERGY
+	if ui.ui_language=="ru":
+		return "Нагрузка: ~%d ч %02d мин · %d энергии (без отдыха)"%[minutes/60,minutes%60,energy]
+	return "Workload: ~%dh %02dm · %d energy (before rest)"%[minutes/60,minutes%60,energy]
+
 static func build(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
-	var busy: bool = ui.activity_busy or ui.match_busy
+	var busy: bool = ui.activity_busy or ui.match_busy or ui.planner_running
 	var day: int = maxi(int(c["day"]),int(ui.planner_day))
 	var p := Planner.clean_plan(ui.planner_drafts.get(str(day),Planner.plan(c,day)))
 	var card: VBoxContainer = ui._card(parent,"CAREER PLANNER","CHOOSE A DAY IN THE CALENDAR BELOW",0)
@@ -77,6 +86,10 @@ static func build(ui, parent: Control) -> void:
 	var map_picker := _option(map_column,["AUTO"]+Attributes.MAPS,str(p["map"]),ui)
 	map_picker.name = "PlannerMap"
 	map_picker.disabled = busy
+	var estimate: Label=ui._label(workload(ui,p),13,ui.TEXT,true)
+	estimate.name="PlannerWorkload"
+	estimate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(estimate)
 	var draft_notice: Label = ui._label("Несохранённые изменения расписания. Сохрани перед симуляцией." if ui.ui_language=="ru" else "Unsaved schedule changes. Save before simulating.",12,ui.MUTED,true)
 	draft_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	draft_notice.visible = ui.planner_drafts.has(str(day))
@@ -84,6 +97,7 @@ static func build(ui, parent: Control) -> void:
 	var remember := func(_value):
 		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker))
 		draft_notice.visible = ui.planner_drafts.has(str(day))
+		estimate.text=workload(ui,_read_plan(picks,count,map_picker))
 	for choice in picks:
 		choice.item_selected.connect(remember)
 	count.value_changed.connect(remember)

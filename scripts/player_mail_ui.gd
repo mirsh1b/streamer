@@ -35,6 +35,9 @@ static func status_text(ui,m: Dictionary,active: Dictionary) -> String:
 		"CLOSED": return loc(ui,"No longer available","Больше недоступно")
 	return ""
 
+static func is_connection(m: Dictionary) -> bool:
+	return str(m.get("kind","")) in ["INTRO","MIX"] or m.get("terms",{}).get("source","")=="NETWORK"
+
 static func button(ui,parent: Control,title: String,id: String,callback: Callable,accent: bool = false) -> Button:
 	var b: Button = ui._button(title,callback,accent)
 	b.name=id
@@ -57,9 +60,18 @@ static func build(ui,parent: Control) -> void:
 	bar.add_theme_constant_override("v_separation",4)
 	box.add_child(bar)
 	var unread := Mail.unread(ui.career)
+	var pending_offers := 0
+	var pending_network := 0
+	for m in Mail.state(ui.career)["messages"]:
+		if not m is Dictionary or bool(m.get("archived",false)) or Mail.opportunity(ui.career,m).is_empty():
+			continue
+		pending_offers += int(m.get("kind","") in ["TRIAL","OFFER"])
+		pending_network += int(is_connection(m))
 	for spec in [["ALL","Входящие","Inbox"],["UNREAD","Непрочитанные","Unread"],["OFFERS","Предложения","Offers"],["NETWORK","Связи","Connections"],["ARCHIVE","Архив","Archive"]]:
 		var caption := loc(ui,str(spec[2]),str(spec[1]))
 		if spec[0]=="UNREAD" and unread>0: caption += " (%d)"%unread
+		if spec[0]=="OFFERS" and pending_offers>0: caption += " (%d)"%pending_offers
+		if spec[0]=="NETWORK" and pending_network>0: caption += " (%d)"%pending_network
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
 	button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all")).disabled=unread==0 or ui.match_busy or ui.activity_busy or ui.planner_running
 	var visible: Array=[]
@@ -68,7 +80,7 @@ static func build(ui,parent: Control) -> void:
 		if bool(m.get("archived",false))!=(ui.mail_filter=="ARCHIVE"): continue
 		if ui.mail_filter=="UNREAD" and bool(m.get("read",false)): continue
 		if ui.mail_filter=="OFFERS" and str(m.get("kind","")) not in ["OFFER","TRIAL"]: continue
-		if ui.mail_filter=="NETWORK" and str(m.get("kind","")) not in ["INTRO","MIX"] and m.get("terms",{}).get("source","")!="NETWORK": continue
+		if ui.mail_filter=="NETWORK" and not is_connection(m): continue
 		visible.append(m)
 	var pages := maxi(1,ceili(float(visible.size())/12.0))
 	ui.mail_page=clampi(ui.mail_page,0,pages-1)
@@ -91,6 +103,14 @@ static func build(ui,parent: Control) -> void:
 		open.tooltip_text=title
 		open.add_theme_color_override("font_color",ui.TEXT if fresh else ui.MUTED)
 		open.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		var active := Mail.opportunity(ui.career,m)
+		var remaining := int(m.get("expires",0))-int(ui.career.get("day",1))
+		if not active.is_empty():
+			var deadline: Label=ui._label(loc(ui,"%dd left","%d дн.")%remaining,12,ui.RED if remaining<=1 else ui.ACCENT,true)
+			deadline.name="MailDeadline_"+str(m["id"])
+			deadline.tooltip_text=loc(ui,"Awaiting response · deadline","Ожидает ответа · срок")
+			deadline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			row.add_child(deadline)
 		var date: Label=ui._label(Cal.date_text(int(m["day"])),12,ui.MUTED,false)
 		date.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(date)
@@ -125,7 +145,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	detail.add_child(HSeparator.new())
 	var active := Mail.opportunity(ui.career,selected)
 	var status := status_text(ui,selected,active)
-	if not status.is_empty(): detail.add_child(ui._label(status,13,ui.ACCENT,true))
+	if not status.is_empty(): detail.add_child(ui._label(status,13,ui.ACCENT if not active.is_empty() else ui.MUTED,true))
 	var content := ""
 	match str(selected["subject"]):
 		"WELCOME_MAIL": content=loc(ui,"Clubs will send actual trial invitations and contracts here. Check your mail after advancing time.","Сюда будут приходить реальные приглашения на просмотр и контракты клубов. Проверяй почту после перемотки времени.")
@@ -146,7 +166,19 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.add_child(text)
 	if int(selected.get("expires",0))>0:
-		detail.add_child(ui._label(loc(ui,"Respond before ","Ответить до ")+Cal.date_text(int(selected["expires"])),13,ui.MUTED,false))
+		var remaining := int(selected["expires"])-int(ui.career["day"])
+		var deadline := loc(ui,"Deadline: ","Срок: ")+Cal.date_text(int(selected["expires"]))
+		if not active.is_empty():
+			deadline += loc(ui," · %d days left"," · осталось %d дн.")%remaining
+		var expiry: Label=ui._label(deadline,13,ui.RED if not active.is_empty() and remaining<=1 else ui.MUTED,true)
+		expiry.name="MailExpiryDetail"
+		expiry.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(expiry)
+	if selected["kind"]=="OFFER" and is_connection(selected):
+		var credit: Label=ui._label(loc(ui,"Recommended by: %s","Рекомендовал: %s")%str(selected.get("terms",{}).get("recommended_name","—")),13,ui.ACCENT,true)
+		credit.name="MailReferralCredit"
+		credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(credit)
 	if selected["kind"]=="OFFER":
 		var terms: Dictionary=active if not active.is_empty() else selected.get("terms",{})
 		var summary: Label=ui._label(loc(ui,"Salary $%d/day · win bonus $%d · %d days","Зарплата $%d/день · бонус $%d · срок %d дн.")%[int(terms.get("daily",0)),int(terms.get("win_bonus",0)),int(terms.get("duration",0))],14,ui.TEXT,true)

@@ -180,7 +180,9 @@ func _run() -> void:
 	for child in network_box.get_children():
 		assert(not child is Label,"The connections folder must contain letters, not statistics")
 	await press("MailFilter_OFFERS")
+	assert(body.find_child("MailDeadline_"+str(offer["id"]),true,false)!=null)
 	await press("MailOpen_"+str(b["id"]))
+	assert(body.find_child("MailExpiryDetail",true,false)!=null)
 	assert(b["read"])
 	assert(body.find_child("MailList",true,false)==null and body.find_child("MailDetail",true,false)!=null)
 	assert(body.find_child("MailFilter_ALL",true,false)==null)
@@ -279,6 +281,39 @@ func _run() -> void:
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/mail-inbox-1280.png")==OK)
+	# Exercise the new career scouting accordion and live planning preview
+	# within the same initialized real game, in both languages and sizes.
+	for resolution in [Vector2i(1280,720),Vector2i(1600,900)]:
+		root.size=resolution
+		game.call("_show_page","CAREER")
+		await process_frame
+		await process_frame
+		body=game.get("page_container")
+		await press("CareerTabDYNAMICS")
+		var factors := body.find_child("ScoutFactors_T3",true,false) as Control
+		assert(factors!=null and not factors.visible and factors.get_child_count()==9)
+		await press("ScoutToggle_T3")
+		assert(factors.visible)
+		await press("ScoutToggle_T3")
+		assert(not factors.visible)
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+		game.call("_show_page","CALENDAR")
+		await process_frame
+		await process_frame
+		body=game.get("page_container")
+		var workload := body.find_child("PlannerWorkload",true,false) as Label
+		var matches := body.find_child("PlannerMatchCount",true,false) as SpinBox
+		assert(workload!=null and matches!=null)
+		var old := workload.text
+		var original := matches.value
+		matches.value=0 if original>0 else 1
+		assert(workload.text!=old)
+		matches.value=original
+		assert(workload.text==old)
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("res://test-output/mail-planner-%d.png"%resolution.x)==OK)
+	print("PASS: career scouting accordion, deadline labels and live planner workload at two resolutions")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

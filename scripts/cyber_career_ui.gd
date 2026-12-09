@@ -84,6 +84,44 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 			node.visible = bool(states[node_name])
 	ui.page_scroll.set_deferred("scroll_vertical",0)
 
+static func referral(ui,parent: Control,entry: Dictionary) -> void:
+	if entry.get("source","")!="NETWORK" or str(entry.get("recommended_name","")).is_empty():
+		return
+	var credit: Label=ui._label(loc(ui,"Recommended by %s","По рекомендации: %s")%str(entry["recommended_name"]),12,Design.CYAN,true)
+	credit.name="CareerReferralCredit"
+	credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(credit)
+
+static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void:
+	var eligible := bool(report["eligible"])
+	var score := float(report["score"])
+	var minimum := float(report["minimum"])
+	var card := Design.accent_card(ui,parent,tier,"",Design.GREEN if eligible else Design.VIOLET)
+	card.name="ScoutReport_"+tier
+	var header := Design.row(card,true,4)
+	var score_label: Label=ui._label("%.1f / %.1f"%[score,minimum],19,Design.WHITE,true)
+	score_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(score_label)
+	header.add_child(ui._badge(loc(ui,"READY","ГОТОВ") if eligible else loc(ui,"DEVELOPING","В РАЗВИТИИ"),Design.ALT,Design.GREEN if eligible else Design.MUTED))
+	card.add_child(ui._progress(score,Design.GREEN if eligible else Design.VIOLET))
+	var summary: Label=ui._label(loc(ui,"Scouting score reached","Порог скаутинга достигнут") if score>=minimum else loc(ui,"%.1f points to target","До порога %.1f балла")%(minimum-score),12,Design.MUTED,false)
+	summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(summary)
+	if score>=minimum and not eligible:
+		var hint: Label=ui._label(loc(ui,"More experience or base skill required.","Не хватает опыта или базового навыка."),12,Design.MUTED,false)
+		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(hint)
+	var details := VBoxContainer.new()
+	details.name="ScoutFactors_"+tier
+	details.visible=false
+	var toggle: Button=ui._button(loc(ui,"Show factors","Показать факторы"),func(): details.visible=not details.visible,false)
+	toggle.name="ScoutToggle_"+tier
+	card.add_child(toggle)
+	card.add_child(details)
+	var names := {"ELO":"Elo","FORM":loc(ui,"Form","Форма"),"CONSISTENCY":loc(ui,"Consistency","Стабильность"),"ROLE":loc(ui,"Role","Роль"),"POTENTIAL":loc(ui,"Potential","Потенциал"),"CHARACTER":loc(ui,"Character","Характер"),"TOURNAMENTS":loc(ui,"Tournaments","Турниры"),"EXPERIENCE":loc(ui,"Experience","Опыт"),"RESPECT":loc(ui,"Respect","Уважение")}
+	for key in report["factors"]:
+		Design.meter(ui,details,str(names.get(key,key)),float(report["factors"][key]),Design.CYAN)
+
 static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: int) -> void:
 	var team := Pro.team(str(deal["tag"]),ui.career)
 	var line := Design.row(parent,true,6)
@@ -93,6 +131,7 @@ static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: 
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(name_label)
 	info.add_child(ui._label("%s · %s" % [str(deal["tier"]),loc(ui,"BENCHED","ЗАПАС") if int(s["bench_since"])>0 else loc(ui,"STARTER","ОСНОВА")],11,Design.MUTED,false))
+	referral(ui,parent,deal)
 	Design.separator(parent)
 	_value(ui,parent,loc(ui,"Contract expires","Контракт до"),loc(ui,"Day %d (%d left)","День %d (осталось %d)") % [int(deal["end"]),maxi(0,int(deal["end"])-day)])
 	_value(ui,parent,loc(ui,"Weekly salary","Зарплата в неделю"),"$%d" % (int(deal["daily"])*7),Design.WHITE)
@@ -123,6 +162,7 @@ static func offer(ui, parent: Control, offer_data: Dictionary, s: Dictionary) ->
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(title)
 	info.add_child(ui._badge(loc(ui,"CONTRACT","КОНТРАКТ")+" · "+str(offer_data["tier"]),Design.ALT,Design.PINK))
+	referral(ui,card,offer_data)
 	_value(ui,card,loc(ui,"Salary / week","Зарплата / нед."),"$%d" % (int(offer_data["daily"])*7))
 	_value(ui,card,loc(ui,"Bonus / win","Бонус / победа"),"$%d" % int(offer_data.get("win_bonus",0)),Design.GREEN)
 	_value(ui,card,loc(ui,"Term / expires","Срок / до дня"),"%d / %d" % [int(offer_data["duration"]),int(offer_data["expires"])])
