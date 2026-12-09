@@ -19,7 +19,7 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 		return {}
 	var side := floori(float(player) / 5.0)
 	var alive: Array = [[0,1,2,3,4],[5,6,7,8,9]]
-	var m := {"opening_win":0,"opening_loss":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"utility_assists":0,"flash_assists":0}
+	var m := {"opening_win":0,"opening_loss":0,"opening_converted":0,"opening_recovered":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"advantage_equalized":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"close_clutch":0,"close_win":0,"close_save":0,"one_on_one":0,"one_on_one_win":0,"utility_assists":0,"flash_assists":0}
 	var last_killer := -1
 	var last_victim := -1
 	var ended := false
@@ -76,10 +76,11 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 			m["deaths"] += 1
 			m["tradeable_deaths"] = int(alive[side].size() > 1)
 			m["advantage_deaths"] = int(alive[side].size() > alive[1-side].size())
+			m["advantage_equalized"] = int(alive[side].size() == alive[1-side].size()+1)
 		if trade and last_victim == player:
 			m["traded_deaths"] = 1
 		alive[floori(float(v) / 5.0)].erase(v)
-		if m["clutch_size"] == 0 and alive[side].size() == 1 and player in alive[side] and alive[1-side].size() >= 2:
+		if m["clutch_size"] == 0 and alive[side].size() == 1 and player in alive[side] and alive[1-side].size() >= 1:
 			m["clutch_size"] = alive[1-side].size()
 		last_killer = a
 		last_victim = v
@@ -91,10 +92,19 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 		var d: Dictionary = deltas[player]
 		if _integer(d.get("kills"),0,5) != m["kills"] or _integer(d.get("deaths"),0,1) != m["deaths"] or not d.get("traded",false) is bool or bool(d.get("traded",false)) != bool(m["traded_deaths"]):
 			return {}
+	var won := str(round_data["winner"]) == ("YOU" if side == 0 else "OPPONENT")
+	m["opening_converted"] = int(won and m["opening_win"] > 0)
+	m["opening_recovered"] = int(won and m["opening_loss"] > 0)
 	if m["clutch_size"] > 0:
-		var won := str(round_data["winner"]) == ("YOU" if side == 0 else "OPPONENT")
 		m["clutch_win"] = int(won and player in alive[side])
 		m["clutch_save"] = int(saved and not won and player in alive[side])
+		if m["clutch_size"] <= 2:
+			m["close_clutch"] = 1
+			m["close_win"] = m["clutch_win"]
+			m["close_save"] = m["clutch_save"]
+		if m["clutch_size"] == 1:
+			m["one_on_one"] = 1
+			m["one_on_one_win"] = m["clutch_win"]
 	return m
 
 static func analyze(result: Dictionary, id: String = "you") -> Dictionary:
@@ -112,8 +122,8 @@ static func analyze(result: Dictionary, id: String = "you") -> Dictionary:
 			player = i
 	if player < 0:
 		return report
-	var totals := {"opening_win":0,"opening_loss":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"utility_assists":0,"flash_assists":0}
-	var evidence := {"opening_loss":[],"untraded":[],"advantage_deaths":[],"clutch_loss":[],"clutch_win":[]}
+	var totals := {"opening_win":0,"opening_loss":0,"opening_converted":0,"opening_recovered":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"advantage_equalized":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"close_clutch":0,"close_win":0,"close_save":0,"one_on_one":0,"one_on_one_win":0,"utility_assists":0,"flash_assists":0}
+	var evidence := {"opening_loss":[],"untraded":[],"advantage_deaths":[],"advantage_equalized":[],"clutch_loss":[],"clutch_win":[]}
 	for i in range(rounds.size()):
 		if not rounds[i] is Dictionary:
 			continue
@@ -123,12 +133,12 @@ static func analyze(result: Dictionary, id: String = "you") -> Dictionary:
 		report["valid"] += 1
 		for key in totals:
 			totals[key] += int(m[key] > 0) if key == "clutch_size" else int(m[key])
-		for key in ["opening_loss", "advantage_deaths", "clutch_win"]:
+		for key in ["opening_loss", "advantage_deaths", "advantage_equalized", "clutch_win"]:
 			if m[key] > 0:
 				evidence[key].append(i+1)
 		if m["tradeable_deaths"] > m["traded_deaths"]:
 			evidence["untraded"].append(i+1)
-		if m["clutch_size"] > 0 and m["clutch_win"] == 0 and m["clutch_save"] == 0:
+		if m["close_clutch"] > 0 and m["close_win"] == 0 and m["close_save"] == 0:
 			evidence["clutch_loss"].append(i+1)
 	report["metrics"] = totals
 	report["evidence"] = evidence
@@ -143,12 +153,12 @@ static func analyze(result: Dictionary, id: String = "you") -> Dictionary:
 	var untraded: int = totals["tradeable_deaths"] - totals["traded_deaths"]
 	if untraded >= 4 and untraded * 5 >= totals["tradeable_deaths"] * 3:
 		recs.append({"focus":"TEAM PLAY","reason":"untraded","count":untraded,"sample":totals["tradeable_deaths"]})
-	var contested: int = totals["clutch_size"] - totals["clutch_save"]
-	var losses: int = contested - totals["clutch_win"]
-	if losses >= 3 and totals["clutch_win"] * 4 <= contested:
+	var contested: int = totals["close_clutch"] - totals["close_save"]
+	var losses: int = contested - totals["close_win"]
+	if losses >= 3 and totals["close_win"] * 4 <= contested:
 		recs.append({"focus":"CLUTCH","reason":"clutch_loss","count":losses,"sample":contested})
-	if totals["advantage_deaths"] >= 3:
-		recs.append({"focus":"GAME SENSE","reason":"advantage_deaths","count":totals["advantage_deaths"],"sample":totals["deaths"]})
+	if totals["advantage_equalized"] >= 3:
+		recs.append({"focus":"GAME SENSE","reason":"advantage_equalized","count":totals["advantage_equalized"],"sample":totals["deaths"]})
 	return report
 
 static func _text(ui, ru: String, en: String) -> String:
@@ -177,10 +187,12 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 	var openings: int = m["opening_win"] + m["opening_loss"]
 	var facts := [
 		[_text(ui,"Первые дуэли","Opening duels"),_text(ui,"%d побед / %d поражений (участие в %d раундах)","%d wins / %d losses (in %d rounds)") % [m["opening_win"],m["opening_loss"],openings]],
+		[_text(ui,"Результат первых дуэлей","Opening impact"),_text(ui,"После твоего первого фрага команда выиграла %d из %d раундов; после первой смерти — %d из %d.","Team won %d of %d rounds after your opening kill; %d of %d after your opening death.") % [m["opening_converted"],m["opening_win"],m["opening_recovered"],m["opening_loss"]]],
 		[_text(ui,"Размены","Trades"),_text(ui,"%d разменов тобой; %d из %d твоих смертей при живых союзниках разменяли","%d trade kills; %d of %d deaths with teammates alive were traded") % [m["trade_kills"],m["traded_deaths"],m["tradeable_deaths"]]],
-		[_text(ui,"Клатчи 1v2+","Clutches 1v2+"),_text(ui,"%d побед / %d поражений / %d сохранений оружия","%d wins / %d losses / %d saves") % [m["clutch_win"],m["clutch_size"]-m["clutch_win"]-m["clutch_save"],m["clutch_save"]]],
+		[_text(ui,"Клатчи 1v1 и сложнее","Clutches 1v1 and harder"),_text(ui,"%d побед / %d поражений / %d сохранений оружия","%d wins / %d losses / %d saves") % [m["clutch_win"],m["clutch_size"]-m["clutch_win"]-m["clutch_save"],m["clutch_save"]]],
+		[_text(ui,"Клатчи по сложности","Clutch difficulty"),_text(ui,"1v1: %d / %d побед. 1v1–1v2: %d / %d побед (без сейвов).", "1v1: %d / %d wins. 1v1–1v2: %d / %d wins (excluding saves).") % [m["one_on_one_win"],m["one_on_one"],m["close_win"],m["close_clutch"]-m["close_save"]]],
 		[_text(ui,"Игра с командой","Team contribution"),_text(ui,"%d ассистов гранатами, из них %d флешками","%d utility assists, including %d flash assists") % [m["utility_assists"],m["flash_assists"]]],
-		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе твоей команды","%d deaths while your team had a numbers advantage") % m["advantage_deaths"]]
+		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе; в %d случаях твоя смерть сравняла число живых игроков.","%d deaths with a numbers advantage; %d of them equalized alive player counts.") % [m["advantage_deaths"],m["advantage_equalized"]]]
 	]
 	for fact in facts:
 		card.add_child(ui._label(str(fact[0]),15,ui.TEXT,true))
@@ -199,8 +211,8 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 	var reasons := {
 		"opening_loss": [_text(ui,"Проигранные первые дуэли","Lost opening duels"),_text(ui,"Отработай первый выстрел и наведение. Исход дуэли зависит также от соперника и закупки.","Practice first-shot accuracy and crosshair placement. Opponents and equipment also affect outcomes.")],
 		"untraded": [_text(ui,"Неразменянные смерти при живых союзниках","Untraded deaths with teammates alive"),_text(ui,"Отработай совместные выходы и коммуникацию. Это командный показатель, а не только твоя ошибка.","Practice coordinated entries and communication. This is a team measure, not solely your fault.")],
-		"clutch_loss": [_text(ui,"Проигранные ситуации 1v2+ без сейва","Lost 1v2+ situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play.")],
-		"advantage_deaths": [_text(ui,"Смерти при численном преимуществе","Deaths with a numbers advantage"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates.")]
+		"clutch_loss": [_text(ui,"Проигранные ситуации 1v1–1v2 без сейва","Lost 1v1–1v2 situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play.")],
+		"advantage_equalized": [_text(ui,"Смерти, сравнявшие число живых игроков","Deaths that equalized alive player counts"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates.")]
 	}
 	for rec in recs:
 		var focus := str(rec["focus"])
