@@ -150,9 +150,12 @@ func refresh() -> void:
 	if market_view=="market":
 		shown = []
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
-		shown.sort_custom(func(a,b): return Market.price(ui.career,str(a))<Market.price(ui.career,str(b)))
 	var needle := query.text.to_lower()
 	var filtered: Array = filter_items(shown,needle)
+	if market_view=="market":
+		var quotes := {}
+		for key in filtered: quotes[key] = Market.price(ui.career,str(key))
+		filtered.sort_custom(func(a,b): return int(quotes[a])<int(quotes[b]) if int(quotes[a])!=int(quotes[b]) else str(a)<str(b))
 	var pages := maxi(1,ceili(float(filtered.size())/PAGE_SIZE))
 	page_index = clampi(page_index,0,pages-1)
 	page_label.text = "%d / %d · %d" % [page_index+1,pages,filtered.size()]
@@ -208,12 +211,17 @@ func _confirm(id: String) -> void:
 
 func _trade() -> void:
 	if not owns() or pending.is_empty() or ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running: return
-	var previous: Dictionary = ui.career.get("skin_market",{}).duplicate(true)
+	var market := Market.state(ui.career)
+	var previous := {}
+	for key in ["own","stock","flow","recent"]:
+		previous[key] = market[key].duplicate(true)
+	for key in ["treasury","volume","transactions"]:
+		previous[key] = market[key]
 	var cash := Market.wallet(ui.career)
 	var ok := Market.buy(ui.career,pending) if market_view=="market" else Market.sell(ui.career,pending)
 	pending = ""
 	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
-		ui.career["skin_market"] = previous
+		for key in previous: market[key] = previous[key]
 		ui.career["pro_career"]["balance"] = cash
 		ok = false
 	message.text = loc("Операция сохранена.","Transaction saved.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")

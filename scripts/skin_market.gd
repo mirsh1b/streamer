@@ -320,6 +320,7 @@ static func _reprice(s: Dictionary,day: int) -> void:
 
 static func advance(c: Dictionary,day: int) -> void:
 	var s := state(c)
+	if day<=int(s.get("finance_day",s.get("price_day",0))): return
 	for p in c.get("faceit_players",[]):
 		if not p is Dictionary or str(p.get("id","")).is_empty() or p.has("retired_day"): continue
 		var f := _seed(c,s,p,day-1)
@@ -327,6 +328,7 @@ static func advance(c: Dictionary,day: int) -> void:
 	_reprice(s,day)
 	for f in s["npc"].values():
 		if f is Dictionary: f["value"] = value(f.get("ids",[]),c)
+	s["finance_day"] = day
 
 # Public views never generate items, change balances or reveal alt identities.
 static func finance(c: Dictionary,p: Dictionary) -> Dictionary:
