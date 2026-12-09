@@ -56,6 +56,7 @@ var pending_amount := -1
 var pending_mode := ""
 var listing_dialog: ConfirmationDialog
 var listing_price: SpinBox
+var listing_demand: Label
 var listing_id := ""
 var texture_paths: Dictionary = {}
 const KINDS := ["","rifle","awp","pistol","smg","heavy","knife","gloves"]
@@ -355,6 +356,10 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	listing_price.step=1
 	listing_price.custom_minimum_size.x=290
 	listing_box.add_child(listing_price)
+	listing_demand=_label("",12,ACCENT)
+	listing_demand.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	listing_box.add_child(listing_demand)
+	listing_price.value_changed.connect(func(_value: float): _update_listing_demand())
 	var listing_note := _label(loc("Предмет останется в инвентаре до покупки. Продажа не гарантирована.","Item stays in your inventory until bought. A sale is not guaranteed."),12,MUTED)
 	listing_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	listing_box.add_child(listing_note)
@@ -1025,7 +1030,13 @@ func _open_listing(id: String) -> void:
 	listing_price.max_value=floori(float(price)*1.5)
 	listing_price.value=price
 	listing_dialog.title=loc("Выставить: ","List: ")+str(Market.item(id).get("name",id))
+	_update_listing_demand()
 	listing_dialog.popup_centered()
+
+func _update_listing_demand() -> void:
+	if listing_id.is_empty() or not is_instance_valid(listing_demand): return
+	var demand := Peer.demand(ui.career,listing_id,roundi(listing_price.value))
+	listing_demand.text=loc("Ищут скин: %d · имеют деньги: %d\nОбычная цена: $%d","Looking for this skin: %d · can afford: %d\nMarket price: $%d")%[demand["wanted"],demand["affordable"],Market.price(ui.career,listing_id)]
 
 func _post_listing() -> void:
 	if not owns() or not _peer_allowed() or listing_id.is_empty(): return
@@ -1077,7 +1088,8 @@ func _refresh_my_listings() -> void:
 		var title := _label(str(Market.item(id).get("name",id)),15,INK)
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(title)
-		var info := _label(loc("Лот $%d · Рынок $%d · ещё %d дн.","Ask $%d · Market $%d · %d days left")%[int(q["price"]),Market.price(ui.career,id),maxi(0,int(q["expires"])-int(ui.career.get("day",1)))],12,MUTED)
+		var demand := Peer.demand(ui.career,id,int(q["price"]))
+		var info := _label(loc("Лот $%d · Рынок $%d · ещё %d дн.\nИщут: %d · имеют деньги: %d","Ask $%d · Market $%d · %d days left\nLooking: %d · can afford: %d")%[int(q["price"]),Market.price(ui.career,id),maxi(0,int(q["expires"])-int(ui.career.get("day",1))),demand["wanted"],demand["affordable"]],12,MUTED)
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(info)
 		var button := Button.new()

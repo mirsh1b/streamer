@@ -208,7 +208,7 @@ static func player_listing_valid(s: Dictionary,id: String,day: int) -> bool:
 	var raw: Variant = s.get("player_listings",{}).get(id,{})
 	if not raw is Dictionary: return false
 	var l: Dictionary = raw
-	return id in s.get("own",[]) and int(l.get("price",0))>0 and day<int(l.get("expires",0))
+	return int(l.get("price",0))>0 and day<int(l.get("expires",0)) and id in s.get("own",[])
 
 static func player_listing(c: Dictionary,id: String) -> Dictionary:
 	if not _main(c): return {}
@@ -229,6 +229,28 @@ static func prune_player_listings(s: Dictionary,day: int) -> void:
 	var listings: Dictionary = s["player_listings"]
 	for raw in listings.keys():
 		if not player_listing_valid(s,str(raw),day): listings.erase(raw)
+
+# A snapshot, not an order queue: actual current wishlist and spare cash.
+# It deliberately excludes full collections, alternate identities and retirees.
+static func demand(c: Dictionary,id: String,amount: int) -> Dictionary:
+	var wanted := 0
+	var affordable := 0
+	var result := {"wanted":0,"affordable":0}
+	if not _main(c) or quote(c.get("skin_market",{}),id)<=0 or amount<=0: return result
+	var s: Dictionary = c.get("skin_market",{})
+	var records: Dictionary = s.get("npc",{})
+	var day := int(c.get("day",1))
+	for raw in c.get("faceit_players",[]):
+		if not raw is Dictionary: continue
+		var owner := str(raw.get("id",""))
+		if owner.is_empty() or owner.begins_with("npc_alt_") or raw.has("retired_day") or bool(raw.get("is_alias",false)): continue
+		var f: Dictionary = records.get(owner,{})
+		if str(f.get("wish",""))!=id or day>=int(f.get("wish_until",0)) or _blocked(c,owner): continue
+		var ids: Array = f.get("ids",[])
+		if id in ids or ids.size()>=mini(MAX_ITEMS,int(f.get("collection_goal",10))): continue
+		wanted+=1
+		if int(f.get("balance",0))-int(f.get("reserve",0))>=amount: affordable+=1
+	return {"wanted":wanted,"affordable":affordable}
 
 static func post_player_listing(c: Dictionary,id: String,amount: int) -> bool:
 	if not _main(c): return false
@@ -252,9 +274,11 @@ static func cancel_player_listing(c: Dictionary,id: String) -> bool:
 
 static func match_listing(c: Dictionary,s: Dictionary,f: Dictionary,buyer: String,id: String,day: int,by_item: Dictionary) -> bool:
 	var candidates: Array = by_item.get(id,[])
+	var personal: Dictionary = s.get("player_listings",{})
+	if candidates.is_empty() and not personal.has(id): return false
 	var best := ""
 	var best_price := 2147483647
-	if _main(c) and not _blocked(c,buyer) and player_listing_valid(s,id,day):
+	if personal.has(id) and _main(c) and not _blocked(c,buyer) and player_listing_valid(s,id,day):
 		best="you"
 		best_price=int(s["player_listings"][id]["price"])
 	var offset := posmod(hash(buyer+str(day)),maxi(1,candidates.size()))

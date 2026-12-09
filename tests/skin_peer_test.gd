@@ -100,6 +100,7 @@ func _initialize() -> void:
 	assert(Market.wallet(c)+int(f["balance"])+int(g["balance"])==total)
 	assert(int(s["direct_count"])==4)
 	_test_player_listing()
+	_test_daily_listing()
 	print("PASS: peer trade cash conservation, negotiation, barter, friend expiry, alias privacy, duplicate prevention")
 	quit()
 
@@ -148,3 +149,38 @@ func _test_player_listing() -> void:
 	assert(Peer.post_player_listing(c,other,Market.price(c,other)))
 	assert(Market.sell(c,other))
 	assert(Peer.player_listing(c,other).is_empty())
+
+func _test_daily_listing() -> void:
+	var c := {"day":1,"pro_career":{"balance":200000},"faceit_players":[]}
+	for i in range(12):
+		c["faceit_players"].append({"id":"npc_daily_%d"%i,"name":"Buyer %d"%i,"elo":2400})
+	Market.bootstrap(c,1)
+	var s := Market.state(c)
+	var id := str(Catalog.ITEMS[0]["id"])
+	assert(Market.buy(c,id))
+	var price := Market.price(c,id)
+	for p in c["faceit_players"]:
+		var f := Market.finance(c,p)
+		f["balance"]=50000
+		f["opening"]=50000
+		f["style"]="SPENDER"
+		f["wish"]=id
+		f["wish_until"]=100
+		f["next_day"]=2
+		f["goal_day"]=100
+	var d := Peer.demand(c,id,price)
+	assert(int(d["wanted"])==12 and int(d["affordable"])==12)
+	var cash := Market.wallet(c)
+	assert(Peer.post_player_listing(c,id,price))
+	for day in range(2,15):
+		c["day"]=day
+		Market.advance(c,day)
+		if not id in s["own"]: break
+	assert(Market.wallet(c)==cash+price)
+	assert(s["player_listings"].is_empty())
+	var trade: Dictionary=s["player_history"][0]
+	assert(str(trade["seller"])=="you" and str(trade["owner"]).begins_with("npc_daily_"))
+	var buyer: Dictionary=s["npc"][trade["owner"]]
+	assert(id in buyer["ids"] and int(buyer["spent_skin"])>=price)
+	var expected := int(buyer["opening"])+int(buyer["salary"])+int(buyer["prizes"])+int(buyer["other_income"])+int(buyer["sold_skin"])-int(buyer["living"])-int(buyer["goals_spent"])-int(buyer["spent_skin"])
+	assert(int(buyer["balance"])==expected)
