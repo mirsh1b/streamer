@@ -2,14 +2,15 @@ extends Node
 
 const GameData = preload("res://scripts/game_data.gd")
 const SAVE_PATH := "user://next_round_career.json"
+var save_path: String = SAVE_PATH
 
 
 func load_career() -> Dictionary:
 	var defaults: Dictionary = GameData.fresh_career()
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return defaults
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		push_warning("Career save could not be opened. Starting a fresh career.")
 		return defaults
@@ -27,7 +28,7 @@ func load_career() -> Dictionary:
 
 
 func save_career(career: Dictionary) -> bool:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not write career save: %s" % error_string(FileAccess.get_open_error()))
 		return false

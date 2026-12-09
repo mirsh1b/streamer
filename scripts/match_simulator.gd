@@ -41,7 +41,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 	var map_bonus: float = MAP_BONUS.get(map_key, 0.0)
 	var starts_ct := rng.randf() >= 0.5
 
-	var score := [0, 0]
+	var score: Array[int] = [0, 0]
 	var rounds: Array[Dictionary] = []
 
 	for round_index in range(24):
@@ -73,7 +73,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 		})
 
 	if score[0] == 12 and score[1] == 12:
-		var overtime_score := [0, 0]
+		var overtime_score: Array[int] = [0, 0]
 		var overtime_start_ct := not starts_ct
 		for overtime_index in range(180):
 			if _overtime_complete(overtime_score):
@@ -121,7 +121,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 		score[0] = 12 + overtime_score[0]
 		score[1] = 12 + overtime_score[1]
 
-	var won := score[0] > score[1]
+	var won: bool = score[0] > score[1]
 	var expected := 1.0 / (1.0 + pow(10.0, float(opponent_elo - our_elo) / 400.0))
 	var actual := 1.0 if won else 0.0
 	var elo_delta := clampi(roundi(32.0 * (actual - expected)), -32, 32)
@@ -155,7 +155,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 	}
 
 
-func _overtime_complete(score: Array) -> bool:
+func _overtime_complete(score: Array[int]) -> bool:
 	return (score[0] >= 4 and score[0] - score[1] >= 2) or (score[1] >= 4 and score[1] - score[0] >= 2)
 
 

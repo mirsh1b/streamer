@@ -53,11 +53,13 @@ func _initialize() -> void:
 	assert(trained_wins > base_wins, "Training must improve match outcomes over the same seed set.")
 
 	var save_manager := SaveManagerScript.new()
+	save_manager.save_path = "user://smoke_%d.json" % Time.get_ticks_usec()
 	var save_probe: Dictionary = GameData.fresh_career()
 	save_probe["elo"] = 777
 	assert(save_manager.save_career(save_probe), "Career save must succeed.")
 	assert(int(save_manager.load_career()["elo"]) == 777, "Career save must round-trip.")
-	save_manager.reset_career()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_manager.save_path))
+	save_manager.free()
 
 	print("PASS: 500 match simulations, %d overtimes, %d rounds, tier gates, training impact and save/load validated." % [overtime_count, checked_rounds])
 	quit()

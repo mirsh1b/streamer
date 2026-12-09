@@ -24,6 +24,12 @@ var top_title: Label
 var elo_top_label: Label
 var day_top_label: Label
 var nav_buttons: Dictionary = {}
+var page_scroll: ScrollContainer
+var find_match_button: Button
+var match_status_label: Label
+var match_busy := false
+var match_status := ""
+
 
 
 func _ready() -> void:
@@ -35,6 +41,7 @@ func _ready() -> void:
 func _build_shell() -> void:
 	var background := ColorRect.new()
 	background.color = BG
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
@@ -73,6 +80,7 @@ func _build_shell() -> void:
 	brand_mark.add_child(brand_mark_label)
 
 	var brand_text := VBoxContainer.new()
+	brand_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
 	brand_text.add_child(_label("NEXT ROUND", 14, TEXT, true))
@@ -136,9 +144,11 @@ func _build_shell() -> void:
 	top_row.add_child(day_top_label)
 
 	var scroll := ScrollContainer.new()
+	page_scroll = scroll
+	scroll.name = "PageScroll"
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	main_column.add_child(scroll)
 
 	var content_margin := MarginContainer.new()
@@ -156,12 +166,19 @@ func _build_shell() -> void:
 
 
 func _show_page(page_id: String) -> void:
+	var changed_page := active_page != page_id
 	active_page = page_id
 	if page_container == null:
 		return
 
+	find_match_button = null
+	match_status_label = null
 	for child in page_container.get_children():
+		page_container.remove_child(child)
 		child.queue_free()
+	if changed_page:
+		page_scroll.set_deferred("scroll_vertical", 0)
+		page_scroll.set_deferred("scroll_horizontal", 0)
 
 	for key in nav_buttons.keys():
 		var button: Button = nav_buttons[key]
@@ -242,8 +259,9 @@ func _build_overview() -> void:
 
 	var form_card := _card(lower_row, "RECENT FORM", "LAST MATCHES", 165)
 	var history: Array = career.get("history", [])
-	var form_row := HBoxContainer.new()
-	form_row.add_theme_constant_override("separation", 7)
+	var form_row := HFlowContainer.new()
+	form_row.add_theme_constant_override("h_separation", 7)
+	form_row.add_theme_constant_override("v_separation", 5)
 	form_card.add_child(form_row)
 	if history.is_empty():
 		form_row.add_child(_label("NO MATCHES YET", 12, MUTED, true))
@@ -284,7 +302,8 @@ func _build_faceit() -> void:
 	map_picker.add_theme_stylebox_override("normal", _make_style(PANEL_ALT, LINE, 8))
 	map_picker.add_theme_color_override("font_color", TEXT)
 	map_picker.add_theme_font_size_override("font_size", 12)
-	map_picker.focus_mode = Control.FOCUS_NONE
+	map_picker.focus_mode = Control.FOCUS_ALL
+	map_picker.disabled = match_busy
 	for map_name in ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]:
 		map_picker.add_item(map_name)
 	map_picker.select(maxi(0, ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"].find(selected_map)))
@@ -292,8 +311,13 @@ func _build_faceit() -> void:
 	map_row.add_child(map_picker)
 	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
 
-	queue_card.add_child(_button("FIND MATCH   →", Callable(self, "_run_match"), true))
-	queue_card.add_child(_label("Simulation runs instantly. No external FACEIT account required.", 10, FAINT, false))
+	find_match_button = _button("SEARCHING..." if match_busy else "FIND MATCH   →", Callable(self, "_run_match"), true)
+	find_match_button.name = "FindMatch"
+	find_match_button.disabled = match_busy
+	queue_card.add_child(find_match_button)
+	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue. Offline 5v5 simulation.", 12, MUTED, false)
+	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	queue_card.add_child(match_status_label)
 
 	var rank_card := _card(top_row, "YOUR LADDER", "PERSONAL RATING", 275)
 	rank_card.add_child(_label(str(int(career.get("elo", 650))), 39, ACCENT, true))
@@ -325,20 +349,23 @@ func _build_faceit() -> void:
 		report.add_child(_label("%s ELO   ·   %s   ·   MVP: %s   ·   %s" % [_signed(delta), str(last_match.get("map", "MIRAGE")), str(last_match.get("mvp", "—")), str(last_match.get("player_rating", 1.0))], 11, ACCENT if delta >= 0 else RED, true))
 		report.add_child(_label("ROUND TIMELINE", 10, FAINT, true))
 		var rounds: Array = last_match.get("rounds", [])
-		var timeline := HBoxContainer.new()
-		timeline.add_theme_constant_override("separation", 3)
+		var timeline := GridContainer.new()
+		timeline.columns = 12
+		timeline.add_theme_constant_override("h_separation", 4)
+		timeline.add_theme_constant_override("v_separation", 4)
 		report.add_child(timeline)
 		for round_data in rounds:
 			var our_round: bool = str(round_data.get("winner", "")) == "YOU"
 			var chip := PanelContainer.new()
-			chip.custom_minimum_size = Vector2(20, 25)
+			chip.custom_minimum_size = Vector2(28, 28)
 			chip.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.28, 0.17, 1.0) if our_round else Color(0.30, 0.12, 0.14, 1.0), Color(0.12, 0.28, 0.17, 1.0) if our_round else Color(0.30, 0.12, 0.14, 1.0), 4))
-			var chip_label := _label("W" if our_round else "L", 9, ACCENT if our_round else RED, true)
+			var chip_label := _label("%d %s" % [int(round_data.get("number", 0)), "W" if our_round else "L"], 10, ACCENT if our_round else RED, true)
 			chip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			chip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			chip.add_child(chip_label)
 			timeline.add_child(chip)
-		var recent_log := _label(" ", 10, MUTED, false)
+		var recent_log := _label(" ", 11, MUTED, false)
+		recent_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if not rounds.is_empty():
 			var log_lines := PackedStringArray()
 			var first_index := maxi(0, rounds.size() - 5)
@@ -413,7 +440,9 @@ func _build_pro_scene() -> void:
 			var roster_names := PackedStringArray()
 			for player_name in team["players"]:
 				roster_names.append(str(player_name))
-			tier_card.add_child(_label("PLAYERS  /  " + ", ".join(roster_names), 9, FAINT, false))
+			var roster_label := _label("PLAYERS  /  " + ", ".join(roster_names), 10, MUTED, false)
+			roster_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tier_card.add_child(roster_label)
 			_add_rule(tier_card)
 
 	var note := _card(page_container, "SCENE NOTE", "FICTIONAL TEAMS · ORIGINAL PLAYER NAMES", 88)
@@ -453,8 +482,20 @@ func _train(category: String) -> void:
 
 
 func _run_match() -> void:
+	if match_busy:
+		return
+	match_busy = true
+	var queued_map: String = selected_map
+	match_status = "Searching for opponents on %s..." % queued_map
+	_show_page("FACEIT")
+	await get_tree().create_timer(0.55).timeout
 	var simulator := MatchSimulator.new()
-	var result: Dictionary = simulator.simulate_match(career, selected_map)
+	var result: Dictionary = simulator.simulate_match(career, queued_map)
+	if result.is_empty() or not result.has("rounds"):
+		match_busy = false
+		match_status = "Match could not be generated. Try again."
+		_show_page(active_page)
+		return
 	career["matches"] = int(career.get("matches", 0)) + 1
 	if bool(result["won"]):
 		career["wins"] = int(career.get("wins", 0)) + 1
@@ -463,7 +504,9 @@ func _run_match() -> void:
 		career["losses"] = int(career.get("losses", 0)) + 1
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
-	career["elo"] = maxi(400, int(career.get("elo", 650)) + int(result["elo_delta"]))
+	var previous_elo := int(career.get("elo", 650))
+	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
+	result["elo_delta"] = int(career["elo"]) - previous_elo
 	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + 0.15), 0.1)
 	career["day"] = int(career.get("day", 1)) + 1
 
@@ -478,8 +521,12 @@ func _run_match() -> void:
 		history.pop_front()
 	career["history"] = history
 	career["last_match"] = result
-	SaveManager.save_career(career)
-	_show_page("FACEIT")
+	var saved: bool = SaveManager.save_career(career)
+	match_busy = false
+	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
+	if not saved:
+		match_status += "  |  Save failed. Progress is only in memory."
+	_show_page(active_page)
 
 
 func _on_map_selected(index: int) -> void:
@@ -491,8 +538,8 @@ func _on_map_selected(index: int) -> void:
 func _add_page_header(kicker: String, title: String, description: String) -> void:
 	page_container.add_child(_label(kicker, 10, ACCENT, true))
 	page_container.add_child(_label(title, 31, TEXT, true))
-	var description_label := _label(description, 12, MUTED, false)
-	description_label.custom_minimum_size.x = 600
+	var description_label := _label(description, 14, MUTED, false)
+	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page_container.add_child(description_label)
 
 
@@ -544,11 +591,13 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size = Vector2(0, 43)
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 11)
+	button.focus_mode = Control.FOCUS_ALL
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_disabled_color", MUTED)
+	button.add_theme_stylebox_override("disabled", _make_style(PANEL_ALT, LINE, 8))
 	button.add_theme_color_override("font_color", BG if accent else TEXT)
 	button.add_theme_color_override("font_hover_color", BG if accent else ACCENT)
-	button.add_theme_color_override("font_pressed_color", BG)
+	button.add_theme_color_override("font_pressed_color", BG if accent else ACCENT)
 	button.add_theme_stylebox_override("normal", _make_style(ACCENT if accent else PANEL_ALT, ACCENT if accent else LINE, 8))
 	button.add_theme_stylebox_override("hover", _make_style(Color(0.84, 1.0, 0.40, 1.0) if accent else Color(0.10, 0.13, 0.16, 1.0), ACCENT if accent else LINE, 8))
 	button.add_theme_stylebox_override("pressed", _make_style(ACCENT if accent else PANEL, ACCENT if accent else LINE, 8))
@@ -559,9 +608,10 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	var label := Label.new()
 	label.text = text_value
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", size + 2 if size <= 14 else size)
 	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not strong and text_value.length() > 45 else TextServer.AUTOWRAP_OFF
 	if strong:
 		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.15))
 	return label
@@ -595,6 +645,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 func _add_rule(parent: Control) -> void:
 	var rule := ColorRect.new()
 	rule.color = LINE
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.custom_minimum_size = Vector2(0, 1)
 	parent.add_child(rule)
 
