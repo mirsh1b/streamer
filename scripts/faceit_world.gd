@@ -28,7 +28,7 @@ const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
 
-static func ensure_world(career: Dictionary) -> void:
+static func ensure_world(career: Dictionary, progress: Callable = Callable()) -> void:
 	Attributes.ensure(career, "you")
 	Form.ensure(career,"you")
 	Roles.player_data(career)
@@ -85,6 +85,8 @@ static func ensure_world(career: Dictionary) -> void:
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
 		return
+	if progress.is_valid():
+		progress.call("population", 0, 0, 0)
 	# Recreate missing records only; retain the valid saved identities and histories.
 	var previous := {}
 	for row in players:
@@ -160,10 +162,12 @@ static func ensure_world(career: Dictionary) -> void:
 	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true
 	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
+	if progress.is_valid():
+		progress.call("accounts", 0, 0, 0)
 	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
 	if fresh_world:
-		Prehistory.generate(career)
+		Prehistory.generate(career, progress)
 
 # Seed once per save. Never rewrite historical match records in a migrated career.
 static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:

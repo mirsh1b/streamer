@@ -163,15 +163,29 @@ func open_slot(slot: int) -> bool:
 	return true
 
 
-func create_slot(slot: int, nickname: String) -> bool:
+# These methods are main-thread only. The worker receives only the
+# newly allocated dictionary, and hands it back before any slot write.
+func prepare_new_slot(slot: int, nickname: String) -> Dictionary:
 	var path := slot_path(slot)
 	if path.is_empty() or not valid_name(nickname) or bool(slot_info(slot).get("occupied", false)):
-		return false
+		return {}
 	var fresh: Dictionary = GameData.fresh_career()
 	fresh["player_name"] = nickname.strip_edges()
 	Accounts.state(fresh)
+	return fresh
+
+func create_slot(slot: int, nickname: String) -> bool:
+	var fresh := prepare_new_slot(slot, nickname)
+	if fresh.is_empty():
+		return false
 	var world_script = load("res://scripts/faceit_world.gd")
 	world_script.ensure_world(fresh)
+	return commit_new_slot(slot, fresh)
+
+func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
+	var path := slot_path(slot)
+	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(slot_info(slot).get("occupied", false)):
+		return false
 	if fresh.get("world_prehistory", {}).is_empty():
 		push_error("Initial match history could not be generated; no slot was written.")
 		return false

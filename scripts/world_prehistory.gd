@@ -130,18 +130,23 @@ static func _write_cache(key: String, data: Dictionary) -> void:
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
 
-static func generate(c: Dictionary) -> void:
+static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	if not c.get("world_prehistory", {}).is_empty():
 		return
 	var players: Array = c["faceit_players"]
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
+	var total := MAIN_WAVES * 100 + ALIAS_WAVES * aliases.size()
+	if progress.is_valid():
+		progress.call("cache", 0, total, 0)
 	var key := _cache_key(players, aliases)
 	var cached := _read_cache(key)
 	if not cached.is_empty():
 		c["faceit_players"] = cached["players"]
 		state["npc"] = cached["aliases"]
 		c["world_prehistory"] = cached["archive"]
+		if progress.is_valid():
+			progress.call("cached", int(cached["archive"]["match_count"]), total, int(cached["archive"]["rounds"]))
 		return
 	var started := Time.get_ticks_msec()
 	var people := {}
@@ -157,6 +162,8 @@ static func generate(c: Dictionary) -> void:
 	var archive := {"version": VERSION, "maps": [], "rounds": 0, "seed_ratings": seed_ratings, "initial_total_elo": _total(records), "seed_bands": Balance.snapshot(players)["bands"]}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 871293
+	if progress.is_valid():
+		progress.call("main_matches", 0, total, 0)
 	for wave in range(MAIN_WAVES):
 		var sorted: Array = players.duplicate()
 		sorted.sort_custom(_sort_rating)
@@ -166,11 +173,15 @@ static func generate(c: Dictionary) -> void:
 		_wave(groups, records, people, archive, wave - MAIN_WAVES - ALIAS_WAVES + 1, rng)
 		for p in players:
 			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true)
+		if progress.is_valid():
+			progress.call("main_matches", archive["maps"].size(), total, int(archive["rounds"]))
 	# Additional accounts play real matches against nine real NPC opponents.
 	# Exclude every alias owner from the pool to prevent duplicate identities.
 	var owners := {}
 	for p in aliases.values():
 		owners[Accounts.owner_id(str(p["id"]))] = true
+	if progress.is_valid():
+		progress.call("aliases", archive["maps"].size(), total, int(archive["rounds"]))
 	for wave in range(ALIAS_WAVES):
 		var pool: Array = players.filter(func(p: Dictionary) -> bool: return not owners.has(p["id"]))
 		var groups: Array = []
@@ -187,6 +198,10 @@ static func generate(c: Dictionary) -> void:
 		_wave(groups, records, people, archive, wave - ALIAS_WAVES + 1, rng)
 		for p in players:
 			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true)
+		if progress.is_valid():
+			progress.call("aliases", archive["maps"].size(), total, int(archive["rounds"]))
+	if progress.is_valid():
+		progress.call("validate", archive["maps"].size(), total, int(archive["rounds"]))
 	# Steps is the live-career condition counter, not a lifetime match count.
 	for p in players:
 		p["condition"]["steps"] = 0
@@ -198,5 +213,7 @@ static func generate(c: Dictionary) -> void:
 		push_error("Initial world simulation did not finish; refusing to cache partial history.")
 		return
 	c["world_prehistory"] = archive
+	if progress.is_valid():
+		progress.call("cache_write", archive["maps"].size(), total, int(archive["rounds"]))
 	_write_cache(key, {"key": key, "players": players, "aliases": aliases, "archive": archive})
 	print("WORLD PREHISTORY: ", archive["match_count"], " real maps / ", archive["rounds"], " rounds in ", Time.get_ticks_msec() - started, " ms.")
