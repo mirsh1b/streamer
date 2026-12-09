@@ -9,8 +9,9 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
-const DAILY_PRACTICE_LIMIT := 2.8
-const FULL_QUALITY_BUDGET := 1.6
+const DAILY_PRACTICE_LIMIT := 5.6
+const PLAYER_GROWTH_MULTIPLIER := 0.40
+const FULL_QUALITY_BUDGET := 3.2
 const LATE_SESSION_FACTOR := 0.65
 const MATCH_OVERFLOW_LIMIT := 5.0
 const MATCH_OVERFLOW_RATES := [0.30,0.18,0.10,0.07,0.04,0.03,0.02]
@@ -480,7 +481,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 		var old := float(attrs[key])
 		var ceiling := minf(attribute_limit(data, str(key)), cap)
 		var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
-		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality), 0.001)
+		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality * PLAYER_GROWTH_MULTIPLIER), 0.001)
 		attrs[key] = value
 		if value > old:
 			gains[key] = value - old
