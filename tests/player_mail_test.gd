@@ -52,6 +52,25 @@ func _run() -> void:
 	p["offers"]=[{"tag":"NTH","tier":"T3","expires":101,"daily":20,"duration":56,"win_bonus":10}]
 	p["trial"]={}
 	Mail.sync(c)
+	# Stress the retention policy with a separate copy, so UI fixture
+	# ordering and save round-trip assertions stay unchanged.
+	var flood := c.duplicate(true)
+	var preserved := letter(flood,"TRIAL","POL")
+	var preserved_id := int(preserved["id"])
+	for i in range(Mail.LIMIT+20):
+		Mail.send(flood,"flood:%d"%i,"INFO","Test","NOTICE")
+	assert(Mail.state(flood)["messages"].size()==Mail.LIMIT)
+	assert(not Mail.find(flood,preserved_id).is_empty(),"Active invitation evicted by routine notices")
+	assert(not Mail.opportunity(flood,Mail.find(flood,preserved_id)).is_empty())
+	# Repair a legacy save whose active letter was evicted before this fix.
+	Mail.state(flood)["messages"].erase(Mail.find(flood,preserved_id))
+	assert(Mail.state(flood)["seen"].has(Mail.opportunity_key("TRIAL","POL",110)))
+	Mail.sync(flood)
+	var repaired := letter(flood,"TRIAL","POL")
+	assert(not repaired.is_empty() and not Mail.opportunity(flood,repaired).is_empty())
+	var count := Mail.state(flood)["messages"].size()
+	Mail.sync(flood)
+	assert(Mail.state(flood)["messages"].size()==count)
 	var before: int = Mail.state(c)["messages"].size()
 	Mail.sync(c)
 	assert(Mail.state(c)["messages"].size()==before,"Duplicate mail")

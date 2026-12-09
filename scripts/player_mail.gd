@@ -11,6 +11,22 @@ static func state(c: Dictionary) -> Dictionary:
 	c["player_mail"]=s
 	return s
 
+# Keep actionable offers even when routine notices fill the mailbox.
+# Expired/closed letters and archived notices are safe to remove first.
+static func _trim(c: Dictionary,s: Dictionary) -> void:
+	while s["messages"].size()>LIMIT:
+		var remove_index := -1
+		for i in range(s["messages"].size()-1,-1,-1):
+			var letter = s["messages"][i]
+			if not letter is Dictionary or opportunity(c,letter).is_empty():
+				remove_index = i
+				break
+		if remove_index<0:
+			# Never silently discard a real offer; the career model bounds
+			# the number of simultaneous offers independently of the inbox.
+			break
+		s["messages"].remove_at(remove_index)
+
 static func send(c: Dictionary,key: String,kind: String,sender: String,subject: String,detail: String = "",tag: String = "",expires: int = 0,day: int = -1,terms: Dictionary = {}) -> void:
 	var s := state(c)
 	if s["seen"].has(key): return
@@ -18,7 +34,7 @@ static func send(c: Dictionary,key: String,kind: String,sender: String,subject: 
 	s["serial"]=int(s["serial"])+1
 	var m := {"id":int(s["serial"]),"kind":kind,"sender":sender,"subject":subject,"detail":detail,"tag":tag,"expires":expires,"day":int(c.get("day",1)) if day<0 else day,"read":false,"terms":terms.duplicate(true),"archived":false,"status":""}
 	s["messages"].push_front(m)
-	while s["messages"].size()>LIMIT: s["messages"].pop_back()
+	_trim(c,s)
 	# Keep deduplication longer than an offer can be valid, without growing saves forever.
 	if s["seen"].size()>LIMIT*4:
 		var cutoff := int(c.get("day",1))-120
@@ -53,6 +69,16 @@ static func sync(c: Dictionary) -> void:
 			var expires := int(entry.get("expires",0))
 			if tag.is_empty() or expires<=day: continue
 			var key := opportunity_key(kind,tag,expires)
+			# Older builds could evict an active letter but retain its seen key.
+			# Restore the missing letter once, without duplicating valid ones.
+			if s["seen"].has(key):
+				var found := false
+				for m in s["messages"]:
+					if m is Dictionary and str(m.get("kind",""))==kind and str(m.get("tag",""))==tag and int(m.get("expires",0))==expires and str(m.get("status","")).is_empty():
+						found = true
+						break
+				if not found:
+					s["seen"].erase(key)
 			send(c,key,kind,tag,str(spec[2]),"",tag,expires,-1,entry)
 			if expires-day==1:
 				send(c,"reminder:"+key,"INFO",tag,"EXPIRY_REMINDER","",tag,expires)

@@ -14,6 +14,13 @@ static func friends(a: Dictionary,b: Dictionary) -> bool:
 	var club := str(al.get("club",""))
 	return score >= 0 and not club.is_empty() and club == str(bl.get("club","")) and not ar.has(str(b.get("id",""))) and not br.has(str(a.get("id","")))
 
+# A mutual friend of the host can still be on bad terms with another
+# invited teammate. Do not form a party across an explicit falling out.
+static func compatible(a: Dictionary,b: Dictionary) -> bool:
+	var ar: Dictionary = a.get("career_life",{}).get("relations",{})
+	var br: Dictionary = b.get("career_life",{}).get("relations",{})
+	return int(ar.get(str(b.get("id","")),0))>=0 and int(br.get(str(a.get("id","")),0))>=0
+
 # Stable for the game hour. No reroll from opening a profile.
 static func form(players: Array,day: int,minute: int) -> Array:
 	var ordered := players.duplicate()
@@ -52,6 +59,8 @@ static func form(players: Array,day: int,minute: int) -> Array:
 				continue
 			var person: Dictionary = by_id[member]
 			if absf(float(host["elo"])-float(person["elo"])) > 1200.0 or not friends(host,person):
+				continue
+			if not group.all(func(existing: Dictionary) -> bool: return compatible(existing,person) and absf(float(existing["elo"])-float(person["elo"]))<=1200.0):
 				continue
 			group.append(person)
 			if group.size() == limit:

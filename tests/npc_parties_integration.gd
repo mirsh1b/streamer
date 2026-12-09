@@ -23,6 +23,20 @@ func check_lobby(lobby: Dictionary) -> int:
 	return lobby.get("party_groups",[]).size()
 
 func _initialize() -> void:
+	# A and C are both friends with B, but explicitly dislike each other.
+	# Also reject a third member outside the allowed party Elo spread.
+	var conflict_pool := [
+		{"id":"a","elo":1500,"career_life":{"relations":{"b":4,"c":-3}}},
+		{"id":"b","elo":2100,"career_life":{"relations":{"a":4,"c":4}}},
+		{"id":"c","elo":2700,"career_life":{"relations":{"a":-3,"b":4}}}
+	]
+	var formed := 0
+	for day in range(1,101):
+		for group in Parties.form(conflict_pool,day,1080):
+			formed+=1
+			assert(group.size()==2,"Conflicting players formed a trio")
+			assert(Parties.compatible(group[0],group[1]))
+	assert(formed>0)
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	Clock.state(c)["minute"] = 1080
