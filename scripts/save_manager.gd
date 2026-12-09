@@ -1,8 +1,9 @@
 extends Node
 
-const GameData = preload("res://scripts/game_data.gd")
-const Accounts = preload("res://scripts/faceit_accounts.gd")
-const Schema = preload("res://scripts/save_schema.gd")
+# No gameplay preloads: the save browser must survive failed career compilation.
+const DATA_PATH := "res://scripts/game_data.gd"
+const ACCOUNTS_PATH := "res://scripts/faceit_accounts.gd"
+const SCHEMA_PATH := "res://scripts/save_schema.gd"
 const SAVE_PATH := "user://next_round_career.json"
 const SLOT_COUNT := 3
 var save_path: String = SAVE_PATH
@@ -24,7 +25,7 @@ func _read(path: String) -> Dictionary:
 	if status != OK or not parser.data is Dictionary:
 		return {}
 	var parsed: Dictionary = parser.data
-	if not Schema.readable(parsed):
+	if not _readable(parsed):
 		return {}
 	return parsed
 
@@ -38,8 +39,29 @@ func _read_recoverable(path: String) -> Dictionary:
 	return _read(path + ".bak") if parsed.is_empty() else parsed
 
 
+func _readable(value: Dictionary) -> bool:
+	return value.get("player_name") is String and not str(value["player_name"]).strip_edges().is_empty() and (value.get("elo") is int or value.get("elo") is float) and is_finite(float(value["elo"]))
+
+func _dependency(path: String) -> Script:
+	var script: Script = ResourceLoader.load(path,"Script") as Script
+	if script == null or not script.can_instantiate():
+		push_error("SaveManager dependency failed: "+path)
+		return null
+	return script
+
 func _with_defaults(parsed: Dictionary) -> Dictionary:
-	return Schema.normalize(parsed)
+	var schema: Script = _dependency(SCHEMA_PATH)
+	if schema == null:
+		return {}
+	var restored: Variant = schema.call("normalize",parsed)
+	return restored if restored is Dictionary and _readable(restored) else {}
+
+func _new_career() -> Dictionary:
+	var data: Script = _dependency(DATA_PATH)
+	if data == null:
+		return {}
+	var fresh: Variant = data.call("fresh_career")
+	return fresh if fresh is Dictionary and _readable(fresh) else {}
 
 func load_career() -> Dictionary:
 	var parsed := _read_recoverable(save_path)
@@ -76,6 +98,10 @@ func _write(path: String, career: Dictionary) -> bool:
 			if DirAccess.copy_absolute(absolute, backup) != OK:
 				DirAccess.remove_absolute(temp)
 				return false
+		if _read(absolute).is_empty():
+			var quarantine: String = absolute + ".corrupt." + str(Time.get_ticks_usec())
+			if DirAccess.copy_absolute(absolute,quarantine) != OK:
+				return false
 		if DirAccess.remove_absolute(absolute) != OK:
 			DirAccess.remove_absolute(temp)
 			return false
@@ -87,7 +113,7 @@ func _write(path: String, career: Dictionary) -> bool:
 
 
 func save_career(career: Dictionary) -> bool:
-	if not Schema.readable(career):
+	if not _readable(career):
 		return false
 	var saved := _write(save_path, career)
 	if not saved:
@@ -96,7 +122,9 @@ func save_career(career: Dictionary) -> bool:
 
 
 func reset_career() -> Dictionary:
-	var fresh: Dictionary = GameData.fresh_career()
+	var fresh: Dictionary = _new_career()
+	if fresh.is_empty():
+		return {}
 	save_career(fresh)
 	return fresh
 
@@ -125,7 +153,7 @@ func migrate_legacy() -> void:
 		return
 	if slot_info(1).get("occupied", false):
 		return
-	if not _write(slot_path(1), _with_defaults(legacy)):
+	if not _write(slot_path(1), legacy):
 		return
 	var file := FileAccess.open(marker, FileAccess.WRITE)
 	if file != null:
@@ -136,7 +164,7 @@ func migrate_legacy() -> void:
 func _slot_signature(path: String) -> String:
 	var parts := PackedStringArray()
 	for suffix in ["", ".bak", ".tmp"]:
-		var file_path := path + suffix
+		var file_path: String = path + str(suffix)
 		if not FileAccess.file_exists(file_path):
 			parts.append("-")
 			continue
@@ -155,8 +183,8 @@ func slot_info(slot: int) -> Dictionary:
 	var signature := _slot_signature(path)
 	var cached: Dictionary = _slot_summary_cache.get(path,{})
 	if cached.get("signature","") == signature and cached.get("info") is Dictionary:
-		var info: Dictionary = cached["info"]
-		return info.duplicate()
+		var cached_info: Dictionary = cached["info"]
+		return cached_info.duplicate()
 	var parsed := _read_recoverable(path)
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
@@ -185,6 +213,8 @@ func open_slot(slot: int) -> bool:
 	var info := slot_info(slot)
 	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
 		return false
+	if _read(slot_path(slot)).is_empty() and not repair_slot(slot):
+		push_warning("Save recovery could not write primary; using backup.")
 	active_slot = slot
 	save_path = slot_path(slot)
 	return true
@@ -196,17 +226,24 @@ func prepare_new_slot(slot: int, nickname: String) -> Dictionary:
 	var path := slot_path(slot)
 	if path.is_empty() or not valid_name(nickname) or bool(slot_info(slot).get("occupied", false)):
 		return {}
-	var fresh: Dictionary = GameData.fresh_career()
+	var fresh: Dictionary = _new_career()
+	if fresh.is_empty():
+		return {}
 	fresh["player_name"] = nickname.strip_edges()
-	Accounts.state(fresh)
-	return fresh
+	var accounts: Script = _dependency(ACCOUNTS_PATH)
+	if accounts == null:
+		return {}
+	var state: Variant = accounts.call("state",fresh)
+	return fresh if state is Dictionary and not state.is_empty() else {}
 
 func create_slot(slot: int, nickname: String) -> bool:
 	var fresh := prepare_new_slot(slot, nickname)
 	if fresh.is_empty():
 		return false
-	var world_script = load("res://scripts/faceit_world.gd")
-	world_script.ensure_world(fresh)
+	var world_script: Script = _dependency("res://scripts/faceit_world.gd")
+	if world_script == null:
+		return false
+	world_script.call("ensure_world",fresh)
 	return commit_new_slot(slot, fresh)
 
 func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
@@ -236,7 +273,7 @@ func delete_slot(slot: int) -> bool:
 			file.store_string("1")
 			file.close()
 	for suffix in [".bak", ".tmp", ""]:
-		var target := ProjectSettings.globalize_path(path + suffix)
+		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false
 	return true
@@ -245,3 +282,24 @@ func delete_slot(slot: int) -> bool:
 func leave_slot() -> void:
 	active_slot = 0
 	save_path = SAVE_PATH
+
+
+# Restore only a verified backup. Keep the damaged original and the source.
+func repair_slot(slot: int) -> bool:
+	var path: String = slot_path(slot)
+	if path.is_empty():
+		return false
+	if not _read(path).is_empty():
+		return true
+	var recovered: Dictionary = _read_recoverable(path)
+	if recovered.is_empty():
+		return false
+	var original: String = ProjectSettings.globalize_path(path)
+	var source: String = original+".tmp" if not _read(original+".tmp").is_empty() else original+".bak"
+	var recovery: String = original+".recovered."+str(Time.get_ticks_usec())
+	if DirAccess.copy_absolute(source,recovery)!=OK or _read(recovery).is_empty():
+		return false
+	if not _write(path,recovered):
+		return false
+	print("SAVE RECOVERY: slot ",slot," restored; source retained at ",recovery)
+	return true
