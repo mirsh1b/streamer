@@ -35,6 +35,11 @@ static func ensure_world(career: Dictionary) -> void:
 				Form.ensure(p)
 			career["condition_migrated"] = true
 		Life.ensure(career)
+		if not bool(career.get("age_model_migrated", false)):
+			for p in players:
+				Attributes.sync_age(p, int(career.get("day", 1)), false)
+				p["career_life"]["birth_day"] = p["development"]["birth_day"]
+			career["age_model_migrated"] = true
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -89,6 +94,7 @@ static func ensure_world(career: Dictionary) -> void:
 	career["condition_migrated"] = true
 	career["single_region_migrated"] = true
 	Life.ensure(career)
+	career["age_model_migrated"] = true
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)

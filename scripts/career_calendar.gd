@@ -1,6 +1,7 @@
 extends RefCounted
 
 const World = preload("res://scripts/faceit_world.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -118,7 +119,12 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			Cups.advance(c, false)
 			s["minute"] = int(s["minute"]) - 1440
 			Form.update(c,"SLEEP",int(c.get("day",1)))
+			var previous_age := int(Attributes.ensure(c)["age"])
 			c["day"] = int(c.get("day", 1)) + 1
+			Attributes.sync_age(c, int(c["day"]))
+			var age := int(Attributes.ensure(c)["age"])
+			if age > previous_age:
+				record(c, "BIRTHDAY", stamp(c), "%d" % age)
 			s["training"] = 0
 			s["matches"] = 0
 			World.advance_world(c, excluded)

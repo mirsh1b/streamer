@@ -26,8 +26,8 @@ static func _init_player(p: Dictionary, day: int) -> void:
 		return
 	var rng := _rng(str(p["id"]))
 	var development := Attributes.ensure(p)
-	var age := int(development.get("age", 20))
-	p["career_life"] = {"birth_day": day - age * YEAR - rng.randi_range(0, YEAR - 1), "talent": rng.randf_range(0.65, 1.65), "form": rng.randf_range(-5.0, 5.0), "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
+	Attributes.sync_age(p, day, false)
+	p["career_life"] = {"birth_day": int(development["birth_day"]), "talent": rng.randf_range(0.65, 1.65), "form": rng.randf_range(-5.0, 5.0), "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
 
 static func _note(s: Dictionary, p: Dictionary, day: int, message: String) -> void:
 	var event := {"day": day, "id": str(p["id"]), "text": message}
@@ -78,7 +78,8 @@ static func ensure(c: Dictionary) -> Dictionary:
 	return s
 
 static func age(p: Dictionary, day: int) -> int:
-	return maxi(16, floori(float(day - int(p["career_life"]["birth_day"])) / YEAR))
+	Attributes.sync_age(p, day)
+	return int(p["development"]["age"])
 
 static func strength(p: Dictionary) -> float:
 	return Form.effective_ovr(float(p["skill"]),Form.ensure(p)) + clampf(float(int(p["elo"]) - 1400) / 180.0,-7.0,12.0)
@@ -282,7 +283,6 @@ static func daily(c: Dictionary, day: int) -> void:
 		var life: Dictionary = p["career_life"]
 		var years := age(p, day)
 		var development := Attributes.ensure(p)
-		development["age"] = years
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
 		life["form"] = float(Form.ensure(p)["form"])-55.0
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
@@ -290,19 +290,12 @@ static func daily(c: Dictionary, day: int) -> void:
 		if rng.randf() < 0.65:
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
-			var keys: Array = Attributes.ROLE_KEYS.get(role, Attributes.MENTAL)
-			var attr: Dictionary = development["attributes"]
-			for key in keys:
-				var previous := float(attr[key])
-				var ceiling := maxf(previous, float(development["potential"]))
-				attr[key] = snappedf(minf(ceiling, previous + gain * 3.0), 0.1)
+			Attributes.train_npc(p, role, gain * 3.0)
 			Roles.train(p, role, gain * 2.5)
-		if years >= 29 and day % 7 == 0:
-			var decline := float(years - 28) * 0.084
-			for key in development["attributes"]:
-				development["attributes"][key] = snappedf(clampf(float(development["attributes"][key]) - decline, 0.0, 100.0), 0.1)
+		# Attribute decay is centralized in sync_age; only role mastery decays here.
+		if years >= 30 and day % 7 == 0:
 			for role in Roles.ROLES:
-				Roles.train(p, role, -decline)
+				Roles.train(p, role, -0.02 * float(years - 29))
 		p["skill"] = Attributes.overall(development)
 		if day % 28 == 0:
 			var rel: Dictionary = life["relations"]

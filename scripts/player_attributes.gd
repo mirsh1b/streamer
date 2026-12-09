@@ -4,6 +4,10 @@ const MECHANICS = ["aim", "reaction", "spray", "movement", "crosshair"]
 const MENTAL = ["game_sense", "positioning", "utility", "communication", "clutch"]
 const ROLES = ["RIFLER", "ENTRY", "SUPPORT", "AWP", "IGL"]
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
+const EPOCH := 1767571200
+const START_AGE := 16
+const MAX_OVR := 99.0
+const YEAR_DAYS := 365.2425
 const LABELS = {"aim": "Aim", "reaction": "Reaction", "spray": "Spray control", "movement": "Movement", "crosshair": "Crosshair placement", "game_sense": "Game sense", "positioning": "Positioning", "utility": "Utility", "communication": "Communication", "clutch": "Clutch"}
 const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"]}
 const ROLE_KEYS = {"RIFLER": ["aim", "spray", "crosshair"], "ENTRY": ["reaction", "movement", "aim"], "SUPPORT": ["utility", "communication", "positioning"], "AWP": ["reaction", "positioning", "crosshair"], "IGL": ["game_sense", "communication", "positioning"]}
@@ -24,6 +28,9 @@ static func overall(data: Dictionary) -> float:
 static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	var existing: Dictionary = profile.get("development", {})
 	if not existing.is_empty():
+		_age_schema(existing, profile, identity)
+		if profile.has("day"):
+			_refresh_age(existing, int(profile["day"]))
 		profile["skill"] = overall(existing)
 		return existing
 	var base := clampf(float(profile.get("skill", 34.0)), 0.0, 100.0)
@@ -42,24 +49,26 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	var maps := {}
 	for map_name in MAPS:
 		maps[map_name] = _bounded(base + rng.randf_range(-15.0, 15.0))
-	var data := {"attributes": attributes, "maps": maps, "potential": maxf(base, 100.0 if id == "you" else rng.randf_range(maxf(55.0, base), 100.0)), "consistency": _bounded(rng.randf_range(35.0, 90.0)), "age": 20 if id == "you" else rng.randi_range(18, 32)}
+	var data := {"attributes": attributes, "maps": maps, "potential": maxf(base, MAX_OVR if id == "you" else rng.randf_range(maxf(55.0, base), 100.0)), "consistency": _bounded(rng.randf_range(35.0, 90.0)), "age": START_AGE if id == "you" else rng.randi_range(16 if base < 65.0 else 20, 32)}
 	profile["development"] = data
+	_age_schema(data, profile, identity)
 	profile["skill"] = overall(data)
 	return data
 
 static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 	var a: Dictionary = data["attributes"]
-	var potential := float(data["potential"])
+	var potential := age_ceiling(data)
 	for key in keys:
 		var old := float(a[key])
-		var ceiling := maxf(old, potential)
-		a[key] = _bounded(minf(ceiling, old + amount * clampf((100.0 - old) / 65.0, 0.15, 1.0)))
+		a[key] = snappedf(minf(maxf(old, potential), old + amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)), 0.001)
+	_record_peak(data)
 
 static func train(profile: Dictionary, focus: String) -> bool:
 	if not FOCUS.has(focus):
 		return false
 	var data := ensure(profile)
-	_improve(data, FOCUS[focus], 5.5)
+	_note_training(data, 1.0)
+	_improve(data, FOCUS[focus], 0.85)
 	profile["skill"] = overall(data)
 	return true
 
@@ -69,6 +78,130 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 	if map_name in MAPS:
 		data["maps"][map_name] = _bounded(float(data["maps"][map_name]) + gain * (0.25 if npc else 0.65))
 	if not npc or int(profile.get("matches", 0)) % 20 == 0:
-		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.3 if npc else 0.5))
+		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
 	profile["skill"] = overall(data)
 
+
+# The calendar is authoritative. Migrate the former static age without resetting skills.
+static func _age_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
+	if bool(data.get("age_model_v1", false)):
+		return
+	var id := identity if not identity.is_empty() else str(profile.get("id", "you"))
+	var player := id == "you"
+	var day := maxi(1, int(profile.get("day", 1)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id + "/birthday").hash()
+	var birth_day := 1 - roundi(START_AGE * YEAR_DAYS)
+	if player:
+		birth_day = 1 + roundi(float(Time.get_unix_time_from_datetime_dict({"year": 2010, "month": 1, "day": 5, "hour": 0, "minute": 0, "second": 0}) - EPOCH) / 86400.0)
+	else:
+		var old_age := clampi(int(data.get("age", 21)), 16, 40)
+		birth_day = int(profile.get("career_life", {}).get("birth_day", 1 - roundi(old_age * YEAR_DAYS) - rng.randi_range(2, 350)))
+	data["age_model_v1"] = true
+	data["is_player"] = player
+	data["birth_day"] = birth_day
+	data["age_day"] = day
+	data["training_sessions"] = 0
+	data["training_units"] = 0.0
+	data["training_start_day"] = day
+	data["peak_age"] = 25 if player else rng.randi_range(22, 25)
+	data["peak_ovr"] = overall(data)
+	data["peak_reached_age"] = -1
+	var initial := 52.0
+	for key in MECHANICS + MENTAL:
+		initial = maxf(initial, float(data["attributes"][key]) + 2.0)
+	data["start_ceiling"] = minf(98.4, initial)
+	if player:
+		data["potential"] = MAX_OVR
+	_refresh_age(data, day, false, true)
+
+static func _date(day: int) -> Dictionary:
+	return Time.get_datetime_dict_from_unix_time(EPOCH + (day - 1) * 86400)
+
+static func is_birthday(data: Dictionary, day: int) -> bool:
+	var birth := _date(int(data["birth_day"]))
+	var today := _date(day)
+	return int(today["month"]) == int(birth["month"]) and int(today["day"]) == int(birth["day"])
+
+static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: bool = false) -> void:
+	var previous_day := int(data.get("age_day", day))
+	if not force and day <= previous_day:
+		return
+	var birth := _date(int(data["birth_day"]))
+	var today := _date(day)
+	var years := int(today["year"]) - int(birth["year"])
+	if int(today["month"]) * 32 + int(today["day"]) < int(birth["month"]) * 32 + int(birth["day"]):
+		years -= 1
+	var exact := clampf(float(day - int(data["birth_day"])) / YEAR_DAYS, float(years), float(years) + 0.999)
+	var previous_exact := float(data.get("age_exact", exact))
+	data["age"] = years
+	data["age_exact"] = exact
+	data["age_day"] = day
+	_refresh_peak_forecast(data)
+	var decline_start := 30.0 if bool(data["is_player"]) else float(int(data["peak_age"]) + 4)
+	var decline_years := maxf(0.0, exact - decline_start) - maxf(0.0, previous_exact - decline_start)
+	if decay and decline_years > 0.0:
+		var attrs: Dictionary = data["attributes"]
+		for key in MECHANICS + MENTAL:
+			var loss := (1.8 if key in MECHANICS else 0.55) * decline_years
+			attrs[key] = snappedf(maxf(1.0, float(attrs[key]) - loss), 0.0001)
+	_record_peak(data)
+
+static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
+	var data := ensure(profile)
+	_refresh_age(data, day, decay)
+	profile["skill"] = overall(data)
+
+static func training_pace(data: Dictionary) -> float:
+	var days := maxi(90, int(data["age_day"]) - int(data["training_start_day"]) + 1)
+	return float(data["training_units"]) / float(days)
+
+static func _refresh_peak_forecast(data: Dictionary) -> void:
+	if not bool(data["is_player"]) or int(data["peak_reached_age"]) >= 0:
+		return
+	var pace := training_pace(data)
+	data["peak_age"] = 22 if pace >= 1.4 else (23 if pace >= 1.0 else (24 if pace >= 0.65 else 25))
+
+static func _note_training(data: Dictionary, units: float) -> void:
+	data["training_sessions"] = int(data["training_sessions"]) + 1
+	data["training_units"] = float(data["training_units"]) + units
+	_refresh_peak_forecast(data)
+
+static func age_ceiling(data: Dictionary) -> float:
+	var potential := minf(MAX_OVR, float(data["potential"]))
+	var age := float(data["age_exact"])
+	if bool(data["is_player"]):
+		var progress := clampf((age - START_AGE) / float(int(data["peak_age"]) - START_AGE), 0.0, 1.0)
+		var ceiling := lerpf(float(data["start_ceiling"]), MAX_OVR, pow(progress, 0.85))
+		if int(data["age"]) < 22:
+			ceiling = minf(98.4, ceiling)
+		if age > 30.0:
+			ceiling = minf(ceiling, MAX_OVR - (age - 30.0) * 1.2)
+		return maxf(20.0, ceiling)
+	var peak := float(data["peak_age"])
+	var maturity := clampf((age - 16.0) / maxf(1.0, peak - 16.0), 0.0, 1.0)
+	var ceiling := potential * lerpf(0.70, 1.0, maturity)
+	if age > peak + 4.0:
+		ceiling -= (age - peak - 4.0) * 1.2
+	return maxf(15.0, ceiling)
+
+static func _record_peak(data: Dictionary) -> void:
+	var current := overall(data)
+	data["peak_ovr"] = maxf(float(data.get("peak_ovr", current)), current)
+	if bool(data["is_player"]) and int(data["age"]) >= 22 and current >= MAX_OVR and int(data["peak_reached_age"]) < 0:
+		data["peak_reached_age"] = int(data["age"])
+		data["peak_age"] = clampi(int(data["age"]), 22, 25)
+
+static func train_role(profile: Dictionary, role: String) -> void:
+	if not ROLE_KEYS.has(role):
+		return
+	var data := ensure(profile)
+	_note_training(data, 0.8)
+	_improve(data, ROLE_KEYS[role], 0.72)
+	profile["skill"] = overall(data)
+
+static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
+	var data := ensure(profile)
+	_note_training(data, 1.0)
+	_improve(data, ROLE_KEYS.get(role, MENTAL), gain)
+	profile["skill"] = overall(data)
