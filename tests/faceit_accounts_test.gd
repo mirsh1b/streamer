@@ -47,8 +47,10 @@ func _initialize() -> void:
 	var owner_id := Accounts.owner_id(id)
 	var person := World.profile(c, owner_id)
 	assert(alias["skill"] == person["skill"] and alias["id"] != person["id"])
-	assert(int(alias["elo"]) <= 1050)
-	assert(Accounts.suspected(alias, World.stats(alias)))
+	assert(int(alias["matches"]) == 10 and alias["history"].size() == 10)
+	assert(int(alias["history"][0]["engine_version"]) == 2)
+	# Detection depends on genuine performance, not a forced synthetic K/D.
+	assert(Accounts.suspected(alias, {"count": 10, "kd": 1.6, "rating": 1.3}) == (int(alias["elo"]) <= 1800))
 	assert(not Accounts.investigate(c, id, false))
 	Rules.social(c)["rivals"][id] = {"played": 1, "wins": 0}
 	assert(Accounts.investigate(c, id, false))

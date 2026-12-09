@@ -170,6 +170,8 @@ func create_slot(slot: int, nickname: String) -> bool:
 	var fresh: Dictionary = GameData.fresh_career()
 	fresh["player_name"] = nickname.strip_edges()
 	Accounts.state(fresh)
+	var world_script = load("res://scripts/faceit_world.gd")
+	world_script.ensure_world(fresh)
 	if not _write(path, fresh):
 		return false
 	return open_slot(slot)

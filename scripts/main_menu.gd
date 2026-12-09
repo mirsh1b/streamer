@@ -370,7 +370,15 @@ func _build_create() -> void:
 func _create_from_input() -> void:
 	if transitioning or not is_instance_valid(name_input):
 		return
-	if not SaveManager.create_slot(selected_slot, name_input.text):
+	var nickname := name_input.text
+	transitioning = true
+	var loading := _label("СИМУЛЯЦИЯ ИСТОРИИ МИРА... / GENERATING MATCH HISTORY...", 17, LIME, true)
+	content.add_child(loading)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var created := SaveManager.create_slot(selected_slot, nickname)
+	transitioning = false
+	if not created:
 		status = "Could not create career. Check nickname and available disk space."
 		_show_view("CREATE")
 		return

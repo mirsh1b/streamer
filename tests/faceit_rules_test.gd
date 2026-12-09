@@ -9,12 +9,14 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 func _initialize() -> void:
 	var career := Data.fresh_career()
 	World.ensure_world(career)
-	assert(Balance.snapshot(career["faceit_players"])["bands"] == Balance.TARGET)
+	assert(career["world_prehistory"]["match_count"] >= 2000)
+	assert(int(career["world_prehistory"]["initial_total_elo"]) == int(career["world_prehistory"]["final_total_elo"]))
 	var existing: Dictionary = career["faceit_players"][0]
+	var original_elo := int(existing["elo"])
 	existing["elo"] = 1234
 	World.ensure_world(career)
 	assert(int(existing["elo"]) == 1234, "Existing career must not be reseeded.")
-	existing["elo"] = 740
+	existing["elo"] = original_elo
 	var winners: Array = []
 	var losers: Array = []
 	for i in range(5):

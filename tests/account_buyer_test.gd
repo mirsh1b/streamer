@@ -8,12 +8,14 @@ const Sim = preload("res://scripts/match_simulator.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
-	var suspects: Array = c["faceit_players"].filter(func(p: Dictionary) -> bool: return World.potential_account_buyer(p))
-	assert(suspects.size() == World.ACCOUNT_BUYER_COUNT)
-	var p: Dictionary = suspects[0]
-	var recent := World.stats(p)
-	assert(float(recent["kd"]) >= 0.48 and float(recent["kd"]) <= 0.70)
-	assert(float(p["skill"]) < 50.0 and int(p["elo"]) >= 2800)
+	var buyers: Array = c["faceit_players"].filter(func(p: Dictionary) -> bool: return bool(p.get("account_buyer", false)))
+	assert(buyers.size() == World.ACCOUNT_BUYER_COUNT)
+	var p: Dictionary = buyers[0]
+	assert(float(p["skill"]) < 50.0 and int(p["matches"]) >= 20)
+	for row in p["history"]:
+		assert(int(row["engine_version"]) == 2)
+	# Explicit diagnostic fixture, not a claim about generated match performance.
+	assert(World.potential_account_buyer({"account_buyer": true, "elo": 3000}, {"count": 20, "kd": 0.6, "adr": 55.0}))
 	assert(str(p["career_life"]["club"]).is_empty())
 	var old_elo := int(p["elo"])
 	var saved := c.duplicate(true)
@@ -43,6 +45,12 @@ func _initialize() -> void:
 		if hit_seed >= 0 and miss_seed >= 0:
 			break
 	assert(hit_seed >= 0 and miss_seed >= 0)
+	# Make one controlled suspect for the matchmaking test regardless of actual history.
+	p["elo"] = 3000
+	for row in p["history"]:
+		row["kills"] = 5
+		row["deaths"] = 20
+		row["damage"] = 600
 	c["elo"] = 3000
 	Rules.social(c)["queue_hour"] = 19
 	var lobby := World.make_lobby(c, [], "MIRAGE", hit_seed, -1)

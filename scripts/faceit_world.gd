@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
+const Prehistory = preload("res://scripts/world_prehistory.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -115,12 +116,7 @@ static func ensure_world(career: Dictionary) -> void:
 		var raw_skill := Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0)
 		var kind := Attributes.talent_class("npc_%04d" % i)
 		var skill := clampf(raw_skill, 15.0, float({"ORDINARY":82.0,"PROMISING":87.0,"TALENT":92.0,"PRODIGY":94.0}.get(kind,82.0)))
-		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": rng.randi_range(20, 2500), "history": []}
-		for j in range(20):
-			var kills := clampi(roundi(rng.randfn(13.0 + skill * 0.09, 5.0)), 0, 40)
-			var deaths := clampi(roundi(rng.randfn(17.0, 4.0)), 0, 30)
-			var rounds := maxi(deaths, rng.randi_range(16, 30))
-			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
+		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": 0, "history": []}
 		var old: Dictionary = previous.get(str(player["id"]), {})
 		if not old.is_empty():
 			for key in old:
@@ -153,8 +149,11 @@ static func ensure_world(career: Dictionary) -> void:
 	Life.ensure(career)
 	career["talent_balance_v3"] = true
 	career["age_model_migrated"] = true
-	_seed_account_buyers(career, previous.is_empty())
+	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
+	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
+	if fresh_world:
+		Prehistory.generate(career)
 
 # Seed once per save. Never rewrite historical match records in a migrated career.
 static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
@@ -199,14 +198,6 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 			Attributes.ensure(p)
 			Roles.init_profile(p)
 			p["career_life"]["birth_day"] = p["development"]["birth_day"]
-			# A fictional pre-career record; future matches use actual results.
-			var history: Array = []
-			for j in range(20):
-				var rounds := rng.randi_range(19, 25)
-				var deaths := rng.randi_range(15, rounds)
-				var kills := roundi(float(deaths) * rng.randf_range(0.48, 0.69))
-				history.append(_background_entry(rng, rng.randf() < 0.40, kills, deaths, rounds))
-			p["history"] = history
 	career["account_buyers_initialized"] = true
 
 static func potential_account_buyer(p: Dictionary, recent: Dictionary = {}) -> bool:

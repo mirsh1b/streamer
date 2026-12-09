@@ -196,12 +196,6 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	var elo := rng.randi_range(650, 1050) if established else START_ELO
 	var history: Array = []
-	if established:
-		for i in range(10):
-			var deaths := rng.randi_range(10, 16)
-			var kills := rng.randi_range(23, 30)
-			var rounds := rng.randi_range(20, 26)
-			history.append({"won": rng.randf() < 0.72, "kills": kills, "deaths": deaths, "headshots": roundi(kills * 0.5), "rounds": rounds, "damage": kills * 85 + 120, "rating": snappedf(rng.randf_range(1.25, 1.65), 0.01)})
 	s["npc"][id] = {"id": id, "owner": p["id"], "name": name, "elo": elo, "matches": history.size(), "history": history, "created": int(c.get("day", 1)), "peak_elo": elo}
 	s["minted_elo"] = int(s["minted_elo"]) + elo
 	return true
