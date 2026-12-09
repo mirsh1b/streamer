@@ -38,7 +38,16 @@ func _initialize() -> void:
 	assert(int(s["balance"]) == int(s["contract"]["daily"])*7)
 	var elo := int(c["elo"])
 	var matches := int(c["matches"])
+	var scene_before := float(c["development"].get("pro_game_xp",0.0))
+	var npc_before := {}
+	for p in c["faceit_players"]:
+		npc_before[p["id"]]=float(p.get("development",{}).get("pro_game_xp",0.0))
 	assert(Pro.play(c, false, 42))
+	assert(float(c["development"]["pro_game_xp"])>scene_before,"Official player settlement must grant adaptation XP")
+	var advanced := 0
+	for p in c["faceit_players"]:
+		if float(p.get("development",{}).get("pro_game_xp",0.0))>float(npc_before.get(p["id"],0.0)): advanced+=1
+	assert(advanced==9,"Only the nine NPC participants should gain official XP")
 	assert(int(c["elo"]) == elo and int(c["matches"]) == matches)
 	assert(int(s["matches"]) == 1 and int(s["appearances"]["T3"]) == 1)
 	assert(s["history"].size() == 4)

@@ -111,6 +111,11 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var ovr := Attributes.overall(development)
 	label(ui,details,"%.1f OVR" % ovr,24,color(ovr),true)
 	if not bool(p.get("is_alias",false)):
+		var pro_level := Attributes.ProGame.level(development)
+		var pro_label := label(ui,details,"%s %.1f / 99"%[localized_text(ui,"PRO PLAY","ПРО-ИГРА"),pro_level],13,color(pro_level),true)
+		pro_label.name="ProfileProGameLevel"
+		pro_label.tooltip_text=Attributes.ProGame.label(pro_level,ui.ui_language=="ru")
+	if not bool(p.get("is_alias",false)):
 		var birth := Time.get_datetime_dict_from_unix_time(Attributes.EPOCH+(int(development.get("birth_day",1))-1)*86400)
 		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
 	var rating_row := HBoxContainer.new()

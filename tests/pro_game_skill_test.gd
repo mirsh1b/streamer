@@ -34,6 +34,8 @@ func _run() -> void:
 	assert(Skill.multiplier(before,"FACEIT")==1.0)
 	assert(Skill.multiplier(before,"T3",true)>Skill.multiplier(before,"T3"))
 	var unchanged := Skill.level(d)
+	Attr.practice(rookie,"MIRAGE","RIFLER",1.3,true,"FACEIT",24)
+	assert(Skill.level(d)==unchanged)
 	Skill.record(d,"FACEIT",24)
 	Skill.record(d,"T1",0)
 	assert(Skill.level(d)==unchanged)
