@@ -788,14 +788,12 @@ static func profile(ui) -> void:
 		injury_label.name = "ProfileInjuryStatus"
 		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ui.page_container.add_child(injury_label)
-	var social_header: Control = ui.page_container
-	if compact_history:
-		var compact_row := HFlowContainer.new()
-		compact_row.name="ChronicleSocialHeader"
-		compact_row.add_theme_constant_override("h_separation",10)
-		compact_row.add_theme_constant_override("v_separation",4)
-		ui.page_container.add_child(compact_row)
-		social_header=compact_row
+	var compact_row := HFlowContainer.new()
+	compact_row.name = "ChronicleSocialHeader" if compact_history else "ProfileSocialHeader"
+	compact_row.add_theme_constant_override("h_separation",8)
+	compact_row.add_theme_constant_override("v_separation",4)
+	ui.page_container.add_child(compact_row)
+	var social_header: Control = compact_row
 	if id!="you":
 		var status := Rules.presence(ui.career,id,ui.party_ids)
 		social_header.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
@@ -806,9 +804,6 @@ static func profile(ui) -> void:
 			social_header.add_child(message_button)
 	var follower_id := Rules.Followers.key(ui.career,id)
 	var follower_row: Control = social_header
-	if not compact_history:
-		follower_row=HFlowContainer.new()
-		ui.page_container.add_child(follower_row)
 	var follower_label: Label = ui._label(("%d подписчиков" if ui.ui_language=="ru" else "%d followers") % Rules.Followers.count(ui.career,follower_id),16,WHITE,true)
 	follower_label.name = "ProfileFollowers"
 	follower_row.add_child(follower_label)
@@ -823,6 +818,9 @@ static func profile(ui) -> void:
 	inventory_button.name = "ProfileInventory"
 	inventory_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
 	follower_row.add_child(inventory_button)
+	for control in social_header.get_children():
+		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if control is Button: control.custom_minimum_size.y = 30
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	var profile_content: Control = ui.page_container
 	var overview: Control=profile_content

@@ -1290,6 +1290,28 @@ func _build_training() -> void:
 	sleep.disabled = match_busy or activity_busy
 	recovery.add_child(sleep)
 
+	# Keep cost, daily load and the real calendar restriction on the session tab.
+	var status := _card(sessions,"","",0)
+	status.name = "TrainingAvailability"
+	status.add_theme_constant_override("separation",3)
+	var margin := status.get_parent() as MarginContainer
+	margin.add_theme_constant_override("margin_top",5)
+	margin.add_theme_constant_override("margin_bottom",5)
+	var strip := HFlowContainer.new()
+	strip.add_theme_constant_override("h_separation",12)
+	status.add_child(strip)
+	strip.add_child(_label(("%d мин · %d энергии" if ui_language=="ru" else "%d min · %d energy") % [Calendar.TRAIN_MINUTES,Calendar.TRAIN_ENERGY],12,MUTED,true))
+	strip.add_child(_label(_t("DAILY PRACTICE LOAD")+" %.2f / %.1f" % [float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],12,ACCENT,true))
+	var status_text := training_reason
+	if status_text.is_empty() and (match_busy or activity_busy):
+		status_text = "Текущая активность ещё не завершена." if ui_language=="ru" else "Current activity is not complete."
+	if status_text.is_empty():
+		status_text = "Тренировка доступна" if ui_language=="ru" else "Training available"
+	var available_label := _label(status_text,12,ACCENT if training_reason.is_empty() and not match_busy and not activity_busy else RED,true)
+	available_label.name = "TrainingAvailabilityReason"
+	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_child(available_label)
+	var training_factor := DynamicCareer.training_factor(career)
 	var drills := [["AIM LAB","AIM","Crosshair placement, first bullet accuracy and controlled sprays."], ["UTILITY ROOM","UTILITY","Smokes, flashes, map control and reliable team setups."], ["MOVEMENT LAB","MOVEMENT","Movement, crosshair placement and reaction."], ["DEMO REVIEW","GAME SENSE","Decision-making, rotations, trading and clutch discipline."], ["CLUTCH LAB","CLUTCH","Retakes, duels and late-round decisions."], ["TEAM PLAY LAB","TEAM PLAY","Trading, communication, spacing and coordinated utility."]]
 	var compact := CyberDesign.width(self)<1050.0
 	var session_pages: Array[Control] = []
@@ -1304,7 +1326,7 @@ func _build_training() -> void:
 		training_row.add_theme_constant_override("v_separation", 10)
 		session_pages[index].add_child(training_row)
 		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
-			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),0.0)
+			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),training_factor,training_reason)
 	FaceitUI.condition_card(self,condition_row,career,true)
 	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
 	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)
@@ -1312,8 +1334,12 @@ func _build_training() -> void:
 	set_meta("training_clock_revision",_training_clock_revision())
 
 
-func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
+func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
 	var card := _card(parent, title, "", 0)
+	card.name = "TrainingCard_"+category.replace(" ","_")
+	var margin := card.get_parent() as MarginContainer
+	margin.add_theme_constant_override("margin_top",7)
+	margin.add_theme_constant_override("margin_bottom",7)
 	card.add_theme_constant_override("separation",4)
 	var keys := PackedStringArray()
 	for key in Attributes.FOCUS[category]:
@@ -1326,9 +1352,11 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
 	button.name = "TrainingStart_" + category.replace(" ","_")
-	var forecast := Attributes.preview_training(career, category, DynamicCareer.training_factor(career))
-	button.disabled = match_busy or activity_busy or not Calendar.reason(career, "TRAINING").is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
-	card.add_child(_label("90 min  ·  28 energy", 12, MUTED, true))
+	# Avoid six deep-copy forecasts while the calendar blocks training.
+	var forecast := Attributes.preview_training(career, category, factor) if reason.is_empty() else {"gain":0.0,"units":0.0}
+	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
+	button.tooltip_text = _t(description) if reason.is_empty() else _t(reason)+"\n"+_t(description)
+	button.custom_minimum_size.y = 30
 	var estimate := _label("%s +%.3f OVR · %.2f XP" % [_t("ESTIMATED GAIN"), float(forecast.get("gain",0.0)), float(forecast.get("units",0.0))], 12, ACCENT, true)
 	estimate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(estimate)

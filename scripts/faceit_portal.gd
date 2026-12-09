@@ -186,14 +186,21 @@ static func avatars(ui) -> void:
 static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	var card := panel(ui,ui.page_container)
 	card.name = "FaceitProfileBanner"
+	var compact: bool = ui.get_viewport_rect().size.y<820.0
+	var margin := card.get_parent() as MarginContainer
+	margin.add_theme_constant_override("margin_top",7 if compact else 10)
+	margin.add_theme_constant_override("margin_bottom",7 if compact else 10)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",9)
 	card.add_child(row)
-	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(88,88)))
+	var portrait_size := 64.0 if compact else 80.0
+	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size)))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
-	line(ui,text,str(profile["name"]),32,WHITE,true)
+	text.add_theme_constant_override("separation",3)
+	if not compact: line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
+	line(ui,text,str(profile["name"]),26 if compact else 30,WHITE,true)
 	line(ui,text,"%d ELO · %s · EU %s" % [int(profile["elo"]),Rules.label(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	var buttons := HFlowContainer.new()
 	text.add_child(buttons)
@@ -217,7 +224,10 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		add.disabled = ui.match_busy or ui.activity_busy or (not friend and status != "PENDING" and not reason.is_empty())
 		add.tooltip_text = ui._t(reason) if not reason.is_empty() else ui._t(Rules.impression_label(ui.career,id))
 		buttons.add_child(add)
-	row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(200,88)))
+	for control in buttons.get_children():
+		if control is Button: control.custom_minimum_size.y = 28 if compact else 32
+	if ui.get_viewport_rect().size.x>=1000.0:
+		row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(122,58) if compact else Vector2(180,80)))
 
 static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
 	var layout := HFlowContainer.new()
