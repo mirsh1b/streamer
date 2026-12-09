@@ -5,6 +5,9 @@ const Respect = preload("res://scripts/player_respect.gd")
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
+const BrowserShell = preload("res://scripts/browser_shell.gd")
+var browser_shell: VBoxContainer
+var browser_state := {}
 var cyber_dashboard_script
 var cyber_dashboard_checked := false
 const CyberCareer = preload("res://scripts/cyber_career_ui.gd")
@@ -424,6 +427,9 @@ func _build_shell() -> void:
 	main_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_column.add_theme_constant_override("separation", 0)
 	shell.add_child(main_column)
+	browser_shell = BrowserShell.new()
+	main_column.add_child(browser_shell)
+	browser_shell.setup(self,browser_state)
 
 	var topbar := PanelContainer.new()
 	shell_topbar = topbar
@@ -711,6 +717,8 @@ func _show_page(page_id: String) -> void:
 		social_presence_signature = FaceitUI.presence_signature(self)
 	else:
 		social_presence_signature = ""
+	if is_instance_valid(browser_shell):
+		browser_shell.observe()
 	if changed_page and animate_pages:
 		page_container.modulate.a = 0.35
 		page_fade = create_tween()
