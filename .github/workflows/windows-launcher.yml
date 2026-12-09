@@ -44,6 +44,9 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:18743/a.json >/dev/null && break; sleep 0.2; done
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-tls-test" NR_LAUNCHER_TEST=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 60s godot --headless --path launcher/app --script res://tests/tls_fallback_test.gd 2>&1 | tee dist/tls-fallback.log
+          grep -F 'PASS: TLS result 5 recovery' dist/tls-fallback.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/tls-fallback.log; then exit 1; fi
           XDG_DATA_HOME="$RUNNER_TEMP/launcher-ui-test" NR_LAUNCHER_TEST=1 NR_TEST_RANGES=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 --script res://tests/ui_test.gd 2>&1 | tee dist/ui-test.log
           grep -F 'PASS: all launcher buttons via pointer events' dist/ui-test.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/ui-test.log; then exit 1; fi
