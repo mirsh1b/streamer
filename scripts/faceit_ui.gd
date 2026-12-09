@@ -714,6 +714,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	var card: VBoxContainer = ui._card(parent, "LIVING CAREER", "PERMANENT PLAYER ID / INDEPENDENT CAREER", 0)
 	card.add_child(ui._label(ui._t("%d years  ·  %s  ·  Form %.1f / 100  ·  Peak Elo %d") % [years, current, float(Form.ensure(p)["form"]), int(life["peak_elo"])], 13, WHITE, true))
 	card.add_child(ui._label(ui._t("Training days %d  ·  Pro maps %d  ·  Pro wins %d") % [int(life["training"]), int(life["pro_maps"]), int(life["pro_wins"])], 13, MUTED, false))
+	pro_game_panel(ui,card,development)
 	if int(life["pro_maps"]) > 0:
 		card.add_child(ui._label(ui._t("Professional rating %.2f") % (float(life["pro_rating_sum"]) / float(life["pro_maps"])), 13, MUTED, false))
 	if not life["offer"].is_empty():
@@ -1223,11 +1224,34 @@ static func community(ui) -> void:
 	if q.get("status", "") == "QUALIFIED":
 		qualifier.add_child(ui._label(ui._t("Scout priority until day %d (normal professional eligibility still applies).") % int(q.get("scouting_until", 0)), 12, GREEN, true))
 
+const ProGame = preload("res://scripts/pro_game_skill.gd")
+
+static func pro_game_panel(ui,parent: Control,development: Dictionary) -> void:
+	var ru: bool=ui.ui_language=="ru"
+	var value := ProGame.level(development)
+	var card: VBoxContainer=ui._card(parent,"УРОВЕНЬ ПРО-ИГРЫ" if ru else "PRO PLAY LEVEL","",0)
+	card.name="ProGameSkill"
+	var heading: Label=ui._label("%.1f / 99 · %s"%[value,ProGame.label(value,ru)],17,GREEN,true)
+	heading.name="ProGameLevel"
+	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(heading)
+	card.add_child(ui._progress(value,GREEN))
+	var factors := HFlowContainer.new()
+	factors.add_theme_constant_override("h_separation",10)
+	card.add_child(factors)
+	for tier in ["T3","T2","T1"]:
+		var penalty := roundi((1.0-ProGame.multiplier(value,tier))*100.0)
+		factors.add_child(ui._label("%s: −%d%%"%[tier,penalty] if penalty>0 else "%s: 0%%"%tier,12,RED if penalty>0 else GREEN,true))
+	var hint: Label=ui._label("Адаптация к про-сцене. Растёт только после официальных карт, даже при поражении. Не меняет OVR или FACEIT. Проценты — штраф к боевой эффективности, не к рейтингу." if ru else "Professional adaptation. Grows only after official maps, even losses. Does not change OVR or FACEIT. Percentages are combat-power penalties, not rating penalties.",12,MUTED,false)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(hint)
+
 static func attribute_panel(ui, parent: Control, development: Dictionary) -> void:
 	var identity: VBoxContainer = ui._card(parent, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
 	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
+	pro_game_panel(ui,identity,development)
 	if str(development.get("birth_reference_quality","")) in ["UNVERIFIED AGE","ESTIMATED AGE"]:
 		identity.add_child(ui._label(str(development["birth_reference_quality"]),12,MUTED,false))
 	if not bool(development["is_player"]):

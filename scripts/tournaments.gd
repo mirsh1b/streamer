@@ -124,7 +124,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			ours = Pro.lineup(c, first, not player_tag.is_empty())
 			theirs = Pro.lineup(c, second, false)
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
-		var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs),"pro_tier":str(event["tier"])}
 		Market.prepare_lobby(lobby, map_name)
 		# BO3 maps remain sequential: condition and lineups can change after a map.
 		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)

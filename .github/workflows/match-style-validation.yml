@@ -10,6 +10,11 @@ on:
       - 'scripts/profile_layout.gd'
       - 'scripts/npc_match_batch.gd'
       - 'tests/match_style_test.gd'
+      - 'scripts/pro_game_skill.gd'
+      - 'tests/pro_game_skill_test.gd'
+      - 'scripts/pro_career.gd'
+      - 'scripts/tournaments.gd'
+      - 'scripts/living_world.gd'
       - 'tests/npc_match_batch_test.gd'
       - '.github/workflows/match-style-validation.yml'
   workflow_dispatch:

@@ -688,6 +688,8 @@ static func average(players: Array) -> float:
 		total += float(p["elo"])
 	return total / maxf(1.0, float(players.size()))
 
+const ProGame = preload("res://scripts/pro_game_skill.gd")
+
 static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true) -> bool:
 	if Injuries.blocked(c,int(c.get("day",1))): return false
 	var s := state(c)
@@ -715,7 +717,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var enemy_players := lineup(c, theirs, false)
 	if own_players.size() != 5 or enemy_players.size() != 5:
 		return false
-	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players)}
+	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players),"pro_tier":str(ours["tier"]),"pro_trial":trial_match}
 	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 	var map_name: String = maps[int(c["day"]) % maps.size()]
 	_market_script().prepare_lobby(lobby,map_name)
@@ -742,6 +744,9 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		return
 	_world_script().ensure_world(c)
 	var rating := float(result["player_rating"])
+	# Initialise legacy XP before incrementing the official appearance counter.
+	if not trial_match:
+		ProGame.record(Attributes.ensure(c,"you"),str(deal.get("tier","")),result.get("rounds",[]).size())
 	Memories.match_result(c,result,"TRIAL" if trial_match else "OFFICIAL")
 	var won := bool(result["won"])
 	DynamicCareer.match_result(c, "TRIAL" if trial_match else "OFFICIAL", rating, won)

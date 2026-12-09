@@ -333,6 +333,8 @@ static func average(attributes: Dictionary, keys: Array) -> float:
 		total += float(attributes.get(key, 34.0))
 	return total / maxf(1.0, keys.size())
 
+const ProGame = preload("res://scripts/pro_game_skill.gd")
+
 static func overall(data: Dictionary) -> float:
 	return snappedf(average(data["attributes"], MECHANICS + MENTAL), 0.1)
 
@@ -359,6 +361,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
+		ProGame.ensure(profile,existing,identity)
 		profile["skill"] = overall(existing)
 		return existing
 	var base := clampf(float(profile.get("skill", 34.0)), 0.0, 100.0)
@@ -383,6 +386,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
 	_migrate_signature_progress(profile,data,identity)
+	ProGame.ensure(profile,data,identity)
 	profile["skill"] = overall(data)
 	return data
 

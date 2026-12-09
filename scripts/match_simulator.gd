@@ -40,6 +40,8 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby:
 		play_round()
 	return result
 
+const ProGame = preload("res://scripts/pro_game_skill.gd")
+
 func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
 	if seed >= 0:
 		rng.seed = seed
@@ -50,6 +52,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	lobby = lobby.duplicate(true)
+	var pro_tier := str(lobby.get("pro_tier",""))
+	var pro_trial := bool(lobby.get("pro_trial",false))
 	score = [0, 0]
 	morale = [0.0, 0.0]
 	loss_streak = [0, 0]
@@ -111,10 +115,16 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var style := MatchPerformanceModel.playing_style(development,str(profile.get("preferred_role",preferred if human else role)))
 		var match_variation := clampf(MatchPerformanceModel.match_variation(rng,float(development["consistency"]))*MatchPerformanceModel.style_variation(style),-42.0,42.0)
 		var row := {"dm_warmup":warmup_bonus if human else 0.0,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var pro_factor := 1.0
+		if ProGame.TARGETS.has(pro_tier):
+			var pro_level := ProGame.level(development)
+			pro_factor=ProGame.multiplier(pro_level,pro_tier,pro_trial and human)
+			row["pro_game_level"]=pro_level
+			row["pro_game_factor"]=pro_factor
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -270,7 +280,9 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 		value += 5.0 if step < 3 else -4.0
 	elif tactic == "DEFAULT":
 		value += -2.0 if step < 3 else 4.0
-	return maxf(8.0, value)
+	# Professional opposition punishes a lack of stage adaptation. Mechanical
+	# superiority can compensate; FACEIT and amateur matches retain factor 1.
+	return maxf(8.0, value*float(p.get("pro_game_factor",1.0)))
 
 func _pick(alive: Array, powers: Array[float]) -> int:
 	var total := 0.0

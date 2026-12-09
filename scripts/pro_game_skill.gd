@@ -1,0 +1,67 @@
+extends RefCounted
+
+# A separate scene-adaptation skill, never part of general OVR. All experience
+# is earned from completed professional maps, except the one-time reference
+# experience of the established real-player roster and legacy official records.
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const KEY := "pro_game_xp"
+const BASE := 10.0
+const CAP := 99.0
+const TARGETS := {"T3":55.0,"T2":70.0,"T1":85.0}
+const PRESSURE := {"T3":0.30,"T2":0.35,"T1":0.40}
+const EXPERIENCE := {"T3":0.85,"T2":1.0,"T1":1.15}
+
+static func _number(value: Variant) -> float:
+	if not (value is int or value is float) or not is_finite(float(value)): return 0.0
+	return maxf(0.0,float(value))
+
+static func ensure(profile: Dictionary, data: Dictionary, identity: String = "") -> void:
+	var existing = data.get(KEY)
+	if (existing is int or existing is float) and is_finite(float(existing)) and float(existing)>=0.0:
+		data[KEY]=minf(1200.0,float(existing))
+		return
+	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
+	var xp := 0.0
+	if id=="you" or bool(data.get("is_player",false)):
+		var pro: Dictionary=profile.get("pro_career",{}) if profile.get("pro_career",{}) is Dictionary else {}
+		var appearances: Dictionary=pro.get("appearances",{}) if pro.get("appearances",{}) is Dictionary else {}
+		var counted := 0.0
+		for tier in EXPERIENCE:
+			var maps := _number(appearances.get(tier,0))
+			counted+=maps
+			xp+=maps*float(EXPERIENCE[tier])
+		xp+=maxf(0.0,_number(pro.get("matches",0))-counted)
+	else:
+		var life: Dictionary=profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
+		xp=_number(life.get("pro_maps",0))
+		var reference: Dictionary=Nicknames.REAL_PROFILES.get(id,{})
+		# Reference experience belongs to original identities, not new generations,
+		# account buyers, high ELO, high OVR, or newly signed players.
+		match str(reference.get("category","")):
+			"PRO": xp+=85.0+maxf(0.0,float(reference.get("base",55))-55.0)*3.0
+			"COMPETITIVE": xp+=35.0
+			"VETERAN": xp+=125.0
+	data[KEY]=clampf(xp,0.0,1200.0)
+
+static func level(data: Dictionary) -> float:
+	return snappedf(clampf(BASE+(CAP-BASE)*(1.0-exp(-_number(data.get(KEY,0))/95.0)),BASE,CAP),0.1)
+
+static func multiplier(value: float, tier: String, trial: bool = false) -> float:
+	if not TARGETS.has(tier): return 1.0
+	var target := float(TARGETS[tier])
+	var gap := clampf((target-clampf(value,BASE,CAP))/target,0.0,1.0)
+	return 1.0-float(PRESSURE[tier])*gap*(0.55 if trial else 1.0)
+
+static func record(data: Dictionary, tier: String, rounds: int) -> void:
+	if not EXPERIENCE.has(tier) or rounds<=0: return
+	# Learning from losing maps is intentional; a longer map provides more
+	# exposure, but overtime cannot be farmed for unlimited XP.
+	var exposure := clampf(float(rounds)/24.0,0.55,1.25)
+	data[KEY]=minf(1200.0,_number(data.get(KEY,0))+float(EXPERIENCE[tier])*exposure)
+
+static func label(value: float, ru: bool) -> String:
+	if value<30.0: return "Новичок на сцене" if ru else "Scene rookie"
+	if value<55.0: return "Адаптируется" if ru else "Adapting"
+	if value<75.0: return "Освоился" if ru else "Established"
+	if value<90.0: return "Опытный профессионал" if ru else "Experienced pro"
+	return "Ветеран сцены" if ru else "Scene veteran"

@@ -480,6 +480,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1
 
+const ProGame = preload("res://scripts/pro_game_skill.gd")
+
 static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board: Array = []) -> void:
 	var s := ensure(c)
 	var by_id := index(c)
@@ -502,6 +504,8 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 		var p: Dictionary = by_id[id]
 		var life: Dictionary = p["career_life"]
 		var rating := float(ratings.get(id, clampf(0.75 + float(p["skill"]) / 250.0 + Form.modifier(Form.ensure(p)) / 100.0 + (0.08 if won else -0.08), 0.3, 2.5)))
+		# Only the actual participants learn, including emergency stand-ins.
+		if recorded.has(id): ProGame.record(Attributes.ensure(p),str(club.get("tier","")),int(round_counts.get(id,0)))
 		life["pro_maps"] = int(life["pro_maps"]) + 1
 		life["pro_wins"] = int(life["pro_wins"]) + int(won)
 		life["pro_rating_sum"] = float(life["pro_rating_sum"]) + rating
