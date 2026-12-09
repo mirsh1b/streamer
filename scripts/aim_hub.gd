@@ -112,10 +112,21 @@ static func final_series(cup: Dictionary) -> Dictionary:
 			var a_score := int(map_result.get("our_score",-1))
 			var b_score := int(map_result.get("enemy_score",-1))
 			var timeline = map_result.get("rounds",[])
-			if mini(a_score,b_score)<0 or maxi(a_score,b_score)!=13 or mini(a_score,b_score)>=13 or not timeline is Array or timeline.size()!=a_score+b_score or timeline.count(0)!=a_score or timeline.count(1)!=b_score:
+			if mini(a_score,b_score)<0 or maxi(a_score,b_score)!=13 or mini(a_score,b_score)>=13 or not timeline is Array or timeline.size()!=a_score+b_score:
 				break
+			# JSON loads numeric array entries as floats. Validate their values,
+			# then restore integer round IDs before counting or replaying maps.
+			var normalized: Array = []
+			for round_winner in timeline:
+				if not Schema.compatible(round_winner,0) or not round_winner in [0,1]:
+					break
+				normalized.append(int(round_winner))
+			if normalized.size()!=timeline.size() or normalized.count(0)!=a_score or normalized.count(1)!=b_score:
+				break
+			var restored: Dictionary = map_result.duplicate(true)
+			restored["rounds"] = normalized
 			score[0 if a_score>b_score else 1] += 1
-			valid.append(map_result)
+			valid.append(restored)
 	return {"a":str(remaining[0]),"b":str(remaining[1]),"wins":score,"maps":valid}
 
 static func _series_map(a: Dictionary,b: Dictionary,cup: Dictionary,stage: int,index: int,map_index: int) -> Dictionary:
