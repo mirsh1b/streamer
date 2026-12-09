@@ -36,8 +36,8 @@ static func personality(id: String) -> String:
 # Friend requests are account-local. Matchmaking never trusts a UI toggle.
 const STARTER_FRIENDS = ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
 const FRIEND_LIMIT := 40
-const REQUEST_LIMIT := 3
-const REQUEST_COOLDOWN := 14
+const REQUEST_LIMIT := 5
+const REQUEST_COOLDOWN := 5
 const PARTY_COOLDOWN_MINUTES := 120
 
 static func contact_profile(c: Dictionary, id: String) -> Dictionary:
@@ -67,31 +67,152 @@ static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 		return "ALREADY FRIENDS"
 	if s["friends"].size() >= FRIEND_LIMIT:
 		return "FRIEND LIST FULL"
-	var played := int(s["shared_matches"].get(id, {}).get("played", 0))
-	var gap := _gap(c, p)
-	if gap > 900 or (gap > 400 and played < 5):
-		return "ELO GAP TOO LARGE"
-	if played < (2 if gap <= 250 else (3 if gap <= 400 else 5)):
-		return "PLAY MORE MATCHES TOGETHER"
-	var record: Dictionary = s["shared_matches"].get(id, {})
-	var bond := Dialogue.bond(s,id)
-	var trust := int(bond["trust"])
-	var tension := int(bond["tension"])
-	if trust < (45 if gap <= 400 else 65) or tension >= 55 or int(record.get("conflicts",0)) > maxi(1, played >> 1):
-		return "BUILD TRUST FIRST"
 	return ""
+
+# The NPC judges public results and personal encounters, not hidden player OVR.
+# Memories decay, whereas established friendship is not tied to current Elo.
+static func _memory(c: Dictionary, s: Dictionary, id: String) -> float:
+	var m: Dictionary = s["impressions"].get(id,{})
+	var age := maxi(0,int(c.get("day",1))-int(m.get("day",1)))
+	return float(m.get("impact",0.0)) * pow(0.94,float(age))
+
+static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
+	var p := contact_profile(c,id)
+	if p.is_empty():
+		return 0.0
+	var record: Dictionary = s["shared_matches"].get(id,{})
+	var played := int(record.get("played",0))
+	var rivals := int(s["rivals"].get(id,{}).get("played",0))
+	var known := played+rivals > 0
+	var traits := Dialogue.traits(id)
+	var bond := Dialogue.bond(s,id)
+	var gap := _gap(c,p)
+	var upward := maxi(0,int(p.get("elo",650))-int(c.get("elo",650)))
+	var personality_factor := 0.07 if personality(id) == "FRIENDLY" else (-0.08 if personality(id) == "TOXIC" else 0.0)
+	var sociability := (float(traits["sociability"])-50.0)*0.0025
+	var avg := float(record.get("our_rating_sum",0.0))/maxf(1.0,float(record.get("our_rated",0))) if int(record.get("our_rated",0)) > 0 else 1.0
+	var recent := _memory(c,s,id)
+	var trust := (float(bond["trust"])-40.0)*0.004
+	var chemistry := float(bond["chemistry"])*0.002
+	var tension := float(bond["tension"])*0.007
+	var affinity := float(s["relationships"].get(id,0))*0.012
+	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02))
+	var quality := clampf((avg-1.0)*0.15,-0.12,0.12)
+	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension
+	# Cold requests are possible, but an elite stranger has no reason to add
+	# a rookie. A remarkable actual encounter can change that, even across ranks.
+	if not known:
+		return clampf((chance*0.42)*exp(-float(maxi(0,gap-100))/420.0),0.0,0.12) if gap < 1200 else 0.0
+	var distance := exp(-float(maxi(0,gap-180))/(750.0+maxf(0.0,recent)*850.0))
+	var ambition := float(traits["ambition"])/100.0
+	var selectivity := 1.0-clampf(float(upward)/3500.0,0.0,0.8)*ambition*0.35
+	return clampf(chance*distance*selectivity,0.0,0.94)
+
+static func friend_interest(c: Dictionary,id: String) -> float:
+	var s := social(c)
+	if not _friend_reason(c,s,id).is_empty():
+		return 0.0
+	return _interest(c,s,id)
+
+static func impression_label(c: Dictionary,id: String) -> String:
+	var s := social(c)
+	var m: Dictionary = s["impressions"].get(id,{})
+	var value := _memory(c,s,id)
+	if value >= 0.20 and not m.is_empty():
+		return str(m.get("reason","MADE A GOOD IMPRESSION"))
+	if value <= -0.25:
+		return "BAD MATCH IMPRESSION"
+	var played := int(s["shared_matches"].get(id,{}).get("played",0))
+	if played > 0:
+		return "REMEMBERS YOUR GAMES"
+	if int(s["rivals"].get(id,{}).get("played",0)) > 0:
+		return "RECOGNIZES YOU FROM A MATCH"
+	return "DOES NOT KNOW YOU YET"
 
 static func _request_outcome(c: Dictionary, s: Dictionary, id: String, request: Dictionary) -> bool:
 	if not _friend_reason(c,s,id).is_empty():
 		return false
-	var record: Dictionary = s["shared_matches"].get(id,{})
-	var played := int(record.get("played",0))
-	var bond := Dialogue.bond(s,id)
-	var traits := Dialogue.traits(id)
-	var rating := float(record.get("our_rating_sum",0.0)) / maxf(1.0,float(record.get("our_rated",0))) if int(record.get("our_rated",0)) > 0 else 1.0
-	var chance := clampf(0.35 + (float(bond["trust"])-45.0)*0.009 + mini(10,played)*0.035 + (float(traits["sociability"])-50.0)*0.004 + clampf((rating-1.0)*0.16,-0.10,0.12) - float(bond["tension"])*0.008 - float(_gap(c,contact_profile(c,id)))*0.00035, 0.08, 0.94)
-	# Roll is stored at submission; reload and repeated clicks cannot reroll it.
+	var chance := float(request.get("chance",_interest(c,s,id)))
 	return float(request.get("roll",1.0)) < chance
+
+# Read actual round events once; scoreboard totals are normalized by rounds.
+static func match_impression(c: Dictionary,result: Dictionary) -> Dictionary:
+	var board: Array = result.get("scoreboard",[])
+	var row: Dictionary = {}
+	var own_index := 0
+	for i in range(board.size()):
+		if str(board[i].get("id","")) == "you":
+			row = board[i]
+			own_index = i
+			break
+	var lobby: Dictionary = result.get("lobby",{})
+	var rating := float(result.get("player_rating",row.get("rating",1.0)))
+	var rounds := maxf(1.0,float(result.get("rounds",[]).size()))
+	var trades := 0
+	var clutches := 0
+	var opens := 0
+	var duel_wins := {}
+	for round in result.get("rounds",[]):
+		var first_kill := true
+		for e in round.get("events",[]):
+			var kind := str(e.get("type",""))
+			var actor := int(e.get("actor",-1))
+			if kind == "kill":
+				if actor == own_index:
+					opens += int(first_kill)
+					trades += int(bool(e.get("trade",false)))
+					var target := int(e.get("target",-1))
+					if target >= 0 and target < board.size():
+						var id := str(board[target].get("id",""))
+						duel_wins[id] = int(duel_wins.get(id,0))+1
+				first_kill = false
+			elif kind == "clutch" and actor == own_index:
+				clutches += 1
+	var assists := float(row.get("assists",0))/rounds
+	var kast := float(row.get("kas",0))/rounds if row.has("kas") else 0.65
+	var own_elo := int(c.get("elo",650))
+	for player in lobby.get("ours",[]):
+		if str(player.get("id","")) == "you":
+			own_elo = int(player.get("elo",own_elo))
+			break
+	var opposition := float(lobby.get("enemy_avg",own_elo))
+	var difficulty := clampf((opposition-float(own_elo))/900.0,-0.35,0.45)
+	var impact := (rating-1.0)*1.0 + clampf((kast-0.65)*0.50,-0.18,0.18) + minf(0.16,assists*0.4) + minf(0.18,float(trades)*0.035) + minf(0.24,float(clutches)*0.12) + minf(0.12,float(opens)*0.025)
+	if rating >= 1.15:
+		impact += difficulty*0.40
+	if bool(result.get("won",false)):
+		impact += 0.07
+	if not board.is_empty() and int(result.get("mvp_index",-1)) == own_index and rating >= 1.15:
+		impact += 0.10
+	var reason := "MADE A GOOD IMPRESSION"
+	if clutches > 0:
+		reason = "REMEMBERS YOUR CLUTCH"
+	elif assists >= 0.20 or trades >= 3:
+		reason = "LIKED YOUR TEAMPLAY"
+	elif rating >= 1.35:
+		reason = "IMPRESSED BY YOUR PERFORMANCE"
+	elif opens >= 3:
+		reason = "LIKED YOUR OPENING DUELS"
+	return {"impact":clampf(impact,-0.8,1.25),"reason":reason,"rating":rating,"duel_wins":duel_wins}
+
+static func _remember(c: Dictionary,s: Dictionary,id: String,impression: Dictionary,reaction: Dictionary,rival: bool = false) -> void:
+	var impact := float(impression["impact"])
+	var reason := str(impression["reason"])
+	var conflict := bool(reaction.get("role_conflict",false)) and float(reaction.get("stress",0.0)) > 2.0
+	if conflict:
+		impact -= 0.50 + float(Dialogue.traits(id)["ambition"])*0.002
+		reason = "BAD MATCH IMPRESSION"
+	if rival:
+		var duels := int(impression["duel_wins"].get(id,0))
+		if impact < 0.40 and duels < 3:
+			return
+		impact = impact*0.72 + minf(0.22,float(duels)*0.045)
+		reason = "RESPECTS YOU AS AN OPPONENT"
+	var previous := _memory(c,s,id)
+	var combined := clampf(impact*0.75+previous*0.40,-0.8,1.25)
+	s["impressions"][id] = {"day":int(c.get("day",1)),"impact":combined,"reason":reason,"last_rating":impression["rating"]}
+	if not rival and not conflict and impact >= 0.45:
+		Dialogue.adjust(s,id,roundi(minf(6.0,impact*5.0)),2,0)
 
 static func _resolve_requests(c: Dictionary, s: Dictionary, day: int) -> void:
 	var requests: Dictionary = s["friend_requests"]
@@ -104,7 +225,7 @@ static func _resolve_requests(c: Dictionary, s: Dictionary, day: int) -> void:
 		if _blocked(s,id):
 			requests.erase(id)
 			continue
-		if str(r.get("status","")) == "PENDING" and day >= int(r.get("due", day+1)):
+		if str(r.get("status","")) == "PENDING" and (Dialogue.minute(c) >= int(r["due_minute"]) if r.has("due_minute") else day >= int(r.get("due", day+1))):
 			var accepted := _request_outcome(c,s,id,r)
 			r["status"] = "ACCEPTED" if accepted else "DECLINED"
 			r["resolved"] = day
@@ -184,7 +305,10 @@ static func request_friend(c: Dictionary, id: String) -> String:
 	var day := int(c.get("day",1))
 	var key := "%s/%s/%d" % [Accounts.active_id(c),id,day]
 	var roll := float(posmod(key.hash(),10000))/10000.0
-	s["friend_requests"][id] = {"status":"PENDING","sent":day,"due":day+1,"roll":roll}
+	var chance := _interest(c,s,id)
+	var wait := 20 + posmod((key+"/wait").hash(),161)
+	var due := Dialogue.minute(c)+wait
+	s["friend_requests"][id] = {"status":"PENDING","sent":day,"due":floori(float(due)/1440.0)+1,"due_minute":due,"roll":roll,"chance":chance}
 	s["request_count"] = int(s["request_count"])+1
 	return "FRIEND REQUEST SENT"
 
@@ -216,12 +340,13 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 	s["friend_cooldown"][id] = int(c.get("day",1))+7
 	return true
 
-static func party_reason(c: Dictionary, id: String) -> String:
+static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
 		return "RETIRED"
 	var s := social(c)
 	var p := contact_profile(c,id)
-	if id == "you" or p.is_empty() or _blocked(s,id) or not id in s["friends"]:
+	var guest := Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
+	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
 	if _gap(c,p) > party_gap(c):
 		return "PARTY ELO GAP TOO LARGE"
@@ -260,7 +385,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -
 	s["party_cooldown"][id] = now + 15
 	return "PARTY INVITATION ACCEPTED"
 
-static func validate_party(c: Dictionary, party: Array) -> String:
+static func validate_party(c: Dictionary, party: Array, incoming_id: String = "") -> String:
 	if party.size() > 4:
 		return "PARTY FULL"
 	var owners := {}
@@ -268,7 +393,7 @@ static func validate_party(c: Dictionary, party: Array) -> String:
 	var high := low
 	for raw in party:
 		var id := str(raw)
-		var reason := party_reason(c,id)
+		var reason := party_reason(c,id,id == incoming_id)
 		if not reason.is_empty():
 			return reason
 		var owner := Accounts.owner_id(id)
@@ -304,7 +429,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -316,17 +441,25 @@ static func social(career: Dictionary) -> Dictionary:
 		if career.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(str(id))):
 			s["invites"].erase(id)
 			s["invite_expiry"].erase(id)
+			s["requeue_offers"].erase(id)
 			continue
 		if not s["invite_expiry"].has(id):
 			s["invite_expiry"][id] = day + 3
 		if day >= int(s["invite_expiry"][id]) or id in s["blocked"]:
 			s["invites"].erase(id)
 			s["invite_expiry"].erase(id)
+			s["requeue_offers"].erase(id)
+	for id in s["requeue_until"].keys():
+		if Dialogue.minute(career) >= int(s["requeue_until"][id]):
+			s["requeue_until"].erase(id)
 	career["faceit_social"] = s
 	_migrate_friends(career,s)
 	if int(s["request_day"]) != day:
 		s["request_day"] = day
 		s["request_count"] = 0
+	if int(s["social_offer_day"]) != day:
+		s["social_offer_day"] = day
+		s["social_offer_count"] = 0
 	_resolve_requests(career,s,day)
 	_review_friendships(career,s,day)
 	return s
@@ -530,6 +663,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var chat: Array = []
+	var impression := match_impression(career,result)
 	for p in lobby["ours"]:
 		var id: String = p["id"]
 		if id == "you":
@@ -560,6 +694,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		if is_blocked(career, id):
 			continue
 		var msg := Dialogue.on_match(career, s, id, result, reaction, p)
+		_remember(career,s,id,impression,reaction)
 		maybe_invite(career,id,bool(result["won"]),rng)
 		if not msg.is_empty():
 			chat.append("%s: %s" % [p["name"], Dialogue.render(str(msg["intent"]), int(msg["variant"]))])
@@ -570,6 +705,10 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		record["played"] = int(record["played"]) + 1
 		record["wins"] = int(record["wins"]) + int(bool(result["won"]))
 		rivals[id] = record
+		if not _blocked(s,id) and not id in s["muted"]:
+			_remember(career,s,id,impression,{},true)
+			if float(impression["impact"]) >= 0.65 and int(impression["duel_wins"].get(id,0)) >= 2:
+				maybe_invite(career,id,bool(result["won"]),rng,true)
 	var club := str(s["community"])
 	if not club.is_empty():
 		var progress: Dictionary = s["community_stats"].get(club, {"played": 0, "wins": 0, "points": 0})
@@ -612,6 +751,8 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 			s["invites"].erase(target)
 			s["invite_expiry"].erase(target)
 			s["friend_requests"].erase(target)
+			s["requeue_offers"].erase(target)
+			s["requeue_until"].erase(target)
 		var feed: Array = s["dialogue_feed"]
 		for msg in feed.duplicate():
 			if str(msg.get("id","")) in affected or Accounts.owner_id(str(msg.get("id",""))) == id:
@@ -704,37 +845,53 @@ static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 	return true
 
 
-static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomNumberGenerator) -> void:
+static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomNumberGenerator, rival: bool = false) -> void:
 	var s := social(career)
 	var day := int(career["day"])
-	if _blocked(s,id) or day <= int(s["last_invite_day"]) or day < int(s["invite_cooldown"].get(id,0)):
+	if _blocked(s,id) or id in s["muted"] or int(s["social_offer_count"]) >= 2 or day < int(s["invite_cooldown"].get(id,0)):
 		return
-	var affinity := int(s["relationships"].get(id,0))
-	var chance := 0.07 if personality(id) == "FRIENDLY" else (0.025 if personality(id) == "SILENT" else 0.01)
-	chance += maxf(0.0, affinity * 0.006) + (0.025 if won else 0.0)
-	if id in s["friends"]:
-		if not party_reason(career,id).is_empty() or id in s["invites"] or s["invites"].size() >= 3:
-			return
-		if rng.randf() < chance:
-			s["invites"].append(id)
-			s["invite_expiry"][id] = day+1
-			s["last_invite_day"] = day
-	else:
-		var open_incoming := 0
-		for request in s["friend_requests"].values():
-			open_incoming += int(request.get("status","") == "INCOMING")
-		var status := str(s["friend_requests"].get(id,{}).get("status",""))
-		if open_incoming < 3 and status not in ["PENDING","INCOMING"] and day >= int(s["friend_cooldown"].get(id,0)) and _friend_reason(career,s,id).is_empty() and rng.randf() < chance:
-			s["friend_requests"][id] = {"status":"INCOMING","sent":day,"due":day+3}
-			s["last_invite_day"] = day
+	var current := _memory(career,s,id)
+	var interest := _interest(career,s,id)
+	var kind := personality(id)
+	var chance := clampf(interest*0.14 + maxf(0.0,current)*0.18 + (0.025 if won else 0.0),0.0,0.36)
+	if kind == "TOXIC":
+		chance *= 0.6
+	if rival:
+		chance *= 0.22
+	var friend: bool = id in s["friends"]
+	# Good games can produce a play-again offer before either side adds a friend.
+	var p := contact_profile(career,id)
+	var compatible := not p.is_empty() and _gap(career,p) <= party_gap(career)
+	var can_requeue := not rival and compatible and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
+	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
+		s["invites"].append(id)
+		s["invite_expiry"][id] = day+1
+		if not friend:
+			s["requeue_offers"][id] = day
+		s["social_offer_count"] = int(s["social_offer_count"])+1
+		s["last_invite_day"] = day
+		return
+	if friend:
+		return
+	var open_incoming := 0
+	for request in s["friend_requests"].values():
+		open_incoming += int(request.get("status","") == "INCOMING")
+	var status := str(s["friend_requests"].get(id,{}).get("status",""))
+	if open_incoming < 3 and status not in ["PENDING","INCOMING"] and day >= int(s["friend_cooldown"].get(id,0)) and _friend_reason(career,s,id).is_empty() and rng.randf() < chance*minf(1.0,interest*2.0):
+		s["friend_requests"][id] = {"status":"INCOMING","sent":day,"due":day+3,"reason":impression_label(career,id)}
+		s["social_offer_count"] = int(s["social_offer_count"])+1
+		s["last_invite_day"] = day
 
 static func consume_invite(career: Dictionary, id: String, accept: bool, room_available: bool) -> bool:
 	var s := social(career)
-	if not id in s["invites"] or (accept and (not room_available or not party_reason(career,id).is_empty())):
+	if not id in s["invites"] or (accept and (not room_available or not party_reason(career,id,true).is_empty())):
 		return false
+	if accept and not id in s["friends"]:
+		s["requeue_until"][id] = Dialogue.minute(career)+180
 	s["invites"].erase(id)
 	s["invite_expiry"].erase(id)
-	s["invite_cooldown"][id] = int(career["day"]) + (3 if accept else 7)
+	s["requeue_offers"].erase(id)
+	s["invite_cooldown"][id] = int(career["day"]) + (1 if accept else 3)
 	return true
 
 static func can_rate(career: Dictionary, id: String) -> bool:
