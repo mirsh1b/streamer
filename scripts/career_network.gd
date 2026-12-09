@@ -124,7 +124,7 @@ static func mix_reason(c: Dictionary,invite: Dictionary) -> String:
 	var current: Dictionary = state(c)["mix"]
 	if current.get("key","")!=invite.get("key","?") or current.get("status","")!="PENDING" or int(c.get("day",1))>=int(current.get("expires",0)):
 		return "INVITATION EXPIRED"
-	var members: Array = current.get("members",[])
+	var members: Array = current.get("members",[]) if current.get("members",[]) is Array else []
 	if members.size()!=2 or members[0]==members[1] or str(members[0])!=str(current.get("sponsor","")):
 		return "INVITATION UNAVAILABLE"
 	var s := Rules.social(c)

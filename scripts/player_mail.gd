@@ -99,14 +99,17 @@ static func sync(c: Dictionary) -> void:
 		else: m["status"]="CLOSED"
 
 static func _network_entry(c: Dictionary,m: Dictionary) -> Dictionary:
-	var terms: Dictionary = m.get("terms",{})
+	var terms: Dictionary = m.get("terms",{}) if m.get("terms",{}) is Dictionary else {}
 	if m.get("kind","")=="INTRO":
-		var social: Dictionary = Accounts.primary(c,"faceit_social",{})
-		var request: Dictionary = social.get("friend_requests",{}).get(str(m.get("tag","")),{})
+		var raw_social = Accounts.primary(c,"faceit_social",{})
+		var social: Dictionary = raw_social if raw_social is Dictionary else {}
+		var requests: Dictionary = social.get("friend_requests",{}) if social.get("friend_requests",{}) is Dictionary else {}
+		var request: Dictionary = requests.get(str(m.get("tag","")),{}) if requests.get(str(m.get("tag","")),{}) is Dictionary else {}
 		if not terms.get("network_key","").is_empty() and request.get("network_key","") == terms["network_key"]:
 			return request
 	if m.get("kind","")=="MIX":
-		var invite: Dictionary = c.get("career_network",{}).get("mix",{})
+		var network: Dictionary = c.get("career_network",{}) if c.get("career_network",{}) is Dictionary else {}
+		var invite: Dictionary = network.get("mix",{}) if network.get("mix",{}) is Dictionary else {}
 		if not str(m.get("tag","")).is_empty() and invite.get("key","")==m["tag"]:
 			return invite
 	return {}

@@ -2,7 +2,7 @@ name: Player mail validation
 on:
   push:
     branches: [main]
-    paths: ['scripts/player_mail*.gd', 'tests/player_mail_test.gd', '.github/workflows/player-mail-validation.yml']
+    paths: ['scripts/player_mail*.gd', 'scripts/career_network.gd', 'tests/career_network_test.gd', 'tests/player_mail_test.gd', '.github/workflows/player-mail-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/state_integrity_test.gd 2>&1 | tee test-output/mail-recovery.log
           grep -F 'PASS: malformed mailbox recovery' test-output/mail-recovery.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/mail-recovery.log; then exit 1; fi
+      - name: Validate career network and real party admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/career_network_test.gd 2>&1 | tee test-output/mail-network.log
+          grep -F 'PASS: real mutual-contact introductions' test-output/mail-network.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/mail-network.log; then exit 1; fi
       - name: Exercise actual career mailbox
         shell: bash
         run: |

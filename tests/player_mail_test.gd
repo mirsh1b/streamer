@@ -1,6 +1,9 @@
 extends SceneTree
 const Mail = preload("res://scripts/player_mail.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const Network = preload("res://scripts/career_network.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Dialogue = preload("res://scripts/social_dialogue.gd")
 var game: Control
 var body: Control
 
@@ -148,12 +151,52 @@ func _run() -> void:
 	await press("MailAccept")
 	assert(signing["status"]=="ACCEPTED" and p["contract"]["tag"]=="LBC","Signing from mailbox did not create contract")
 	await press("MailClose")
+	# Real NPC profiles and an actual incoming request, then the new mailbox
+	# folder and accept button. This is not a fake informational letter.
+	var social := Rules.social(c)
+	var contacts: Array = []
+	for person in c["faceit_players"]:
+		var id := str(person["id"])
+		if not id in social["friends"] and Network.valid_person(c,social,id):
+			contacts.append(person)
+		if contacts.size()==2:
+			break
+	assert(contacts.size()==2)
+	var sponsor: Dictionary = contacts[0]
+	var target: Dictionary = contacts[1]
+	var sponsor_id := str(sponsor["id"])
+	var target_id := str(target["id"])
+	social["friends"].append(sponsor_id)
+	social["friend_links"][sponsor_id]={"day":1,"contact_days":15,"earned_level":4,"matches_at_start":0}
+	Dialogue.bond(social,sponsor_id)["trust"]=90
+	Dialogue.bond(social,sponsor_id)["tension"]=0
+	for pair in [[sponsor,target],[target,sponsor]]:
+		var life: Dictionary=pair[0]["career_life"]
+		if not life.has("social_bonds"): life["social_bonds"]={}
+		life["social_bonds"][pair[1]["id"]]={"status":"FRIEND","trust":85,"tension":0,"since":1}
+	social["friend_requests"].erase(target_id)
+	social["friend_cooldown"].erase(target_id)
+	assert(Network.introduce(c,social,sponsor_id,target_id))
+	var introduction := letter(c,"INTRO",target_id)
+	assert(not introduction.is_empty())
+	game.call("_show_page","INBOX")
+	await process_frame
+	await process_frame
+	await press("MailFilter_NETWORK")
+	await press("MailOpen_"+str(introduction["id"]))
+	assert(body.find_child("MailContact",true,false)!=null)
+	await press("MailAccept")
+	assert(introduction["status"]=="ACCEPTED" and target_id in social["friends"])
+	await press("MailClose")
+	await press("MailFilter_ALL")
 	await press("MailReadAll")
 	assert(Mail.unread(c)==0)
 	assert(saves.call("save_career",c))
 	var loaded: Dictionary=saves.call("load_career")
 	assert(Mail.find(loaded,int(a["id"]))["status"]=="ACCEPTED")
 	assert(Mail.unread(loaded)==0)
+	assert(Mail.find(loaded,int(introduction["id"]))["status"]=="ACCEPTED")
+	assert(target_id in Rules.social(loaded)["friends"])
 	assert(Pro.state(loaded)["contract"]["tag"]=="LBC" and Mail.find(loaded,int(signing["id"]))["status"]=="ACCEPTED")
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if DisplayServer.get_name()!="headless":
