@@ -1,0 +1,247 @@
+extends RefCounted
+
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const Data = preload("res://scripts/game_data.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Graph = preload("res://scripts/profile_charts.gd")
+const GREEN := Color("#b9f447")
+const CYAN := Color("#44d4de")
+const GOLD := Color("#eeb65b")
+const RED := Color("#f27479")
+const WHITE := Color("#e2eaf3")
+const MUTED := Color("#9aa9bb")
+
+static func tr(ui, en: String, ru: String) -> String:
+	return ru if str(ui.ui_language) == "ru" else en
+
+static func club_tag(c: Dictionary, p: Dictionary) -> String:
+	if p.get("id","") == "you":
+		return str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+	# Do not disclose a hidden alt account's true professional identity.
+	if bool(p.get("is_alias",false)):
+		return ""
+	return str(p.get("career_life",{}).get("club",""))
+
+static func club_name(tag: String) -> String:
+	for division in Data.scene_rosters():
+		for club in division["teams"]:
+			if club["tag"] == tag:
+				return str(club["name"])
+	return tag
+
+static func color(value: float) -> Color:
+	return GREEN if value >= 75.0 else (CYAN if value >= 55.0 else (GOLD if value >= 35.0 else RED))
+
+static func label(ui, parent: Control, value: String, size: int = 13, tint: Color = WHITE, strong: bool = false) -> Label:
+	var item: Label = ui._label(value,size,tint,strong)
+	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(item)
+	return item
+
+static func tab_bar(ui) -> void:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",5)
+	row.add_theme_constant_override("v_separation",5)
+	ui.page_container.add_child(row)
+	row.add_child(ui._button("‹ "+tr(ui,"BACK","НАЗАД"),Callable(ui,"_show_page").bind(ui.profile_return),false))
+	var tabs := {"ATTRIBUTES":tr(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":"FACEIT","CAREER":tr(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":tr(ui,"SOCIAL","ОБЩЕНИЕ")}
+	for key in tabs:
+		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
+		button.custom_minimum_size.x = 94
+		button.set_meta("profile_tab",key)
+		row.add_child(button)
+
+static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int) -> void:
+	var id := str(p["id"])
+	var tag := club_tag(ui.career,p)
+	var condition := Form.ensure(p)
+	var panel: VBoxContainer = ui._card(parent,"","",0)
+	panel.name = "ProfileIdentity"
+	var identity := HBoxContainer.new()
+	identity.add_theme_constant_override("separation",10)
+	panel.add_child(identity)
+	identity.add_child(Art.view(Art.avatar(id),Vector2(112,112)))
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation",3)
+	identity.add_child(details)
+	label(ui,details,str(p["name"]),30,WHITE,true)
+	label(ui,details,"%s · %s %d" % [str(p["preferred_role"]),tr(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
+	if not tag.is_empty():
+		var affiliation := HBoxContainer.new()
+		details.add_child(affiliation)
+		affiliation.add_child(Art.view(Art.logo(tag),Vector2(25,25)))
+		label(ui,affiliation,club_name(tag),13,WHITE,true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		label(ui,details,tr(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else tr(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
+	var ovr := Attributes.overall(development)
+	label(ui,details,"%.1f OVR" % ovr,24,color(ovr),true)
+	if not bool(p.get("is_alias",false)):
+		var birth := Time.get_datetime_dict_from_unix_time(Attributes.EPOCH+(int(development.get("birth_day",1))-1)*86400)
+		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
+	var rating_row := HBoxContainer.new()
+	rating_row.add_theme_constant_override("separation",8)
+	panel.add_child(rating_row)
+	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),26,Color("#ff8b38"),true)
+	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var right := VBoxContainer.new()
+	rating_row.add_child(right)
+	label(ui,right,"%s · EU %s" % [Rules.label(int(p["elo"])),"#%d" % rank if rank>0 else "—"],14,WHITE,true)
+	label(ui,right,"%s %d" % [tr(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED)
+	var stats := HFlowContainer.new()
+	stats.add_theme_constant_override("h_separation",12)
+	panel.add_child(stats)
+	label(ui,stats,"RATING %s" % ("%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—"),15,CYAN,true)
+	label(ui,stats,"K/D %s" % ("%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
+	label(ui,stats,"ADR %s" % ("%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—"),13,WHITE,true)
+	label(ui,stats,"WR %s" % ("%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
+	var gauges := HBoxContainer.new()
+	gauges.add_theme_constant_override("separation",4)
+	panel.add_child(gauges)
+	for item in [[tr(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[tr(ui,"FRESHNESS","СВЕЖЕСТЬ"),100.0-float(condition["fatigue"]),color(100.0-float(condition["fatigue"]))],[tr(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
+		var gauge := Graph.new()
+		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
+		gauges.add_child(gauge)
+
+static func attributes(ui, parent: Control, development: Dictionary, p: Dictionary) -> void:
+	var panel: VBoxContainer = ui._card(parent,tr(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),tr(ui,"REAL SKILL / 0–100","РЕАЛЬНЫЕ НАВЫКИ / 0–100"),0)
+	panel.name = "ProfileAttributes"
+	var table := GridContainer.new()
+	table.columns = 2
+	table.add_theme_constant_override("h_separation",16)
+	panel.add_child(table)
+	for group in [Attributes.MECHANICS,Attributes.MENTAL]:
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation",5)
+		table.add_child(col)
+		label(ui,col,tr(ui,"MECHANICS","МЕХАНИКА") if group==Attributes.MECHANICS else tr(ui,"GAME IQ","ИГРОВОЙ ИНТЕЛЛЕКТ"),12,CYAN,true)
+		for key in group:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation",6)
+			col.add_child(row)
+			var value := float(development["attributes"][key])
+			label(ui,row,str(Attributes.LABELS.get(key,key)),12,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label(ui,row,"%.1f" % value,14,color(value),true)
+	var potential := float(development["potential"])
+	label(ui,panel,"%s %.1f  ·  %s %.1f" % [tr(ui,"POTENTIAL","ПОТЕНЦИАЛ"),potential,tr(ui,"CONSISTENCY","СТАБИЛЬНОСТЬ"),float(development["consistency"])],13,WHITE,true)
+	var bar: ProgressBar = ui._progress(potential,GOLD)
+	bar.custom_minimum_size.y = 5
+	panel.add_child(bar)
+	label(ui,panel,"%s %d  ·  %s %.1f" % [tr(ui,"PEAK AGE","ВОЗРАСТ ПИКА"),int(development["peak_age"]),tr(ui,"PEAK OVR","ПИК OVR"),float(development["peak_ovr"])],12,MUTED)
+	var stars := ""
+	for i in range(5):
+		stars += "★" if i < clampi(roundi(potential/20.0),0,5) else "☆"
+	label(ui,panel,stars+"  "+tr(ui,"POTENTIAL","ПОТЕНЦИАЛ"),16,GOLD,true)
+
+static func role_radar(ui, parent: Control, p: Dictionary) -> void:
+	var role_panel: VBoxContainer = ui._card(parent,tr(ui,"ROLE PROFILE","ПРОФИЛЬ РОЛЕЙ"),tr(ui,"ROLE MASTERY / 0–100","ВЛАДЕНИЕ РОЛЯМИ / 0–100"),0)
+	var radar := Graph.new()
+	var values: Array = []
+	for role in Roles.ROLES:
+		values.append(Roles.skill(p,role))
+	radar.configure("RADAR",values,PackedStringArray(Roles.ROLES))
+	role_panel.add_child(radar)
+	var row := HFlowContainer.new()
+	role_panel.add_child(row)
+	for role in Roles.ROLES:
+		label(ui,row,"%s %.0f" % [role,Roles.skill(p,role)],12,color(Roles.skill(p,role)),true)
+
+static func history(ui, parent: Control, p: Dictionary) -> void:
+	var panel: VBoxContainer = ui._card(parent,tr(ui,"MATCH RATING TREND","ДИНАМИКА РЕЙТИНГА"),tr(ui,"LAST 20 MATCHES WITH RATING","ПОСЛЕДНИЕ 20 МАТЧЕЙ С РЕЙТИНГОМ"),0)
+	panel.name = "ProfileHistory"
+	var history_rows: Array = p.get("history",[])
+	var values: Array = []
+	for entry in history_rows.slice(maxi(0,history_rows.size()-20)):
+		if entry is Dictionary and entry.has("rating") and float(entry["rating"])>=0:
+			values.append(float(entry["rating"]))
+	var chart := Graph.new()
+	chart.configure("TREND",values,PackedStringArray([tr(ui,"NO RATED MATCHES YET","ПОКА НЕТ МАТЧЕЙ С РЕЙТИНГОМ"),tr(ui,"OLDER → NEWER","РАНЬШЕ → ПОЗЖЕ")]))
+	panel.add_child(chart)
+
+static func compare(ui, parent: Control, p: Dictionary, ladder: Array, rank: int) -> void:
+	var tag := club_tag(ui.career,p)
+	var teammates: Array = []
+	var same_team := false
+	if not tag.is_empty():
+		for candidate in ladder:
+			if not bool(candidate.get("is_alias",false)) and club_tag(ui.career,candidate)==tag:
+				teammates.append(candidate)
+		same_team = teammates.size() > 1
+	var candidates: Array = []
+	if same_team:
+		teammates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]))
+		for candidate in teammates:
+			if candidate["id"]!=p["id"] and candidates.size()<4:
+				candidates.append(candidate)
+	else:
+		var center := maxi(0,rank-1)
+		for offset in range(1,8):
+			for i in [center-offset,center+offset]:
+				if i>=0 and i<ladder.size() and ladder[i]["id"]!=p["id"] and candidates.size()<4:
+					candidates.append(ladder[i])
+	candidates.append(p)
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]))
+	var panel: VBoxContainer = ui._card(parent,tr(ui,"PLAYER COMPARISON","СРАВНЕНИЕ ИГРОКОВ"),tr(ui,"CLUB / OVR","КЛУБ / OVR") if same_team else tr(ui,"NEARBY FACEIT RANKS / OVR","СОСЕДИ ПО РЕЙТИНГУ FACEIT / OVR"),0)
+	panel.name = "ProfileComparison"
+	for candidate in candidates:
+		var selected: bool = candidate["id"]==p["id"]
+		var value := float(candidate["skill"])
+		var row := HBoxContainer.new()
+		panel.add_child(row)
+		var button: Button = ui._profile_button(str(candidate["id"]),str(candidate["name"]),22,0)
+		button.custom_minimum_size.x = 90
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.disabled = selected
+		row.add_child(button)
+		var bar: ProgressBar = ui._progress(value,GREEN if selected else CYAN)
+		bar.custom_minimum_size = Vector2(45,12)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(bar)
+		label(ui,row,"%.1f" % value,12,GREEN if selected else WHITE,true)
+
+static func career(ui, parent: Control, p: Dictionary) -> void:
+	var id := str(p["id"])
+	var tag := club_tag(ui.career,p)
+	var deal: Dictionary = {}
+	if id=="you":
+		deal = ui.career.get("pro_career",{}).get("contract",{})
+	elif not tag.is_empty() and not bool(p.get("is_alias",false)):
+		for entry in ui.career.get("club_market",{}).get("clubs",{}).get(tag,{}).get("roster",[]):
+			if entry is Dictionary and str(entry.get("id",""))==id:
+				deal = entry
+				break
+	var panel: VBoxContainer = ui._card(parent,tr(ui,"CONTRACT STATUS","КОНТРАКТ"),"",0)
+	if tag.is_empty():
+		label(ui,panel,tr(ui,"No public club contract.","Нет публичного клубного контракта."),14,MUTED)
+	else:
+		label(ui,panel,club_name(tag),19,CYAN,true)
+		if deal.is_empty():
+			label(ui,panel,tr(ui,"Contract details not available.","Детали контракта недоступны."),13,MUTED)
+		else:
+			if deal.has("daily"):
+				label(ui,panel,"%s $%d" % [tr(ui,"WEEKLY SALARY","ЗАРПЛАТА В НЕДЕЛЮ"),int(deal["daily"])*7],16,GREEN,true)
+			if deal.has("end"):
+				label(ui,panel,"%s %d" % [tr(ui,"CONTRACT END DAY","КОНТРАКТ ДО ДНЯ"),int(deal["end"])],13,WHITE)
+			if deal.has("buyout"):
+				label(ui,panel,"%s $%d" % [tr(ui,"BUYOUT","ВЫКУП"),int(deal["buyout"])],13,WHITE)
+			if id=="you":
+				label(ui,panel,tr(ui,"RESERVE","ЗАПАСНОЙ") if int(ui.career.get("pro_career",{}).get("bench_since",0))>0 else tr(ui,"STARTER","ОСНОВНОЙ СОСТАВ"),13,GREEN,true)
+				panel.add_child(ui._button(tr(ui,"OPEN TRANSFERS","ОТКРЫТЬ ТРАНСФЕРЫ"),Callable(ui,"_show_page").bind("CAREER"),true))
+
+static func map_knowledge(ui, parent: Control, development: Dictionary) -> void:
+	var panel: VBoxContainer = ui._card(parent,tr(ui,"MAP KNOWLEDGE","ЗНАНИЕ КАРТ"),"",0)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",12)
+	panel.add_child(row)
+	for map_name in Attributes.MAPS:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = 95
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var value := float(development["maps"][map_name])
+		label(ui,col,"%s · %.1f" % [map_name,value],12,color(value),true)
+		col.add_child(ui._progress(value,color(value)))

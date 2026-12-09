@@ -107,6 +107,7 @@ var accept_dialog: ConfirmationDialog
 var ladder_page := 0
 var vote_map: OptionButton
 var profile_id := "you"
+var profile_tab := "ATTRIBUTES"
 var profile_return := "LADDER"
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
@@ -1433,7 +1434,16 @@ func _request_rematch() -> void:
 	_offer_match(queue_generation)
 
 
+func _set_profile_tab(tab: String) -> void:
+	if active_page != "PROFILE" or not tab in ["ATTRIBUTES","FACEIT","CAREER","SOCIAL"]:
+		return
+	profile_tab = tab
+	page_scroll.set_deferred("scroll_vertical",0)
+	_show_page("PROFILE")
+
+
 func _open_profile(id: String) -> void:
+	profile_tab = "ATTRIBUTES"
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")

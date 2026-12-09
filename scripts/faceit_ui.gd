@@ -3,6 +3,7 @@ extends RefCounted
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
+const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -179,54 +180,78 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
-	ui.page_container.add_child(ui._button("BACK", Callable(ui, "_show_page").bind(ui.profile_return), false))
+	ProfileLayout.tab_bar(ui)
 	if p.is_empty():
-		ui.page_container.add_child(ui._label("Player not found.", 16, RED, true))
+		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
-	var elo := int(p["elo"])
 	var recent := World.stats(p)
+	var ladder := World.account_ladder(ui.career)
 	var rank := 0
-	for entry in World.account_ladder(ui.career):
-		rank += 1
-		if entry["id"] == id:
+	for i in range(ladder.size()):
+		if str(ladder[i]["id"]) == id:
+			rank = i+1
 			break
-	ui._add_page_header("FACEIT / PLAYER PROFILE", str(p["name"]), "EU  ·  %s  ·  Rank #%d" % [Rules.label(elo), rank])
-	var portrait: VBoxContainer = ui._card(ui.page_container, "PLAYER IDENTITY", "MALE COMPETITOR / FACEIT", 0)
-	var identity := HBoxContainer.new()
-	portrait.add_child(identity)
-	identity.add_child(Art.view(Art.avatar(id), Vector2(112, 112)))
-	var info_column := VBoxContainer.new()
-	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.add_child(info_column)
-	info_column.add_child(ui._label(str(p["name"]), 28, WHITE, true))
-	info_column.add_child(ui._label("%d ELO  ·  EU #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
-	if World.potential_account_buyer(p, recent):
-		info_column.add_child(ui._label(World.ACCOUNT_BUYER_LABEL, 13, Color("#f4bd63"), true))
-		info_column.add_child(ui._label("High Elo, low recent performance. Not proof.", 11, MUTED, false))
-	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
-	if Accounts.suspected(p, recent):
-		info_column.add_child(ui._label("Potential smurf", 13, Color("#f4bd63"), true))
-		info_column.add_child(ui._label("Unusually strong recent results for this account. Not proof.", 11, MUTED, false))
 	var development := Attributes.ensure(p)
-	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))
-	attribute_panel(ui, ui.page_container, development)
-	var honors_card: VBoxContainer = ui._card(ui.page_container, "CAREER HONORS", "", 0)
-	AwardsUI.profile(ui, honors_card, id)
-	FaceitSeasonUI.profile(ui, honors_card, id)
-	condition_card(ui,ui.page_container,p,id=="you")
-	role_card(ui, ui.page_container, p, id=="you")
-	var cards := GridContainer.new()
-	cards.columns = 4
-	ui.page_container.add_child(cards)
-	ui._add_stat_card(cards, "ELO", str(elo), Rules.label(elo))
-	ui._add_stat_card(cards, "MATCHES", str(int(p["matches"])), "Career total")
-	ui._add_stat_card(cards, "WIN RATE", "%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—", "Last 20")
-	ui._add_stat_card(cards, "K/D", "%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—", "Last 20")
-	ui._add_stat_card(cards, "HEADSHOTS", "%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—", "Last 20")
-	ui._add_stat_card(cards, "AVERAGE KILLS", "%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—", "Last 20")
-	ui._add_stat_card(cards, "OVR", "%.0f" % float(p["skill"]), "Derived ability")
-	ui._add_stat_card(cards, "SEASON ELO", "%+d" % Rules.season_gain(ui.career, p), "Current season gain")
-	var info: VBoxContainer = ui._card(ui.page_container, "PLAYER DETAILS", "", 0)
+	var compact := float(ui.get_viewport_rect().size.x) < 1200.0
+	var columns: BoxContainer = VBoxContainer.new() if compact else HBoxContainer.new()
+	columns.add_theme_constant_override("separation",10)
+	ui.page_container.add_child(columns)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 0.9
+	columns.add_child(left)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.2
+	columns.add_child(right)
+	ProfileLayout.hero(ui,left,p,recent,development,rank)
+	if World.potential_account_buyer(p,recent):
+		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.tr(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
+	if Accounts.suspected(p,recent):
+		ProfileLayout.label(ui,left,ProfileLayout.tr(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
+	if Moderation.banned(ui.career,id):
+		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+str(Moderation.ban_until(ui.career,id)),12,RED,true)
+	match str(ui.profile_tab):
+		"FACEIT":
+			var cards := GridContainer.new()
+			cards.columns = 2
+			right.add_child(cards)
+			ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
+			ui._add_stat_card(cards,"SEASON ELO","%+d" % Rules.season_gain(ui.career,p),"Current season gain")
+			ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Career total")
+			ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
+			ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
+			ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
+			ProfileLayout.history(ui,right,p)
+			_profile_matches(ui,ui.page_container,p)
+			var season: VBoxContainer = ui._card(ui.page_container,"FACEIT SEASON","",0)
+			FaceitSeasonUI.profile(ui,season,id)
+		"CAREER":
+			ProfileLayout.career(ui,right,p)
+			if not bool(p.get("is_alias",false)):
+				_life_profile(ui,ui.page_container,p)
+			var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
+			AwardsUI.profile(ui,honors,id)
+			FaceitSeasonUI.profile(ui,honors,id)
+		"SOCIAL":
+			_profile_social(ui,right,p,id)
+			if id!="you" and Accounts.encountered(ui.career,id):
+				account_inquiry(ui,ui.page_container,id,false)
+				report_panel(ui,ui.page_container,id)
+		_:
+			ProfileLayout.role_radar(ui,left,p)
+			ProfileLayout.attributes(ui,right,development,p)
+			ProfileLayout.history(ui,right,p)
+			ProfileLayout.compare(ui,right,p,ladder,rank)
+			ProfileLayout.map_knowledge(ui,ui.page_container,development)
+			# Keep the existing role training and rest actions available to the controlled player.
+			if id=="you":
+				role_card(ui,ui.page_container,p,true)
+				condition_card(ui,ui.page_container,p,true)
+
+
+static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
+	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
 	if id != "you":
 		info.add_child(ui._label("Personality: %s  ·  Relationship: %+d" % [Rules.personality(id), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
@@ -244,12 +269,12 @@ static func profile(ui) -> void:
 			restriction.disabled = ui.match_busy and kind == "blocked"
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
-		var shared_card: VBoxContainer = ui._card(ui.page_container, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
+		var shared_card: VBoxContainer = ui._card(parent, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
 		var rival: Dictionary = Rules.social(ui.career)["rivals"].get(id, {})
 		shared_card.add_child(ui._label("Against: %d games · %d wins | Disputes: %d" % [int(rival.get("played", 0)), int(rival.get("wins", 0)), int(shared.get("conflicts", 0))], 12, WHITE, true))
 		if int(shared.get("rated", 0)) > 0:
 			shared_card.add_child(ui._label("Average teammate rating: %.2f" % (float(shared.get("rating_sum", 0.0)) / int(shared["rated"])), 12, WHITE, true))
-		var feedback := HBoxContainer.new()
+		var feedback := HFlowContainer.new()
 		shared_card.add_child(feedback)
 		for positive in [true, false]:
 			var vote: Button = ui._button("COMMEND TEAMWORK" if positive else "POOR TEAMWORK", Callable(ui, "_rate_teammate").bind(id, positive), positive)
@@ -261,21 +286,20 @@ static func profile(ui) -> void:
 			shared_card.add_child(ui._label("Day %d · %s · %s %s · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS", entry.get("score", ""), entry.get("role", ""), entry.get("reaction", "")], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
-	if not bool(p.get("is_alias", false)):
-		_life_profile(ui, ui.page_container, p)
-	if id != "you" and Accounts.encountered(ui.career, id):
-		account_inquiry(ui, ui.page_container, id, false)
-		report_panel(ui, ui.page_container, id)
-	if Moderation.banned(ui.career, id):
-		var suspension: VBoxContainer = ui._card(ui.page_container, "FACEIT MODERATION", "", 0)
-		suspension.add_child(ui._label(ui._t("FACEIT matchmaking suspended.") + " · " + ui._t("UNTIL DAY") + " %d" % Moderation.ban_until(ui.career, id), 13, RED, true))
+
+
+static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 	var history: Array = p.get("history", [])
-	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
-	for i in range(history.size()-1,-1,-1):
+	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
+	for i in range(history.size()-1,maxi(-1,history.size()-21),-1):
 		var entry: Dictionary = history[i]
 		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths") or not entry.has("headshots"):
 			continue
 		log.add_child(ui._label("%s  ·  %d K / %d D  ·  %d HS" % ["WIN" if entry["won"] else "LOSS", int(entry["kills"]), int(entry["deaths"]), int(entry["headshots"])], 13, GREEN if entry["won"] else RED, true))
+
+	if history.is_empty():
+		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))
+
 
 static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	var card: VBoxContainer = ui._card(parent, "POST MATCH", "TEAM CHAT / VOTING RESULTS", 0)

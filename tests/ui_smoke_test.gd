@@ -99,6 +99,18 @@ func _run() -> void:
 	game.call("_open_profile", "npc_0000")
 	await create_timer(0.25).timeout
 	assert(game.get("active_page") == "PROFILE" and game.get("profile_id") == "npc_0000")
+	var profile_box := game.get("page_container") as Control
+	assert(profile_box.find_child("ProfileIdentity",true,false)!=null)
+	assert(profile_box.find_child("ProfileAttributes",true,false)!=null)
+	assert(profile_box.find_child("ProfileComparison",true,false)!=null)
+	for tab in ["FACEIT","CAREER","SOCIAL","ATTRIBUTES"]:
+		game.call("_set_profile_tab",tab)
+		await process_frame
+		await process_frame
+		assert(game.get("profile_tab")==tab)
+		assert(profile_box.find_child("ProfileIdentity",true,false)!=null)
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	await process_frame
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/player-profile-1920x1080.png") == OK)
