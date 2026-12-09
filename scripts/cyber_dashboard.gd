@@ -21,7 +21,7 @@ static func overview(ui) -> void:
 	var c: Dictionary = ui.career
 	var root: Control = ui.page_container
 	var width := Design.width(ui)
-	Design.header(ui, root, "From faceit to legend / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "Career, current form and upcoming events")
+	Design.header(ui, root, "From faceit to legend / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "")
 	var workspace := Design.row(root, width >= 1150.0)
 	workspace.name = "CyberOverview"
 	var center := Design.column(workspace, 2.0)
@@ -36,6 +36,7 @@ static func overview(ui) -> void:
 	graph.language = str(ui.ui_language)
 	trend.add_child(graph)
 	graph.set_values(c.get("match_archive", []))
+	graph.custom_minimum_size.y = 110
 	today(ui, analytics)
 	var bottom := Design.row(center, width >= 740.0)
 	results(ui, bottom)

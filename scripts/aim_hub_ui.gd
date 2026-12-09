@@ -393,7 +393,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	var bracket := panel(parent, _localized(ui,"TOURNAMENT BRACKET","СЕТКА ТУРНИРА"))
 	bracket.name = "AimCupBracket"
 	var stages := cup_pairs(cup)
-	var compact: bool = ui.get_viewport_rect().size.y<820.0
+	var compact := true
 	var headers := row(bracket,10)
 	var captions := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final · BO3","Финал · BO3")]
 	for caption in captions.slice(4-stages.size()):
@@ -403,7 +403,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	var body := row(bracket, 0)
 	for stage in range(stages.size()):
 		var col := column(body,0)
-		col.custom_minimum_size.y = maxi(160 if compact else 210,stages[0].size()*(38 if compact else 54))
+		col.custom_minimum_size.y = maxi(155,stages[0].size()*39)
 		for pair in stages[stage]:
 			var cellbox := VBoxContainer.new()
 			cellbox.size_flags_vertical = Control.SIZE_EXPAND_FILL

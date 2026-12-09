@@ -1499,6 +1499,38 @@ static func layout_defects(node: Node) -> PackedStringArray:
 
 # For dense data tables, preserve every column and scroll only the table.
 # Do not let a wide table increase the minimum width of the whole page.
+# Bounded data panes keep page navigation and primary actions stationary.
+# Only the data list scrolls, never the surrounding headers or buttons.
+static func bounded_list(parent: Control, height: float, key: String = "") -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	if not key.is_empty():
+		scroll.name = key
+	scroll.custom_minimum_size.y = maxf(100.0,height)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",5)
+	scroll.add_child(body)
+	return body
+
+static func workspace_tabs(ui,parent: Control,key: String,captions: Array) -> Array[VBoxContainer]:
+	var tabs := TabContainer.new()
+	tabs.name = key+"Tabs"
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(tabs)
+	var pages: Array[VBoxContainer] = []
+	for i in range(captions.size()):
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation",6)
+		tabs.add_child(page)
+		tabs.set_tab_title(i,str(captions[i]))
+		pages.append(page)
+	tabs.current_tab = clampi(int(ui.get_meta(key,0)),0,pages.size()-1)
+	tabs.tab_changed.connect(func(index: int): ui.set_meta(key,index))
+	return pages
+
 static func table_view(parent: Control) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = "WideDataTable"

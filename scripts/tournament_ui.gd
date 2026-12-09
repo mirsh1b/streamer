@@ -82,7 +82,11 @@ static func clubs(ui) -> void:
 	grid.columns = 2 if Design.width(ui)>=1000.0 else 1
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.page_container.add_child(grid)
-	for team in Cups.rankings(ui.career):
+	var rankings := Cups.rankings(ui.career)
+	var page_size := grid.columns*2
+	var pages := maxi(1,ceili(float(rankings.size())/float(page_size)))
+	var current := clampi(int(ui.get_meta("club_ranking_page",0)),0,pages-1)
+	for team in rankings.slice(current*page_size,(current+1)*page_size):
 		var card := Design.accent_card(ui,grid,"","",_tier_color(str(team["tier"])))
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -97,7 +101,18 @@ static func clubs(ui) -> void:
 		var active: Dictionary = ContractData.state(ui.career)["contract"]
 		for p in Pro.lineup(ui.career, Pro.team(team["tag"]), str(active.get("tag", "")) == str(team["tag"]) and int(ContractData.state(ui.career)["bench_since"]) == 0):
 			roster.add_child(ui._profile_button(str(p["id"]), str(p["name"]), 26, 0))
-	ui.page_container.add_child(ui._button("VIEW TOURNAMENTS", Callable(ui, "_show_page").bind("TOURNAMENTS"), true))
+	var pager := HFlowContainer.new()
+	ui.page_container.add_child(pager)
+	var previous: Button=ui._button("PREVIOUS",func(): ui.set_meta("club_ranking_page",current-1); ui._show_page("CLUBS"),false)
+	previous.name="ClubRankPrevious"
+	previous.disabled=current==0
+	pager.add_child(previous)
+	pager.add_child(ui._label("%d / %d"%[current+1,pages],12,ui.MUTED,true))
+	var next: Button=ui._button("NEXT",func(): ui.set_meta("club_ranking_page",current+1); ui._show_page("CLUBS"),false)
+	next.name="ClubRankNext"
+	next.disabled=current>=pages-1
+	pager.add_child(next)
+	pager.add_child(ui._button("VIEW TOURNAMENTS", Callable(ui, "_show_page").bind("TOURNAMENTS"), true))
 
 static func _loc(ui,en: String,ru: String) -> String:
 	return ru if ui.ui_language=="ru" else en

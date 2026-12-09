@@ -116,7 +116,8 @@ static func build_ladder(ui) -> void:
 		if entry["id"] == "you":
 			own_rank = int(entry["rank"])
 			break
-	ui._add_page_header("COMPETITIVE / EU RANKINGS", "The ladder never stands still.", "Offline fictional ladder. Other players' ratings evolve after each career day. Recent statistics cover up to 20 games.")
+	var title: Label=ui._label("EU · "+ui._t("PLAYER RANKINGS"),17,WHITE,true)
+	ui.page_container.add_child(title)
 	var overview := _grid(ui.page_container, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, ui._t("of %d players") % rankings.size())
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
@@ -189,7 +190,7 @@ static func build_ladder(ui) -> void:
 			av = float(a[key]) if int(a["count"]) > 0 else -1.0
 			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
 		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
-	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else (9 if ui.get_viewport_rect().size.y<1000.0 else 12)
+	var page_size := 5 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)

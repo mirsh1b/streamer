@@ -1127,19 +1127,28 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
+	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "")
+	var links := HFlowContainer.new()
+	page_container.add_child(links)
 
 	for item in [["PRO_STATS","PRO STATS / HLTV"],["CLUBS","CLUB RANKINGS"],["MARKET","CLUB MARKET & FINANCES"]]:
 		var link := _button(str(item[1]),Callable(self,"_open_career_page").bind(str(item[0])),item[0]!="MARKET")
 		link.name = "SceneOpen" + str(item[0])
 		link.disabled = match_busy or activity_busy
-		page_container.add_child(link)
+		links.add_child(link)
+	links.add_child(_button("TOURNAMENT CALENDAR",Callable(self,"_show_page").bind("TOURNAMENTS"),false))
+	_section_bar("PRO_SCENE",[["T3","Тир-3","Tier 3"],["T2","Тир-2","Tier 2"],["T1","Тир-1","Tier 1"],["MIXES","Миксы","Mixes"],["NEWS","Новости","News"],["GENERATIONS","Поколения","Generations"]],"T3")
+	var tier_pages := {"T3":_section_content("T3"),"T2":_section_content("T2"),"T1":_section_content("T1")}
+	var mix_page := _section_content("MIXES")
+	var news_page := _section_content("NEWS")
+	var generations_page := _section_content("GENERATIONS")
 	var generations := Generations.state(career)
-	var generations_card := _card(page_container,"PLAYER GENERATIONS","CAREER DEBUTS AND RETIREMENTS",0)
+	var generations_card := _card(generations_page,"PLAYER GENERATIONS","CAREER DEBUTS AND RETIREMENTS",0)
 	_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
+	var generation_news := InterfaceUI.bounded_list(generations_card,130,"GenerationNewsList")
 	for event in generations["news"].slice(0,10):
 		var row := HFlowContainer.new()
-		generations_card.add_child(row)
+		generation_news.add_child(row)
 		row.add_child(_label("%s %d · %s" % [_t("DAY"),int(event["day"]),_t(str(event["kind"]))],12,MUTED,false))
 		row.add_child(_profile_button(str(event["id"]),str(event["name"]),24,0))
 	if not generations["retired"].is_empty():
@@ -1157,20 +1166,28 @@ func _build_pro_scene() -> void:
 		archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
 		search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
 		_fill_retired_archive("", archive,open_archive)
-	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
-	var tier_row := HBoxContainer.new()
-	tier_row.add_theme_constant_override("separation", 13)
-	page_container.add_child(tier_row)
 
 	for tier_data in scene_data:
 		var tier_name: String = str(tier_data["tier"])
 		var threshold: int = int(tier_data["threshold"])
 		var unlocked: bool = current_elo >= threshold
-		var tier_card := _card(tier_row, tier_name + "  /  " + str(tier_data["subtitle"]), "%d ELO TO ENTER" % threshold, 300)
+		var tier_card := _card(tier_pages[tier_name], tier_name + "  /  " + str(tier_data["subtitle"]), "%d ELO TO ENTER" % threshold, 0)
 		tier_card.add_child(_badge("ACCESS GRANTED" if unlocked else "LOCKED", ACCENT_DARK if unlocked else PANEL_ALT, ACCENT if unlocked else FAINT))
-		for team in tier_data["teams"]:
+		var teams: Array=tier_data["teams"]
+		if teams.is_empty():
+			continue
+		var picker := OptionButton.new()
+		picker.name="SceneTeamPicker_"+tier_name
+		var key := "scene_team_"+tier_name
+		var selected := clampi(int(get_meta(key,0)),0,teams.size()-1)
+		for club in teams:
+			picker.add_item(str(club["name"]))
+		picker.select(selected)
+		picker.item_selected.connect(func(index: int): set_meta(key,index); _show_page("SCENE"))
+		tier_card.add_child(picker)
+		for team in [teams[selected]]:
 			var team_row := HBoxContainer.new()
 			team_row.add_child(VisualAssets.view(VisualAssets.logo(str(team["tag"])), Vector2(36, 36)))
 			team_row.add_child(_label(str(team["tag"]), 11, ACCENT if unlocked else MUTED, true))
@@ -1192,24 +1209,27 @@ func _build_pro_scene() -> void:
 			_add_rule(tier_card)
 
 	var life := LivingWorld.ensure(career)
-	var feed := _card(page_container, "LIVING WORLD", "INDEPENDENT CAREERS / WORLD NEWS", 0)
+	var feed := _card(news_page, "LIVING WORLD", "INDEPENDENT CAREERS / WORLD NEWS", 0)
 	_career_line(feed, _t("%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded") % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
 	feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
+	var news_rows := InterfaceUI.bounded_list(feed,235,"SceneNewsList")
 	for event in life["events"].slice(0, 12):
-		_career_line(feed, _t("DAY %d  ·  %s") % [int(event["day"]), InterfaceUI.event_text(str(event["text"]),ui_language)])
+		_career_line(news_rows, _t("DAY %d  ·  %s") % [int(event["day"]), InterfaceUI.event_text(str(event["text"]),ui_language)])
 	if life["events"].is_empty():
 		_career_line(feed, "World events will appear as the career calendar advances.")
-	var mixes := _card(page_container, "AMATEUR TEAMS", "PLAYER-CREATED MIXES", 0)
+	var mixes := _card(mix_page, "AMATEUR TEAMS", "PLAYER-CREATED MIXES", 0)
+	var mix_rows := InterfaceUI.bounded_list(mixes,280,"SceneMixList")
 	for id in life["mixes"]:
 		var mix: Dictionary = life["mixes"][id]
-		_career_line(mixes, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
+		_career_line(mix_rows, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
 		var flow := HFlowContainer.new()
-		mixes.add_child(flow)
+		mix_rows.add_child(flow)
 		for member in mix["roster"]:
 			var p := FaceitWorld.profile(career, str(member))
 			flow.add_child(_profile_button(str(member), str(p["name"]), 24, 0))
 	if life["mixes"].is_empty():
 		_career_line(mixes, "No amateur teams yet. NPCs form lineups during weekly reviews.")
+	_finish_sections("T3")
 
 
 func _living_day() -> void:
