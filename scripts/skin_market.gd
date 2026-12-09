@@ -217,22 +217,14 @@ static func _seed(c: Dictionary,s: Dictionary,p: Dictionary,day: int) -> Diction
 	var rng := _rng(owner)
 	var ids := clean(old.get("ids",[]))
 	var prior_value := value(ids)
-	var opening := clampi(roundi(float(budget(c,p))*rng.randf_range(1.05,2.4))+rng.randi_range(180,1200),180,600000)
+	var opening := maxi(0, int(old.get("balance", 0)))
 	var personality := rng.randf()
 	var style := "SAVER" if personality<0.36 else ("COLLECTOR" if personality<0.59 else "BALANCED")
 	var favorite := "awp" if str(p.get("preferred_role",""))=="AWP" and rng.randf()<0.65 else str(["rifle","pistol","awp","knife","gloves","smg","heavy"][rng.randi_range(0,6)])
 	var other_goal := str(["PC","HOME","TRAVEL","RESERVE"][rng.randi_range(0,3)])
 	var f := {"finance_version":FINANCE_VERSION,"ids":ids,"value":prior_value,"balance":opening,"opening":opening,"salary":0,"prizes":0,"other_income":0,"living":0,"goals_spent":0,"spent_skin":0,"sold_skin":0,"unmet":0,"seen_wages":_earned(p,"wages"),"seen_prizes":_earned(p,"prizes"),"recent_salary":0,"last_day":day,"next_day":day+1+rng.randi_range(0,6),"style":style,"favorite":favorite,"wish":"","wish_until":day,"life_goal":other_goal,"goal_cost":rng.randi_range(500,3500),"goal_day":day+30+rng.randi_range(0,60)}
 	records[owner] = f
-	# Existing collections are grandfathered. New starting collections are
-	# actual purchases from opening wealth and shared stock, with no gifts.
-	if ids.is_empty():
-		var spend_fraction := 0.18 if style=="SAVER" else (0.50 if style=="COLLECTOR" else 0.32)
-		var allowance := floori(float(opening)*spend_fraction)
-		for i in range(rng.randi_range(1,3)):
-			var key := _choose(s,p,f,rng,allowance,true)
-			if key.is_empty() or not _npc_buy(s,f,key,day,owner): break
-			allowance -= int(item(key)["price"])
+	# New careers start without cash or skins. Existing collections remain intact.
 	_wish(s,p,f,rng,day)
 	return f
 
@@ -259,7 +251,7 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	# Free agents have an outside job/streaming allowance; pros are paid through
 	# the real contract ledger. These are explicit economy sources, not trades.
 	var elo := int(p.get("elo",650))
-	var external := (clampi(8+floori(float(elo)/180.0),8,34)*elapsed) if wage_delta==0 else 0
+	var external := (clampi(18+floori(float(elo)/180.0),18,40)*elapsed) if wage_delta==0 and str(p.get("career_life",{}).get("club","")).is_empty() else 0
 	f["other_income"] = int(f["other_income"])+external
 	f["balance"] = int(f["balance"])+wage_delta+prize_delta+external
 	var daily_cost := 8+floori(float(elo)/400.0)+floori(float(f["recent_salary"])*0.045)
