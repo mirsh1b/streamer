@@ -122,12 +122,13 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 		return str(a["id"]) < str(b["id"]))
 	return result
 
-static func player_maps(maps: Array,id: String) -> Array:
+static func player_maps(maps: Array,id: String,team_filter: String = "") -> Array:
 	var result: Array = []
 	for m in maps:
 		for p in m["rows"]:
 			if p is Array and p.size() >= 11 and str(p[ID]) == id:
-				result.append({"match":m,"row":p})
+				if team_filter.is_empty() or str(m["a"] if int(p[SIDE])==0 else m["b"]) == team_filter:
+					result.append({"match":m,"row":p})
 				break
 	result.reverse()
 	return result
