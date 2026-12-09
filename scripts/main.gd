@@ -3734,7 +3734,17 @@ func _aim_play(cup: bool = false) -> void:
 func _aim_enter_cup() -> void:
 	if match_busy or activity_busy:
 		return
-	if Aim.enter_cup(career, aim_mode, randi()):
+	var registration := Aim.sync_cups(career)
+	if Aim.enter_cup(career,str(registration["mode"]),randi()):
+		aim_notice = ""
+		_save_faceit_social()
+	else:
+		_show_page("AIM")
+
+func _aim_leave_cup() -> void:
+	if match_busy or activity_busy:
+		return
+	if Aim.leave_cup(career):
 		_save_faceit_social()
 
 

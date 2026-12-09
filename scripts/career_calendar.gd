@@ -11,6 +11,7 @@ const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
 const MORNING := 480
 const NIGHT := 1380
 const CUP_TIME := 1080
@@ -150,6 +151,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = []) -> void:
 	var s := state(c)
 	var remaining := maxi(0, minutes)
+	Aim.sync_cups(c)
 	while remaining > 0:
 		var minute := int(s["minute"])
 		var step := mini(remaining, 1440 - minute)
@@ -173,6 +175,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				remaining = maxi(0, remaining - 60 * played)
 			elif reserve > 0 and not allowed:
 				record(c, "MISSED CLUB MATCH", start, "Substitute played")
+		# Simulate a bounded number of independent ranked NPC duels once per day.
+		if minute < Aim.NPC_DUEL_HOUR*60 and int(s["minute"])>=Aim.NPC_DUEL_HOUR*60:
+			Aim.advance_npc_duels(c,int(c["day"]),excluded)
 		if int(s["minute"]) >= 1440:
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
@@ -195,3 +200,4 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				record(c, "SEASON RESET", stamp(c), "%d · -%d ELO" % [int(season["number"]), int(season.get("last_reset", 0))])
 			World.advance_world(c, excluded)
 			Pro.tick(c)
+		Aim.sync_cups(c)

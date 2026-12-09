@@ -214,6 +214,11 @@ func _run() -> void:
 			assert(aim_body.find_child("AimTab"+tab,true,false)!=null)
 			assert(toolbar.is_visible_in_tree() and not play.disabled and not fast.disabled)
 			var marker: String = {"DUELS":"AimFind","CUPS":"AimCupBracket","HISTORY":"AimHistoryDetail","LADDER":"AimLadderTable"}[tab]
+			if tab=="CUPS":
+				assert(aim_body.find_child("AimCupEntrants",true,false)!=null)
+				assert(aim_body.find_child("AimCupRegistration",true,false)!=null)
+			if tab=="DUELS":
+				assert(aim_body.find_child("AimNpcDuels",true,false)!=null)
 			assert(aim_body.find_child(marker,true,false)!=null,"Missing AIM view "+tab)
 			assert(not aim_scroll.get_h_scroll_bar().visible,"AIM horizontal overflow "+tab)
 			if resolution.x==1920 and DisplayServer.get_name()!="headless":
