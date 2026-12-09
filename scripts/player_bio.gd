@@ -1111,6 +1111,288 @@ const VERIFIED = {
     "ru": "Джей Трегиллгас выступал за FlyQuest на победном ESL Challenger Atlanta 2024. В финале против BIG нанёс в среднем 78,1 урона за раунд.",
     "en": "Jay Tregillgas represented FlyQuest at its victorious ESL Challenger Atlanta 2024 campaign. In the final against BIG he averaged 78.1 damage per round.",
     "source": "https://www.hltv.org/matches/2376312/flyquest-vs-big-esl-challenger-atlanta-2024"
+  },
+  "npc_0080": {
+    "name": "AW",
+    "ru": "Летом 2025 года вошёл в состав PARIVISION, где Jame вновь взял на себя обязанности капитана. Молодой игрок получил возможность развиваться в команде под руководством опытного чемпиона Major.",
+    "en": "In summer 2025 AW joined PARIVISION as Jame resumed in-game leadership duties. The young player gained an opportunity to develop under an experienced Major champion.",
+    "source": "https://www.hltv.org/news/42106/parivision-sign-aw-jame-returns-to-igl-role"
+  },
+  "npc_0081": {
+    "name": "BELCHONOKK",
+    "ru": "Андрей Ясинский выступал в PARIVISION вместе с Jame, nota и xiELO. В начале 2026 года выиграл с командой BLAST Bounty; летом, после снижения результатов состава, был переведён в запас.",
+    "en": "Andrey Yasinskiy represented PARIVISION alongside Jame, nota and xiELO. He won BLAST Bounty with the team in early 2026 and was benched in summer after the roster's results declined.",
+    "source": "https://www.hltv.org/news/44947/parivision-bench-belchonokk"
+  },
+  "npc_0082": {
+    "name": "nota",
+    "ru": "Эмиль Москвитин перешёл из AMKAL в PARIVISION в январе 2025 года. Вместе с опытным снайпером Jame стал частью обновлённого проекта, которому пришлось заново набирать очки в рейтинге Valve.",
+    "en": "Emil Moskvitin transferred from AMKAL to PARIVISION in January 2025. Alongside experienced AWPer Jame, he joined a rebuilt project that had to regain its Valve ranking points.",
+    "source": "https://www.hltv.org/news/41846/parivision-sign-xielo-and-bench-travis"
+  },
+  "npc_0083": {
+    "name": "xiELO",
+    "ru": "Владислав Лысов почти два года провёл в GUN5, показав рейтинг 1.13 во второй половине 2024 года. XANTARES назвал его перспективным игроком, а летом 2025-го он получил контракт с PARIVISION.",
+    "en": "Vladislav Lysov spent nearly two years with GUN5, averaging a 1.13 rating in the second half of 2024. XANTARES tipped him as a prospect, and in summer 2025 he signed with PARIVISION.",
+    "source": "https://www.hltv.org/news/41846/parivision-sign-xielo-and-bench-travis"
+  },
+  "npc_0092": {
+    "name": "cmtry",
+    "ru": "Никита Самолотов развивался в международном составе NAVI Junior. Весной 2025 года выступал в квалификации PGL Bucharest, а затем помог академии завоевать третий трофей сезона на CCT Europe Series 2.",
+    "en": "Nikita Samolotov developed in NAVI Junior's international roster. In spring 2025 he played in the PGL Bucharest qualifier and then helped the academy secure its third trophy of the year at CCT Europe Series 2.",
+    "source": "https://www.hltv.org/news/41817/navi-junior-win-cct-series-2-to-pick-up-third-trophy-in-2025"
+  },
+  "npc_0093": {
+    "name": "dem0n",
+    "ru": "Дмитрий Мирошниченко выступал за молодую международную пятёрку NAVI Junior. Уже в 17 лет стал участником победной кампании на CCT Europe Series 2 в 2025 году, где академия завоевала очередной титул.",
+    "en": "Dmytro Myroshnychenko competed with NAVI Junior's young international lineup. At age 17 he took part in its successful CCT Europe Series 2 campaign in 2025.",
+    "source": "https://www.hltv.org/news/41817/navi-junior-win-cct-series-2-to-pick-up-third-trophy-in-2025"
+  },
+  "npc_0094": {
+    "name": "dziugss",
+    "ru": "Джюгас Степонавичюс представлял Литву в международном составе NAVI Junior. В 2025 году участвовал в европейской квалификации PGL Bucharest и в победной серии академии на CCT.",
+    "en": "Džiugas Steponavičius represented Lithuania in NAVI Junior's international roster. In 2025 he competed in the European PGL Bucharest qualifier and took part in the academy's CCT title campaign.",
+    "source": "https://www.hltv.org/matches/2379884/og-vs-navi-junior-pgl-bucharest-2025-europe-closed-qualifier"
+  },
+  "npc_0095": {
+    "name": "Krabeni",
+    "ru": "Аулон Фазлия выступал за NAVI Junior вместе с makazze. Весной 2025 года помог международной академии выиграть CCT Europe Series 2 и продолжить успешный сезон.",
+    "en": "Aulon Fazlija played for NAVI Junior alongside makazze. In spring 2025 he helped the international academy win CCT Europe Series 2 and continue its successful season.",
+    "source": "https://www.hltv.org/news/41817/navi-junior-win-cct-series-2-to-pick-up-third-trophy-in-2025"
+  },
+  "npc_0101": {
+    "name": "xKacpersky",
+    "ru": "Кацпер Габара присоединился к ENCE осенью 2024 года в рамках обновления состава. Уже на Elisa Masters Espoo команда вышла в финал, обыграв The MongolZ в полуфинале.",
+    "en": "Kacper Gabara joined ENCE in autumn 2024 during a roster overhaul. At Elisa Masters Espoo the team reached the final after beating The MongolZ in the semifinals.",
+    "source": "https://www.hltv.org/news/40096/ence-stun-the-mongolz-to-reach-elisa-masters-espoo-final"
+  },
+  "npc_0105": {
+    "name": "Kvem",
+    "ru": "Владислав Король выступал за IKLA и DRILLAS, после чего в начале 2025 года подписал контракт с Passion UA. Позднее остался в обновлённом международном проекте, построенном вокруг игроков Complexity.",
+    "en": "Vladyslav Korol played for IKLA and DRILLAS before joining Passion UA in early 2025. He subsequently remained part of the rebuilt international project centered on former Complexity players.",
+    "source": "https://www.hltv.org/news/43321/kvem-on-playing-with-col-core-i-didnt-expect-this-i-thought-i-would-be-on-the-bench-the-whole-season"
+  },
+  "npc_0112": {
+    "name": "br0",
+    "ru": "Александр Бро присоединился к Monte после ухода BOROS летом 2023 года. Его приход помог международному составу сохранить конкурентоспособность после успешного выступления на Paris Major.",
+    "en": "Alexander Bro joined Monte following BOROS's departure in summer 2023. His arrival helped the international roster remain competitive after its successful Paris Major campaign.",
+    "source": "https://www.hltv.org/news/39348/monte-parts-ways-with-woro2k"
+  },
+  "npc_0121": {
+    "name": "skullz",
+    "ru": "Фелипе Медейрос получил первый международный опыт в Team Liquid, а летом 2024 года вернулся на бразильскую сцену, подписав контракт с FURIA. Позднее продолжил карьеру в Imperial.",
+    "en": "Felipe Medeiros gained his first international roster experience with Team Liquid before returning to Brazil with FURIA in summer 2024. He later continued his career with Imperial.",
+    "source": "https://www.hltv.org/news/43301/skullz-try-is-definitely-a-one-of-a-kind-piece"
+  },
+  "npc_0122": {
+    "name": "try",
+    "ru": "Сантино Ригаль, аргентинский снайпер, сменил HEN1 в составе Imperial летом 2024 года. Уже на IEM Cologne показал сильную игру на Dust2 против FURIA.",
+    "en": "Santino Rigal, an Argentinian AWPer, replaced HEN1 in Imperial in summer 2024. At IEM Cologne he made an immediate impression on Dust2 against FURIA.",
+    "source": "https://www.hltv.org/news/39550/liquid-furia-claim-victory-in-final-day-one-games"
+  },
+  "npc_0129": {
+    "name": "dav1g",
+    "ru": "Давид Гранадо Бермудо выступал за Movistar Riders с 2021 года, участвовал в первом Major клуба и выходе в полуфинал IEM Cologne 2022. После периода в запасе вернулся в основу в конце 2023 года и принял капитанские обязанности.",
+    "en": "David Granado Bermudo joined Movistar Riders in 2021 and helped reach the club's first Major and the IEM Cologne 2022 semifinals. After a spell on the bench, he returned in late 2023 as captain.",
+    "source": "https://www.hltv.org/news/37442/dav1g-returns-to-movistar-riders-starting-lineup"
+  },
+  "npc_0130": {
+    "name": "MartinezSa",
+    "ru": "Антонио Мартинес выступал в испанском составе Movistar Riders в 2023 году. В конце сезона покинул клуб, выбрав продолжение карьеры на южноамериканской сцене в 9z.",
+    "en": "Antonio Martinez represented the Spanish Movistar Riders roster in 2023. At the end of the season he left the club to continue his career on the South American scene with 9z.",
+    "source": "https://www.hltv.org/news/37777/movistar-riders-and-blade-part-ways"
+  },
+  "npc_0131": {
+    "name": "mopoz",
+    "ru": "Алехандро Фернандес-Кехо Кано представлял испанский состав Movistar Riders. На IEM Cologne 2022 показал рейтинг 1.35 в победном стартовом матче против MIBR, а позднее вместе с командой дошёл до полуфинала турнира.",
+    "en": "Alejandro Fernández-Quejo Cano represented Spain's Movistar Riders roster. At IEM Cologne 2022 he posted a 1.35 rating in the opening win against MIBR before the team went on to reach the semifinals.",
+    "source": "https://www.hltv.org/news/34180/movistar-riders-mount-comeback-against-mibr-vitality-hold-off-tyloo-in-cologne"
+  },
+  "npc_0137": {
+    "name": "JBa",
+    "ru": "Джош Барутт выступал за Wildcard и в декабре 2025 года получил контракт с M80. В обновлённой североамериканской пятёрке продолжил развитие вместе с Lake и Swisher.",
+    "en": "Josh Barutt played for Wildcard before signing with M80 in December 2025. He continued developing alongside Lake and Swisher in the rebuilt North American lineup.",
+    "source": "https://www.hltv.org/news/43464/official-m80-sign-jba"
+  },
+  "npc_0138": {
+    "name": "s1n",
+    "ru": "Элиас Штайн присоединился к M80 в марте 2024 года. Вместе с немецким снайпером slaxz- стал частью североамериканского проекта с международным составом.",
+    "en": "Elias Stein joined M80 in March 2024. Alongside fellow German player slaxz-, he became part of the North American organization's international lineup.",
+    "source": "https://www.hltv.org/news/38631/m80-confirm-s1n-signing"
+  },
+  "npc_0139": {
+    "name": "slaxz-",
+    "ru": "Фриц Дитрих перешёл из ALTERNATE aTTaX в M80, где к весне 2024 года показывал средний рейтинг 1.17. Позднее к нему присоединился соотечественник s1n, укрепив немецкое ядро международного состава.",
+    "en": "Fritz Dietrich moved from ALTERNATE aTTaX to M80, averaging a 1.17 rating by spring 2024. Fellow German s1n then joined him in the international roster.",
+    "source": "https://www.hltv.org/news/38631/m80-confirm-s1n-signing"
+  },
+  "npc_0140": {
+    "name": "Swisher",
+    "ru": "Майкл Шмид выступал за M80 в 2024 году и оставался частью команды в 2026-м. В интервью HLTV рассказывал о том, как состав помогает новичку JBa развивать самостоятельность в принятии игровых решений.",
+    "en": "Michael Schmid represented M80 in 2024 and remained with the team in 2026. In an HLTV interview he discussed how the roster helped newcomer JBa develop independent in-game decision-making.",
+    "source": "https://www.hltv.org/news/44792/swisher-i-feel-like-jba-was-told-what-to-do-and-not-why-on-wildcard-were-trying-to-get-him-to-be-more-independent"
+  },
+  "npc_0143": {
+    "name": "jackasmo",
+    "ru": "Никита Скиба выступал за молодой украинский состав Passion UA на Shanghai Major 2024. В матче против MIBR вместе с fEAR помог команде переломить ход игры на Mirage.",
+    "en": "Nikita Skyba played for Passion UA's young Ukrainian roster at the Shanghai Major 2024. Against MIBR he helped turn the game around on Mirage alongside fEAR.",
+    "source": "https://www.hltv.org/news/40431/passion-ua-dominate-mibr-big-come-back-against-vp-to-go-2-1"
+  },
+  "npc_0144": {
+    "name": "jambo",
+    "ru": "Дмитрий Семера стал снайпером Passion UA во время её прорыва на Shanghai Major 2024. В квалификации помог команде обыграть Spirit на Anubis, отличившись необычным обезвреживанием бомбы в ситуации один против троих.",
+    "en": "Dmytro Semera was Passion UA's AWPer during its breakthrough at the Shanghai Major 2024. In qualifying he helped defeat Spirit on Anubis, pulling off a memorable defuse in a one-versus-three situation.",
+    "source": "https://www.hltv.org/news/40341/passion-ua-stun-spirit-to-go-2-0-in-shanghai"
+  },
+  "npc_0166": {
+    "name": "max",
+    "ru": "Максимилиано Гонсалес — уругвайский игрок и один из лидеров 9z. В 2024 году вместе с давним партнёром dgt помог команде выйти в полуфинал IEM Dallas, после чего состав продолжил освоение европейской сцены.",
+    "en": "Maximiliano Gonzalez is a Uruguayan player and longtime leader of 9z. In 2024 he helped the team reach the IEM Dallas semifinals alongside dgt before continuing its development in Europe.",
+    "source": "https://www.hltv.org/news/39538/can-9z-surprise-again-as-they-adjust-to-life-in-europe"
+  },
+  "npc_0175": {
+    "name": "afro",
+    "ru": "Французский снайпер проявил себя агрессивной манерой игры в LDLC, после чего выступал за fnatic. В международном составе постепенно перешёл к более вспомогательной роли; в декабре 2024 года клуб отпустил игрока.",
+    "en": "The French AWPer impressed with aggressive play in LDLC before joining fnatic. He gradually adopted a more supportive role in the international lineup and was released in December 2024.",
+    "source": "https://www.hltv.org/news/40553/afro-released-by-fnatic"
+  },
+  "npc_0177": {
+    "name": "Bymas",
+    "ru": "Ауримас Пипирас получил шанс на высшем уровне в 2020 году, сыграв за FaZe в качестве замены. В августе присоединился к mousesports и вскоре занял место в активной пятёрке.",
+    "en": "Aurimas Pipiras earned an opportunity at the elite level in 2020 as a FaZe stand-in. He joined mousesports in August and soon secured a spot in the active roster.",
+    "source": "https://www.hltv.org/player/19015/bymas"
+  },
+  "npc_0183": {
+    "name": "Lake",
+    "ru": "Мейсон Сандерсон пришёл в M80 летом 2024 года после выступлений на североамериканских LAN-турнирах Fragicago и launders LAN. Подписание открыло ему путь к регулярным международным соревнованиям.",
+    "en": "Mason Sanderson joined M80 in summer 2024 after appearing at North American LANs Fragicago and launders LAN. The signing opened the door to regular international competition.",
+    "source": "https://www.hltv.org/news/39362/m80-sign-lake"
+  },
+  "npc_0186": {
+    "name": "myltsi",
+    "ru": "Вилле Вилкман прошёл академию ENCE. Летом 2025 года получил испытательный срок в основном составе после ухода xKacpersky, чтобы подтвердить готовность к более высокому уровню соревнований.",
+    "en": "Ville Vilkman came through ENCE Academy. In summer 2025 he earned a trial with the main roster following xKacpersky's departure, giving him an opportunity to prove himself at a higher level.",
+    "source": "https://www.hltv.org/news/42277/ence-sign-rigon-bench-gla1ve"
+  },
+  "npc_0187": {
+    "name": "Neityu",
+    "ru": "Райан Обри вошёл в обновлённый состав ENCE осенью 2024 года одновременно с xKacpersky. Первым заметным результатом новой пятёрки стал выход в финал Elisa Masters Espoo.",
+    "en": "Ryan Aubry joined the rebuilt ENCE roster in autumn 2024 alongside xKacpersky. Its first notable result was reaching the Elisa Masters Espoo final.",
+    "source": "https://www.hltv.org/news/40096/ence-stun-the-mongolz-to-reach-elisa-masters-espoo-final"
+  },
+  "npc_0188": {
+    "name": "podi",
+    "ru": "Пааво Хейсканен вырос в ENCE Academy и весной 2024 года получил повышение до основного состава на позицию снайпера. До этого его перспективы отметили NertZ и NiKo в ежегодных прогнозах HLTV.",
+    "en": "Paavo Heiskanen developed in ENCE Academy and was promoted to the main roster as its AWPer in spring 2024. NertZ and NiKo had previously selected him in HLTV's annual prospect predictions.",
+    "source": "https://www.hltv.org/news/39099/ence-swap-dycha-and-hades-for-sdy-and-podi"
+  },
+  "npc_0189": {
+    "name": "rigoN",
+    "ru": "Ригон Гаши выступал за Bad News Eagles, с которыми достиг стадии Legends на Major в Антверпене, Рио и Париже в 2022–2023 годах. Летом 2025-го подписал контракт с ENCE.",
+    "en": "Rigon Gashi represented Bad News Eagles, reaching the Legends stage at the Antwerp, Rio and Paris Majors in 2022–2023. He signed with ENCE in summer 2025.",
+    "source": "https://www.hltv.org/news/42277/ence-sign-rigon-bench-gla1ve"
+  },
+  "npc_0195": {
+    "name": "buda",
+    "ru": "Николас Крамер прошёл академию 9z и в 2022 году получил место в основном составе на позиции опорника. В 2024 году вместе с командой дошёл до полуфинала IEM Dallas; в декабре был переведён в запас.",
+    "en": "Nicolás Kramer came through 9z's academy and earned a main-roster anchor spot in 2022. In 2024 he reached the IEM Dallas semifinals with the team and was benched in December.",
+    "source": "https://www.hltv.org/news/39538/can-9z-surprise-again-as-they-adjust-to-life-in-europe"
+  },
+  "npc_0238": {
+    "name": "nicoodoz",
+    "ru": "Нико Тамджиди проявил себя в Copenhagen Flames и летом 2022 года вместе с roeJ перешёл во fnatic. Получил роль основного снайпера международной команды, за которую выступал до лета 2023-го.",
+    "en": "Nico Tamjidi made his name with Copenhagen Flames and moved to fnatic alongside roeJ in summer 2022. He was the international roster's primary AWPer until summer 2023.",
+    "source": "https://www.hltv.org/news/36587/official-fnatic-bench-nicoodoz"
+  },
+  "npc_0240": {
+    "name": "ICY",
+    "ru": "Кайсар Файзнуров — казахстанский снайпер, перешедший из Cloud9 в Virtus.pro в декабре 2024 года. Провёл около десяти месяцев в активном составе, прежде чем в октябре 2025-го клуб повысил b1st из академии.",
+    "en": "Kaisar Faiznurov is a Kazakh AWPer who moved from Cloud9 to Virtus.pro in December 2024. He spent roughly ten months in the active lineup before the club promoted academy player b1st in October 2025.",
+    "source": "https://www.hltv.org/news/42991/virtuspro-bench-icy-promote-b1st"
+  },
+  "npc_0248": {
+    "name": "nawwk",
+    "ru": "Шведский снайпер присоединился к Apeks в начале 2022 года. Стал одним из ключевых участников сенсационного выхода команды в полуфинал Paris Major 2023, после чего продлил контракт с клубом.",
+    "en": "The Swedish AWPer joined Apeks in early 2022. He played a key role in the team's surprise semifinal run at the Paris Major 2023 and subsequently renewed his contract.",
+    "source": "https://www.hltv.org/news/37653/nawwk-renews-deal-with-apeks-until-2026"
+  },
+  "npc_0271": {
+    "name": "smooya",
+    "ru": "Оуэн Баттерфилд — британский снайпер, получивший международную известность в составе BIG. В 2018 году дошёл до финала ESL One Cologne и четвертьфинала FACEIT Major, а в начале 2019-го покинул активную пятёрку.",
+    "en": "Owen Butterfield is a British AWPer who gained international recognition with BIG. In 2018 he reached the ESL One Cologne final and the FACEIT Major quarterfinals, stepping down in early 2019.",
+    "source": "https://www.hltv.org/news/25972/smooya-steps-down-from-big-nex-returns"
+  },
+  "npc_0275": {
+    "name": "Luken",
+    "ru": "Лука Надотти выступал за BESTIA в 2023 году, а в мае 2024-го ненадолго вернулся в 9z в качестве замены. В начале 2025 года подписал контракт с 9z спустя два с половиной года после ухода из команды.",
+    "en": "Luca Nadotti played for BESTIA in 2023 and briefly returned to 9z as a stand-in in May 2024. At the start of 2025 he signed with 9z two and a half years after leaving the team.",
+    "source": "https://www.hltv.org/news/40795/official-luken-completes-9z-comeback"
+  },
+  "npc_0229": {
+    "name": "zeRRoFIX",
+    "ru": "Эдуард Петровский был участником молодого состава Passion UA, который прошёл на Shanghai Major 2024. Его потенциал отметил снайпер NAVI w0nderful в ежегодных прогнозах HLTV.",
+    "en": "Eduard Petrovskyi was part of Passion UA's young roster that qualified for the Shanghai Major 2024. NAVI AWPer w0nderful highlighted his potential in HLTV's annual predictions.",
+    "source": "https://www.hltv.org/news/40687/kvem-joins-passion-ua"
+  },
+  "npc_0385": {
+    "name": "isak",
+    "ru": "Исак Фален выступал за GamerLegion во время её исторического похода на Paris Major 2023. Отличился в полуфинале против HEROIC и вместе с командой сыграл в финале последнего Major по CS:GO.",
+    "en": "Isak Fahlén represented GamerLegion during its historic Paris Major 2023 run. He contributed to the semifinal victory over HEROIC and played in the final of the last CS:GO Major.",
+    "source": "https://www.hltv.org/news/36332/gamerlegion-upset-heroic-en-route-to-paris-major-final-as-im-continues-charge-towards-mvp"
+  },
+  "npc_0446": {
+    "name": "stanislaw",
+    "ru": "Питер Яргуз возглавлял североамериканский состав NRG на Berlin Major 2019, где команда дошла до полуфинала. После перехода пятёрки в Evil Geniuses выиграл ESL One New York, победив Astralis.",
+    "en": "Peter Jarguz led NRG's North American lineup to the Berlin Major 2019 semifinals. After the roster transferred to Evil Geniuses, he won ESL One New York by defeating Astralis.",
+    "source": "https://www.hltv.org/news/28733/the-headlines-of-2019-an-end-of-season-recap"
+  },
+  "npc_0450": {
+    "name": "nexa",
+    "ru": "Неманья Исакович выступал за G2, с которой дошёл до финалов IEM Cologne и Stockholm Major в 2021 году. После периода в OG вернулся в G2 в конце 2023-го.",
+    "en": "Nemanja Isaković represented G2, reaching the IEM Cologne and Stockholm Major finals in 2021. Following a spell with OG, he returned to G2 in late 2023.",
+    "source": "https://www.hltv.org/news/37559/nexa-returns-to-g2"
+  },
+  "npc_0466": {
+    "name": "BOROS",
+    "ru": "Мохаммад Малхас ярко дебютировал на Major в Париже в 2023 году. Иорданский рифлер помог Monte выйти в четвертьфинал, показав рейтинг 1.23 к началу плей-офф.",
+    "en": "Mohammad Malhas made a strong Major debut in Paris in 2023. The Jordanian rifler helped Monte reach the quarterfinals, averaging a 1.23 rating heading into the playoffs.",
+    "source": "https://www.hltv.org/news/36326/day-two-of-blast-paris-major-playoffs-as-it-happened-in-live-updates"
+  },
+  "npc_0540": {
+    "name": "alex",
+    "ru": "Алехандро Масанет был капитаном Movistar Riders во время выхода испанской команды в полуфинал IEM Cologne 2022. В конце 2023 года продолжил карьеру в Ninjas in Pyjamas.",
+    "en": "Alejandro Masanet captained Movistar Riders during the Spanish team's run to the IEM Cologne 2022 semifinals. He continued his career with Ninjas in Pyjamas in late 2023.",
+    "source": "https://www.hltv.org/news/37442/dav1g-returns-to-movistar-riders-starting-lineup"
+  },
+  "npc_0579": {
+    "name": "Brollan",
+    "ru": "Людвиг Бролин вошёл в годовой топ-20 HLTV в 2019 и 2020 годах. В начале 2024-го перешёл из NiP в MOUZ на правах аренды, летом подписал постоянный контракт, а в 2025-м выиграл PGL Cluj-Napoca как капитан.",
+    "en": "Ludvig Brolin entered HLTV's annual top 20 in 2019 and 2020. He joined MOUZ on loan from NiP in early 2024, signed permanently that summer and won PGL Cluj-Napoca as captain in 2025.",
+    "source": "https://www.hltv.org/news/41069/mouz-overcome-brollan-captaincy-doubts-with-pgl-cluj-napoca-trophy"
+  },
+  "npc_0894": {
+    "name": "acoR",
+    "ru": "Фредерик Гюльдстранд присоединился к GamerLegion в 2022 году. В 2023-м помог составу обыграть HEROIC в полуфинале Paris Major и выйти в финал последнего Major по CS:GO.",
+    "en": "Frederik Gyldstrand joined GamerLegion in 2022. In 2023 he helped defeat HEROIC in the Paris Major semifinals to reach the final of the last CS:GO Major.",
+    "source": "https://www.hltv.org/news/36332/gamerlegion-upset-heroic-en-route-to-paris-major-final-as-im-continues-charge-towards-mvp"
+  },
+  "npc_0915": {
+    "name": "DemQQ",
+    "ru": "Сергей Демченко помог Monte пройти на Paris Major 2023 и выйти в плей-офф после победы над NAVI. Весной 2025 года перешёл в Passion UA, где шла перестройка состава.",
+    "en": "Sergiy Demchenko helped Monte qualify for the Paris Major 2023 and reach the playoffs by defeating NAVI. In spring 2025 he joined Passion UA during its roster rebuild.",
+    "source": "https://www.hltv.org/news/41375/passion-ua-sign-demqq"
+  },
+  "npc_0917": {
+    "name": "Woro2k",
+    "ru": "Владимир Велетнюк возглавлял состав Monte во время отбора на Paris Major 2023. На самом турнире отличился агрессивной игрой с AWP в победном матче против NAVI, который вывел команду в плей-офф.",
+    "en": "Volodymyr Veletniuk led Monte during its Paris Major 2023 qualification. His aggressive AWPing stood out in the victory over NAVI that secured a playoff spot.",
+    "source": "https://www.hltv.org/news/36295/monte-maul-navi-to-secure-blast-paris-major-playoff-berth"
+  },
+  "npc_0997": {
+    "name": "kyxsan",
+    "ru": "Дамьян Стоилковски — македонский игрок, дошедший до полуфинала Paris Major 2023 вместе с Apeks. В 2025 году продолжил выступать на высшем уровне и достиг четвертьфинала Budapest Major с Falcons.",
+    "en": "Damjan Stoilkovski is a Macedonian player who reached the Paris Major 2023 semifinals with Apeks. In 2025 he continued competing at the top level and made the Budapest Major quarterfinals with Falcons.",
+    "source": "https://www.hltv.org/player/19677/kyxsan"
   }
 }
 const CUSTOM_FICTION = {
