@@ -339,15 +339,19 @@ static func sync_cups(c: Dictionary) -> Dictionary:
 	var now := _stamp(c)
 	var week := floori(float(int(c.get("day",1))-1)/7.0)
 	var reg: Dictionary = s["registration"]
+	s["next_cup_day"] = (week+1)*7+1
 	# Resolve an older event before moving on; regular calendar ticks normally
 	# reach the exact deadline. This also handles old saves and skipped dates.
 	if not reg.is_empty() and int(reg["week"])<week:
 		_update_registration(c,reg,now)
+		# A registered player who jumped beyond the event forfeits that cup.
+		expire(c)
 		reg = {}
 	if reg.is_empty() or int(reg["week"])!=week:
 		reg = _new_registration(c,week)
 		s["registration"] = reg
 	_update_registration(c,reg,now)
+	expire(c)
 	return reg
 
 static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> void:
@@ -379,14 +383,14 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 static func entry_reason(c: Dictionary) -> String:
 	var reg := sync_cups(c)
 	var s := state(c)
-	if reg["roster"].has("you"):
+	if reg["status"]=="OPEN" and reg["roster"].has("you"):
 		return "REGISTERED"
 	if s["cup"].get("status","")=="ACTIVE":
 		return "ACTIVE_CUP"
 	if reg["status"]=="PENDING":
 		return "NOT_OPEN"
 	if reg["status"]!="OPEN":
-		return "CLOSED"
+		return "COMPLETED" if reg["roster"].has("you") and reg["status"]=="FINISHED" else "CLOSED"
 	if reg["roster"].size()>=CUP_CAPACITY:
 		return "FULL"
 	if int(s["played"])<5:
@@ -413,6 +417,10 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	var cup: Dictionary = s["cup"]
 	cup["status"] = status
 	cup["prize"] = prize
+	var reg: Dictionary = s.get("registration",{})
+	if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
+		reg["status"] = "FINISHED"
+		reg["bracket"] = cup.duplicate(true)
 	s["prize"] = int(s["prize"]) + prize
 	if prize > 0:
 		var pro := Pro.state(c)

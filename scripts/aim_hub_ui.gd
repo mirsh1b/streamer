@@ -412,7 +412,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var reg := Aim.sync_cups(ui.career)
 	var cup: Dictionary = s["cup"]
 	var active: bool = cup.get("status","")=="ACTIVE"
-	var roster: Array = reg["roster"]
+	var roster: Array = cup.get("roster",[]) if active else reg["roster"]
 	heading(page,_localized(ui,"AIM CUP — WEEKLY TOURNAMENT","AIM CUP — ЕЖЕНЕДЕЛЬНЫЙ ТУРНИР"),_localized(ui,"8 players • Single elimination • First to 13","8 игроков • На вылет • До 13 раундов"))
 	var summary := row(panel(page),8)
 	metric(summary,_localized(ui,"Registered","Записано"),"%d / %d" % [roster.size(),Aim.CUP_CAPACITY],ORANGE)
@@ -425,9 +425,10 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	conditions.name = "AimCupRegistration"
 	line(conditions,_localized(ui,"Opens","Открытие"),_cup_stamp(int(reg["open"])))
 	line(conditions,_localized(ui,"Deadline / start","Закрытие / старт"),_cup_stamp(int(reg["close"])))
+	line(conditions,_localized(ui,"Next registration","Следующая регистрация"),_cup_stamp(int(reg["open"])+7*1440))
 	line(conditions,_localized(ui,"Play five duels","Сыграть 5 дуэлей"),"%d / 5" % mini(5,int(s["played"])),GREEN if int(s["played"])>=5 else MUTED)
 	var reason := Aim.entry_reason(ui.career)
-	var statuses := {"REGISTERED":_localized(ui,"You are registered","Ты записан"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed — next week","Регистрация закрыта — следующий кубок через неделю"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок")}
+	var statuses := {"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed — next Monday","Регистрация закрыта — следующий кубок в понедельник"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок")}
 	if active:
 		var names := [_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
 		conditions.add_child(label(names[clampi(int(cup["stage"]),0,2)],19,ORANGE))
@@ -470,6 +471,10 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		body.add_child(label(_localized(ui,"The bracket is drawn when registration closes.","Сетка формируется после закрытия регистрации."),14,MUTED,true))
 	elif bracket.has("champion"):
 		line(body,_localized(ui,"Champion","Чемпион"),name_for(ui,str(bracket["champion"])),GREEN)
+	if not active and bracket.is_empty() and not cup.is_empty() and cup.has("champion"):
+		var previous := panel(body,_localized(ui,"YOUR LAST CUP","ТВОЙ ПОСЛЕДНИЙ КУБОК"))
+		line(previous,_localized(ui,"Champion","Чемпион"),name_for(ui,str(cup["champion"])),GREEN)
+		line(previous,_localized(ui,"Prize","Приз"),"$%d" % int(cup.get("prize",0)))
 
 static func cell(parent: Control, value: String, width: float, tint: Color = WHITE, expand: bool = false) -> Label:
 	var l := label(value,13,tint)

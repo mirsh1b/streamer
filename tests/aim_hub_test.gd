@@ -56,6 +56,8 @@ func _initialize() -> void:
 		assert(not Aim.cup_match(c).is_empty())
 	var cup: Dictionary = Aim.state(c)["cup"]
 	assert(cup["results"].size()==7 and cup.has("champion"))
+	assert(Aim.state(c)["registration"]["status"]=="FINISHED")
+	assert(Aim.entry_reason(c)=="COMPLETED")
 	var stages := AimSkin.cup_pairs(cup)
 	assert(stages[0].size()==4 and stages[1].size()==2 and stages[2].size()==1)
 	assert(stages[2][0]["winner"] == cup["champion"])
@@ -104,6 +106,14 @@ func _initialize() -> void:
 	assert(latest["a"]!=latest["b"] and latest["a"]!="you" and latest["b"]!="you")
 	assert(Aim.state(c)["npc_stats"][latest["a"]]["played"]>=1)
 	assert(Aim.state(c)["npc_stats"][latest["b"]]["played"]>=1)
+	# Integration: the calendar triggers daily community activity exactly once.
+	c["day"] = 18
+	Calendar.state(c)["minute"] = Aim.NPC_DUEL_HOUR*60-1
+	Calendar.advance(c,1,true)
+	assert(int(Aim.state(c)["npc_last_day"])==18)
+	var history_count: int = Aim.state(c)["npc_history"].size()
+	Calendar.advance(c,1,true)
+	assert(Aim.state(c)["npc_history"].size()==history_count)
 	Calendar.state(c)["minute"] = 480
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.save_path))
 	save.free()

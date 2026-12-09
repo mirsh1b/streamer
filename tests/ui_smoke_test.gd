@@ -196,10 +196,25 @@ func _run() -> void:
 	assert(aim_pool.size() >= 7)
 	for i in range(5):
 		assert(not AimModel.ranked(aim_probe,str(aim_pool[i]["id"]),AimModel.MODES[i%3],733+i).is_empty())
-	assert(AimModel.enter_cup(aim_probe,"RIFLE",742))
-	assert(not AimModel.cup_match(aim_probe).is_empty())
+	# Isolate the registration scenario from the smoke career's current weekday.
+	aim_probe["day"] = 1+floori(float(int(aim_probe["day"])-1)/7.0)*7
+	aim_probe["calendar"]["minute"] = 480
+	AimModel.state(aim_probe)["registration"] = {}
+	AimModel.state(aim_probe)["cup"] = {}
 	game.set("career",aim_probe)
 	_career_navigation(game,"AIM")
+	_press_named(game.get("page_container"),"AimTabCUPS")
+	_press_named(game.get("page_container"),"AimCupEnter")
+	assert(AimModel.state(aim_probe)["registration"]["roster"].has("you"))
+	_press_named(game.get("page_container"),"AimCupWithdraw")
+	assert(not AimModel.state(aim_probe)["registration"]["roster"].has("you"))
+	_press_named(game.get("page_container"),"AimCupEnter")
+	aim_probe["day"] = int(aim_probe["day"])+2
+	aim_probe["calendar"]["minute"] = 1080
+	AimModel.sync_cups(aim_probe)
+	assert(AimModel.state(aim_probe)["cup"]["status"]=="ACTIVE")
+	assert(not AimModel.cup_match(aim_probe).is_empty())
+	game.call("_show_page","AIM")
 	toolbar = game.find_child("GlobalTimeControls",true,false) as Control
 	play = toolbar.find_child("GlobalTimeToggle",true,false) as Button
 	fast = toolbar.find_child("GlobalTimeSpeed8",true,false) as Button
@@ -226,6 +241,7 @@ func _run() -> void:
 				await RenderingServer.frame_post_draw
 				assert(root.get_texture().get_image().save_png("res://test-output/aim-"+str(tab).to_lower()+".png")==OK)
 	game.set("career",aim_original)
+	assert(saves.call("save_career",aim_original))
 	_press_named(game.get("page_container"),"AimBrowserClose")
 	await process_frame
 	assert(str(game.get("active_page"))!="AIM")
