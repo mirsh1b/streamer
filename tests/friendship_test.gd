@@ -56,10 +56,18 @@ func _initialize() -> void:
 	var bad := _fixture(contact,enemy,0.65,true)
 	var great := _fixture(contact,enemy,1.65)
 	assert(float(Rules.match_impression(c,great)["impact"]) > float(Rules.match_impression(c,bad)["impact"]))
+	var poor_career: Dictionary = c.duplicate(true)
+	Rules.social(poor_career)["social_offer_count"] = 2
+	Rules.after_match(poor_career,bad)
 	s["social_offer_count"] = 2
 	Rules.after_match(c,great)
 	assert(s["shared_matches"][contact]["played"] == 1)
 	assert(Rules.friend_interest(c,contact) > cold + 0.12)
+	assert(Rules.friend_interest(c,contact) > Rules.friend_interest(poor_career,contact) + 0.12)
+	var high_career: Dictionary = c.duplicate(true)
+	Accounts.owner(high_career,contact)["elo"] = 3000
+	assert(Rules.friend_interest(high_career,contact) > 0.0)
+	assert(Rules.friend_interest(high_career,contact) < Rules.friend_interest(c,contact))
 	assert(Rules.impression_label(c,contact) == "REMEMBERS YOUR CLUTCH")
 	assert(Rules.impression_label(c,enemy) == "RESPECTS YOU AS AN OPPONENT")
 	# A good game on the losing side is still enough for a request.
