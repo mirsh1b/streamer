@@ -25,12 +25,15 @@ const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FAC
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
 const MAX_VISIBLE_TABS := 5
+const RESTORE_ALL_ID := 1000
+const CATALOG_VERSION := 1
 const SITE_GROUPS := [
 	["Карьера","Career",["home","team","scene"]],
 	["Соревнования","Competition",["faceit"]],
 	["Тренировки","Training",["aim","cybershoke"]],
 	["Общение","Social",["messages","mail"]],
 	["Торговля","Trading",["market","skins"]],
+	["Обновления","Updates",["cs-updates"]],
 	["Система","System",["settings"]]
 ]
 const BG := Color("#111318")
@@ -96,16 +99,15 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		# Always enter a loaded career on its overview, but keep the other sites.
 		state["active"] = "home"
 		if loaded.is_empty():
-			for site in ["home","faceit","aim","cybershoke","skins","team","messages","market"]:
+			for site in ["home","faceit","aim","cybershoke","skins","cs-updates","team","messages","market"]:
 				_ensure(site)
 		_ensure("home")
-	_ensure("cybershoke")
-	# Existing browser memories gain a dedicated skin site without resetting tabs.
-	_ensure("skins")
-	# Preserve custom tab order on rebuild and reload.
-	_ensure("cs-updates")
-	state["order"].erase("cs-updates")
-	state["order"].insert(state["order"].find("cybershoke")+1,"cs-updates")
+	# One-time migration for old browser memories. Closing a site is respected
+	# on later reloads; reopening is always available in the pinned catalog.
+	if int(state.get("catalog_version",0))<CATALOG_VERSION:
+		for site in ["cybershoke","skins","cs-updates"]:
+			_ensure(site)
+		state["catalog_version"]=CATALOG_VERSION
 	_persist_timer = Timer.new()
 	_persist_timer.one_shot = true
 	_persist_timer.wait_time = 0.35
@@ -141,10 +143,16 @@ func setup(ui: Control, memory: Dictionary) -> void:
 			open_site(str(_overflow_sites[i])))
 	add = MenuButton.new()
 	add.name = "BrowserNewTab"
-	add.text = "+"
-	add.tooltip_text = tr_ui("Каталог сайтов","Site directory")
-	add.custom_minimum_size = Vector2(34,34)
+	add.text = tr_ui("+ Сайты","+ Sites")
+	add.tooltip_text = tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs")
+	add.custom_minimum_size = Vector2(90,34)
+	add.add_theme_font_size_override("font_size",14)
+	add.add_theme_color_override("font_color",Color("#65d9e3"))
+	add.add_theme_stylebox_override("normal",SharedUI.surface(Color("#20343d"),Color("#65d9e3"),6))
+	add.add_theme_stylebox_override("hover",SharedUI.surface(Color("#294b57"),Color("#65d9e3"),6))
 	top.add_child(add)
+	# Outside the scroll container, always first even when every tab is closed.
+	top.move_child(add,0)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
 	skin_shortcut = _button("SKIN MARKET",tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
@@ -154,6 +162,8 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	top.add_child(skin_shortcut)
 	var popup := add.get_popup()
 	var keys: Array = []
+	popup.add_item(tr_ui("Восстановить все вкладки","Restore all tabs"),RESTORE_ALL_ID)
+	popup.add_separator()
 	for group in SITE_GROUPS:
 		for id in group[2]:
 			if SITES.has(id) and not keys.has(id):
@@ -165,8 +175,12 @@ func setup(ui: Control, memory: Dictionary) -> void:
 			popup.add_item(_title(id),keys.size())
 			keys.append(id)
 	popup.id_pressed.connect(func(i: int):
-		if i>=0 and i<keys.size():
+		if i==RESTORE_ALL_ID:
+			restore_all_sites()
+		elif i>=0 and i<keys.size():
 			open_site(str(keys[i])))
+	add.about_to_popup.connect(func():
+		popup.set_item_disabled(popup.get_item_index(RESTORE_ALL_ID),state["tabs"].size()==SITES.size() or _busy()))
 	var row := HBoxContainer.new()
 	stack.add_child(row)
 	back = _button("←",tr_ui("Назад","Back"),go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
@@ -303,6 +317,17 @@ func observe() -> void:
 		tab["index"] = tab["history"].size()-1
 	_update()
 	_schedule_memory()
+
+# Reopen missing sites without changing the active page or existing history.
+# Hidden/overflowed tabs already exist and are not duplicated.
+func restore_all_sites() -> bool:
+	if _busy(): return false
+	var count: int=state["tabs"].size()
+	for site in SITES: _ensure(str(site))
+	if state["tabs"].size()==count: return false
+	_update()
+	_schedule_memory()
+	return true
 
 func open_site(site: String) -> void:
 	if _busy() or not SITES.has(site):
@@ -452,7 +477,7 @@ func refresh_status() -> void:
 static func sanitize_memory(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or raw.get("version")!=MEMORY_VERSION or not raw.get("tabs") is Dictionary or not raw.get("order") is Array:
 		return {}
-	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home"}
+	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":CATALOG_VERSION if raw.get("catalog_version",0)==CATALOG_VERSION else 0}
 	for site in raw["order"]:
 		if not site is String or not SITES.has(site) or result["tabs"].has(site):
 			continue

@@ -106,6 +106,23 @@ func _run() -> void:
 	assert(mem["tabs"].has("faceit") and game.get("active_page")=="TRAINING")
 	_assert_single_header(game)
 	assert(int(game.get("career")["day"])==day)
+	var retained: Dictionary=mem["tabs"]["home"].duplicate(true)
+	for site in mem["order"].duplicate():
+		if site!="home": browser.call("close_site",site)
+	assert(mem["order"]==["home"])
+	var catalog := browser.find_child("BrowserNewTab",true,false) as MenuButton
+	assert(catalog.is_visible_in_tree() and catalog.get_index()==0 and catalog.text=="+ Sites")
+	var popup := catalog.get_popup()
+	var restore_id: int=preload("res://scripts/browser_shell.gd").RESTORE_ALL_ID
+	game.set("activity_busy",true)
+	popup.id_pressed.emit(restore_id)
+	assert(mem["order"]==["home"])
+	game.set("activity_busy",false)
+	popup.id_pressed.emit(restore_id)
+	assert(mem["tabs"].size()==preload("res://scripts/browser_shell.gd").SITES.size())
+	assert(mem["tabs"]["home"]==retained and game.get("active_page")=="TRAINING")
+	assert(not browser.call("restore_all_sites"))
+	assert(int(game.get("career")["day"])==day)
 	print("PASS: browser tabs, history, reload, local address, busy guard, closing, preference rebuild, unchanged day")
 	game.queue_free()
 	await process_frame
@@ -135,4 +152,6 @@ func _assert_single_header(game: Control) -> void:
 	assert(browser.find_child("BrowserNotifications",true,false).is_visible_in_tree())
 	assert(game.find_child("GlobalTimeControls",true,false).is_visible_in_tree())
 	var popup := (browser.find_child("BrowserNewTab",true,false) as MenuButton).get_popup()
-	assert(popup.item_count==preload("res://scripts/browser_shell.gd").SITES.size(),"All sites must remain accessible")
+	var catalog=preload("res://scripts/browser_shell.gd")
+	assert(popup.item_count==catalog.SITES.size()+2,"All sites plus restore command and separator must remain accessible")
+	assert(popup.get_item_index(catalog.RESTORE_ALL_ID)>=0)
