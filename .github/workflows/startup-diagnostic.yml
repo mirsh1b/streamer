@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+# A new automatic push replaces only the stale pending diagnostic, not one
+# that is already executing. Keep explicit manual runs independent.
+concurrency:
+  group: next-round-startup-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || format('{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: false
 jobs:
   startup:
     runs-on: ubuntu-latest
