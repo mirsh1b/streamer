@@ -3746,6 +3746,7 @@ func _build_live_matches() -> void:
 				name_button.add_theme_color_override("font_color",NPCParties.tint(lobby,str(player["id"]),TEXT))
 				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				player_row.add_child(name_button)
+				_add_prospect_badge(player_row,Attributes.match_prospect(lobby,str(player["id"])))
 				player_row.add_child(_label("%s · %d/%d/%d · %.2f" % [player["role"],int(player["kills"]),int(player["deaths"]),int(player["assists"]),float(player["rating"])],12,TEXT,false))
 				_add_match_friend_action(player_row,str(player["id"]))
 		var log := _card(page_container,"ROUND LOG","LATEST ROUNDS",0) if faceit_workspace else CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")

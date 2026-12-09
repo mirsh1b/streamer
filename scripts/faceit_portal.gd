@@ -264,6 +264,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			nick.clip_text = true
 			nick.disabled = live or id.is_empty()
 			info.add_child(nick)
+			ui._add_prospect_badge(info,preload("res://scripts/player_attributes.gd").prospect_kind(player))
 			line(ui,info,"%d ELO · %s · #%d" % [int(player.get("elo",0)),Rules.label(int(player.get("elo",650))),int(player.get("rank",0))],11,ORANGE,true)
 			var stats: Dictionary = player.get("stats",{})
 			line(ui,entry,"%d %s · %s" % [int(player.get("matches",0)),words(ui,"MATCHES","МАТЧЕЙ"),str(player.get("role",player.get("preferred_role","")))],11,MUTED)

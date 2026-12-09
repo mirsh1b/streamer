@@ -712,6 +712,12 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	if not p.has("retired_day"):
 		var focus := Activity.training_focus(p,day)
 		var focus_text: String = (["Низкая","Обычная","Высокая"] if ru else ["Low","Normal","High"])[focus+1]
+		var prospect := Attributes.prospect_kind(p)
+		if not prospect.is_empty():
+			ui._add_prospect_badge(card,prospect)
+			match Attributes.prospect_phase(p,day):
+				"SETBACK": focus_text = "Кризис мотивации" if ru else "Career slump"
+				"FOCUSED": focus_text = "Серьёзно тренируется" if ru else "Highly focused"
 		card.add_child(ui._label(("Текущая мотивация: " if ru else "Current training focus: ")+str(focus_text),13,MUTED,false))
 	var contacts: Array = life.get("social_bonds",{}).keys()
 	for id in life.get("relations",{}):

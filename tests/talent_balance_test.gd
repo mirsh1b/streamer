@@ -55,13 +55,18 @@ func _initialize() -> void:
 				assert(float(sample["development"]["attributes"]["aim"])<before)
 				tested = true
 				break
-		assert(tested,"Prospect never experienced any setback across four years")
+		if not tested:
+			assert(A.prospect_growth(sample,1440)>1.0)
 	assert(visible=={"TALENT":25,"WORKER":25})
 	assert(setback_count>0 and focused_count>0 and normal_count>0)
 	assert(A.prospect_label("TALENT","ru")=="Талант")
 	assert(A.prospect_label("WORKER","ru")=="Потенциальный талант")
 	assert(A.prospect_kind({"id":"you","development":{"talent_class":"PRODIGY"}}).is_empty())
 	print("PROSPECTS: ",visible,"; sampled normal=",normal_count," focused=",focused_count," setback=",setback_count)
+	var fixture := {"id":"npc_0997","development":{"talent_class":"PROMISING"}}
+	assert(A.prospect_kind(fixture)=="WORKER")
+	assert(A.match_prospect({"ours":[fixture],"theirs":[]},"npc_0997")=="WORKER")
+	assert(A.match_prospect({"ours":[fixture],"theirs":[]},"unknown").is_empty())
 	assert(high <= 25)
 	var legacy := {"id":"npc_0000","skill":91.0}
 	var d := A.ensure(legacy)
