@@ -531,6 +531,27 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 		if not weakest.is_empty():
 			s["records"].erase(weakest)
 
+# Compare actual completed 15-minute records, never synthetic NPC statistics.
+# A common map, weapon and FACEIT level are required; these are personal bests.
+static func compare_records(c: Dictionary,npc_id: String,map_name: String,weapon: String,level: int) -> Dictionary:
+	if npc_id.is_empty() or npc_id=="you" or npc_id.begins_with("npc_alt_") or map_name not in MAPS or weapon not in WEAPONS or level<1 or level>10:
+		return {}
+	var own: Dictionary = {}
+	var rival: Dictionary = {}
+	for record in records(c,map_name,weapon,30,level):
+		if str(record.get("id",""))=="you":
+			own = record
+		elif str(record.get("id",""))==npc_id:
+			rival = record
+	if own.is_empty() or rival.is_empty():
+		return {}
+	return {"player":_comparison_metrics(own),"npc":_comparison_metrics(rival),"map":map_name,"weapon":weapon,"level":level,"days":30,"minutes":WINDOW}
+
+static func _comparison_metrics(record: Dictionary) -> Dictionary:
+	var kills := int(record.get("k",0))
+	var deaths := int(record.get("d",0))
+	return {"k":kills,"d":deaths,"kd":float(kills)/maxf(1.0,float(deaths)),"hs_percent":100.0*float(record.get("hs",0))/maxf(1.0,float(kills)),"kpm":float(kills)/float(WINDOW),"day":int(record.get("day",0))}
+
 static func records(c: Dictionary,map_filter: String = "",weapon_filter: String = "",days: int = 0,level: int = 0) -> Array:
 	var s := state(c)
 	var today := int(c.get("day",1))
