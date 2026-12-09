@@ -718,14 +718,19 @@ static func money_search(c: Dictionary,mode: String,stake: int) -> Dictionary:
 		if cash<stake*5 or absi(rating(c,p)-int(state(c)["elo"]))>600: continue
 		var s := state(c)
 		s["money_offer_day"] = day
-		s["money_offer"] = {"id":id,"stake":stake,"mode":mode,"text":load("res://scripts/aim_money_dialogue.gd").offer(Activity.life_roll(p,day,"cash-style",3),stake,Activity.life_roll(p,day,"cash-text/%d"%hour,1000000))}
+		s["money_offer"] = {"id":id,"stake":stake,"mode":mode,"expires":minute+5,"text":load("res://scripts/aim_money_dialogue.gd").offer(Activity.life_roll(p,day,"cash-style",3),stake,Activity.life_roll(p,day,"cash-text/%d"%hour,1000000))}
 		return s["money_offer"]
 	return {}
 
 static func money_offer(c: Dictionary) -> Dictionary:
 	var s := state(c)
 	var day := int(c.get("day",1))
-	if int(s.get("money_offer_day",-1))==day: return s.get("money_offer",{})
+	if int(s.get("money_offer_day",-1))==day:
+		var existing: Dictionary = s.get("money_offer",{}) if s.get("money_offer",{}) is Dictionary else {}
+		if not existing.is_empty() and int(existing.get("expires",-1))<int(c.get("calendar",{}).get("minute",0)):
+			s["money_offer"] = {}
+			return {}
+		return existing
 	s["money_offer_day"] = day
 	s["money_offer"] = {}
 	var rng := RandomNumberGenerator.new()
@@ -735,18 +740,18 @@ static func money_offer(c: Dictionary) -> Dictionary:
 	for p in pool:
 		var id := str(p["id"])
 		var cash := mini(int(_cup_wallet(c,id).get("balance",0)),int(Pro.state(c).get("balance",0)))
-		if cash<25 or absi(rating(c,p)-rating(c,c))>450: continue
+		if not money_wants(p,day,Rules.queue_hour(c)) or cash<25 or absi(rating(c,p)-int(s["elo"]))>450: continue
 		var stake := 5 if cash<125 else (25 if cash<500 else 50)
 		var style := rng.randi_range(0,2)
-		s["money_offer"] = {"id":id,"stake":stake,"mode":"RIFLE","text":load("res://scripts/aim_money_dialogue.gd").offer(style,stake,rng.randi())}
+		s["money_offer"] = {"id":id,"stake":stake,"mode":"RIFLE","expires":int(c.get("calendar",{}).get("minute",0))+10,"text":load("res://scripts/aim_money_dialogue.gd").offer(style,stake,rng.randi())}
 		break
 	return s["money_offer"]
 
 static func _money_settle(c: Dictionary,a: String,b: String,stake: int,won: bool) -> bool:
-	if a==b or stake<=0: return false
+	if a==b or not stake in [5,25,50,100,250]: return false
 	var wa := _cup_wallet(c,a)
 	var wb := _cup_wallet(c,b)
-	if int(wa.get("balance",0))<stake or int(wb.get("balance",0))<stake: return false
+	if is_same(wa,wb) or int(wa.get("balance",0))<stake or int(wb.get("balance",0))<stake: return false
 	wa["balance"] = int(wa["balance"])-stake
 	wb["balance"] = int(wb["balance"])-stake
 	if a!="you": wa["goals_spent"] = int(wa.get("goals_spent",0))+stake
@@ -767,6 +772,8 @@ static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
 	result["money_stake"] = int(offer["stake"])
 	result["money_profit"] = int(offer["stake"])*(1 if result["won"] else -1)
 	result["friendly_challenge"] = true
+	_record_npc(c,p,not bool(result["won"]),0,result,false)
+	Attributes.practice_aim(p,str(offer["mode"]))
 	state(c)["money_offer"] = {}
 	_remember(c,result,false)
 	return result
