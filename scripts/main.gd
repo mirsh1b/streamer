@@ -500,7 +500,7 @@ func _build_shell() -> void:
 
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
-	button.icon = CyberDesign.profile_icon() if page_id=="PROFILE" else VisualAssets.nav_icon(page_id, false)
+	button.icon = CyberDesign.profile_icon() if page_id=="PROFILE" else VisualAssets.nav_icon("STATS" if page_id=="PRO_STATS" else page_id, false)
 	button.add_theme_stylebox_override("normal", CyberDesign.navigation(selected, false))
 	button.add_theme_stylebox_override("hover", CyberDesign.navigation(selected, true))
 	button.add_theme_stylebox_override("pressed", CyberDesign.navigation(true, true))
@@ -563,7 +563,7 @@ func _show_page(page_id: String) -> void:
 	var nav_page := page_id
 	if page_id == "PROFILE" and profile_id != "you":
 		nav_page = profile_return
-	if nav_page in ["CLUBS","MARKET","PRO_STATS"]:
+	if nav_page in ["CLUBS","MARKET"]:
 		nav_page = "SCENE"
 	for key in nav_buttons.keys():
 		var button: Button = nav_buttons[key]
