@@ -83,7 +83,7 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var record: Dictionary = s["shared_matches"].get(id,{})
 	var played := int(record.get("played",0))
 	var rivals := int(s["rivals"].get(id,{}).get("played",0))
-	var known := played+rivals > 0
+	var known: bool = played+rivals > 0
 	var traits := Dialogue.traits(id)
 	var bond := Dialogue.bond(s,id)
 	var gap := _gap(c,p)
@@ -198,7 +198,7 @@ static func match_impression(c: Dictionary,result: Dictionary) -> Dictionary:
 static func _remember(c: Dictionary,s: Dictionary,id: String,impression: Dictionary,reaction: Dictionary,rival: bool = false) -> void:
 	var impact := float(impression["impact"])
 	var reason := str(impression["reason"])
-	var conflict := bool(reaction.get("role_conflict",false)) and float(reaction.get("stress",0.0)) > 2.0
+	var conflict: bool = bool(reaction.get("role_conflict",false)) and float(reaction.get("stress",0.0)) > 2.0
 	if conflict:
 		impact -= 0.50 + float(Dialogue.traits(id)["ambition"])*0.002
 		reason = "BAD MATCH IMPRESSION"
@@ -256,7 +256,7 @@ static func _migrate_friends(c: Dictionary, s: Dictionary) -> void:
 		if id in kept or id == "you" or _blocked(s,id):
 			continue
 		var shared := int(s["shared_matches"].get(id,{}).get("played",0))
-		var starter := id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
+		var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 		var p := contact_profile(c,id)
 		if starter or (not p.is_empty() and shared >= 3 and int(Dialogue.bond(s,id)["trust"]) >= 45 and _gap(c,p) <= 900):
 			kept.append(id)
@@ -345,7 +345,7 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 		return "RETIRED"
 	var s := social(c)
 	var p := contact_profile(c,id)
-	var guest := Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
+	var guest: bool = Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
 	if _gap(c,p) > party_gap(c):
@@ -376,8 +376,8 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
 	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(_gap(c,p))*0.00045 - maxf(0.0,fatigue-45.0)*0.004,0.08,0.96)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
-	var starter := id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
-	var accepted := online and not busy and (starter or roll < chance)
+	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
+	var accepted: bool = online and not busy and (starter or roll < chance)
 	Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
 	if not accepted:
 		return "PLAYER UNAVAILABLE" if not online or busy else "PARTY INVITATION DECLINED"
@@ -872,9 +872,9 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var friend: bool = id in s["friends"]
 	# Good games can produce a play-again offer before either side adds a friend.
 	var p := contact_profile(career,id)
-	var compatible := not p.is_empty() and _gap(career,p) <= party_gap(career)
+	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
 	var bond := Dialogue.bond(s,id)
-	var can_requeue := not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
+	var can_requeue: bool = not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1
