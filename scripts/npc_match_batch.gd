@@ -95,15 +95,12 @@ func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
-	if _workers()>1 and jobs.size()>1:
-		var task := _launch()
-		while not WorkerThreadPool.is_group_task_completed(task):
-			await tree.process_frame
-		WorkerThreadPool.wait_for_group_task_completion(task)
-	else:
-		for i in range(jobs.size()):
-			_execute(i)
-			await tree.process_frame
+	# Even one worker is useful: a low-core CPU must not run a full
+	# simulated match on the UI thread between two rendered frames.
+	var task := _launch()
+	while not WorkerThreadPool.is_group_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_group_task_completion(task)
 	return _collect()
 
 static func _valid_result(result: Dictionary) -> bool:
