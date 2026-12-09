@@ -40,6 +40,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const MatchIncidents = preload("res://scripts/match_incidents.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
@@ -175,6 +176,10 @@ var planner_running := false
 var planner_cancel := false
 var calendar_start_stamp := ""
 var room_quick_sim := false
+var incident_window: Control
+var incident_waiting := false
+var incident_event: Dictionary = {}
+var incident_answer := ""
 var match_status := ""
 var party_ids: Array = []
 var social_contact_id := ""
@@ -1919,6 +1924,9 @@ func _confirm_roles() -> void:
 		return
 	calendar_start_stamp = Calendar.stamp(career)
 	room_quick_sim = false
+	incident_waiting = false
+	incident_event = {}
+	incident_answer = ""
 	match_friend_notice = ""
 	_advance_clock(10, true)
 	role_selecting = false
@@ -1949,6 +1957,8 @@ func _confirm_roles() -> void:
 		_update_room_score()
 		await _wait_room(ROUND_SECONDS)
 		room_simulator.play_round(room_tactic, room_buy)
+		if not room_simulator.incident_pending.is_empty():
+			await _resolve_live_incident()
 		_advance_clock(2, true)
 		room_round = room_result["rounds"].size()
 		_update_room_score()
@@ -1956,6 +1966,128 @@ func _confirm_roles() -> void:
 	room_simulator = null
 
 
+# A dialog must survive page re-renders: it is attached to the root, not the
+# match page, and the round coroutine stops until an explicit answer.
+func _resolve_live_incident() -> void:
+	if room_simulator==null or room_simulator.incident_pending.is_empty(): return
+	incident_event = room_simulator.incident_pending.duplicate(true)
+	incident_waiting = true
+	incident_answer = ""
+	_show_incident_dialog()
+	while incident_waiting and is_inside_tree():
+		await get_tree().process_frame
+	if room_simulator!=null and not incident_answer.is_empty():
+		room_simulator.resolve_incident(incident_event,incident_answer)
+		_apply_incident_social(incident_event,incident_answer)
+	incident_event = {}
+
+func _apply_incident_social(event: Dictionary,action: String) -> void:
+	var target := str(event.get("target",""))
+	var speaker := str(event.get("speaker",""))
+	var other := speaker if target=="you" else target
+	if other=="you" or not [target,speaker].has("you"): return
+	var social := FaceitRules.social(career)
+	var effect := MatchIncidents.effect(action)
+	SocialDialogue.adjust(social,other,int(effect["trust"]),0,int(effect["tension"]))
+	var journal: Array = career.get("match_conflict_history",[])
+	journal.append({"day":int(career.get("day",1)),"npc":other,"action":action,"round":int(event["round"])})
+	while journal.size()>80: journal.pop_front()
+	career["match_conflict_history"] = journal
+
+func _choose_incident(action: String) -> void:
+	if not incident_waiting or not action in MatchIncidents.ACTIONS: return
+	incident_answer = action
+	incident_waiting = false
+	if is_instance_valid(incident_window):
+		incident_window.queue_free()
+		incident_window = null
+
+func _show_incident_dialog() -> void:
+	if not incident_waiting or incident_event.is_empty(): return
+	if is_instance_valid(incident_window):
+		incident_window.queue_free()
+	var shade := ColorRect.new()
+	shade.name = "MatchConflictOverlay"
+	shade.color = Color(0.025,0.030,0.042,0.90)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	incident_window = shade
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(700,0)
+	frame.add_theme_stylebox_override("panel",_make_style(Color("#161b26"),Color("#e47143"),14))
+	center.add_child(frame)
+	var pad := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,18)
+	frame.add_child(pad)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",10)
+	pad.add_child(body)
+	var ru := ui_language=="ru"
+	var map_name := str(room_result.get("map","MIRAGE"))
+	body.add_child(_label("FACEIT  /  "+map_name.to_upper()+"  /  "+(("РАУНД %d" if ru else "ROUND %d")%int(incident_event["round"])),13,FACEIT_ORANGE,true))
+	var score_line := HBoxContainer.new()
+	body.add_child(score_line)
+	score_line.add_child(_label("%d" % int(room_result.get("our_score",0)),35,FACEIT_ORANGE,true))
+	score_line.add_child(_label("  :  ",31,MUTED,true))
+	score_line.add_child(_label("%d" % int(room_result.get("enemy_score",0)),35,BLUE,true))
+	var board: Array = room_result.get("scoreboard",[])
+	var speaker_index := int(incident_event.get("speaker_index",-1))
+	var target_index := int(incident_event.get("target_index",-1))
+	if speaker_index<0 or speaker_index>=board.size() or target_index<0 or target_index>=board.size():
+		_choose_incident("CALM")
+		return
+	var npc: Dictionary = board[speaker_index]
+	var victim: Dictionary = board[target_index]
+	var speaker_row := HBoxContainer.new()
+	speaker_row.add_theme_constant_override("separation",12)
+	body.add_child(speaker_row)
+	speaker_row.add_child(VisualAssets.view(VisualAssets.portrait(str(npc["id"])),Vector2(62,62)))
+	var identity := VBoxContainer.new()
+	speaker_row.add_child(identity)
+	identity.add_child(_label(str(npc["name"]),19,TEXT,true))
+	identity.add_child(_label(("%s · %s" if ru else "%s · %s")%[str(incident_event["speaker_kd"]),("Тиммейт" if ru else "Teammate")],12,MUTED,false))
+	var title := _label("КОНФЛИКТ В МАТЧЕ" if ru else "MATCH CONFLICT",22,TEXT,true)
+	body.add_child(title)
+	var quote := _label("«"+MatchIncidents.accusation(int(incident_event["variant"]),victim,npc,ui_language)+"»",17,TEXT,false)
+	quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(quote)
+	body.add_child(_label("Твой ответ" if ru else "Your response",12,FACEIT_ORANGE,true))
+	var actions: Array = MatchIncidents.choices(incident_event,int(room_result.get("our_score",0))*353+int(room_result.get("enemy_score",0))*17)
+	var descriptors := {
+		"FOCUS":["Собраться","Временный бонус к форме"],
+		"RUDE":["Ответить грубо","Падает сыгранность и доверие"],
+		"DUEL":["Вызвать на 1×1","Обостряет отношения"],
+		"GRIEF":["Руинить","Серьёзный штраф к эффективности"],
+		"CALM":["Успокоить","Снижает напряжение"]
+	}
+	var english := {
+		"FOCUS":["Focus","Temporary form improvement"],
+		"RUDE":["Respond rudely","Less cohesion and trust"],
+		"DUEL":["Challenge to 1v1","Raises tension"],
+		"GRIEF":["Stop cooperating","Major performance penalty"],
+		"CALM":["Defuse","Reduces tension"]
+	}
+	for i in range(actions.size()):
+		var key := str(actions[i])
+		var details: Array = descriptors[key] if ru else english[key]
+		var choice := Button.new()
+		choice.custom_minimum_size = Vector2(640,64)
+		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		choice.clip_text = true
+		choice.text = "%d   %s\n%s" % [i+1,MatchIncidents.answer(key,int(incident_event["variant"])+i*31,ui_language),str(details[1])]
+		choice.tooltip_text = str(details[0])+" · "+str(details[1])
+		choice.add_theme_font_size_override("font_size",13)
+		choice.add_theme_color_override("font_color",TEXT)
+		choice.add_theme_color_override("font_hover_color",FACEIT_ORANGE)
+		choice.add_theme_stylebox_override("normal",_make_style(Color("#222937"),Color("#343e50"),9))
+		choice.add_theme_stylebox_override("hover",_make_style(Color("#303849"),FACEIT_ORANGE,9))
+		choice.pressed.connect(Callable(self,"_choose_incident").bind(key))
+		body.add_child(choice)
+	body.add_child(_label("Матч остановлен до выбора ответа." if ru else "Match paused until you choose.",12,MUTED,false))
 func _wait_room(seconds: float) -> void:
 	var remaining := seconds * match_pacing_scale
 	while remaining > 0.0:
