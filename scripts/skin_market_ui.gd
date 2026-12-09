@@ -413,6 +413,8 @@ func refresh() -> void:
 		var goals := {"PC":loc("Обновить ПК","PC upgrade"),"HOME":loc("Дом / быт","Home"),"TRAVEL":loc("Путешествие","Travel"),"RESERVE":loc("Накопления","Savings")}
 		var wish := Market.item(str(f.get("wish","")))
 		finance_label.text = loc("Свободные деньги: $%d · %s · Цель: %s\nМечтает о: %s · Доходы: $%d · Расходы: $%d","Cash: $%d · %s · Goal: %s\nWants: %s · Income: $%d · Expenses: $%d") % [int(f["balance"]),styles.get(f["style"],""),goals.get(f["life_goal"],""),wish.get("name","—"),int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"]),int(f["living"])+int(f["goals_spent"])+int(f["spent_skin"])]
+		if int(f.get("case_count",0))>0:
+			finance_label.text+=loc("\nОткрыто кейсов: %d · Потрачено: $%d","\nCases opened: %d · Spent: $%d")%[int(f["case_count"]),int(f.get("case_spent",0))]
 		if f.has("collection_goal"):
 			finance_label.text += loc("\nЦель: $%d · Желанный размер коллекции: %d","\nGoal: $%d · Preferred collection size: %d") % [int(f["goal_cost"]),int(f["collection_goal"])]
 	elif owns() and market_view=="market":
@@ -740,6 +742,7 @@ func _refresh_peer() -> void:
 		detail.add_child(ui._nickname_button(owner,str(q["name"]),14))
 		var info := Label.new()
 		info.text=loc("Запрос $%d · Рынок $%d · ещё %d дн.","Ask $%d · Market $%d · %d days left") % [q["ask"],Market.price(ui.career,key),maxi(0,int(q["expires"])-int(ui.career.get("day",1)))]
+		if str(q.get("source",""))=="case": info.text+=loc(" · Выпало из кейса"," · Case drop")
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(info)
 		if Peer.friend(ui.career,owner):
