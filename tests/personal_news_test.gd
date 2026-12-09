@@ -63,6 +63,24 @@ func _run() -> void:
 		filter.pressed.emit()
 		await process_frame
 		assert(game.get_meta("news_filter")==key)
+	var search := body.find_child("NewsSearch",true,false) as LineEdit
+	assert(search!=null)
+	search.text="zzzzQA-no-event"
+	search.text_submitted.emit(search.text)
+	await process_frame
+	assert(body.find_child("NewsHero",true,false)==null and game.get_meta("news_query")=="zzzzQA-no-event")
+	var clear := body.find_child("NewsSearchClear",true,false) as Button
+	clear.pressed.emit()
+	await process_frame
+	assert(body.find_child("NewsHero",true,false)!=null and game.get_meta("news_query")=="")
+	var archive_tab := body.find_child("NewsFilter_ARCHIVE",true,false) as Button
+	assert(archive_tab!=null)
+	archive_tab.pressed.emit()
+	await process_frame
+	assert(game.get_meta("news_filter")=="ARCHIVE")
+	var all_tab := body.find_child("NewsFilter_ALL",true,false) as Button
+	all_tab.pressed.emit()
+	await process_frame
 	var initial := News.collect(career)
 	var first: Dictionary = initial[Journal.featured(career,initial)]
 	var key := str(first["key"])

@@ -58,6 +58,8 @@ func _run() -> void:
 		assert(c["personal_news"]["archive"].size()<=News.ARCHIVE_LIMIT)
 		assert(News.collect(c).size()<=News.LIMIT)
 	assert(News.saved(c,"npc-match:friend:11:19"))
+	assert(News.collect(c,"ARCHIVE").size()==c["personal_news"]["archive"].size())
+	assert(News.collect(c,"ARCHIVE").size()>News.LIMIT)
 	assert(c["personal_news"]["elo_crossings"]["1000"]==1)
 	print("PASS: 500 daily journal cycles, capped archive, stable milestones and bookmarked articles; %d ms"%((Time.get_ticks_usec()-started)/1000))
 	var saved := JSON.parse_string(JSON.stringify(c)) as Dictionary

@@ -88,6 +88,7 @@ static func _category(ui, key: String) -> String:
 		"SCENE": return _t(ui,"ПРО-СЦЕНА","PRO SCENE")
 		"SAVED": return _t(ui,"СОХРАНЁННОЕ","SAVED")
 		"UNREAD": return _t(ui,"НОВОЕ","UNREAD")
+		"ARCHIVE": return _t(ui,"АРХИВ","ARCHIVE")
 	return _t(ui,"ВСЕ","ALL")
 
 static func _open_mail(ui, id: int) -> void:
@@ -190,18 +191,42 @@ static func build(ui, parent: Control) -> void:
 	root.add_child(ui._label(_t(ui,"Персональная новостная лента","Personal news feed"),27,ui.TEXT,true))
 	root.add_child(ui._label(_t(ui,"Твоя карьера, знакомые и события игрового мира","Your career, contacts and simulated world events"),13,ui.MUTED,false))
 	var filter := str(ui.get_meta("news_filter","ALL"))
-	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","SAVED","UNREAD"]: filter = "ALL"
+	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","SAVED","UNREAD","ARCHIVE"]: filter = "ALL"
 	var bar := HFlowContainer.new()
 	bar.add_theme_constant_override("h_separation",6)
 	root.add_child(bar)
-	for key in ["ALL","PERSONAL","CONTACTS","SCENE","UNREAD","SAVED"]:
+	for key in ["ALL","PERSONAL","CONTACTS","SCENE","UNREAD","SAVED","ARCHIVE"]:
 		var button: Button = ui._button(_category(ui,key),func():
 			ui.set_meta("news_filter",key)
 			ui.set_meta("news_page",0)
 			ui._show_page("NEWS"),filter==key)
 		button.name = "NewsFilter_"+key
 		bar.add_child(button)
+	var query := str(ui.get_meta("news_query", ""))
+	var search := LineEdit.new()
+	search.name = "NewsSearch"
+	search.placeholder_text = _t(ui,"Поиск в ленте","Search feed")
+	search.max_length = 80
+	search.text = query
+	search.custom_minimum_size = Vector2(150,30)
+	bar.add_child(search)
+	var submit := func(value: String):
+		ui.set_meta("news_query",value.strip_edges())
+		ui.set_meta("news_page",0)
+		ui._show_page("NEWS")
+	search.text_submitted.connect(submit)
+	var search_button: Button = ui._button(_t(ui,"Найти","Find"),func(): submit.call(search.text),false)
+	search_button.name = "NewsSearchSubmit"
+	bar.add_child(search_button)
+	if not query.is_empty():
+		var clear: Button = ui._button("×",func(): submit.call(""),false)
+		clear.name = "NewsSearchClear"
+		clear.custom_minimum_size.x = 28
+		bar.add_child(clear)
 	var rows := collect(ui.career,filter)
+	if not query.is_empty():
+		var needle := query.to_lower()
+		rows = rows.filter(func(row): return (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))).to_lower().contains(needle))
 	if filter=="ALL" and not rows.is_empty():
 		var featured := Data.featured(ui.career,rows)
 		if featured>0:
@@ -250,8 +275,13 @@ static func build(ui, parent: Control) -> void:
 	side.add_child(ui._button(_t(ui,"Карьерная почта","Career mailbox"),Callable(ui,"_open_career_page").bind("INBOX"),false))
 	side.add_child(ui._button(_t(ui,"Профессиональная сцена","Professional scene"),Callable(ui,"_open_career_page").bind("SCENE"),false))
 	if rows.is_empty():
-		var empty: VBoxContainer = ui._card(feed,_t(ui,"Пока нет событий","No events yet"),"",0)
-		empty.add_child(ui._label(_t(ui,"Новости появятся после матчей, трансферов и других реальных событий карьеры.","News appears after matches, transfers and other actual career events."),14,ui.MUTED,false))
+		var heading := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
+		var empty: VBoxContainer = ui._card(feed,heading,"",0)
+		var hint := _t(ui,"Попробуй другой запрос или фильтр.","Try another search or filter.") if not query.is_empty() else _t(ui,"Новости появятся после матчей, трансферов и других реальных событий карьеры.","News appears after matches, transfers and other actual career events.")
+		if query.is_empty() and filter=="SAVED": hint = _t(ui,"Нажми звёздочку на новости, чтобы сохранить её.","Use the star on a story to save it.")
+		elif query.is_empty() and filter=="UNREAD": hint = _t(ui,"Все новости в этой ленте прочитаны.","You're caught up with this feed.")
+		elif query.is_empty() and filter=="ARCHIVE": hint = _t(ui,"Важные события сохраняются после матчей и смены дня.","Major stories are archived after matches and day changes.")
+		empty.add_child(ui._label(hint,14,ui.MUTED,false))
 		return
 	_article(ui,feed,visible[0],true)
 	if visible.size()>1:

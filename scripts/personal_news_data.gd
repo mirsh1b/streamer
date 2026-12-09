@@ -3,6 +3,7 @@ const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
 const READ_LIMIT := 400
+const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"]}
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -189,10 +190,9 @@ static func _valid(row: Dictionary,today: int) -> bool:
 	if not row.get("key") is String or str(row.get("key","")).is_empty() or not row.get("data") is Dictionary or not str(row.get("category","")) in ["PERSONAL","CONTACTS","SCENE"]: return false
 	if not row.get("day") is int and not row.get("day") is float: return false
 	if int(row["day"])<0 or int(row["day"])>today: return false
-	var fields := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"]}
 	var source := str(row.get("source",""))
-	if not fields.has(source): return false
-	for key in fields[source]:
+	if not SOURCE_FIELDS.has(source): return false
+	for key in SOURCE_FIELDS[source]:
 		if not row["data"].has(key): return false
 	if source in ["NPC_MATCH","DM","TRANSFER","RIVAL"] and not row.get("person") is String: return false
 	if source=="MATCH" and not row.has("milestone"): return false
@@ -278,7 +278,7 @@ static func collect(c: Dictionary,category: String = "ALL") -> Array:
 	var live_mail := {}
 	for row in live_rows(c):
 		if not _valid(row,today): continue
-		merged[row["key"]] = row
+		if category!="SAVED" or not bookmarks.has(row["key"]) or row["source"]=="MAIL": merged[row["key"]] = row
 		if row["source"]=="MAIL": live_mail[row["key"]] = true
 	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[]}
 	var selected: Array = []
@@ -292,6 +292,7 @@ static func collect(c: Dictionary,category: String = "ALL") -> Array:
 		if row["source"]=="RIVAL" and (row.get("id","") in _array(social.get("blocked")) or row.get("id","") in _array(social.get("muted"))): continue
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]) and category!="SAVED": continue
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
+		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]): continue
 		if category=="UNREAD" and read(c,str(row["key"])): continue
 		if category in buckets and row["category"]!=category: continue
 		row = row.duplicate(false)
@@ -301,7 +302,7 @@ static func collect(c: Dictionary,category: String = "ALL") -> Array:
 		selected.append(row)
 	if category not in ["ALL","UNREAD"]:
 		selected.sort_custom(_sort)
-		return selected.slice(0,LIMIT)
+		return selected.slice(0,ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT)
 	for group in buckets.values(): group.sort_custom(_sort)
 	var out: Array = []
 	while out.size()<LIMIT:
@@ -324,7 +325,6 @@ static func featured(c: Dictionary,rows: Array) -> int:
 		var score := 100-age*10+int(row.get("priority",0))*12
 		if row["category"]=="PERSONAL": score+=14
 		elif row["category"]=="CONTACTS": score+=7
-		if not read(c,str(row["key"])): score+=5
 		if score>best_score:
 			best_score=score
 			best=i
