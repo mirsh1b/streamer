@@ -214,6 +214,8 @@ var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
 var stats_page := 0
+var cs_update_tab := "NOTES"
+var cs_update_serial := -1
 var ui_language := "ru"
 var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
@@ -591,7 +593,7 @@ func _show_page(page_id: String) -> void:
 	# Standalone sites do not need an empty or unrelated career sidebar.
 	var local_pages: Array = BrowserShell.local_pages(page_id)
 	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
-	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE"]
+	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES"]
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
 		page_container.theme = AimUI.platform_theme()
@@ -649,6 +651,9 @@ func _show_page(page_id: String) -> void:
 		"FACEIT":
 			top_title.text = "FACEIT MATCHMAKING"
 			_build_faceit()
+		"CS_UPDATES":
+			top_title.text = "CS 2 UPDATES"
+			load("res://scripts/cs_updates_ui.gd").build(self)
 		"CYBERSHOKE":
 			top_title.text = "CYBERSHOKE"
 			DMUI.build(self)
@@ -3467,6 +3472,16 @@ func _simulate_remaining() -> void:
 		_show_page("FACEIT")
 
 
+func _select_cs_update(tab: String,serial: int) -> void:
+	if active_page!="CS_UPDATES" or match_busy or activity_busy or not tab in ["NOTES","META"]: return
+	cs_update_tab=tab
+	cs_update_serial=maxi(-1,serial)
+	_show_page("CS_UPDATES")
+
+func _refresh_cs_updates() -> void:
+	if active_page=="CS_UPDATES" and not match_busy and not activity_busy:
+		_show_page("CS_UPDATES")
+
 func _refresh_clock() -> void:
 	if career.is_empty():
 		return
@@ -3500,6 +3515,9 @@ func _refresh_clock() -> void:
 		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 	if is_instance_valid(calendar_counts_label):
 		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
+	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
+		set_meta("cs_updates_day",int(career.get("day",1)))
+		_refresh_cs_updates.call_deferred()
 	if active_page=="OVERVIEW" and is_instance_valid(page_container):
 		var dashboard = _cyber_dashboard()
 		if dashboard!=null: dashboard.refresh_clock(self)
@@ -4810,7 +4828,7 @@ func _cyber_band() -> int:
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
 		return
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4822,7 +4840,7 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","CS_UPDATES","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return

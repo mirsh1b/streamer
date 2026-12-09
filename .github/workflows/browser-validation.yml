@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/cs_updates_ui.gd'
+      - 'scripts/cs_meta.gd'
+      - 'tests/cs_updates_ui_test.gd'
       - 'scripts/personal_news.gd'
       - 'scripts/personal_news_data.gd'
       - 'scripts/news_event_snapshot.gd'
@@ -26,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test, personal_news_journal_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -47,11 +50,19 @@ jobs:
           TEST: ${{ matrix.test }}
         run: |
           set -euo pipefail
-          timeout 120s godot --headless --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          if [ "$TEST" = cs_updates_ui_test ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xvfb xauth
+            timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          else
+            timeout 120s godot --headless --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          fi
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
           grep -F 'PASS:' "test-output/$TEST.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ${{ matrix.test }}
-          path: test-output/*.log
+          path: |
+            test-output/*.log
+            test-output/cs-updates-*.png
