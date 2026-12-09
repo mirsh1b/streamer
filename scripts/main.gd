@@ -1990,6 +1990,12 @@ func _apply_incident_social(event: Dictionary,action: String) -> void:
 	var social := FaceitRules.social(career)
 	var effect := MatchIncidents.effect(action)
 	SocialDialogue.adjust(social,other,int(effect["trust"]),0,int(effect["tension"]))
+	if action=="DUEL":
+		var day := int(career.get("day",1))
+		var chance := clampf(0.25+MatchIncidents.toxicity(other)*0.45,0.25,0.70)
+		var roll := float(posmod(("%s/%d/%d"%[other,day,int(event["round"])]).hash(),10000))/10000.0
+		if roll<chance and not FaceitRules.is_blocked(career,other) and not other in social["muted"] and not Moderation.banned(career,other,day) and not social["duel_offers"].has(other) and social["duel_offers"].size()<2:
+			social["duel_offers"][other]={"day":day,"expires":day+2,"mode":"RIFLE","kills":0,"rating":0.0,"source":"MATCH_CONFLICT"}
 	var journal: Array = career.get("match_conflict_history",[])
 	journal.append({"day":int(career.get("day",1)),"npc":other,"action":action,"round":int(event["round"])})
 	while journal.size()>80: journal.pop_front()
@@ -2027,7 +2033,7 @@ func _show_incident_dialog() -> void:
 	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,18)
 	frame.add_child(pad)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(610,0)
+	scroll.custom_minimum_size = Vector2(610, minf(610.0,maxf(240.0,get_viewport_rect().size.y-90.0)))
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(scroll)
