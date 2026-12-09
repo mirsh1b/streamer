@@ -85,6 +85,9 @@ static func _action(ui,title: String,callback: Callable,primary: bool = false) -
 	b.add_theme_stylebox_override("normal",ui._make_style(Color("#315676") if primary else BG,LINE,3))
 	b.add_theme_stylebox_override("hover",ui._make_style(Color("#3a668a"),BLUE,3))
 	b.add_theme_color_override("font_color",WHITE)
+	b.add_theme_color_override("font_hover_color",WHITE)
+	b.add_theme_color_override("font_pressed_color",WHITE)
+	b.add_theme_stylebox_override("pressed",ui._make_style(Color("#426584"),BLUE,3))
 	return b
 
 static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key: String,label: String,labels: Array,values: Array) -> void:
@@ -300,13 +303,13 @@ static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var id := str(opts["player"])
 	body.add_child(_action(ui,loc(ui,"BACK TO PLAYERS","К ИГРОКАМ"),_view.bind(ui,body,opts,"players")))
-	var played := Stats.player_maps(maps,id)
+	var played := Stats.player_maps(maps,id,str(opts["team"]))
 	if played.is_empty():
 		return
 	var personal_maps: Array = []
 	for entry in played:
 		personal_maps.append(entry["match"])
-	var all := Stats.rankings(personal_maps)
+	var all := Stats.rankings(personal_maps,1,"","rating",str(opts["team"]))
 	var box := panel(ui,body)
 	for p in all:
 		if p["id"] != id:
