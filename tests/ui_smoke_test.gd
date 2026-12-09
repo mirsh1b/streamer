@@ -477,7 +477,7 @@ func _run() -> void:
 	assert(game.get("room_open"), "Completed match room must remain visible.")
 	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)
 	assert(last_match["lobby"]["ours"][1]["id"] == "npc_0000" and last_match["lobby"]["ours"][2]["id"] == "npc_0001")
-	assert(career["faceit_players"].size() == 1000)
+	assert(career["faceit_players"].size() == 1030)
 	assert(career["faceit_history"].size() == 1)
 	assert(int(saves.call("load_career")["matches"]) == 1, "Career was not saved.")
 	if DisplayServer.get_name() != "headless":

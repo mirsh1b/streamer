@@ -25,7 +25,7 @@ func _require(ok: bool, message: String) -> bool:
 func _check(c: Dictionary) -> bool:
 	var state := Life.ensure(c)
 	var index := Life.index(c)
-	if not _require(index.size() == 1000, "NPC population changed"):
+	if not _require(index.size() == World.POPULATION, "NPC population changed"):
 		return false
 	var assigned := {}
 	for kind in ["clubs", "mixes"]:
@@ -73,7 +73,7 @@ func _initialize() -> void:
 				save.free()
 				return
 			var loaded := save.load_career()
-			if not _require(int(loaded["day"]) == int(c["day"]) and loaded["faceit_players"].size() == 1000, "Annual save reload mismatch"):
+			if not _require(int(loaded["day"]) == int(c["day"]) and loaded["faceit_players"].size() == World.POPULATION, "Annual save reload mismatch"):
 				save.free()
 				return
 			c = loaded

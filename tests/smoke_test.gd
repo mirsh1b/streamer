@@ -56,7 +56,7 @@ func _initialize() -> void:
 	var world_career := GameData.fresh_career()
 	FaceitWorld.ensure_world(world_career)
 	var table := FaceitWorld.ladder(world_career)
-	assert(table.size() == 1001)
+	assert(table.size() == FaceitWorld.POPULATION + 1)
 	var ids := {}
 	var names := {}
 	for p in world_career["faceit_players"]:
@@ -111,7 +111,7 @@ func _initialize() -> void:
 	assert(save_manager.save_career(save_probe), "Career save must succeed.")
 	var loaded := save_manager.load_career()
 	assert(int(loaded["elo"]) == 777, "Career save must round-trip.")
-	assert(loaded["faceit_players"].size() == 1000 and loaded["faceit_history"].size() == 1)
+	assert(loaded["faceit_players"].size() == FaceitWorld.POPULATION and loaded["faceit_history"].size() == 1)
 	# Rotation, corrupted primary, old-schema fields and interrupted first save.
 	save_probe["elo"] = 888
 	assert(save_manager.save_career(save_probe))

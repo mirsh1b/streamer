@@ -37,7 +37,7 @@ func _initialize() -> void:
 		if day % 30 == 0 or day == days + 1:
 			var report := Balance.snapshot(c["faceit_players"])
 			assert(_total(c) == initial_total)
-			assert(int(report["count"]) == 1000)
+			assert(int(report["count"]) == World.POPULATION)
 			var ids := {}
 			for p in c["faceit_players"]:
 				assert(not ids.has(p["id"]))
@@ -61,7 +61,7 @@ func _initialize() -> void:
 					assert(mastery >= 1.0 and mastery <= 100.0)
 					role_totals[key] += mastery
 			for role in Roles.ROLES:
-				role_totals[role] = float(role_totals[role]) / 1000.0
+				role_totals[role] = float(role_totals[role]) / float(World.POPULATION)
 			report["role_mean_mastery"] = role_totals
 			report["preferred_roles"] = role_counts
 			report["skill_bands_20"] = skill_bands

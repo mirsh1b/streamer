@@ -85,7 +85,7 @@ func _run() -> void:
 	assert(current_scene.get("career")["player_name"] == "StartupProbe")
 	assert(int(current_scene.get("career")["elo"]) == 1777)
 	assert(int(current_scene.get("career")["day"]) == 42)
-	assert(current_scene.get("career")["faceit_players"].size() == 1000)
+	assert(current_scene.get("career")["faceit_players"].size() == 1030)
 	var restored: Dictionary = current_scene.get("career")
 	assert(int(Pro.state(restored)["balance"]) == 4200)
 	assert(int(restored["tournaments"]["player_titles"]) == 2)

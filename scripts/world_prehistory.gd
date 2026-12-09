@@ -99,7 +99,7 @@ static func _read_cache(key: String) -> Dictionary:
 	file.close()
 	if not data is Dictionary or str(data.get("key", "")) != key:
 		return {}
-	if not data.get("players", []) is Array or data["players"].size() != 1000 or not data.get("aliases", {}) is Dictionary:
+	if not data.get("players", []) is Array or data["players"].size() != 1030 or not data.get("aliases", {}) is Dictionary:
 		return {}
 	if not data.get("archive", {}) is Dictionary:
 		return {}
@@ -112,7 +112,7 @@ static func _read_cache(key: String) -> Dictionary:
 
 # Reject incomplete generation and invalid cached templates before saving a slot.
 static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
-	if int(archive.get("match_count", 0)) != MAIN_WAVES * 100 + ALIAS_WAVES * aliases.size():
+	if int(archive.get("match_count", 0)) != MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size():
 		return false
 	if not archive.get("maps", []) is Array or archive["maps"].size() != int(archive["match_count"]):
 		return false
@@ -143,7 +143,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	var players: Array = c["faceit_players"]
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
-	var total := MAIN_WAVES * 100 + ALIAS_WAVES * aliases.size()
+	var total := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
 	if progress.is_valid():
 		progress.call("cache", 0, total, 0)
 	var key := _cache_key(players, aliases)

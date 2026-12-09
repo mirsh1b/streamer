@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var old_matches := int(p["matches"])
 	Rules.set_friend(c, id, true)
 	assert(Gen.replace(c, 0, 28))
-	assert(c["faceit_players"].size() == 1000)
+	assert(c["faceit_players"].size() == 1030)
 	var rookie: Dictionary = c["faceit_players"][0]
 	assert(rookie["id"] != id and rookie["population_slot"] == 0)
 	assert(int(rookie["matches"]) == 0 and int(rookie["elo"]) >= 500 and int(rookie["elo"]) <= 800)

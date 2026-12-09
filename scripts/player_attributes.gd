@@ -10,12 +10,16 @@ const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
 const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
 # Account aliases never receive their own talent lottery.
 static func talent_class(identity: String) -> String:
 	if identity == "you":
 		return "PLAYER"
+	var stream := Streamers.reference(identity)
+	if not stream.is_empty():
+		return str(stream["talent"])
 	var slot := absi(identity.hash()) % 1000
 	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
 		var number := int(identity.trim_prefix("npc_"))
@@ -75,6 +79,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	rng.seed = (id + "/potential-v1").hash()
 	var current := overall(data)
 	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
+	if reference.is_empty():
+		reference = Streamers.reference(id)
 	var first_reference := not reference.is_empty() and not bool(data.get("real_profile_v1",false))
 	if first_reference:
 		current = float(reference["base"])
@@ -119,6 +125,9 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	if first_reference:
 		data["real_profile_v1"] = true
 		data["reference_top20_2025"] = int(reference["rank"])
+		if reference.has("source_elo"):
+			data["reference_faceit_elo"] = int(reference["source_elo"])
+			data["reference_status"] = reference["reference_status"]
 		if reference.has("rating_vs_top20_2025"):
 			data["reference_rating_vs_top20_2025"] = float(reference["rating_vs_top20_2025"])
 		data["reference_role_known"] = bool(reference["role_known"])

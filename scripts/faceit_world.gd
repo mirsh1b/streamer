@@ -16,7 +16,9 @@ const Generations = preload("res://scripts/npc_generations.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Schema = preload("res://scripts/save_schema.gd")
-const POPULATION := 1000
+const Streamers = preload("res://scripts/russian_streamers.gd")
+const BASE_POPULATION := Streamers.BASE_POPULATION
+const POPULATION := Streamers.TOTAL
 const FLOOR := 400
 const PARTY_LIMIT := 4
 const ACCOUNT_BUYER_CHANCE := 0.015
@@ -34,6 +36,19 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Form.ensure(career,"you")
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
+	# Old saves gain the extra slots once, without rebuilding existing careers.
+	if players.size()==BASE_POPULATION and not bool(career.get("streamer_expansion_v1",false)):
+		var valid_base := true
+		for i in range(BASE_POPULATION):
+			var row = players[i]
+			if not row is Dictionary or int(row.get("population_slot",i if str(row.get("id",""))=="npc_%04d"%i else -1))!=i:
+				valid_base = false
+				break
+		if valid_base:
+			for slot in range(BASE_POPULATION,POPULATION):
+				players.append(_streamer(career,slot))
+			career["faceit_players"] = players
+			career["streamer_expansion_v1"] = true
 	var intact := players.size() == POPULATION
 	if intact and not bool(career.get("population_schema_v3", false)):
 		for i in range(POPULATION):
@@ -104,12 +119,12 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		for team in division["teams"]:
 			for nickname in team["players"]:
 				pro_tiers[str(nickname)] = str(division["tier"])
-	for i in range(POPULATION):
+	for i in range(BASE_POPULATION):
 		names.append(Nicknames.for_index(i))
 	var generated: Array = []
 	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
 	# Put five signature stars in the existing highest Elo slots, preserving total Elo.
-	var elite_indices: Array = range(POPULATION)
+	var elite_indices: Array = range(BASE_POPULATION)
 	elite_indices.sort_custom(func(x: int,y: int) -> bool: return int(ratings[x])>int(ratings[y]))
 	var star_indices := [30,31,35,39,40]
 	var best_values: Array = []
@@ -121,7 +136,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		var held = ratings[target]
 		ratings[target] = ratings[source]
 		ratings[source] = held
-	for i in range(POPULATION):
+	for i in range(BASE_POPULATION):
 		var elo := int(ratings[i])
 		var raw_skill := Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0)
 		var kind := Attributes.talent_class("npc_%04d" % i)
@@ -145,7 +160,17 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		Roles.init_profile(player)
 		Form.ensure(player)
 		generated.append(player)
+	# Publish the base first so nickname collision checks see every existing player.
 	career["faceit_players"] = generated
+	for slot in range(BASE_POPULATION,POPULATION):
+		var old: Dictionary = previous.get(slot,{})
+		if not old.is_empty():
+			generated.append(old)
+		elif Generations.retired(career,Streamers.identity(slot)):
+			generated.append(Generations.newcomer(career,slot,int(career.get("day",1))))
+		else:
+			generated.append(_streamer(career,slot))
+	career["streamer_expansion_v1"] = true
 	career["population_schema_v3"] = true
 	career["world_fields_checked_v4"] = true
 	career["attributes_migrated"] = true
@@ -170,6 +195,26 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	if fresh_world:
 		Prehistory.generate(career, progress)
 
+# The added public identities occupy dedicated slots and use disjoint IDs
+# from the monotonically allocated youth generation IDs.
+static func _streamer(c: Dictionary, slot: int) -> Dictionary:
+	var id := Streamers.identity(slot)
+	var source := Streamers.reference(id)
+	var candidate := str(source["name"])
+	var display := candidate
+	var suffix := 1
+	while not Accounts.valid_name(c,display):
+		display = candidate.left(15)+"_"+str(suffix)
+		suffix += 1
+	var day := int(c.get("day",1))
+	var p := {"id":id,"population_slot":slot,"name":display,"public_handle":candidate,"npc_category":"STREAMER","streamer_pack":true,"reference_stats":source.duplicate(true),"country":"EU","elo":int(source["seed_elo"]),"skill":float(source["base"]),"matches":0,"history":[],"day":day,"preferred_role":source["role"]}
+	Attributes.ensure(p)
+	Roles.init_profile(p)
+	Form.ensure(p)
+	Life._init_player(p,day)
+	p.erase("day")
+	return p
+
 # Seed once per save. Never rewrite historical match records in a migrated career.
 static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 	if bool(career.get("account_buyers_initialized", false)):
@@ -183,7 +228,7 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 	var candidates: Array = []
 	for p in career["faceit_players"]:
 		var life: Dictionary = p.get("career_life", {})
-		if protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
+		if bool(p.get("streamer_pack",false)) or protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
 			continue
 		# A bought account already occupies a high-Elo slot. Do not inflate
 		# the population or rewrite the rating of an existing save.

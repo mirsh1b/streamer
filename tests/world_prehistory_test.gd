@@ -8,7 +8,7 @@ func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
-	assert(int(archive["match_count"]) == 2000 + 10 * Accounts.state(c)["npc"].size())
+	assert(int(archive["match_count"]) == 20 * (World.POPULATION / 10) + 10 * Accounts.state(c)["npc"].size())
 	var ratings: Dictionary = archive["seed_ratings"].duplicate()
 	var counts := {}
 	var rounds := 0
@@ -54,5 +54,19 @@ func _initialize() -> void:
 	assert(int(independent["faceit_players"][0]["elo"]) != 9999)
 	World.ensure_world(c)
 	assert(int(c["faceit_players"][0]["elo"]) == 9999)
+	# Old-slot upgrade must preserve existing identity records and not add twice.
+	var legacy: Dictionary = independent.duplicate(true)
+	legacy["faceit_players"] = legacy["faceit_players"].slice(0,1000)
+	legacy.erase("streamer_expansion_v1")
+	var old_rows: Array = legacy["faceit_players"].duplicate(true)
+	World.ensure_world(legacy)
+	assert(legacy["faceit_players"].size()==1030)
+	for i in range(1000):
+		assert(legacy["faceit_players"][i]==old_rows[i])
+	for i in range(1000,1030):
+		assert(legacy["faceit_players"][i]["matches"]==0)
+		assert(legacy["faceit_players"][i]["history"].is_empty())
+	World.ensure_world(legacy)
+	assert(legacy["faceit_players"].size()==1030)
 	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, cache isolation.")
 	quit()

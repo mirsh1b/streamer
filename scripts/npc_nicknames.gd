@@ -128,11 +128,11 @@ static func migrate(career: Dictionary) -> void:
 		for p in career.get("npc_generations", {}).get(key, {}).values():
 			reserved[str(p.get("name", "")).to_lower()] = true
 	for p in career.get("faceit_players", []):
-		if p.has("debut_day"):
+		if p.has("debut_day") or bool(p.get("streamer_pack",false)):
 			reserved[str(p["name"]).to_lower()] = true
 	for p in career.get("faceit_players",[]):
 		var id := str(p["id"])
-		if p.has("debut_day"):
+		if p.has("debut_day") or bool(p.get("streamer_pack",false)):
 			continue
 		var index := int(id.trim_prefix("npc_"))
 		var candidate := for_index(index)

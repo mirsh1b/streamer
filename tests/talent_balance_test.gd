@@ -12,7 +12,8 @@ func _initialize() -> void:
 	var sum_ovr := 0.0
 	for p in c["faceit_players"]:
 		var d := A.ensure(p)
-		counts[d["talent_class"]] += 1
+		if not bool(p.get("streamer_pack",false)):
+			counts[d["talent_class"]] += 1
 		assert(float(d["potential"]) + 0.1 >= A.overall(d))
 		high += int(A.overall(d) >= 90.0)
 		sum_ovr += A.overall(d)
@@ -74,10 +75,10 @@ func _initialize() -> void:
 		if profile["talent_class"]=="PRODIGY":
 			assert(profile.has("signature_style"))
 			signatures[profile["signature_style"]] = true
-	assert(unique_names.size()==1000 and signatures.size()==5)
+	assert(unique_names.size()==W.POPULATION and signatures.size()==5)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(c))
 	W.ensure_world(saved)
-	for i in range(1000):
+	for i in range(W.POPULATION):
 		assert(saved["faceit_players"][i]["development"]["talent_class"] == c["faceit_players"][i]["development"]["talent_class"])
-	print("PASS: talent quotas ", counts, "; initial 90+ OVR ", high, "; mean OVR ", sum_ovr / 1000.0, "; migration and specialization bounds.")
+	print("PASS: talent quotas ", counts, "; initial 90+ OVR ", high, "; mean OVR ", sum_ovr / float(W.POPULATION), "; migration and specialization bounds.")
 	quit()
