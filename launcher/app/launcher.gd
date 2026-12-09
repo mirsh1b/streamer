@@ -4,6 +4,7 @@ const SelfUpdate = preload("res://self_update.gd")
 const Build = preload("res://build_version.gd")
 const PatchData = preload("res://patch_data.gd")
 const WindowsGameProcess = preload("res://windows_game_process.gd")
+const NativeHTTP = preload("res://native_http.gd")
 const ORANGE := Color("ff5700")
 const WHITE := Color("f6f6f7")
 const MUTED := Color("a5a6ad")
@@ -68,7 +69,8 @@ var self_status := ""
 const DOWNLOAD_LOG := "user://downloads.log"
 var last_download_error := ""
 var curl_download_path := ""
-var curl_pid := -1
+var native_http: NativeHTTP
+var prefer_native := false
 
 
 func _ready() -> void:
@@ -92,6 +94,8 @@ func _ready() -> void:
 	http.download_chunk_size = 262144
 	http.timeout = 20.0
 	add_child(http)
+	native_http = NativeHTTP.new()
+	add_child(native_http)
 	build()
 	refresh()
 	if U.migration_needed():
@@ -520,20 +524,12 @@ func check_self(manual: bool = false) -> bool:
 	var before_launch := launch_serial
 	if manual: status.text = "Проверка версии лаунчера…"
 	refresh()
-	http.download_file = ""
-	http.timeout = 20.0
-	http.body_size_limit = 1048576
 	self_remote = {}
-	var err := http.request(_release_base()+SelfUpdate.POINTER,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
-	if err==OK:
-		var response: Array = await http.request_completed
-		if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200:
-			log_download("Проверка лаунчера: HTTP %d, result %d"%[response[1],response[0]])
-		if response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200:
-			var parsed = JSON.parse_string(response[3].get_string_from_utf8())
-			if SelfUpdate.valid(parsed): self_remote = parsed
-			else: log_download("Проверка лаунчера: некорректный манифест")
-	else: log_download("Проверка лаунчера: ошибка запроса %d"%err)
+	var response: Array = await request_manifest(_release_base()+SelfUpdate.POINTER,"Проверка лаунчера")
+	if response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200:
+		var parsed = JSON.parse_string(response[3].get_string_from_utf8())
+		if SelfUpdate.valid(parsed): self_remote = parsed
+		else: log_download("Проверка лаунчера: некорректный манифест")
 	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
 	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
 		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
@@ -665,33 +661,68 @@ func report_download_error(message: String) -> void:
 	details.tooltip_text = message + " · Подробности: Логи"
 	log_download(message)
 
-func curl_fallback(url: String, path: String, size: int, digest: String) -> bool:
-	# Use only the Windows system curl; retain TLS verification and verify the asset.
-	if OS.get_name()!="Windows": return false
-	var curl := OS.get_environment("SystemRoot").path_join("System32/curl.exe")
-	if not FileAccess.file_exists(curl):
-		log_download("Резервная загрузка: системный curl отсутствует")
-		return false
+# Both release pointers must use the same safe fallback as assets.
+func manifest_godot(url: String) -> Array:
+	http.download_file = ""
+	http.timeout = 20.0
+	http.body_size_limit = 1048576
+	var err := http.request(url,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
+	if err!=OK: return [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
+	return await http.request_completed
+
+func manifest_native(url: String) -> Array:
+	var path := "user://manifest-native-%d.part" % OS.get_process_id()
+	var response: Dictionary = await native_http.fetch(url,path,1048576,"",30)
+	var code := int(response["code"])
+	var body := PackedByteArray()
+	if response["ok"] and code==200: body=FileAccess.get_file_as_bytes(path)
 	DirAccess.remove_absolute(path)
-	curl_download_path = path
-	log_download("Резервная загрузка curl: " + path.get_file())
-	curl_pid = OS.create_process(curl,PackedStringArray(["--fail","--location","--silent","--show-error","--retry","1","--connect-timeout","20","--speed-limit","1024","--speed-time","30","--max-time","900","--output",ProjectSettings.globalize_path(path),"--url",url]))
-	if curl_pid<=0:
-		curl_download_path = ""
-		log_download("Не удалось запустить curl")
-		return false
-	while OS.is_process_running(curl_pid):
-		await get_tree().create_timer(0.25).timeout
-	curl_pid = -1
-	curl_download_path = ""
-	var good := file_matches(path,size,digest)
-	log_download("curl: %d / %d байт; SHA-256 %s" % [disk_bytes(path),size,"OK" if good else "FAIL"])
+	log_download("Windows curl manifest: HTTP %d, exit %d" % [code,int(response["exit"])])
+	return [HTTPRequest.RESULT_SUCCESS if response["ok"] else HTTPRequest.RESULT_CANT_CONNECT,code,response["headers"],body]
+
+func request_manifest(url: String, label_text: String) -> Array:
+	var tried_native := false
+	if prefer_native and native_http.available():
+		tried_native = true
+		var native_response: Array = await manifest_native(url)
+		if native_response[0]==HTTPRequest.RESULT_SUCCESS or int(native_response[1])>=400: return native_response
+	var response: Array = await manifest_godot(url)
+	log_download("%s: HTTP %d, result %d" % [label_text,response[1],response[0]])
+	if not tried_native and native_http.available() and int(response[1])==0 and response[0]!=HTTPRequest.RESULT_SUCCESS:
+		log_download("Резервная проверка манифеста через Windows curl · TLS включён")
+		var fallback: Array = await manifest_native(url)
+		if fallback[0]==HTTPRequest.RESULT_SUCCESS and fallback[1]==200:
+			prefer_native=true
+			return fallback
+		if int(fallback[1])>=400: return fallback
+	return response
+
+func curl_fallback(url: String, path: String, size: int, digest: String) -> bool:
+	if not native_http.available(): return false
+	curl_download_path=path
+	log_download("Резервная загрузка Windows curl: "+path.get_file())
+	var response: Dictionary = await native_http.fetch(url,path,size)
+	curl_download_path=""
+	var good := bool(response["ok"]) and int(response["code"])==200 and file_matches(path,size,digest)
+	log_download("curl: HTTP %d, exit %d, %d/%d байт; SHA-256 %s" % [response["code"],response["exit"],disk_bytes(path),size,"OK" if good else "FAIL"])
+	if good: prefer_native=true
+	return good
+
+func native_patch_range(job: Dictionary, url: String, total: int) -> bool:
+	var path := str(job["path"])
+	var first := int(job["first"])
+	var last := int(job["last"])
+	curl_download_path=path
+	var response: Dictionary = await native_http.fetch(url,path,int(job["size"]),"%d-%d" % [first,last],180)
+	curl_download_path=""
+	var good := bool(response["ok"]) and int(response["code"])==206 and range_header_ok(response["headers"],first,last,total) and disk_bytes(path)==int(job["size"])
+	log_download("Windows curl range %d-%d: HTTP %d, exit %d" % [first,last,response["code"],response["exit"]])
+	if good: prefer_native=true
 	return good
 
 func _exit_tree() -> void:
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
-	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
 func file_matches(path: String, size: int, digest: String) -> bool:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -849,7 +880,11 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 		report_download_error("Недостаточно места на диске")
 		return false
 	downloading = true
-	if size>=8388608 and (free==0 or free>=size*2):
+	var tried_native := prefer_native and native_http.available()
+	if tried_native:
+		if await curl_fallback(url,path,size,digest): return true
+		DirAccess.remove_absolute(path)
+	if size>=8388608 and not tried_native and (free==0 or free>=size*2):
 		if await download_ranges(url,path,size):
 			if file_matches(path,size,digest):
 				range_successes += 1
@@ -886,7 +921,7 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 		details.text = "Сбой загрузки · повторная попытка"
 		await get_tree().create_timer(1.0).timeout
 		downloading = true
-	if allow_fallback and await curl_fallback(url,path,size,digest):
+	if allow_fallback and not tried_native and await curl_fallback(url,path,size,digest):
 		last_download_error = ""
 		details.tooltip_text = ""
 		return true
@@ -899,24 +934,18 @@ func check_remote() -> bool:
 	var before_launch := launch_serial
 	status.text = "Проверка обновлений…"
 	refresh()
-	http.download_file = ""
-	http.timeout = 20.0
-	http.body_size_limit = 1048576
-	var err := http.request(_release_base() + "latest/download/manifest.json",PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
+	var result: Array = await request_manifest(_release_base()+"latest/download/manifest.json","manifest.json")
 	var ok := false
-	var missing := false
-	var reason := "Не начать проверку · код %d" % err
-	if err == OK:
-		var result: Array = await http.request_completed
-		missing = result[1]==404
-		reason = transfer_error(int(result[0]),int(result[1]))
-		log_download("manifest.json: HTTP %d, result %d" % [result[1],result[0]])
-		if result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200:
-			var parsed = JSON.parse_string(result[3].get_string_from_utf8())
-			if U.valid(parsed):
-				remote = parsed
-				ok = true
-			else: reason = "Некорректный manifest.json"
+	var missing := int(result[1])==404
+	var reason := transfer_error(int(result[0]),int(result[1]))
+	if result[0]==HTTPRequest.RESULT_SUCCESS and result[1]==200:
+		var parsed = JSON.parse_string(result[3].get_string_from_utf8())
+		if U.valid(parsed):
+			remote=parsed
+			ok=true
+		else: reason="Некорректный manifest.json"
+	if not ok and result[0]==HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
+		reason="Ошибка TLS · проверь дату, время и сертификаты Windows; подробности в логах"
 	if not ok: report_download_error(reason)
 	else:
 		details.text = "Проверка релиза выполнена"
@@ -1202,7 +1231,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 				job["request"]=null
 				range_jobs.append(job)
 			downloading=true
-			for attempt in range(2):
+			for attempt in range(0 if prefer_native and native_http.available() else 2):
 				for job in range_jobs:
 					if not job["ok"]: start_range(job,_asset_url(m,"NextRound.exe"),size)
 				while true:
@@ -1236,6 +1265,15 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 					DirAccess.remove_absolute(str(job["path"]))
 				if not failed: break
 				if attempt==0: await get_tree().create_timer(0.5).timeout
+			# Native TLS can recover only missing ranges; previously verified chunks stay intact.
+			if native_http.available():
+				for job in range_jobs:
+					if job.get("applied",false): continue
+					job["ok"]=await native_patch_range(job,_asset_url(m,"NextRound.exe"),size)
+					if job["ok"] and PatchData.apply_range(stage,str(job["path"]),job):
+						job["applied"]=true
+					else: job["ok"]=false
+					DirAccess.remove_absolute(str(job["path"]))
 			downloading=false
 			var failed := false
 			for job in range_jobs:
@@ -1293,7 +1331,7 @@ func _process(_delta: float) -> void:
 	if downloading:
 		var received := disk_bytes(curl_download_path) if not curl_download_path.is_empty() else http.get_downloaded_bytes()
 		if not range_jobs.is_empty():
-			received = 0
+			received = disk_bytes(curl_download_path) if not curl_download_path.is_empty() else 0
 			for job in range_jobs:
 				var request: HTTPRequest = job["request"]
 				if job["ok"]: received += int(job["size"])
