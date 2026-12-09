@@ -1350,6 +1350,19 @@ func _open_analysis_training(focus: String) -> void:
 	_open_career_page("TRAINING")
 	call_deferred("_focus_analysis_training",focus)
 
+func _open_analysis_dm(report: Dictionary) -> void:
+	if match_busy or activity_busy or planner_running:
+		return
+	if not DM.start_program(career,report):
+		return
+	_pause_clock(false)
+	dm_tab = "SERVERS"
+	dm_weapon = "AK-47"
+	dm_style = "TAP"
+	if not SaveManager.save_career(career):
+		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+	_show_page("CYBERSHOKE")
+
 func _focus_analysis_training(focus: String) -> void:
 	if active_page!="TRAINING" or not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
 		return
@@ -2233,6 +2246,7 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	DM.review_program(career,MatchAnalysis.analyze(result))
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
@@ -3178,6 +3192,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	else:
 		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
 	Aim.expire(career)
+	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
@@ -3212,6 +3227,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	excluded.append_array(party_ids)
 	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment"))
 	Aim.expire(career)
+	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 
@@ -4466,7 +4482,10 @@ func _dm_enter(pro: bool = false) -> void:
 	dm_stop = false
 	dm_notice = ""
 	dm_waiting = not DM.can_join(career,dm_server)
-	DM.state(career)["queue_server"] = dm_server if dm_waiting else -1
+	if dm_waiting:
+		DM.queue(career,dm_server)
+	else:
+		DM.cancel_queue(career)
 	_show_page("CYBERSHOKE")
 	var wait_minutes := 0
 	while dm_waiting and not dm_stop:
@@ -4481,7 +4500,7 @@ func _dm_enter(pro: bool = false) -> void:
 		DMUI.refresh(self)
 		if DM.can_join(career,dm_server):
 			dm_waiting = false
-	DM.state(career)["queue_server"] = -1
+	DM.cancel_queue(career)
 	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:

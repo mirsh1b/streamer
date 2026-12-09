@@ -74,12 +74,17 @@ static func state(c: Dictionary) -> Dictionary:
 		s["comparison_samples"] = {}
 	if not s.get("legends") is Dictionary:
 		s["legends"] = {}
+	if not s.get("program") is Dictionary:
+		s["program"] = {}
 	return s
 
 # Retain valid NPC rows and their scores. A reload ends the user's live
 # connection exactly once; it never simulates offline time or credits XP again.
 static func recover(c: Dictionary) -> void:
 	var s := state(c)
+	for i in range(MAPS.size()):
+		if not s["servers"][i] is Dictionary or not s["servers"][i].get("rows") is Array:
+			s["servers"][i] = empty_server()
 	if not s["session"].is_empty():
 		finish(c)
 	var now := stamp(c)
@@ -123,7 +128,7 @@ static func recover(c: Dictionary) -> void:
 			used[id] = true
 		server["rows"] = rows
 		# No offline accrual, including legacy saves with a stale last timestamp.
-		server["last"] = now
+		server["last"] = clampi(int(server.get("last",now)),maxi(0,now-WINDOW),now) if int(s["bucket"])==valid_bucket else now
 	if int(s["bucket"])!=valid_bucket:
 		s["bucket"] = -1
 		s["roster_until"] = -1
@@ -822,6 +827,8 @@ static func train_step(c: Dictionary) -> bool:
 	active["minutes"] = int(active["minutes"])+STEP
 	if opponents>=2:
 		active["combat_minutes"] = int(active.get("combat_minutes",0))+STEP
+		if active["weapon"]=="AK-47" and active["style"]=="TAP":
+			active["opening_drill_minutes"] = int(active.get("opening_drill_minutes",0))+STEP
 	var by_weapon: Dictionary = active.get("weapon_stats",{})
 	var weapon := str(active["weapon"])
 	var weapon_stat: Dictionary = by_weapon.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
@@ -849,12 +856,13 @@ static func finish(c: Dictionary) -> Dictionary:
 	if index>=0 and index<MAPS.size():
 		var rows: Array = s["servers"][index]["rows"]
 		for i in range(rows.size()-1,-1,-1):
-			if rows[i]["id"]=="you":
+			if not rows[i] is Dictionary or str(rows[i].get("id",""))=="you":
 				rows.remove_at(i)
 	if int(active.get("minutes",0))>0:
 		active["map"] = str(MAPS[index]) if index>=0 and index<MAPS.size() else ""
 		_update_personal(s,active)
 		Form.record_dm_warmup(c,int(active.get("minutes",0)),int(active.get("combat_minutes",0)))
+		_credit_program(c,active)
 		if int(active.get("minutes",0))>=15:
 			Rules.record_dm_encounters(c,active.get("encounters",{}))
 		s["last_session"] = active.duplicate(true)
@@ -980,3 +988,54 @@ static func comparison(c: Dictionary,id: String) -> Dictionary:
 			var mid := floori(float(a.size())/2.0)
 			return {"map":MAPS[int(focus_row[1])],"weapon":focus_row[2],"density":int(focus_row[3]),"opposition":int(focus_row[4]),"own":_window_totals(a),"npc":_window_totals(b),"early":_window_totals(a.slice(0,mid)),"late":_window_totals(a.slice(mid))}
 	return {}
+
+# Coaching is opt-in and based only on analyzed FACEIT round ledgers.
+# One program: three short first-shot drills, then reviewed real matches.
+static func start_program(c: Dictionary,report: Dictionary) -> bool:
+	var s := state(c)
+	var previous: Dictionary = s["program"]
+	if not previous.is_empty() and str(previous.get("status","")) in ["TRAINING","REVIEW"]:
+		return true
+	var match_number := int(c.get("matches",0))
+	if not previous.is_empty() and int(previous.get("match",-1))>=match_number:
+		return false
+	var suggested := false
+	for rec in report.get("recommendations",[]):
+		if rec is Dictionary and rec.get("reason","")=="opening_loss":
+			suggested = true
+	if not suggested or int(report.get("valid",0))<12:
+		return false
+	var metrics: Dictionary = report.get("metrics",{})
+	var wins := int(metrics.get("opening_win",0))
+	var losses := int(metrics.get("opening_loss",0))
+	if wins+losses<4:
+		return false
+	s["program"] = {"status":"TRAINING","match":match_number,"start_day":int(c.get("day",1)),"sessions":0,"last_session_day":-1,"baseline_w":wins,"baseline_l":losses,"review_matches":0,"review_w":0,"review_l":0}
+	return true
+
+static func _credit_program(c: Dictionary,active: Dictionary) -> void:
+	var p: Dictionary = state(c)["program"]
+	if p.get("status","")!="TRAINING":
+		return
+	var day := int(c.get("day",1))
+	if day==int(p.get("last_session_day",-1)) or int(active.get("opening_drill_minutes",0))<15 or int(active.get("minutes",0))>30:
+		return
+	p["sessions"] = mini(3,int(p.get("sessions",0))+1)
+	p["last_session_day"] = day
+	if int(p["sessions"])>=3:
+		p["status"] = "REVIEW"
+
+static func review_program(c: Dictionary,report: Dictionary) -> void:
+	var p: Dictionary = state(c)["program"]
+	var number := int(c.get("matches",0))
+	if p.get("status","")!="REVIEW" or int(report.get("valid",0))<12 or int(p.get("last_review_match",-1))>=number:
+		return
+	if int(report.get("valid",0))*5<int(report.get("total",0))*4:
+		return
+	var m: Dictionary = report.get("metrics",{})
+	p["last_review_match"] = number
+	p["review_matches"] = int(p.get("review_matches",0))+1
+	p["review_w"] = int(p.get("review_w",0))+int(m.get("opening_win",0))
+	p["review_l"] = int(p.get("review_l",0))+int(m.get("opening_loss",0))
+	if int(p["review_matches"])>=3 and int(p["review_w"])+int(p["review_l"])>=12:
+		p["status"] = "COMPLETE"

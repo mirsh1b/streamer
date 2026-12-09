@@ -711,7 +711,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -1282,8 +1282,12 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 		contact["last_day"] = day
 		known[id] = contact
 		var rate := float(wins)/float(wins+losses)
-		if int(contact["days"])>=2 and wins>=5 and rate>=0.48 and _friend_reason(c,s,str(id)).is_empty():
-			var score := rate+minf(0.2,float(contact["days"])*0.02)
+		var person := contact_profile(c,str(id))
+		var professional := Activity.category(person) in Activity.PRO_KINDS
+		var familiar := int(contact["days"])>=3 and int(contact["wins"])+int(contact["losses"])>=30
+		var friend_or_eligible := id in s["friends"] or _friend_reason(c,s,str(id)).is_empty()
+		if familiar and wins>=5 and rate>=0.45 and friend_or_eligible and int(contact.get("last_offer",-10000))<=day-30:
+			var score := rate+minf(0.2,float(contact["days"])*0.02)+(0.10 if professional else 0.0)
 			if score>best:
 				best = score
 				candidate = str(id)
@@ -1293,7 +1297,7 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 			if oldest.is_empty() or int(known[id].get("last_day",0))<int(known[oldest].get("last_day",0)):
 				oldest = str(id)
 		known.erase(oldest)
-	if candidate.is_empty() or day-int(s["dm_offer_day"])<7:
+	if candidate.is_empty() or day-int(s["dm_offer_day"])<14 or not s["dm_pending_offer"].is_empty():
 		return
 	s["dm_offer_day"] = day
 	var previous := _memory(c,s,candidate)
@@ -1301,4 +1305,42 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 		s["impressions"][candidate] = {"day":day,"impact":0.24,"reason":"RESPECTS YOU AS AN OPPONENT","last_rating":1.0}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/dm-encounter/%d"%[candidate,day]).hash()
-	maybe_invite(c,candidate,true,rng,true)
+	known[candidate]["last_offer"] = day
+	# Very rare attempt, on a fixed two-week cooldown, shared with the
+	# normal daily social cap. No reroll from opening the screen.
+	var chance := clampf(0.015+_interest(c,s,candidate)*0.065,0.015,0.08)
+	if rng.randf()<chance:
+		s["dm_pending_offer"] = {"id":candidate,"day":day,"expires":day+3}
+
+# Execute only after the actual calendar/presence update. A party invitation
+# cannot be accepted while the person is still in DM or busy with a club.
+static func process_dm_offer(c: Dictionary) -> void:
+	if not Accounts.signed_in(c):
+		return
+	if c.get("faceit_social",{}).get("dm_pending_offer",{}).is_empty():
+		return
+	var s := social(c)
+	var pending: Dictionary = s["dm_pending_offer"]
+	var day := int(c.get("day",1))
+	var id := str(pending.get("id",""))
+	if day>=int(pending.get("expires",0)) or _blocked(s,id) or id in s["muted"] or contact_profile(c,id).is_empty():
+		s["dm_pending_offer"] = {}
+		return
+	if int(s["social_offer_count"])>=2 or int(s["invite_cooldown"].get(id,0))>day:
+		return
+	if id in s["friends"]:
+		if not party_invite_reason(c,id).is_empty() or id in s["invites"] or s["invites"].size()>=3:
+			return
+		s["invites"].append(id)
+		s["invite_expiry"][id] = day+1
+	else:
+		var open := 0
+		for request in s["friend_requests"].values():
+			open += int(request.get("status","")=="INCOMING")
+		var status := str(s["friend_requests"].get(id,{}).get("status",""))
+		if open>=3 or status in ["PENDING","INCOMING"] or int(s["friend_cooldown"].get(id,0))>day or not _friend_reason(c,s,id).is_empty():
+			return
+		s["friend_requests"][id] = {"status":"INCOMING","direction":"IN","sent":day,"sent_minute":Dialogue.minute(c),"due":day+3,"reason":"RESPECTS YOU AS AN OPPONENT"}
+	s["social_offer_count"] = int(s["social_offer_count"])+1
+	s["last_invite_day"] = day
+	s["dm_pending_offer"] = {}

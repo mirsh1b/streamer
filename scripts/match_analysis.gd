@@ -260,6 +260,11 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 		button.name = "AnalysisTraining_"+focus.replace(" ","_")
 		button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
 		target.add_child(button)
+		if focus=="AIM" and rec.get("reason","")=="opening_loss":
+			var dm_button: Button = ui._button(_text(ui,"Программа CYBERSHOKE","CYBERSHOKE drill plan"),Callable(ui,"_open_analysis_dm").bind(report),false)
+			dm_button.name = "AnalysisDMProgram"
+			dm_button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
+			target.add_child(dm_button)
 
 	card.add_child(toggle)
 	card.add_child(details)
