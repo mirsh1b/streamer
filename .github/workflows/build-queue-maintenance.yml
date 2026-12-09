@@ -1,0 +1,57 @@
+name: Build queue maintenance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-queue-maintenance.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: next-round-queue-maintenance
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Coalesce stale automatic queued exports and startup checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never touch launcher releases, manual runs, reruns, or other test workflows.
+          runs="$RUNNER_TEMP/nr-obsolete-queue.jsonl"
+          : > "$runs"
+          for status in queued pending; do
+            gh api --paginate "repos/$GH_REPO/actions/runs?branch=main&event=push&status=$status&per_page=100" --jq '.workflow_runs[]' >> "$runs"
+          done
+          jq -s --arg repo "$GH_REPO" '
+            map(select(.head_repository.full_name == $repo and .head_branch == "main" and .event == "push" and .run_attempt == 1 and
+              (.path == ".github/workflows/windows-every-patch.yml" or .path == ".github/workflows/startup-diagnostic.yml")))
+            | unique_by(.id)
+            | group_by(.path) | .[] | sort_by(.run_number) | reverse | .[1:][] | .id
+          ' "$runs" > "$RUNNER_TEMP/nr-obsolete-ids"
+          cancelled=0
+          while IFS= read -r id; do
+            [[ "$id" =~ ^[0-9]+$ ]] || continue
+            current=$(gh api "repos/$GH_REPO/actions/runs/$id")
+            # Recheck just before requesting cancellation; never intentionally
+            # cancel a run that has already started or changed its eligibility.
+            if ! jq -e --arg repo "$GH_REPO" '
+              .head_repository.full_name == $repo and .head_branch == "main" and .event == "push" and .run_attempt == 1 and
+              (.status == "queued" or .status == "pending") and
+              (.path == ".github/workflows/windows-every-patch.yml" or .path == ".github/workflows/startup-diagnostic.yml")
+            ' <<< "$current" >/dev/null; then continue; fi
+            if gh api -X POST "repos/$GH_REPO/actions/runs/$id/cancel" --silent; then
+              echo "Requested cancellation of obsolete automatic run $id"
+              cancelled=$((cancelled+1))
+            else
+              echo "::warning::Could not cancel obsolete run $id; check Actions permissions or whether it already finished."
+            fi
+          done < "$RUNNER_TEMP/nr-obsolete-ids"
+          echo "Obsolete queued automatic runs submitted for cancellation: $cancelled" >> "$GITHUB_STEP_SUMMARY"
+          echo "Newest queued run per workflow and all manual/rerun jobs retained. Launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
