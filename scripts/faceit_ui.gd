@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const NPCRelationships = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const RuntimeUI = preload("res://scripts/interface_ui.gd")
 
@@ -707,14 +708,38 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 		card.add_child(ui._label(ui._t("Professional rating %.2f") % (float(life["pro_rating_sum"]) / float(life["pro_maps"])), 13, MUTED, false))
 	if not life["offer"].is_empty():
 		card.add_child(ui._label(ui._t("Contract offer: %s") % life["offer"]["club"], 13, GREEN, true))
-	var relations: Dictionary = life["relations"]
-	for id in relations:
-		var affinity := int(relations[id])
-		if absi(affinity) < 2:
-			continue
-		var other := World.profile(ui.career, str(id))
-		if not other.is_empty():
-			card.add_child(ui._label("%s  ·  %s (%+d)" % [str(other["name"]), "FRIEND" if affinity > 0 else "RIVAL", affinity], 12, GREEN if affinity > 0 else RED, false))
+	var ru: bool = ui.ui_language=="ru"
+	if not p.has("retired_day"):
+		var focus := Activity.training_focus(p,day)
+		var focus_text := (["Низкая","Обычная","Высокая"] if ru else ["Low","Normal","High"])[focus+1]
+		card.add_child(ui._label(("Текущая мотивация: " if ru else "Current training focus: ")+str(focus_text),13,MUTED,false))
+	var contacts: Array = life.get("social_bonds",{}).keys()
+	for id in life.get("relations",{}):
+		if not contacts.has(id): contacts.append(id)
+	var rows: Array = []
+	for id in contacts:
+		var other := World.profile(ui.career,str(id))
+		if other.is_empty(): continue
+		var bond := NPCRelationships.bond(p,other)
+		var rank := 300 if bond["status"]=="FRIEND" else (200 if bond["status"]=="FORMER" else 0)
+		if rank==0 and int(bond["games"])==0 and int(bond["tension"])<20: continue
+		rows.append({"id":str(id),"name":str(other["name"]),"bond":bond,"rank":rank+int(bond["trust"])})
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		return int(a["rank"])>int(b["rank"]) if a["rank"]!=b["rank"] else str(a["id"])<str(b["id"]))
+	if not rows.is_empty():
+		card.add_child(ui._label("ДРУЗЬЯ И ЗНАКОМЫЕ" if ru else "FRIENDS AND CONTACTS",15,WHITE,true))
+	for entry in rows:
+		var bond: Dictionary=entry["bond"]
+		var row := VBoxContainer.new()
+		card.add_child(row)
+		var state := str(bond["status"])
+		var status := ("Друг" if ru else "Friend") if state=="FRIEND" else (("Бывший друг" if ru else "Former friend") if state=="FORMER" else ("Знакомый" if ru else "Contact"))
+		if state=="FRIEND" and int(bond["trust"])>=80: status="Близкий друг" if ru else "Close friend"
+		var link: Button=ui._button(str(entry["name"])+" · "+status,Callable(ui,"_open_profile").bind(str(entry["id"])))
+		link.name="NPCBond_"+str(entry["id"])
+		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		row.add_child(link)
+		row.add_child(ui._label(("Доверие %d/100 · Напряжение %d/100 · Карт в пати %d" if ru else "Trust %d/100 · Tension %d/100 · Party maps %d")%[int(bond["trust"]),int(bond["tension"]),int(bond["games"])],12,MUTED,false))
 	for event in life["events"].slice(0, 5):
 		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), RuntimeUI.event_text(str(event["text"]),ui.ui_language)], 12, MUTED, false))
 

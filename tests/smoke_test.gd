@@ -82,12 +82,15 @@ func _initialize() -> void:
 		assert(int(lobby["gain"]) - int(lobby["loss"]) == 50)
 	assert(wide_count > 0, "Wide matchmaking should be possible.")
 	assert(FaceitWorld.reward(1800, 2000, true) > FaceitWorld.reward(2000, 1800, true))
-	var party := ["npc_0000", "npc_0001", "npc_0002"]
+	var four_stack := ["npc_0000", "npc_0001", "npc_0002"]
+	var party := four_stack.slice(0,2)
 	for id in party:
 		FaceitWorld.profile(world_career,id)["elo"] = 1200
 	assert(FaceitWorld.make_lobby(world_career, party, "ANCIENT", 77).is_empty(), "High-Elo player must not boost starter friends.")
 	# Return from the elite matchmaking probe to an Elo compatible with the party.
 	world_career["elo"] = 1000
+	FaceitWorld.profile(world_career,"npc_0002")["elo"]=1200
+	assert(FaceitWorld.make_lobby(world_career,four_stack,"ANCIENT",77).is_empty(),"Four-person ranked parties are prohibited")
 	var party_lobby := FaceitWorld.make_lobby(world_career, party, "ANCIENT", 77)
 	assert(not party_lobby.is_empty(), "Compatible starter party must find a lobby.")
 	assert(party_lobby["ours"][1]["id"] == "npc_0000" and party_lobby["ours"][2]["id"] == "npc_0001")

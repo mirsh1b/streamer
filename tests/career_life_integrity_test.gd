@@ -22,6 +22,12 @@ func _initialize() -> void:
 	assert(life["social_bonds"]["b"]["wins"]==5 and life["social_bonds"]["b"]["tension"]==0)
 	assert(Parties.friends(players[0],players[1]))
 	assert(Parties.bond(players[0],players[1])["trust"]==100)
+	players[1]["career_life"]["social_bonds"]["a"]["trust"]=20
+	players[1]["career_life"]["social_bonds"]["a"]["status"]="FORMER"
+	players[1]["career_life"]["social_bonds"]["a"]["last_day"]=7
+	Schema.reconcile_npc_bonds({"a":players[0],"b":players[1]})
+	assert(not Parties.friends(players[0],players[1]) and not Parties.friends(players[1],players[0]))
+	assert(Parties.bond(players[0],players[1])["trust"]==20)
 	Schema.prune_npc_contacts({"a":players[0]})
 	assert(life["social_bonds"].is_empty() and life["relations"].is_empty())
 	print("PASS: balanced NPC career focus, corrupt relationship migration and retired contact cleanup")

@@ -50,6 +50,7 @@ static func normalize(data: Dictionary) -> Dictionary:
 	var identities := {}
 	for p in players: identities[str(p["id"])]=p
 	normalize_npc_contacts(identities)
+	reconcile_npc_bonds(identities)
 	c["faceit_players"] = players
 	# A complete match report is needed for replay. Incomplete legacy reports
 	# are retained separately, and the career's counters/history remain intact.
@@ -292,3 +293,54 @@ static func normalize_npc_contacts(by_id: Dictionary) -> void:
 			row["tension"]=clampi(int(row["tension"]),0,100)
 			row["wins"]=clampi(int(row["wins"]),0,int(row["games"]))
 			if row["status"] not in ["CONTACT","FRIEND","FORMER"]: row["status"]="CONTACT"
+
+static func _bond_priority(row: Dictionary) -> int:
+	match str(row["status"]):
+		"FRIEND": return 2
+		"FORMER": return 1
+	return 0
+
+static func reconcile_npc_bonds(by_id: Dictionary) -> void:
+	var edges: Dictionary={}
+	for id in by_id:
+		var life: Dictionary=by_id[id]["career_life"]
+		for other in life.get("social_bonds",{}):
+			var a := str(id) if str(id)<str(other) else str(other)
+			var b := str(other) if a==str(id) else str(id)
+			var key := a+"/"+b
+			var row: Dictionary=life["social_bonds"][other]
+			if not edges.has(key):
+				edges[key]={"a":a,"b":b,"row":row.duplicate(true)}
+			else:
+				var previous: Dictionary=edges[key]["row"]
+				if int(row["last_day"])>int(previous["last_day"]):
+					edges[key]["row"]=row.duplicate(true)
+				elif int(row["last_day"])==int(previous["last_day"]):
+					previous["trust"]=mini(int(previous["trust"]),int(row["trust"]))
+					previous["tension"]=maxi(int(previous["tension"]),int(row["tension"]))
+					previous["cooldown"]=maxi(int(previous["cooldown"]),int(row["cooldown"]))
+					previous["games"]=maxi(int(previous["games"]),int(row["games"]))
+					previous["wins"]=mini(int(previous["games"]),maxi(int(previous["wins"]),int(row["wins"])))
+					previous["conflicts"]=maxi(int(previous["conflicts"]),int(row["conflicts"]))
+					if row["status"]=="FORMER" or previous["status"]=="FORMER": previous["status"]="FORMER"
+					elif row["status"]!=previous["status"]: previous["status"]="CONTACT"
+	var ordered := edges.values()
+	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var ar: Dictionary=a["row"]
+		var br: Dictionary=b["row"]
+		var ap := _bond_priority(ar)
+		var bp := _bond_priority(br)
+		if ap!=bp: return ap>bp
+		if ar["games"]!=br["games"]: return int(ar["games"])>int(br["games"])
+		if ar["last_day"]!=br["last_day"]: return int(ar["last_day"])>int(br["last_day"])
+		return (str(a["a"])+"/"+str(a["b"]))<(str(b["a"])+"/"+str(b["b"])))
+	for id in by_id:
+		var life: Dictionary=by_id[id]["career_life"]
+		if not life.is_empty(): life["social_bonds"]={}
+	for edge in ordered:
+		var al: Dictionary=by_id[edge["a"]]["career_life"]
+		var bl: Dictionary=by_id[edge["b"]]["career_life"]
+		if al.is_empty() or bl.is_empty(): continue
+		if al["social_bonds"].size()>=32 or bl["social_bonds"].size()>=32: continue
+		al["social_bonds"][edge["b"]]=edge["row"].duplicate(true)
+		bl["social_bonds"][edge["a"]]=edge["row"].duplicate(true)

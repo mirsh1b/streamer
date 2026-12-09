@@ -26,6 +26,19 @@ func _fixture(id: String, enemy: String, rating: float, conflict: bool = false, 
 	var board := [{"id":"you","rating":rating,"assists":6 if rating > 1.2 else 1,"kas":17 if rating > 1.2 else 7},{"id":id},{"id":enemy}]
 	return {"lobby":{"ours":roster,"theirs":rival,"enemy_avg":1000,"role_plan_ours":{"reactions":{id:{"role_conflict":conflict,"stress":6.0 if conflict else 0.0}}}},"won":won,"map":"MIRAGE","player_rating":rating,"mvp_index":0 if rating>1.2 else 1,"scoreboard":board,"rounds":rounds}
 
+# Requests are now asynchronous. Poll the deterministic inbox during waking
+# hours until the real deadline, rather than forcing instant replies.
+func _wait_request(c: Dictionary,id: String) -> String:
+	var limit := int(c["day"])+Rules.REQUEST_EXPIRY_DAYS+1
+	while int(c["day"])<=limit:
+		for minute in range(480,1440,60):
+			if not c.get("calendar") is Dictionary: c["calendar"]={}
+			c["calendar"]["minute"]=minute
+			var status := Rules.friend_status(c,id)
+			if status!="PENDING": return status
+		c["day"]+=1
+	return Rules.friend_status(c,id)
+
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
@@ -39,7 +52,8 @@ func _initialize() -> void:
 	assert(not Rules.is_friend(c,elite))
 	s["friend_requests"][elite]["roll"] = 0.0
 	c["day"] += 1
-	assert(Rules.friend_status(c,elite) == "DECLINED", "An unknown elite will not accept a cold rookie request.")
+	assert(Rules.friend_status(c,elite) in ["DECLINED","PENDING"],"An unknown elite may ignore, but must not accept a cold rookie request.")
+	assert(not Rules.is_friend(c,elite))
 	assert(World.make_lobby(c,[elite],"MIRAGE",42).is_empty())
 	s["invites"].append(elite)
 	s["invite_expiry"][elite] = int(c["day"])+1
@@ -89,7 +103,7 @@ func _initialize() -> void:
 		else:
 			assert(request_after[key] == request_before[key])
 	s["friend_requests"][contact]["roll"] = 0.0
-	c["day"] += 1
+	assert(_wait_request(c,contact)=="FRIEND","Known contact with accepted roll must eventually read the request")
 	assert(Rules.is_friend(c,contact))
 	assert(s["friend_links"][contact]["source"] == "REQUEST")
 	assert(Rules.party_reason(c,contact).is_empty())
@@ -100,8 +114,7 @@ func _initialize() -> void:
 	_meet(c,reject)
 	assert(Rules.request_friend(c,reject) == "FRIEND REQUEST SENT")
 	s["friend_requests"][reject]["roll"] = 1.0
-	c["day"] += 1
-	assert(Rules.friend_status(c,reject) == "DECLINED")
+	assert(_wait_request(c,reject) in ["DECLINED","EXPIRED"])
 	assert(Rules.friend_request_reason(c,reject) == "REQUEST COOLDOWN")
 	var ids := ["npc_0093","npc_0094","npc_0095","npc_0096","npc_0097","npc_0098"]
 	for id in ids:
