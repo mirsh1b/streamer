@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -527,52 +528,62 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
 		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-	# Every career day the rest of the ladder plays in nearby-rating groups.
+	# Every eligible identity plays a complete map in nearby-rating groups.
+	var jobs: Array = []
+	var groups: Array = []
 	for start in range(0, players.size() - 9, 10):
-		var a: Array = []
-		var b: Array = []
 		var group: Array = players.slice(start, start + 10)
 		for i in range(9, 0, -1):
 			var j := rng.randi_range(0, i)
 			var swap: Dictionary = group[i]
 			group[i] = group[j]
 			group[j] = swap
-		a = group.slice(0, 5)
-		b = group.slice(5, 10)
-		var ours := average(a)
-		var theirs := average(b)
-		var performance_gap := 0.0
-		for i in range(5):
-			# Elo expectation already includes rating; use only ability above/below that expectation.
-			var a_residual := Form.effective_ovr(float(a[i]["skill"]), Form.ensure(a[i])) - Balance.baseline_skill(int(a[i]["elo"]))
-			var b_residual := Form.effective_ovr(float(b[i]["skill"]), Form.ensure(b[i])) - Balance.baseline_skill(int(b[i]["elo"]))
-			performance_gap += a_residual - b_residual
-		var won := rng.randf() < clampf(expected(ours, theirs) + performance_gap / 650.0, 0.12, 0.88)
-		var delta := reward(ours, theirs, won)
-		var deltas := Balance.npc_deltas(a, b, delta)
+		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
+		groups.append(group)
+		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
+	var results: Array = Batch.new().run(jobs)
+	var round_total := 0
+	for n in range(results.size()):
+		var result: Dictionary = results[n]
+		var group: Array = groups[n]
+		var a: Array = group.slice(0, 5)
+		var b: Array = group.slice(5, 10)
+		var won := bool(result["won"])
+		var deltas := Balance.npc_deltas(a, b, int(result["elo_delta"]))
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
 		var report_rows := {}
-		var rounds := rng.randi_range(16, 24)
-		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
-		var b_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
-		for is_ours in [true, false]:
-			var team: Array = a if is_ours else b
-			var kills := _allocate(team, a_kills if is_ours else b_kills, rounds * 5, rng, true)
-			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
-			for i in range(5):
-				var entry := _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds)
-				var id := str(team[i]["id"])
-				report_rows[id] = entry
-				var person: Dictionary = persons[Accounts.owner_id(id)]
-				var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
-				_append(record, entry, int(deltas[id]))
-				Form.update(person,"MATCH",day,float(entry["rating"]),bool(entry["won"]),rounds,true)
-				Roles.experience(person, str(person["preferred_role"]), 0.1)
-				if int(record["matches"]) % 20 == 0:
-					Attributes.practice(person, Attributes.MAPS[rng.randi_range(0, 4)], str(person["preferred_role"]), 1.0, true)
+		var rounds := int(result["round_count"])
+		round_total += rounds
+		for row in result["scoreboard"]:
+			var entry: Dictionary = row.duplicate()
+			var id := str(entry["id"])
+			var side := int(entry["team"])
+			entry["won"] = won == (side == 0)
+			entry["rounds"] = rounds
+			entry["map"] = result["map"]
+			entry["score"] = "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])]
+			entry["engine_version"] = result["engine_version"]
+			entry["day"] = day
+			entry["seed"] = result["seed"]
+			entry["elo_delta"] = int(deltas[id])
+			report_rows[id] = entry
+			var person: Dictionary = persons[Accounts.owner_id(id)]
+			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
+			_append(record, entry, int(deltas[id]))
+			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
+			Roles.experience(person, str(entry["role"]), 0.1)
+			if int(record["matches"]) % 20 == 0:
+				Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
 		Moderation.observe(career, group, report_rows, day, rng, false)
+	var totals: Dictionary = career.get("background_simulation", {})
+	totals["maps"] = int(totals.get("maps", 0)) + results.size()
+	totals["rounds"] = int(totals.get("rounds", 0)) + round_total
+	totals["last_day"] = day
+	totals["last_maps"] = results.size()
+	totals["last_rounds"] = round_total
+	career["background_simulation"] = totals
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":

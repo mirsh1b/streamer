@@ -107,11 +107,14 @@ static func _temperament(id: String) -> float:
 	var bucket := absi(id.hash()) % 100
 	return 1.0 if bucket < 14 else (0.25 if bucket < 48 else 0.5)
 
+static func warm_cache() -> void:
+	if _cached_permutations.is_empty():
+		_permutations(ROLES, [], _cached_permutations)
+
 static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> Dictionary:
 	if team.size() != 5:
 		return {}
-	if _cached_permutations.is_empty():
-		_permutations(ROLES, [], _cached_permutations)
+	warm_cache()
 	var permutations: Array = _cached_permutations
 	var best: Array = []
 	var best_score: float = -INF

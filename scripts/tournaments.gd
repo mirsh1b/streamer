@@ -115,30 +115,20 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			ours = Pro.lineup(c, first, not player_tag.is_empty())
 			theirs = Pro.lineup(c, second, false)
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
-		var a_score: int
-		var b_score: int
-		var board: Array = []
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
+		Market.prepare_lobby(lobby, map_name)
+		# BO3 maps remain sequential: condition and lineups can change after a map.
+		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)
+		var a_score := int(result["our_score"])
+		var b_score := int(result["enemy_score"])
+		var board: Array = result["scoreboard"]
 		if not player_tag.is_empty():
-			var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
-			Market.prepare_lobby(lobby,map_name)
-			var result := Sim.new().simulate_match(c, map_name, int(rng.randi()), lobby)
-			a_score = int(result["our_score"])
-			b_score = int(result["enemy_score"])
-			board = result["scoreboard"]
 			result["opponent"] = second["name"]
 			Pro.record(c, false, result)
 			var career_state := ContractData.state(c)
 			career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
 			if not ContractData.state(c)["history"].is_empty():
 				ContractData.state(c)["history"][0]["tournament"] = event["name"]
-		else:
-			var chance := clampf(0.5 + (Market.strength(c,a)-Market.strength(c,b)) * 0.035, 0.2, 0.8)
-			var won := rng.randf() < chance
-			var loser_score := rng.randi_range(5, 11)
-			a_score = 13 if won else loser_score
-			b_score = loser_score if won else 13
-		if board.is_empty():
-			board = Awards.npc_board(ours, theirs, a_score > b_score, rng)
 		Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
 		var form_board: Array = board
 		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))

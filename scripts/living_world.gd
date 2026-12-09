@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Batch = preload("res://scripts/npc_match_batch.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -222,24 +223,39 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 
 static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
 	var ids: Array = s["mixes"].keys()
+	var jobs: Array = []
+	var fixtures: Array = []
 	for i in range(0, ids.size() - 1, 2):
 		var a: Dictionary = s["mixes"][ids[i]]
 		var b: Dictionary = s["mixes"][ids[i + 1]]
 		var aa: Array = []
 		var bb: Array = []
-		var gap := 0.0
 		for id in a["roster"]:
 			aa.append(by_id[id])
-			gap += strength(by_id[id])
 		for id in b["roster"]:
 			bb.append(by_id[id])
-			gap -= strength(by_id[id])
-		var won := rng.randf() < clampf(0.5 + gap / 500.0, 0.15, 0.85)
+		if aa.size() != 5 or bb.size() != 5:
+			continue
+		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
+		jobs.append(Batch.job(aa, bb, map_name, int(rng.randi())))
+		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})
+	var results: Array = Batch.new().run(jobs)
+	for n in range(results.size()):
+		var result: Dictionary = results[n]
+		var fixture: Dictionary = fixtures[n]
+		var a: Dictionary = fixture["a"]
+		var b: Dictionary = fixture["b"]
+		var won := bool(result["won"])
 		a["maps"] = int(a["maps"]) + 1
 		b["maps"] = int(b["maps"]) + 1
 		a["wins"] = int(a["wins"]) + int(won)
 		b["wins"] = int(b["wins"]) + int(not won)
-		social_match(aa, bb, won, rng)
+		for row in result["scoreboard"]:
+			var person: Dictionary = by_id[str(row["id"])]
+			var life: Dictionary = person["career_life"]
+			life["amateur_maps"] = int(life.get("amateur_maps", 0)) + 1
+			life["amateur_rating_sum"] = float(life.get("amateur_rating_sum", 0.0)) + float(row["rating"])
+		social_match(fixture["aa"], fixture["bb"], won, rng)
 
 static func daily(c: Dictionary, day: int) -> void:
 	var s := ensure(c)

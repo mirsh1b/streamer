@@ -326,6 +326,18 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 	var last_victim := -1
 	var clutch: Array[int] = [-1, -1]
 	var step := 0
+	# Gear, morale and form are constant inside a round except spent utility.
+	# _power changes with the early/mid/late step bucket and utility count.
+	# Keep the exact original calculation and invalidate only when necessary.
+	var power_keys: Array[int] = []
+	var cached_powers: Array[float] = []
+	var powers: Array[float] = []
+	var contacts: Array[float] = []
+	power_keys.resize(10)
+	power_keys.fill(-1)
+	cached_powers.resize(10)
+	powers.resize(10)
+	contacts.resize(10)
 	while winner == -1:
 		if alive[0].is_empty() or alive[1].is_empty():
 			if alive[ct_team].is_empty():
@@ -383,15 +395,19 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		for side in range(2):
 			if alive[side].size() == 1 and alive[1 - side].size() >= 2:
 				clutch[side] = int(alive[side][0])
-		var powers: Array[float] = []
-		var contacts: Array[float] = []
-		for i in range(10):
-			var side := 0 if i < 5 else 1
-			var power := _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
-			if alive[side].size() == 1:
-				power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
-			powers.append(power)
-			contacts.append(MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic))
+		var phase := 0 if step < 3 else (1 if step < 4 else 2)
+		for side in range(2):
+			for member in alive[side]:
+				var i := int(member)
+				var key := phase * 8 + int(players[i]["utility"])
+				if power_keys[i] != key:
+					power_keys[i] = key
+					cached_powers[i] = _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
+					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic)
+				var power := cached_powers[i]
+				if alive[side].size() == 1:
+					power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
+				powers[i] = power
 		var first: int = _pick(alive[0], contacts)
 		var second: int = _pick(alive[1], contacts)
 		var numbers := float(alive[0].size() - alive[1].size())

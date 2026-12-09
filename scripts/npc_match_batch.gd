@@ -1,0 +1,71 @@
+extends RefCounted
+
+const Roles = preload("res://scripts/role_system.gd")
+const MAX_WORKERS := 6
+var _jobs: Array = []
+var _results: Array = []
+var _engine: Script
+var _detailed := false
+var _lock := Mutex.new()
+
+# Only copy combat inputs. The persistent career, history, social graph and
+# save manager are never shared with workers.
+static func _snapshot(p: Dictionary) -> Dictionary:
+	var out := {}
+	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf"]:
+		if p.has(key):
+			var value = p[key]
+			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	return out
+
+static func _average(team: Array) -> float:
+	var total := 0.0
+	for p in team:
+		total += float(p["elo"])
+	return total / maxf(1.0, team.size())
+
+static func job(ours: Array, theirs: Array, map_name: String, seed_value: int) -> Dictionary:
+	var a: Array = []
+	var b: Array = []
+	for p in ours:
+		a.append(_snapshot(p))
+	for p in theirs:
+		b.append(_snapshot(p))
+	return {"seed": seed_value, "map": map_name, "lobby": {"ours": a, "theirs": b, "our_avg": _average(a), "enemy_avg": _average(b)}}
+
+# Every job runs the same engine as the interactive match room. Full round
+# events exist during simulation; only completed scoreboards are retained in
+# the daily batch, unless a caller explicitly requests the full ledger.
+func _execute(index: int) -> void:
+	var item: Dictionary = _jobs[index]
+	var sim = _engine.new()
+	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
+	var output := result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"]}
+	_lock.lock()
+	_results[index] = output
+	_lock.unlock()
+
+# Run on the main thread. Tasks are independent; join before applying results
+# to the world. The ordered result array makes scheduling irrelevant to seeds.
+func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
+	if jobs.is_empty():
+		return []
+	_engine = load("res://scripts/match_simulator.gd")
+	Roles.warm_cache()
+	_jobs = jobs
+	_detailed = detailed
+	_results = []
+	_results.resize(jobs.size())
+	var workers := mini(MAX_WORKERS, maxi(1, OS.get_processor_count() - 1))
+	if parallel and workers > 1 and jobs.size() > 1:
+		var task := WorkerThreadPool.add_group_task(Callable(self, "_execute"), jobs.size(), mini(workers, jobs.size()), false, "Full NPC match simulation")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for i in range(jobs.size()):
+			_execute(i)
+	# If a worker did not produce output, retry the same engine and seed on
+	# the calling thread, never replace it with a randomly generated result.
+	for i in range(_results.size()):
+		if not _results[i] is Dictionary:
+			_execute(i)
+	return _results
