@@ -3,6 +3,8 @@ extends RefCounted
 const Data = preload("res://scripts/game_data.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Life = preload("res://scripts/living_world.gd")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const INTERVAL := 14
 const PURSES := [6000, 30000, 120000]
@@ -23,7 +25,8 @@ static func state(c: Dictionary) -> Dictionary:
 static func rankings(c: Dictionary) -> Array:
 	var s := state(c)
 	var rows: Array = []
-	for tier in Data.scene_rosters():
+	World.ensure_world(c)
+	for tier in Life.scene(c):
 		for team in tier["teams"]:
 			var row: Dictionary = s["clubs"][team["tag"]].duplicate()
 			row["tag"] = team["tag"]
@@ -83,8 +86,10 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var swap := a
 		a = b
 		b = swap
-	var first := Pro.team(a)
-	var second := Pro.team(b)
+	var first := Pro.team(a, c)
+	var second := Pro.team(b, c)
+	var ours := Pro.lineup(c, first, not player_tag.is_empty())
+	var theirs := Pro.lineup(c, second, false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%d/%s/%s/%s" % [day, event["tier"], a, b]).hash()
 	var wins_a := 0
@@ -96,13 +101,13 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
 		var a_score: int
 		var b_score: int
+		var board: Array = []
 		if not player_tag.is_empty():
-			var ours := Pro.lineup(c, first, true)
-			var theirs := Pro.lineup(c, second, false)
 			var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
 			var result := Sim.new().simulate_match(c, map_name, int(rng.randi()), lobby)
 			a_score = int(result["our_score"])
 			b_score = int(result["enemy_score"])
+			board = result["scoreboard"]
 			result["opponent"] = second["name"]
 			Pro.record(c, false, result)
 			var career_state := Pro.state(c)
@@ -115,6 +120,8 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			var loser_score := rng.randi_range(5, 11)
 			a_score = 13 if won else loser_score
 			b_score = loser_score if won else 13
+		Life.record_pro(c, a, ours, a_score > b_score, board)
+		Life.record_pro(c, b, theirs, b_score > a_score, board)
 		wins_a += int(a_score > b_score)
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score
