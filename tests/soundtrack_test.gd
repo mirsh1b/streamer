@@ -40,7 +40,8 @@ func _run() -> void:
 	# Real UI is bound to the permanent autoload, not an individual career.
 	var ui := MusicUI.new()
 	root.add_child(ui)
-	assert(ui.find_child("TrackPicker",true,false).item_count==10)
+	var picker := ui.find_child("TrackPicker",true,false) as OptionButton
+	assert(picker!=null and picker.item_count==10)
 	assert(ui.find_child("MusicVolume",true,false)!=null)
 	ui.free()
 	var path := instance.settings_path

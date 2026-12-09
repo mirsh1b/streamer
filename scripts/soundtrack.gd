@@ -44,7 +44,7 @@ func _ready() -> void:
 	load_preferences()
 	_apply_volume()
 	if enabled and allow_audio:
-		_start_track()
+		_start_track.call_deferred()
 	changed.emit()
 
 func load_preferences() -> void:
@@ -85,8 +85,10 @@ func set_enabled(value: bool) -> void:
 	enabled = value
 	if is_instance_valid(player) and allow_audio:
 		if enabled:
-			if player.stream != null and player.playing:
+			if player.stream != null and player.stream_paused:
 				player.stream_paused = false
+			elif player.playing:
+				pass
 			else:
 				_start_track()
 		else:
@@ -103,6 +105,7 @@ func select_track(index: int) -> void:
 	if index<0 or index>=TRACKS.size():
 		return
 	track_index = index
+	audio_available = true
 	if is_instance_valid(player):
 		player.stop()
 		player.stream = null
@@ -135,13 +138,16 @@ func _start_track() -> void:
 		return
 	# Imported WAV streams are loaded on demand, not all held in memory.
 	var path: String = TRACKS[track_index]["path"]
-	var stream: AudioStream = ResourceLoader.load(path,"AudioStream") as AudioStream if ResourceLoader.exists(path) else null
+	var stream: AudioStream = null
+	if ResourceLoader.exists(path):
+		stream = ResourceLoader.load(path,"AudioStream") as AudioStream
 	audio_available = stream != null
 	if stream == null:
 		push_warning("Music track unavailable: "+path)
 		return
-	if stream is AudioStreamWAV:
-		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	var wav := stream as AudioStreamWAV
+	if wav != null:
+		wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	player.stream = stream
 	player.stream_paused = false
 	_apply_volume()

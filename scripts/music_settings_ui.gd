@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const MusicCatalog = preload("res://scripts/soundtrack.gd")
+
 # Same live player controls in both menus. The autoload survives scene transitions.
 var language := "ru"
 var music: Node
@@ -35,7 +37,7 @@ func _ready() -> void:
 	picker = OptionButton.new()
 	picker.name = "TrackPicker"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tracks: Array = music.get_script().get_script_constant_map().get("TRACKS",[])
+	var tracks: Array = MusicCatalog.TRACKS
 	for i in range(tracks.size()):
 		var track: Dictionary = tracks[i]
 		picker.add_item("%02d. %s · %s · %d BPM" % [i+1,track["title"],track["genre"],track["bpm"]])
