@@ -225,6 +225,9 @@ static func profile(ui) -> void:
 	ui._add_stat_card(cards, "SEASON ELO", "%+d" % Rules.season_gain(ui.career, p), "Current season gain")
 	var info: VBoxContainer = ui._card(ui.page_container, "PLAYER DETAILS", "", 0)
 	if id != "you":
+		var duel: Button = ui._button("ВЫЗВАТЬ НА 1 НА 1" if ui.ui_language == "ru" else "CHALLENGE 1V1",Callable(ui,"_aim_open_challenge").bind(id),true)
+		duel.disabled = ui.match_busy or ui.activity_busy or Rules.is_blocked(ui.career,id) or Moderation.banned(ui.career,id)
+		info.add_child(duel)
 		info.add_child(ui._label("Personality: %s  ·  Relationship: %+d" % [Rules.personality(id), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
 		var action: Button = ui._button("REMOVE FRIEND" if friend else "ADD FRIEND", Callable(ui, "_set_friend").bind(id, not friend), not friend)
@@ -274,6 +277,9 @@ static func profile(ui) -> void:
 
 static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	var card: VBoxContainer = ui._card(parent, "POST MATCH", "TEAM CHAT / VOTING RESULTS", 0)
+	if result.get("aim_revenge",false):
+		card.add_child(ui._label("Соперник вызвал вас на 1 на 1!" if ui.ui_language == "ru" else "An opponent challenged you to a 1v1!",15,GREEN,true))
+		card.add_child(ui._button("ОТКРЫТЬ AIM HUB" if ui.ui_language == "ru" else "OPEN AIM HUB",Callable(ui,"_show_page").bind("AIM"),true))
 	var plan: Dictionary = result.get("lobby", {}).get("role_plan_ours", {})
 	if plan.has("signature"):
 		card.add_child(ui._label("Negotiation: %s · commitment %+.2f · tension %.1f" % [plan.get("style", "BALANCED"), float(plan.get("commitment", 0.0)), float(plan["friction"])], 12, GREEN, true))

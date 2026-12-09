@@ -151,3 +151,5 @@ Awards use completed tracked official cups only. The Top 20 requires 12 maps acr
 ## Local 10,000-match regression
 
 Run `powershell -NoProfile -File tools/verify_endurance.ps1` on Windows with Godot installed. The runner imports the project, executes targeted performance, role, form and event-ledger tests, then runs all ten 1,000-match shards. It exits on a failed assertion, script error or missing success marker. Results go to `test-output/endurance-local.log`. Shards cover five maps, five roles and four condition states; each validates scores, unique player IDs, kill/death and round totals. No real career slots are used.
+
+Private 1v1 invitations from profiles are unranked; rare revenge invites follow dominant FACEIT wins, expire after two days, and have a 14-day global cooldown. Validation branch required before merging.

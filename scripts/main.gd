@@ -28,6 +28,8 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 var aim_mode := "RIFLE"
 var aim_opponent := ""
+var aim_target := ""
+var aim_challenge_note := ""
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const SocialDialogue = preload("res://scripts/social_dialogue.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
@@ -1915,6 +1917,13 @@ func _build_inbox() -> void:
 	if state["events"].is_empty():
 		club.add_child(_label("No messages yet.", 14, MUTED, false))
 	club.add_child(_button("OPEN TRANSFERS", Callable(self, "_show_page").bind("CAREER"), true))
+	Aim.expire(career)
+	var invitation: Dictionary = Aim.state(career)["challenge"]
+	if invitation.get("status","") == "INVITED":
+		var duel := _card(page_container, "ВЫЗОВ 1 НА 1" if ui_language == "ru" else "1V1 CHALLENGE", "", 0)
+		var rival := FaceitWorld.profile(career,str(invitation["id"]))
+		duel.add_child(_label("%s · %s" % [rival.get("name",invitation["id"]),invitation["mode"]],16,ACCENT,true))
+		duel.add_child(_button("ОТКРЫТЬ AIM HUB" if ui_language == "ru" else "OPEN AIM HUB",Callable(self,"_show_page").bind("AIM"),true))
 	var social := _card(page_container, "SOCIAL INVITES", "", 0)
 	var social_state := FaceitRules.social(career)
 	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
@@ -2430,11 +2439,16 @@ func _aim_find() -> void:
 	aim_opponent = str(ids[0]) if not ids.is_empty() else ""
 	_show_page("AIM")
 
-func _aim_play(cup: bool = false) -> void:
+func _aim_play(cup: bool = false, private_match: bool = false) -> void:
 	if match_busy or activity_busy:
 		return
 	Aim.expire(career)
-	if cup:
+	if private_match:
+		var pending: Dictionary = Aim.state(career)["challenge"]
+		if pending.get("status","") != "READY" or not Aim.challenge_available(career,str(pending.get("id",""))):
+			_show_page("AIM")
+			return
+	elif cup:
 		if Aim.state(career)["cup"].get("status", "") != "ACTIVE":
 			return
 	elif aim_opponent.is_empty() or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
@@ -2444,7 +2458,7 @@ func _aim_play(cup: bool = false) -> void:
 	if not Calendar.begin(career, "AIM_DUEL"):
 		return
 	var start := Calendar.stamp(career)
-	var result := Aim.cup_match(career) if cup else Aim.ranked(career, aim_opponent, aim_mode, randi())
+	var result: Dictionary = Aim.private_duel(career,randi()) if private_match else (Aim.cup_match(career) if cup else Aim.ranked(career, aim_opponent, aim_mode, randi()))
 	aim_opponent = ""
 	if result.is_empty():
 		Calendar.add_energy(career, Calendar.AIM_ENERGY)
@@ -2461,3 +2475,31 @@ func _aim_enter_cup() -> void:
 		return
 	if Aim.enter_cup(career, aim_mode, randi()):
 		_save_faceit_social()
+
+
+func _aim_open_challenge(id: String) -> void:
+	if match_busy or activity_busy or id == "you":
+		return
+	aim_target = id
+	aim_challenge_note = ""
+	_show_page("AIM")
+
+func _aim_request_challenge() -> void:
+	if match_busy or activity_busy:
+		return
+	aim_challenge_note = Aim.request_challenge(career,aim_target,aim_mode,randi())
+	_save_faceit_social()
+
+func _aim_accept_challenge() -> void:
+	if match_busy or activity_busy:
+		return
+	aim_challenge_note = "READY" if Aim.accept_challenge(career) else "OFFLINE"
+	_save_faceit_social()
+
+func _aim_cancel_challenge() -> void:
+	if match_busy or activity_busy:
+		return
+	Aim.cancel_challenge(career)
+	aim_target = ""
+	aim_challenge_note = ""
+	_save_faceit_social()

@@ -6,6 +6,8 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const REVENGE_COOLDOWN := 14
 const MODES = ["RIFLE", "PISTOL", "AWP"]
 const WEIGHTS = {
 	"RIFLE": {"aim": 0.30, "reaction": 0.16, "spray": 0.25, "movement": 0.12, "crosshair": 0.12, "clutch": 0.05},
@@ -21,6 +23,10 @@ static func state(c: Dictionary) -> Dictionary:
 	for key in defaults:
 		if not s.has(key):
 			s[key] = defaults[key]
+	var extra := {"challenge": {}, "challenge_cooldown": {}, "private_played": 0, "public_played": int(s["played"]), "last_revenge_day": -10000, "last_revenge_match": ""}
+	for key in extra:
+		if not s.has(key):
+			s[key] = extra[key]
 	c["aim_hub"] = s
 	return s
 
@@ -96,10 +102,13 @@ static func simulate(a: Dictionary, b: Dictionary, mode: String, seed_value: int
 		timeline.append(winner)
 	return {"a": str(a.get("id", "you")), "b": str(b.get("id", "you")), "name": str(b.get("name", b.get("player_name", ""))), "mode": mode, "map": MAPS.get(mode, MAPS["RIFLE"]), "our_score": score[0], "enemy_score": score[1], "won": score[0] > score[1], "rounds": timeline}
 
-static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
+static func _remember(c: Dictionary, result: Dictionary, ranked: bool, private_match: bool = false, practice: bool = true) -> void:
 	var s := state(c)
 	result["day"] = int(c["day"])
 	result["ranked"] = ranked
+	result["private"] = private_match
+	var counter := "private_played" if private_match else "public_played"
+	s[counter] = int(s[counter]) + 1
 	var won := bool(result["won"])
 	var mode: String = result["mode"]
 	var stats: Dictionary = s["mode_stats"].get(mode, {"played": 0, "wins": 0})
@@ -125,7 +134,8 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	s["history"].push_front(result.duplicate(true))
 	while s["history"].size() > 40:
 		s["history"].pop_back()
-	Attributes.practice_aim(c, mode)
+	if practice:
+		Attributes.practice_aim(c, mode)
 	Form.update(c, "AIM_DUEL", int(c["day"]), 1.0 + float(int(result["our_score"]) - int(result["enemy_score"])) / 26.0, won, result["rounds"].size())
 
 static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> Dictionary:
@@ -140,6 +150,9 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 
 static func expire(c: Dictionary) -> void:
 	var s := state(c)
+	var pending: Dictionary = s["challenge"]
+	if not pending.is_empty() and pending.get("status", "") in ["INVITED", "READY"] and int(c["day"]) > int(pending["expires"]):
+		pending["status"] = "EXPIRED"
 	var cup: Dictionary = s["cup"]
 	if cup.get("status", "") == "ACTIVE" and int(c["day"]) > int(cup["deadline"]):
 		var remaining: Array = cup["remaining"]
@@ -161,7 +174,7 @@ static func expire(c: Dictionary) -> void:
 static func enter_cup(c: Dictionary, mode: String, seed_value: int) -> bool:
 	expire(c)
 	var s := state(c)
-	if not mode in MODES or int(s["played"]) < 5 or int(c["day"]) < int(s["next_cup_day"]) or s["cup"].get("status", "") == "ACTIVE":
+	if not mode in MODES or int(s["public_played"]) < 5 or int(c["day"]) < int(s["next_cup_day"]) or s["cup"].get("status", "") == "ACTIVE":
 		return false
 	var ids := opponents(c, 7, seed_value, mode)
 	if ids.size() != 7:
@@ -245,3 +258,120 @@ static func ladder(c: Dictionary) -> Array:
 		rows.append({"id": p["id"], "name": p["name"], "elo": rating(c, p)})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	return rows
+
+
+# Direct invitations are independent of public matchmaking and never award Elo.
+static func challenge_available(c: Dictionary, id: String) -> bool:
+	if id.is_empty() or id == "you":
+		return false
+	var owner := Accounts.owner_id(id)
+	if Rules.is_blocked(c, id) or Rules.is_blocked(c, owner) or Moderation.banned(c, id) or World.profile(c,id).is_empty():
+		return false
+	var live := World.live_ids(c)
+	var hour := floori(float(c.get("calendar", {}).get("minute", 1140)) / 60.0)
+	return not id in live and not owner in live and Rules.online_at(id, int(c["day"]), hour)
+
+static func challenge_pending(c: Dictionary) -> bool:
+	var pending: Dictionary = state(c)["challenge"]
+	return pending.get("status", "") in ["INVITED", "READY"] and int(c["day"]) <= int(pending.get("expires", 0))
+
+static func request_challenge(c: Dictionary, id: String, mode: String, seed_value: int) -> String:
+	expire(c)
+	var s := state(c)
+	if not mode in MODES or id == "you" or World.profile(c,id).is_empty() or challenge_pending(c):
+		return "UNAVAILABLE"
+	var owner := Accounts.owner_id(id)
+	if Rules.is_blocked(c,id) or Rules.is_blocked(c,owner) or Moderation.banned(c,id):
+		return "UNAVAILABLE"
+	var day := int(c["day"])
+	if day < int(s["challenge_cooldown"].get(owner,0)):
+		return "COOLDOWN"
+	if not challenge_available(c,id):
+		return "OFFLINE"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var p := World.profile(c,id)
+	var affinity := int(Rules.social(c)["relationships"].get(id,0))
+	var chance := 0.72 if Rules.is_friend(c,id) else 0.45
+	chance += clampf(affinity*0.025,-0.20,0.20)
+	chance -= maxf(0.0,absf(power(p,mode)-power(c,mode))-20.0)*0.004
+	chance -= float(Form.ensure(p)["fatigue"])*0.002
+	s["challenge_cooldown"][owner] = day+1
+	var status := "READY" if rng.randf() < clampf(chance,0.10,0.95) else "DECLINED"
+	s["challenge"] = {"id":id,"mode":mode,"direction":"OUT","status":status,"created":day,"expires":day+1}
+	return status
+
+static func accept_challenge(c: Dictionary) -> bool:
+	expire(c)
+	var p: Dictionary = state(c)["challenge"]
+	if p.get("status","") != "INVITED" or not challenge_available(c,str(p["id"])):
+		return false
+	p["status"] = "READY"
+	return true
+
+static func cancel_challenge(c: Dictionary) -> bool:
+	if not challenge_pending(c):
+		return false
+	state(c)["challenge"]["status"] = "CANCELLED"
+	return true
+
+static func private_duel(c: Dictionary, seed_value: int) -> Dictionary:
+	expire(c)
+	var s := state(c)
+	var pending: Dictionary = s["challenge"]
+	if pending.get("status","") != "READY" or not challenge_available(c,str(pending["id"])):
+		return {}
+	var p := World.profile(c,str(pending["id"]))
+	var mode := str(pending["mode"])
+	var gap := absf(power(c,mode)-power(p,mode))
+	var result := simulate(c,p,mode,seed_value)
+	# Claim the lobby before applying any persistent progression.
+	pending["status"] = "PLAYED"
+	result["challenge_direction"] = pending["direction"]
+	_remember(c,result,false,true,gap <= 35.0)
+	return result
+
+# Called once after a completed FACEIT match. Only a genuinely dominant
+# personal performance can trigger a challenge, and never more than once/14 days.
+static func revenge_probability(result: Dictionary) -> float:
+	if not bool(result.get("won",false)) or float(result.get("player_rating",0.0)) < 1.45:
+		return 0.0
+	var board: Array = result.get("scoreboard",[])
+	if board.is_empty():
+		return 0.0
+	var own: Dictionary = board[0]
+	var diff := int(own.get("kills",0))-int(own.get("deaths",0))
+	if diff < 10:
+		return 0.0
+	return clampf(0.008 + maxf(0.0,float(result["player_rating"])-1.45)*0.012,0.008,0.02)
+
+static func observe_faceit(c: Dictionary, result: Dictionary, seed_value: int) -> bool:
+	expire(c)
+	var s := state(c)
+	var day := int(c["day"])
+	var match_key := "%s:%d" % [Accounts.active_id(c),int(c.get("matches",0))]
+	if s["last_revenge_match"] == match_key:
+		return false
+	s["last_revenge_match"] = match_key
+	var chance := revenge_probability(result)
+	if chance <= 0.0 or challenge_pending(c) or day-int(s["last_revenge_day"]) < REVENGE_COOLDOWN:
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	if rng.randf() >= chance:
+		return false
+	var candidates: Array = []
+	for row in result.get("scoreboard",[]):
+		var id := str(row.get("id",""))
+		var owner := Accounts.owner_id(id)
+		if int(row.get("team",0)) != 1 or id.is_empty() or Rules.is_blocked(c,id) or Rules.is_blocked(c,owner) or Rules.is_muted(c,id) or Moderation.banned(c,id) or World.profile(c,id).is_empty():
+			continue
+		candidates.append(row)
+	if candidates.is_empty():
+		return false
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a.get("rating",1.0)) < float(b.get("rating",1.0)))
+	var rival: Dictionary = candidates[rng.randi_range(0,mini(2,candidates.size()-1))]
+	var mode := "AWP" if rival.get("role","") == "AWP" else "RIFLE"
+	s["challenge"] = {"id":str(rival["id"]),"mode":mode,"direction":"IN","status":"INVITED","created":day,"expires":day+2,"score":"%d:%d" % [int(result.get("our_score",0)),int(result.get("enemy_score",0))]}
+	s["last_revenge_day"] = day
+	return true

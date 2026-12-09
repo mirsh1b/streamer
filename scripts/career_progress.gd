@@ -9,6 +9,7 @@ const ProCareer = preload("res://scripts/pro_career.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
 
 
 # Called only by the match room after claiming the completion.
@@ -44,6 +45,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	career["history"] = history
 	FaceitRules.after_match(career, result)
 	Moderation.observe_result(career, result)
+	result["aim_revenge"] = Aim.observe_faceit(career,result,randi())
 	career["last_match"] = result
 	CareerStats.record(career, result)
 	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)

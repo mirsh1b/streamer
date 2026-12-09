@@ -48,9 +48,10 @@ static func build(ui) -> void:
 		controls.add_child(ui._label(reason,12,RED,false))
 	var discipline: Dictionary = s["mode_stats"].get(ui.aim_mode, {})
 	controls.add_child(ui._label(tr(ui,"Discipline record: %d wins / %d duels","Статистика дисциплины: %d побед / %d дуэлей") % [int(discipline.get("wins",0)),int(discipline.get("played",0))],13,MUTED,false))
+	private_lobby(ui,reason,busy)
 	var cup: Dictionary = s["cup"]
 	var tournament: VBoxContainer = ui._card(ui.page_container,tr(ui,"WEEKLY AIM CUP","ЕЖЕНЕДЕЛЬНЫЙ AIM CUP"),tr(ui,"8 PLAYERS · SINGLE ELIMINATION · $200 WINNER","8 ИГРОКОВ · НА ВЫЛЕТ · $200 ЧЕМПИОНУ"),0)
-	tournament.add_child(ui._label(tr(ui,"Requires 5 duels. One entry per 7 days.","Нужно 5 дуэлей. Одна заявка за 7 дней."),13,MUTED,false))
+	tournament.add_child(ui._label(tr(ui,"Requires 5 public duels. One entry per 7 days.","Нужно 5 публичных дуэлей. Одна заявка за 7 дней."),13,MUTED,false))
 	if cup.get("status","") == "ACTIVE":
 		var names := [tr(ui,"Quarterfinal","Четвертьфинал"),tr(ui,"Semifinal","Полуфинал"),tr(ui,"Final","Финал")]
 		var rival := World.profile(ui.career,str(cup["remaining"][1]))
@@ -66,7 +67,7 @@ static func build(ui) -> void:
 			tournament.add_child(ui._label("%s  —  %s" % [left.get("name",remaining[i]),right.get("name",remaining[i+1])],13,WHITE,false))
 	else:
 		var enter: Button = ui._button(tr(ui,"ENTER CUP","ВСТУПИТЬ В КУБОК"),Callable(ui,"_aim_enter_cup"),true)
-		enter.disabled = busy or int(s["played"]) < 5 or int(ui.career["day"]) < int(s["next_cup_day"])
+		enter.disabled = busy or int(s["public_played"]) < 5 or int(ui.career["day"]) < int(s["next_cup_day"])
 		tournament.add_child(enter)
 		tournament.add_child(ui._label(tr(ui,"Next entry: day %d","Следующая заявка: день %d") % int(s["next_cup_day"]),12,MUTED,false))
 	for match_row in cup.get("results",[]):
@@ -88,7 +89,7 @@ static func build(ui) -> void:
 			flow.add_child(ui._badge("W" if int(round_winner)==0 else "L",GREEN if int(round_winner)==0 else RED,Color("#090e17")))
 	var history: VBoxContainer = ui._card(ui.page_container,tr(ui,"DUEL HISTORY","ИСТОРИЯ ДУЭЛЕЙ"),tr(ui,"LAST 40 MATCHES","ПОСЛЕДНИЕ 40 МАТЧЕЙ"),0)
 	for r in s["history"]:
-		history.add_child(ui._label("%s · %s · %d:%d · %+d ELO" % [r["name"],r["mode"],r["our_score"],r["enemy_score"],r["elo_delta"]],13,GREEN if r["won"] else RED,false))
+		history.add_child(ui._label("%s · %s · %d:%d · %s" % [r["name"],r["mode"],r["our_score"],r["enemy_score"],tr(ui,"PRIVATE","ЛИЧНАЯ") if r.get("private",false) else "%+d ELO" % int(r["elo_delta"])],13,GREEN if r["won"] else RED,false))
 	var board: VBoxContainer = ui._card(ui.page_container,tr(ui,"AIM LADDER","РЕЙТИНГ АИМА"),tr(ui,"TOP 15 · SAME NPC WORLD","ТОП-15 · ЕДИНЫЙ МИР NPC"),0)
 	var rows := Aim.ladder(ui.career)
 	var rank := 0
@@ -96,3 +97,39 @@ static func build(ui) -> void:
 		rank += 1
 		if rank <= 15 or row["id"] == "you":
 			board.add_child(ui._profile_button(str(row["id"]), "#%d · %s · %d" % [rank,row["name"],row["elo"]],24))
+
+
+static func private_lobby(ui, reason: String, busy: bool) -> void:
+	var s := Aim.state(ui.career)
+	var pending: Dictionary = s["challenge"]
+	var card: VBoxContainer = ui._card(ui.page_container,tr(ui,"PRIVATE 1V1 LOBBY","ЛИЧНОЕ ЛОББИ 1 НА 1"),tr(ui,"UNRANKED · INVITATIONS FROM PLAYER PROFILES","БЕЗ ELO · ВЫЗОВ ИЗ ПРОФИЛЯ ИГРОКА"),0)
+	if not ui.aim_target.is_empty():
+		var target := World.profile(ui.career,ui.aim_target)
+		if not target.is_empty():
+			card.add_child(ui._profile_button(ui.aim_target,"%s · %s" % [target["name"],ui.aim_mode]))
+			var invite: Button = ui._button(tr(ui,"SEND CHALLENGE","ОТПРАВИТЬ ВЫЗОВ"),Callable(ui,"_aim_request_challenge"),true)
+			invite.disabled = busy or Aim.challenge_pending(ui.career)
+			card.add_child(invite)
+	else:
+		card.add_child(ui._label(tr(ui,"Open any player's profile to select a rival.","Откройте профиль любого игрока и выберите вызов."),13,MUTED,false))
+	var statuses := {"READY":"Лобби готово","INVITED":"Входящий вызов","DECLINED":"Игрок отказался","COOLDOWN":"Повторный вызов завтра","OFFLINE":"Игрок сейчас недоступен","UNAVAILABLE":"Вызов недоступен","EXPIRED":"Срок истёк","CANCELLED":"Вызов отменён","PLAYED":"Дуэль сыграна"}
+	if not pending.is_empty():
+		var id := str(pending["id"])
+		var p := World.profile(ui.career,id)
+		var status := str(pending["status"])
+		card.add_child(ui._label("%s · %s · %s" % [p.get("name",id),pending["mode"],statuses.get(status,status) if ui.ui_language=="ru" else status],16,GREEN,true))
+		if status == "INVITED":
+			card.add_child(ui._label(tr(ui,"Wants a rematch after FACEIT %s. Expires day %d.","Хочет реванш после FACEIT %s. До дня %d.") % [pending.get("score",""),int(pending["expires"])],13,WHITE,false))
+			var accept: Button = ui._button(tr(ui,"ACCEPT CHALLENGE","ПРИНЯТЬ ВЫЗОВ"),Callable(ui,"_aim_accept_challenge"),true)
+			accept.disabled = busy or not Aim.challenge_available(ui.career,id)
+			card.add_child(accept)
+		if status == "READY":
+			var play: Button = ui._button(tr(ui,"START PRIVATE DUEL","НАЧАТЬ ЛИЧНУЮ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false,true),true)
+			play.disabled = busy or not reason.is_empty() or not Aim.challenge_available(ui.career,id)
+			card.add_child(play)
+		if Aim.challenge_pending(ui.career):
+			var cancel: Button = ui._button(tr(ui,"CANCEL CHALLENGE","ОТМЕНИТЬ ВЫЗОВ"),Callable(ui,"_aim_cancel_challenge"),false)
+			cancel.disabled = busy
+			card.add_child(cancel)
+	if not ui.aim_challenge_note.is_empty():
+		card.add_child(ui._label(str(statuses.get(ui.aim_challenge_note,ui.aim_challenge_note)) if ui.ui_language=="ru" else ui.aim_challenge_note,13,MUTED,false))
