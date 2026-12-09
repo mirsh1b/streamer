@@ -663,6 +663,8 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var chat: Array = []
+	var prior_invites: Array = s["invites"].duplicate()
+	var prior_requests: Dictionary = s["friend_requests"].duplicate(true)
 	var impression := match_impression(career,result)
 	for p in lobby["ours"]:
 		var id: String = p["id"]
@@ -720,6 +722,15 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 				allies += 1
 		progress["points"] = int(progress["points"]) + (3 if result["won"] else 1) + allies
 		s["community_stats"][club] = progress
+	var offers: Array = []
+	for id in s["invites"]:
+		if not id in prior_invites:
+			offers.append({"id":str(id),"type":"PARTY","reason":impression_label(career,str(id))})
+	for id in s["friend_requests"]:
+		var request: Dictionary = s["friend_requests"][id]
+		if request.get("status","") == "INCOMING" and prior_requests.get(id,{}).get("status","") != "INCOMING":
+			offers.append({"id":str(id),"type":"FRIEND","reason":request.get("reason",impression_label(career,str(id)))})
+	result["social_offers"] = offers
 	result["team_chat"] = chat
 	advance_qualification(career, bool(result["won"]))
 
