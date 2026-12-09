@@ -35,6 +35,16 @@ def ancestor(sha, newer="HEAD"):
     ).returncode == 0
 
 
+def same_game(sha):
+    # Mirror the game export path filter; a launcher-only commit does not
+    # require a new game binary. Include tests and the build definition.
+    return ancestor(sha) and subprocess.run(
+        ["git", "diff", "--quiet", sha, "HEAD", "--", "assets/", "data/", "scenes/",
+         "scripts/", "tests/", "project.godot", "export_presets.cfg",
+         "tools/fetch_skin_art.py", ".github/workflows/windows-every-patch.yml"]
+    ).returncode == 0
+
+
 def same_launcher(sha):
     return ancestor(sha) and subprocess.run(
         ["git", "diff", "--quiet", sha, "HEAD", "--", "launcher/", ".github/workflows/windows-launcher.yml"]
@@ -150,7 +160,13 @@ def stable():
     if not good:
         note("Game: no successful Windows-tested candidate in recent runs.")
     else:
-        candidate = max(good, key=lambda r: r["run_number"])
+        # Git history, not workflow run numbers, decides what is newer.
+        from rank_release_candidates import rank
+        history = subprocess.check_output(["git", "rev-list", "--topo-order", "HEAD"], text=True).splitlines()
+        ranked = list(rank([f"{r['id']} {r['head_sha']}" for r in good], history))
+        if not ranked:
+            raise RuntimeError("No successful candidate reachable from HEAD")
+        candidate = next(r for r in good if r["id"] == int(ranked[0].split()[0]))
         sha = candidate["head_sha"]
         if published == sha or (local_commit(published) and ancestor(sha, published)):
             note("Game: latest tested candidate already published.")
@@ -181,7 +197,10 @@ def stable():
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     exact = [r for r in rows if r["head_sha"] == head]
     if not exact:
-        dispatch(GAME)
+        if any(same_game(r["head_sha"]) for r in good) or same_game(published):
+            note("Game: no runtime or build-input changes since the tested version.")
+        else:
+            dispatch(GAME)
     else:
         last = max(exact, key=lambda r: r["run_number"])
         if last.get("conclusion") != "success":

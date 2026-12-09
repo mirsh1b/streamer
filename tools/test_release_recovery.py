@@ -62,6 +62,13 @@ class Recovery(unittest.TestCase):
             r.stable()
             dispatch.assert_called_once_with(r.STABLE)
 
+    def test_launcher_only_commit_does_not_rebuild_game(self):
+        def git_output(args, **kwargs):
+            return "b"*40+"\n"+SHA+"\n" if "rev-list" in args else "b"*40+"\n"
+        with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value={"tag_name":"nr-game-"+SHA}), patch.object(r,"ancestor",return_value=True), patch.object(r,"same_game",return_value=True), patch.object(r.subprocess,"check_output",side_effect=git_output), patch.object(r,"dispatch") as dispatch:
+            r.stable()
+            dispatch.assert_not_called()
+
     def test_stable_already_current(self):
         with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value={"tag_name":"nr-game-"+SHA}), patch.object(r,"ancestor",return_value=True), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch:
             r.stable()
