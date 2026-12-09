@@ -12,6 +12,11 @@ on:
       - 'tests/cybershoke_ui_test.gd'
       - '.github/workflows/cybershoke-validation.yml'
   workflow_dispatch:
+# Keep the latest automatic pending push, without interrupting running or explicit checks.
+concurrency:
+  group: nr-check-cybershoke-validation-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_')) && format('explicit-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   cybershoke:
     runs-on: ubuntu-latest

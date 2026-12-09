@@ -30,6 +30,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Keep the latest automatic pending push, without interrupting running or explicit checks.
+concurrency:
+  group: nr-check-match-style-validation-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_')) && format('explicit-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   simulation:
     runs-on: ubuntu-latest
