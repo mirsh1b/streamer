@@ -4688,7 +4688,7 @@ func _respond_duel_offer(id: String,accept: bool) -> void:
 	_show_page("AIM")
 	_aim_play(false,id)
 
-func _aim_play(cup: bool = false,challenge_id: String = "") -> void:
+func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) -> void:
 	if match_busy or activity_busy:
 		return
 	Aim.expire(career)
@@ -4696,6 +4696,8 @@ func _aim_play(cup: bool = false,challenge_id: String = "") -> void:
 		var event: Dictionary = Aim.state(career)["cup"]
 		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
+	elif money:
+		if not party_ids.is_empty() or Aim.money_offer(career).is_empty(): return
 	elif not challenge_id.is_empty():
 		if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,challenge_id).is_empty(): return
 	elif aim_opponent.is_empty() or not Aim.queue_pool(career,aim_mode).any(func(p): return str(p["id"])==aim_opponent) or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
@@ -4705,7 +4707,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "") -> void:
 	if not Calendar.begin(career, "AIM_DUEL",cup):
 		return
 	var start := Calendar.stamp(career)
-	var result := Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi()))
+	var result := Aim.play_money(career,randi()) if money else (Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi())))
 	aim_opponent = ""
 	if result.is_empty():
 		Calendar.add_energy(career, Calendar.AIM_ENERGY)
