@@ -12,7 +12,8 @@ const World = preload("res://scripts/faceit_world.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-const INTERVAL := 14
+const Activity = preload("res://scripts/npc_activity.gd")
+const INTERVAL := Activity.CUP_INTERVAL
 const PURSES := [6000, 30000, 120000]
 const TITLES := ["Challenger Cup", "Masters Cup", "Premier Cup"]
 const PAIRS := [[0, 1], [1, 2], [0, 2]]
@@ -63,11 +64,7 @@ static func rankings(c: Dictionary) -> Array:
 
 # Rotate three entrants through each division without increasing the four-series cup.
 static func _entrants(teams: Array, edition: int) -> Array:
-	var tags: Array = []
-	var offset := posmod((edition-1)*3,teams.size())
-	for i in range(mini(3,teams.size())):
-		tags.append(str(teams[(offset+i)%teams.size()]["tag"]))
-	return tags
+	return Activity.entrants(teams,edition)
 
 static func _start(s: Dictionary, day: int) -> void:
 	s["edition"] = int(s["edition"]) + 1

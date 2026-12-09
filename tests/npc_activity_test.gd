@@ -15,8 +15,27 @@ func _initialize() -> void:
 	while A.count(p,day)<A.daily_limit(p,day):
 		A.record(p,day,0,true)
 	assert(not A.can_play(c,p,day,22*60,true))
-	c["tournaments"]={"next_start":day+1}
-	assert(not A.can_play(c,p,day+1,19*60))
+	var division: Dictionary = Data.scene_rosters()[0]
+	var teams: Array = division["teams"]
+	var entrants := A.entrants(teams,1)
+	p["career_life"]["club"] = entrants[0]
+	c["tournaments"]={"next_start":day+1,"edition":0,"events":[],"archive":[]}
+	for d in range(day+1,day+5):
+		assert(A.club_day(c,p,d))
+		assert(not A.can_play(c,p,d,19*60))
+		assert(not A.can_play(c,p,d,0,true))
+		assert(A.routine_status(c,p,d,19*60)=="IN TOURNAMENT")
+		assert(not A.training_today(c,p,d))
+	assert(A.commitment(c,p,day,22*60)=="PREPARING FOR TOURNAMENT")
+	assert(not A.club_day(c,p,day+5))
+	if teams.size()>3:
+		var outsider := p.duplicate(true)
+		outsider["career_life"]["club"] = str(teams[3]["tag"])
+		assert(not A.club_day(c,outsider,day+1))
+	c["tournaments"]={"next_start":day+15,"edition":1,"events":[],"archive":[{"name":"TEST CUP","start":day+1,"teams":entrants,"finished":true}]}
+	assert(A.tournament(c,p,day+2)=="TEST CUP")
+	assert(A.category({"id":"npc_mix","career_life":{"mix":"mix_1"}})=="SEMI_PRO")
+	assert(A.category({"id":"npc_stream","npc_category":"STREAMER"})=="STREAMER")
 	assert(A.week_count(p,day)==A.count(p,day))
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(p))
 	assert(A.count(restored,day)==A.count(p,day))

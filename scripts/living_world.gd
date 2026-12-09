@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Data = preload("res://scripts/game_data.gd")
@@ -296,6 +297,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			var life: Dictionary = person["career_life"]
 			life["amateur_maps"] = int(life.get("amateur_maps", 0)) + 1
 			life["amateur_rating_sum"] = float(life.get("amateur_rating_sum", 0.0)) + float(row["rating"])
+			Form.update(person,"MATCH",day,float(row["rating"]),won==(int(row["team"])==0),int(result["round_count"]),true)
 		social_match(fixture["aa"], fixture["bb"], won, rng)
 
 static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
@@ -318,7 +320,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
 		life["talent"] = Attributes.talent_rate(development)
 		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0)
-		if rng.randf() < 0.52 and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
+		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
 			Attributes.train_npc(p, role, gain * 3.0)
