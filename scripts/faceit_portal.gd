@@ -80,7 +80,8 @@ static func header(ui) -> void:
 	if Accounts.signed_in(c) and ui.faceit_tab != "PLAY":
 		for item in [["PLAY",words(ui,"PLAY 5V5","ИГРАТЬ 5V5")],["ACCOUNTS",words(ui,"ACCOUNTS","АККАУНТЫ")],["AVATARS",words(ui,"AVATAR","АВАТАРКА")],["REPORTS",words(ui,"REPORTS","ЖАЛОБЫ")]]:
 			var tab: Button = orange_button(ui,str(item[1]),Callable(ui,"_set_faceit_tab").bind(str(item[0])),ui.faceit_tab==item[0])
-			tab.disabled = ui.match_busy or ui.activity_busy
+			tab.name = "FaceitAccountTab" + str(item[0])
+			tab.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 			nav.add_child(tab)
 
 static func accounts(ui) -> void:
@@ -114,6 +115,7 @@ static func accounts(ui) -> void:
 			pin.placeholder_text = "PIN (4–8)"
 			actions.add_child(pin)
 		var login := orange_button(ui,words(ui,"ACTIVE","АКТИВЕН") if active else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
+		login.name = "FaceitLogin_" + key
 		login.disabled = active or busy
 		actions.add_child(login)
 		if active:
@@ -148,6 +150,7 @@ static func accounts(ui) -> void:
 		change.disabled = busy
 		security.add_child(change)
 		var logout := orange_button(ui,words(ui,"SIGN OUT","ВЫЙТИ ИЗ АККАУНТА"),Callable(ui,"_faceit_sign_out"),false)
+		logout.name = "FaceitSignOut"
 		logout.disabled = busy
 		card.add_child(logout)
 	if not ui.social_notice.is_empty():
@@ -168,6 +171,7 @@ static func avatars(ui) -> void:
 	var selected := Accounts.avatar_choice(c)
 	for i in range(Accounts.AVATAR_CHOICES):
 		var button := orange_button(ui,"%s %02d" % [labels[i%5],i+1],Callable(ui,"_faceit_set_avatar").bind(i),selected==i)
+		button.name = "FaceitAvatar" + str(i)
 		button.icon = Art.avatar(key,i)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,17 +336,21 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	top.add_child(links)
 	for item in [[words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play")]]:
 		var link := orange_button(ui,str(item[0]),item[1],false)
-		link.disabled = busy or not logged_in
+		link.name = "FaceitTopPlay"
+		link.disabled = busy
 		links.add_child(link)
 	var search := LineEdit.new()
 	search.name = "FaceitSearch"
 	search.placeholder_text = words(ui,"Search FACEIT · Enter","Поиск в FACEIT · Enter")
+	if ui.active_page == "LADDER":
+		search.text = ui.ladder_search
 	search.custom_minimum_size.x = 180
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.editable = not busy and logged_in
 	search.text_submitted.connect(_submit_search.bind(ui,search))
 	top.add_child(search)
 	var account := orange_button(ui,Accounts.nickname(c) if logged_in else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
+	account.name = "FaceitTopAccount"
 	account.icon = Art.account_avatar(c,"you")
 	account.add_theme_constant_override("icon_max_width",26)
 	account.custom_minimum_size.x = 100

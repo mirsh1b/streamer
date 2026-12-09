@@ -26,6 +26,7 @@ static func build(ui) -> void:
 	ui._add_page_header("FACEIT / SEASON AWARDS", "FACEIT Season Top 20", "Final Elo before reset decides the ranking. At least 10 season matches are required. Separate from professional awards.")
 	var overview: VBoxContainer = ui._card(ui.page_container, "FACEIT SEASON", "", 0)
 	var picker := OptionButton.new()
+	picker.name = "FaceitSeasonPicker"
 	for option in choices:
 		picker.add_item("%s %d%s" % [ui._t("SEASON"), option, " · " + ui._t("LIVE RACE") if int(option) == current else ""])
 	picker.select(choices.find(number))
@@ -86,7 +87,10 @@ static func build(ui) -> void:
 	else:
 		_line(ui, mine, "#%d · %d ELO · %+d · %d %s" % [personal["rank"], personal["elo"], personal["gain"], personal["played"], ui._t("MATCHES")], ui.ACCENT)
 	profile(ui, mine, "you")
-	mine.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
+	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
+	back.name = "FaceitSeasonBack"
+	back.disabled = ui.match_busy or ui.activity_busy
+	mine.add_child(back)
 	var personal_archive: VBoxContainer = ui._card(ui.page_container, "PERSONAL SEASON ARCHIVE", "", 0)
 	var history: Array = Rules.sync_season(c)["archive"]
 	if history.is_empty():

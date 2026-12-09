@@ -275,6 +275,22 @@ func _run() -> void:
 	game.call("_show_page","FACEIT")
 	await process_frame
 	assert(game.get("faceit_workspace"))
+	# Submit the top search with a deliberately stale filter.
+	game.set("ladder_filter","T1")
+	game.set("ladder_sort","ADR")
+	var site_search := (game.get("faceit_top") as Control).find_child("FaceitSearch",true,false) as LineEdit
+	site_search.text = "test_search"
+	site_search.text_submitted.emit(site_search.text)
+	_assert_page_theme(game,"LADDER")
+	assert(game.get("ladder_filter")=="ALL" and game.get("ladder_sort")=="ELO")
+	assert(game.get("ladder_search")=="test_search")
+	_press_named(game.get("page_container"),"FaceitLadderReset")
+	assert(game.get("ladder_search")=="")
+	_press_named(game.get("faceit_top"),"FaceitTopAccount")
+	assert((game.get("page_container") as Control).find_child("FaceitAccountPicker",true,false)!=null)
+	_press_named(game.get("faceit_sidebar"),"FaceitNavSOCIAL")
+	_press_named(game.get("page_container"),"FaceitSocialBack")
+	assert(game.get("faceit_tab")=="PLAY" and game.get("find_match_button")!=null)
 	# Drive the actual sidebar actions, not just page construction.
 	for route in ["LADDER","SOCIAL","PROFILE","STATS","LIVE","FACEIT_SEASON","PLAY"]:
 		var site_nav := game.get("faceit_sidebar") as Control
@@ -285,6 +301,7 @@ func _run() -> void:
 		await process_frame
 		assert(game.get("faceit_workspace"),"FACEIT session lost on "+route)
 		_assert_page_theme(game,"FACEIT" if route=="PLAY" else route)
+		_assert_connected_buttons(game.get("page_container"))
 		if route in ["SOCIAL","FACEIT_SEASON"] and DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
 			assert(root.get_texture().get_image().save_png("res://test-output/faceit-workspace-"+route+".png")==OK)
@@ -308,25 +325,30 @@ func _run() -> void:
 	assert(game.get("active_page")=="OVERVIEW" and not game.get("faceit_workspace"))
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	game.call("_show_page","FACEIT")
-	game.call("_set_faceit_tab","ACCOUNTS")
+	_press_named(game.get("faceit_top"),"FaceitTopAccount")
 	await process_frame
 	assert((game.get("page_container") as Control).find_child("FaceitAccountPicker",true,false)!=null)
-	game.call("_faceit_sign_out")
+	_press_named(game.get("page_container"),"FaceitAccountTabREPORTS")
+	_assert_page_theme(game,"FACEIT")
+	assert(game.get("faceit_tab")=="REPORTS")
+	_press_named(game.get("page_container"),"FaceitAccountTabACCOUNTS")
+	_press_named(game.get("page_container"),"FaceitSignOut")
 	await process_frame
 	assert(game.get("find_match_button")==null)
 	game.call("_show_page","SOCIAL")
 	await process_frame
 	_assert_page_theme(game,"SOCIAL")
-	game.call("_set_faceit_tab","ACCOUNTS")
-	game.call("_faceit_sign_in_input","main",null)
+	_press_named(game.get("faceit_top"),"FaceitTopAccount")
+	_press_named(game.get("page_container"),"FaceitLogin_main")
 	await process_frame
 	assert(game.get("find_match_button")!=null)
-	game.call("_set_faceit_tab","AVATARS")
+	_press_named(game.get("faceit_top"),"FaceitTopAccount")
+	_press_named(game.get("page_container"),"FaceitAccountTabAVATARS")
 	await process_frame
 	assert((game.get("page_container") as Control).find_child("FaceitAvatarPicker",true,false)!=null)
-	game.call("_faceit_set_avatar",4)
+	_press_named(game.get("page_container"),"FaceitAvatar4")
 	assert(int(game.get("career")["faceit_accounts"]["own"]["main"]["avatar_choice"])==4)
-	game.call("_set_faceit_tab","PLAY")
+	_press_named(game.get("faceit_top"),"FaceitTopPlay")
 	await process_frame
 	button = game.get("find_match_button") as Button
 	var map_buttons: Array = game.get("map_cards")
@@ -665,6 +687,20 @@ func _run() -> void:
 	print("PASS: navigation, responsive page widths, search, duplicate guard, selected map, result and save.")
 	quit()
 
+
+func _press_named(parent: Node, name: String) -> void:
+	var button := parent.find_child(name,true,false) as Button
+	assert(is_instance_valid(button),"Missing action: "+name)
+	assert(not button.disabled,"Unexpectedly disabled action: "+name)
+	assert(not button.get_signal_connection_list("pressed").is_empty(),"No pressed callback: "+name)
+	button.pressed.emit()
+
+func _assert_connected_buttons(parent: Node) -> void:
+	for node in parent.find_children("*","Button",true,false):
+		var button := node as Button
+		if button.disabled or button is OptionButton or button is MenuButton:
+			continue
+		assert(not button.get_signal_connection_list("pressed").is_empty() or not button.get_signal_connection_list("toggled").is_empty(),"Enabled button has no action: "+button.text)
 
 func _career_navigation(game: Control, page: String) -> void:
 	game.call("_open_career_page",page)

@@ -124,6 +124,7 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"))
 	controls = _row(card)
 	var search := LineEdit.new()
+	search.name = "FaceitLadderSearch"
 	search.placeholder_text = ui._t("Find player")
 	search.text = ui.ladder_search
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -135,13 +136,17 @@ static func build_ladder(ui) -> void:
 		ui.ladder_page = 0
 		ui._show_page("LADDER")
 	search.text_submitted.connect(func(_value: String): apply.call())
-	controls.add_child(ui._button("SEARCH", apply, false))
-	controls.add_child(ui._button("RESET", func():
+	var search_button: Button = ui._button("SEARCH", apply, false)
+	search_button.name = "FaceitLadderApply"
+	controls.add_child(search_button)
+	var reset_button: Button = ui._button("RESET", func():
 		ui.ladder_search = ""
 		ui.ladder_filter = "ALL"
 		ui.ladder_sort = "ELO"
 		ui.ladder_page = 0
-		ui._show_page("LADDER"), false))
+		ui._show_page("LADDER"), false)
+	reset_button.name = "FaceitLadderReset"
+	controls.add_child(reset_button)
 	var season_rows: Array = rankings.duplicate()
 	season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
 	var season_ranks := {}

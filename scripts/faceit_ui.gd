@@ -107,7 +107,10 @@ static func social(ui) -> void:
 	toolbar.add_child(ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true))
 	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
 	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
-	toolbar.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
+	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
+	back.name = "FaceitSocialBack"
+	back.disabled = ui.match_busy or ui.activity_busy
+	toolbar.add_child(back)
 	if not ui.social_notice.is_empty():
 		var notice: Label = ui._label(ui.social_notice, 12, GREEN, true)
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -621,7 +624,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		for kind in ["muted", "blocked"]:
 			var enabled: bool = id in Rules.social(ui.career)[kind]
 			var restriction: Button = ui._button(("UNMUTE" if enabled else "MUTE") if kind == "muted" else ("UNBLOCK" if enabled else "BLOCK"), Callable(ui, "_set_npc_restriction").bind(id, kind, not enabled), false)
-			restriction.disabled = ui.match_busy and kind == "blocked"
+			restriction.disabled = ui.activity_busy or (ui.match_busy and kind == "blocked")
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
 		var shared_card: VBoxContainer = ui._card(parent, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
@@ -633,7 +636,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		shared_card.add_child(feedback)
 		for positive in [true, false]:
 			var vote: Button = ui._button("COMMEND TEAMWORK" if positive else "POOR TEAMWORK", Callable(ui, "_rate_teammate").bind(id, positive), positive)
-			vote.disabled = ui.match_busy or not Rules.can_rate(ui.career, id)
+			vote.disabled = ui.match_busy or ui.activity_busy or not Rules.can_rate(ui.career, id)
 			feedback.add_child(vote)
 		var entries: Array = shared.get("recent", []).duplicate()
 		entries.reverse()
@@ -694,8 +697,14 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		reports.add_child(row)
 		for p in lobby.get("ours", []) + lobby.get("theirs", []):
 			if p["id"] != "you":
-				row.add_child(ui._profile_button(str(p["id"]), str(p["name"]), 22))
-		card.add_child(ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true))
+				var report: Button = ui._profile_button(str(p["id"]), str(p["name"]), 22,120,"SOCIAL")
+				report.name = "FaceitReport_" + str(p["id"])
+				row.add_child(report)
+		var rematch: Button = ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true)
+		var reason: String = ui._calendar_reason("FACEIT")
+		rematch.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+		rematch.tooltip_text = ui._t(reason) if not reason.is_empty() else rematch.text
+		card.add_child(rematch)
 	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_set_social_tab").bind("INVITES"), false))
 
 static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> void:
@@ -737,13 +746,13 @@ static func community(ui) -> void:
 		for p in ui.career.get("faceit_players", []):
 			count += int(Rules.community_for(str(p["id"])) == name)
 		var button: Button = ui._button(ui._t("%s · %d MEMBERS%s") % [name, count, " · JOINED" if s["community"] == name else ""], Callable(ui, "_join_community").bind(name), s["community"] == name)
-		button.disabled = ui.match_busy or s["community"] == name or s["qualification"].get("status", "") == "ACTIVE"
+		button.disabled = ui.match_busy or ui.activity_busy or s["community"] == name or s["qualification"].get("status", "") == "ACTIVE"
 		row.add_child(button)
 	if not str(s["community"]).is_empty():
 		var progress: Dictionary = s["community_stats"].get(s["community"], {})
 		card.add_child(ui._label(ui._t("%s · %d points · %d wins / %d matches") % [Rules.community_rank(int(progress.get("points", 0))), int(progress.get("points", 0)), int(progress.get("wins", 0)), int(progress.get("played", 0))], 13, GREEN, true))
 		var leave: Button = ui._button("LEAVE COMMUNITY", Callable(ui, "_join_community").bind(""), false)
-		leave.disabled = ui.match_busy or s["qualification"].get("status", "") == "ACTIVE"
+		leave.disabled = ui.match_busy or ui.activity_busy or s["qualification"].get("status", "") == "ACTIVE"
 		card.add_child(leave)
 		var shown := 0
 		for p in World.ladder(ui.career):
@@ -759,7 +768,7 @@ static func community(ui) -> void:
 	qualifier.add_child(ui._label("Win 3 of your next 5 FACEIT matches. One attempt per season.", 12, MUTED, false))
 	qualifier.add_child(ui._label(ui._t("%s · %d/5 played · %d wins · %d badges") % [q.get("status", "NOT ENTERED"), int(q.get("played", 0)), int(q.get("wins", 0)), int(s["qualification_titles"])], 13, WHITE, true))
 	var enter: Button = ui._button("ENTER QUALIFIER", Callable(ui, "_enter_qualification"), true)
-	enter.disabled = ui.match_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
+	enter.disabled = ui.match_busy or ui.activity_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
 	qualifier.add_child(enter)
 	if q.get("status", "") == "QUALIFIED":
 		qualifier.add_child(ui._label(ui._t("Scout priority until day %d (normal professional eligibility still applies).") % int(q.get("scouting_until", 0)), 12, GREEN, true))
@@ -1020,6 +1029,7 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 static func report_panel(ui, parent: Control, id: String) -> void:
 	var card: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Reports are reviewed. Suspicion alone is not proof.", 0)
 	var picker := OptionButton.new()
+	picker.name = "FaceitReportReason"
 	for reason in Moderation.REASONS:
 		picker.add_item(ui._t(reason))
 	card.add_child(picker)
@@ -1032,6 +1042,7 @@ static func report_panel(ui, parent: Control, id: String) -> void:
 			picker.select(index)
 			available = true
 	var submit: Button = ui._button("SUBMIT REPORT", func(): ui._submit_faceit_report(id, Moderation.REASONS[picker.selected]), false)
+	submit.name = "FaceitReportSubmit"
 	submit.disabled = ui.match_busy or ui.activity_busy or not available
 	picker.item_selected.connect(func(index: int): submit.disabled = ui.match_busy or ui.activity_busy or not Moderation.can_report(ui.career, id, Moderation.REASONS[index]))
 	card.add_child(submit)

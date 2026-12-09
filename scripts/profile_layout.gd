@@ -49,7 +49,10 @@ static func tab_bar(ui) -> void:
 	row.add_theme_constant_override("h_separation",5)
 	row.add_theme_constant_override("v_separation",5)
 	ui.page_container.add_child(row)
-	row.add_child(ui._button("‹ "+localized_text(ui,"BACK","НАЗАД"),Callable(ui,"_show_page").bind(ui.profile_return),false))
+	var back: Button = ui._button("‹ "+localized_text(ui,"BACK","НАЗАД"),Callable(ui,"_show_page").bind(ui.profile_return),false)
+	back.name = "ProfileBack"
+	back.disabled = ui.match_busy or ui.activity_busy
+	row.add_child(back)
 	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ")}
 	for key in tabs:
 		if ui.faceit_workspace and key not in ["FACEIT","SOCIAL"]:

@@ -744,9 +744,12 @@ func _exit_faceit_workspace() -> void:
 
 
 func _faceit_search_player(entry: LineEdit) -> void:
-	if not is_instance_valid(entry) or match_busy or activity_busy:
+	if not is_instance_valid(entry) or match_busy or activity_busy or not FaceitAccounts.signed_in(career):
 		return
 	ladder_search = entry.text.strip_edges()
+	# Platform-wide search must not inherit a narrow ranking filter.
+	ladder_filter = "ALL"
+	ladder_sort = "ELO"
 	ladder_page = 0
 	_show_page("LADDER")
 
@@ -876,7 +879,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	var map_picker := OptionButton.new()
 	map_picker_ref = map_picker
 	map_picker.custom_minimum_size = Vector2(130,32)
-	map_picker.disabled = match_busy
+	map_picker.disabled = match_busy or activity_busy
 	for map_name in VisualAssets.MAPS:
 		map_picker.add_item(map_name)
 	map_picker.select(maxi(0,VisualAssets.MAPS.find(selected_map)))
@@ -1730,10 +1733,12 @@ func _set_profile_tab(tab: String) -> void:
 	_show_page("PROFILE")
 
 
-func _open_profile(id: String) -> void:
+func _open_profile(id: String, requested_tab: String = "") -> void:
 	if match_busy or activity_busy:
 		return
 	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
+	if requested_tab in ["FACEIT","SOCIAL"]:
+		profile_tab = requested_tab
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")
@@ -1984,7 +1989,7 @@ func _update_room_score() -> void:
 
 
 func _on_map_selected(index: int) -> void:
-	if match_busy or index < 0 or index >= VisualAssets.MAPS.size():
+	if match_busy or activity_busy or index < 0 or index >= VisualAssets.MAPS.size():
 		return
 	selected_map = VisualAssets.MAPS[index]
 	if is_instance_valid(map_picker_ref):
@@ -2000,7 +2005,7 @@ func _refresh_map_cards() -> void:
 		button.add_theme_stylebox_override("normal", _make_style(Color("#30221d") if chosen else Color("#202022"), FACEIT_ORANGE if chosen else Color("#414143"), 5))
 		button.add_theme_stylebox_override("pressed", _make_style(Color("#39251c"), FACEIT_ORANGE, 5))
 		button.add_theme_color_override("font_pressed_color", FACEIT_ORANGE)
-		button.disabled = match_busy
+		button.disabled = match_busy or activity_busy
 
 
 func _build_map_cards(parent: Control = null) -> void:
@@ -2025,14 +2030,14 @@ func _build_map_cards(parent: Control = null) -> void:
 	_refresh_map_cards()
 
 
-func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120) -> Button:
+func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "") -> Button:
 	var identity := id
 	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
 		var found := PlayerProfile.find(career, id, title)
 		if not found.is_empty():
 			identity = str(found["player"]["id"])
 	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
-	var button := _button("", Callable(self, "_open_profile").bind(identity), false)
+	var button := _button("", Callable(self, "_open_profile").bind(identity,requested_tab), false)
 	# Nicknames are user data, not translation keys.
 	button.text = title
 	button.icon = VisualAssets.account_avatar(career,identity if not identity.is_empty() else title)
@@ -2044,7 +2049,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.tooltip_text = _t("Open profile: ") + title
-	button.disabled = identity.is_empty()
+	button.disabled = identity.is_empty() or match_busy or activity_busy
 	return button
 
 
