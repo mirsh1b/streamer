@@ -154,7 +154,7 @@ func slot_info(slot: int) -> Dictionary:
 		return {}
 	var signature := _slot_signature(path)
 	var cached: Dictionary = _slot_summary_cache.get(path,{})
-	if cached.get("signature","") == signature:
+	if cached.get("signature","") == signature and cached.get("info") is Dictionary:
 		var info: Dictionary = cached["info"]
 		return info.duplicate()
 	var parsed := _read_recoverable(path)

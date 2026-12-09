@@ -43,6 +43,12 @@ var loading_steps: Array[Label] = []
 var loading_started := 0
 var loading_last: Dictionary = {}
 var startup_capture: Logger
+var menu_boot_stage := "Starting main menu"
+var menu_boot_complete := false
+var menu_boot_notice: PanelContainer
+var menu_boot_label: Label
+var menu_shell: ScrollContainer
+var menu_boot_pending := true
 var display_options: OptionButton
 var resolution_options: OptionButton
 var fps_options: OptionButton
@@ -51,19 +57,103 @@ var volume_slider: HSlider
 
 
 func _ready() -> void:
-	SaveManager.leave_slot()
-	SaveManager.migrate_legacy()
-	settings_values = Settings.load_settings(settings_path)
-	Settings.apply(settings_values)
-	resized.connect(queue_redraw)
-	var prefs := InterfaceUI.load_preferences(preferences_path)
-	ui_language = str(prefs["language"])
-	ui_scale = float(prefs["scale"])
-	animate_pages = bool(prefs["animations"])
-	get_window().content_scale_factor = ui_scale
-	theme = preload("res://scripts/cyber_design.gd").page_theme()
+	# The very first visible frame uses native controls only. Never let a
+	# save migration, theme resource or display setting leave a blank window.
+	_build_boot_notice()
+	_finish_menu_boot.call_deferred()
+	_menu_boot_watchdog.call_deferred()
+
+func _build_boot_notice() -> void:
+	menu_boot_notice = PanelContainer.new()
+	menu_boot_notice.name = "MenuBootNotice"
+	add_child(menu_boot_notice)
+	menu_boot_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	menu_boot_notice.offset_left = -260
+	menu_boot_notice.offset_right = 260
+	menu_boot_notice.offset_top = -85
+	menu_boot_notice.offset_bottom = 85
+	var box := VBoxContainer.new()
+	menu_boot_notice.add_child(box)
+	var title := Label.new()
+	title.text = "NEXT ROUND"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size",26)
+	box.add_child(title)
+	menu_boot_label = Label.new()
+	menu_boot_label.text = "Загрузка главного меню… / Starting menu…"
+	menu_boot_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_boot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(menu_boot_label)
+	var quit_button := Button.new()
+	quit_button.text = "ВЫХОД / EXIT"
+	quit_button.pressed.connect(get_tree().quit)
+	box.add_child(quit_button)
+
+func _menu_boot_error(reason: String) -> void:
+	menu_boot_pending = false
+	menu_boot_complete = false
+	var detail := _stop_startup_capture()
+	if is_instance_valid(menu_boot_notice):
+		menu_boot_notice.show()
+		move_child(menu_boot_notice,get_child_count()-1)
+		menu_boot_label.text = "Ошибка запуска меню / Menu startup failed\n" + reason + ("\n"+detail.left(900) if not detail.is_empty() else "") + "\nСохранения не удалены. / Saves retained."
+	push_error("MENU STARTUP: "+reason)
+
+func _finish_menu_boot() -> void:
+	# Let the loading notice reach the renderer before any file access.
+	await get_tree().process_frame
+	startup_capture = StartupErrorCapture.new()
+	OS.add_logger(startup_capture)
+	menu_boot_stage = "Building navigation"
+	# The menu has its own cyan styles; no dependency on the career NEON theme.
 	_build_shell()
+	if not is_instance_valid(content) or nav.size()!=4:
+		_menu_boot_error(menu_boot_stage)
+		return
+	menu_boot_stage = "Loading interface preferences"
+	var prefs := InterfaceUI.load_preferences(preferences_path)
+	ui_language = str(prefs.get("language","ru"))
+	ui_scale = float(prefs.get("scale",InterfaceUI.SCALE_DEFAULT))
+	animate_pages = bool(prefs.get("animations",true))
+	theme = InterfaceUI.make_theme()
+	get_window().content_scale_factor = ui_scale
+	if not resized.is_connected(queue_redraw):
+		resized.connect(queue_redraw)
+	# Paint the full menu before inspecting potentially large save files.
 	_show_view("HOME")
+	if not is_instance_valid(content) or content.get_child_count()==0:
+		_menu_boot_error("Building home")
+		return
+	if is_instance_valid(menu_boot_notice):
+		menu_boot_notice.hide()
+	await get_tree().process_frame
+	menu_boot_stage = "Reading save slots"
+	var saves := get_node_or_null("/root/SaveManager")
+	if saves == null or not saves.has_method("slot_info") or not saves.has_method("migrate_legacy"):
+		_menu_boot_error("SaveManager is unavailable. Check Godot output.")
+		return
+	saves.call("leave_slot")
+	saves.call("migrate_legacy")
+	menu_boot_pending = false
+	if current_view == "HOME":
+		_show_view("HOME")
+	menu_boot_stage = "Applying display settings"
+	settings_values = Settings.load_settings(settings_path)
+	_apply_boot_display.call_deferred()
+	menu_boot_complete = true
+	menu_boot_stage = "Ready"
+	_stop_startup_capture()
+	if is_instance_valid(menu_boot_notice):
+		menu_boot_notice.queue_free()
+	print("MENU READY: ",BuildInfo.diagnostic())
+
+func _menu_boot_watchdog() -> void:
+	await get_tree().create_timer(15.0).timeout
+	if not menu_boot_complete and menu_boot_pending:
+		_menu_boot_error(menu_boot_stage)
+
+func _apply_boot_display() -> void:
+	Settings.apply(settings_values)
 
 
 func _draw() -> void:
@@ -142,9 +232,11 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 
 func _build_shell() -> void:
 	var scroll := ScrollContainer.new()
+	menu_shell = scroll
+	scroll.name = "MainMenuShell"
+	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -200,7 +292,7 @@ func _build_shell() -> void:
 
 
 func _show_view(view: String) -> void:
-	if transitioning:
+	if transitioning or (menu_boot_pending and view!="HOME"):
 		return
 	if current_view == "SETTINGS" and view != "SETTINGS":
 		settings_values = Settings.load_settings(settings_path)
@@ -260,16 +352,20 @@ func _build_home() -> void:
 	copy.add_child(_label("THE CAREER  /  5V5", 14, LIME))
 	copy.add_child(_label("MAKE IT TO THE TOP.", 39, TEXT, true))
 	copy.add_child(_label("Train. Queue FACEIT. Earn contracts. Compete against a living ladder of 1,000 players.", 17, MUTED, true))
-	var latest := SaveManager.latest_slot()
+	var latest := 0
 	var vacant := 0
-	for slot in range(1, SaveManager.SLOT_COUNT + 1):
-		if not bool(SaveManager.slot_info(slot).get("occupied", false)):
-			vacant = slot
-			break
+	if not menu_boot_pending:
+		latest = SaveManager.latest_slot()
+		for slot in range(1, SaveManager.SLOT_COUNT + 1):
+			if not bool(SaveManager.slot_info(slot).get("occupied", false)):
+				vacant = slot
+				break
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	copy.add_child(gap)
-	if latest > 0:
+	if menu_boot_pending:
+		copy.add_child(_label("Загрузка списка сохранений… / Reading save slots…",15,MUTED,true))
+	elif latest > 0:
 		var info := SaveManager.slot_info(latest)
 		copy.add_child(_label("LAST PLAYED", 12, LIME))
 		copy.add_child(_label("%s  /  %d ELO  /  %s %d" % [info["name"], info["elo"], _t("DAY"), info["day"]], 16, TEXT, true))
@@ -285,7 +381,9 @@ func _build_home() -> void:
 		var recover := _button("MANAGE CAREERS", _show_view.bind("SLOTS"), true)
 		recover.name = "PrimaryCareerAction"
 		copy.add_child(recover)
-	copy.add_child(_button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS")))
+	var manage := _button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS"))
+	manage.disabled = menu_boot_pending
+	copy.add_child(manage)
 	var art := HeroArt.new()
 	art.custom_minimum_size = Vector2(180, 175)
 	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL

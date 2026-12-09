@@ -56,7 +56,12 @@ func _run() -> void:
 	var ui_prefs_file := folder.path_join("ui.cfg")
 	menu.set("preferences_path", ui_prefs_file)
 	root.add_child(menu)
-	await process_frame
+	var menu_deadline := Time.get_ticks_msec()+30000
+	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<menu_deadline:
+		await process_frame
+	assert(bool(menu.get("menu_boot_complete")), "Main menu startup failed: "+str(menu.get("menu_boot_stage")))
+	assert(menu.find_child("MainMenuShell",true,false)!=null)
+	assert(menu.find_child("PrimaryCareerAction",true,false)!=null)
 	await process_frame
 	for window_size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		root.mode = Window.MODE_WINDOWED
