@@ -54,8 +54,8 @@ func _initialize() -> void:
 					assert(alive[target] and (actor < 5) != (target < 5))
 					alive[target] = false
 					kill_counts[0 if actor < 5 else 1] += 1
-			if actor >= 0 and event.has("damage"):
-				damage[actor] += int(event["damage"])
+				if actor >= 0 and event.has("damage"):
+					damage[actor] += int(event["damage"])
 			assert(kill_counts[0] == entry["our_kills"] and kill_counts[1] == entry["enemy_kills"])
 			assert(entry["buy_plans"].size() == 2 and entry["team_budgets"].size() == 2)
 			assert(int(entry["alive_counts"][0]) == 5 - kill_counts[1] and int(entry["alive_counts"][1]) == 5 - kill_counts[0])

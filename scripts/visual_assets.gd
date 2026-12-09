@@ -184,6 +184,39 @@ static func map_art(map_name: String) -> Texture2D:
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="132" viewBox="0 0 215 118"><rect width="215" height="118" fill="%s"/><circle cx="164" cy="25" r="18" fill="%s" opacity=".6"/>%s<path d="M0 107H215V118H0Z" fill="#101821" opacity=".35"/><path d="M6 6H209V112H6Z" fill="none" stroke="#ffffff" opacity=".19"/></svg>' % [c[1],c[2],scene]
 	return _texture(key, svg)
 
+# Decorative textures must never be compile-time dependencies. A source
+# checkout can read WebP directly, even before the editor imports it.
+static func optional_webp(path: String, fallback_map: String) -> Texture2D:
+	var key := "optional:" + path
+	if _cache.has(key):
+		return _cache[key]
+	var texture: Texture2D = null
+	if FileAccess.file_exists(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.size()>=12 and bytes.slice(0,4).get_string_from_ascii()=="RIFF" and bytes.slice(8,12).get_string_from_ascii()=="WEBP":
+			var image := Image.new()
+			if image.load_webp_from_buffer(bytes)==OK and not image.is_empty():
+				texture = ImageTexture.create_from_image(image)
+	elif ResourceLoader.exists(path,"Texture2D"):
+		texture = ResourceLoader.load(path,"Texture2D") as Texture2D
+	if texture==null:
+		texture = map_art(fallback_map)
+	if texture==null:
+		var placeholder := Image.create_empty(240,136,false,Image.FORMAT_RGBA8)
+		placeholder.fill(Color("#202a36"))
+		placeholder.fill_rect(Rect2i(12,104,216,8),Color("#e97832"))
+		texture = ImageTexture.create_from_image(placeholder)
+	_cache[key] = texture
+	_order.append(key)
+	if _order.size()>160:
+		_cache.erase(_order.pop_front())
+	return texture
+
+static func aim_art(mode: String) -> Texture2D:
+	var files := {"RIFLE":"rifle","PISTOL":"pistol","AWP":"awp"}
+	var maps := {"RIFLE":"MIRAGE","PISTOL":"INFERNO","AWP":"NUKE"}
+	return optional_webp("res://assets/aim/"+str(files.get(mode,"rifle"))+".webp",str(maps.get(mode,"MIRAGE")))
+
 static func view(texture: Texture2D, dimensions: Vector2) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture

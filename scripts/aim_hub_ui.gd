@@ -250,12 +250,11 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	left.size_flags_stretch_ratio = 1.65
 	var selection := panel(left, _localized(ui, "SELECT DISCIPLINE", "ВЫБЕРИ ДИСЦИПЛИНУ"))
 	var modes := row(selection, 8)
-	var art := {"RIFLE": preload("res://assets/aim/rifle.webp"), "PISTOL": preload("res://assets/aim/pistol.webp"), "AWP": preload("res://assets/aim/awp.webp")}
 	for i in range(Aim.MODES.size()):
 		var mode: String = Aim.MODES[i]
 		var selected: bool = ui.aim_mode == mode
 		var card := panel(modes, "", ORANGE if selected else LINE, Color("#292019") if selected else ALT, 5)
-		var picture := Assets.view(art[mode], Vector2(0, 118))
+		var picture := Assets.view(Assets.aim_art(mode), Vector2(0, 118))
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		card.add_child(picture)
 		var choose := action(card, mode, Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
