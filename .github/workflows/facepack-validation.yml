@@ -1,0 +1,57 @@
+name: Facepack and biography validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/player_bio.gd'
+      - 'scripts/visual_assets.gd'
+      - 'scripts/profile_layout.gd'
+      - 'data/facepack_sources.json'
+      - 'tools/build_facepack.py'
+      - 'tests/facepack_bio_test.gd'
+      - '.github/workflows/facepack-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import project
+        run: |
+          set -o pipefail
+          godot --headless --path . --import 2>&1 | tee /tmp/facepack-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/facepack-import.log; then exit 1; fi
+      - name: Test biography and optional textures
+        run: |
+          set -eo pipefail
+          timeout 45s godot --headless --path . --script res://tests/facepack_bio_test.gd 2>&1 | tee /tmp/facepack-test.log
+          grep -F 'PASS: verified and fictional biography separation' /tmp/facepack-test.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/facepack-test.log; then exit 1; fi
+  build-optional-facepack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download curated licensed portraits
+        run: |
+          python -m pip install Pillow
+          python tools/build_facepack.py --output facepack
+      - name: Upload available photos and attribution
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-round-optional-facepack
+          path: facepack/
+          if-no-files-found: warn
