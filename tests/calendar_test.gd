@@ -46,7 +46,7 @@ func _initialize() -> void:
 	Clock.advance(c, 600)
 	assert(Cups.state(c)["events"].size() == 3)
 	assert(int(Cups.state(c)["last_day"]) == 3)
-	var before_events := Cups.state(c)["events"][0]["matches"].size()
+	var before_events: int = Cups.state(c)["events"][0]["matches"].size()
 	Clock.advance(c, 60)
 	assert(Cups.state(c)["events"][0]["matches"].size() == before_events)
 	var club_player := Data.fresh_career()
