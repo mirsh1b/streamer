@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 762,
+  "count": 778,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -2833,6 +2833,102 @@
       "name": "p0var.CePbIu",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "bddbea5897c5d3fcba0fb085164f73f7799857e5"
+    },
+    {
+      "id": "npc_0766",
+      "name": "notwind",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "13b13ee200b07f13c53e5c080aaa73c83f7da38d"
+    },
+    {
+      "id": "npc_0767",
+      "name": "fps40.crouchpeek",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1c5bca0488cec759bf93e18f5ac02041197c528e"
+    },
+    {
+      "id": "npc_0768",
+      "name": "echo77",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "86102592ca6694cc7d167f4fcd83900b931deeae"
+    },
+    {
+      "id": "npc_0771",
+      "name": "void1337",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "8a2e6cbb026eb546d7e4966a30ce6df3a0e8279c"
+    },
+    {
+      "id": "npc_0772",
+      "name": "mist_17",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3a10c24d9261b51d28132287d7b1b4e2c340a3b5"
+    },
+    {
+      "id": "npc_0773",
+      "name": "ak47_usp_enjoyer",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "8ba59f7e22ce633eb107bf7044b814bdbdda3ded"
+    },
+    {
+      "id": "npc_0775",
+      "name": "long.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bd192b9907def1af2c421e6c62e75eab8d288e45"
+    },
+    {
+      "id": "npc_0776",
+      "name": "notvenus",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a10055e7f3a852737c984c33cc11bff87b1ead0b"
+    },
+    {
+      "id": "npc_0778",
+      "name": "soloqueuer",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c74cd98780760ceeb5440ceee10f4741ad620109"
+    },
+    {
+      "id": "npc_0780",
+      "name": "nuke-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f43f4355e96f777a2f5f8e89bd842908ae0b3714"
+    },
+    {
+      "id": "npc_0785",
+      "name": "notdust",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6587771c584ad52de55969c08b229ed08e714685"
+    },
+    {
+      "id": "npc_0788",
+      "name": "surf.tape",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b923b3a793a9d9ada60f0b2d69ebe3056724e5ce"
+    },
+    {
+      "id": "npc_0791",
+      "name": "fox",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "8c80e09f38e6ab442e832a01c2356cf011b1819c"
+    },
+    {
+      "id": "npc_0794",
+      "name": "plant-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6e9fa3c72650bfdf94d33bf91f99a0164ce083fd"
+    },
+    {
+      "id": "npc_0796",
+      "name": "aimless.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b02506cab14ff669c12e20668f646174979b923e"
+    },
+    {
+      "id": "npc_0798",
+      "name": "defuse.faith",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a5c8b4e28054adc104d7a8cdeb5193cd7dcf1fbb"
     },
     {
       "id": "npc_0828",
