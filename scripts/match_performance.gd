@@ -66,18 +66,71 @@ static func aggregate_headshots(profile: Dictionary, kills: int, rng: RandomNumb
 	return count
 
 static func duel_chance(first: float, second: float, numbers: float) -> float:
-	return clampf(0.5+(first-second)/155.0+numbers*0.025,0.18,0.82)
+	return clampf(1.0/(1.0+exp(-clampf((first-second)/30.0+numbers*0.10,-8.0,8.0))),0.04,0.96)
 
 # A seeded, zero-centered map-day shock for every player. Most maps vary a
 # little; rare tails allow a genuine carry or off-day. Consistency dampens
 # the spread but never removes it, even for the world's best players.
 static func match_variation(rng: RandomNumberGenerator, consistency: float) -> float:
 	var roll := rng.randfn(0.0,1.0)
-	var tail := signf(roll)*pow(maxf(0.0,absf(roll)-1.0),1.6)*15.0
+	var tail := signf(roll)*pow(maxf(0.0,absf(roll)-1.0),1.6)*12.0
 	var stability := lerpf(1.25,0.85,clampf(consistency/100.0,0.0,1.0))
-	return clampf((roll*10.0+tail)*stability,-42.0,42.0)
+	return clampf((roll*8.0+tail)*stability,-36.0,36.0)
 
 # Hot/cold players also take more/fewer fights, while their assigned role
 # retains its own contact weight. Never invent kills outside the round ledger.
 static func match_contact_multiplier(variation: float) -> float:
-	return clampf(1.0+variation*0.022+maxf(0.0,variation-25.0)*0.035,0.65,2.35)
+	return clampf(1.0+variation*0.011+maxf(0.0,variation-24.0)*0.025,0.78,1.70)
+
+# A style describes risk and fight selection, not an automatic stat bonus.
+# Signatures belong to the development snapshot, so alternate accounts inherit them.
+const STYLES := ["AGGRESSIVE", "PRECISION_AWP", "COMPLETE", "RIFLE_PRECISION", "POSITIONAL", "TEAM_SUPPORT", "TACTICIAN"]
+
+static func playing_style(data: Dictionary, preferred_role: String) -> String:
+	var explicit := str(data.get("playing_style",""))
+	if explicit in STYLES:
+		return explicit
+	match str(data.get("signature_style","")):
+		"Entry prodigy": return "AGGRESSIVE"
+		"Fast AWP": return "PRECISION_AWP"
+		"Complete player": return "COMPLETE"
+		"Rifle precision": return "RIFLE_PRECISION"
+		"Positioning specialist": return "POSITIONAL"
+	return str({"ENTRY":"AGGRESSIVE","AWP":"PRECISION_AWP","RIFLER":"RIFLE_PRECISION","SUPPORT":"TEAM_SUPPORT","IGL":"TACTICIAN"}.get(preferred_role,"COMPLETE"))
+
+static func style_contacts(style: String, step: int, weapon: String) -> float:
+	match style:
+		"AGGRESSIVE": return 1.38 if step<3 else 1.22
+		"PRECISION_AWP": return 0.83 if weapon=="AWP" else 0.89
+		"POSITIONAL": return 0.85 if step<3 else 1.02
+		"TEAM_SUPPORT": return 0.86 if step<3 else 1.03
+		"TACTICIAN": return 0.93
+	return 1.0
+
+static func style_power(style: String, step: int, weapon: String) -> float:
+	match style:
+		"AGGRESSIVE": return 2.0 if step<3 else -1.0
+		"PRECISION_AWP": return 6.0 if weapon=="AWP" else 0.0
+		"RIFLE_PRECISION": return 2.0 if weapon=="RIFLE" else 0.0
+		"POSITIONAL": return 2.0 if step>=3 else 0.0
+	return 0.0
+
+static func style_variation(style: String) -> float:
+	match style:
+		"AGGRESSIVE": return 1.10
+		"PRECISION_AWP": return 0.85
+		"POSITIONAL": return 0.90
+		"COMPLETE": return 0.92
+	return 1.0
+
+# A trade is a preferential encounter, not a guaranteed kill. Strong players
+# can win the follow-up, and a cautious player is less exposed to immediate trades.
+static func trade_exposure(style: String) -> float:
+	match style:
+		"AGGRESSIVE": return 1.12
+		"PRECISION_AWP", "POSITIONAL": return 0.76
+	return 1.0
+
+static func style_label(style: String, russian: bool) -> String:
+	var names := {"AGGRESSIVE":["Aggressive entry","Агрессивный энтри"],"PRECISION_AWP":["Precision sniper","Точный снайпер"],"COMPLETE":["Complete player","Универсал"],"RIFLE_PRECISION":["Rifle precision","Винтовочный специалист"],"POSITIONAL":["Positional player","Позиционный игрок"],"TEAM_SUPPORT":["Team support","Командный саппорт"],"TACTICIAN":["Tactician","Тактик"]}
+	return str(names.get(style,["Unknown","Не определён"])[1 if russian else 0])

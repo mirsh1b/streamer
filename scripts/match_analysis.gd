@@ -1,4 +1,5 @@
 extends RefCounted
+const PerformanceModel = preload("res://scripts/match_performance.gd")
 
 # Read-only analysis of the actual round ledger. No RNG, no inferred spatial data.
 # Kill actor/target indices refer to scoreboard slots, not account IDs.
@@ -179,6 +180,12 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 	var report := analyze(result)
 	var card: VBoxContainer = ui._card(parent, _text(ui,"Разбор матча","Match review"), "", 0)
 	card.name = "MatchAnalysis"
+	var board: Variant = result.get("scoreboard",[])
+	if board is Array:
+		for row in board:
+			if row is Dictionary and row.get("id","")=="you" and row.get("playing_style","") in PerformanceModel.STYLES:
+				_line(ui,card,_text(ui,"Стиль: ","Style: ")+PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.ACCENT)
+				break
 	_line(ui,card,_text(ui,"Разобрано раундов: %d / %d. Только события симулятора.","Rounds analyzed: %d / %d. Actual simulator events only.") % [report["valid"],report["total"]],ui.MUTED,12)
 	if report["valid"] == 0:
 		_line(ui,card,_text(ui,"Нет журнала раундов. Для этого матча анализ недоступен.","No usable round ledger. Analysis unavailable for this match."),ui.MUTED)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const PerformanceModel = preload("res://scripts/match_performance.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -85,6 +86,10 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nickname.tooltip_text = str(p["name"])
 	label(ui,details,"%s · %s %d" % [ui._t(str(p["preferred_role"])),localized_text(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
+	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
+	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)
+	style_text.name = "ProfilePlayingStyle"
+	style_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not tag.is_empty():
 		var affiliation := HBoxContainer.new()
 		details.add_child(affiliation)

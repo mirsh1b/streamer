@@ -1,0 +1,52 @@
+name: Match engine style validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/match_performance.gd'
+      - 'scripts/match_simulator.gd'
+      - 'scripts/player_attributes.gd'
+      - 'scripts/role_system.gd'
+      - 'scripts/profile_layout.gd'
+      - 'scripts/npc_match_batch.gd'
+      - 'tests/match_style_test.gd'
+      - '.github/workflows/match-style-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 90s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Run seeded match regression
+        shell: bash
+        env:
+          TEST: ${{ matrix.test }}
+        run: |
+          set -euo pipefail
+          timeout 360s godot --headless --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
+          grep -F 'PASS:' "test-output/$TEST.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.test }}
+          path: test-output/*.log
