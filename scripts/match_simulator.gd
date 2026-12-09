@@ -531,7 +531,7 @@ func _finish() -> void:
 	var delta := clampi(roundi(32.0 * ((1.0 if won else 0.0) - expected)), -32, 32)
 	var lobby: Dictionary = result["lobby"]
 	if not lobby.is_empty():
-		delta = FaceitWorld.reward(float(lobby["our_avg"]), float(lobby["enemy_avg"]), won)
+		delta = FaceitWorld.reward(float(lobby["our_avg"]), float(lobby["enemy_avg"]), won, bool(lobby.get("mixed_party",false)))
 	var board: Array = result["scoreboard"]
 	var mvp_index := 0
 	for i in range(1, board.size()):

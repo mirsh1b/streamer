@@ -109,6 +109,7 @@ static func social(ui) -> void:
 	summary.name = "SocialPresenceSummary"
 	toolbar.add_child(summary)
 	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
+	toolbar.add_child(ui._label(ui._t("MIXED PARTY ACTIVE: REDUCED ELO" if Rules.mixed_party(ui.career,ui.party_ids) else "TRUSTED FRIENDS CAN SOMETIMES QUEUE ACROSS RANKS"),12,GREEN if Rules.mixed_party(ui.career,ui.party_ids) else MUTED,false))
 	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
 	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
 	back.name = "FaceitSocialBack"

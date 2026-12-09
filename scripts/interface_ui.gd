@@ -91,6 +91,8 @@ const RU := {
 	"FRIEND REMOVED": "ДРУГ УДАЛЁН",
 	"FRIENDSHIP ENDED": "ДРУЖБА ЗАВЕРШЕНА",
 	"PARTY RANGE": "ДИАПАЗОН ПАТИ",
+	"MIXED PARTY ACTIVE: REDUCED ELO": "РАЗНОРАНГОВАЯ ПАТИ: ПОНИЖЕННЫЕ СТАВКИ ELO",
+	"TRUSTED FRIENDS CAN SOMETIMES QUEUE ACROSS RANKS": "БЛИЗКИЕ ДРУЗЬЯ ИНОГДА МОГУТ ИГРАТЬ С БОЛЬШОЙ РАЗНИЦЕЙ ELO",
 	"LEGACY CONTACTS": "ПРЕЖНИЕ КОНТАКТЫ",
 	"3 REQUESTS PER DAY · REPLY NEXT DAY": "3 ЗАЯВКИ В ДЕНЬ · ОТВЕТ НА СЛЕДУЮЩИЙ ДЕНЬ",
 	"No open requests. Meet players in matches first.": "Нет заявок. Сначала познакомьтесь с игроками в матчах.",

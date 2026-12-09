@@ -407,9 +407,11 @@ static func average(team: Array) -> float:
 static func expected(ours: float, theirs: float) -> float:
 	return 1.0 / (1.0 + pow(10.0, (theirs - ours) / 400.0))
 
-static func reward(ours: float, theirs: float, won: bool) -> int:
-	var gain := clampi(roundi(50.0 * (1.0 - expected(ours, theirs))), 1, 49)
-	return gain if won else gain - 50
+static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -> int:
+	# Mixed-rank friend sessions use a smaller, symmetric rating stake.
+	var k := 20 if mixed else 50
+	var gain := clampi(roundi(float(k) * (1.0 - expected(ours, theirs))), 1, k-1)
+	return gain if won else gain - k
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
@@ -516,11 +518,12 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
+	var mixed := Rules.mixed_party(career,party)
 	if search_range>=0:
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
-	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
+	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
 
 static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -> Array:
 	var out: Array = []
@@ -796,7 +799,8 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))
 	var a := average(teams[0])
 	var b := average(teams[1])
-	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}
+	var mixed := Rules.mixed_party(career,old_party)
+	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}
 
 
 static func live_ids(career: Dictionary) -> Array:

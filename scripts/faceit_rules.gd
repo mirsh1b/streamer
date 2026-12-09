@@ -55,6 +55,36 @@ static func party_gap(c: Dictionary) -> int:
 	var elo := int(c.get("elo", 650))
 	return 400 if elo < 1000 else (500 if elo < 2000 else 700)
 
+# Mixed-rank sessions are a rare social exception, not a way to reroll matchmaking.
+# The account, friend and game day define a stable willingness roll across saves.
+static func mixed_friend_day(c: Dictionary, s: Dictionary, id: String) -> bool:
+	if not id in s["friends"] or _blocked(s,id):
+		return false
+	var bond := Dialogue.bond(s,id)
+	var trust := int(bond["trust"])
+	if trust < 65 or int(bond["tension"]) >= 40:
+		return false
+	var day := int(c.get("day",1))
+	var since := int(s["friend_links"].get(id,{}).get("day",day))
+	var shared := int(s["shared_matches"].get(id,{}).get("played",0))
+	if shared < 5 and day-since < 14:
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/%s/%d/mixed-party-v1" % [Accounts.active_id(c),id,day]).hash()
+	return rng.randf() < 0.20 + float(trust-65)*0.005
+
+static func mixed_party(c: Dictionary, party: Array) -> bool:
+	var low := int(c.get("elo",650))
+	var high := low
+	for raw in party:
+		var p := contact_profile(c,str(raw))
+		if p.is_empty():
+			continue
+		var elo := int(p.get("elo",650))
+		low = mini(low,elo)
+		high = maxi(high,elo)
+	return high-low > party_gap(c)
+
 static func _blocked(s: Dictionary, id: String) -> bool:
 	return id in s["blocked"] or Accounts.owner_id(id) in s["blocked"]
 
@@ -359,7 +389,7 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 	var guest: bool = Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
-	if _gap(c,p) > party_gap(c):
+	if _gap(c,p) > party_gap(c) and not mixed_friend_day(c,s,id):
 		return "PARTY ELO GAP TOO LARGE"
 	var bond := Dialogue.bond(s,id)
 	if int(bond["trust"]) <= 20 or int(bond["tension"]) >= 80:
@@ -455,7 +485,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -
 	var p := contact_profile(c,id)
 	var bond := Dialogue.bond(s,id)
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
-	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(_gap(c,p))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
+	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
 	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 	var accepted: bool = online and not busy and (starter or roll < chance)
@@ -485,7 +515,16 @@ static func validate_party(c: Dictionary, party: Array, incoming_id: String = ""
 		low = mini(low,elo)
 		high = maxi(high,elo)
 	if high-low > party_gap(c):
-		return "PARTY ELO GAP TOO LARGE"
+		# Individual outliers already passed party_reason; a spread between two
+		# ordinary-range contacts also needs genuine social consent.
+		var s := social(c)
+		var allowed := false
+		for raw in party:
+			if mixed_friend_day(c,s,str(raw)):
+				allowed = true
+				break
+		if not allowed:
+			return "PARTY ELO GAP TOO LARGE"
 	return ""
 
 static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
@@ -964,7 +1003,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var friend: bool = id in s["friends"]
 	# Good games can produce a play-again offer before either side adds a friend.
 	var p := contact_profile(career,id)
-	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
+	var compatible: bool = not p.is_empty() and (_gap(career,p) <= party_gap(career) or mixed_friend_day(career,s,id))
 	var bond := Dialogue.bond(s,id)
 	var can_requeue: bool = presence(career,id) in ["ONLINE","ON BREAK"] and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
