@@ -186,6 +186,8 @@ static func online_at(id: String, day: int, hour: int) -> bool:
 	return bucket < limit
 
 static func queue_hour(career: Dictionary) -> int:
+	if career.get("calendar", {}) is Dictionary and career.get("calendar", {}).has("minute"):
+		return clampi(floori(float(career["calendar"]["minute"]) / 60.0), 0, 23)
 	return clampi(int(social(career)["queue_hour"]), 0, 23)
 
 static func online_count(career: Dictionary) -> int:

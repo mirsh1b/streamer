@@ -14,13 +14,7 @@ const RED := Color(0.96, 0.31, 0.34)
 static func party(ui, card: Control) -> void:
 	var state := Rules.social(ui.career)
 	card.add_child(ui._label("EU CENTRAL · %d / 1000 NPC ONLINE" % Rules.online_count(ui.career), 12, GREEN, true))
-	var time_picker := OptionButton.new()
-	for hour in range(24):
-		time_picker.add_item("%02d:00 simulated time" % hour)
-	time_picker.select(Rules.queue_hour(ui.career))
-	time_picker.disabled = ui.match_busy
-	time_picker.item_selected.connect(Callable(ui, "_set_queue_hour"))
-	card.add_child(time_picker)
+	card.add_child(ui._label("%02d:00  ·  CAREER CLOCK" % Rules.queue_hour(ui.career), 12, MUTED, true))
 	card.add_child(ui._label("PARTY  ·  %d / 5 PLAYERS" % (ui.party_ids.size()+1), 13, GREEN, true))
 	var names := PackedStringArray([str(ui.career["player_name"]) + " (YOU)"])
 	for id in ui.party_ids:
@@ -206,7 +200,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> voi
 			choose.disabled = ui.match_busy or p["preferred_role"]==role
 			row.add_child(choose)
 			var train: Button = ui._button("TRAIN +2.4",Callable(ui,"_train_role").bind(role),false)
-			train.disabled = ui.match_busy or Roles.skill(p,role)>=100.0
+			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=100.0
 			row.add_child(train)
 
 

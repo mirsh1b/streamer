@@ -21,7 +21,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -178,6 +178,9 @@ func _run() -> void:
 	var last_match: Dictionary = career["last_match"]
 	assert(not bool(game.get("match_busy")), "Search did not finish.")
 	assert(int(career["matches"]) == 1, "Match should be counted exactly once.")
+	assert(int(career["day"]) == 1, "A single FACEIT match must not consume a full day.")
+	assert(int(career["calendar"]["minute"]) >= 480 + 10 + 2 * last_match["rounds"].size())
+	assert(int(career["calendar"]["energy"]) == 80)
 	var settled_elo := int(career["elo"])
 	assert(settled_elo == 650 + int(last_match["elo_delta"]))
 	game.call("_finish_match", last_match)

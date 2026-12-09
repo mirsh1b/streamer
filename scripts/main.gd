@@ -13,6 +13,7 @@ const OverviewGraph = preload("res://scripts/elo_graph.gd")
 const VisualAssets = preload("res://scripts/visual_assets.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -50,6 +51,20 @@ var page_scroll: ScrollContainer
 var find_match_button: Button
 var match_status_label: Label
 var match_busy := false
+var activity_busy := false
+var activity_name := ""
+var activity_progress := 0
+var clock_running := false
+var clock_speed := 1.0
+var clock_accumulator := 0.0
+var clock_save_minutes := 0
+var clock_label: Label
+var calendar_status_label: Label
+var calendar_progress_label: Label
+var calendar_energy_bar: ProgressBar
+var calendar_week_offset := 0
+var calendar_start_stamp := ""
+var room_quick_sim := false
 var match_status := ""
 var party_ids: Array = []
 var pending_lobby: Dictionary = {}
@@ -105,6 +120,7 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 func _ready() -> void:
 	career = SaveManager.load_career()
+	Calendar.state(career)
 	if career.is_empty():
 		startup_stage = "Save could not be read; original files retained"
 		return
@@ -206,7 +222,8 @@ func _build_shell() -> void:
 		{"id": "TOURNAMENTS", "label": "12   TOURNAMENTS"},
 		{"id": "SOCIAL", "label": "09   SOCIAL"},
 		{"id": "INBOX", "label": "10   INBOX"},
-		{"id": "MENU", "label": "11   INTERFACE"}
+		{"id": "MENU", "label": "11   INTERFACE"},
+		{"id": "CALENDAR", "label": "CALENDAR"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -259,6 +276,9 @@ func _build_shell() -> void:
 	top_row.add_child(elo_top_label)
 	day_top_label = _label("DAY 01", 11, MUTED, true)
 	top_row.add_child(day_top_label)
+	clock_label = _label("08:00", 12, ACCENT, true)
+	top_row.add_child(clock_label)
+	top_row.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	top_row.add_child(_button("PROFILE", Callable(self, "_open_profile").bind("you"), false))
 	top_row.add_child(_button("NOTIFICATIONS", Callable(self, "_show_page").bind("INBOX"), false))
 
@@ -346,6 +366,9 @@ func _show_page(page_id: String) -> void:
 		"CAREER":
 			top_title.text = "CAREER & TRANSFERS"
 			_build_career()
+		"CALENDAR":
+			top_title.text = "CALENDAR"
+			_build_calendar()
 		"INBOX":
 			top_title.text = "NOTIFICATIONS"
 			_build_inbox()
@@ -377,11 +400,15 @@ func _show_page(page_id: String) -> void:
 func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), GameData.tier_for_elo(int(career.get("elo", 650)))]
 	day_top_label.text = "%s %02d" % [_t("DAY"), int(career.get("day", 1))]
+	_refresh_clock()
 	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ProCareer.status(career)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _return_to_menu() -> void:
+	if activity_busy:
+		_show_page("CALENDAR")
+		return
 	if match_busy:
 		var notice := AcceptDialog.new()
 		notice.title = "MATCH IN PROGRESS"
@@ -405,6 +432,9 @@ func _return_to_menu() -> void:
 
 func _build_overview() -> void:
 	_add_page_header("CAREER / SEASON 01", _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
+	var day_card := _card(page_container, "DAILY PLAN", Calendar.stamp(career), 0)
+	day_card.add_child(_label("%s: %d / 100" % [_t("ENERGY"), int(Calendar.state(career)["energy"])], 15, ACCENT, true))
+	day_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), true))
 
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
@@ -518,8 +548,12 @@ func _build_faceit() -> void:
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = _button("CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"), Callable(self, "_cancel_search") if searching else Callable(self, "_run_match"), not searching)
 	find_match_button.name = "FindMatch"
-	find_match_button.disabled = match_busy and not searching
+	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career, "FACEIT").is_empty())
 	queue_card.add_child(find_match_button)
+	var time_note := Calendar.reason(career, "FACEIT")
+	if not time_note.is_empty() and not match_busy:
+		queue_card.add_child(_label(time_note, 12, RED, false))
+		queue_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue · 1,000 simulated competitors.", 12, MUTED, false)
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	queue_card.add_child(match_status_label)
@@ -696,46 +730,31 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
-	button.disabled = match_busy
+	button.disabled = match_busy or activity_busy or not Calendar.reason(career, "TRAINING").is_empty()
+	card.add_child(_label("90 min  ·  28 energy", 12, MUTED, true))
 	card.add_child(button)
 
 
 func _tournament_day() -> void:
-	if match_busy:
-		return
-	career["day"] = int(career["day"]) + 1
-	FaceitWorld.advance_world(career)
-	ProCareer.tick(career)
-	Tournaments.advance(career)
-	FaceitRules.sync_season(career)
-	var saved := SaveManager.save_career(career)
-	_show_page("TOURNAMENTS")
-	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+	_calendar_sleep()
 
 
 func _train(category: String) -> void:
-	if match_busy:
+	if match_busy or activity_busy or not Calendar.begin(career, "TRAINING"):
 		return
-	if not Attributes.train(career, category):
-		return
+	var start := Calendar.stamp(career)
+	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var role_data := Roles.player_data(career)
 	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
 		Roles.train(role_data,role,1.0)
-	career["day"] = int(career.get("day", 1)) + 1
-	FaceitWorld.advance_world(career)
 	ProCareer.tick(career, 6)
-	Tournaments.advance(career)
-	FaceitRules.sync_season(career)
-	var saved: bool = SaveManager.save_career(career)
-	_show_page("TRAINING")
-	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+	Calendar.record(career, "TRAINING", start, category)
+	_finish_activity()
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
-	if match_busy:
+	if match_busy or activity_busy:
 		return
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
 		party_ids.append(id)
@@ -745,8 +764,9 @@ func _toggle_party(enabled: bool, id: String) -> void:
 
 
 func _run_match() -> void:
-	if match_busy or room_open:
+	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
+	clock_running = false
 	match_busy = true
 	queue_generation += 1
 	var token := queue_generation
@@ -936,6 +956,11 @@ func _build_role_negotiation() -> void:
 func _confirm_roles() -> void:
 	if not role_selecting or not match_busy or pending_lobby.is_empty():
 		return
+	if not Calendar.begin(career, "FACEIT"):
+		return
+	calendar_start_stamp = Calendar.stamp(career)
+	room_quick_sim = false
+	_advance_clock(10, true)
 	role_selecting = false
 	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]))
 	room_stage = "WARMUP"
@@ -958,10 +983,12 @@ func _confirm_roles() -> void:
 			room_stage = "HALFTIME · SIDE SWITCH" if room_round == 12 else ("OVERTIME · MR3" if room_round == 24 else "OVERTIME · SIDE SWITCH")
 			_update_room_score()
 			await _wait_room(BREAK_SECONDS)
+			_advance_clock(5, true)
 		room_stage = "LIVE"
 		_update_room_score()
 		await _wait_room(ROUND_SECONDS)
 		room_simulator.play_round(room_tactic, room_buy)
+		_advance_clock(2, true)
 		room_round = room_result["rounds"].size()
 		_update_room_score()
 	_finish_match(room_result)
@@ -972,6 +999,8 @@ func _wait_room(seconds: float) -> void:
 	var remaining := seconds * match_pacing_scale
 	while remaining > 0.0:
 		await get_tree().process_frame
+		if room_quick_sim:
+			return
 		if not room_paused:
 			remaining -= get_process_delta_time() * room_speed
 
@@ -1010,6 +1039,9 @@ func _build_match_controls() -> void:
 		_refresh_economy_preview())
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
 	controls.add_child(room_pause_button)
+	var simulate := _button("SIMULATE REMAINING", Callable(self, "_simulate_remaining"), false)
+	simulate.disabled = room_quick_sim
+	box.add_child(simulate)
 	room_economy_label = _label("", 12, TEXT, false)
 	room_economy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(room_economy_label)
@@ -1090,8 +1122,9 @@ func _refresh_live_details() -> void:
 
 
 func _request_rematch() -> void:
-	if match_busy:
+	if match_busy or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
+	clock_running = false
 	var previous: Dictionary = room_result.get("lobby", {})
 	var next := FaceitWorld.rematch(career, previous)
 	if next.is_empty():
@@ -1112,7 +1145,7 @@ func _open_profile(id: String) -> void:
 
 
 func _set_friend(id: String, enabled: bool) -> void:
-	if match_busy:
+	if match_busy or activity_busy:
 		return
 	FaceitRules.set_friend(career, id, enabled)
 	if not enabled:
@@ -1122,7 +1155,7 @@ func _set_friend(id: String, enabled: bool) -> void:
 
 
 func _respond_invite(id: String, accept: bool) -> void:
-	if match_busy:
+	if match_busy or activity_busy:
 		return
 	FaceitRules.social(career)["invites"].erase(id)
 	if accept and not FaceitRules.is_blocked(career, id):
@@ -1139,7 +1172,7 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
-	Tournaments.advance(career)
+	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
 	pending_lobby = {}
 	room_round = result["rounds"].size()
@@ -1483,24 +1516,31 @@ func _signed(value: int) -> String:
 
 
 func _career_action(action: String, tag: String = "") -> void:
-	if match_busy:
+	if match_busy or activity_busy:
+		return
+	if action in ["trial_match", "official"]:
+		var kind := "TRIAL" if action == "trial_match" else "OFFICIAL"
+		var ps := ProCareer.state(career)
+		var deal: Dictionary = ps["trial"] if action == "trial_match" else ps["contract"]
+		if deal.is_empty() or (action == "trial_match" and bool(deal.get("offer", false))) or (action == "official" and int(ps["bench_since"]) > 0):
+			return
+		if not Calendar.begin(career, kind):
+			return
+		var start := Calendar.stamp(career)
+		await _timed_activity(kind, 60)
+		if ProCareer.play(career, action == "trial_match", -1, false):
+			Calendar.record(career, kind, start, str(deal.get("tag", "")))
+		_finish_activity()
 		return
 	match action:
 		"trial":
 			ProCareer.start_trial(career, tag)
-		"trial_match":
-			if ProCareer.play(career, true):
-				FaceitWorld.advance_world(career)
-		"official":
-			if ProCareer.play(career, false):
-				FaceitWorld.advance_world(career)
 		"sign":
 			ProCareer.sign(career)
 		"decline":
 			ProCareer.decline(career)
 		"renew":
 			ProCareer.renew(career)
-	Tournaments.advance(career)
 	var saved := SaveManager.save_career(career)
 	_show_page("CAREER")
 	if not saved:
@@ -1509,7 +1549,7 @@ func _career_action(action: String, tag: String = "") -> void:
 
 func _career_button(parent: Control, title: String, action: String, tag: String = "", accent: bool = false) -> void:
 	var b := _button(title, Callable(self, "_career_action").bind(action, tag), accent)
-	b.disabled = match_busy
+	b.disabled = match_busy or activity_busy or (action in ["trial_match", "official"] and not Calendar.reason(career, "TRIAL" if action == "trial_match" else "OFFICIAL").is_empty())
 	parent.add_child(b)
 
 
@@ -1590,7 +1630,7 @@ func _build_career() -> void:
 		_career_line(inbox, "No messages yet.")
 
 func _set_preferred_role(role: String) -> void:
-	if match_busy or not role in Roles.ROLES:
+	if match_busy or activity_busy or not role in Roles.ROLES:
 		return
 	career["preferred_role"] = role
 	Roles.player_data(career)
@@ -1601,19 +1641,15 @@ func _set_preferred_role(role: String) -> void:
 
 
 func _train_role(role: String) -> void:
-	if match_busy or not role in Roles.ROLES:
+	if match_busy or activity_busy or not role in Roles.ROLES or not Calendar.begin(career, "TRAINING"):
 		return
+	var start := Calendar.stamp(career)
+	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal := Roles.player_data(career)
 	Roles.train(personal,role,2.4)
-	career["day"] = int(career["day"])+1
-	FaceitWorld.advance_world(career)
-	ProCareer.tick(career,6)
-	Tournaments.advance(career)
-	FaceitRules.sync_season(career)
-	var saved: bool = SaveManager.save_career(career)
-	_show_page(active_page)
-	if not saved:
-		page_container.add_child(_label("SAVE FAILED — training is only in memory.",12,RED,true))
+	ProCareer.tick(career, 6)
+	Calendar.record(career, "TRAINING", start, role)
+	_finish_activity()
 
 
 func _t(value: String) -> String:
@@ -1668,7 +1704,7 @@ func _build_menu() -> void:
 	animations.toggled.connect(func(enabled: bool): _set_ui_preferences(ui_language, ui_scale, enabled))
 	settings.add_child(animations)
 	var return_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
-	return_button.disabled = match_busy
+	return_button.disabled = match_busy or activity_busy
 	menu.add_child(return_button)
 
 
@@ -1718,3 +1754,216 @@ func _save_faceit_social() -> void:
 	_show_page(active_page)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
+
+func _calendar_reason(kind: String) -> String:
+	return Calendar.reason(career, kind)
+
+
+func _simulate_remaining() -> void:
+	if match_busy and room_open and is_instance_valid(room_pause_button):
+		room_quick_sim = true
+		room_paused = false
+		_show_page("FACEIT")
+
+
+func _refresh_clock() -> void:
+	if career.is_empty():
+		return
+	var s := Calendar.state(career)
+	if is_instance_valid(day_top_label):
+		day_top_label.text = "%s %02d" % [_t("DAY"), int(career["day"])]
+	if is_instance_valid(clock_label):
+		clock_label.text = "%s  ·  %d%%" % [Calendar.clock_text(int(s["minute"])), int(s["energy"])]
+	if is_instance_valid(calendar_status_label):
+		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+	if is_instance_valid(calendar_progress_label):
+		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+	if is_instance_valid(calendar_energy_bar):
+		calendar_energy_bar.value = float(s["energy"])
+
+
+func _advance_clock(minutes: int, occupied: bool = false) -> void:
+	var excluded: Array = []
+	if match_busy:
+		for side in ["ours", "theirs"]:
+			for player in pending_lobby.get(side, []):
+				excluded.append(str(player["id"]))
+	Calendar.advance(career, minutes, occupied, excluded)
+	_refresh_clock()
+
+
+func _process(delta: float) -> void:
+	if career.is_empty() or not clock_running or match_busy or activity_busy:
+		return
+	clock_accumulator += delta * clock_speed
+	if clock_accumulator < 1.0:
+		return
+	clock_accumulator -= 1.0
+	var minute := int(Calendar.state(career)["minute"])
+	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
+		clock_running = false
+		SaveManager.save_career(career)
+		_show_page(active_page)
+		return
+	_advance_clock(mini(15, Calendar.NIGHT - minute))
+	clock_save_minutes += 15
+	var now := int(Calendar.state(career)["minute"])
+	if clock_save_minutes >= 60:
+		SaveManager.save_career(career)
+		clock_save_minutes = 0
+	if floori(float(now) / 60.0) != floori(float(minute) / 60.0):
+		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW"]:
+			_show_page(active_page)
+
+
+func _toggle_clock() -> void:
+	if match_busy or activity_busy:
+		return
+	clock_running = not clock_running
+	clock_accumulator = 0.0
+	if not clock_running:
+		SaveManager.save_career(career)
+	_show_page("CALENDAR")
+
+
+func _timed_activity(kind: String, minutes: int) -> void:
+	clock_running = false
+	activity_busy = true
+	activity_name = kind
+	activity_progress = 0
+	_show_page("CALENDAR")
+	var remaining := minutes
+	while remaining > 0:
+		await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale)).timeout
+		var step := mini(30, remaining)
+		_advance_clock(step, true)
+		remaining -= step
+		activity_progress = roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes))
+		_refresh_clock()
+
+
+func _finish_activity() -> void:
+	activity_busy = false
+	activity_name = ""
+	activity_progress = 0
+	var saved := SaveManager.save_career(career)
+	_show_page(active_page)
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+
+
+func _calendar_rest() -> void:
+	if match_busy or activity_busy or not Calendar.begin(career, "REST"):
+		return
+	var start := Calendar.stamp(career)
+	await _timed_activity("REST", Calendar.REST_MINUTES)
+	Calendar.add_energy(career, Calendar.REST_ENERGY)
+	Calendar.record(career, "REST", start)
+	_finish_activity()
+
+
+func _calendar_sleep() -> void:
+	if match_busy or activity_busy:
+		return
+	var start := Calendar.stamp(career)
+	var minutes := Calendar.minutes_to_morning(career)
+	clock_running = false
+	activity_busy = true
+	activity_name = "END DAY / SLEEP"
+	activity_progress = 0
+	_show_page("CALENDAR")
+	var remaining := minutes
+	while remaining > 0:
+		await get_tree().create_timer(0.05 * maxf(0.05, match_pacing_scale)).timeout
+		var before := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
+		_advance_clock(mini(60, remaining), false)
+		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
+		remaining -= maxi(1, after - before)
+		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
+		_refresh_clock()
+	Calendar.add_energy(career, 100)
+	Calendar.record(career, "SLEEP", start)
+	_finish_activity()
+
+
+func _build_calendar() -> void:
+	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
+	var s := Calendar.state(career)
+	var summary := _card(page_container, "TODAY", "", 0)
+	calendar_status_label = _label("", 21, ACCENT, true)
+	summary.add_child(calendar_status_label)
+	calendar_progress_label = _label("", 14, TEXT, true)
+	summary.add_child(calendar_progress_label)
+	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
+	summary.add_child(calendar_energy_bar)
+	summary.add_child(_label("%s %d / %d   ·   %s %d / %d" % [_t("TRAINING"), int(s["training"]), Calendar.MAX_TRAINING, _t("MATCHES"), int(s["matches"]), Calendar.MAX_MATCHES], 13, MUTED, true))
+	_refresh_clock()
+	var controls := HFlowContainer.new()
+	summary.add_child(controls)
+	var toggle := _button("PAUSE TIME" if clock_running else "CONTINUE TIME", Callable(self, "_toggle_clock"), true)
+	toggle.disabled = activity_busy or match_busy
+	controls.add_child(toggle)
+	var speed := OptionButton.new()
+	for option in ["1x", "2x", "4x"]:
+		speed.add_item(option)
+	speed.select([1.0, 2.0, 4.0].find(clock_speed))
+	speed.item_selected.connect(func(index: int): clock_speed = [1.0, 2.0, 4.0][index])
+	speed.disabled = activity_busy or match_busy
+	controls.add_child(speed)
+	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
+	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
+	controls.add_child(rest)
+	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
+	sleep.disabled = activity_busy or match_busy
+	controls.add_child(sleep)
+	controls.add_child(_button("TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
+	controls.add_child(_button("FACEIT", Callable(self, "_show_page").bind("FACEIT"), false))
+	var week := _card(page_container, "WEEKLY CALENDAR", "", 0)
+	var nav := HBoxContainer.new()
+	week.add_child(nav)
+	nav.add_child(_button("PREVIOUS", func(): calendar_week_offset = maxi(-floori(float(int(career["day"])-1)/7.0), calendar_week_offset-1); _show_page("CALENDAR"), false))
+	nav.add_child(_button("TODAY", func(): calendar_week_offset = 0; _show_page("CALENDAR"), false))
+	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(12, calendar_week_offset+1); _show_page("CALENDAR"), false))
+	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
+	var grid := GridContainer.new()
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 6)
+	week.add_child(grid)
+	var ps := ProCareer.state(career)
+	var cups := Tournaments.state(career)
+	for i in range(7):
+		var day := week_start + i
+		var tile := _card(grid, ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], "", 110)
+		tile.add_child(_label(Calendar.date_text(day), 12, ACCENT if day == int(career["day"]) else TEXT, true))
+		var events := PackedStringArray()
+		if day == int(career["day"]):
+			events.append(_t("TODAY"))
+		var next_cup := int(cups["next_start"])
+		if (day >= next_cup and (day - next_cup) % Tournaments.INTERVAL < 4) or (not cups["events"].is_empty() and day >= int(cups["events"][0]["start"]) and day <= int(cups["events"][0]["start"]) + 3):
+			events.append("18:00 " + _t("CUP"))
+		if not ps["contract"].is_empty() and day == int(ps["contract"]["end"]):
+			events.append(_t("CONTRACT END"))
+		if not ps["trial"].is_empty() and day == int(ps["trial"]["expires"]):
+			events.append(_t("TRIAL DEADLINE"))
+		for invite in ps["invitations"]:
+			if day == int(invite["expires"]):
+				events.append(_t("INVITE DEADLINE"))
+				break
+		if day % 90 == 0:
+			events.append(_t("SEASON END"))
+		var count := 0
+		for entry in s["history"]:
+			count += int(int(entry["day"]) == day)
+		if count > 0:
+			events.append("%d %s" % [count, _t("ACTIVITIES")])
+		if events.is_empty():
+			events.append("—")
+		var details := _label("\n".join(events), 11, MUTED, false)
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tile.add_child(details)
+	var log := _card(page_container, "ACTIVITY HISTORY", "", 0)
+	if s["history"].is_empty():
+		log.add_child(_label("No activities yet.", 13, MUTED, false))
+	for i in range(mini(20, s["history"].size())):
+		var entry: Dictionary = s["history"][i]
+		_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(entry["activity"])), entry["start"], entry["end"], entry["detail"]])

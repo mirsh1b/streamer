@@ -42,6 +42,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/faceit_rules_test.gd
       - name: Validate tournaments and unified EU circuit
         run: timeout 90s godot --headless --path . --script res://tests/tournaments_test.gd
+      - name: Validate calendar and scheduled fixtures
+        run: timeout 90s godot --headless --path . --script res://tests/calendar_test.gd
       - name: Validate career and transfers
         run: timeout 90s godot --headless --path . --script res://tests/pro_career_test.gd
       - name: Validate vector assets and profile lookup

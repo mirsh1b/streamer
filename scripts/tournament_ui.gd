@@ -14,10 +14,10 @@ static func build(ui) -> void:
 	ui._add_page_header("COMPETITION / EU CIRCUIT", "Tournament centre", "One circuit. Three tiers. Group matches are BO1; the top two clubs reach a BO3 final.")
 	var overview: VBoxContainer = ui._card(ui.page_container, "YOUR TOURNAMENT CAREER", "", 0)
 	_line(ui, overview, "%s   ·   TITLES %d   ·   PERSONAL PRIZE $%d" % [Pro.status(c), s["player_titles"], s["player_prize"]], ui.ACCENT)
-	_line(ui, overview, "Next competition day: %d  ·  Cups run automatically on scheduled career days." % Cups.upcoming(c), ui.MUTED)
+	_line(ui, overview, "Next competition day: %d  ·  Cups run automatically at 18:00 on scheduled career days." % Cups.upcoming(c), ui.MUTED)
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
-	var advance: Button = ui._button("ADVANCE ONE CAREER DAY", Callable(ui, "_tournament_day"), true)
-	advance.disabled = ui.match_busy
+	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
+	advance.disabled = ui.match_busy or ui.activity_busy
 	overview.add_child(advance)
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):

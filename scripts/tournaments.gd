@@ -76,8 +76,8 @@ static func _starter(c: Dictionary, a: String, b: String, day: int) -> String:
 		return tag
 	return ""
 
-static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day: int, is_final: bool) -> Dictionary:
-	var player_tag := _starter(c, a, b, day)
+static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day: int, is_final: bool, allow_player: bool = true) -> Dictionary:
+	var player_tag := _starter(c, a, b, day) if allow_player else ""
 	# Orient the actual engine with the player's club on side A.
 	if player_tag == b:
 		var swap := a
@@ -168,7 +168,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 	while s["archive"].size() > 30:
 		s["archive"].pop_back()
 
-static func advance(c: Dictionary) -> void:
+static func advance(c: Dictionary, allow_player: bool = true) -> void:
 	var s := state(c)
 	var today := int(c["day"])
 	for day in range(int(s["last_day"]) + 1, today + 1):
@@ -180,11 +180,11 @@ static func advance(c: Dictionary) -> void:
 			var stage: int = int(day) - int(event["start"])
 			if stage >= 0 and stage < PAIRS.size():
 				var pair: Array = PAIRS[stage]
-				_record(s, event, _series(c, event, event["teams"][pair[0]], event["teams"][pair[1]], day, false))
+				_record(s, event, _series(c, event, event["teams"][pair[0]], event["teams"][pair[1]], day, false, allow_player))
 			elif stage == 3:
 				var ordered := standings(event)
 				event["finalists"] = ordered.slice(0, 2)
-				var result := _series(c, event, ordered[0], ordered[1], day, true)
+				var result := _series(c, event, ordered[0], ordered[1], day, true, allow_player)
 				_record(s, event, result)
 				_finish(c, s, event, result)
 		s["last_day"] = day
@@ -196,3 +196,28 @@ static func upcoming(c: Dictionary) -> int:
 		if not bool(e["finished"]):
 			return today + 1
 	return int(s["next_start"])
+
+static func player_reserve(c: Dictionary, day: int) -> int:
+	var ps := Pro.state(c)
+	var deal: Dictionary = ps["contract"]
+	var tag := str(deal.get("tag", ""))
+	if tag.is_empty() or int(ps["bench_since"]) > 0 or day >= int(deal.get("end", 0)):
+		return 0
+	var s := state(c)
+	if day <= int(s["last_day"]):
+		return 0
+	if day == int(s["next_start"]):
+		for tier in Data.scene_rosters():
+			var teams: Array = tier["teams"]
+			if str(teams[0]["tag"]) == tag or str(teams[1]["tag"]) == tag:
+				return 1
+	for event in s["events"]:
+		if bool(event["finished"]) or not event["teams"].has(tag):
+			continue
+		var stage := day - int(event["start"])
+		if stage >= 0 and stage < PAIRS.size():
+			var pair: Array = PAIRS[stage]
+			return 1 if tag in [event["teams"][pair[0]], event["teams"][pair[1]]] else 0
+		if stage == 3:
+			return 3 if tag in standings(event).slice(0, 2) else 0
+	return 0

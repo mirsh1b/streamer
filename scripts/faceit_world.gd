@@ -253,7 +253,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	while history.size() > 20:
 		history.pop_front()
 
-static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary) -> void:
+static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var details := {}
@@ -283,7 +283,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				_append(by_id[id], details[id], delta if is_ours else -delta)
 				Roles.experience(by_id[id], str(details[id].get("role", by_id[id]["preferred_role"])))
 				Attributes.practice(by_id[id], str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
-	advance_world(career, details.keys())
+	if simulate_background:
+		advance_world(career, details.keys())
 
 static func advance_world(career: Dictionary, excluded: Array = []) -> void:
 	ensure_world(career)

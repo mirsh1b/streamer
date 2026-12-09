@@ -1,0 +1,124 @@
+extends RefCounted
+
+const World = preload("res://scripts/faceit_world.gd")
+const Pro = preload("res://scripts/pro_career.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Cups = preload("res://scripts/tournaments.gd")
+const MORNING := 480
+const NIGHT := 1380
+const CUP_TIME := 1080
+const TRAIN_MINUTES := 90
+const TRAIN_ENERGY := 28
+const MATCH_RESERVE := 90
+const MATCH_ENERGY := 20
+const REST_MINUTES := 60
+const REST_ENERGY := 18
+const MAX_TRAINING := 3
+const MAX_MATCHES := 5
+const EPOCH := 1767571200 # 2026-01-05, Monday
+
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
+	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "history": []}
+	for key in defaults:
+		if not s.has(key):
+			s[key] = defaults[key]
+	s["minute"] = clampi(int(s["minute"]), 0, 1439)
+	s["energy"] = clampi(int(s["energy"]), 0, 100)
+	s["training"] = maxi(0, int(s["training"]))
+	s["matches"] = maxi(0, int(s["matches"]))
+	if not s["history"] is Array:
+		s["history"] = []
+	c["calendar"] = s
+	return s
+
+static func clock_text(minute: int) -> String:
+	return "%02d:%02d" % [floori(float(minute) / 60.0), minute % 60]
+
+static func date_text(day: int) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(EPOCH + (maxi(1, day) - 1) * 86400)
+	return "%02d.%02d.%04d" % [int(d["day"]), int(d["month"]), int(d["year"])]
+
+static func stamp(c: Dictionary) -> String:
+	return "%s  %s" % [date_text(int(c.get("day", 1))), clock_text(int(state(c)["minute"]))]
+
+static func minutes_to_morning(c: Dictionary) -> int:
+	var minute := int(state(c)["minute"])
+	return MORNING - minute if minute < MORNING else 1440 - minute + MORNING
+
+static func reason(c: Dictionary, kind: String) -> String:
+	var s := state(c)
+	var minute := int(s["minute"])
+	var duration := TRAIN_MINUTES if kind == "TRAINING" else (REST_MINUTES if kind == "REST" else MATCH_RESERVE)
+	var cost := TRAIN_ENERGY if kind == "TRAINING" else (0 if kind == "REST" else MATCH_ENERGY)
+	if minute < MORNING or minute + duration > NIGHT:
+		return "Not enough time today. Rest or advance to morning."
+	if int(s["energy"]) < cost:
+		return "Not enough energy. Take a break or sleep."
+	if kind == "TRAINING" and int(s["training"]) >= MAX_TRAINING:
+		return "Daily training limit reached."
+	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches"]) >= MAX_MATCHES:
+		return "Daily match limit reached."
+	if minute < CUP_TIME and minute + duration > CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:
+		return "Club match scheduled at 18:00. Leave time for it."
+	return ""
+
+static func begin(c: Dictionary, kind: String) -> bool:
+	if not reason(c, kind).is_empty():
+		return false
+	var s := state(c)
+	if kind == "TRAINING":
+		s["energy"] = int(s["energy"]) - TRAIN_ENERGY
+		s["training"] = int(s["training"]) + 1
+	elif kind in ["FACEIT", "OFFICIAL", "TRIAL"]:
+		s["energy"] = int(s["energy"]) - MATCH_ENERGY
+		s["matches"] = int(s["matches"]) + 1
+	return true
+
+static func add_energy(c: Dictionary, amount: int) -> void:
+	var s := state(c)
+	s["energy"] = clampi(int(s["energy"]) + amount, 0, 100)
+
+static func record(c: Dictionary, activity: String, start: String, detail: String = "") -> void:
+	var history: Array = state(c)["history"]
+	history.push_front({"activity": activity, "start": start, "end": stamp(c), "day": int(c["day"]), "detail": detail})
+	while history.size() > 100:
+		history.pop_back()
+
+# Only midnight advances salary, season and the independent NPC ladder.
+# Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = []) -> void:
+	var s := state(c)
+	var remaining := maxi(0, minutes)
+	while remaining > 0:
+		var minute := int(s["minute"])
+		var step := mini(remaining, 1440 - minute)
+		if minute < CUP_TIME:
+			step = mini(step, CUP_TIME - minute)
+		s["minute"] = minute + step
+		remaining -= step
+		if int(s["minute"]) == CUP_TIME:
+			var start := stamp(c)
+			var before := int(Pro.state(c)["matches"])
+			var reserve := Cups.player_reserve(c, int(c["day"]))
+			var allowed := not occupied and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES
+			Cups.advance(c, allowed)
+			var played := maxi(0, int(Pro.state(c)["matches"]) - before)
+			if played > 0:
+				add_energy(c, -MATCH_ENERGY * played)
+				s["matches"] = int(s["matches"]) + played
+				s["minute"] = int(s["minute"]) + 60 * played
+				record(c, "CLUB TOURNAMENT", start, "%d maps" % played)
+				remaining = maxi(0, remaining - 60 * played)
+			elif reserve > 0 and not allowed:
+				record(c, "MISSED CLUB MATCH", start, "Substitute played")
+		if int(s["minute"]) >= 1440:
+			# Recover a missed legacy fixture before advancing the date.
+			Cups.advance(c, false)
+			s["minute"] = int(s["minute"]) - 1440
+			c["day"] = int(c.get("day", 1)) + 1
+			s["training"] = 0
+			s["matches"] = 0
+			World.advance_world(c, excluded)
+			Pro.tick(c)
+			Rules.sync_season(c)

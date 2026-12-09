@@ -72,3 +72,7 @@ All competitors share one EU ladder and one EU Central server. Country and regio
 ## Role mastery
 
 Five role ratings, preferred role and experience for all ladder players. Negotiate T roles and CT positions before FACEIT warmup; disputes affect coordination, role mastery affects live duels, and support/IGL/AWP/entry/lurk each have distinct effects. Train and change preference in Training. Official matches use automatic assignments. Existing saves gain role fields without resetting progress.
+
+## Career calendar
+
+Calendar dates begin 5 January 2026, 08:00. Training costs 90 minutes and 28 energy (max three daily); FACEIT costs 20 energy and advances the clock during warmup/rounds/breaks, with an optional simulate-remaining control. Trial/official maps use 60 minutes; all player matches share a daily cap of five, with eligible club fixtures at 18:00. Rest consumes 60 minutes and restores 18 energy; end-day/sleep advances to 08:00 and restores energy. Clock speed 1x/2x/4x or pause; actions never overlap. NPC ladder matches, salary and season progression run at day boundaries. Calendar history and clock are stored per career. Run `godot --headless --path . --script res://tests/calendar_test.gd` to validate.

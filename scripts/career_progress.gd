@@ -20,7 +20,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 		career["losses"] = int(career.get("losses", 0)) + 1
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
-	FaceitWorld.apply_match(career, pending_lobby, result)
+	FaceitWorld.apply_match(career, pending_lobby, result, false)
 	var personal: Dictionary = result["scoreboard"][0]
 	var role_data := Roles.player_data(career)
 	Roles.experience(role_data, str(personal["role"]), 0.45 if bool(result["won"]) else 0.30)
@@ -28,7 +28,6 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
 	Attributes.practice(career, str(result["map"]), str(personal["role"]), float(result["player_rating"]))
-	career["day"] = int(career.get("day", 1)) + 1
 
 	var history: Array = career.get("history", [])
 	history.append({

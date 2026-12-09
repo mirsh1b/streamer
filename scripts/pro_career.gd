@@ -188,7 +188,7 @@ static func average(players: Array) -> float:
 		total += float(p["elo"])
 	return total / float(players.size())
 
-static func play(c: Dictionary, trial_match: bool, seed_value: int = -1) -> bool:
+static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true) -> bool:
 	var s := state(c)
 	var deal: Dictionary = s["trial"] if trial_match else s["contract"]
 	if deal.is_empty():
@@ -218,7 +218,8 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1) -> bool
 	result["opponent"] = theirs["name"]
 	Roles.experience(Roles.player_data(c),str(result["scoreboard"][0]["role"]),0.45)
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]))
-	c["day"] = int(c["day"]) + 1
+	if advance_day:
+		c["day"] = int(c["day"]) + 1
 	record(c, trial_match, result)
 	tick(c)
 	return true
