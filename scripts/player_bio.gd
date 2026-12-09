@@ -601,6 +601,222 @@ const VERIFIED = {
     "ru": "Фредрик Стернер перешёл в Ninjas in Pyjamas в 2017 году и уже в дебютном сезоне получил MVP победного IEM Oakland. После длительного периода в NiP в январе 2025 года продолжил карьеру в GamerLegion.",
     "en": "Fredrik Sterner joined Ninjas in Pyjamas in 2017 and earned the MVP of its IEM Oakland victory that year. After a long spell with NiP, he continued his career with GamerLegion in January 2025.",
     "source": "https://www.hltv.org/news/40716/rez-joins-gamerlegion"
+  },
+  "npc_0045": {
+    "name": "jcobbb",
+    "ru": "Якуб Петрушевский начал появляться на HLTV в 2022 году в составе yologang420, а в 2023-м перешёл в 9INE. В августе 2025 года подписал контракт с FaZe после выступлений за Betclic.",
+    "en": "Jakub Pietruszewski first appeared on HLTV in 2022 with yologang420 and joined 9INE in 2023. In August 2025 he signed with FaZe after playing for Betclic.",
+    "source": "https://www.hltv.org/news/42512/faze-sign-jcobbb"
+  },
+  "npc_0051": {
+    "name": "jottAAA",
+    "ru": "Самет Кёклю развивался в Eternal Fire Academy, затем провёл сезон в аренде в Sangal, где помог команде выиграть два титула ESL Challenger. В начале 2025 года дебютировал за основной состав Eternal Fire.",
+    "en": "Samet Köklü developed in Eternal Fire Academy before spending a season on loan at Sangal, helping the team win two ESL Challenger titles. He made his senior Eternal Fire debut in early 2025.",
+    "source": "https://www.hltv.org/news/40832/jottaaa-xantares-is-killing-everyone-brother"
+  },
+  "npc_0055": {
+    "name": "alex666",
+    "ru": "Алексей Ярмощук выступал в украинском составе B8 в отборочном цикле Austin Major 2025. Вместе с npl и молодыми партнёрами помог команде впервые пробиться на главную сцену Counter-Strike.",
+    "en": "Alexey Yarmoshchuk played for the Ukrainian B8 roster during the Austin Major 2025 qualifying cycle. Alongside npl and his young teammates, he helped the team reach its first Major.",
+    "source": "https://www.hltv.org/news/41825/headtr1ck-on-npl-i-feel-that-he-became-a-better-leader-and-hes-also-playing-better-individually"
+  },
+  "npc_0056": {
+    "name": "esenthial",
+    "ru": "Дмитрий Цвир выступал за B8 вместе с npl и headtr1ck. В апреле 2025 года сыграл в европейской квалификации Austin Major, по итогам которой украинский клуб получил возможность дебютировать на Major.",
+    "en": "Dmytro Tsvir played for B8 alongside npl and headtr1ck. In April 2025 he competed in the European Austin Major qualifier, which gave the Ukrainian club its opportunity to debut at a Major.",
+    "source": "https://www.hltv.org/matches/2381598/9-pandas-vs-b8-blasttv-austin-major-2025-europe-regional-qualifier"
+  },
+  "npc_0058": {
+    "name": "kensizor",
+    "ru": "Артём Капран вошёл в состав B8 в конце 2024 года. В 2025-м участвовал в европейской квалификации к Austin Major вместе с npl, headtr1ck и esenthial.",
+    "en": "Artem Kapran joined B8 at the end of 2024. In 2025 he played in the European Austin Major qualifier alongside npl, headtr1ck and esenthial.",
+    "source": "https://www.hltv.org/news/41825/headtr1ck-on-npl-i-feel-that-he-became-a-better-leader-and-hes-also-playing-better-individually"
+  },
+  "npc_0059": {
+    "name": "npl",
+    "ru": "Андрей Кухарский начал выступать за основной состав NAVI в 2023 году, а летом перешёл в B8 на правах аренды. Став капитаном, помог команде войти в мировой топ-20 к концу 2024 года; в 2025-м трансфер стал постоянным.",
+    "en": "Andrii Kukharskyi earned a starting spot with NAVI in 2023 before joining B8 on loan that summer. As captain he helped B8 reach the world top 20 by the end of 2024; his transfer became permanent in 2025.",
+    "source": "https://www.hltv.org/news/42388/npls-transfer-to-b8-becomes-permanent"
+  },
+  "npc_0060": {
+    "name": "dumau",
+    "ru": "Эдуардо Волкмер выступал в бразильском составе Legacy, который осенью 2025 года выиграл первый международный LAN-трофей клуба. В решающей серии CS Asia Championships против 3DMAX вместе с latto отличился на пятой карте Ancient.",
+    "en": "Eduardo Wolkmer represented Legacy's Brazilian roster when it won its first international LAN trophy in autumn 2025. Alongside latto he stood out on the deciding Ancient map against 3DMAX at the CS Asia Championships.",
+    "source": "https://www.hltv.org/news/42980/legacy-claim-first-international-trophy-at-cac"
+  },
+  "npc_0061": {
+    "name": "latto",
+    "ru": "Бруно Ребелатто добился первого индивидуального MVP на CS Asia Championships 2025. Его команда Legacy победила 3DMAX в пяти картах финала в Шанхае, завоевав первый международный LAN-титул организации.",
+    "en": "Bruno Rebelatto earned his first career MVP at the CS Asia Championships 2025. Legacy defeated 3DMAX in a five-map final in Shanghai to secure the organization's first international LAN title.",
+    "source": "https://www.hltv.org/news/42981/latto-earns-career-first-mvp-at-cac-2025"
+  },
+  "npc_0062": {
+    "name": "lux",
+    "ru": "Лукас Менегини ранее выступал за paiN, а затем стал капитаном Legacy. Осенью 2025 года привёл бразильский состав к победе на CS Asia Championships, где команда впервые в истории клуба выиграла международный LAN-турнир.",
+    "en": "Lucas Meneghini previously played for paiN before captaining Legacy. In autumn 2025 he led the Brazilian roster to the CS Asia Championships title, the organization's first international LAN victory.",
+    "source": "https://www.hltv.org/news/42980/legacy-claim-first-international-trophy-at-cac"
+  },
+  "npc_0063": {
+    "name": "n1ssim",
+    "ru": "Винисиус Перейра выступал за paiN, затем продолжил карьеру в Legacy. В 2025 году вместе с новой командой выиграл CS Asia Championships и вошёл в число заметных игроков турнира с рейтингом 1.12.",
+    "en": "Vinicius Pereira played for paiN before continuing his career with Legacy. In 2025 he won the CS Asia Championships with his new team, recording a 1.12 event rating.",
+    "source": "https://www.hltv.org/events/8027/cs-asia-championships-2025"
+  },
+  "npc_0064": {
+    "name": "saadzin",
+    "ru": "Гильерме Пашеку представлял Legacy на CS Asia Championships 2025. Помог бразильской команде пройти HEROIC в полуфинале, где показал рейтинг 1.50 на карте, а затем завоевать титул турнира.",
+    "en": "Guilherme Pacheco represented Legacy at the CS Asia Championships 2025. He helped the Brazilian team overcome HEROIC in the semifinal, posting a 1.50 map rating, before winning the tournament.",
+    "source": "https://www.hltv.org/matches/2386846/heroic-vs-legacy-cs-asia-championships-2025"
+  },
+  "npc_0065": {
+    "name": "HeavyGod",
+    "ru": "Никита Мартыненко перешёл из Cloud9 в G2 в начале 2025 года, заняв место ушедшего NiKo. Осенью того же года выиграл BLAST Open London и получил MVP после победы над Vitality в финале.",
+    "en": "Nikita Martynenko moved from Cloud9 to G2 at the beginning of 2025, filling the spot vacated by NiKo. That autumn he won BLAST Open London and earned its MVP after defeating Vitality in the final.",
+    "source": "https://www.hltv.org/news/44774/heavygod-signs-multi-year-extension-with-g2"
+  },
+  "npc_0067": {
+    "name": "MATYS",
+    "ru": "Словацкий рифлер вошёл в международный состав G2 летом 2025 года в ходе перестройки команды. Вместе с ним клуб объявил о подписании снайпера SunPayus и тренера sAw.",
+    "en": "The Slovak rifler joined G2's international roster in summer 2025 during a team rebuild. The club announced his arrival alongside AWPer SunPayus and coach sAw.",
+    "source": "https://www.hltv.org/news/42225/official-g2-announce-addition-of-matys-sunpayus-saw"
+  },
+  "npc_0072": {
+    "name": "ultimate",
+    "ru": "Роланд Томковяк выступал за польскую Illuminar, откуда в июле 2024 года перешёл в Team Liquid на роль снайпера. На международной сцене привлёк внимание агрессивной манерой игры с AWP.",
+    "en": "Roland Tomkowiak played for Poland's Illuminar before joining Team Liquid as its AWPer in July 2024. His aggressive AWPing style initially drew attention on the international stage.",
+    "source": "https://www.hltv.org/news/45273/betclic-announce-ultimate-signing"
+  },
+  "npc_0073": {
+    "name": "bodyy",
+    "ru": "Александр Пианаро после выступлений за fnatic вернулся на французскую сцену, подписав контракт с 3DMAX в феврале 2025 года. Воссоединился с бывшими партнёрами по DBL PONEY и стал дополнительным голосом в системе капитана Maka.",
+    "en": "Alexandre Pianaro returned to the French scene after playing for fnatic, signing with 3DMAX in February 2025. He reunited with former DBL PONEY teammates and took on secondary calling duties under Maka.",
+    "source": "https://www.hltv.org/news/40962/3dmax-confirm-bodyy-addition"
+  },
+  "npc_0074": {
+    "name": "Ex3rcice",
+    "ru": "Пьер Бюленж помог 3DMAX выиграть Skyesports Championship 2024 в Мумбаи. В финале против The MongolZ выиграл важный клатч один против троих на Anubis, после чего французская команда уверенно закрыла серию.",
+    "en": "Pierre Bulinge helped 3DMAX win Skyesports Championship 2024 in Mumbai. He won an important one-versus-three clutch on Anubis in the final against The MongolZ, as the French team sealed the series convincingly.",
+    "source": "https://www.hltv.org/news/39465/3dmax-trounce-the-mongolz-to-win-skyesports-championship"
+  },
+  "npc_0075": {
+    "name": "Graviti",
+    "ru": "Французский игрок входил в состав 3DMAX на Skyesports Championship 2024. Вместе с Maka, Lucky и Ex3rcice выиграл международный LAN-турнир, победив The MongolZ в финале.",
+    "en": "The French player was part of 3DMAX's roster at Skyesports Championship 2024. Alongside Maka, Lucky and Ex3rcice, he won the international LAN event by defeating The MongolZ in the final.",
+    "source": "https://www.hltv.org/matches/2373615/the-mongolz-vs-3dmax-skyesports-championship-2024"
+  },
+  "npc_0076": {
+    "name": "Lucky",
+    "ru": "Люка Шастан — французский игрок, которого не следует путать с одноимённым датским снайпером. В 2024 году помог 3DMAX отобраться на Skyesports Championship, показав рейтинг 1.35 в решающей серии квалификации.",
+    "en": "Lucas Chastang is a French player, distinct from the Danish AWPer with the same nickname. In 2024 he helped 3DMAX qualify for the Skyesports Championship, averaging a 1.35 rating in the qualifying final.",
+    "source": "https://www.hltv.org/news/39262/3dmax-qualify-for-skyesports-championship"
+  },
+  "npc_0077": {
+    "name": "Maka",
+    "ru": "Брайан Канда возглавлял французский состав 3DMAX. Летом 2024 года привёл команду к победе на Skyesports Championship в Мумбаи, выиграв финал у The MongolZ на двух картах.",
+    "en": "Bryan Canda led the French 3DMAX roster. In summer 2024 he captained the team to victory at the Skyesports Championship in Mumbai, beating The MongolZ in a two-map final.",
+    "source": "https://www.hltv.org/news/39465/3dmax-trounce-the-mongolz-to-win-skyesports-championship"
+  },
+  "npc_0079": {
+    "name": "Staehr",
+    "ru": "Виктор Стэр проявил себя в Sprout и привлёк внимание Astralis. Летом 2023 года датский клуб выкупил его контракт и включил в состав в рамках масштабной перестройки команды.",
+    "en": "Victor Staehr impressed with Sprout and attracted Astralis' attention. In summer 2023 the Danish club bought out his contract and added him during a major roster rebuild.",
+    "source": "https://www.hltv.org/news/36721/astralis-have-got-their-man-but-can-staehr-ignite-their-rebuild"
+  },
+  "npc_0089": {
+    "name": "dav1deuS",
+    "ru": "Выступал за paiN в 2025 году и стал частью состава, дошедшего до полуфинала Austin Major. После второй половины сезона, в которой команда не повторила этот успех, в декабре клуб вывел его из основы.",
+    "en": "He represented paiN in 2025 and was part of the roster that reached the Austin Major semifinals. After the team failed to repeat that success in the second half of the season, he was removed from the lineup in December.",
+    "source": "https://www.hltv.org/news/43413/official-pain-remove-dgt-and-dav1deus"
+  },
+  "npc_0090": {
+    "name": "dgt",
+    "ru": "Игрок южноамериканской сцены выступал за paiN на Austin Major 2025, где состав добился исторического выхода в полуфинал. В декабре 2025 года покинул активную пятёрку в рамках перестройки команды.",
+    "en": "The South American player represented paiN at the Austin Major 2025, where the roster achieved a landmark semifinal finish. In December 2025 he left the active lineup during a team rebuild.",
+    "source": "https://www.hltv.org/news/43413/official-pain-remove-dgt-and-dav1deus"
+  },
+  "npc_0091": {
+    "name": "nqz",
+    "ru": "Бразильский игрок выступал в составе paiN на Austin Major 2025 вместе с biguzera и snow. Команда прошла в полуфинал турнира, показав один из важнейших результатов в истории клуба.",
+    "en": "The Brazilian player competed with paiN at the Austin Major 2025 alongside biguzera and snow. The roster advanced to the semifinals, achieving one of the club's most significant results.",
+    "source": "https://www.hltv.org/matches/2382595/g2-vs-pain-blasttv-austin-major-2025"
+  },
+  "npc_0098": {
+    "name": "r1nkle",
+    "ru": "Украинский снайпер проявил себя в B8, откуда весной 2024 года перешёл в Ninjas in Pyjamas. Через год шведская организация продлила его контракт, подтвердив доверие к молодому игроку.",
+    "en": "The Ukrainian AWPer made his name with B8 before joining Ninjas in Pyjamas in spring 2024. A year later the Swedish organization extended his contract, showing confidence in the young player.",
+    "source": "https://www.hltv.org/news/41683/r1nkle-signs-contract-extension-with-nip"
+  },
+  "npc_0110": {
+    "name": "MUTiRiS",
+    "ru": "Кристофер Фернандеш — капитан португальской SAW. В четвертьфинале IEM Cologne 2024 выиграл ключевой клатч один против четверых на Nuke и помог команде победить FaZe, обеспечив исторический выход в полуфинал.",
+    "en": "Christopher Fernandes captained Portugal's SAW. In the IEM Cologne 2024 quarterfinal he won a pivotal one-versus-four clutch on Nuke and helped defeat FaZe, securing a historic semifinal appearance.",
+    "source": "https://www.hltv.org/news/39633/saw-fairytale-continues-by-eliminating-faze-in-lanxess-thriller"
+  },
+  "npc_0111": {
+    "name": "story",
+    "ru": "Жуан Виейра выступал за SAW в исторической кампании IEM Cologne 2024. Вместе с португальской пятёркой победил FaZe в четвертьфинале и вышел в полуфинал одного из главных турниров года.",
+    "en": "João Vieira represented SAW during its historic IEM Cologne 2024 campaign. The Portuguese roster defeated FaZe in the quarterfinal and advanced to the semifinals of one of the year's biggest tournaments.",
+    "source": "https://www.hltv.org/news/39633/saw-fairytale-continues-by-eliminating-faze-in-lanxess-thriller"
+  },
+  "npc_0124": {
+    "name": "ArtFr0st",
+    "ru": "Артём Харитонов вырос в академии Spirit и в 2023 году выступал за основной состав, с которым выиграл PARI Dunav Party и BetBoom Dacha. В начале 2024-го продолжил карьеру в PARIVISION.",
+    "en": "Artem Kharitonov developed in Spirit Academy and played for its main roster in 2023, winning PARI Dunav Party and BetBoom Dacha. He continued his career with PARIVISION at the start of 2024.",
+    "source": "https://www.hltv.org/news/37908/parivision-sign-patsi-artfr0st-qikert"
+  },
+  "npc_0127": {
+    "name": "Magnojez",
+    "ru": "Кирилл Роднов выступал в Spirit Academy и весной 2024 года получил шанс в основном составе BETBOOM. Пришёл на место danistzz, став частью перестройки команды.",
+    "en": "Kirill Rodnov played for Spirit Academy before earning an opportunity with BETBOOM's main roster in spring 2024. He replaced danistzz during the team's rebuild.",
+    "source": "https://www.hltv.org/news/38559/betboom-bring-in-magnojez-for-danistzz"
+  },
+  "npc_0128": {
+    "name": "S1ren",
+    "ru": "Павел Оглоблин выступал за Team Spirit с февраля 2022 по июль 2023 года. После перестройки состава продолжил профессиональную карьеру в BETBOOM.",
+    "en": "Pavel Ogloblin represented Team Spirit from February 2022 to July 2023. Following the roster rebuild he continued his professional career with BETBOOM.",
+    "source": "https://www.hltv.org/player/18506/s1ren"
+  },
+  "npc_0142": {
+    "name": "fEAR",
+    "ru": "Родион Смык развивался в системе NAVI Junior, откуда вместе с m0NESY и Aunkere был выставлен на трансфер в конце 2021 года. В начале 2025-го занял место bodyy в международном составе fnatic.",
+    "en": "Rodion Smyk developed in NAVI Junior and was transfer-listed alongside m0NESY and Aunkere in late 2021. In early 2025 he replaced bodyy in fnatic's international roster.",
+    "source": "https://www.hltv.org/news/40962/3dmax-confirm-bodyy-addition"
+  },
+  "npc_0236": {
+    "name": "arrozdoce",
+    "ru": "Рафаэл Уинг — португальский рифлер, сыгравший важную роль в выходе SAW в полуфинал IEM Cologne 2024. В конце сезона покинул организацию и получил статус свободного агента.",
+    "en": "Rafael Wing is a Portuguese rifler who played an important role in SAW's semifinal run at IEM Cologne 2024. At the end of the season he left the organization and entered free agency.",
+    "source": "https://www.hltv.org/news/40588/arrozdoce-enters-free-agency"
+  },
+  "npc_0241": {
+    "name": "Perfecto",
+    "ru": "Илья Залуцкий проявил себя в NAVI, где получил награду Anchor of the Year за 2022 год. Летом 2023 года вместе с electroNic перешёл в Cloud9 и продолжил карьеру в новом составе.",
+    "en": "Ilya Zalutskiy made his mark with NAVI and earned the Anchor of the Year award for 2022. In summer 2023 he moved to Cloud9 alongside electroNic, continuing his career with a new roster.",
+    "source": "https://www.hltv.org/news/39289/perfecto-interview-cloud9-exit-international-offers-and-returning-to-navi-roles"
+  },
+  "npc_0285": {
+    "name": "Patsi",
+    "ru": "Роберт Исянов выступал в составе Spirit до летней перестройки 2023 года. После дальнейших выступлений на профессиональной сцене в начале 2024-го присоединился к PARIVISION вместе с ArtFr0st и Qikert.",
+    "en": "Robert Isyanov played for Spirit until its summer 2023 roster overhaul. After further professional appearances he joined PARIVISION at the beginning of 2024 alongside ArtFr0st and Qikert.",
+    "source": "https://www.hltv.org/news/37908/parivision-sign-patsi-artfr0st-qikert"
+  },
+  "npc_0554": {
+    "name": "snow",
+    "ru": "Молодой бразильский игрок выступал за paiN на Austin Major 2025. Вместе с опытным капитаном biguzera и партнёрами по составу дошёл до полуфинала главного турнира.",
+    "en": "The young Brazilian player represented paiN at the Austin Major 2025. Alongside experienced captain biguzera and his teammates, he reached the semifinals of the premier event.",
+    "source": "https://www.hltv.org/matches/2382434/spirit-vs-pain-blasttv-austin-major-2025"
+  },
+  "npc_900002": {
+    "name": "deko",
+    "ru": "Денис Жуков выступал за 1win, а в конце 2023 года перешёл в Aurora. Весной 2024-го вместе с командой выиграл Skyesports Masters; в ноябре объявил о перерыве в соревновательной карьере.",
+    "en": "Denis Zhukov played for 1win before moving to Aurora in late 2023. In spring 2024 he won Skyesports Masters with the team and announced a competitive break in November.",
+    "source": "https://www.hltv.org/player/20113/deko"
+  },
+  "npc_900004": {
+    "name": "auNkeRe",
+    "ru": "Евгений Карьят выступал в академии NAVI Junior вместе с m0NESY и fEAR. В декабре 2021 года организация выставила этих троих игроков на трансфер, начав новый цикл развития академии.",
+    "en": "Eugene Karyat played in NAVI Junior alongside m0NESY and fEAR. In December 2021 the organization transfer-listed the three players as it began a new academy cycle.",
+    "source": "https://www.hltv.org/news/32931/m0nesy-aunkere-fear-transfer-listed-in-navi-junior"
   }
 }
 const CUSTOM_FICTION = {
