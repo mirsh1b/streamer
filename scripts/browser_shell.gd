@@ -79,7 +79,7 @@ class TabButton extends Button:
 	var site_id: String
 	var _drop_edge := -1
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not disabled:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and not event.pressed and not disabled:
 			browser.call("_show_tab_context",site_id)
 			accept_event()
 	func _process(_delta: float) -> void:
@@ -360,6 +360,15 @@ func _show_tab_manager() -> void:
 		_manager.name = "BrowserTabManager"
 		_manager.title = tr_ui("Управление вкладками","Manage tabs")
 		_manager.ok_button_text = tr_ui("Готово","Done")
+		var dialog_theme := theme.duplicate() as Theme
+		dialog_theme.set_stylebox("panel","AcceptDialog",SharedUI.surface(PANEL,BORDER,8))
+		for style_name in ["embedded_border","embedded_unfocused_border"]:
+			var border := ThemeDB.get_default_theme().get_stylebox(style_name,"Window").duplicate() as StyleBoxFlat
+			if border!=null:
+				border.bg_color = BG
+				border.border_color = BORDER
+				dialog_theme.set_stylebox(style_name,"Window",border)
+		_manager.theme = dialog_theme
 		add_child(_manager)
 		var scroll := ScrollContainer.new()
 		scroll.custom_minimum_size = Vector2(490,320)
@@ -389,9 +398,11 @@ func _refresh_manager() -> void:
 		var label := Label.new()
 		label.text = _title(id)+( " · "+tr_ui("скрыта","hidden") if not visible.has(id) else "")
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_theme_color_override("font_color",MUTED if not visible.has(id) else INK)
 		row.add_child(label)
 		var pin := _button("★" if pinned else "☆",tr_ui("Открепить","Unpin") if pinned else tr_ui("Закрепить","Pin"),_tab_action.bind(0,id))
 		pin.name = "BrowserManagerPin_"+id
+		if pinned: pin.add_theme_color_override("font_color",Color("#f5c66a"))
 		pin.disabled = not pinned and state["pinned"].size()>=MAX_PINNED_TABS
 		row.add_child(pin)
 		var up := _button("↑",tr_ui("Выше","Move up"),_tab_action.bind(1,id))
