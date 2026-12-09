@@ -153,6 +153,8 @@ var vote_map: OptionButton
 var profile_id := "you"
 var profile_tab := "ATTRIBUTES"
 var faceit_tab := "PLAY"
+# Session ownership is independent of the currently displayed FACEIT page.
+const FACEIT_PAGES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
 var faceit_workspace := false
 var faceit_sidebar: ScrollContainer
 var faceit_top: HBoxContainer
@@ -523,6 +525,11 @@ func _show_page(page_id: String) -> void:
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	# Career routes cannot silently dismiss the site; only the exit action does.
+	if faceit_workspace and page_id not in FACEIT_PAGES:
+		return
+	if page_id in ["FACEIT","FACEIT_SEASON"]:
+		faceit_workspace = true
 	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
 		room_open = false
 	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
@@ -597,9 +604,10 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "FRIENDS"
 			if FaceitAccounts.signed_in(career):
 				FaceitUI.social(self)
-				var dashboard = _cyber_dashboard()
-				if dashboard != null:
-					dashboard.social_extras(self)
+				if not faceit_workspace:
+					var dashboard = _cyber_dashboard()
+					if dashboard != null:
+						dashboard.social_extras(self)
 			else:
 				_add_page_header("NEXT ROUND / SOCIAL","FRIENDS","")
 				var login := _card(page_container,"FRIENDS","",0)
@@ -668,14 +676,13 @@ func _show_page(page_id: String) -> void:
 		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
-# Theme ownership depends ONLY on destination, never on previous page or tab.
+# The platform session owns its theme across internal routes and rebuilds.
 func _apply_page_theme(page_id: String) -> void:
-	faceit_workspace = page_id == "FACEIT"
-	theme = CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme()
+	theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
 	_sync_faceit_shell()
 	if faceit_workspace:
 		page_container.theme = FaceitPortal.platform_theme()
-		page_scroll.theme = InterfaceUI.make_theme()
+		page_scroll.theme = FaceitPortal.platform_theme()
 		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
 	elif CyberDesign.enabled(page_id):
 		page_container.theme = CyberDesign.page_theme()
@@ -699,6 +706,16 @@ func _sync_faceit_shell() -> void:
 	if faceit_workspace:
 		faceit_sidebar.theme = FaceitPortal.platform_theme()
 		faceit_top.theme = FaceitPortal.platform_theme()
+	var time_panel := find_child("GlobalTimeControls",true,false) as PanelContainer
+	if is_instance_valid(time_panel):
+		time_panel.theme = FaceitPortal.platform_theme() if faceit_workspace else CyberDesign.page_theme()
+		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#14191f"),Color("#354553"),0))
+		for node in time_panel.find_children("*","Button",true,false):
+			var control := node as Button
+			if faceit_workspace:
+				FaceitPortal.decorate_button(self,control,control.name=="GlobalTimeToggle")
+			else:
+				CyberDesign.action(control,control.name=="GlobalTimeToggle")
 	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
 	shell_background.color = Color("#101012") if faceit_workspace else CyberDesign.BG
 	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.LINE,0))
@@ -710,6 +727,7 @@ func _exit_faceit_workspace() -> void:
 		return
 	room_open = false
 	faceit_workspace = false
+	faceit_tab = "PLAY"
 	_show_page("OVERVIEW")
 
 
@@ -752,6 +770,8 @@ func _refresh_topbar() -> void:
 
 
 func _return_to_menu() -> void:
+	if faceit_workspace:
+		return
 	if activity_busy:
 		_show_page("CALENDAR")
 		return
@@ -1691,6 +1711,8 @@ func _request_rematch() -> void:
 func _set_profile_tab(tab: String) -> void:
 	if active_page != "PROFILE" or not tab in ["ATTRIBUTES","FACEIT","CAREER","SOCIAL"]:
 		return
+	if faceit_workspace and tab not in ["FACEIT","SOCIAL"]:
+		return
 	profile_tab = tab
 	page_scroll.set_deferred("scroll_vertical",0)
 	_show_page("PROFILE")
@@ -1699,7 +1721,7 @@ func _set_profile_tab(tab: String) -> void:
 func _open_profile(id: String) -> void:
 	if match_busy or activity_busy:
 		return
-	profile_tab = "ATTRIBUTES"
+	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")
@@ -2016,7 +2038,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 
 
 func _add_page_header(kicker: String, title: String, description: String) -> void:
-	if CyberDesign.enabled(active_page):
+	if not faceit_workspace and CyberDesign.enabled(active_page):
 		CyberDesign.header(self, page_container, kicker, title, description)
 		return
 	var header := VBoxContainer.new()
@@ -2027,7 +2049,7 @@ func _add_page_header(kicker: String, title: String, description: String) -> voi
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header.add_child(heading)
 	var accent_rule := ColorRect.new()
-	accent_rule.color = ACCENT
+	accent_rule.color = FaceitPortal.ORANGE if faceit_workspace else ACCENT
 	accent_rule.custom_minimum_size = Vector2(42, 3)
 	accent_rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	accent_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2061,7 +2083,7 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	column.add_theme_constant_override("separation", 5)
 	margin.add_child(column)
 	if not heading.is_empty():
-		var heading_label := _label(heading, 15 if CyberDesign.enabled(active_page) else 11, CyberDesign.CYAN if CyberDesign.enabled(active_page) else TEXT, true)
+		var heading_label := _label(heading, 13 if faceit_workspace else (15 if CyberDesign.enabled(active_page) else 11), FaceitPortal.WHITE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else TEXT), true)
 		heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(heading_label)
 	if not subheading.is_empty():
@@ -2113,7 +2135,17 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	var label := Label.new()
 	label.text = _t(text_value)
 	label.add_theme_font_size_override("font_size", InterfaceUI.compact_font(size))
-	label.add_theme_color_override("font_color", CyberDesign.ink(color) if CyberDesign.enabled(active_page) else color)
+	var ink := color
+	if faceit_workspace:
+		if color == ACCENT:
+			ink = FaceitPortal.ORANGE
+		elif color == TEXT:
+			ink = FaceitPortal.WHITE
+		elif color == MUTED or color == FAINT:
+			ink = FaceitPortal.MUTED
+	elif CyberDesign.enabled(active_page):
+		ink = CyberDesign.ink(color)
+	label.add_theme_color_override("font_color", ink)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if label.text.length() > 32 else TextServer.AUTOWRAP_OFF
 	if strong:
@@ -2122,7 +2154,7 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 
 
 func _make_style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
-	if CyberDesign.enabled(active_page):
+	if not faceit_workspace and CyberDesign.enabled(active_page):
 		background = CyberDesign.surface_color(background)
 		border = CyberDesign.surface_color(border)
 	var style := StyleBoxFlat.new()
@@ -2488,6 +2520,7 @@ func _build_menu() -> void:
 
 func _set_ui_preferences(language: String, scale: float, animations: bool, persist: bool = true) -> void:
 	var old_page := active_page
+	var old_workspace := faceit_workspace
 	ui_language = language if language in ["en", "ru"] else "ru"
 	ui_scale = clampf(scale, InterfaceUI.SCALE_MIN, InterfaceUI.SCALE_MAX)
 	animate_pages = animations
@@ -2504,6 +2537,7 @@ func _set_ui_preferences(language: String, scale: float, animations: bool, persi
 	# Build the shared chrome in career style even while FACEIT/AIM is open.
 	active_page = "OVERVIEW"
 	_build_shell()
+	faceit_workspace = old_workspace
 	_show_page(old_page)
 
 
@@ -2657,6 +2691,8 @@ func _refresh_time_controls() -> void:
 	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 	if is_instance_valid(global_clock_status):
 		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
+		if activity_busy:
+			status += " · %d%%" % activity_progress
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
 	for button in clock_toggle_buttons.duplicate():
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
@@ -2750,7 +2786,7 @@ func _timed_activity(kind: String, minutes: int) -> void:
 	activity_busy = true
 	activity_name = kind
 	activity_progress = 0
-	_show_page("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR")
+	_show_page(active_page if faceit_workspace else ("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR"))
 	var remaining := minutes
 	while remaining > 0:
 		await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale)).timeout
@@ -2794,7 +2830,7 @@ func _calendar_sleep() -> void:
 	activity_busy = true
 	activity_name = "END DAY / SLEEP"
 	activity_progress = 0
-	_show_page("CALENDAR")
+	_show_page(active_page if faceit_workspace else "CALENDAR")
 	var remaining := minutes
 	var sleep_start := ""
 	var slept_minutes := 0

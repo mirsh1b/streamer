@@ -44,7 +44,10 @@ func _run() -> void:
 	var baseline_memory := 0
 	for cycle in range(12):
 		for page in pages:
+			if game.get("faceit_workspace") and page not in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]:
+				game.call("_exit_faceit_workspace")
 			game.call("_show_page", page)
+			assert(game.get("active_page")==page)
 			await process_frame
 			await process_frame
 		game.call("_show_page", "FACEIT")

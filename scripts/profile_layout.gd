@@ -52,6 +52,8 @@ static func tab_bar(ui) -> void:
 	row.add_child(ui._button("‹ "+localized_text(ui,"BACK","НАЗАД"),Callable(ui,"_show_page").bind(ui.profile_return),false))
 	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ")}
 	for key in tabs:
+		if ui.faceit_workspace and key not in ["FACEIT","SOCIAL"]:
+			continue
 		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
 		button.custom_minimum_size.x = 94
 		Layout.fit_flow_button(button)

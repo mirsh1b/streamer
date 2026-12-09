@@ -74,7 +74,7 @@ func _run() -> void:
 	assert(bool(game.get("clock_running")) and toolbar.visible)
 	play.pressed.emit()
 	assert(not bool(game.get("clock_running")) and game.get("active_page") == "FACEIT")
-	game.call("_show_page", "OVERVIEW")
+	_career_navigation(game, "OVERVIEW")
 	game.call("_set_clock_speed", 1.0)
 	game.set("activity_busy", true)
 	game.call("_refresh_clock")
@@ -98,7 +98,7 @@ func _run() -> void:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
 		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS"]:
-			game.call("_show_page", page)
+			_career_navigation(game, page)
 			await process_frame
 			await process_frame
 			await process_frame
@@ -119,7 +119,7 @@ func _run() -> void:
 	for size in sizes:
 		root.size = size
 		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS"]:
-			game.call("_show_page", page)
+			_career_navigation(game, page)
 			await process_frame
 			await process_frame
 			await process_frame
@@ -134,7 +134,7 @@ func _run() -> void:
 	root.size = Vector2i(1280,720)
 	game.call("_set_ui_preferences","ru",1.2,false,false)
 	for page in ["OVERVIEW","FACEIT","ROSTER","SCENE","TRAINING","LADDER","STATS","CAREER","SOCIAL","PROFILE","INBOX","MENU","TOURNAMENTS","CLUBS","MARKET","CALENDAR","LIVE","AIM","AWARDS","FACEIT_SEASON","PRO_STATS"]:
-		game.call("_show_page",page)
+		_career_navigation(game, page)
 		await process_frame
 		await process_frame
 		await process_frame
@@ -206,26 +206,26 @@ func _run() -> void:
 	game.set("aim_tab","DUELS")
 	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	root.size = Vector2i(1920, 1080)
-	game.call("_show_page", "TOURNAMENTS")
+	_career_navigation(game, "TOURNAMENTS")
 	await create_timer(0.25).timeout
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/tournaments-1920x1080.png") == OK)
-	game.call("_show_page", "MENU")
+	_career_navigation(game, "MENU")
 	game.call("_set_ui_preferences", "ru", 0.9, false, true)
 	await process_frame
 	assert(game.get("ui_language") == "ru")
 	assert(is_equal_approx(root.content_scale_factor, 0.9))
 	assert((game.get("top_title") as Label).text == "НАСТРОЙКИ ИНТЕРФЕЙСА")
 	game.call("_set_ui_preferences", "en", 1.0, false, false)
-	game.call("_show_page", "SCENE")
+	_career_navigation(game, "SCENE")
 	await create_timer(0.25).timeout
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/pro-scene-1920x1080.png") == OK)
-	game.call("_show_page", "CAREER")
+	_career_navigation(game, "CAREER")
 	await process_frame
 	await process_frame
 	var career_page := game.get("page_container") as Control
@@ -275,6 +275,36 @@ func _run() -> void:
 	game.call("_show_page","FACEIT")
 	await process_frame
 	assert(game.get("faceit_workspace"))
+	# Drive the actual sidebar actions, not just page construction.
+	for route in ["LADDER","SOCIAL","PROFILE","STATS","LIVE","FACEIT_SEASON","PLAY"]:
+		var site_nav := game.get("faceit_sidebar") as Control
+		var route_button := site_nav.find_child("FaceitNav"+route,true,false) as Button
+		assert(is_instance_valid(route_button) and not route_button.disabled,"Missing FACEIT route: "+route)
+		route_button.pressed.emit()
+		await process_frame
+		await process_frame
+		assert(game.get("faceit_workspace"),"FACEIT session lost on "+route)
+		_assert_page_theme(game,"FACEIT" if route=="PLAY" else route)
+		if route in ["SOCIAL","FACEIT_SEASON"] and DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("res://test-output/faceit-workspace-"+route+".png")==OK)
+		for forbidden in ["AIM","TOURNAMENTS","HOME","AVATARS","REPORTS","ACCOUNTS"]:
+			assert(site_nav.find_child("FaceitNav"+forbidden,true,false)==null)
+	game.call("_show_page","FACEIT_SEASON")
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	_assert_page_theme(game,"FACEIT_SEASON")
+	assert(game.get("faceit_workspace"))
+	game.call("_show_page","OVERVIEW")
+	assert(game.get("active_page")=="FACEIT_SEASON","Career route escaped FACEIT")
+	var blocked_exit := (game.get("faceit_sidebar") as Control).find_child("ExitFaceit",true,false) as Button
+	game.set("match_busy",true)
+	blocked_exit.pressed.emit()
+	assert(game.get("faceit_workspace"),"Busy session exited")
+	game.set("match_busy",false)
+	blocked_exit.pressed.emit()
+	assert(game.get("active_page")=="OVERVIEW" and not game.get("faceit_workspace"))
+	game.call("_set_ui_preferences","en",1.0,false,false)
+	game.call("_show_page","FACEIT")
 	game.call("_set_faceit_tab","ACCOUNTS")
 	await process_frame
 	assert((game.get("page_container") as Control).find_child("FaceitAccountPicker",true,false)!=null)
@@ -299,6 +329,7 @@ func _run() -> void:
 	var map_buttons: Array = game.get("map_cards")
 	map_buttons[2].pressed.emit()
 	assert(game.get("selected_map") == "ANCIENT" and map_buttons[2].button_pressed)
+	game.call("_exit_faceit_workspace")
 	game.call("_open_profile", "npc_0000")
 	await create_timer(0.25).timeout
 	assert(game.get("active_page") == "PROFILE" and game.get("profile_id") == "npc_0000")
@@ -338,6 +369,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	# Compact friends page: one section, local search and selected contact.
+	game.call("_show_page","FACEIT")
 	game.call("_show_page", "SOCIAL")
 	await process_frame
 	await process_frame
@@ -585,7 +617,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/live-spectator-1920x1080.png") == OK)
-	game.call("_show_page", "TRAINING")
+	_career_navigation(game, "TRAINING")
 	await process_frame
 	await process_frame
 	var old_aim := float(career["development"]["attributes"]["aim"])
@@ -617,7 +649,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/attributes-after-training-1920x1080.png") == OK)
-	game.call("_show_page", "CALENDAR")
+	_career_navigation(game, "CALENDAR")
 	await process_frame
 	await process_frame
 	if DisplayServer.get_name() != "headless":
@@ -631,6 +663,11 @@ func _run() -> void:
 	quit()
 
 
+func _career_navigation(game: Control, page: String) -> void:
+	if game.get("faceit_workspace"):
+		game.call("_exit_faceit_workspace")
+	game.call("_show_page",page)
+
 func _assert_page_theme(game: Control, page: String) -> void:
 	var body := game.get("page_container") as Control
 	var sidebar := game.get("career_sidebar") as Control
@@ -638,13 +675,14 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	var faceit_sidebar := game.get("faceit_sidebar") as Control
 	var faceit_top := game.get("faceit_top") as Control
 	assert(str(game.get("active_page")) == page,"Wrong destination: "+page)
-	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Leaked FACEIT workspace: "+page)
-	assert(sidebar.visible == (page!="FACEIT") and top.visible == (page!="FACEIT"),"Career shell hidden: "+page)
-	assert(faceit_sidebar.visible == (page=="FACEIT") and faceit_top.visible == (page=="FACEIT"),"FACEIT shell leaked: "+page)
+	var in_faceit: bool = game.get("faceit_workspace")
+	assert(not in_faceit or page in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"],"Invalid FACEIT route: "+page)
+	assert(sidebar.visible == (not in_faceit) and top.visible == (not in_faceit),"Career shell hidden: "+page)
+	assert(faceit_sidebar.visible == in_faceit and faceit_top.visible == in_faceit,"FACEIT shell leaked: "+page)
 	if page!="AIM":
 		assert((game.get("shell_sidebar") as Control).visible and (game.get("shell_topbar") as Control).visible,"AIM shell leaked: "+page)
-	if page=="FACEIT":
-		assert(body.theme == FaceitSkin.platform_theme(),"FACEIT skin changed")
+	if in_faceit:
+		assert(body.theme == FaceitSkin.platform_theme() and game.theme == FaceitSkin.platform_theme(),"FACEIT skin changed")
 	elif page=="AIM":
 		assert(body.theme == AimSkin.platform_theme(),"AIM website theme missing")
 		assert(body.find_child("AimHubWebsite",true,false)!=null)

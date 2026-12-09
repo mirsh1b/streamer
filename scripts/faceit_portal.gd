@@ -77,15 +77,11 @@ static func header(ui) -> void:
 	row.add_child(art)
 	var nav := HFlowContainer.new()
 	banner.add_child(nav)
-	if Accounts.signed_in(c):
+	if Accounts.signed_in(c) and ui.faceit_tab != "PLAY":
 		for item in [["PLAY",words(ui,"PLAY 5V5","ИГРАТЬ 5V5")],["ACCOUNTS",words(ui,"ACCOUNTS","АККАУНТЫ")],["AVATARS",words(ui,"AVATAR","АВАТАРКА")],["REPORTS",words(ui,"REPORTS","ЖАЛОБЫ")]]:
 			var tab: Button = orange_button(ui,str(item[1]),Callable(ui,"_set_faceit_tab").bind(str(item[0])),ui.faceit_tab==item[0])
 			tab.disabled = ui.match_busy or ui.activity_busy
 			nav.add_child(tab)
-		for item in [[words(ui,"MY PROFILE","МОЙ ПРОФИЛЬ"),Callable(ui,"_open_profile").bind("you")],[words(ui,"LADDER","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER")],[words(ui,"FRIENDS","ДРУЗЬЯ"),Callable(ui,"_show_page").bind("SOCIAL")],[words(ui,"MATCH HISTORY","ИСТОРИЯ"),Callable(ui,"_show_page").bind("STATS")]]:
-			var link: Button = orange_button(ui,str(item[0]),item[1],false)
-			link.disabled = ui.match_busy or ui.activity_busy
-			nav.add_child(link)
 
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
@@ -301,24 +297,19 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	line(ui,nav,"FACEIT",27,ORANGE,true)
 	line(ui,nav,"CS2  ·  EU CENTRAL",11,MUTED,true)
 	var items := [
-		["HOME",words(ui,"Home","Главная"),Callable(ui,"_faceit_open_play")],
 		["PLAY",words(ui,"Matchmaking","Матчмейкинг"),Callable(ui,"_faceit_open_play")],
 		["PROFILE",words(ui,"Profile","Профиль"),Callable(ui,"_faceit_profile")],
 		["LADDER",words(ui,"Ranking","Рейтинг"),Callable(ui,"_show_page").bind("LADDER")],
 		["STATS",words(ui,"Statistics","Статистика"),Callable(ui,"_show_page").bind("STATS")],
 		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
 		["LIVE","LIVE",Callable(ui,"_open_live_list")],
-		["AIM",words(ui,"Aim hub","Аим-хаб"),Callable(ui,"_show_page").bind("AIM")],
-		["TOURNAMENTS",words(ui,"Tournaments","Турниры"),Callable(ui,"_show_page").bind("TOURNAMENTS")],
-		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")],
-		["ACCOUNTS",words(ui,"Accounts","Аккаунты"),Callable(ui,"_set_faceit_tab").bind("ACCOUNTS")],
-		["AVATARS",words(ui,"Avatars","Аватарки"),Callable(ui,"_set_faceit_tab").bind("AVATARS")],
-		["REPORTS",words(ui,"Reports","Жалобы"),Callable(ui,"_set_faceit_tab").bind("REPORTS")]
+		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")]
 	]
 	for item in items:
 		var key := str(item[0])
 		var selected: bool = ui.active_page==key or (ui.active_page=="FACEIT" and ui.faceit_tab==key)
 		var button := orange_button(ui,str(item[1]),item[2],false)
+		button.name = "FaceitNav" + key
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 34
 		button.clip_text = true
@@ -327,21 +318,19 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.add_theme_constant_override("icon_max_width",17)
 		button.add_theme_stylebox_override("normal",ui._make_style(Color("#442317") if selected else Color("#131315"),ORANGE if selected else Color("#131315"),3))
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
-		button.disabled = busy or (not logged_in and not key in ["ACCOUNTS","HOME","PLAY"]) or (ui.room_open and key in ["ACCOUNTS","AVATARS","REPORTS"])
+		button.disabled = busy or (not logged_in and key!="PLAY")
 		nav.add_child(button)
-	var space := Control.new()
-	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	nav.add_child(space)
 	var exit_button := orange_button(ui,words(ui,"← BACK TO CAREER","← В КАРЬЕРУ"),Callable(ui,"_exit_faceit_workspace"),false)
 	exit_button.name = "ExitFaceit"
 	exit_button.disabled = busy
 	nav.add_child(exit_button)
+	nav.move_child(exit_button,2)
 
 	var links := HFlowContainer.new()
 	links.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	links.add_theme_constant_override("h_separation",5)
 	top.add_child(links)
-	for item in [[words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play")],[words(ui,"TOURNAMENTS","ТУРНИРЫ"),Callable(ui,"_show_page").bind("TOURNAMENTS")],[words(ui,"RANKING","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER")]]:
+	for item in [[words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play")]]:
 		var link := orange_button(ui,str(item[0]),item[1],false)
 		link.disabled = busy or not logged_in
 		links.add_child(link)
@@ -559,11 +548,6 @@ static func dashboard(ui) -> void:
 	season_link.disabled = ui.match_busy or ui.activity_busy
 	season_card.add_child(season_link)
 	_friends(ui,side)
-	var tournaments := panel(ui,main,words(ui,"TOURNAMENTS","ТУРНИРЫ"))
-	line(ui,tournaments,words(ui,"EU competitive circuit","Соревновательный сезон EU"),18,WHITE,true)
-	var cups := orange_button(ui,words(ui,"TOURNAMENT CALENDAR","КАЛЕНДАРЬ ТУРНИРОВ"),Callable(ui,"_show_page").bind("TOURNAMENTS"),false)
-	cups.disabled = ui.match_busy or ui.activity_busy
-	tournaments.add_child(cups)
 
 static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dictionary, rank: int) -> void:
 	var card := panel(ui,parent,words(ui,"CURRENT GAME","СЕЙЧАС ИГРАЕТ В"))

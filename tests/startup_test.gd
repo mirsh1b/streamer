@@ -111,8 +111,11 @@ func _run() -> void:
 	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
 	assert(page.find_child("CyberIdentity",true,false)!=null,"NEON dashboard failed; recovery view is not sufficient for regression.")
 	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "AIM", "OVERVIEW"]:
+		if current_scene.get("faceit_workspace") and tab not in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]:
+			current_scene.call("_exit_faceit_workspace")
 		current_scene.call("_show_page", tab)
 		await process_frame
+		assert(current_scene.get("active_page")==tab)
 		assert(page.get_child_count() > 0, "Empty career page: " + tab)
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))

@@ -223,7 +223,7 @@ static func build_stats(ui) -> void:
 	var assists := int(totals["assists"])
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
-	ui._add_page_header("CAREER / PERFORMANCE LAB", "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
+	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
 	var trend: VBoxContainer = ui._card(ui.page_container, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
 	graph.language = ui.ui_language
