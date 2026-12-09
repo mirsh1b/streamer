@@ -28,6 +28,10 @@ func _initialize() -> void:
 	var long_history: Array=[]
 	for i in range(5): long_history.append({"kills":40,"deaths":5})
 	for i in range(20): long_history.append({"kills":18,"deaths":20})
+	var split := {"history":[{"day":-1,"kills":6,"deaths":12},{"day":1,"kills":24,"deaths":12}]}
+	assert(is_equal_approx(float(FaceitWorld.stats(split)["kd"]),1.25))
+	assert(is_equal_approx(float(FaceitWorld.stats(split,"live")["kd"]),2.0))
+	assert(is_equal_approx(float(FaceitWorld.stats(split,"prehistory")["kd"]),0.5))
 	var recent_only := FaceitWorld.stats({"history":long_history})
 	assert(int(recent_only["count"])==20 and int(recent_only["kills"])==360 and int(recent_only["deaths"])==400 and is_equal_approx(float(recent_only["kd"]),0.9))
 	for i in range(205):

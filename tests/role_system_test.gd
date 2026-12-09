@@ -6,6 +6,7 @@ const Sim = preload("res://scripts/match_simulator.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
 
 func _initialize() -> void:
+	_role_seed_regression()
 	var c := Data.fresh_career()
 	assert(Roles.Choice.needs_choice(c))
 	assert(not Roles.Choice.choose(c,"INVALID"))
@@ -122,3 +123,28 @@ func _initialize() -> void:
 	print("PASS: contested role escalation: %d/%d strong disputes vs %d baseline and %d conciliatory" % [angry,disputed,baseline,calm_angry])
 	print("PASS: %d response vectors; %d mechanical vectors; role coverage and impact. Wins %d vs %d." % [signatures.size(), effects.size(), better,worse])
 	quit()
+
+func _role_seed_regression() -> void:
+	for i in range(100):
+		var p := {"id":"npc_seed_%d"%i,"skill":75.0,"preferred_role":Roles.ROLES[i%5]}
+		Roles.init_profile(p)
+		for role in Roles.ROLES:
+			if role!=p["preferred_role"]: assert(Roles.skill(p,p["preferred_role"])>Roles.skill(p,role))
+		var rng := RandomNumberGenerator.new()
+		rng.seed=absi(str(p["id"]).hash())+9137
+		var legacy := Roles._seed_role(p["id"],rng)
+		if legacy==p["preferred_role"]: continue
+		var old := {"id":p["id"],"skill":90.0,"preferred_role":p["preferred_role"],"development":{"signature_initialized_v3":true,"age_day":19,"training_units":10.0,"talent_class":"PRODIGY","potential":98.0},"role_skills":{},"role_matches":{legacy:12},"history":[{"kills":20,"deaths":10}]}
+		for role in Roles.ROLES: old["role_skills"][role]=80.0
+		old["role_skills"][legacy]=98.0
+		old["role_skills"][old["preferred_role"]]=97.0
+		var veteran := old.duplicate(true)
+		veteran["development"]["age_day"]=1000
+		assert(not Roles.repair_early_signature(veteran) and float(veteran["role_skills"][legacy])==98.0)
+		var history: Array=old["history"].duplicate(true)
+		assert(Roles.repair_early_signature(old))
+		assert(float(old["role_skills"][legacy])<90.0 and float(old["role_skills"][old["preferred_role"]])==97.0)
+		assert(old["history"]==history and int(old["role_matches"][legacy])==12 and float(old["skill"])==90.0)
+		var restored: Dictionary=JSON.parse_string(JSON.stringify(old))
+		assert(not Roles.repair_early_signature(restored))
+	print("PASS: known-role initialization and bounded legacy signature migration")

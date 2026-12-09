@@ -219,6 +219,10 @@ static func build_ladder(ui) -> void:
 		if kd_cell!=null:
 			kd_cell.tooltip_text=("Последние %d матчей: %d K / %d D" if ui.ui_language=="ru" else "Last %d matches: %d K / %d D")%[int(entry["count"]),int(entry["kills"]),int(entry["deaths"])]
 			if int(entry["count"])<int(entry["sample_size"]): kd_cell.tooltip_text+="\n"+("Пропущены неполные записи." if ui.ui_language=="ru" else "Incomplete records excluded.")
+			if int(entry["pre_count"])>0:
+				var live_kd := "%.2f"%float(entry["live_kd"]) if bool(entry["live_kd_available"]) else "—"
+				var pre_kd := "%.2f"%float(entry["pre_kd"]) if bool(entry["pre_kd_available"]) else "—"
+				kd_cell.tooltip_text+="\n"+(("После старта: %d матчей · K/D %s\nПредыстория: %d матчей · K/D %s" if ui.ui_language=="ru" else "Since career start: %d matches · K/D %s\nPrehistory: %d matches · K/D %s")%[int(entry["live_count"]),live_kd,int(entry["pre_count"]),pre_kd])
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
 	var footer := _row(card)

@@ -14,6 +14,38 @@ static func preferred_ct(map_name: String, role: String) -> String:
 	var order: Array = {"MIRAGE":[1,2,4,0,3],"INFERNO":[3,2,4,0,1],"ANCIENT":[1,2,4,0,3],"NUKE":[1,2,4,3,0],"ANUBIS":[1,2,4,0,3]}.get(map_name,[1,2,4,0,3])
 	return str(positions(map_name)[order[maxi(0,ROLES.find(role))]])
 
+static func _seed_role(id: String,rng: RandomNumberGenerator) -> String:
+	return str({"you":"ENTRY","npc_0000":"RIFLER","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id,ROLES[rng.randi_range(0,4)]))
+
+# Legacy young signature profiles were accidentally initialized with a
+# random +12 specialty in addition to their authored preferred role.
+# Repair only that identified off-role in early saves, retaining experience
+# and all match history. Mature careers can have legitimate role changes.
+static func repair_early_signature(p: Dictionary) -> bool:
+	if bool(p.get("role_initialization_v2",false)): return false
+	var data: Dictionary=p.get("development",{})
+	if not bool(data.get("signature_initialized_v3",false)): return false
+	p["role_initialization_v2"]=true
+	var day := int(data.get("age_day",999999))
+	if day<1 or day>60 or float(data.get("training_units",0.0))>60.0: return false
+	var id := str(p.get("id",""))
+	var main := str(p.get("preferred_role",""))
+	if id=="you" or not main in ROLES: return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed=absi(id.hash())+9137
+	var legacy := _seed_role(id,rng)
+	if legacy==main: return false
+	var scores: Dictionary=p.get("role_skills",{})
+	var counts: Dictionary=p.get("role_matches",{})
+	var matches := int(counts.get(legacy,0))
+	var base := float(p.get("skill",34.0))
+	if matches>50 or float(scores.get(legacy,0.0))<base+3.0: return false
+	var credit := float(matches)*0.1+float(data.get("training_units",0.0))*0.1
+	var repaired := snappedf(clampf(base-7.0+credit,1.0,Attributes.role_limit(data,false)),0.001)
+	if repaired>=float(scores[legacy]): return false
+	scores[legacy]=repaired
+	return true
+
 static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))
 	var base := clampf(float(p.get("skill", 34.0)), 1.0, 100.0)
@@ -42,12 +74,12 @@ static func init_profile(p: Dictionary) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(id.hash()) + 9137
-	var main: String = {"you":"ENTRY","npc_0000":"RIFLER","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id, ROLES[rng.randi_range(0,4)])
+	var main := _seed_role(id,rng)
 	if not p.get("preferred_role", "") in ROLES:
 		p["preferred_role"] = main
 	# A new player's initial specialization follows the chosen role. Existing
 	# mastery values are never overwritten when the preferred role changes.
-	if id=="you": main = str(p["preferred_role"])
+	main = str(p["preferred_role"])
 	for role in ROLES:
 		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
@@ -55,6 +87,7 @@ static func init_profile(p: Dictionary) -> void:
 	_limit_existing(p,scores)
 	p["role_skills"] = scores
 	p["role_matches"] = counts
+	p["role_initialization_v2"]=true
 
 static func _limit_existing(p: Dictionary, scores: Dictionary) -> void:
 	var data: Dictionary = p.get("development",{}) if p.get("development",{}) is Dictionary else {}

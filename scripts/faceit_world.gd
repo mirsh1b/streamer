@@ -124,6 +124,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			for p in players:
 				if Nicknames.GENIUSES.has(str(p["id"])): Attributes.ensure(p)
 			career["signature_progress_migrated_v1"]=true
+		_repair_initial_roles(career)
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
@@ -218,6 +219,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		career["elo_balance_v2"] = true
 	else:
 		_rebalance_existing(career)
+	_repair_initial_roles(career)
 	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
 	if fresh_world:
@@ -227,6 +229,14 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
 	AntiCheat.initialize(career)
+
+static func _repair_initial_roles(c: Dictionary) -> void:
+	if bool(c.get("reference_roles_v2",false)): return
+	var corrected := 0
+	for p in c.get("faceit_players",[]):
+		if Roles.repair_early_signature(p): corrected+=1
+	c["reference_roles_v2"]=true
+	c["reference_roles_repaired"]=corrected
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.
@@ -467,7 +477,7 @@ static func account_rank(career: Dictionary, id: String) -> int:
 static func _valid_counter(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and floorf(float(value))==float(value)
 
-static func stats(profile: Dictionary) -> Dictionary:
+static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 	var history: Array = profile.get("history", []) if profile.get("history", []) is Array else []
 	var sample_size := mini(20, history.size())
 	var count := 0
@@ -483,6 +493,10 @@ static func stats(profile: Dictionary) -> Dictionary:
 		var raw: Variant=history[i]
 		if not raw is Dictionary: continue
 		var entry: Dictionary=raw
+		if period!="all":
+			var prehistory := entry.has("prehistory_id") or (entry.has("day") and float(entry["day"])<=0.0)
+			if period=="live" and prehistory: continue
+			if period=="prehistory" and not prehistory: continue
 		if not _valid_counter(entry.get("kills")) or not _valid_counter(entry.get("deaths")): continue
 		var k := int(entry["kills"])
 		var d := int(entry["deaths"])
