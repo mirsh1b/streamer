@@ -55,7 +55,7 @@ static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b
 		s["discarded"] = int(s["discarded"])+excess
 	return true
 
-static func filtered(c: Dictionary,days: int = 0,tier: String = "",map_name: String = "") -> Array:
+static func filtered(c: Dictionary,days: int = 0,tier: String = "",map_name: String = "",event_name: String = "",team: String = "") -> Array:
 	var result: Array = []
 	var cutoff := int(c.get("day",1))-days+1
 	for m in state(c)["maps"]:
@@ -67,10 +67,14 @@ static func filtered(c: Dictionary,days: int = 0,tier: String = "",map_name: Str
 			continue
 		if not map_name.is_empty() and m.get("map","") != map_name:
 			continue
+		if not event_name.is_empty() and str(m.get("event","")) != event_name:
+			continue
+		if not team.is_empty() and team not in [str(m.get("a","")),str(m.get("b",""))]:
+			continue
 		result.append(m)
 	return result
 
-static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: String = "rating") -> Array:
+static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: String = "rating",team_filter: String = "") -> Array:
 	var totals := {}
 	for m in maps:
 		var rounds := int(m.get("rounds",0))
@@ -79,6 +83,8 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 				continue
 			var id := str(p[ID])
 			var tag := str(m["a"] if int(p[SIDE]) == 0 else m["b"])
+			if not team_filter.is_empty() and tag != team_filter:
+				continue
 			var t: Dictionary = totals.get(id,{"id":id,"name":str(p[NAME]),"teams":{},"maps":0,"rounds":0,"kills":0,"deaths":0,"assists":0,"damage":0,"hs":0,"kas":0,"rating_sum":0.0,"wins":0})
 			t["name"] = str(p[NAME])
 			t["teams"][tag] = true
@@ -102,6 +108,8 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 		t["diff"] = int(t["kills"])-int(t["deaths"])
 		t["adr"] = float(t["damage"])/maxf(1.0,float(t["rounds"]))
 		t["kast"] = 100.0*float(t["kas"])/maxf(1.0,float(t["rounds"]))
+		t["kpr"] = float(t["kills"])/maxf(1.0,float(t["rounds"]))
+		t["dpr"] = float(t["deaths"])/maxf(1.0,float(t["rounds"]))
 		t["hs_pct"] = 100.0*float(t["hs"])/maxf(1.0,float(t["kills"]))
 		result.append(t)
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
@@ -123,3 +131,25 @@ static func player_maps(maps: Array,id: String) -> Array:
 				break
 	result.reverse()
 	return result
+
+static func groups(maps: Array,key: String) -> Array:
+	var entries := {}
+	for m in maps:
+		var tags: Array = [m["a"],m["b"]] if key == "team" else [m["event"]]
+		for tag in tags:
+			var p: Dictionary = entries.get(str(tag),{"name":str(tag),"maps":0,"wins":0,"last_day":0,"rounds":0,"players":{}})
+			p["maps"] += 1
+			p["rounds"] += int(m["rounds"])
+			p["last_day"] = maxi(int(p["last_day"]),int(m["day"]))
+			if key == "team":
+				p["wins"] += int((tag==m["a"])==(int(m["score_a"])>int(m["score_b"])))
+			for row in m["rows"]:
+				if key != "team" or (m["a"] if int(row[SIDE])==0 else m["b"])==tag:
+					p["players"][str(row[ID])] = true
+			entries[str(tag)] = p
+	var out: Array = entries.values()
+	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if int(a["last_day"]) != int(b["last_day"]):
+			return int(a["last_day"]) > int(b["last_day"])
+		return str(a["name"]) < str(b["name"]))
+	return out
