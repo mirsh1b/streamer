@@ -652,6 +652,7 @@ static func _charge_entry(c: Dictionary,reg: Dictionary,id: String) -> bool:
 	var wallet := _cup_wallet(c,id)
 	if int(wallet.get("balance",0))<fee: return false
 	wallet["balance"] = int(wallet["balance"])-fee
+	if id!="you": wallet["goals_spent"] = int(wallet.get("goals_spent",0))+fee
 	paid[id] = fee
 	reg["entry_paid"] = paid
 	return true
@@ -662,6 +663,7 @@ static func _refund_entry(c: Dictionary,reg: Dictionary,id: String) -> void:
 	var wallet := _cup_wallet(c,id)
 	if not wallet.is_empty():
 		wallet["balance"] = int(wallet.get("balance",0))+int(paid[id])
+		if id!="you": wallet["goals_spent"] = int(wallet.get("goals_spent",0))-int(paid[id])
 	paid.erase(id)
 
 static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> void:
@@ -773,7 +775,9 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 		var amount := int(awards[id])
 		stats["cup_prize"] = int(stats["cup_prize"])+amount
 		var wallet := _cup_wallet(c,id)
-		if not wallet.is_empty(): wallet["balance"] = int(wallet.get("balance",0))+amount
+		if not wallet.is_empty():
+			wallet["balance"] = int(wallet.get("balance",0))+amount
+			wallet["prizes"] = int(wallet.get("prizes",0))+amount
 		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
 		s["npc_stats"][id] = stats
 	cup["npc_prizes_paid"] = true
