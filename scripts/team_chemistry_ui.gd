@@ -129,7 +129,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	var pair_text:=str(p.get("name","You"))
 	if not choice.is_empty(): pair_text+="  ×  "+(loc(ui,"Ты","You") if choice.get("mine",false) else str(choice["name"]))
 	label(info,pair_text,20,WHITE,true)
-	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"Хорошая сыгранность","Positive chemistry") if relative>0.025 else (loc(ui,"Слабая сыгранность","Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
+	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"БАФФ · Хорошая сыгранность","BUFF · Positive chemistry") if relative>0.025 else (loc(ui,"ДЕБАФФ · Слабая сыгранность","DEBUFF · Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
 	label(info,state+" · "+loc(ui,"50 — нейтрально","50 is neutral"),12,color)
 	var scorebox:=VBoxContainer.new()
 	scorebox.add_theme_constant_override("separation",2)
@@ -153,7 +153,8 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	effect(left,loc(ui,"Размены","Trades"),"%+.1f%%"%relative,loc(ui,"Вес пары при размене; шанс зависит от всех живых союзников.","Pair weight for trades; chance also depends on living teammates."),color,"ChemistryTradeEffect")
 	effect(left,loc(ui,"Помощь гранатами","Utility support"),"%+.1f%%"%relative,loc(ui,"Относительная поправка к шансу помощи этого партнёра.","Relative modifier to this partner's utility-assist chance."),color,"ChemistryUtilityEffect")
 	effect(left,loc(ui,"Координация команды","Team coordination"),"%+.2f п.п."%cohesion if ui.ui_language=="ru" else "%+.2f pp"%cohesion,loc(ui,"Вклад одной пары в начальную координацию 5×5 до ограничений.","One pair's initial 5v5 cohesion contribution before caps."),color,"ChemistryTeamEffect")
-	label(left,loc(ui,"Также меняется вес при выборе ассистента. Это не бонус к AIM, урону или ELO.","Assist selection weight also changes. Not a bonus to aim, damage or Elo."),11,MUTED,true)
+	effect(left,loc(ui,"Выбор ассистента","Assist selection"),"%+.1f%%"%relative,loc(ui,"Вес партнёра при выборе обычного ассистента, не итоговая вероятность.","Partner weight when choosing a regular assist, not the final probability."),color,"ChemistryAssistEffect")
+	label(left,loc(ui,"Не повышает напрямую AIM, урон или ELO.","Does not directly increase aim, damage or Elo."),11,MUTED,true)
 
 	var right:=panel(columns)
 	label(right,loc(ui,"СОВМЕСТНЫЕ РЕЗУЛЬТАТЫ","SHARED RESULTS"),14,CYAN)

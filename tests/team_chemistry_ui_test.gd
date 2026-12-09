@@ -58,6 +58,8 @@ func _run() -> void:
 		var v:=Chemistry.pair_score(c,me,ids[0],day)
 		assert((game.find_child("ChemistryScore",true,false) as Label).text=="%.1f / 100"%v)
 		assert((game.find_child("ChemistryTradeEffect",true,false) as Label).text=="%+.1f%%"%((Chemistry.factor(v)-1.0)*100.0))
+		assert((game.find_child("ChemistryUtilityEffect",true,false) as Label).text==(game.find_child("ChemistryTradeEffect",true,false) as Label).text)
+		assert((game.find_child("ChemistryAssistEffect",true,false) as Label).text==(game.find_child("ChemistryTradeEffect",true,false) as Label).text)
 		await measure("positive")
 		await click("ChemistryNext")
 		assert(game.find_child("ChemistryPartner_5",true,false)!=null)

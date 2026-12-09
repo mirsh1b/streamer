@@ -806,6 +806,13 @@ static func profile(ui) -> void:
 		ProfileLayout.tab_bar(ui)
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
+	# The dedicated chemistry page has its own identity and data header.
+	# Avoid duplicate social controls and keep the compact layout at 720p.
+	if ui.profile_tab=="CHEMISTRY":
+		ProfileLayout.tab_bar(ui)
+		ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
+		ChemistryUI.build(ui,ui.page_container,p)
+		return
 	var recent := World.stats(p)
 	var rank := World.account_rank(ui.career,id)
 	var development := Attributes.ensure(p)
@@ -867,9 +874,6 @@ static func profile(ui) -> void:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button: control.custom_minimum_size.y = 30
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
-	if ui.profile_tab=="CHEMISTRY":
-		ChemistryUI.build(ui,ui.page_container,p)
-		return
 	if ui.profile_tab=="MODES":
 		ModeStatsUI.build(ui,ui.page_container,p)
 		return
