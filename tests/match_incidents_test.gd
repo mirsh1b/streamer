@@ -19,6 +19,19 @@ func _initialize() -> void:
 	var board := []
 	for i in range(10):
 		board.append({"id":"npc_%d"%[9000+i],"team":i/5,"kills":20-i%5*4,"deaths":8+i%5*3,"damage":2000-i*10})
+	# Guarantee two eligible fictional temperaments instead of relying on
+	# whichever stable hash happened to be assigned to these fixture IDs.
+	var impatient := []
+	for i in range(9000,9200):
+		var id := "npc_%d"%i
+		if Incidents.toxicity(id)>=0.65: impatient.append(id)
+		if impatient.size()==2: break
+	assert(impatient.size()==2)
+	board[0]["id"]=impatient[0]
+	board[5]["id"]=impatient[1]
+	for i in range(10):
+		board[i]["team"]=floori(float(i)/5.0)
+		if i not in [0,5]: board[i]["id"]="qa_incident_%d"%i
 	board[4]["kills"]=2
 	board[4]["deaths"]=20
 	board[9]["kills"]=2

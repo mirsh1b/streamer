@@ -31,7 +31,9 @@ static func answer(action: String,variant: int,language: String = "ru") -> Strin
 	var bank: Dictionary = TEXT.get(language,TEXT["en"])
 	var n := posmod(variant,4096)
 	var replies: Array = bank["actions"].get(action,bank["actions"]["CALM"])
-	return "%s, %s. %s" % [bank["aopen"][n%16],replies[(n>>4)%16],bank["aend"][(n>>8)%16]]
+	var reply := str(replies[(n>>4)%16])
+	if not reply.ends_with("?") and not reply.ends_with("!"): reply += "."
+	return "%s, %s %s" % [bank["aopen"][n%16],reply,bank["aend"][(n>>8)%16]]
 
 static func toxicity(id: String) -> float:
 	var t := Personality.traits(id)
