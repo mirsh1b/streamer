@@ -246,10 +246,15 @@ static func _offer(c: Dictionary, tag: String) -> Dictionary:
 	var deal := terms(tag)
 	var s := state(c)
 	var tier := TIERS.find(deal["tier"])
-	var quality := float(assessment(c,tier)["score"])
-	deal["daily"] = maxi(1, roundi(float(deal["daily"]) * (0.85 + quality / 200.0)))
+	var market = _market_script()
+	var club: Dictionary = market.club(c,tag)
+	var role := str(c.get("preferred_role","ENTRY"))
+	var maps := int(s.get("matches",0))
+	var rating := float(s.get("rating_sum",0.0))/float(maxi(1,maps)) if maps>0 else 1.0
+	deal["daily"] = market.salary_quote(c,tier,role,int(club.get("cash",0)),rating,maps)
+	deal["buyout"] = int(deal["daily"])*35
 	deal["win_bonus"] = maxi(1, roundi(float(deal["daily"]) * 0.75))
-	deal["cap"] = roundi(float(deal["daily"]) * (1.15 + float(s["reputation"]) / 250.0 + Respect.score(c)/500.0))
+	deal["cap"] = roundi(float(deal["daily"]) * 1.15)
 	deal["expires"] = int(c["day"]) + 10
 	deal["rounds"] = 0
 	return deal
