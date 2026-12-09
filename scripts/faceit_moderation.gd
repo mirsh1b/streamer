@@ -3,6 +3,7 @@ extends RefCounted
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Mail = preload("res://scripts/player_mail.gd")
+const CommunityParties = preload("res://scripts/npc_parties.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const REASONS := ["SMURFING", "ACCOUNT BUYING", "TOXICITY", "CHEATING", "GRIEFING"]
 const BAN_CHANCE := 0.005
@@ -328,6 +329,7 @@ static func review(c: Dictionary, day: int) -> void:
 		if confirmed:
 			_refund_confirmed(c, item, day)
 		if sanction:
+			CommunityParties.sanction(c,Accounts.owner(c,target),day,cheating)
 			var duration := rng.randi_range(3,7)
 			if cheating:
 				var person := Accounts.owner(c,target)
