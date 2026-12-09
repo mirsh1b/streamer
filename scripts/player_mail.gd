@@ -14,12 +14,15 @@ static func state(c: Dictionary) -> Dictionary:
 
 # Keep actionable offers even when routine notices fill the mailbox.
 # Expired/closed letters and archived notices are safe to remove first.
+static func requires_open(m: Dictionary) -> bool:
+	return str(m.get("subject",""))=="DM_ELITE_DROP" and not bool(m.get("read",false))
+
 static func _trim(c: Dictionary,s: Dictionary) -> void:
 	while s["messages"].size()>LIMIT:
 		var remove_index := -1
 		for i in range(s["messages"].size()-1,-1,-1):
 			var letter = s["messages"][i]
-			if not letter is Dictionary or opportunity(c,letter).is_empty():
+			if not letter is Dictionary or (not requires_open(letter) and opportunity(c,letter).is_empty()):
 				remove_index = i
 				break
 		if remove_index<0:
@@ -150,7 +153,7 @@ static func unread(c: Dictionary) -> int:
 
 static func read_all(c: Dictionary) -> void:
 	for m in state(c)["messages"]:
-		if m is Dictionary and not bool(m.get("archived",false)): m["read"]=true
+		if m is Dictionary and not bool(m.get("archived",false)) and not requires_open(m): m["read"]=true
 
 static func note(c: Dictionary,message: String) -> void:
 	if message.begins_with("Direct contract offer from") or message.begins_with("Trial invitation from") or message.begins_with("Amateur cup map"): return

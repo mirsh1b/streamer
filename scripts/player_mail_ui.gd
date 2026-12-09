@@ -21,6 +21,7 @@ static func subject(ui,m: Dictionary) -> String:
 		"FACEIT_ELO_REFUND": return loc(ui,"FACEIT: Elo returned","FACEIT: возврат ELO")
 		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
 		"DM_PRO_ONLINE": return loc(ui,"Pro players online in DM","Профессионалы онлайн на DM")
+		"DM_ELITE_DROP": return loc(ui,"ELITE: a skin has dropped!","ELITE: тебе выпал скин!")
 		"MEDICAL_INJURY": return loc(ui,"Injury report","Травма игрока")
 		"MEDICAL_RETURNED": return loc(ui,"Return to play","Возвращение к игре")
 		"MEDICAL_RECOVERED": return loc(ui,"Fully recovered","Полное восстановление")
@@ -80,6 +81,10 @@ static func build(ui,parent: Control) -> void:
 		if spec[0]=="NETWORK" and pending_network>0: caption += " (%d)"%pending_network
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
 	button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all")).disabled=unread==0 or ui.match_busy or ui.activity_busy or ui.planner_running
+	for m in Mail.state(ui.career)["messages"]:
+		if m is Dictionary and Mail.requires_open(m):
+			box.add_child(ui._label(loc(ui,"Open the ELITE reward letter to acknowledge it.","Открой письмо о награде ELITE, чтобы отметить его прочитанным."),13,ui.ACCENT,true))
+			break
 	var visible: Array=[]
 	for m in Mail.state(ui.career)["messages"]:
 		if not m is Dictionary: continue
@@ -178,6 +183,9 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			content = loc(ui,"%s. Expected full recovery: %s. Return to play: %s. Recovery reduces training and match readiness.","%s. Полное восстановление: %s. Возвращение к игре: %s. Пока идёт восстановление, эффективность тренировок и игр снижена.") % [Injuries.title(injury,ui.ui_language=="ru"),Cal.date_text(int(injury.get("end",selected["day"]))),Cal.date_text(int(injury.get("leave_until",selected["day"])))]
 		"MEDICAL_RETURNED": content=loc(ui,"You can play and train again. Your readiness will gradually return to normal.","Можно снова играть и тренироваться. Готовность постепенно вернётся в норму.")
 		"MEDICAL_RECOVERED": content=loc(ui,"The injury no longer affects your performance.","Травма больше не влияет на твою эффективность.")
+		"DM_ELITE_DROP":
+			var reward: Dictionary = selected.get("terms",{})
+			content = loc(ui,"A rare gift for your actual CYBERSHOKE training on %s: %s (%s). Market value when received: $%d in career currency. The item is already in your inventory. Keep it or trade it; this is a bonus, not regular income.","Редкий подарок за реальную тренировку на CYBERSHOKE (%s): %s (%s). Стоимость на момент получения: $%d игровых денег. Предмет уже в твоём инвентаре. Можешь оставить его или продать; это бонус, а не регулярный доход.")%[str(reward.get("map","")),str(reward.get("name",selected.get("detail",""))),str(reward.get("wear","")),int(reward.get("value",0))]
 		"DM_PRO_ONLINE": content=loc(ui,"At the time of this notice, %s were training on %s. Open CYBERSHOKE to check current availability.","На момент уведомления %s тренировались на %s. Откройте CYBERSHOKE, чтобы проверить актуальный состав.")%[str(selected.get("detail","")),str(selected.get("tag",""))]
 		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
 		"FACEIT_ELO_REFUND":

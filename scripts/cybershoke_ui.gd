@@ -429,6 +429,7 @@ static func _build_subscriptions(ui,root: Control) -> void:
 		else:
 			card.add_child(label(localize(ui,"Приоритетный доступ к 2 резервным местам. Расширенная статистика оружия.","Priority access to two reserved seats. Advanced weapon stats."),14,WHITE,true))
 		if plan=="ELITE":
+			card.add_child(label(localize(ui,"Редкие подарки: скин за активную DM-тренировку. Обычно недорогой, исключительно редко ценный. Не гарантируется.","Rare gifts: a skin for active DM practice. Usually inexpensive, exceptionally valuable on rare occasions. Not guaranteed."),13,GREEN,true))
 			card.add_child(label(localize(ui,"PRO редко заходят на публичный DM. ELITE сообщает об их реальном появлении на игровой почте и даёт доступ к резервным местам.","Pros rarely visit public DM. ELITE sends mail when they actually appear and provides access to reserved seats."),14,GREEN,true))
 		if plan!="FREE":
 			var cost := DM.purchase_cost(ui.career,plan)

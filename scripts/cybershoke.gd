@@ -25,6 +25,7 @@ const WINDOW := 15
 const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
 const TIERS := ["FREE","PREMIUM","ELITE"]
 const Mail = preload("res://scripts/player_mail.gd")
+const Drops = preload("res://scripts/cybershoke_drops.gd")
 const MatchPerf = preload("res://scripts/match_performance.gd")
 const Names = preload("res://scripts/npc_nicknames.gd")
 const COMPARISON_WINDOWS := 24
@@ -1036,6 +1037,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			active["hs"] = p["hs"]
 			if p.get("rhythm") is Dictionary:
 				_track_rhythm(active,p["rhythm"],count,minutes,n-1)
+			# Credit only completed, paid-for training with actual opponents.
+			if n>=3 and int(count[0])+int(count[1])>0 and int(active.get("timeline_minutes",0))<=int(active.get("minutes",0)):
+				Drops.credit(c,s,end-minutes,end,str(MAPS[index]))
 		elif profiles.has(p["id"]):
 			var profile: Dictionary = profiles[p["id"]]
 			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)

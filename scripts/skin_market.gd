@@ -111,6 +111,18 @@ static func buy(c: Dictionary, id: String) -> bool:
 	_record(s,int(c.get("day",1)),"you",id,price,true)
 	return true
 
+# A promotional gift transfers an existing item, not fictional cash.
+# It is not a market sale and must never manufacture trading volume.
+static func grant_drop(c: Dictionary,id: String) -> bool:
+	var s := state(c)
+	var ids := clean(s["own"])
+	if item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS or int(s["stock"].get(id,0))<=0:
+		return false
+	s["stock"][id] = int(s["stock"][id])-1
+	ids.append(id)
+	s["own"] = ids
+	return true
+
 static func sell(c: Dictionary, id: String) -> bool:
 	var s := state(c)
 	var ids := clean(s["own"])
