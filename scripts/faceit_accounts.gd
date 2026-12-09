@@ -2,6 +2,7 @@ extends RefCounted
 
 const Schema = preload("res://scripts/save_schema.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
+const AccountMarket = preload("res://scripts/faceit_account_market.gd")
 const REGISTRATION_FEE := Registration.FEE
 const LIMIT := 3
 const START_ELO := 650
@@ -439,6 +440,9 @@ static func daily(c: Dictionary, day: int) -> void:
 			if _create_npc(c,p,return_rng,false):
 				var created: Array=aliases_for(c,str(p["id"]))
 				p["_ac_return_account"]=str(created.back()["id"])
+	if day % 7 == 0:
+		var anti = load("res://scripts/faceit_anticheat.gd")
+		AccountMarket.refresh(c,day,func(p): return anti.protected_identity(p))
 	if day % 7 != 0 or s["npc"].size() >= NPC_LIMIT:
 		return
 	var rng := RandomNumberGenerator.new()

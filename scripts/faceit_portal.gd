@@ -71,7 +71,7 @@ static func header(ui) -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	line(ui,text,"FACEIT  /  CS2",12,ORANGE,true)
-	if Accounts.signed_in(c):
+	if (Accounts.signed_in(c) and not ui.faceit_login_required):
 		var name_row:=HBoxContainer.new()
 		name_row.add_theme_constant_override("separation",5)
 		text.add_child(name_row)
@@ -79,7 +79,7 @@ static func header(ui) -> void:
 		line(ui,name_row,Accounts.nickname(c),25,WHITE,true)
 	else:
 		line(ui,text,words(ui,"SIGN IN","ВОЙТИ В АККАУНТ"),25,WHITE,true)
-	if Accounts.signed_in(c):
+	if (Accounts.signed_in(c) and not ui.faceit_login_required):
 		line(ui,text,"%s · %d ELO · EU CENTRAL" % ["LVL %d"%LevelBadge.level(int(profile["elo"])),int(profile["elo"])],14,ORANGE,true)
 		line(ui,text,words(ui,"LOCAL PLATFORM SESSION","ЛОКАЛЬНАЯ СЕССИЯ ПЛАТФОРМЫ"),10,MUTED)
 	else:
@@ -88,7 +88,7 @@ static func header(ui) -> void:
 	row.add_child(art)
 	var nav := HFlowContainer.new()
 	banner.add_child(nav)
-	if Accounts.signed_in(c) and ui.faceit_tab != "PLAY":
+	if (Accounts.signed_in(c) and not ui.faceit_login_required) and ui.faceit_tab != "PLAY":
 		for item in [["PLAY",words(ui,"PLAY 5V5","ИГРАТЬ 5V5")],["ACCOUNTS",words(ui,"ACCOUNTS","АККАУНТЫ")],["AVATARS",words(ui,"AVATAR","АВАТАРКА")],["REPORTS",words(ui,"REPORTS","ЖАЛОБЫ")]]:
 			var tab: Button = orange_button(ui,str(item[1]),Callable(ui,"_set_faceit_tab").bind(str(item[0])),ui.faceit_tab==item[0])
 			tab.name = "FaceitAccountTab" + str(item[0])
@@ -102,10 +102,15 @@ static func accounts(ui) -> void:
 	card.name = "FaceitAccountPicker"
 	line(ui,card,words(ui,"Local simulation only. Do not enter real FACEIT credentials.","Это внутриигровая авторизация. Не вводи реальные пароли FACEIT."),12,MUTED)
 	var busy: bool = ui._faceit_account_busy()
+	var confirmed: bool = Accounts.signed_in(c) and not ui.faceit_login_required
+	var slots := HFlowContainer.new()
+	slots.add_theme_constant_override("h_separation",10)
+	slots.add_theme_constant_override("v_separation",10)
+	card.add_child(slots)
 	for id in state["own"]:
 		var key := str(id)
 		var account: Dictionary = state["own"][key]
-		var entry := panel(ui,card)
+		var entry := panel(ui,slots,"",230)
 		var row := HBoxContainer.new()
 		entry.add_child(row)
 		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(52,52)))
@@ -114,7 +119,14 @@ static func accounts(ui) -> void:
 		row.add_child(info)
 		line(ui,info,str(account["name"]),19,WHITE,true)
 		line(ui,info,"%s · %d ELO · %d %s" % [words(ui,"MAIN","ОСНОВНОЙ") if key=="main" else words(ui,"ALT","ДОПОЛНИТЕЛЬНЫЙ"),int(Accounts.value(c,key,"elo",650)),int(Accounts.value(c,key,"matches",0)),words(ui,"MATCHES","МАТЧЕЙ")],12,MUTED)
-		var active: bool = key==state["active"] and Accounts.signed_in(c)
+		var elo := int(Accounts.value(c,key,"elo",650))
+		var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
+		var deaths := int(totals.get("deaths",0))
+		var kd := "%.2f" % (float(totals.get("kills",0))/deaths) if deaths>0 else "—"
+		line(ui,entry,"LVL %d · K/D %s" % [LevelBadge.level(elo),kd],12,WHITE)
+		var active: bool = key==state["active"] and confirmed
+		if key==state["active"] and not confirmed:
+			line(ui,entry,words(ui,"LAST USED","ПОСЛЕДНИЙ ВХОД"),11,ORANGE,true)
 		var has_pin := not str(account.get("pin_digest","")).is_empty()
 		var pin: LineEdit = null
 		var actions := HFlowContainer.new()
@@ -131,22 +143,28 @@ static func accounts(ui) -> void:
 		actions.add_child(login)
 		if active:
 			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
+	for slot in range(state["own"].size(),Accounts.LIMIT):
+		var empty := panel(ui,slots,words(ui,"EMPTY SLOT","СВОБОДНЫЙ СЛОТ")+" %d" % (slot+1),230)
+		line(ui,empty,words(ui,"No account","Нет аккаунта"),19,MUTED,true)
+		line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE)
 	var create_card := panel(ui,card,words(ui,"NEW ACCOUNT","НОВЫЙ АККАУНТ"))
+	line(ui,create_card,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),13,WHITE,true)
 	line(ui,create_card,"%d / %d" % [state["own"].size(),Accounts.LIMIT],12,ORANGE,true)
 	var nick := LineEdit.new()
 	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
 	nick.max_length = 20
 	create_card.add_child(nick)
 	var create := orange_button(ui,words(ui,"REGISTER · $100","РЕГИСТРАЦИЯ · $100"),Callable(ui,"_faceit_create_input").bind(nick))
+	create.name = "FaceitRegisterAccount"
 	create.disabled = busy or state["own"].size()>=Accounts.LIMIT or not Accounts.can_afford_registration(c)
 	if not Accounts.can_afford_registration(c):
 		line(ui,create_card,words(ui,"You need $100 to register.","Для регистрации необходимо $100."),12,MUTED)
 	create_card.add_child(create)
-	if Accounts.signed_in(c) and Accounts.active_id(c)=="main" and int(c["matches"])==0:
+	if confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0:
 		var rename := orange_button(ui,words(ui,"SET MAIN NICKNAME","ИЗМЕНИТЬ ОСНОВНОЙ НИК"),Callable(ui,"_faceit_rename_input").bind(nick),false)
 		rename.disabled = busy
 		create_card.add_child(rename)
-	if Accounts.signed_in(c):
+	if confirmed:
 		var security := panel(ui,card,words(ui,"LOCAL ACCOUNT PIN","ЛОКАЛЬНЫЙ PIN"))
 		line(ui,security,words(ui,"Optional convenience lock, not secure online authentication. Leave new PIN blank to remove it.","Необязательная локальная блокировка, не интернет-авторизация. Пустой новый PIN удаляет блокировку."),11,MUTED)
 		var old_pin := LineEdit.new()
@@ -315,7 +333,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	_clear(top)
 	var c: Dictionary = ui.career
 	var busy: bool = ui.match_busy or ui.activity_busy
-	var logged_in: bool = Accounts.signed_in(c)
+	var logged_in: bool = Accounts.signed_in(c) and not ui.faceit_login_required
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL

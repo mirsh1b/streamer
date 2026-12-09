@@ -21,6 +21,10 @@ func _run() -> void:
 	var old_elo := int(c["elo"])
 	var old_matches := int(c["matches"])
 	browser.call("open_site","faceit")
+	assert(game.get("faceit_login_required"))
+	game.call("_run_match")
+	assert(not game.get("match_busy"))
+	game.call("_faceit_transition","switch","main")
 	game.call("_run_match")
 	await process_frame
 	assert(game.get("match_busy"))

@@ -74,6 +74,12 @@ func _run() -> void:
 	assert(game.get("active_page")=="SKIN_MARKET")
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_workspace"))
+	assert(game.get("faceit_login_required"))
+	assert(game.find_child("FaceitAccountPicker",true,false)!=null)
+	game.call("_show_page","LADDER")
+	assert(game.get("active_page")=="FACEIT")
+	game.call("_faceit_transition","switch","main")
+	assert(not game.get("faceit_login_required"))
 	_assert_single_header(game)
 	if is_instance_valid(game.find_child("FaceitTopElo",true,false)):
 		assert(not str(browser.get("career_status").text).contains(" ELO"),"FACEIT account Elo is already visible")
@@ -89,7 +95,9 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	browser.call("open_site","faceit")
-	assert(game.get("active_page")=="LADDER")
+	assert(game.get("active_page")=="FACEIT" and game.get("faceit_login_required"))
+	game.call("_faceit_transition","switch","main")
+	game.call("_show_page","LADDER")
 	browser.call("go",-1)
 	assert(game.get("active_page")=="FACEIT")
 	browser.call("go",1)

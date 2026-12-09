@@ -198,6 +198,8 @@ var vote_map: OptionButton
 var profile_id := "you"
 var profile_tab := "ATTRIBUTES"
 var faceit_tab := "PLAY"
+# Website entry requires confirmation without deleting the selected saved account.
+var faceit_login_required := false
 # Session ownership is independent of the currently displayed FACEIT page.
 const FACEIT_PAGES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
 var faceit_workspace := false
@@ -569,6 +571,10 @@ func _show_page(page_id: String) -> void:
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	# Account chooser is an entry gate, not a way to advance the game clock.
+	if faceit_workspace and faceit_login_required and page_id in FACEIT_PAGES:
+		page_id = "FACEIT"
+		faceit_tab = "ACCOUNTS"
 	# Career routes cannot silently dismiss the site; only the exit action does.
 	if faceit_workspace and page_id not in FACEIT_PAGES:
 		return
@@ -809,16 +815,31 @@ func _open_career_page(page_id: String) -> void:
 			return
 		faceit_workspace = false
 		room_open = false
-	if page_id=="PROFILE":
+	if page_id=="FACEIT" and not faceit_workspace:
+		_faceit_enter_site()
+	elif page_id=="PROFILE":
 		_open_profile("you")
 	else:
 		_show_page(page_id)
+
+func _faceit_enter_site() -> void:
+	if match_busy or activity_busy or planner_running or role_selecting:
+		return
+	room_open = false
+	faceit_workspace = true
+	faceit_login_required = true
+	faceit_tab = "ACCOUNTS"
+	clock_running = false
+	clock_accumulator = 0.0
+	social_notice = ""
+	_show_page("FACEIT")
 
 func _exit_faceit_workspace() -> void:
 	if match_busy or activity_busy:
 		return
 	room_open = false
 	faceit_workspace = false
+	faceit_login_required = false
 	faceit_tab = "PLAY"
 	_show_page("OVERVIEW")
 
@@ -1498,7 +1519,7 @@ func _request_join_npc_party(id: String) -> void:
 
 func _run_match() -> void:
 	section_preferences["FACEIT_HOME"]="QUEUE"
-	if not FaceitAccounts.signed_in(career):
+	if faceit_login_required or not FaceitAccounts.signed_in(career):
 		faceit_tab = "ACCOUNTS"
 		_show_page("FACEIT")
 		return
@@ -4398,6 +4419,8 @@ func _rate_teammate(id: String, positive: bool) -> void:
 func _set_faceit_tab(tab: String) -> void:
 	if match_busy or activity_busy or room_open or not tab in ["PLAY","ACCOUNTS","AVATARS","REPORTS"]:
 		return
+	if faceit_login_required and tab!="ACCOUNTS":
+		return
 	faceit_tab = tab
 	_show_page("FACEIT")
 	page_scroll.set_deferred("scroll_vertical",0)
@@ -4465,6 +4488,7 @@ func _faceit_set_avatar(choice: int) -> void:
 
 
 func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
+	faceit_login_required = logged_out
 	SharedQueue.release_human(career)
 	clock_running = false
 	clock_accumulator = 0.0

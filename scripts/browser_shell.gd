@@ -473,6 +473,9 @@ func open_site(site: String) -> void:
 	if _busy() or not SITES.has(site):
 		return
 	_ensure(site)
+	if site=="faceit" and not bool(game.get("faceit_workspace")):
+		game.call("_faceit_enter_site")
+		return
 	if site=="aim" and state["active"]!="aim":
 		state["aim_return"] = state["active"]
 	state["active"] = site
@@ -498,7 +501,7 @@ func close_site(site: String) -> void:
 	_schedule_memory()
 
 func go(step: int) -> void:
-	if _busy():
+	if _busy() or (bool(game.get("faceit_workspace")) and bool(game.get("faceit_login_required"))):
 		return
 	var tab: Dictionary = state["tabs"][state["active"]]
 	var next := clampi(int(tab["index"])+step,0,tab["history"].size()-1)
@@ -544,7 +547,11 @@ func _address_entered(raw: String) -> void:
 		return
 	_hint_error = false
 	address.release_focus()
-	# Typing a root URL opens that root; clicking a tab resumes its last page.
+	# Every external entry into FACEIT, including a deep link, starts at login.
+	if site=="faceit" and (parts.size()==1 or not bool(game.get("faceit_workspace"))):
+		game.call("_faceit_enter_site")
+		_update()
+		return
 	game.set("faceit_workspace",site=="faceit")
 	if page=="FACEIT":
 		game.set("room_open",false)

@@ -174,6 +174,7 @@ jobs:
         run: |
           timeout 120s godot --headless --path . --script res://tests/faceit_accounts_test.gd
           timeout 120s godot --headless --path . --script res://tests/faceit_session_test.gd
+          timeout 30s godot --headless --path . --script res://tests/faceit_account_market_test.gd
       - name: Validate rare account-buyer matchmaking and persistence
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives
