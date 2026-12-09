@@ -8,6 +8,47 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
+const TALENT_VERSION := 1
+
+# A permutation of the 1000 persistent owner IDs: exactly 2 prodigies,
+# 20 talents, 78 promising players, 900 ordinary players.
+# Account aliases never receive their own talent lottery.
+static func talent_class(identity: String) -> String:
+	if identity == "you":
+		return "PLAYER"
+	var slot := absi(identity.hash()) % 1000
+	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
+		slot = (int(identity.trim_prefix("npc_")) * 613 + 397) % 1000
+	if slot < 2:
+		return "PRODIGY"
+	if slot < 22:
+		return "TALENT"
+	if slot < 100:
+		return "PROMISING"
+	return "ORDINARY"
+
+static func talent_rate(data: Dictionary) -> float:
+	return float({"PRODIGY":1.45,"TALENT":1.20,"PROMISING":1.05,"ORDINARY":0.80,"PLAYER":1.0}.get(data.get("talent_class","ORDINARY"),0.80))
+
+static func _talent_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
+	if int(data.get("talent_version", 0)) == TALENT_VERSION:
+		return
+	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
+	var kind := talent_class(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id + "/potential-v1").hash()
+	var current := overall(data)
+	var ceiling := 99.0
+	match kind:
+		"ORDINARY": ceiling = clampf(current + rng.randf_range(8.0, 24.0), 42.0, 84.0)
+		"PROMISING": ceiling = rng.randf_range(84.0, 89.0)
+		"TALENT": ceiling = rng.randf_range(90.0, 95.0)
+		"PRODIGY": ceiling = rng.randf_range(97.0, 99.0)
+	# Never erase attained ability or rewrite a career's historical peak.
+	data["potential"] = maxf(current, ceiling)
+	data["talent_class"] = kind
+	data["talent_version"] = TALENT_VERSION
+
 const LABELS = {"aim": "Aim", "reaction": "Reaction", "spray": "Spray control", "movement": "Movement", "crosshair": "Crosshair placement", "game_sense": "Game sense", "positioning": "Positioning", "utility": "Utility", "communication": "Communication", "clutch": "Clutch"}
 const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"]}
 const ROLE_KEYS = {"RIFLER": ["aim", "spray", "crosshair"], "ENTRY": ["reaction", "movement", "aim"], "SUPPORT": ["utility", "communication", "positioning"], "AWP": ["reaction", "positioning", "crosshair"], "IGL": ["game_sense", "communication", "positioning"]}
@@ -41,6 +82,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		for key in ["potential","consistency","age"]:
 			if not (existing.get(key) is int or existing.get(key) is float):
 				existing[key] = 60.0 if key=="consistency" else (20 if key=="age" else maxf(base,70.0))
+		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
@@ -64,6 +106,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		maps[map_name] = _bounded(base + rng.randf_range(-15.0, 15.0))
 	var data := {"attributes": attributes, "maps": maps, "potential": maxf(base, MAX_OVR if id == "you" else rng.randf_range(maxf(55.0, base), 100.0)), "consistency": _bounded(rng.randf_range(35.0, 90.0)), "age": START_AGE if id == "you" else rng.randi_range(16 if base < 65.0 else 20, 32)}
 	profile["development"] = data
+	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
 	profile["skill"] = overall(data)
 	return data
@@ -88,8 +131,10 @@ static func train(profile: Dictionary, focus: String) -> bool:
 static func practice(profile: Dictionary, map_name: String, role: String, rating: float, npc: bool = false) -> void:
 	var data := ensure(profile)
 	var gain := clampf(rating, 0.5, 1.5)
+	var map_rate := 0.25 if npc else 0.65
 	if map_name in MAPS:
-		data["maps"][map_name] = _bounded(float(data["maps"][map_name]) + gain * (0.25 if npc else 0.65))
+		var old_map := float(data["maps"][map_name])
+		data["maps"][map_name] = _bounded(old_map + gain * map_rate * clampf((100.0 - old_map) / 65.0, 0.10, 1.0))
 	if not npc or int(profile.get("matches", 0)) % 20 == 0:
 		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
 	profile["skill"] = overall(data)

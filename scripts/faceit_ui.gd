@@ -366,6 +366,10 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	var description: Label = ui._label("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f" % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
+	if not bool(development["is_player"]):
+		var rarity := str(development.get("talent_class", "ORDINARY"))
+		var talent_label: Label = ui._label(ui._t(rarity), 13, GREEN if rarity in ["PRODIGY", "TALENT"] else MUTED, true)
+		identity.add_child(talent_label)
 	var growth: Label = ui._label("%s %.1f  ·  %s %d  ·  %s %.1f" % [ui._t("AGE CEILING"), Attributes.age_ceiling(development), ui._t("PROJECTED PEAK AGE"), int(development["peak_age"]), ui._t("CAREER PEAK OVR"), float(development["peak_ovr"])], 14, WHITE, true)
 	growth.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(growth)

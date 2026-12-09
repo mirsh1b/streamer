@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
 const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
 const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
@@ -46,7 +47,7 @@ static func init_profile(p: Dictionary) -> void:
 	p["role_matches"] = counts
 
 static func player_data(career: Dictionary) -> Dictionary:
-	var p := {"id":"you","skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}
+	var p := {"id":"you","development":career.get("development",{}),"skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}
 	init_profile(p)
 	career["preferred_role"] = p["preferred_role"]
 	career["role_skills"] = p["role_skills"]
@@ -62,7 +63,16 @@ static func train(p: Dictionary, role: String, amount: float) -> void:
 		return
 	init_profile(p)
 	var scores: Dictionary = p["role_skills"]
-	scores[role] = snappedf(clampf(float(scores[role])+amount,1.0,100.0),0.1)
+	var old := float(scores[role])
+	if amount <= 0.0:
+		scores[role] = snappedf(clampf(old + amount,1.0,100.0),0.001)
+		return
+	var data: Dictionary = p.get("development", {})
+	var potential := float(data.get("potential", 99.0))
+	var base := float(p.get("skill",34.0))
+	var cap := minf(99.0, minf(potential + 8.0, base + (22.0 if role == p["preferred_role"] else 14.0)))
+	var gain := amount * clampf((cap-old)/25.0, 0.0, 1.0)
+	scores[role] = snappedf(minf(maxf(old,cap),old+gain),0.001)
 
 static func experience(p: Dictionary, role: String, amount: float = 0.35) -> void:
 	if not role in ROLES:

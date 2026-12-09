@@ -29,7 +29,7 @@ static func _init_player(p: Dictionary, day: int) -> void:
 	var rng := _rng(str(p["id"]))
 	var development := Attributes.ensure(p)
 	Attributes.sync_age(p, day, false)
-	p["career_life"] = {"birth_day": int(development["birth_day"]), "talent": rng.randf_range(0.65, 1.65), "form": rng.randf_range(-5.0, 5.0), "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
+	p["career_life"] = {"birth_day": int(development["birth_day"]), "talent": Attributes.talent_rate(development), "form": rng.randf_range(-5.0, 5.0), "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
 
 static func _note(s: Dictionary, p: Dictionary, day: int, message: String) -> void:
 	var event := {"day": day, "id": str(p["id"]), "text": message}
@@ -255,8 +255,9 @@ static func daily(c: Dictionary, day: int) -> void:
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
 		life["form"] = float(Form.ensure(p)["form"])-55.0
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
-		var gain := float(life["talent"]) * 0.20 * youth * (1.0 - float(p["skill"]) / 120.0)
-		if rng.randf() < 0.65:
+		life["talent"] = Attributes.talent_rate(development)
+		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0)
+		if rng.randf() < 0.52 and float(Form.ensure(p)["fatigue"]) < 70.0:
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
 			Attributes.train_npc(p, role, gain * 3.0)

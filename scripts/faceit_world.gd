@@ -59,6 +59,11 @@ static func ensure_world(career: Dictionary) -> void:
 				Form.ensure(p)
 			career["condition_migrated"] = true
 		Life.ensure(career)
+		if not bool(career.get("talent_balance_v1", false)):
+			for p in players:
+				var development := Attributes.ensure(p)
+				p["career_life"]["talent"] = Attributes.talent_rate(development)
+			career["talent_balance_v1"] = true
 		if not bool(career.get("age_model_migrated", false)):
 			for p in players:
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
@@ -98,7 +103,9 @@ static func ensure_world(career: Dictionary) -> void:
 	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
 	for i in range(POPULATION):
 		var elo := int(ratings[i])
-		var skill := clampf(Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0), 15.0, 98.0)
+		var raw_skill := Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0)
+		var kind := Attributes.talent_class("npc_%04d" % i)
+		var skill := clampf(raw_skill, 15.0, float({"ORDINARY":82.0,"PROMISING":87.0,"TALENT":92.0,"PRODIGY":94.0}.get(kind,82.0)))
 		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": rng.randi_range(20, 2500), "history": []}
 		for j in range(20):
 			var kills := clampi(roundi(rng.randfn(13.0 + skill * 0.09, 5.0)), 0, 40)
@@ -133,6 +140,7 @@ static func ensure_world(career: Dictionary) -> void:
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
 	Life.ensure(career)
+	career["talent_balance_v1"] = true
 	career["age_model_migrated"] = true
 	_seed_account_buyers(career, previous.is_empty())
 	Accounts.ensure_npcs(career)
