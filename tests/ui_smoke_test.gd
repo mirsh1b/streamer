@@ -545,12 +545,18 @@ func _run() -> void:
 	assert(str(game.get("match_status")).contains("expired"))
 	assert(game.get("pending_lobby").is_empty())
 	assert(int(game.get("career")["matches"]) == 0)
+	# Prehistory may spread starter ratings outside the party gap. Keep this
+	# UI fixture compatible; normal game rules and saves are unchanged.
+	var party_career: Dictionary = game.get("career")
+	for person in party_career["faceit_players"]:
+		if str(person["id"]) in ["npc_0000","npc_0001","npc_0002","npc_0003"]:
+			person["elo"] = int(party_career["elo"])
 	game.call("_toggle_party", true, "npc_0000")
 	game.call("_toggle_party", true, "npc_0001")
 	game.call("_toggle_party", true, "npc_0002")
 	game.call("_toggle_party", true, "npc_0003")
 	game.call("_toggle_party", true, "npc_0000")
-	assert(game.get("party_ids").size() == 4, "Full party must be supported.")
+	assert(game.get("party_ids").size() == 4, "Full compatible party must be supported: "+str(game.get("social_notice")))
 	game.call("_run_match")
 	for attempt in range(40):
 		if not game.get("pending_lobby").is_empty():
@@ -880,6 +886,15 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	var faceit_top := game.get("faceit_top") as Control
 	assert(str(game.get("active_page")) == page,"Wrong destination: "+page)
 	var in_faceit: bool = game.get("faceit_workspace")
+	var morning := game.find_child("GlobalNextMorning",true,false) as Button
+	if is_instance_valid(morning) and morning.is_visible_in_tree():
+		assert(morning.size.x>=100.0,"Next morning button collapsed")
+		var toggle := game.find_child("GlobalTimeToggle",true,false) as Button
+		assert(toggle.text_overrun_behavior==TextServer.OVERRUN_NO_TRIMMING and not toggle.clip_text,"Time toggle label clipped")
+	if in_faceit:
+		var elo_label := faceit_top.find_child("FaceitTopElo",true,false) as Label
+		if is_instance_valid(elo_label):
+			assert(elo_label.size.x>=76.0 and elo_label.autowrap_mode==TextServer.AUTOWRAP_OFF,"Elo header collapsed")
 	assert(not in_faceit or page in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"],"Invalid FACEIT route: "+page)
 	assert(sidebar.visible == (not in_faceit) and top.visible == (not in_faceit),"Career shell hidden: "+page)
 	assert(faceit_sidebar.visible == in_faceit and faceit_top.visible == in_faceit,"FACEIT shell leaked: "+page)
