@@ -20,6 +20,9 @@ var next_button: Button
 var finance_label: Label
 var pending_peer: Dictionary = {}
 var inbox_button: Button
+var sort_picker: OptionButton
+var selected_id := ""
+var inspector: VBoxContainer
 
 static func open_profile(host,p: Dictionary) -> void:
 	if host.match_busy or host.activity_busy or host.room_open or host.planner_running: return
@@ -104,11 +107,27 @@ func setup(host: Control,p: Dictionary) -> void:
 		page_index = 0
 		refresh()
 	)
-	root.add_child(query)
+	var filters := HBoxContainer.new()
+	root.add_child(filters)
+	query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	filters.add_child(query)
+	sort_picker = OptionButton.new()
+	for caption in [loc("По названию","Name"),loc("Дорогие сначала","Highest price"),loc("Дешёвые сначала","Lowest price")]: sort_picker.add_item(caption)
+	sort_picker.item_selected.connect(func(_index: int):
+		page_index=0
+		refresh())
+	filters.add_child(sort_picker)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	inspector = VBoxContainer.new()
+	inspector.custom_minimum_size.x = 280
+	body.add_child(inspector)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation",6)
@@ -143,10 +162,11 @@ func setup(host: Control,p: Dictionary) -> void:
 	confirm.confirmed.connect(_trade)
 	add_child(confirm)
 	refresh()
-	popup_centered(Vector2i(760,640))
+	popup_centered(Vector2i(1120,700))
 
 func _view(next: String) -> void:
 	market_view=next
+	selected_id=""
 	page_index=0
 	refresh()
 
@@ -176,6 +196,8 @@ func refresh() -> void:
 		list.remove_child(child)
 		child.queue_free()
 	if is_instance_valid(inbox_button): inbox_button.text=loc("Предложения (%d)","Offers (%d)") % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
+	inspector.visible = market_view in ["inventory","market"]
+	sort_picker.visible = inspector.visible
 	if market_view in ["peer","offers"]:
 		_refresh_peer()
 		return
@@ -185,55 +207,88 @@ func refresh() -> void:
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
 	var needle := query.text.to_lower()
 	var filtered: Array = filter_items(shown,needle)
-	if market_view=="market":
-		var quotes := {}
-		for key in filtered: quotes[key] = Market.price(ui.career,str(key))
-		filtered.sort_custom(func(a,b): return int(quotes[a])<int(quotes[b]) if int(quotes[a])!=int(quotes[b]) else str(a)<str(b))
-	var pages := maxi(1,ceili(float(filtered.size())/PAGE_SIZE))
-	page_index = clampi(page_index,0,pages-1)
-	page_label.text = "%d / %d · %d" % [page_index+1,pages,filtered.size()]
-	prev_button.disabled = page_index==0
-	next_button.disabled = page_index+1>=pages
-	for id in filtered.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE):
-		var row := Market.item(str(id))
-		var panel := HBoxContainer.new()
-		panel.add_theme_constant_override("separation",12)
-		list.add_child(panel)
-		var preview := TextureRect.new()
-		preview.custom_minimum_size = Vector2(116,70)
-		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		for extension in ["png","jpg","webp"]:
-			var path: String = "res://assets/skins/"+str(id)+"."+str(extension)
-			if ResourceLoader.exists(path):
-				preview.texture = load(path) as Texture2D
-				break
-		if preview.texture != null: panel.add_child(preview)
-		else: preview.free()
-		var details := VBoxContainer.new()
-		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.add_child(details)
-		var name_label := Label.new()
-		name_label.text = str(row["name"])
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_label.add_theme_color_override("font_color",Color(str(row["color"])))
-		details.add_child(name_label)
-		var meta := Label.new()
-		var current_price := Market.price(ui.career,str(id))
-		meta.text = "%s · %s · $%d" % [row["rarity"],row["wear"],current_price] if ui.ui_language=="ru" else "$%d" % current_price
-		if market_view=="market": meta.text += loc(" · В наличии: %d"," · Available: %d") % Market.stock(ui.career,str(id))
-		details.add_child(meta)
-		if owns():
-			var button := Button.new()
-			button.text = loc("Купить","Buy") if market_view=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id),ui.career)
-			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<current_price or Market.stock(ui.career,str(id))<=0)
-			button.pressed.connect(_confirm.bind(str(id)))
-			panel.add_child(button)
-		list.add_child(HSeparator.new())
-	if filtered.is_empty():
-		var empty := Label.new()
-		empty.text = loc("Нет предметов","No items")
-		list.add_child(empty)
+	var quotes := {}
+	for key in filtered: quotes[key] = Market.price(ui.career,str(key))
+	var mode := sort_picker.selected
+	filtered.sort_custom(func(a,b):
+		if mode==0: return str(Market.item(str(a)).get("name",""))<str(Market.item(str(b)).get("name",""))
+		if quotes[a]==quotes[b]: return str(a)<str(b)
+		return quotes[a]>quotes[b] if mode==1 else quotes[a]<quotes[b])
+	_page(filtered.size())
+	var visible_ids := filtered.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE)
+	if not selected_id in visible_ids: selected_id = str(visible_ids[0]) if not visible_ids.is_empty() else ""
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	list.add_child(grid)
+	for raw in visible_ids:
+		var id := str(raw)
+		var row := Market.item(id)
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(150,132)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.text = str(row.get("name",id))+"\n$%d"%int(quotes[id])
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tile.icon = _skin_texture(id)
+		tile.expand_icon = true
+		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		tile.add_theme_constant_override("icon_max_width",120)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#181620")
+		style.border_color = Color(str(row.get("color","#777777")))
+		style.set_border_width_all(2 if id==selected_id else 1)
+		style.set_corner_radius_all(7)
+		tile.add_theme_stylebox_override("normal",style)
+		tile.tooltip_text = str(row.get("wear",""))
+		tile.pressed.connect(func():
+			selected_id=id
+			refresh())
+		grid.add_child(tile)
+	_show_item(ids)
+	if filtered.is_empty(): _empty_peer(loc("Нет предметов","No items"))
+
+func _skin_texture(id: String) -> Texture2D:
+	for extension in ["png","jpg","webp"]:
+		var path := "res://assets/skins/"+id+"."+extension
+		if ResourceLoader.exists(path): return load(path) as Texture2D
+	return null
+
+func _show_item(ids: Array) -> void:
+	for child in inspector.get_children():
+		inspector.remove_child(child)
+		child.queue_free()
+	if selected_id.is_empty(): return
+	var id := selected_id
+	var row := Market.item(id)
+	var heading := Label.new()
+	heading.text = str(row.get("name",id))
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_size_override("font_size",20)
+	heading.add_theme_color_override("font_color",Color(str(row.get("color","#ffffff"))))
+	inspector.add_child(heading)
+	var image := TextureRect.new()
+	image.texture = _skin_texture(id)
+	image.custom_minimum_size = Vector2(280,180)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	inspector.add_child(image)
+	var price := Market.price(ui.career,id)
+	var meta := Label.new()
+	meta.text = "%s\n%s\n"%[row.get("rarity",""),row.get("wear","")]+loc("Рыночная стоимость: $%d","Market value: $%d")%price
+	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspector.add_child(meta)
+	if owns():
+		var action := Button.new()
+		action.text = loc("Купить","Buy") if market_view=="market" else loc("Продать на рынке · $%d","Sell to market · $%d")%Market.sell_price(id,ui.career)
+		action.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
+		action.pressed.connect(_confirm.bind(id))
+		inspector.add_child(action)
+		if market_view=="inventory":
+			var note := Label.new()
+			note.text = loc("Мгновенная продажа · комиссия 5%","Instant sale · 5% fee")
+			inspector.add_child(note)
 
 func _confirm(id: String) -> void:
 	if not owns(): return
