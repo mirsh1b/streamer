@@ -1,4 +1,5 @@
 extends RefCounted
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 
 const ProStats = preload("res://scripts/pro_stats.gd")
 
@@ -137,6 +138,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			if not ContractData.state(c)["history"].is_empty():
 				ContractData.state(c)["history"][0]["tournament"] = event["name"]
 		Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
+		for row in board:
+			row["map"] = map_name
+			row["score"] = "%d:%d" % [a_score,b_score] if int(row["team"])==0 else "%d:%d" % [b_score,a_score]
 		var form_board: Array = board
 		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
 		Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
@@ -183,6 +187,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 		var prize := roundi(float(e["prize"]) * share)
 		club["prize"] = int(club["prize"]) + prize
 		Market.post(c,tag,"prizes",prize)
+		_pay_npc_prizes(c,e,tag,prize)
 		club["points"] = int(club["points"]) + (100 if tag == champion else (60 if tag == runner else 25)) * tier_weight
 		if tag == champion:
 			club["titles"] = int(club["titles"]) + 1
@@ -201,6 +206,29 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 	s["archive"].push_front(e.duplicate(true))
 	while s["archive"].size() > 30:
 		s["archive"].pop_back()
+
+# A modest NPC prize pool is paid by the club, weighted by maps played.
+# Existing human prize shares are unchanged. Only actual event participants earn.
+static func _pay_npc_prizes(c: Dictionary,e: Dictionary,tag: String,amount: int) -> void:
+	var eligible := {}
+	var total_maps := 0
+	for id in e.get("award_players",{}):
+		if str(id)=="you": continue
+		var row: Dictionary = e["award_players"][id]
+		var count := int(row.get("clubs",{}).get(tag,0))
+		if count>0:
+			eligible[str(id)] = count
+			total_maps += count
+	if total_maps<=0: return
+	var pool := floori(float(amount)*0.15)
+	var event_id := "%s/%d/%d/%s" % [str(e.get("tier","")),int(e.get("edition",0)),int(e.get("start",0)),tag]
+	var paid := 0
+	for p in c.get("faceit_players",[]):
+		var id := str(p["id"])
+		if not eligible.has(id): continue
+		var share := floori(float(pool)*float(eligible[id])/float(total_maps))
+		if Chronicle.prize(p,int(e["start"])+3,event_id,share): paid += share
+	if paid>0: Market.post(c,tag,"bonuses",-paid,int(e["start"])+3)
 
 static func advance(c: Dictionary, allow_player: bool = true) -> void:
 	var s := state(c)

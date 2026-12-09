@@ -8,13 +8,14 @@ const VERSION := 1
 static func state(p: Dictionary, day: int) -> Dictionary:
 	var h: Dictionary = p.get("career_chronicle",{}) if p.get("career_chronicle",{}) is Dictionary else {}
 	if h.get("version",0)!=VERSION:
-		h = {"version":VERSION,"since":day,"samples":[],"teams":[],"best":[],"wages":0,"paid_day":-1,"prizes":0}
+		h = {"version":VERSION,"since":day,"samples":[],"teams":[],"best":[],"phases":[],"wages":0,"paid_day":-1,"prizes":0,"prize_events":{}}
 		p["career_chronicle"] = h
-	for key in ["samples","teams","best"]:
+	for key in ["samples","teams","best","phases"]:
 		if not h.get(key) is Array: h[key] = []
 	for key in ["since","wages","paid_day","prizes"]:
 		if not (h.get(key) is int or h.get(key) is float) or not is_finite(float(h[key])):
 			h[key] = day if key=="since" else (-1 if key=="paid_day" else 0)
+	if not h.get("prize_events") is Dictionary: h["prize_events"]={}
 	return h
 
 static func team(p: Dictionary, day: int, tag: String) -> void:
@@ -22,9 +23,6 @@ static func team(p: Dictionary, day: int, tag: String) -> void:
 	var rows: Array = h["teams"]
 	if not rows.is_empty() and rows[-1] is Array and rows[-1].size()==2:
 		if int(rows[-1][0])>day or str(rows[-1][1])==tag: return
-		if int(rows[-1][0])==day:
-			rows[-1][1] = tag
-			return
 	rows.append([day,tag])
 
 static func sample(p: Dictionary, day: int, force: bool = false) -> void:
@@ -54,6 +52,20 @@ static func salary(p: Dictionary, day: int, amount: int) -> void:
 	h["wages"] = int(h["wages"])+amount
 	h["paid_day"] = day
 
+static func phase(p: Dictionary,day: int,value: String) -> void:
+	var h := state(p,day)
+	var rows: Array = h["phases"]
+	if not rows.is_empty() and rows[-1] is Array and rows[-1].size()==2:
+		if int(rows[-1][0])>day or str(rows[-1][1])==value: return
+	rows.append([day,value])
+
+static func prize(p: Dictionary,day: int,event_id: String,amount: int) -> bool:
+	var h := state(p,day)
+	if amount<=0 or h["prize_events"].has(event_id): return false
+	h["prize_events"][event_id]=true
+	h["prizes"]=int(h["prizes"])+amount
+	return true
+
 static func _rank(a: Dictionary,b: Dictionary) -> bool:
 	if not is_equal_approx(float(a["rating"]),float(b["rating"])):
 		return float(a["rating"])>float(b["rating"])
@@ -67,7 +79,9 @@ static func _record(row: Dictionary, day: int, source: String) -> Dictionary:
 
 static func _insert(rows: Array, entry: Dictionary) -> void:
 	if entry.is_empty(): return
-	if rows.size()>=BEST_LIMIT and rows[-1] is Dictionary and not _rank(entry,rows[-1]): return
+	for i in range(rows.size()-1,-1,-1):
+		if not rows[i] is Dictionary or not rows[i].has("rating") or not rows[i].has("kills") or not rows[i].has("day"): rows.remove_at(i)
+	if rows.size()>=BEST_LIMIT and not _rank(entry,rows[-1]): return
 	rows.append(entry)
 	rows.sort_custom(_rank)
 	if rows.size()>BEST_LIMIT: rows.resize(BEST_LIMIT)
@@ -108,8 +122,8 @@ static func report(c: Dictionary,p: Dictionary) -> Dictionary:
 	# Existing saves keep their actual last matches even before this patch.
 	for row in p.get("history",[]):
 		if not row is Dictionary or row.has("prehistory_id"): continue
-		if h.has("since") and int(row.get("day",day))>=int(h["since"]): continue
-		_insert(best,_record(row,int(row.get("day",day)),"FACEIT"))
+		if h.has("since") and row.has("day") and int(row["day"])>=int(h["since"]): continue
+		_insert(best,_record(row,int(row.get("day",-999999)),"FACEIT"))
 	var teams: Array = []
 	for row in h.get("teams",[]):
 		if row is Array and row.size()==2: teams.append(row.duplicate())
@@ -117,4 +131,4 @@ static func report(c: Dictionary,p: Dictionary) -> Dictionary:
 	if current.is_empty() and not str(p.get("career_life",{}).get("mix","")).is_empty():
 		current = "MIX:"+str(p["career_life"]["mix"])
 	if teams.is_empty(): teams.append([day,current])
-	return {"samples":points,"teams":teams,"best":best,"wages":int(h.get("wages",0)),"prizes":int(h.get("prizes",0)),"since":int(h.get("since",day)),"day":day}
+	return {"samples":points,"teams":teams,"best":best,"phases":h.get("phases",[]),"wages":int(h.get("wages",0)),"prizes":int(h.get("prizes",0)),"since":int(h.get("since",day)),"day":day}

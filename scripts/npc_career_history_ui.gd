@@ -52,7 +52,18 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		var name := str(row[1])
 		if name.is_empty(): name=words(ui,"Free agent","Свободный агент")
 		line(ui,teams,"%s · %s %d–%d" % [name,words(ui,"days","дни"),int(row[0]),until])
+	var phases: Array = report["phases"]
+	if not phases.is_empty():
+		var timeline: VBoxContainer = ui._card(root,words(ui,"CAREER FORM CYCLES","ПОДЪЁМЫ И СПАДЫ"),"",0)
+		for i in range(phases.size()-1,-1,-1):
+			var row = phases[i]
+			if not row is Array or row.size()!=2: continue
+			var end := int(phases[i+1][0]) if i+1<phases.size() else int(report["day"])
+			var value := str(row[1])
+			var title := words(ui,"Slump","Кризис мотивации") if value=="SETBACK" else (words(ui,"Focused","Подъём") if value=="FOCUSED" else words(ui,"Stable","Стабильный период"))
+			line(ui,timeline,"%s · %s %d–%d" % [title,words(ui,"days","дни"),int(row[0]),end],RED if value=="SETBACK" else (GREEN if value=="FOCUSED" else MUTED))
 	var matches: VBoxContainer = ui._card(root,words(ui,"CAREER BEST MATCHES","ЛУЧШИЕ МАТЧИ КАРЬЕРЫ"),words(ui,"Top 10 recorded ratings","Топ-10 по рейтингу"),0)
 	if report["best"].is_empty(): line(ui,matches,words(ui,"No recorded maps yet.","Пока нет записанных матчей."),MUTED)
 	for row in report["best"]:
-		line(ui,matches,"%s %d · %s %s · %d/%d/%d · %.2f" % [words(ui,"Day","День"),int(row["day"]),str(row["source"]),str(row["map"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],GREEN)
+		var date := words(ui,"Unknown date","Дата неизвестна") if int(row["day"])==-999999 else words(ui,"Day","День")+" "+str(int(row["day"]))
+		line(ui,matches,"%s · %s %s %s · %d/%d/%d · %.2f" % [date,str(row["source"]),str(row["map"]),str(row["score"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],GREEN)

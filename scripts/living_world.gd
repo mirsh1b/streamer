@@ -409,6 +409,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
 		life["talent"] = Attributes.talent_rate(development)
 		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0) * Attributes.prospect_growth(p,day)
+		if not Attributes.prospect_kind(p).is_empty(): Chronicle.phase(p,day,Attributes.prospect_phase(p,day))
 		Attributes.prospect_daily_decay(p,day)
 		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1

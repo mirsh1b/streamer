@@ -1969,7 +1969,7 @@ func _request_rematch() -> void:
 func _set_profile_tab(tab: String) -> void:
 	if active_page != "PROFILE" or not tab in ["ATTRIBUTES","FACEIT","CAREER","SOCIAL"]:
 		return
-	if faceit_workspace and tab not in ["FACEIT","SOCIAL"] and not (tab=="CAREER" and profile_id!="you"):
+	if faceit_workspace and tab not in ["FACEIT","SOCIAL"] and not (tab=="CAREER" and profile_id!="you" and not profile_id.begins_with("npc_alt_")):
 		return
 	profile_tab = tab
 	page_scroll.set_deferred("scroll_vertical",0)

@@ -202,7 +202,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
 	_migrate_npc_sleep(career)
-	for p in players: Chronicle.observe(p,int(career.get("day",1)),true)
+	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
 
 # Real public birthdays are independent of nickname changes or slot reuse.
