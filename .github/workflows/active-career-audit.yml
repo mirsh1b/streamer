@@ -16,6 +16,8 @@ jobs:
             policy: balanced
           - days: 30
             policy: grinder
+          - days: 180
+            policy: balanced
           - days: 730
             policy: balanced
     runs-on: ubuntu-latest
