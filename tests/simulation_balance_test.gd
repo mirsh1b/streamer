@@ -5,6 +5,8 @@ const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const Market = preload("res://scripts/club_market.gd")
 
 func _total(c: Dictionary) -> int:
 	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"])
@@ -28,8 +30,8 @@ func _initialize() -> void:
 	print("BALANCE initial: ", JSON.stringify(before))
 	for day in range(2, days + 2):
 		c["day"] = day
-		World.advance_world(c)
 		Rules.sync_season(c)
+		World.advance_world(c)
 		if day % 30 == 0 or day == days + 1:
 			var report := Balance.snapshot(c["faceit_players"])
 			assert(_total(c) == initial_total)
@@ -42,6 +44,30 @@ func _initialize() -> void:
 				assert(float(p["skill"]) >= 0.0 and float(p["skill"]) <= 100.0)
 			report["season"] = Rules.season_number(c)
 			report["season_removed_elo"] = int(c["faceit_season_clock"]["npc_removed"])
+			var role_totals := {}
+			var role_counts := {}
+			var skill_bands := [0, 0, 0, 0, 0]
+			for role in Roles.ROLES:
+				role_totals[role] = 0.0
+				role_counts[role] = 0
+			for p in c["faceit_players"]:
+				var role := str(p["preferred_role"])
+				role_counts[role] = int(role_counts.get(role, 0)) + 1
+				skill_bands[mini(4, floori(float(p["skill"]) / 20.0))] += 1
+				for key in Roles.ROLES:
+					var mastery := Roles.skill(p, key)
+					assert(mastery >= 1.0 and mastery <= 100.0)
+					role_totals[key] += mastery
+			for role in Roles.ROLES:
+				role_totals[role] = float(role_totals[role]) / 1000.0
+			report["role_mean_mastery"] = role_totals
+			report["preferred_roles"] = role_counts
+			report["skill_bands_20"] = skill_bands
+			var club_cash := {}
+			for tag in Market.state(c)["clubs"]:
+				var club := Market.club(c, tag)
+				club_cash[tag] = int(club["cash"])
+			report["club_cash"] = club_cash
 			print("BALANCE day ", day, ": ", JSON.stringify(report))
 			var total := _total(c)
 			World.advance_world(c)

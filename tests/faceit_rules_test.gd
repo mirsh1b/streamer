@@ -68,6 +68,14 @@ func _initialize() -> void:
 	Rules.sync_season(restored)
 	assert(int(restored["elo"]) == 2900 and int(restored["faceit_season_clock"]["resets"]) == 1)
 	assert(int(Balance.snapshot(career["faceit_players"])["total_elo"]) <= int(before_reset["total_elo"]))
+	var legacy := Data.fresh_career()
+	legacy["day"] = 270
+	legacy["elo"] = 3200
+	legacy["faceit_season"] = {"number": 3, "own_start": 3000, "matches_start": 0, "npc_start": {}, "archive": [{"number": 2, "elo": 3000}]}
+	assert(int(Rules.sync_season(legacy)["number"]) == 3)
+	assert(int(legacy["elo"]) == 3200)
+	assert(Rules.season_gain(legacy, {"id": "you", "elo": 3200}) == 200)
+	assert(int(legacy["faceit_season_clock"]["resets"]) == 0)
 	career["elo"] = 700
 	assert(int(next["number"])==2 and next["archive"].size()==1)
 	assert(Rules.season_gain(career, World.player_profile(career))==-2200)

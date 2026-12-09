@@ -6,6 +6,13 @@ const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Progress = preload("res://scripts/career_progress.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const Balance = preload("res://scripts/elo_balance.gd")
+
+func _total_elo(c: Dictionary) -> int:
+	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"]) + int(c["elo"])
+	for a in Accounts.state(c)["npc"].values():
+		total += int(a["elo"])
+	return total
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -67,7 +74,9 @@ func _initialize() -> void:
 	var previous_matches := int(s["npc"][id]["matches"])
 	var main_matches := int(person["matches"])
 	var result := Sim.new().simulate_match(c, "MIRAGE", 42, lobby)
+	var total_before := _total_elo(c)
 	Progress.apply_faceit_result(c, lobby, result)
+	assert(_total_elo(c) == total_before, "Account-aware match settlement must conserve Elo.")
 	assert(int(s["npc"][id]["matches"]) == previous_matches + 1)
 	assert(int(person["matches"]) == main_matches)
 	assert(int(c["matches"]) == 4)

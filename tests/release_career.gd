@@ -5,6 +5,14 @@ const Life = preload("res://scripts/living_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Balance = preload("res://scripts/elo_balance.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+
+func _rating_ledger(c: Dictionary) -> int:
+	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"])
+	for a in Accounts.state(c)["npc"].values():
+		total += int(a["elo"])
+	return total - int(Accounts.state(c)["minted_elo"]) + int(c.get("faceit_season_clock", {}).get("npc_removed", 0))
 const Save = preload("res://scripts/save_manager.gd")
 
 func _require(ok: bool, message: String) -> bool:
@@ -44,6 +52,7 @@ func _initialize() -> void:
 	World.ensure_world(c)
 	Calendar.state(c)
 	Rules.sync_season(c)
+	var initial_ledger := _rating_ledger(c)
 	var save := Save.new()
 	save.save_path = "user://release_soak_%d.json" % Time.get_ticks_usec()
 	var start := Time.get_ticks_msec()
@@ -53,6 +62,11 @@ func _initialize() -> void:
 			if not _check(c):
 				save.free()
 				return
+		if day % 30 == 0 or day == 3653:
+			if not _require(_rating_ledger(c) == initial_ledger, "Unexplained NPC Elo creation or loss"):
+				save.free()
+				return
+			print("BALANCE day ", int(c["day"]), " season ", Rules.season_number(c), ": ", JSON.stringify(Balance.snapshot(c["faceit_players"])))
 		if day % 365 == 0:
 			if not _require(save.save_career(c), "Annual save failed"):
 				save.free()

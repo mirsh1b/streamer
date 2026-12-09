@@ -112,11 +112,15 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 		var life: Dictionary = p.get("career_life", {})
 		if protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
 			continue
-		if float(p["skill"]) > 49.0:
-			continue
-		var recent := stats(p)
-		if fresh or (int(recent["count"]) >= 10 and float(recent["kd"]) <= 0.78 and (float(recent["adr"]) < 0.0 or float(recent["adr"]) <= 70.0)):
-			candidates.append(p)
+		# A bought account already occupies a high-Elo slot. Do not inflate
+		# the population or rewrite the rating of an existing save.
+		if fresh:
+			if int(p["elo"]) >= 2500:
+				candidates.append(p)
+		elif int(p["elo"]) >= ACCOUNT_BUYER_MIN_ELO and float(p["skill"]) <= 49.0:
+			var recent := stats(p)
+			if int(recent["count"]) >= 10 and float(recent["kd"]) <= 0.78 and (float(recent["adr"]) < 0.0 or float(recent["adr"]) <= 70.0):
+				candidates.append(p)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["skill"]) < float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
 	var rng := RandomNumberGenerator.new()
@@ -124,9 +128,18 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 	for i in range(mini(ACCOUNT_BUYER_COUNT, candidates.size())):
 		var p: Dictionary = candidates[i]
 		p["account_buyer"] = true
-		p["elo"] = 2850 + i * 27
-		p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))
 		if fresh:
+			# Preserve the seven initial Elo-band counts. The owner's actual
+			# skills, rather than the bought account's rating, are low.
+			if int(p["elo"]) < 2800:
+				p["elo"] = 2800 + rng.randi_range(0, 199)
+			p["career_life"]["peak_elo"] = int(p["elo"])
+			p["skill"] = rng.randf_range(28.0, 43.0)
+			p.erase("development")
+			p.erase("role_skills")
+			Attributes.ensure(p)
+			Roles.init_profile(p)
+			p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			# A fictional pre-career record; future matches use actual results.
 			var history: Array = []
 			for j in range(20):

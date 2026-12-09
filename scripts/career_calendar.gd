@@ -123,6 +123,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			s["minute"] = int(s["minute"]) - 1440
 			Form.update(c,"SLEEP",int(c.get("day",1)))
 			var previous_age := int(Attributes.ensure(c)["age"])
+			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
 			Attributes.sync_age(c, int(c["day"]))
 			var age := int(Attributes.ensure(c)["age"])
@@ -130,6 +131,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				record(c, "BIRTHDAY", stamp(c), "%d" % age)
 			s["training"] = 0
 			s["matches"] = 0
+			# Archive the old season before any NPC plays on the new day.
+			var season := Rules.sync_season(c)
+			if int(season["number"]) != previous_season:
+				record(c, "SEASON RESET", stamp(c), "%d · -%d ELO" % [int(season["number"]), int(season.get("last_reset", 0))])
 			World.advance_world(c, excluded)
 			Pro.tick(c)
-			Rules.sync_season(c)

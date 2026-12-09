@@ -6,6 +6,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Save = preload("res://scripts/save_manager.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -64,6 +65,18 @@ func _initialize() -> void:
 	assert(Clock.state(occupied_player)["history"][0]["activity"] == "MISSED CLUB MATCH")
 	Clock.advance(club_player, 90, false)
 	assert(int(ps["matches"]) == 1 and club_clock["minute"] == 1140 and club_clock["energy"] == 80)
+	var seasonal := Data.fresh_career()
+	seasonal["day"] = Rules.SEASON_DAYS
+	World.ensure_world(seasonal)
+	seasonal["elo"] = 3000
+	seasonal["peak_elo"] = 3200
+	Rules.sync_season(seasonal)
+	Clock.state(seasonal)["minute"] = 1439
+	Clock.advance(seasonal, 1)
+	assert(int(seasonal["day"]) == Rules.SEASON_DAYS + 1)
+	assert(int(seasonal["elo"]) == 2900 and int(seasonal["peak_elo"]) == 3200)
+	assert(int(seasonal["faceit_season_clock"]["resets"]) == 1)
+	assert(int(seasonal["faceit_season"]["own_start"]) == 2900)
 	var legacy := {"day": 7}
 	assert(Clock.state(legacy)["minute"] == Clock.MORNING and legacy["day"] == 7)
 	var save := Save.new()
