@@ -1,6 +1,7 @@
 extends SceneTree
 const A = preload("res://scripts/npc_activity.gd")
 const Data = preload("res://scripts/game_data.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
@@ -34,6 +35,19 @@ func _initialize() -> void:
 		assert(not A.club_day(c,outsider,day+1))
 	c["tournaments"]={"next_start":day+15,"edition":1,"events":[],"archive":[{"name":"TEST CUP","start":day+1,"teams":entrants,"finished":true}]}
 	assert(A.tournament(c,p,day+2)=="TEST CUP")
+	var public := p.duplicate(true)
+	public["id"] = "npc_0123"
+	c["faceit_players"] = [public]
+	c["day"] = day+2
+	c["calendar"] = {"minute":19*60}
+	assert(A.commitment_for(c,"npc_0123",day+2,19*60)=="IN TOURNAMENT")
+	assert(A.commitment_for(c,"npc_alt_0123_1",day+2,19*60)=="PLAYER BUSY")
+	assert(not A.can_account(c,"npc_alt_0123_1",day+2,19*60))
+	assert(Rules.party_reason(c,"npc_0123")=="IN TOURNAMENT")
+	assert(Rules.party_invite_reason(c,"npc_0123")=="IN TOURNAMENT")
+	assert(Rules.request_party(c,"npc_0123",true,false)=="IN TOURNAMENT")
+	assert(Rules.validate_party(c,["npc_0123"])=="IN TOURNAMENT")
+	assert(not Rules.available(c,"npc_0123",day+2,19*60))
 	assert(A.category({"id":"npc_mix","career_life":{"mix":"mix_1"}})=="SEMI_PRO")
 	assert(A.category({"id":"npc_stream","npc_category":"STREAMER"})=="STREAMER")
 	assert(A.week_count(p,day)==A.count(p,day))

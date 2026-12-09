@@ -135,6 +135,42 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
 	return _roll(p,day,"training")<chance
 
+# Fictional, stable individual queue schedules with overnight wraparound.
+static func chronotype(p: Dictionary) -> String:
+	var kind := category(p)
+	if kind in ["T1","T2","T3"]:
+		return "PRO"
+	var roll := posmod((str(p.get("id",""))+"/chronotype-v1").hash(),100)
+	var night_share := 40 if kind in ["GRINDER","STREAMER"] else (25 if kind=="TALENT" else (10 if kind=="VETERAN" else 20))
+	if roll<night_share:
+		return "NIGHT"
+	if roll<night_share+25:
+		return "MORNING"
+	return "DAY"
+
+static func schedule(p: Dictionary, day: int) -> Vector2i:
+	var kind := category(p)
+	if day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
+		return Vector2i(8*60,22*60)
+	var mode := chronotype(p)
+	var shift := posmod((str(p.get("id",""))+"/queue-shift-v1").hash(),3)
+	match mode:
+		"PRO":
+			return Vector2i(17*60,22*60)
+		"NIGHT":
+			return Vector2i((19+shift)*60,(4+shift)*60)
+		"MORNING":
+			return Vector2i((5+shift)*60,(15+shift)*60)
+		_:
+			return Vector2i((10+_roll(p,day,"start")%7)*60,22*60 if kind in ["CASUAL","VETERAN"] else 1350)
+
+static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
+	var window := schedule(p,day)
+	var at := posmod(minute,1440)
+	if window.x>window.y:
+		return at>=window.x or at<window.y
+	return at>=window.x and at<window.y
+
 static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> String:
 	if p.is_empty():
 		return "OFFLINE"
@@ -148,21 +184,24 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		return "RECOVERING"
 	if not background:
 		var hour := float(minute)/60.0
-		var wake := 8 if kind in ["T1","T2","T3","STUDENT","CASUAL"] else 10
-		var end := 23 if kind in ["T1","T2","T3","CASUAL","STUDENT","VETERAN"] else 24
-		if hour<wake:
-			return "SLEEPING"
-		if hour>=end:
-			return "OFFLINE"
-		if kind=="STUDENT" and (day-1)%7<5 and hour<15:
-			return "AT SCHOOL"
-		if kind=="CASUAL" and (day-1)%7<5 and hour<17:
-			return "AT WORK"
-		if training_today(c,p,day) and hour>=11 and hour<(17 if kind in ["T1","T2","T3"] else 13):
-			return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
-		var start := 17.0 if kind in ["T1","T2","T3"] else 10.0+float(_roll(p,day,"start")%7)
-		if hour<start:
-			return "STREAMING" if kind=="STREAMER" else "OFFLINE"
+		var mode := chronotype(p)
+		var starter := day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]
+		var scheduled := scheduled_at(p,day,minute)
+		# Morning players have a later work shift; night players can queue
+		# across midnight. Do not overwrite the stable personal chronotype.
+		if not starter:
+			if kind=="STUDENT" and (day-1)%7<5 and hour>=8 and hour<15:
+				return "AT SCHOOL"
+			if kind=="CASUAL" and (day-1)%7<5:
+				var work_start := 12 if mode=="MORNING" else 9
+				if hour>=work_start and hour<work_start+8:
+					return "AT WORK"
+			if not scheduled and ((mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
+				return "SLEEPING"
+			if training_today(c,p,day) and hour>=11 and hour<(17 if kind in ["T1","T2","T3"] else 13):
+				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
+		if not scheduled:
+			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
 		if (day-1)*1440+minute<int(ledger(p)["until"]):
 			return "ON BREAK"
 	if daily_limit(p,day)==0:
