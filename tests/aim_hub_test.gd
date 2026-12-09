@@ -13,6 +13,38 @@ func _initialize() -> void:
 	assert(AimSkin._localized({"ui_language":"en"}, "Duels", "Дуэли") == "Duels")
 	var c := Data.fresh_career()
 	World.ensure_world(c)
+	# Actual club affiliation changes activity immediately; high Elo alone
+	# never turns a free agent into a professional.
+	var grinder := {"id":"activity_probe","elo":2500,"matches":900,"career_life":{"club":""},"condition":{"fatigue":0.0}}
+	var probe := {"day":1,"club_market":{"clubs":{"TEST":{"tier":2,"roster":[{"id":"activity_probe","daily":300}]}}},"living_world":{}}
+	var free_ranked := Aim.activity_weight(probe,grinder)
+	var free_cup := Aim.activity_weight(probe,grinder,true)
+	assert(Aim.activity_group(probe,grinder)=="GRINDER")
+	grinder["career_life"]["club"] = "TEST"
+	assert(Aim.activity_group(probe,grinder)=="T1")
+	assert(Aim.activity_weight(probe,grinder)<free_ranked*0.03)
+	assert(Aim.activity_weight(probe,grinder,true)<free_cup*0.01)
+	probe["club_market"]["clubs"]["TEST"]["tier"] = 0
+	assert(Aim.activity_group(probe,grinder)=="T3")
+	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.05)
+	grinder["career_life"]["club"] = ""
+	assert(is_equal_approx(Aim.activity_weight(probe,grinder,true),free_cup))
+	# Compare repeated weighted cup draws with equal-sized pro and grinder groups.
+	var population := []
+	for i in range(40):
+		population.append({"id":"g%d"%i,"elo":2500,"matches":900,"career_life":{"club":""}})
+		population.append({"id":"p%d"%i,"elo":2500,"matches":900,"career_life":{"club":"TEST"}})
+	probe["club_market"]["clubs"]["TEST"]["tier"] = 2
+	probe["faceit_players"] = population
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19231
+	var pro_entries := 0
+	for week in range(50):
+		var picked := Aim._cup_candidates(probe,rng,8)
+		assert(picked.size()==8)
+		for id in picked:
+			pro_entries += int(str(id).begins_with("p"))
+	assert(pro_entries<20,"Tier 1 entered too many small cups")
 	var ids := Aim.opponents(c,7,42)
 	assert(ids.size()==7)
 	var p := World.profile(c,str(ids[0]))
@@ -92,6 +124,11 @@ func _initialize() -> void:
 	Calendar.state(c)["minute"] = 1080
 	Aim.sync_cups(c)
 	assert(third["status"]=="FINISHED" and third["bracket"]["results"].size()==7)
+	var npc_champion := str(third["bracket"]["champion"])
+	var prize_before := int(Aim.state(c)["npc_stats"][npc_champion]["cup_prize"])
+	assert(prize_before>=Aim.PRIZES[3])
+	Aim._award_npc_cup(c,third["bracket"])
+	assert(int(Aim.state(c)["npc_stats"][npc_champion]["cup_prize"])==prize_before,"Duplicate prize payout")
 	assert(Aim.state(c)["npc_cups"].size()>=1)
 	assert(Aim.entry_reason(c)=="CLOSED" and int(Pro.state(c)["balance"])==balance)
 	var own_matches := int(Aim.state(c)["played"])

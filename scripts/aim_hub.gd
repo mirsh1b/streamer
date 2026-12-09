@@ -92,6 +92,73 @@ static func rating(c: Dictionary, p: Dictionary) -> int:
 	var average := (_weighted(a["attributes"], "RIFLE") + _weighted(a["attributes"], "PISTOL") + _weighted(a["attributes"], "AWP")) / 3.0
 	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(state(c)["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
 
+# Participation is driven by the current contract, not celebrity names or raw aim.
+static func activity_group(c: Dictionary, p: Dictionary) -> String:
+	var life: Dictionary = p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
+	var tag := str(life.get("club",""))
+	if not tag.is_empty():
+		var market: Dictionary = c.get("club_market",{}).get("clubs",{}).get(tag,{})
+		if not market.is_empty():
+			return ["T3","T2","T1"][clampi(int(market.get("tier",0)),0,2)]
+		var tier := str(c.get("living_world",{}).get("clubs",{}).get(tag,{}).get("tier","T3"))
+		return tier if tier in ["T1","T2","T3"] else "T3"
+	if int(p.get("elo",650))>=1800 or int(p.get("matches",0))>=650 or bool(p.get("streamer_pack",false)):
+		return "GRINDER"
+	return "FREE"
+
+static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
+	var tag := str(p.get("career_life",{}).get("club",""))
+	if tag.is_empty():
+		return false
+	for event in c.get("tournaments",{}).get("events",[]):
+		if not event is Dictionary or not tag in event.get("teams",[]):
+			continue
+		for fixture in event.get("matches",[]):
+			if fixture is Dictionary and int(fixture.get("day",-1))==day and tag in [str(fixture.get("a","")),str(fixture.get("b",""))]:
+				return true
+	return false
+
+static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -1) -> float:
+	if p.has("retired_day"):
+		return 0.0
+	var group := activity_group(c,p)
+	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.13,"T2":0.045,"T1":0.012} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.06,"T2":0.012,"T1":0.002}
+	var weight := float(weights[group])
+	# Stable individual interests, so not every free agent is an AIM grinder.
+	weight *= 0.75+float(posmod(str(p.get("id","")).hash(),51))/100.0
+	if group in ["T1","T2","T3"]:
+		var tag := str(p["career_life"]["club"])
+		var club: Dictionary = c.get("club_market",{}).get("clubs",{}).get(tag,{})
+		for deal in club.get("roster",[]):
+			if deal is Dictionary and str(deal.get("id",""))==str(p.get("id","")):
+				# $200 is substantial to a low-paid player, negligible to a star.
+				if cup:
+					weight *= clampf(200.0/maxf(200.0,float(deal.get("daily",0))*7.0),0.12,1.0)
+				break
+	if not cup:
+		var fatigue := float(Form.ensure(p)["fatigue"])
+		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
+		if _club_played_today(c,p,int(c.get("day",1)) if day<0 else day):
+			weight *= 0.08
+	return clampf(weight,0.0,1.0)
+
+# Weighted sampling without replacement; a low-weight pro can still enter.
+static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = []) -> Array:
+	var candidates: Array = []
+	for p in c.get("faceit_players",[]):
+		var id := str(p["id"])
+		if id in excluded or Moderation.banned(c,id):
+			continue
+		var weight := activity_weight(c,p,true)
+		if weight<=0.0:
+			continue
+		candidates.append({"id":id,"priority":-log(maxf(0.0000001,rng.randf()))/weight})
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["priority"])<float(b["priority"]))
+	var result: Array = []
+	for i in range(mini(count,candidates.size())):
+		result.append(candidates[i]["id"])
+	return result
+
 static func eligible_players(c: Dictionary) -> Array:
 	var pool: Array = []
 	var blocked: Array = Rules.social(c)["blocked"]
@@ -100,7 +167,7 @@ static func eligible_players(c: Dictionary) -> Array:
 	var day := int(c["day"])
 	for p in c.get("faceit_players", []):
 		var id := str(p["id"])
-		if id in blocked or id in live or not Rules.online_at(id, day, hour):
+		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Rules.online_at(id, day, hour):
 			continue
 		pool.append(p)
 	return pool
@@ -114,7 +181,11 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 	var own_power := power(c, mode)
 	for p in pool:
 		var id := str(p["id"])
-		# Sample a sufficiently wide pool, then rank by rating and a small random offset.
+		# Stable availability for the current hour prevents endless search rerolls
+		# from forcing an elite professional into the queue.
+		var interest := float(posmod(("%s/%d/%d/aim" % [id,int(c["day"]),Rules.queue_hour(c)]).hash(),10000))/10000.0
+		if interest>=activity_weight(c,p):
+			continue
 		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
 	var ids: Array = []
@@ -185,6 +256,8 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Rules.online_at(id,day,NPC_DUEL_HOUR):
 			continue
 		unavailable[id] = true
+		if rng.randf()>=activity_weight(c,player,false,day):
+			continue
 		pool.append(player)
 		if pool.size()>=target*2:
 			break
@@ -209,8 +282,12 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 		var b_rating := rating(c,b)
 		_record_npc(c,a,won,delta)
 		_record_npc(c,b,not won,-delta)
+		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
+		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		result["day"] = day
 		result["ranked"] = true
+		result["a_group"] = activity_group(c,a)
+		result["b_group"] = activity_group(c,b)
 		result["a_name"] = str(a["name"])
 		result["a_delta"] = rating(c,a)-a_rating
 		result["b_delta"] = rating(c,b)-b_rating
@@ -288,19 +365,7 @@ static func _stamp(c: Dictionary) -> int:
 static func _new_registration(c: Dictionary, week: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = week*7919+3659
-	var queue: Array = []
-	var players: Array = c.get("faceit_players",[])
-	var seen := {}
-	if not players.is_empty():
-		for attempt in range(mini(players.size()*3,300)):
-			var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
-			var id := str(player["id"])
-			if seen.has(id) or player.has("retired_day") or Moderation.banned(c,id):
-				continue
-			seen[id] = true
-			queue.append(id)
-			if queue.size()==CUP_CAPACITY:
-				break
+	var queue := _cup_candidates(c,rng,CUP_CAPACITY)
 	var opens := week*7*1440+CUP_OPEN_MINUTE
 	var slots: Array = []
 	# A busy week can fill in under a day; a quiet week leaves space until closing.
@@ -327,6 +392,7 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	else:
 		_finish_npc_bracket(c,bracket,roster.duplicate())
 		bracket["status"] = "FINISHED"
+		_award_npc_cup(c,bracket)
 		reg["status"] = "FINISHED"
 		reg["bracket"] = bracket
 		s["npc_cups"].push_front(bracket.duplicate(true))
@@ -372,12 +438,10 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		for id in roster.duplicate():
 			if id!="you" and (World.profile(c,str(id)).is_empty() or World.profile(c,str(id)).has("retired_day") or Moderation.banned(c,str(id))):
 				roster.erase(id)
-		for p in c.get("faceit_players",[]):
-			if roster.size()>=CUP_CAPACITY:
-				break
-			var id := str(p["id"])
-			if not roster.has(id) and not p.has("retired_day") and not Moderation.banned(c,id):
-				roster.append(id)
+		if roster.size()<CUP_CAPACITY:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(reg["seed"])+9871
+			roster.append_array(_cup_candidates(c,rng,CUP_CAPACITY-roster.size(),roster))
 		_start_registered_cup(c,reg)
 
 static func entry_reason(c: Dictionary) -> String:
@@ -412,11 +476,38 @@ static func leave_cup(c: Dictionary) -> bool:
 	_update_registration(c,reg,_stamp(c))
 	return true
 
+# Individual NPC prize earnings live in AIM Hub, not the user's bank or club budget.
+static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
+	if bool(cup.get("npc_prizes_paid",false)):
+		return
+	var champion := str(cup.get("champion",""))
+	if champion.is_empty():
+		return
+	var runner := ""
+	for result in cup.get("results",[]):
+		if result is Dictionary and int(result.get("stage",-1))==2:
+			runner = str(result["b"] if str(result["a"])==champion else result["a"])
+			break
+	var s := state(c)
+	for id in [champion,runner]:
+		if id.is_empty() or id=="you":
+			continue
+		var profile := World.profile(c,id)
+		if profile.is_empty():
+			continue
+		var stats: Dictionary = s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
+		Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":rating(c,profile),"cup_prize":0,"cup_titles":0})
+		stats["cup_prize"] = int(stats["cup_prize"])+int(PRIZES[3] if id==champion else PRIZES[2])
+		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
+		s["npc_stats"][id] = stats
+	cup["npc_prizes_paid"] = true
+
 static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	var s: Dictionary = c["aim_hub"]
 	var cup: Dictionary = s["cup"]
 	cup["status"] = status
 	cup["prize"] = prize
+	_award_npc_cup(c,cup)
 	var reg: Dictionary = s.get("registration",{})
 	if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
 		reg["status"] = "FINISHED"

@@ -464,6 +464,11 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		if not id.is_empty():
 			var profile: Dictionary = ui.career if id=="you" else World.profile(ui.career,id)
 			if not profile.is_empty():
+				if id!="you":
+					var group := Aim.activity_group(ui.career,profile)
+					var group_name := _localized(ui,"FACEIT grinder","FACEIT-гриндер") if group=="GRINDER" else (_localized(ui,"Free agent","Свободный агент") if group=="FREE" else group+" PRO")
+					nick.tooltip_text = group_name+" · "+_localized(ui,"AIM prize earnings","Призовые AIM")+": $%d" % int(s["npc_stats"].get(id,{}).get("cup_prize",0))
+					r.add_child(label(group_name,11,MUTED))
 				r.add_child(label("%d Elo" % Aim.rating(ui.career,profile),13,MUTED))
 	var bracket: Dictionary = cup if active or (reg["status"]=="STARTED" and roster.has("you")) else reg.get("bracket",{})
 	_bracket(ui,body,bracket)
@@ -627,6 +632,9 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	avatar(person,ui,str(p["id"]),24)
 	var nick := label(str(p["name"]),14,ORANGE if own else WHITE)
 	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var npc_stat: Dictionary = s["npc_stats"].get(p["id"],{})
+	if not own:
+		nick.tooltip_text = _localized(ui,"AIM cup titles / prize earnings","Титулы AIM / призовые")+": %d / $%d" % [int(npc_stat.get("cup_titles",0)),int(npc_stat.get("cup_prize",0))]
 	person.add_child(nick)
 	cell(r,str(int(p["elo"])),72,ORANGE if own else WHITE)
 	var stats: Dictionary = s if own else s["npc_stats"].get(p["id"],{})
