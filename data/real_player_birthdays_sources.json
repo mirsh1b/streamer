@@ -2750,6 +2750,76 @@
       "birth_date": "1996-03-18",
       "source": "https://gamedaily.ru/novosti/by_owl-yuliya-ivleva-biografiya-dohod-i-karera/",
       "quality": "public_date"
+    },
+    "npc_900131": {
+      "handle": "pronax",
+      "birth_date": "1991-06-24",
+      "source": "https://liquipedia.net/counterstrike/Pronax",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900132": {
+      "handle": "friberg",
+      "birth_date": "1991-10-19",
+      "source": "https://liquipedia.net/counterstrike/Friberg",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900133": {
+      "handle": "Xizt",
+      "birth_date": "1991-02-22",
+      "source": "https://liquipedia.net/counterstrike/Xizt",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900134": {
+      "handle": "Happy",
+      "birth_date": "1991-11-23",
+      "source": "https://liquipedia.net/counterstrike/Happy",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900135": {
+      "handle": "NBK-",
+      "birth_date": "1994-06-05",
+      "source": "https://liquipedia.net/counterstrike/NBK-",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900136": {
+      "handle": "RpK",
+      "birth_date": "1989-08-12",
+      "source": "https://liquipedia.net/counterstrike/RpK",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900137": {
+      "handle": "Skadoodle",
+      "birth_date": "1993-07-21",
+      "source": "https://liquipedia.net/counterstrike/Skadoodle",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900138": {
+      "handle": "autimatic",
+      "birth_date": "1996-09-10",
+      "source": "https://liquipedia.net/counterstrike/Autimatic",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900139": {
+      "handle": "shroud",
+      "birth_date": "1994-06-02",
+      "source": "https://liquipedia.net/counterstrike/Shroud",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900140": {
+      "handle": "AdreN",
+      "birth_date": "1990-02-04",
+      "source": "https://liquipedia.net/counterstrike/AdreN_%28Kazakh_player%29",
+      "quality": "public_date",
+      "note": "Public infobox date; simulated career statistics are not factual."
     }
   }
 }

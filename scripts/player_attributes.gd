@@ -279,6 +279,7 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	if reference.is_empty():
 		reference = Streamers.lookup_profile(id)
 	var first_reference := not reference.is_empty() and not bool(data.get("real_profile_v1",false))
+	var legend: Dictionary = reference.get("legend_stats",{})
 	if first_reference:
 		current = float(reference["base"])
 	var ceiling := 99.0
@@ -287,6 +288,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		"PROMISING": ceiling = rng.randf_range(83.0,88.0)
 		"TALENT": ceiling = rng.randf_range(89.0,94.0)
 		"PRODIGY": ceiling = rng.randf_range(96.0,98.0)
+	if not legend.is_empty():
+		ceiling = float(legend["potential"])
 	var caps := {}
 	var star: Dictionary = Nicknames.GENIUSES.get(id,{})
 	if not star.is_empty():
@@ -302,6 +305,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		var key: String = keys[i]
 		var offset: float = SPECIALTY_OFFSETS[specialty_order.find(i)] if not reference.is_empty() else SPECIALTY_OFFSETS[(i+shift)%10]
 		var limit := MAX_OVR if kind=="PLAYER" else minf(float(NPC_LIMITS[kind]),ceiling+offset)
+		if not legend.is_empty():
+			limit = float(legend["caps"][i])
 		if not star.is_empty():
 			limit = float(star["caps"][i])
 		caps[key] = snappedf(limit,0.1)
@@ -309,7 +314,7 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		if kind!="PLAYER":
 			var current_value := float(data["attributes"][key])
 			if first_reference and star.is_empty():
-				current_value = clampf(float(reference["base"])+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
+				current_value = float(legend["start"][i]) if not legend.is_empty() else clampf(float(reference["base"])+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
 			if not star.is_empty() and not bool(data.get("signature_initialized_v3",false)):
 				var years := float(data.get("age",22))
 				if Birthdays.DATES.has(id):
@@ -339,6 +344,11 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 				scores[role] = minf(role_limit(data,role==reference_role),maxf(1.0,mastery))
 			profile["role_skills"] = scores
 			data["consistency"] = clampf(float(reference["base"])+rng.randf_range(-9.0,5.0),35.0,92.0)
+		if not legend.is_empty():
+			data["consistency"] = float(legend["consistency"])
+			data["signature_style"] = str(legend["style"])
+			for i in range(MAPS.size()):
+				data["maps"][MAPS[i]] = float(legend["maps"][i])
 	if not star.is_empty():
 		data["signature_initialized_v3"] = true
 		data["signature_style"] = star["style"]

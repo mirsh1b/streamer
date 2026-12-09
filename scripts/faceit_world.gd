@@ -50,7 +50,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
 	# Append to either historical roster size, retaining existing object records.
-	if (players.size() in [BASE_POPULATION,Streamers.LEGACY_TOTAL] and not bool(career.get("roster_expansion_v1",false))) or players.size()==POPULATION-1:
+	if players.size() >= BASE_POPULATION and players.size() < POPULATION:
 		var old_size := players.size()
 		var valid_base := true
 		for i in range(old_size):
@@ -63,7 +63,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			for slot in range(old_size,POPULATION):
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
 				players.append(added)
-				if Special.is_identity(str(added["id"])):
+				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats"):
 					var account_state := Accounts.state(career)
 					account_state["minted_elo"]=int(account_state.get("minted_elo",0))+int(added["elo"])
 				Chronicle.observe(added,int(career.get("day",1)),true)
@@ -295,7 +295,7 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	if slot>=Streamers.LEGACY_TOTAL:
 		p["extra_roster"]=true
 	var development := Attributes.ensure(p)
-	if source.has("age"):
+	if source.has("age") and not development.has("birth_reference_v1"):
 		development["birth_day"]=day-roundi(float(source["age"])*Attributes.YEAR_DAYS)-90
 		if category!="FACEIT":
 			development["birth_reference_quality"]="UNVERIFIED AGE"

@@ -8,7 +8,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
-	assert(World.POPULATION==1131 and c["faceit_players"].size()==1131)
+	assert(World.POPULATION==1141 and c["faceit_players"].size()==1141)
 	var ids := {}
 	var names := {}
 	var counts := {}
@@ -30,22 +30,41 @@ func _initialize() -> void:
 		lore[ru["text"]]=true
 		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or str(p["id"])=="npc_900130" else "REFERENCE"))
 		assert(Bio.describe({"id":p["id"],"is_alias":true},"ru")["kind"]=="PRIVATE")
-	assert(counts=={"STREAMER":31,"VETERAN":20,"FACEIT":50})
+	assert(counts=={"STREAMER":32,"VETERAN":29,"FACEIT":50})
 	var legacy: Dictionary=c.duplicate(true)
 	legacy["faceit_players"]=legacy["faceit_players"].slice(0,1030)
 	legacy.erase("roster_expansion_v1")
 	var before: Array=legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
-	assert(legacy["faceit_players"].size()==1131)
+	assert(legacy["faceit_players"].size()==1141)
 	for i in range(1030):
 		assert(legacy["faceit_players"][i]==before[i],"Existing NPC changed: %d"%i)
-	for i in range(1030,1131):
+	for i in range(1030,1141):
 		assert(legacy["faceit_players"][i]["matches"]==0)
 		assert(legacy["faceit_players"][i]["history"].is_empty())
+	# Previous 1131-slot roster migrates in place, preserving all existing players.
+	var previous: Dictionary=c.duplicate(true)
+	previous["faceit_players"]=previous["faceit_players"].slice(0,1131)
+	var old_players: Array=previous["faceit_players"].duplicate(true)
+	World.ensure_world(previous)
+	assert(previous["faceit_players"].size()==1141)
+	for i in range(1131):
+		assert(previous["faceit_players"][i]==old_players[i],"Legend migration changed existing slot: %d"%i)
+	for i in range(1131,1141):
+		var p: Dictionary=previous["faceit_players"][i]
+		var source := Streamers.roster_profile(str(p["id"]))
+		assert(p["matches"]==0 and p["history"].is_empty())
+		assert(source.has("legend_stats") and p["development"]["birth_reference_quality"]=="PUBLIC BIRTH DATE")
+		assert(Attributes.ProGame.level(p["development"])>=80.0)
+		assert(p["preferred_role"]==source["role"])
+		var before_stats: Dictionary=p["development"]["attributes"].duplicate(true)
+		Attributes.ensure(p)
+		assert(p["development"]["attributes"]==before_stats)
+		assert(Bio.describe(p,"ru")["kind"]=="REFERENCE")
 	var saved: Dictionary=JSON.parse_string(JSON.stringify(legacy))
 	World.ensure_world(saved)
-	assert(saved["faceit_players"].size()==1131)
-	for i in range(1131):
+	assert(saved["faceit_players"].size()==1141)
+	for i in range(1141):
 		assert(saved["faceit_players"][i]["id"]==legacy["faceit_players"][i]["id"])
-	print("PASS: expanded roster 1131, 31 media, 20 veterans, 50 fictional, bilingual lore, preserved legacy slots")
+	print("PASS: expanded roster 1141, 32 media, 29 veterans, 50 fictional, bilingual lore, preserved legacy slots")
 	quit()

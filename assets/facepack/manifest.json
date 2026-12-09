@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 789,
+  "count": 799,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -4741,6 +4741,66 @@
       "name": "MidnightTutor",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "7a1f8af82e5571b60e84c67975ce33119e8936fc"
+    },
+    {
+      "id": "npc_900131",
+      "name": "pronax",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "90c8b7a304d61e462082fef58079134780af75fc"
+    },
+    {
+      "id": "npc_900132",
+      "name": "friberg",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5132f8059a3d0f552619fa31bea20ee0ba3bc649"
+    },
+    {
+      "id": "npc_900133",
+      "name": "Xizt",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "869c1baeb4e7bf394b39003823fe2af369e134a3"
+    },
+    {
+      "id": "npc_900134",
+      "name": "Happy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0dc4e68adf2fdbe1e82b127de9998c706b4fc34c"
+    },
+    {
+      "id": "npc_900135",
+      "name": "NBK-",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a09c78c9182dda1f63388fdff613ac8d29013ee0"
+    },
+    {
+      "id": "npc_900136",
+      "name": "RpK",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0b5962d6bfa33c5c0360c3e0a775f256301df99f"
+    },
+    {
+      "id": "npc_900137",
+      "name": "Skadoodle",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6e367153028bf23d51e0de73ac6330e2a1a329c5"
+    },
+    {
+      "id": "npc_900138",
+      "name": "autimatic",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fb81de26160e55958edf66acc67bdd97b7aa3282"
+    },
+    {
+      "id": "npc_900139",
+      "name": "shroud",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f883a07ae82e55798abea279a01ec491471bb8a1"
+    },
+    {
+      "id": "npc_900140",
+      "name": "AdreN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e216dd0e5f40c3cd4d702f01320d6555e03ba52f"
     }
   ]
 }

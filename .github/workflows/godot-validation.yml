@@ -158,7 +158,7 @@ jobs:
           set -o pipefail
           timeout 240s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee test-output/roster-expansion.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/roster-expansion.log; then exit 1; fi
-          grep -F 'PASS: expanded roster 1130' test-output/roster-expansion.log
+          grep -F 'PASS: expanded roster 1141' test-output/roster-expansion.log
       - name: Validate real-world roster database
         run: timeout 90s godot --headless --path . --script res://tests/real_database_test.gd
       - name: Validate rare talent distribution and progression caps

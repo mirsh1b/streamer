@@ -59,7 +59,7 @@ func _initialize() -> void:
 				min_real_length=mini(min_real_length,str(ru["text"]).length())
 				factual_count += 1
 			else:
-				assert(str(ru["text"]).contains("NEXT ROUND"))
+				assert(str(ru["text"]).contains("NEXT ROUND") or str(ru["text"]).contains("From faceit to legend"))
 				reference_count += 1
 		else:
 			assert(ru["kind"]=="FICTION")
@@ -68,7 +68,7 @@ func _initialize() -> void:
 			fictional_ru[ru["text"]] = true
 			fictional_en[en["text"]] = true
 	assert(factual_count+reference_count+fictional_ru.size()==Streamers.TOTAL)
-	assert(factual_count==396 and reference_count==50 and fictional_ru.size()==685)
+	assert(factual_count==396 and reference_count==60 and fictional_ru.size()==685)
 	assert(Bio.VERIFIED.size()==396 and verified_ru.size()==396 and verified_en.size()==396)
 	print("BIOGRAPHY AUDIT: 396 stable identities, unique bilingual texts, HTTPS sources, alias privacy; shortest real RU text=",min_real_length)
 	assert(Bio.describe({"id":"npc_9000999"},"ru")["kind"]=="FICTION")
