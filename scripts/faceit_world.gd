@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -563,7 +564,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if remaining.size() >= 9 - fixed.size():
 			picked.append(alias)
 			pool = remaining
-	var groups := NPCParties.form(candidates,day,minute)
+	var groups := NPCParties.form(candidates,day,minute,career)
 	var enemy_group: Array = []
 	var ally_group: Array = []
 	if rng.randf() < 0.75:
@@ -627,7 +628,7 @@ static func open_npc_parties(career: Dictionary) -> Array:
 		var member := str(p["id"])
 		if not live.has(member) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
 			candidates.append(p)
-	return NPCParties.form(candidates,day,minute).map(func(group: Array) -> Array: return NPCParties.ids(group))
+	return NPCParties.form(candidates,day,minute,career).map(func(group: Array) -> Array: return NPCParties.ids(group))
 
 # Production ranked search uses the same queue for manual and planner play.
 # A rejected invitation leaves everyone except the decliner in the queue.
@@ -797,6 +798,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
+	Chemistry.record(career,result)
 	_record_party_social(career,lobby,bool(result["won"]),rng)
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
@@ -851,7 +853,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	var jobs: Array = []
 	var groups: Array = []
 	var group_parties: Array = []
-	var social_groups := NPCParties.form(players,day,1080)
+	var social_groups := NPCParties.form(players,day,1080,career)
 	while players.size() >= 10:
 		var window := players.slice(0,mini(30,players.size()))
 		var party: Array = NPCParties.take(social_groups,window,3,rng) if rng.randf()<0.65 else []
@@ -872,7 +874,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
-		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
+		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		Chemistry.freeze(career,job["lobby"],day)
+		jobs.append(job)
 	var batch := Batch.new()
 	var results: Array = []
 	if tree!=null:
@@ -891,6 +895,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var deltas := Balance.npc_deltas(a, b, int(result["elo_delta"]))
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
+		Chemistry.record(career,result,day)
 		Life.social_match(aa, bb, won, rng,career,day)
 		if not group_parties[n].is_empty():
 			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
@@ -932,6 +937,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	totals["last_maps"] = results.size()
 	totals["last_rounds"] = round_total
 	career["background_simulation"] = totals
+	if day%30==0: Chemistry.prune(career,day)
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":
@@ -1059,5 +1065,6 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	Followers.observe(career,result,Followers.ranks(career),day)
 	var social_rng := RandomNumberGenerator.new()
 	social_rng.seed = int(result.get("seed",day*739391))
+	Chemistry.record(career,result,day)
 	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng)
 	Moderation.observe_result(career, result, false)

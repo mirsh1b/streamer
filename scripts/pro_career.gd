@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Agents = preload("res://scripts/career_agents.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -431,7 +432,9 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	if theirs.size() != 5:
 		return false
 	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
+	lobby["chemistry_official"]=true
 	var result: Dictionary = _simulator_script().new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	Chemistry.record(c,result)
 	Memories.match_result(c,result,"AMATEUR")
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]), false, "AMATEUR", result["rounds"].size())
 	Roles.experience(Roles.player_data(c), str(result["scoreboard"][0]["role"]), 0.35)
@@ -722,6 +725,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var map_name: String = maps[int(c["day"]) % maps.size()]
 	_market_script().prepare_lobby(lobby,map_name)
 	var result: Dictionary = _simulator_script().new().simulate_match(c,map_name,seed_value,lobby)
+	Chemistry.record(c,result)
 	result["opponent"] = theirs["name"]
 	if not trial_match:
 		ProStats.record(c,result,int(c["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL")

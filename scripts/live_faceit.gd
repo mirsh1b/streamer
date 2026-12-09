@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -149,7 +150,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			rare.erase(special)
 		var npc_group: Array = []
 		if rng.randf()<0.75:
-			var social_groups := NPCParties.form(candidates,day,at).filter(func(group: Array) -> bool: return not chosen in group)
+			var social_groups := NPCParties.form(candidates,day,at,career).filter(func(group: Array) -> bool: return not chosen in group)
 			npc_group = NPCParties.take(social_groups,pool,3,rng)
 		var ours: Array = []
 		var theirs: Array = []
@@ -210,6 +211,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if npc_group.is_empty() else [NPCParties.ids(npc_group)]}
+		Chemistry.freeze(career,lobby,day)
 		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()

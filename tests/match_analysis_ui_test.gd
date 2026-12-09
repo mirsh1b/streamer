@@ -32,6 +32,7 @@ func _run() -> void:
 	game.call("_accept_match")
 	assert(game.get("role_selecting"))
 	var roles_body: Control=game.get("page_container")
+	assert(roles_body.find_child("RoleTeamChemistry",true,false)!=null)
 	var seed_before: int=game.get("negotiation_context")["seed"]
 	var role_choice:=roles_body.find_child("RoleChoice_AWP",true,false) as Button
 	assert(role_choice!=null and role_choice.is_visible_in_tree())
@@ -71,6 +72,8 @@ func _run() -> void:
 		await process_frame
 	assert(not game.get("match_busy") and int(c["matches"])==old_matches+1)
 	var actual: Dictionary=c["last_match"]
+	assert(c.get("team_chemistry",{}).size()>=10)
+	assert(bool(actual.get("chemistry_recorded",false)))
 	var report:=Analysis.analyze(actual)
 	assert(report["valid"]==actual["rounds"].size())
 	var restored: Dictionary=saves.call("load_career")
@@ -127,6 +130,21 @@ func _run() -> void:
 	assert(target!=null and target.is_visible_in_tree())
 	assert(int(c["day"])==day and int(c["calendar"]["minute"])==minute and float(c["calendar"]["energy"])==energy)
 	assert(int(c["matches"])==old_matches+1 and int(c["elo"])==elo)
+	game.call("_open_profile","you","FACEIT")
+	await process_frame
+	await process_frame
+	var chemistry_button:=body.find_child("ProfileChemistry",true,false) as Button
+	assert(chemistry_button!=null and chemistry_button.is_visible_in_tree())
+	chemistry_button.pressed.emit()
+	await process_frame
+	await process_frame
+	var dialog:=game.find_child("ChemistryDialog",true,false) as AcceptDialog
+	assert(dialog!=null and dialog.visible)
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/match-analysis-chemistry.png")==OK)
+	dialog.confirmed.emit()
+	await process_frame
 	game.queue_free()
 	await process_frame
 	var music:=root.get_node_or_null("Soundtrack")

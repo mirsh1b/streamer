@@ -1,4 +1,5 @@
 extends Control
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const CTPositions = preload("res://scripts/ct_positions.gd")
 const PersonalNews = preload("res://scripts/personal_news.gd")
 const MatchAnalysis = preload("res://scripts/match_analysis.gd")
@@ -1737,6 +1738,14 @@ func _build_role_negotiation(parent: Control) -> void:
 	position_hint.name = "AssignedPositionHint"
 	position_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero.add_child(position_hint)
+	var chemistry_snapshot: Dictionary = pending_lobby.duplicate()
+	Chemistry.freeze(career,chemistry_snapshot)
+	var chemistry_scores: Array=chemistry_snapshot.get("chemistry",{}).get("scores",[])
+	var chemistry_hint := _label(("Сыгранность команды: %.0f/100" if ru else "Team chemistry: %.0f/100")%Chemistry.team_mean(chemistry_scores,0),12,MUTED,false)
+	chemistry_hint.name="RoleTeamChemistry"
+	chemistry_hint.tooltip_text="50 — нейтрально. Основано на совместных матчах." if ru else "50 is neutral. Based on shared matches."
+	chemistry_hint.mouse_filter=Control.MOUSE_FILTER_PASS
+	hero.add_child(chemistry_hint)
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 8)
@@ -2510,6 +2519,12 @@ func _build_match_room() -> void:
 	board.add_child(room_note_label)
 	var overview := _section_content("OVERVIEW")
 	FaceitPortal.room_overview(self,lobby,match_busy,overview)
+	var chemistry_scores: Array=lobby.get("chemistry",{}).get("scores",[])
+	if chemistry_scores.size()==100:
+		var chemistry_summary := _label(("Сыгранность: %.0f / %.0f · 50 — нейтрально" if ui_language=="ru" else "Chemistry: %.0f / %.0f · 50 is neutral")%[Chemistry.team_mean(chemistry_scores,0),Chemistry.team_mean(chemistry_scores,1)],13,MUTED,false)
+		chemistry_summary.name="MatchTeamChemistry"
+		chemistry_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		overview.add_child(chemistry_summary)
 	var events := _section_content("EVENTS")
 	_build_round_timeline(events)
 	_build_round_journal(events)

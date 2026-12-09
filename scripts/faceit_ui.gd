@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -760,6 +761,48 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	for event in life["events"].slice(0, 5):
 		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), RuntimeUI.event_text(str(event["text"]),ui.ui_language)], 12, MUTED, false))
 
+static func _chemistry_dialog(ui,p: Dictionary) -> void:
+	var ru: bool=ui.ui_language=="ru"
+	var day := int(ui.career.get("day",1))
+	var id := Chemistry.identity(ui.career,p)
+	var dialog := AcceptDialog.new()
+	dialog.name="ChemistryDialog"
+	dialog.title=("Сыгранность · " if ru else "Chemistry · ")+str(p["name"])
+	dialog.ok_button_text="Закрыть" if ru else "Close"
+	var layout := VBoxContainer.new()
+	layout.custom_minimum_size=Vector2(470,0)
+	layout.add_theme_constant_override("separation",7)
+	dialog.add_child(layout)
+	var explanation: Label=ui._label("50 — нейтрально. Опыт, размены и ассисты; без совместной игры связь ослабевает." if ru else "50 is neutral. Experience, trades and assists; familiarity fades without shared matches.",13,ui.MUTED,false)
+	explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(explanation)
+	var me := Chemistry.identity(ui.career,{"id":"you"})
+	if id!=me:
+		var own := Chemistry.row(ui.career,id,me)
+		layout.add_child(ui._label(("С тобой: %.0f/100 · %d карт" if ru else "With you: %.0f/100 · %d maps")%[Chemistry.score(own,day),int(own[0]) if not own.is_empty() else 0],17,ui.TEXT,true))
+		layout.add_child(HSeparator.new())
+	var partners := Chemistry.partners(ui.career,id,day)
+	layout.add_child(ui._label("Лучшие игровые связи" if ru else "Top teammates",14,ui.TEXT,true))
+	var count := 0
+	for partner in partners:
+		var other := str(partner["id"])
+		# Do not reveal hidden account ownership through this screen.
+		if other.begins_with("you@") and other!=me: continue
+		if other=="you" and me!="you": continue
+		var person: Dictionary=World.profile(ui.career,"you" if other==me else other)
+		if person.is_empty(): continue
+		var record: Array=partner["record"]
+		var line: Label=ui._label(("%s  ·  %.0f/100  |  %d карт · %d разменов · %d ассистов" if ru else "%s  ·  %.0f/100  |  %d maps · %d trades · %d assists")%[str(person["name"]),float(partner["score"]),int(record[0]),int(record[2]),int(record[3])],13,ui.TEXT,false)
+		line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		layout.add_child(line)
+		count+=1
+		if count>=8: break
+	if count==0: layout.add_child(ui._label("Пока нет совместных матчей" if ru else "No shared matches recorded yet",14,ui.MUTED,false))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	ui.add_child(dialog)
+	dialog.popup_centered(Vector2i(530,380))
+
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
@@ -824,6 +867,9 @@ static func profile(ui) -> void:
 	inventory_button.name = "ProfileInventory"
 	inventory_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
 	follower_row.add_child(inventory_button)
+	var chemistry_button: Button=ui._button("СЫГРАННОСТЬ" if ui.ui_language=="ru" else "CHEMISTRY",func(): _chemistry_dialog(ui,p),false)
+	chemistry_button.name="ProfileChemistry"
+	follower_row.add_child(chemistry_button)
 	for control in social_header.get_children():
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button: control.custom_minimum_size.y = 30

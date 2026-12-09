@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 
 # Long-lived, symmetric relationship records. Legacy relations remain readable.
 const BOND_LIMIT := 32
@@ -114,7 +115,7 @@ static func can_group(a: Dictionary,b: Dictionary,day: int) -> bool:
 
 # Stable daily friend preference, rotating session windows and mutual compatibility.
 # Groups are proposals from available players, not reservations until admitted.
-static func form(players: Array,day: int,minute: int) -> Array:
+static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Array:
 	var ordered := players.duplicate()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"])<str(b["id"]))
 	var by_id := {}
@@ -146,6 +147,10 @@ static func form(players: Array,day: int,minute: int) -> Array:
 				if not seen.has(member):
 					seen[member]=true
 					contacts.append(member)
+		for partner in Chemistry.partners(c,id,day):
+			if not seen.has(partner["id"]):
+				seen[partner["id"]]=true
+				contacts.append(partner["id"])
 		var ranked: Array = []
 		for raw in contacts:
 			var member := str(raw)
@@ -153,10 +158,12 @@ static func form(players: Array,day: int,minute: int) -> Array:
 				continue
 			var person: Dictionary = by_id[member]
 			var gap := absf(float(host["elo"])-float(person["elo"]))
-			if gap>1200.0 or not can_group(host,person,day):
-				continue
 			var row := bond(host,person)
-			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))
+			var chemistry := Chemistry.row(c,id,member)
+			var affinity := Chemistry.score(chemistry,day)
+			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person) and int(row["cooldown"])<=day
+			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
+			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			ranked.append({"id":member,"score":score})
 		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 		var group: Array = [host]

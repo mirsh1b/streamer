@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -376,7 +377,9 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		if (aa+bb).any(func(p: Dictionary) -> bool: return Injuries.blocked(p,day)):
 			continue
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
-		jobs.append(Batch.job(aa, bb, map_name, int(rng.randi())))
+		var job := Batch.job(aa, bb, map_name, int(rng.randi()))
+		Chemistry.freeze(c,job["lobby"],day)
+		jobs.append(job)
 		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})
 	var batch := Batch.new()
 	var results: Array = []
@@ -403,6 +406,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			match_row["map"] = result.get("map","")
 			Chronicle.match_result(person,match_row,day,"AMATEUR")
 			Form.update(person,"MATCH",day,float(row["rating"]),won==(int(row["team"])==0),int(result["round_count"]),true)
+		Chemistry.record(c,result,day)
 		social_match(fixture["aa"], fixture["bb"], won, rng,c,day)
 
 static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree = null) -> void:

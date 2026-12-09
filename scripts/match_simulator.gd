@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
@@ -32,6 +33,11 @@ var enemy_elo := 650
 var finished := false
 # Diagnostic switch; production matches always use the exact power cache.
 var power_cache_enabled := true
+var pair_scores: Array = []
+var pair_opportunities: Array[int] = []
+var pair_trades: Array[int] = []
+var pair_assists: Array[int] = []
+var chemistry_active := false
 
 # The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
@@ -47,11 +53,17 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		rng.seed = seed
 	else:
 		rng.randomize()
+	lobby = lobby.duplicate(true)
+	var pair_snapshot := Chemistry.snapshot(career,lobby)
+	pair_scores = pair_snapshot.get("scores",[])
+	chemistry_active=pair_scores.any(func(v): return not is_equal_approx(float(v),50.0))
+	for counter in [pair_opportunities,pair_trades,pair_assists]:
+		counter.resize(100)
+		counter.fill(0)
 	var career_motivation: float = DynamicCareer.modifier(career)
 	var warmup_bonus := Form.dm_warmup_bonus(career)
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
-	lobby = lobby.duplicate(true)
 	var pro_tier := str(lobby.get("pro_tier",""))
 	var pro_trial := bool(lobby.get("pro_trial",false))
 	score = [0, 0]
@@ -133,7 +145,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var comm := 0.0
 		for i in range(team_index * 5, team_index * 5 + 5):
 			comm += float(players[i]["development"]["attributes"]["communication"]) / 5.0
-		cohesion[team_index] = clampf(0.5 + comm / 200.0 - spread / 650.0, 0.2, 0.9)
+		cohesion[team_index] = clampf(0.5 + comm / 200.0 - spread / 650.0 + (Chemistry.team_mean(pair_scores,team_index)-50.0)*0.0025, 0.2, 0.9)
 	if profiles.size() == 10:
 		cohesion[0] = clampf(cohesion[0] + float(lobby.get("friend_cohesion", 0.0)), 0.05, 1.0)
 		var party: Array = lobby.get("party_ids", [])
@@ -295,6 +307,24 @@ func _pick(alive: Array, powers: Array[float]) -> int:
 			return int(index)
 	return int(alive.back())
 
+func _pair_index(a: int,b: int) -> int:
+	return mini(a,b)*10+maxi(a,b)
+
+func _pair_factor(a: int,b: int) -> float:
+	return Chemistry.factor(float(pair_scores[a*10+b])) if chemistry_active and a>=0 and b>=0 else 1.0
+
+func _trade_factor(victim: int,mates: Array) -> float:
+	if victim<0 or mates.is_empty() or not chemistry_active: return 1.0
+	var sum := 0.0
+	for mate in mates: sum+=_pair_factor(victim,int(mate))
+	return sum/float(mates.size())
+
+func _trade_pick(mates: Array,contacts: Array[float],victim: int) -> int:
+	if not chemistry_active: return _pick(mates,contacts)
+	var weights: Array[float]=contacts.duplicate()
+	for mate in mates: weights[int(mate)] *= _pair_factor(victim,int(mate))
+	return _pick(mates,weights)
+
 func _name(i: int) -> String:
 	return str(result["scoreboard"][i]["name"])
 
@@ -442,8 +472,8 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		var killer := first if rng.randf() < chance else second
 		var victim := second if killer == first else first
 		var trade := false
-		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()):
-			var trader := _pick(alive[last_loser], contacts)
+		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()) * _trade_factor(last_victim,alive[last_loser]):
+			var trader := _trade_pick(alive[last_loser], contacts,last_victim)
 			var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
 			var retaliation := MatchPerformanceModel.duel_chance(powers[trader],powers[last_killer],trade_numbers)
 			if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"])),0.03,0.97):
@@ -458,6 +488,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			trade = false
 		if trade and last_victim >= 0:
 			deltas[last_victim]["traded"] = true
+			pair_trades[_pair_index(killer,last_victim)]+=1
 		var attacking := 0 if killer < 5 else 1
 		var defending := 1 - attacking
 		var helper := -1
@@ -465,7 +496,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		var flash := false
 		for member in alive[attacking]:
 			var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
-			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < 0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus:
+			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < (0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus)*_pair_factor(killer,int(member)):
 				helper = member
 				players[member]["utility"] -= 1
 				utility = true
@@ -474,9 +505,18 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
 			var candidates: Array = alive[attacking].duplicate()
 			candidates.erase(killer)
-			helper = int(candidates[rng.randi_range(0,candidates.size()-1)])
+			var weighted := false
+			var assist_weights: Array[float]=[]
+			if chemistry_active:
+				assist_weights.resize(10)
+				assist_weights.fill(1.0)
+				for member in candidates:
+					assist_weights[int(member)]=_pair_factor(killer,int(member))
+					weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
+			helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
 		var assist_damage := 0
 		if helper >= 0:
+			pair_assists[_pair_index(killer,helper)]+=1
 			assist_damage = 0 if flash else rng.randi_range(22, 38)
 			deltas[helper]["assists"] += 1
 			deltas[helper]["damage"] += assist_damage
@@ -486,6 +526,8 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		deltas[victim]["deaths"] += 1
 		var hs := rng.randf() < MatchPerformanceModel.headshot_chance(players[killer]["development"]["attributes"],str(players[killer]["weapon"]),float(players[killer]["condition_power"]))
 		deltas[killer]["headshots"] += int(hs)
+		for mate in alive[defending]:
+			if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
 		alive[defending].erase(victim)
 		players[killer]["money"] = mini(16000, int(players[killer]["money"]) + (100 if players[killer]["weapon"] == "AWP" else (600 if players[killer]["weapon"] == "SMG" else 300)))
 		_event(events, "kill", killer, victim, "%s > %s · %s%s%s" % [_name(killer), _name(victim), players[killer]["weapon"], " · HS" if hs else "", " · TRADE" if trade else ""], {"damage": 100 - assist_damage, "headshot": hs, "trade": trade, "weapon": players[killer]["weapon"]})
@@ -553,6 +595,13 @@ func _rating(p: Dictionary, count: int) -> float:
 	return RatingModel.calculate(float(p["kills"]),float(p["deaths"]),float(p["assists"]),float(p["kas"])/maxf(1.0,count),count)
 
 func _finish() -> void:
+	var evidence: Array=[]
+	for side in range(2):
+		for i in range(side*5,side*5+5):
+			for j in range(i+1,side*5+5):
+				var index := _pair_index(i,j)
+				evidence.append([i,j,pair_opportunities[index],pair_trades[index],pair_assists[index]])
+	result["chemistry_evidence"]=evidence
 	var won: bool = score[0] > score[1]
 	var expected: float = 1.0 / (1.0 + pow(10.0, float(enemy_elo - our_elo) / 400.0))
 	var delta := clampi(roundi(32.0 * ((1.0 if won else 0.0) - expected)), -32, 32)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Chemistry = preload("res://scripts/team_chemistry.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
@@ -56,6 +57,7 @@ static func normalize(data: Dictionary, take_ownership: bool = false) -> Diction
 	normalize_npc_contacts(identities)
 	reconcile_npc_bonds(identities)
 	c["faceit_players"] = players
+	Chemistry.normalize(c)
 	# A complete match report is needed for replay. Incomplete legacy reports
 	# are retained separately, and the career's counters/history remain intact.
 	var last: Dictionary = c["last_match"]

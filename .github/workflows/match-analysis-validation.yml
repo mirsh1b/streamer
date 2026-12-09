@@ -6,6 +6,10 @@ on:
       - 'scripts/match_analysis.gd'
       - 'scripts/match_simulator.gd'
       - 'scripts/match_performance.gd'
+      - 'scripts/team_chemistry.gd'
+      - 'scripts/npc_match_batch.gd'
+      - 'scripts/npc_parties.gd'
+      - 'tests/team_chemistry_test.gd'
       - 'scripts/ct_positions.gd'
       - 'tests/ct_positions_test.gd'
       - 'tests/ct_position_ui_test.gd'
@@ -43,6 +47,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/ct_positions_test.gd 2>&1 | tee test-output/analysis-ct-positions.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-ct-positions.log; then exit 1; fi
           grep -F 'PASS: 25 CT positions' test-output/analysis-ct-positions.log
+      - name: Verify universal pair chemistry and exact match evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/team_chemistry_test.gd 2>&1 | tee test-output/analysis-chemistry.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-chemistry.log; then exit 1; fi
+          grep -F 'PASS: symmetric NPC chemistry' test-output/analysis-chemistry.log
       - name: Verify evidence and 100 real simulations
         shell: bash
         run: |
