@@ -1,7 +1,7 @@
 name: Biography UI validation
 on:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
     paths:
       - 'scripts/profile_layout.gd'
       - 'scripts/profile_name_badge.gd'

@@ -1,7 +1,7 @@
 name: Match analysis validation
 on:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
     paths:
       - 'scripts/match_analysis.gd'
       - 'scripts/match_simulator.gd'

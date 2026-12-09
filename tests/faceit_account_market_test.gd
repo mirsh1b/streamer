@@ -20,6 +20,9 @@ func _initialize() -> void:
 	assert(not Market.can_buy(c,"npc_1",1,3))
 	assert(Market.intent({},Market.funds(c,"you"),[],7)["kind"]=="SAVE")
 	assert(Market.intent({},Market.funds(c,"npc_1"),[],7)["kind"]=="REENTER")
+	var reserved_wallet := Market.funds({"skin_market":{"npc":{"npc_2":{"balance":500,"reserve":450,"style":"BALANCED"}}}},"npc_2")
+	var reserve_intent := Market.intent({},reserved_wallet,[],7)
+	assert(reserve_intent["kind"]=="SAVE" and int(reserve_intent["budget"])==50,"Reserved funds must not be offered for registration")
 	for i in range(1030):
 		var id := "npc_%d"%i
 		c["faceit_players"].append({"id":id,"elo":650+i%3000,"matches":100,"skill":55.0,"protected":i%10==0})
