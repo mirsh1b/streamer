@@ -78,6 +78,20 @@ func _run() -> void:
 			var layout: Script = load("res://scripts/interface_ui.gd") as Script
 			var defects: PackedStringArray = layout.call("layout_defects",body)
 			assert(defects.is_empty(),"Collapsed menu text: "+"; ".join(defects))
+	if DisplayServer.get_name() != "headless":
+		var previous_scale := root.content_scale_factor
+		root.size = Vector2i(1280,720)
+		menu.call("_show_view","SETTINGS")
+		for factor in [0.9,1.0,1.1]:
+			root.content_scale_factor = factor
+			await process_frame
+			await process_frame
+			var shell := menu.get("menu_shell") as ScrollContainer
+			assert(not shell.get_h_scroll_bar().visible and not shell.get_v_scroll_bar().visible, "Settings must fit at 720p / " + str(factor))
+			var apply_button := menu.find_child("MenuApplySettings",true,false) as Button
+			assert(apply_button.get_global_rect().end.y <= menu.size.y+1.0)
+		root.content_scale_factor = previous_scale
+		print("PASS: settings fit without scrolling at 720p and 90–110% scale.")
 	root.size = Vector2i(1920, 1080)
 	menu.call("_show_view", "HOME")
 	await process_frame
