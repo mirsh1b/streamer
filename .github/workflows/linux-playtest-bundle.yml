@@ -4,12 +4,30 @@ run-name: Linux playtest / ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
     paths:
       - '.github/workflows/linux-playtest-bundle.yml'
       - 'scripts/personal_news.gd'
       - 'scripts/personal_news_data.gd'
       - 'scripts/skin_*.gd'
+      - 'scripts/browser_shell.gd'
+      - 'scripts/faceit_account_market.gd'
+      - 'scripts/faceit_moderation.gd'
+      - 'tests/release_ui_benchmark.gd'
+      - 'tests/roster_lookup_test.gd'
+      - 'scripts/stats_ui.gd'
+      - 'scripts/faceit_world.gd'
+      - 'scripts/player_profile.gd'
+      - 'scripts/roster_lookup.gd'
+      - 'tests/team_chemistry_balance_test.gd'
+      - 'scripts/team_chemistry_ui.gd'
+      - 'scripts/team_chemistry.gd'
+      - 'scripts/npc_parties.gd'
+      - 'scripts/faceit_accounts.gd'
+      - 'scripts/faceit_portal.gd'
+      - 'scripts/main.gd'
+      - 'tests/browser_*.gd'
+      - 'tests/faceit_account_market_test.gd'
       - 'tools/fetch_skin_art.py'
 
 permissions:

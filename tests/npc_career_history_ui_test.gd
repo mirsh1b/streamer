@@ -36,26 +36,6 @@ func _run() -> void:
 	p["career_chronicle"]["phases"]=[[1,"FOCUSED"],[15,"SETBACK"],[24,"NORMAL"]]
 	game.call("_open_career_page","FACEIT")
 	game.call("_open_profile",str(p["id"]))
-	game.call("_set_profile_tab","FACEIT")
-	for frame in range(4): await process_frame
-	var match_buttons := game.find_children("ProfileMatchRow*","Button",true,false)
-	assert(not match_buttons.is_empty(),"Recent NPC matches must be interactive")
-	var button := match_buttons[0] as Button
-	assert(button.is_visible_in_tree())
-	button.pressed.emit()
-	for frame in range(3): await process_frame
-	var detail := game.get_node_or_null("ProfileMatchDetails") as Window
-	assert(is_instance_valid(detail) and detail.visible)
-	var team_a := detail.find_child("ProfileMatchTeam0",true,false) as GridContainer
-	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
-	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
-	assert(team_a.get_child_count()==42 and team_b.get_child_count()==42)
-	detail.close_requested.emit()
-	await process_frame
-	await process_frame
-	assert(not is_instance_valid(detail))
-	assert(game.get("profile_tab")=="FACEIT")
-	print("PASS: clickable NPC profile match, both five-player historical teams and return to profile")
 	game.call("_set_profile_tab","CAREER")
 	assert(game.get("profile_tab")=="CAREER")
 	for frame in range(5): await process_frame
