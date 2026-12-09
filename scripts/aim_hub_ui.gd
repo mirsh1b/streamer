@@ -254,6 +254,12 @@ static func build(ui) -> void:
 		_: _duels(ui, page, s, cal)
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
+	var cash_search := panel(page,_localized(ui,"CASH MATCHMAKING","ПОИСК ДУЭЛИ НА ДЕНЬГИ"),LINE,PANEL,8)
+	cash_search.add_child(label(_localized(ui,"Rare queue • selected discipline • equal entry","Редкий поиск · выбранная дисциплина · равные взносы"),13,MUTED,true))
+	var stakes := row(cash_search,4)
+	for stake in [5,25,50,100,250]:
+		var search := action(stakes,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake))
+		search.disabled = ui.match_busy or ui.activity_busy or int(Aim._cup_wallet(ui.career,"you").get("balance",0))<stake
 	var offer := Aim.money_offer(ui.career)
 	if not offer.is_empty():
 		var cash_card := panel(page,_localized(ui,"CASH DUEL","ДЕНЕЖНАЯ ДУЭЛЬ"),ORANGE,PANEL,8)
