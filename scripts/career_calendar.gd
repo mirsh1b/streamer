@@ -191,7 +191,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			elif reserve > 0 and not allowed:
 				record(c, "MISSED CLUB MATCH", start, "Substitute played")
 		# Simulate a bounded number of independent ranked NPC duels once per day.
-		if minute < Aim.NPC_DUEL_HOUR*60 and int(s["minute"])>=Aim.NPC_DUEL_HOUR*60:
+		var aim_minute := Aim.npc_duel_hour(int(c["day"]))*60
+		if minute < aim_minute and int(s["minute"])>=aim_minute:
 			Aim.advance_npc_duels(c,int(c["day"]),excluded)
 		if int(s["minute"]) >= 1440:
 			# Recover a missed legacy fixture before advancing the date.

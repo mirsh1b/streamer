@@ -1,0 +1,43 @@
+name: Daily NPC activity validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/npc_activity.gd'
+      - 'scripts/live_faceit.gd'
+      - 'scripts/aim_hub.gd'
+      - 'scripts/career_calendar.gd'
+      - 'scripts/cybershoke.gd'
+      - 'tests/daily_activity_test.gd'
+      - '.github/workflows/daily-activity.yml'
+  workflow_dispatch:
+jobs:
+  activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Activity and mode regression
+        run: |
+          set -euo pipefail
+          for script in npc_activity_test live_faceit_test aim_hub_test daily_activity_test; do
+            timeout 150s godot --headless --path . --script "res://tests/$script.gd" 2>&1 | tee "test-output/$script.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/$script.log"; then exit 1; fi
+            grep -F 'PASS:' "test-output/$script.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-activity
+          path: test-output/

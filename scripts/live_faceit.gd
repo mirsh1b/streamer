@@ -77,7 +77,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
-	var target := concurrency_target(hour)
+	# LIMIT is only a simulation budget, not an hourly quota of fake rooms.
+	var target := LIMIT
 	if int(s["last_spawn"])>absolute:
 		s["last_spawn"] = -1
 	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
@@ -95,10 +96,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	for p in career["faceit_players"]:
 		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Activity.can_play(career,p,day,at):
 			continue
+		if not Activity.wants_ranked(p,day,at):
+			continue
 		if World.potential_account_buyer(p):
 			rare.append(p)
 		else:
 			candidates.append(p)
+	# Each available willing player is real. Only ten such players form a room.
+	target = mini(LIMIT,active.size()+floori(float(candidates.size())/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	var started := 0
 	while active.size() < target and candidates.size() >= 10 and started < 2:

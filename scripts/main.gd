@@ -4372,7 +4372,7 @@ func _aim_play(cup: bool = false) -> void:
 		var event: Dictionary = Aim.state(career)["cup"]
 		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
-	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.available(career,aim_opponent,int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
+	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
 		_show_page("AIM")
 		return

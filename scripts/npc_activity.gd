@@ -19,6 +19,56 @@ const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 static func personal_roll(p: Dictionary, salt: String, modulo: int) -> int:
 	return posmod((str(p.get("id",""))+"/"+salt).hash()*1103515245+12345,modulo)
 
+# New daily life decisions use mixed identity/date/salt bits; sequential NPC
+# names and consecutive days must not produce correlated arrival waves.
+static func life_roll(p: Dictionary,day: int,salt: String,modulo: int = 100) -> int:
+	var x := ("%s/%d/%s"%[str(p.get("id","")),day,salt]).hash() & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = x ^ (x >> 16)
+	return posmod(x,maxi(1,modulo))
+
+# These are personal days away from the game, distinct from ranked quota=0.
+# Keep the introductory friends and exceptional marathon/leave days intact.
+static func personal_day_off(p: Dictionary,day: int) -> bool:
+	if day<=1 or day_type(p,day)!="NORMAL":
+		return false
+	var kind := category(p)
+	var chance := int({"T1":3,"T2":3,"T3":4,"GRINDER":4,"TALENT":4,"SEMI_PRO":5,"STREAMER":5,"STUDENT":8,"CASUAL":12,"VETERAN":14}.get(kind,8))
+	return life_roll(p,day,"real-life-day-off")<chance
+
+# An errand, social visit or meal can interrupt the person's usual session.
+# Absolute game-clock queries are deterministic and never mutate a save.
+static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
+	if personal_day_off(p,day):
+		return true
+	if day<=1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
+		return false
+	var window := schedule(p,day)
+	var span := posmod(window.y-window.x,1440)
+	if span<240:
+		return false
+	var start := posmod(window.x+60+life_roll(p,day,"errand-start",maxi(1,span-180)),1440)
+	var length := 30+15*life_roll(p,day,"errand-length",7)
+	return posmod(minute-start,1440)<length
+
+# Individual preferences move day to day. A ranked enthusiast might choose
+# mechanical practice today and return to FACEIT tomorrow.
+static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
+	var personal := life_roll(p,0,"mode/"+mode,101)
+	var today := life_roll(p,day,"mode/"+mode,101)
+	return 0.60+0.004*float(personal)+0.006*float(today)
+
+static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
+	var kind := category(p)
+	var base := float({"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}.get(kind,22))
+	var hour := float(minute)/60.0
+	var peak := exp(-pow((hour-19.5)/5.5,2.0))
+	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")
+	if marathon(p,day):
+		chance *= 1.6
+	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
+
 static func day_type(p: Dictionary, day: int) -> String:
 	var kind := category(p)
 	if day==1 and str(p.get("id","")) in STARTER_IDS:
@@ -205,7 +255,7 @@ static func training_focus(p: Dictionary,day: int) -> int:
 	return posmod(floori(float(day+offset-1)/56.0)+phase,3)-1
 
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
-	if not commitment(c,p,day,0,true).is_empty():
+	if not commitment(c,p,day,0,true).is_empty() or personal_day_off(p,day):
 		return false
 	if marathon(p,day):
 		return false
@@ -234,7 +284,7 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 	var mode := chronotype(p)
 	var kind_today := day_type(p,day)
 	var offset := personal_roll(p,"queue-offset-v2",121)-60
-	var variation := _roll(p,day,"queue-jitter-v2")-50
+	var variation := _roll(p,day,"queue-jitter-v2")-50 if day<=1 else life_roll(p,day,"queue-jitter-v3",151)-75
 	var drift := offset+variation
 	if kind_today in ["DAY LEAVE","MARATHON"]:
 		return Vector2i(7*60+personal_roll(p,"marathon-start",61),23*60+30)
@@ -243,7 +293,7 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 	if kind_today=="FLEX DAY":
 		drift += (_roll(p,day,"flex-shift")-50)*3
 		# Even pros have occasional earlier free time; team practice still blocks.
-	var shift := personal_roll(p,"queue-shift-v1",3)
+	var shift := personal_roll(p,"queue-shift-v1",3) if day<=1 else life_roll(p,0,"queue-shift-v3",3)
 	match mode:
 		"PRO":
 			return Vector2i(clampi(17*60+drift,15*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
@@ -270,6 +320,12 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	if not reserved.is_empty():
 		return reserved
 	var kind := category(p)
+	if personal_day_off(p,day):
+		return "OFFLINE"
+	if not background and personal_busy(p,day,minute):
+		return "OFFLINE"
+	if not background and aim_busy(p,day,minute):
+		return "AIM DUEL"
 	if (float(Form.ensure(p)["fatigue"]) if background else available_fatigue(p,day,minute))>=60.0:
 		return "RECOVERING"
 	if not background:
@@ -306,6 +362,24 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 
 static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> bool:
 	return not dm_busy(c,str(p.get("id","")),day,minute) and routine_status(c,p,day,minute,background)=="ONLINE"
+
+static func aim_busy(p: Dictionary,day: int,minute: int) -> bool:
+	var at := (day-1)*1440+minute
+	var s := ledger(p)
+	return at>=int(s.get("aim_start",-1)) and at<int(s.get("aim_until",-1))
+
+static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> void:
+	var s := ledger(p)
+	var at := (day-1)*1440+minute
+	s["aim_start"] = at
+	s["aim_until"] = at+duration
+	s["until"] = maxi(int(s["until"]),at+duration+15)
+
+static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
+	if dm_busy(c,str(p.get("id","")),day,minute):
+		return false
+	var status := routine_status(c,p,day,minute)
+	return status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]
 
 static func can_account(c: Dictionary, id: String, day: int, minute: int) -> bool:
 	return can_play(c,Accounts.owner(c,id),day,minute)

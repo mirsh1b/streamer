@@ -20,7 +20,10 @@ const PRIZES = [0, 0, 50, 200]
 const CUP_CAPACITY := 8
 const CUP_OPEN_MINUTE := 480
 const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
-const NPC_DUEL_HOUR := 19
+const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
+
+static func npc_duel_hour(day: int) -> int:
+	return 12+Activity.life_roll({"id":"aim-community"},day,"daily-duel-time",11)
 const NPC_HISTORY_LIMIT := 40
 
 static func state(c: Dictionary) -> Dictionary:
@@ -215,6 +218,8 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
 		if _club_played_today(c,p,int(c.get("day",1)) if day<0 else day):
 			weight *= 0.08
+	if not cup:
+		weight *= Activity.daily_mode_interest(p,int(c.get("day",1)) if day<0 else day,"AIM") if (int(c.get("day",1)) if day<0 else day)>1 else 1.0
 	return clampf(weight,0.0,1.0)
 
 # Weighted sampling without replacement; a low-weight pro can still enter.
@@ -249,7 +254,7 @@ static func eligible_players(c: Dictionary) -> Array:
 	var day := int(c["day"])
 	for p in c.get("faceit_players", []):
 		var id := str(p["id"])
-		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Rules.available(c,id,day,int(c.get("calendar",{}).get("minute",hour*60))):
+		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Activity.can_train_aim(c,p,day,int(c.get("calendar",{}).get("minute",hour*60))):
 			continue
 		pool.append(p)
 	return pool
@@ -265,7 +270,7 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 		var id := str(p["id"])
 		# Stable availability for the current hour prevents endless search rerolls
 		# from forcing an elite professional into the queue.
-		var interest := float(posmod(("%s/%d/%d/aim" % [id,int(c["day"]),Rules.queue_hour(c)]).hash(),10000))/10000.0
+		var interest := float(Activity.life_roll(p,int(c["day"]),"aim-arrival/%d/%s"%[Rules.queue_hour(c),mode],10000))/10000.0
 		if interest>=activity_weight(c,p):
 			continue
 		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
@@ -331,11 +336,12 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 		unavailable[str(id)] = true
 	var pool: Array = []
 	var target := rng.randi_range(10,20)
+	var duel_minute := npc_duel_hour(day)*60
 	# At most a small random subset of the world plays on any given day.
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
 		var id := str(player["id"])
-		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Rules.available(c,id,day,NPC_DUEL_HOUR*60):
+		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Activity.can_train_aim(c,player,day,duel_minute):
 			continue
 		unavailable[id] = true
 		if rng.randf()>=activity_weight(c,player,false,day):
@@ -357,6 +363,8 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 				distance = candidate_distance
 		var b: Dictionary = pool.pop_at(best)
 		var mode: String = MODES[rng.randi_range(0,MODES.size()-1)]
+		Activity.reserve_aim(a,day,duel_minute,30)
+		Activity.reserve_aim(b,day,duel_minute,30)
 		var result := simulate(a,b,mode,rng.randi())
 		var won := bool(result["won"])
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
@@ -367,6 +375,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
 		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		result["day"] = day
+		result["minute"] = duel_minute
 		result["ranked"] = true
 		result["a_group"] = activity_group(c,a)
 		result["b_group"] = activity_group(c,b)
@@ -415,7 +424,7 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 	if not mode in MODES or id == "you" or Injuries.blocked(c,int(c.get("day",1))):
 		return {}
 	var p := World.profile(c, id)
-	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id) or not Activity.commitment_for(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0))).is_empty():
+	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id) or id in World.live_ids(c) or not Activity.can_train_aim(c,p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))):
 		return {}
 	var result := simulate(c, p, mode, seed_value)
 	_remember(c, result, true)

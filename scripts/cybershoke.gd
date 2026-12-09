@@ -366,8 +366,10 @@ static func target_load(server: int, at: int) -> int:
 static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
 	if Activity.club_day(c,p,day+1):
 		return Vector2i(19*60,20*60)
-	var offset := _personal_choice(p,"dm-time-offset",31)
+	var offset := _personal_choice(p,"dm-time-offset",31)+Activity.life_roll(p,day,"pro-dm-jitter",61)-30
 	var habit := _personal_choice(p,"dm-pro-habit",3)
+	if Activity.life_roll(p,day,"pro-dm-change")<14:
+		habit = Activity.life_roll(p,day,"pro-dm-alternate",3)
 	match habit:
 		0: return Vector2i(8*60+offset,10*60+30+offset)
 		1: return Vector2i(22*60+offset,60+offset)
@@ -377,7 +379,7 @@ static func in_window(minute: int,window: Vector2i) -> bool:
 	return (minute>=window.x or minute<window.y) if window.x>window.y else (minute>=window.x and minute<window.y)
 
 static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
-	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
+	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
 	if Activity.category(p) not in Activity.PRO_KINDS:
@@ -445,6 +447,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# Players who have already done a meaningful warm-up are less likely
 	# to begin a second one. The daily 90-minute safety limit is unchanged.
 	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
+	chance *= Activity.daily_mode_interest(p,day,"DM")
 	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)

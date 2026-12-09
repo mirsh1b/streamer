@@ -188,7 +188,7 @@ func _initialize() -> void:
 	assert(Aim.state(c)["npc_stats"][latest["b"]]["played"]>=1)
 	# Integration: the calendar triggers daily community activity exactly once.
 	c["day"] = 18
-	Calendar.state(c)["minute"] = Aim.NPC_DUEL_HOUR*60-1
+	Calendar.state(c)["minute"] = Aim.npc_duel_hour(18)*60-1
 	Calendar.advance(c,1,true)
 	assert(int(Aim.state(c)["npc_last_day"])==18)
 	var history_count: int = Aim.state(c)["npc_history"].size()
