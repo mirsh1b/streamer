@@ -1,0 +1,116 @@
+extends SceneTree
+const DM = preload("res://scripts/cybershoke.gd")
+const DMUI = preload("res://scripts/cybershoke_ui.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
+const World = preload("res://scripts/faceit_world.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func link_in(parent: Control) -> Button:
+	for node in parent.find_children("NicknameLink*","Button",true,false):
+		if not node.disabled and node.get_meta("profile_id","")!="you":
+			return node
+	return null
+
+func shot(path: String) -> void:
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png(path)==OK)
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://nickname_probe_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"NicknameQA","elo":1550,"day":12}))
+	file.close()
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1280,720)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	await process_frame
+	var c: Dictionary=game.get("career")
+	var browser: Control=game.get("browser_shell")
+	var body: Control=game.get("page_container")
+	var original_day:=int(c["day"])
+	browser.call("open_site","aim")
+	game.set("aim_tab","CUPS")
+	game.call("_show_page","AIM")
+	await process_frame
+	await process_frame
+	var bracket:=body.find_child("AimCupBracket",true,false) as Control
+	assert(is_instance_valid(bracket))
+	var link:=link_in(bracket)
+	assert(is_instance_valid(link),"Expected NPC link in cup bracket")
+	var id:=str(link.get_meta("profile_id"))
+	var cup_id:=str(game.get("aim_cup_id"))
+	assert(not World.profile(c,id).is_empty())
+	var before_cup:=JSON.stringify(Aim.state(c)["cup"])
+	var before_energy:=int(c["calendar"]["energy"])
+	await shot("res://test-output/aim-clickable-bracket.png")
+	link.pressed.emit()
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
+	await process_frame
+	await shot("res://test-output/aim-clicked-player.png")
+	var back:=game.find_child("ProfileBack",true,false) as Button
+	assert(is_instance_valid(back))
+	back.pressed.emit()
+	assert(game.get("active_page")=="AIM" and game.get("aim_tab")=="CUPS" and game.get("aim_cup_id")==cup_id)
+	assert(JSON.stringify(Aim.state(c)["cup"])==before_cup)
+	assert(int(c["day"])==original_day and int(c["calendar"]["energy"])==before_energy)
+	var inactive: Button=game.call("_nickname_button","","—")
+	assert(inactive.disabled)
+	inactive.free()
+	game.set("match_busy",true)
+	game.call("_open_profile",id)
+	var quick:=game.get_node_or_null("QuickPlayerProfile") as AcceptDialog
+	assert(is_instance_valid(quick) and quick.title==str(World.profile(c,id)["name"]))
+	assert(game.get("active_page")=="AIM" and game.get("match_busy"))
+	quick.queue_free()
+	await process_frame
+	game.set("match_busy",false)
+	browser.call("open_site","cybershoke")
+	game.set("dm_tab","SERVERS")
+	game.call("_show_page","CYBERSHOKE")
+	var s:=DM.state(c)
+	var server_index:=int(game.get("dm_server"))
+	s["servers"][server_index]["rows"]=[DM.row(World.profile(c,id),"AK-47")]
+	DMUI.refresh(game)
+	var tree:=body.find_child("DMScoreboard",true,false) as Tree
+	assert(is_instance_valid(tree))
+	var item:=tree.get_root().get_first_child()
+	assert(item!=null and item.get_metadata(0)==id and item.is_selectable(0))
+	item.select(0)
+	tree.item_mouse_selected.emit(Vector2.ZERO,MOUSE_BUTTON_LEFT)
+	await process_frame
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
+	game.call("_back_from_profile")
+	assert(game.get("active_page")=="CYBERSHOKE" and int(game.get("dm_server"))==server_index)
+	# Exercise the read-only route with a real DM session object. It must not
+	# navigate away, alter the session, or consume energy.
+	s["servers"][server_index]["rows"]=[DM.row(World.profile(c,id),"AK-47")]
+	assert(DM.join(c,server_index,"AK-47","SPRAY"))
+	game.set("activity_busy",true)
+	game.set("activity_name","DEATHMATCH")
+	var session_before:=JSON.stringify(s["session"])
+	game.call("_open_profile",id)
+	assert(is_instance_valid(game.get_node_or_null("QuickPlayerProfile")))
+	assert(game.get("active_page")=="CYBERSHOKE" and JSON.stringify(s["session"])==session_before)
+	assert(int(c["calendar"]["energy"])==before_energy)
+	game.get_node("QuickPlayerProfile").queue_free()
+	await process_frame
+	game.set("activity_busy",false)
+	DM.finish(c)
+	print("PASS: AIM bracket profile, return to selected cup, unknown slot disabled, DM nickname click and live-session player card")
+	game.queue_free()
+	await process_frame
+	var music:=root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+		await create_timer(0.2).timeout
+	quit()

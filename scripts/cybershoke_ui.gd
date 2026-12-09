@@ -398,7 +398,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			var selected := tree.get_selected()
 			if selected!=null:
 				var record: Dictionary = selected.get_metadata(0)
-				ui.call_deferred("_open_profile",str(record.get("id",""))))
+				ui.call_deferred("_preview_profile",str(record.get("id",""))))
 		tree.item_selected.connect(func():
 			var selected := tree.get_selected()
 			if selected==null or not is_instance_valid(comparison): return

@@ -1841,9 +1841,7 @@ func _build_role_negotiation(parent: Control) -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 2)
 		member.add_child(info)
-		var nick := _label(str(p["name"]) + (" · " + ("ТЫ" if ru else "YOU") if id == "you" else ""), 14, ACCENT if id == "you" else TEXT, true)
-		nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nick.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var nick := _nickname_button(id,str(p["name"]) + (" · " + ("ТЫ" if ru else "YOU") if id == "you" else ""),14,ACCENT if id=="you" else TEXT)
 		info.add_child(nick)
 		var preference := _t(str(p["preferred_role"]))
 		var role_name := _t(role)
@@ -2079,7 +2077,6 @@ func _build_live_board(parent: Control) -> void:
 			var player := _profile_button(identity, str(p["name"]), 24, 115)
 			player.custom_minimum_size.y = 28
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			player.disabled = player.disabled or match_busy
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
 			player.add_theme_color_override("font_disabled_color", FACEIT_ORANGE if own else TEXT)

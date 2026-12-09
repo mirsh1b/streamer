@@ -145,9 +145,17 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var heading: Label=ui._label(subject(ui,selected),22,ui.TEXT,true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.add_child(heading)
-	var meta: Label=ui._label(sender(ui,selected)+"  ·  "+Cal.date_text(int(selected["day"])),13,ui.MUTED,false)
-	meta.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	detail.add_child(meta)
+	var terms_for_sender: Dictionary = selected.get("terms",{})
+	var sender_id := str(selected.get("tag","")) if selected.get("kind","")=="INTRO" else str(terms_for_sender.get("sponsor","")) if selected.get("kind","")=="MIX" else ""
+	if not sender_id.is_empty():
+		var sender_row := HBoxContainer.new()
+		detail.add_child(sender_row)
+		sender_row.add_child(ui._nickname_button(sender_id,sender(ui,selected),13,ui.TEXT))
+		sender_row.add_child(ui._label(Cal.date_text(int(selected["day"])),13,ui.MUTED,false))
+	else:
+		var meta: Label=ui._label(sender(ui,selected)+"  ·  "+Cal.date_text(int(selected["day"])),13,ui.MUTED,false)
+		meta.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(meta)
 	detail.add_child(HSeparator.new())
 	var active := Mail.opportunity(ui.career,selected)
 	var status := status_text(ui,selected,active)

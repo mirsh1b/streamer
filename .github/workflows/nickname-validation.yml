@@ -1,0 +1,42 @@
+name: Clickable player profiles
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/aim_hub_ui.gd'
+      - 'scripts/cybershoke_ui.gd'
+      - 'scripts/main.gd'
+      - 'scripts/profile_layout.gd'
+      - 'scripts/browser_shell.gd'
+      - 'scripts/player_mail_ui.gd'
+      - 'tests/nickname_navigation_test.gd'
+      - '.github/workflows/nickname-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nickname:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import
+        run: godot --headless --path . --import
+      - name: Verify nickname links in game
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 150s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --path . --script res://tests/nickname_navigation_test.gd 2>&1 | tee test-output/nickname.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/nickname.log; then exit 1; fi
+          grep -F 'PASS: AIM bracket profile' test-output/nickname.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nickname-navigation
+          path: test-output/
