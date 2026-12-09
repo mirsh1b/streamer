@@ -10,7 +10,18 @@ func choose_release(name: String) -> void:
 	var src := fixture.path_join(name+".json")
 	var target := fixture.path_join("latest/download/manifest.json")
 	assert(DirAccess.copy_absolute(src,target)==OK)
+func dismiss_diagnostics() -> void:
+	var dialog := app.get_node_or_null("LaunchDiagnostics") as AcceptDialog
+	if is_instance_valid(dialog):
+		assert(dialog.visible)
+		dialog.hide()
+		dialog.confirmed.emit()
+		await process_frame
+
 func click(id: String) -> void:
+	# Diagnostic dialogs are intentionally modal; close the preceding failure
+	# before testing the next control, as a real player would.
+	await dismiss_diagnostics()
 	var b := app.find_child(id,true,false) as BaseButton
 	assert(is_instance_valid(b),"Missing button: "+id)
 	assert(b.is_visible_in_tree() and not b.disabled,"Unavailable button: "+id)
@@ -66,6 +77,7 @@ func run() -> void:
 	await click("UpdateLauncher")
 	await idle()
 	assert(app.self_handoffs==2,"Corrupt launcher download reached handoff")
+	assert(is_instance_valid(app.get_node_or_null("LaunchDiagnostics")),"Missing self-update failure diagnosis")
 	await click("Nav1")
 	assert(app.selected_tab==1)
 	await click("OpenReleases")
@@ -91,6 +103,7 @@ func run() -> void:
 	await click("Play")
 	assert(app.launched.size()==1)
 	assert(app.status.text.contains("Не удалось запустить"))
+	assert(is_instance_valid(app.get_node_or_null("LaunchDiagnostics")),"Missing launch failure diagnosis")
 	await click("LaunchRecovery")
 	assert(app.opened.back()==ProjectSettings.globalize_path(U.directory(app.local)))
 	# Exercise recovery using a real disposable Linux child (not a fake PID).

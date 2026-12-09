@@ -15,6 +15,10 @@ var busy := false
 var online := false
 var auto_update := true
 var game_pid := -1
+# ShellExecute fallback has no Godot-owned process handle. Lock patching until
+# the player explicitly confirms that the game is closed.
+var direct_game_open := false
+var direct_launch_offered := false
 var launching := false
 var launch_serial := 0
 var launch_started_ms := 0
@@ -109,7 +113,7 @@ func _ready() -> void:
 		status.text = "Лаунчер обновлён"
 	if "--play-installed" in args:
 		await get_tree().process_frame
-		launch_installed()
+		play.pressed.emit()
 		return
 	if "--preview" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
@@ -222,7 +226,7 @@ func _read_native_start() -> void:
 			refresh()
 
 func _game_running() -> bool:
-	return launching or (game_pid>0 and OS.is_process_running(game_pid))
+	return launching or direct_game_open or game_pid>0
 
 func _save_settings() -> void:
 	settings["auto_check"] = auto_update
@@ -617,7 +621,12 @@ func show_download_log() -> void:
 	var all := FileAccess.get_file_as_string(DOWNLOAD_LOG) if FileAccess.file_exists(DOWNLOAD_LOG) else "Загрузок пока не было"
 	if FileAccess.file_exists(GAME_LOG):
 		all+="\n--- Лог запуска игры ---\n"+FileAccess.get_file_as_string(GAME_LOG).right(65536)
+	var existing := get_node_or_null("LaunchDiagnostics") as AcceptDialog
+	if is_instance_valid(existing):
+		existing.popup_centered()
+		return
 	var dialog := AcceptDialog.new()
+	dialog.name = "LaunchDiagnostics"
 	dialog.title = "Диагностика загрузки и запуска"
 	var viewer := TextEdit.new()
 	viewer.editable = false
@@ -626,9 +635,15 @@ func show_download_log() -> void:
 	dialog.add_child(viewer)
 	dialog.add_button("Копировать все",true,"copy")
 	dialog.add_button("Открыть папку логов",true,"folder")
+	if direct_launch_offered and OS.get_name()=="Windows" and U.standalone(local) and U.launch_present(local) and not _game_running():
+		dialog.add_button("Запустить EXE напрямую",true,"direct")
 	dialog.custom_action.connect(func(action: StringName):
 		if action==&"copy": DisplayServer.clipboard_set(all)
-		elif action==&"folder": OS.shell_open(ProjectSettings.globalize_path("user://")))
+		elif action==&"folder": OS.shell_open(ProjectSettings.globalize_path("user://"))
+		elif action==&"direct":
+			dialog.hide()
+			dialog.queue_free()
+			launch_installed(true))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
@@ -995,12 +1010,31 @@ func _slow_launch() -> bool:
 
 func _refresh_launch_recovery() -> void:
 	if not is_instance_valid(recovery_button): return
+	if direct_game_open:
+		recovery_button.text="Игра закрыта"
+		recovery_button.tooltip_text="Нажми только после закрытия игры, чтобы разрешить обновления."
+		recovery_button.disabled=false
+		return
 	var stalled := _slow_launch()
 	recovery_button.text = "Отменить запуск" if stalled else "Папка игры"
 	recovery_button.tooltip_text = "Только если окно игры не появилось. Требуется подтверждение." if stalled else "Открыть папку установленной игры для прямого запуска EXE"
 	recovery_button.disabled = not stalled and (launching or _game_running() or not U.valid(local) or (busy and not checking_remote))
 
 func launch_recovery() -> void:
+	if direct_game_open:
+		var dialog := ConfirmationDialog.new()
+		dialog.title="Игра уже закрыта?"
+		dialog.dialog_text="Подтверди, что закрыл игру. Это снова разрешит обновление и запуск."
+		dialog.confirmed.connect(func():
+			direct_game_open=false
+			status.text="Готов к запуску"
+			details.text="Можно играть или обновить"
+			refresh())
+		dialog.confirmed.connect(dialog.queue_free)
+		dialog.canceled.connect(dialog.queue_free)
+		add_child(dialog)
+		dialog.popup_centered(Vector2i(530,200))
+		return
 	if _slow_launch():
 		var target := game_pid
 		var dialog := ConfirmationDialog.new()
@@ -1038,10 +1072,28 @@ func _cancel_launch(target: int) -> void:
 		details.text="Код %d · открой Логи"%err
 	refresh()
 
-func launch_installed() -> void:
+func _direct_start_verified(path: String) -> bool:
+	# ShellExecute is the same open operation as double-clicking the verified
+	# standalone EXE. Never use it to start a separate-PCK build.
+	if OS.get_name()!="Windows" or not U.standalone(local):
+		return false
+	var err := OS.shell_open(path)
+	log_download("Прямой запуск EXE: код %d · %s"%[err,path])
+	if err!=OK:
+		return false
+	direct_game_open=true
+	direct_launch_offered=false
+	status.text="Игра открыта через Windows"
+	details.text="После выхода нажми «Игра закрыта»"
+	details.tooltip_text="Windows приняла запрос запуска. Лаунчер не отслеживает процесс в этом режиме."
+	refresh()
+	return true
+
+func launch_installed(force_direct: bool=false) -> void:
 	if (busy and not checking_remote) or _game_running(): return
 	launch_serial+=1
 	launch_cancelled=false
+	direct_launch_offered=false
 	if not U.launch_present(local):
 		status.text = "Файлы игры отсутствуют · нажми «Проверить файлы»"
 		details.text = "Обновление не запускается автоматически"
@@ -1076,8 +1128,17 @@ func launch_installed() -> void:
 		return
 	DirAccess.remove_absolute(GAME_LOG)
 	var path := ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe"))
+	if force_direct:
+		launching=false
+		if not _direct_start_verified(path):
+			status.text="Не удалось запустить EXE напрямую"
+			details.text="Открой папку игры или нажми «Логи»"
+			refresh()
+		return
 	game_pid=await _start_game(path)
 	launching=false
+	if game_pid<=0 and _direct_start_verified(path):
+		return
 	launch_started_ms=Time.get_ticks_msec()
 	launch_poll_ms=0
 	if game_pid>0:
@@ -1085,6 +1146,7 @@ func launch_installed() -> void:
 		details.text="Ожидание главного меню"
 		log_download("Запуск: отслеживаемый процесс %d · %s"%[game_pid,path])
 	else:
+		direct_launch_offered=true
 		status.text="Не удалось запустить EXE"
 		details.text="Открой папку игры или нажми «Логи»"
 		log_download("Запуск: OS.create_process вернул %d · %s"%[game_pid,path])
@@ -1369,6 +1431,9 @@ func _process(_delta: float) -> void:
 				details.tooltip_text="Проверь, появилось ли окно игры. Можно остановить зависший запуск и попробовать снова."
 				_refresh_launch_recovery()
 		if not OS.is_process_running(game_pid):
+			# Poll native acknowledgement even if a short-lived supervisor
+			# exited between two normal polling ticks.
+			_read_native_start()
 			var was_ready := game_ready
 			var was_cancelled := launch_cancelled
 			var end_record := WindowsGameProcess.read(launch_session+".ended") if not launch_session.is_empty() else {}
@@ -1384,6 +1449,7 @@ func _process(_delta: float) -> void:
 			native_game_pid=-1
 			game_ready=false
 			launch_cancelled=false
+			direct_launch_offered=not was_cancelled and not was_ready
 			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready and code==0 else "Игра завершилась с ошибкой" if was_ready else "Игра закрылась до главного меню")
 			details.text="Можно играть без обновления" if was_cancelled or (was_ready and code==0) else (failure if not failure.is_empty() else "Код %d · нажми «Логи»"%code)
 			details.tooltip_text=details.text
