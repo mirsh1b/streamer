@@ -1,6 +1,6 @@
 extends RefCounted
 const BASE := "https://github.com/mirsh1b/streamer/releases/"
-const ROOT := "user://versions"
+const LEGACY_ROOT := "user://versions"
 const FILES := ["NextRound.exe", "NextRound.pck"]
 const PatchData = preload("res://patch_data.gd")
 
@@ -23,8 +23,91 @@ static func valid(m: Variant) -> bool:
 	if m.has("patch_chunks") and (str(m.get("channel",""))!="windows-smoke-tested" or not PatchData.valid(m["patch_chunks"],int(m["files"]["NextRound.exe"]["size"]))): return false
 	return true
 
+# Portable installation is anchored to the running launcher, never its CWD.
+# The editor keeps using isolated user data; CI may opt into a temporary root.
+static func root() -> String:
+	if OS.has_environment("NR_LAUNCHER_TEST") and not OS.get_environment("NR_TEST_INSTALL_ROOT").is_empty():
+		return OS.get_environment("NR_TEST_INSTALL_ROOT")
+	if OS.get_name()=="Windows" and not OS.has_feature("editor"):
+		return OS.get_executable_path().get_base_dir().path_join("NextRound")
+	return LEGACY_ROOT
+
+static func state_path(name: String) -> String:
+	return ("user://" if root()==LEGACY_ROOT else root()).path_join(name)
+
 static func directory(m: Dictionary) -> String:
-	return ROOT.path_join(str(m["commit"]))
+	return root().path_join(str(m["commit"]))
+
+static func legacy_directory(m: Dictionary) -> String:
+	return LEGACY_ROOT.path_join(str(m["commit"]))
+
+static func matches(path: String, entry: Dictionary) -> bool:
+	var f := FileAccess.open(path,FileAccess.READ)
+	if f==null or f.get_length()!=int(entry["size"]): return false
+	f.close()
+	return FileAccess.get_sha256(path)==str(entry["sha256"])
+
+# Never delete the old install. Copy to a temporary file, verify, then commit.
+# A standalone executable is sufficient even if its redundant PCK is absent.
+static func migrate_version(m: Dictionary) -> bool:
+	if not valid(m): return false
+	var source_folder := legacy_directory(m)
+	var target_folder := directory(m)
+	if DirAccess.make_dir_recursive_absolute(target_folder)!=OK: return false
+	for name in FILES:
+		var entry: Dictionary=m["files"][name]
+		var target := target_folder.path_join(name)
+		if matches(target,entry): continue
+		var source := source_folder.path_join(name)
+		if not matches(source,entry):
+			if name=="NextRound.pck" and standalone(m): continue
+			return false
+		var temp := target+".migration"
+		if DirAccess.copy_absolute(source,temp)!=OK or not matches(temp,entry) or DirAccess.rename_absolute(temp,target)!=OK:
+			DirAccess.remove_absolute(temp)
+			return false
+	return verify_launch(m)
+
+static func migration_needed() -> bool:
+	return root()!=LEGACY_ROOT and not FileAccess.file_exists(state_path("current.json")) and (valid(read("user://current.json")) or valid(read("user://current.bak")) or valid(read("user://pending-update.json")))
+
+static func migrate_legacy() -> Dictionary:
+	if not migration_needed(): return {"ok":true,"migrated":false}
+	if DirAccess.make_dir_recursive_absolute(root())!=OK:
+		return {"ok":false,"error":"Нет доступа на запись рядом с лаунчером"}
+	var previous := read("user://current.bak")
+	var current := read("user://current.json")
+	if valid(current) and not migrate_version(current):
+		if not valid(previous) or not migrate_version(previous):
+			return {"ok":false,"error":"Не удалось скопировать установленную игру; старая папка сохранена"}
+		current=previous
+	elif not valid(current) and valid(previous):
+		if not migrate_version(previous): return {"ok":false,"error":"Не удалось скопировать резервную версию"}
+		current=previous
+	# Preserve a rollback version if available. Do not lose a usable active game
+	# if the old backup itself was incomplete.
+	if valid(previous) and previous.get("commit")!=current.get("commit") and migrate_version(previous):
+		if not atomic_write(state_path("current.bak"),previous):
+			return {"ok":false,"error":"Не удалось записать резервную версию"}
+	var pending := read("user://pending-update.json")
+	if valid(pending) and pending.has("patch_chunks") and pending.get("commit")!=current.get("commit"):
+		var folder := directory(pending)
+		if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+			return {"ok":false,"error":"Не удалось перенести незавершённый патч"}
+		for name in ["NextRound.exe","NextRound.pck","NextRound.exe.part","NextRound.pck.part"]:
+			var source := legacy_directory(pending).path_join(name)
+			var target := folder.path_join(name)
+			if not FileAccess.file_exists(source) or FileAccess.file_exists(target): continue
+			var temp := target+".migration"
+			if DirAccess.copy_absolute(source,temp)!=OK or DirAccess.rename_absolute(temp,target)!=OK:
+				DirAccess.remove_absolute(temp)
+				return {"ok":false,"error":"Не удалось перенести скачанные части патча"}
+		# The incremental updater rechecks all staged bytes before reuse.
+		if not atomic_write(state_path("pending-update.json"),pending):
+			return {"ok":false,"error":"Не удалось сохранить выбранный патч"}
+	if valid(current) and not atomic_write(state_path("current.json"),current):
+		return {"ok":false,"error":"Не удалось записать установленную версию"}
+	return {"ok":true,"migrated":true}
 
 static func source(m: Dictionary, name: String) -> String:
 	return BASE + "download/nr-game-" + str(m["commit"]) + "/" + name
@@ -47,7 +130,7 @@ static func atomic_write(path: String, data: Dictionary) -> bool:
 	return DirAccess.rename_absolute(temp,path)==OK
 
 static func installed() -> Dictionary:
-	for path in ["user://current.json", "user://current.bak"]:
+	for path in [state_path("current.json"),state_path("current.bak")]:
 		var m := read(path)
 		if valid(m): return m
 	return {}
@@ -90,8 +173,8 @@ static func activate(m: Dictionary) -> bool:
 	if not verify(m): return false
 	var old := installed()
 	if valid(old) and old["commit"] != m["commit"] and verify(old):
-		if not atomic_write("user://current.bak",old): return false
-	return atomic_write("user://current.json",m)
+		if not atomic_write(state_path("current.bak"),old): return false
+	return atomic_write(state_path("current.json"),m)
 
 # Godot standalone footer: little-endian uint64 pack length, then GDPC.
 # The separate package must match its published manifest before activation.

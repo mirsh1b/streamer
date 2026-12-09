@@ -19,6 +19,7 @@ var launch_started_ms := 0
 var launch_poll_ms := 0
 var game_ready := false
 var launch_worker: Thread
+var migration_worker: Thread
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
 var play: Button
@@ -73,7 +74,7 @@ func _ready() -> void:
 		return
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
-	var saved_patch := U.read("user://pending-update.json")
+	var saved_patch := U.read(U.state_path("pending-update.json"))
 	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"): pending_patch=saved_patch
 	settings = U.read("user://settings.json")
 	auto_update = bool(settings.get("auto_check",true))
@@ -86,6 +87,8 @@ func _ready() -> void:
 	add_child(http)
 	build()
 	refresh()
+	if U.migration_needed():
+		await migrate_installation()
 	var confirm_index := args.find("--confirm-launcher-update")
 	if confirm_index>=0 and args.size()>confirm_index+1:
 		await get_tree().process_frame
@@ -110,6 +113,31 @@ func _ready() -> void:
 		add_child(timer)
 		timer.start()
 		if not OS.has_environment("NR_LAUNCHER_TEST"): periodic_check.call_deferred()
+
+func migrate_installation() -> void:
+	busy=true
+	status.text="Перенос установленной игры…"
+	details.text="Рядом с лаунчером · без скачивания"
+	refresh()
+	migration_worker=Thread.new()
+	var result := {"ok":false,"error":"Не удалось запустить перенос"}
+	if migration_worker.start(Callable(U,"migrate_legacy"))==OK:
+		while migration_worker.is_alive(): await get_tree().process_frame
+		result=migration_worker.wait_to_finish()
+	migration_worker=null
+	local=U.installed()
+	var saved_patch := U.read(U.state_path("pending-update.json"))
+	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"):
+		pending_patch=saved_patch
+	busy=false
+	if result.get("ok",false):
+		status.text="Игра перенесена · можно играть" if U.launch_present(local) else "Папка патча перенесена"
+		details.text="Файлы рядом с лаунчером"
+	else:
+		status.text="Не удалось перенести игру"
+		details.text=str(result.get("error",""))
+	log_download("Перенос: "+JSON.stringify(result))
+	refresh()
 
 func _self_supported() -> bool:
 	return OS.get_name()=="Windows" and not OS.has_feature("editor")
@@ -358,11 +386,12 @@ func show_tab(tab: int) -> void:
 			self_toggle.button_pressed = auto_self
 			self_toggle.toggled.connect(func(value): auto_self=value; _save_settings())
 			overlay.add_child(self_toggle)
-			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.ROOT),false,overlay).name = "OpenGameFolder"
+			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),false,overlay).name = "OpenGameFolder"
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
 			button("Открыть сохранения",Rect2(35,330,300,52),func(): open_folder(game_data_path()),false,overlay).name = "OpenSaves"
-			label("Сохранения игры не входят в папку установки.",Rect2(35,410,1400,45),20,MUTED,false,overlay)
+			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,400,1400,40),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
+			label("Сохранения остаются в AppData · перенос папки игры их не удаляет.",Rect2(35,435,1400,30),16,MUTED,false,overlay)
 			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,465,1400,45),20,ORANGE,false,overlay)
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -610,6 +639,7 @@ func curl_fallback(url: String, path: String, size: int, digest: String) -> bool
 
 func _exit_tree() -> void:
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
+	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
 	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
 func file_matches(path: String, size: int, digest: String) -> bool:
@@ -871,7 +901,7 @@ func update_game() -> void:
 
 func discard_pending() -> void:
 	if busy or _game_running(): return
-	if FileAccess.file_exists("user://pending-update.json") and DirAccess.remove_absolute("user://pending-update.json")!=OK:
+	if FileAccess.file_exists(U.state_path("pending-update.json")) and DirAccess.remove_absolute(U.state_path("pending-update.json"))!=OK:
 		status.text = "Не удалось изменить выбранную сборку"
 		return
 	pending_patch={}
@@ -955,12 +985,12 @@ func install(m: Dictionary) -> bool:
 	download_total = 0
 	download_done = 0
 	if m.has("patch_chunks") and local.get("commit")!=m["commit"]:
-		if not U.atomic_write("user://pending-update.json",m): return patch_failed("Не удалось сохранить выбранную сборку")
+		if not U.atomic_write(U.state_path("pending-update.json"),m): return patch_failed("Не удалось сохранить выбранную сборку")
 		pending_patch=m.duplicate(true)
 		return await install_incremental(m,folder)
 	# Reuse identical verified files from the active or previous installation.
 	var pending_files: Array[String] = []
-	var candidates := [local,U.read("user://current.bak")]
+	var candidates := [local,U.read(U.state_path("current.bak"))]
 	for n in U.FILES:
 		var target := folder.path_join(n)
 		var size := int(m["files"][n]["size"])
@@ -1023,7 +1053,7 @@ func finish_install(m: Dictionary) -> bool:
 	local = m.duplicate(true)
 	if pending_patch.get("commit")==m["commit"]:
 		pending_patch={}
-		DirAccess.remove_absolute("user://pending-update.json")
+		DirAccess.remove_absolute(U.state_path("pending-update.json"))
 	busy = false
 	progress.value = 100
 	percent.text = "100%"
@@ -1136,7 +1166,7 @@ func rollback() -> void:
 	if busy or _game_running():
 		status.text = "Сначала заверши загрузку или закрой игру"
 		return
-	var prev := U.read("user://current.bak")
+	var prev := U.read(U.state_path("current.bak"))
 	if U.activate(prev):
 		local = prev
 		pinned_commit = str(prev["commit"])

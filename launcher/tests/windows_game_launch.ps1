@@ -22,8 +22,13 @@ Remove-Item (Join-Path $version 'NextRound.pck') -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $fixture 'manifest.json') (Join-Path $data 'current.json') -Force
 $log = Join-Path $data 'game-startup.log'
 Remove-Item $log -ErrorAction SilentlyContinue
-$installedExe = Join-Path $version 'NextRound.exe'
-$p = Start-Process -FilePath $source -ArgumentList @('--headless','--','--play-installed') -WorkingDirectory $fixture -PassThru
+# Run from a different working directory; the install must be anchored to the
+# launcher executable, including spaces in its parent path.
+$portableLauncher = Join-Path $fixture 'NextRoundLauncher.exe'
+Copy-Item $source $portableLauncher -Force
+$portableRoot = Join-Path $fixture 'NextRound'
+$installedExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
+$p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
 try {
     $ready = $false
     for ($i=0; $i -lt 180; $i++) {
@@ -35,7 +40,10 @@ try {
     if (!$ready) { throw 'Installed game never reached MENU READY through launcher' }
     if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }
     $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
-    if (!$child) { throw 'Game process not running' }
+    if (!$child) { throw 'Game process not running from portable path' }
+    if (!(Test-Path (Join-Path $portableRoot 'current.json'))) { throw 'Portable manifest absent' }
+    if (!(Test-Path (Join-Path $version 'NextRound.exe'))) { throw 'Legacy install unexpectedly deleted' }
+    if ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.files.'NextRound.exe'.sha256) { throw 'Portable EXE hash mismatch' }
     Write-Host "PASS: real exported launcher started installed Windows game to MENU READY without external PCK or game download"
 } finally {
     if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
