@@ -22,6 +22,19 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","NOTIFICATIONS","УВЕДОМЛЕНИЯ"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"5 REQUESTS PER DAY · REPLIES DURING THE DAY": "5 ЗАЯВОК В ДЕНЬ · ОТВЕТЫ В ТЕЧЕНИЕ ДНЯ",
+	"WAITING FOR THEIR RESPONSE": "ОЖИДАЕМ ОТВЕТА ИГРОКА",
+	"WANTS TO PLAY AGAIN": "ХОЧЕТ СЫГРАТЬ ЕЩЁ",
+	"MADE A GOOD IMPRESSION": "ТЫ ПРОИЗВЁЛ ХОРОШЕЕ ВПЕЧАТЛЕНИЕ",
+	"BAD MATCH IMPRESSION": "НЕУДАЧНОЕ ВПЕЧАТЛЕНИЕ ПОСЛЕ МАТЧА",
+	"REMEMBERS YOUR GAMES": "ПОМНИТ ВАШИ МАТЧИ",
+	"RECOGNIZES YOU FROM A MATCH": "УЗНАЁТ ТЕБЯ ПО МАТЧУ",
+	"DOES NOT KNOW YOU YET": "ПОКА НЕ ЗНАЕТ ТЕБЯ",
+	"REMEMBERS YOUR CLUTCH": "ЗАПОМНИЛ ТВОЙ КЛАТЧ",
+	"LIKED YOUR TEAMPLAY": "ОЦЕНИЛ ТВОЮ КОМАНДНУЮ ИГРУ",
+	"IMPRESSED BY YOUR PERFORMANCE": "ВПЕЧАТЛЁН ТВОЕЙ ИГРОЙ",
+	"LIKED YOUR OPENING DUELS": "ОЦЕНИЛ ТВОИ ПЕРВЫЕ КИЛЛЫ",
+	"RESPECTS YOU AS AN OPPONENT": "УВАЖАЕТ ТЕБЯ КАК СОПЕРНИКА",
 	"SEARCH RETIRED PLAYERS": "ПОИСК ЗАВЕРШИВШИХ КАРЬЕРУ",
 	"ROUNDS": "РАУНДЫ",
 	"K / D / A · RATING": "K / D / A · РЕЙТИНГ",
@@ -36,7 +49,7 @@ const RU := {
 	"REQUEST COOLDOWN": "ПОВТОРНАЯ ЗАЯВКА ПОКА НЕДОСТУПНА",
 	"DAILY REQUEST LIMIT": "ДНЕВНОЙ ЛИМИТ ЗАЯВОК",
 	"FRIEND REQUEST SENT": "ЗАЯВКА В ДРУЗЬЯ ОТПРАВЛЕНА",
-	"NOT AN ACCEPTED FRIEND": "ИГРОК НЕ ПОДТВЕРДИЛ ДРУЖБУ",
+	"NOT AN ACCEPTED FRIEND": "НЕТ СОГЛАСИЯ ИГРАТЬ ВМЕСТЕ",
 	"PARTY ELO GAP TOO LARGE": "СЛИШКОМ БОЛЬШАЯ РАЗНИЦА ELO ДЛЯ ПАТИ",
 	"RELATIONSHIP STRAINED": "НАПРЯЖЁННЫЕ ОТНОШЕНИЯ",
 	"PARTY INVITE COOLDOWN": "ПРИГЛАШЕНИЕ В ПАТИ ПОКА НЕДОСТУПНО",
