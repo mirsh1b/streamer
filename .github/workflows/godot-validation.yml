@@ -129,6 +129,13 @@ jobs:
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives
         run: timeout 90s godot --headless --path . --script res://tests/faceit_season_awards_test.gd
+      - name: Validate rating-dependent elite matchmaking
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --script res://tests/elite_matchmaking_test.gd 2>&1 | tee test-output/elite-matchmaking.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/elite-matchmaking.log; then exit 1; fi
+          grep -F 'PASS: Elo-dependent lobby diversity' test-output/elite-matchmaking.log
       - name: Validate wide Elo and night matchmaking
         shell: bash
         run: |

@@ -1251,7 +1251,7 @@ func _run_match() -> void:
 	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
-	var ranges := FaceitRules.search_ranges(career)
+	var ranges := FaceitRules.search_ranges(career,queued_party)
 	var elapsed := 0
 	_update_queue_status(int(ranges[0]), elapsed)
 	_show_page("FACEIT")

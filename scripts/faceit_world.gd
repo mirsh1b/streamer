@@ -483,6 +483,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var wide := rng.randf() < 0.22
 	var pool_size := mini(candidates.size(), 260 if wide else 34)
 	var pool: Array = candidates.slice(0, pool_size)
+	# Unscheduled simulations use the same elite diversity, without changing
+	# explicit search ranges or the ordinary beginner simulation.
+	if search_range < 0 and center >= 2000.0:
+		var preferred_radius := Rules.base_search_radius(center)
+		var preferred: Array = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= preferred_radius)
+		if preferred.size() >= 10-fixed.size():
+			pool = preferred
+			wide = true
 	if search_range >= 0:
 		pool = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= search_range)
 		if pool.size() < 10-fixed.size():

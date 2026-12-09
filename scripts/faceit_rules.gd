@@ -1001,8 +1001,24 @@ static func online_at(id: String, day: int, hour: int) -> bool:
 static func night_queue(hour: int) -> bool:
 	return hour >= 22 or hour < 8
 
-static func search_ranges(career: Dictionary) -> Array:
-	return NIGHT_SEARCH_RANGES if night_queue(queue_hour(career)) else SEARCH_RANGES
+# Elite queues have a smaller population, so allow broader individual Elo gaps
+# from the first stage. Keep the low-rating daytime queue narrow.
+static func base_search_radius(elo: float) -> int:
+	return mini(2000, 100 + maxi(0, floori((elo - 1000.0) / 500.0)) * 250)
+
+static func search_ranges(career: Dictionary, party: Array = []) -> Array:
+	var total := float(career.get("elo",650))
+	var count := 1
+	for id in party:
+		var profile := contact_profile(career,str(id))
+		if not profile.is_empty():
+			total += float(profile.get("elo",650))
+			count += 1
+	var base := base_search_radius(total / float(count))
+	if night_queue(queue_hour(career)):
+		var first := maxi(2000,base+1000)
+		return [first,maxi(3500,first+1000),999999]
+	return [base,maxi(400,base+300),maxi(1000,base+700),maxi(2000,base+1200),maxi(3500,base+2000),999999]
 
 static func queue_hour(career: Dictionary) -> int:
 	if career.get("calendar", {}) is Dictionary and career.get("calendar", {}).has("minute"):

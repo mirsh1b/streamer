@@ -115,8 +115,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var center := float(chosen["elo"])
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
-		var wide_queue := Rules.night_queue(hour) or rng.randf() < 0.15
-		var pool: Array = candidates.duplicate() if wide_queue else candidates.slice(0,mini(30,candidates.size()))
+		var global_queue := Rules.night_queue(hour) or rng.randf() < 0.15
+		var elite_radius := Rules.base_search_radius(center)
+		var wide_queue := global_queue or center >= 2000.0
+		var pool: Array = candidates.duplicate() if global_queue else candidates.slice(0,mini(30,candidates.size()))
+		if not global_queue and center >= 2000.0:
+			var preferred: Array = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= elite_radius)
+			if preferred.size() >= 10:
+				pool = preferred
 		if not chosen in pool:
 			pool[pool.size()-1] = chosen
 		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
