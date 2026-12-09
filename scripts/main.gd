@@ -10,6 +10,8 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
+const ClubMarket = preload("res://scripts/club_market.gd")
+const ClubMarketUI = preload("res://scripts/club_market_ui.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const OverviewGraph = preload("res://scripts/elo_graph.gd")
 const VisualAssets = preload("res://scripts/visual_assets.gd")
@@ -145,6 +147,7 @@ func _ready() -> void:
 	FaceitRules.sync_season(career)
 	startup_stage = "Restoring contracts and tournaments"
 	ProCareer.state(career)
+	ClubMarket.state(career)
 	ProCareer.scout(career)
 	Tournaments.state(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
@@ -379,6 +382,9 @@ func _show_page(page_id: String) -> void:
 		"TOURNAMENTS":
 			top_title.text = "TOURNAMENT CENTRE"
 			TournamentUI.build(self)
+		"MARKET":
+			top_title.text = "CLUB MARKET"
+			ClubMarketUI.build(self)
 		"CLUBS":
 			top_title.text = "CLUB RANKINGS"
 			TournamentUI.clubs(self)
@@ -700,6 +706,7 @@ func _build_pro_scene() -> void:
 	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
 
 	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
+	page_container.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
 	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
@@ -728,14 +735,10 @@ func _build_pro_scene() -> void:
 			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
 			var roster_flow := HFlowContainer.new()
 			tier_card.add_child(roster_flow)
-			var roster: Array = team["players"]
-			var ids: Array = team.get("player_ids", [])
 			var contract: Dictionary = ProCareer.state(career)["contract"]
 			var own_club := str(contract.get("tag", "")) == str(team["tag"]) and int(ProCareer.state(career)["bench_since"]) == 0
-			if own_club:
-				roster_flow.add_child(_profile_button("you", str(career["player_name"]), 24, 0))
-			for i in range(roster.size() - (1 if own_club else 0)):
-				roster_flow.add_child(_profile_button(str(ids[i]) if i < ids.size() else "", str(roster[i]), 24, 0))
+			for member in ProCareer.lineup(career,team,own_club):
+				roster_flow.add_child(_profile_button(str(member["id"]),str(member["name"]),24,0))
 			_add_rule(tier_card)
 
 	var life := LivingWorld.ensure(career)
@@ -1693,6 +1696,7 @@ func _build_career() -> void:
 	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 110)
+	summary.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
 	_career_line(summary,"REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d" % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
 	_career_line(summary, "BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d" % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
@@ -1729,7 +1733,7 @@ func _build_career() -> void:
 		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
 		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
 		_career_line(club,"Win bonus $%d / map · Coach relationship %d / 100" % [int(deal.get("win_bonus",0)),int(s["coach_relation"])])
-		_career_line(club,"Role skill %.0f vs club standard %d" % [Roles.skill(Roles.player_data(career),str(career["preferred_role"])),int(team["rating"])])
+		ClubMarketUI.competition(self,club,str(deal["tag"]))
 		if not s["loan"].is_empty():
 			_career_line(club,"ON LOAN FROM %s · return day %d" % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
 		if int(s["last_coach_day"]) != day:
@@ -1758,8 +1762,10 @@ func _build_career() -> void:
 		if int(offer["rounds"]) < 3:
 			_career_button(market,"REQUEST +15% SALARY","negotiate_salary",tag)
 			_career_button(market,"REQUEST +25% WIN BONUS","negotiate_bonus",tag)
-		if s["loan"].is_empty():
+		if s["loan"].is_empty() and ClubMarket.affordable(career,tag,int(offer["daily"]),int(deal.get("buyout",0)),int(offer.get("win_bonus",0))):
 			_career_button(market,"ACCEPT CONTRACT — "+tag,"sign",tag,true)
+		else:
+			_career_line(market,"Transfer currently unavailable: budget or active loan.")
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
 		_career_line(market,"TRIAL %s · %d / 3 maps · avg %.2f · expires day %d" % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
 		_career_button(market,"PLAY TRIAL MAP","trial_match","",true)

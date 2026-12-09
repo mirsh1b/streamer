@@ -2,13 +2,14 @@ extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Life = preload("res://scripts/living_world.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const World = preload("res://scripts/faceit_world.gd")
-const Life = preload("res://scripts/living_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Market = preload("res://scripts/club_market.gd")
 const TIERS := ["T3", "T2", "T1"]
 const MIN_MATCHES := [15, 15, 20]
 const MIN_SKILL := [55, 70, 85]
@@ -30,6 +31,7 @@ static func state(c: Dictionary) -> Dictionary:
 static func team(tag: String, c: Dictionary = {}) -> Dictionary:
 	if not c.is_empty():
 		World.ensure_world(c)
+		Market.state(c)
 	var divisions := GameData.scene_rosters() if c.is_empty() else Life.scene(c)
 	for tier in divisions:
 		for entry in tier["teams"]:
@@ -138,6 +140,9 @@ static func scout(c: Dictionary) -> void:
 			var tag: String = teams[(index + offset) % teams.size()]["tag"]
 			if tag == current.get("tag", "") or tag == s["trial"].get("tag", ""):
 				continue
+			World.ensure_world(c)
+			if not Market.affordable(c,tag,int(terms(tag)["daily"]),int(current.get("buyout",0))):
+				continue
 			var exists := false
 			for invite in s["invitations"] + s["offers"]:
 				if invite["tag"] == tag:
@@ -190,7 +195,7 @@ static func negotiate(c: Dictionary, tag: String, salary_percent: int, bonus_per
 		item["rounds"] = int(item["rounds"]) + 1
 		var salary := roundi(float(item["daily"]) * clampf(float(salary_percent)/100.0, 1.0, 1.4))
 		var bonus := roundi(float(item["win_bonus"]) * clampf(float(bonus_percent)/100.0, 1.0, 1.5))
-		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]):
+		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]) and Market.affordable(c,tag,salary,int(state(c)["contract"].get("buyout",0)),bonus):
 			item["daily"] = salary
 			item["win_bonus"] = bonus
 			note(c, "%s accepted your counteroffer." % tag)
@@ -220,7 +225,7 @@ static func loan_options(c: Dictionary) -> Array:
 	var tier := maxi(0, TIERS.find(deal["tier"])-1)
 	var tags: Array = []
 	for club in GameData.scene_rosters()[tier]["teams"]:
-		if club["tag"] != deal["tag"]:
+		if club["tag"] != deal["tag"] and Market.affordable(c,str(club["tag"]),maxi(int(deal["daily"]),int(terms(str(club["tag"]))["daily"]))):
 			tags.append(club["tag"])
 	return tags
 
@@ -316,6 +321,8 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 static func tick(c: Dictionary, recovery: int = 0) -> void:
 	var s := state(c)
 	var day := int(c["day"])
+	World.ensure_world(c)
+	Market.advance(c)
 	var contract: Dictionary = s["contract"]
 	if not contract.is_empty():
 		var until := mini(day, int(contract["end"]))
@@ -323,6 +330,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		var amount := elapsed * int(contract["daily"])
 		s["balance"] = int(s["balance"]) + amount
 		s["earned"] = int(s["earned"]) + amount
+		Market.post(c,str(contract["tag"]),"wages",-amount)
 		s["paid_through"] = maxi(int(s["paid_through"]), until)
 		if day >= int(contract["end"]):
 			if not s["loan"].is_empty():
@@ -339,11 +347,13 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 				release(c, "Contract expired")
 		elif int(s["bench_since"]) > 0:
 			s["confidence"] = mini(100, int(s["confidence"]) + recovery)
-			if int(s["confidence"]) >= 55:
+			var contest := Market.competition(c,str(contract["tag"]))
+			if int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-4.0:
 				s["bench_since"] = 0
 				note(c, "Coach restored your starting spot.")
 			elif day - int(s["bench_since"]) >= 14:
 				release(c, "Released after unsuccessful bench period")
+	_update_selection(c)
 	var available: Array = s["offers"]
 	for i in range(available.size()-1,-1,-1):
 		if day >= int(available[i]["expires"]):
@@ -357,6 +367,22 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		note(c, "Trial / offer expired: %s." % trial["tag"])
 		s["trial"] = {}
 	scout(c)
+
+static func _update_selection(c: Dictionary) -> void:
+	var s := state(c)
+	var deal: Dictionary = s["contract"]
+	if deal.is_empty():
+		return
+	World.ensure_world(c)
+	var contest := Market.competition(c,str(deal["tag"]))
+	if int(s["bench_since"]) == 0 and (int(s["confidence"]) <= 25 or (int(s["confidence"]) < 65 and float(contest["best"])-float(contest["score"]) > 8.0)):
+		s["bench_since"] = int(c["day"])
+		var rivals: Array = contest["rivals"]
+		note(c,"Lost %s starting spot to %s." % [contest["role"],str(rivals[0]["name"]) if not rivals.is_empty() else "the reserve"])
+	elif int(s["bench_since"]) > 0 and int(s["confidence"]) >= 55 and float(contest["score"]) >= minf(100.0,float(contest["best"])+2.0):
+		s["bench_since"] = 0
+		note(c,"Won back the starting spot in " + str(contest["role"]))
+
 
 static func release(c: Dictionary, reason: String) -> void:
 	var s := state(c)
@@ -410,8 +436,13 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	if deal.is_empty():
 		return false
 	var previous: Dictionary = s["contract"]
+	World.ensure_world(c)
+	if not Market.affordable(c,tag,int(deal["daily"]),int(previous.get("buyout",0)),int(deal.get("win_bonus",0))):
+		note(c,"Transfer blocked: club cannot afford the contract.")
+		return false
 	if not previous.is_empty():
 		var fee := int(previous.get("buyout",0))
+		Market.transfer(c,str(previous["tag"]),tag,fee)
 		s["transfer_fees"] = int(s["transfer_fees"])+fee
 		s["transfer_history"].push_front({"from":previous["tag"],"to":deal["tag"],"fee":fee,"day":c["day"]})
 		if s["transfer_history"].size()>30:
@@ -444,20 +475,8 @@ static func renew(c: Dictionary) -> bool:
 
 static func lineup(c: Dictionary, t: Dictionary, player: bool) -> Array:
 	World.ensure_world(c)
-	var result: Array = []
-	if player:
-		var own := Roles.player_data(c)
-		own["name"] = c["player_name"]
-		own["elo"] = int(c["elo"])
-		own["development"] = Attributes.ensure(c, "you").duplicate(true)
-		result.append(own)
-	var roster := Life.club_players(c, str(t["tag"]))
-	roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Life.strength(a) > Life.strength(b))
-	for i in range(mini(roster.size(), 4 if player else 5)):
-		var p: Dictionary = roster[i]
-		var snapshot := {"condition": Form.ensure(p).duplicate(true), "id": p["id"], "name": p["name"], "skill": p["skill"], "elo": p["elo"], "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "form": p["career_life"]["form"], "development": Attributes.ensure(p).duplicate(true)}
-		result.append(snapshot)
-	return result
+	return Market.lineup(c,str(t["tag"]),player)
+
 
 static func average(players: Array) -> float:
 	var total := 0.0
@@ -475,7 +494,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 			return false
 	elif int(s["bench_since"]) > 0 or int(c["day"]) >= int(deal["end"]):
 		return false
-	var ours := team(str(deal["tag"]), c)
+	var ours := team(str(deal["tag"]),c)
 	if ours.is_empty():
 		return false
 	var tier := TIERS.find(ours["tier"])
@@ -486,20 +505,22 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 		if candidate != ours["tag"]:
 			rival_tag = candidate
 			break
-	var theirs := team(rival_tag, c)
+	var theirs := team(rival_tag,c)
 	var own_players := lineup(c, ours, true)
 	var enemy_players := lineup(c, theirs, false)
 	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players)}
 	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 	var result := MatchSimulator.new().simulate_match(c, maps[int(c["day"]) % maps.size()], seed_value, lobby)
 	result["opponent"] = theirs["name"]
+	if not trial_match:
+		Market.record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(c["day"]))
+		Market.record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(c["day"])+1)
+		Life.record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"])
+		Life.record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"])
 	Roles.experience(Roles.player_data(c),str(result["scoreboard"][0]["role"]),0.45)
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]))
 	if advance_day:
 		c["day"] = int(c["day"]) + 1
-	if not trial_match:
-		Life.record_pro(c, str(ours["tag"]), own_players, bool(result["won"]), result["scoreboard"])
-		Life.record_pro(c, str(theirs["tag"]), enemy_players, not bool(result["won"]), result["scoreboard"])
 	record(c, trial_match, result)
 	tick(c)
 	return true
@@ -509,6 +530,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	var deal: Dictionary = s["trial"] if trial_match else s["contract"]
 	if deal.is_empty():
 		return
+	World.ensure_world(c)
 	var rating := float(result["player_rating"])
 	var won := bool(result["won"])
 	if result.has("scoreboard"):
@@ -542,9 +564,10 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		var bonus := int(deal.get("win_bonus",0))
 		s["balance"] = int(s["balance"])+bonus
 		s["win_bonuses"] = int(s["win_bonuses"])+bonus
+		Market.post(c,str(deal["tag"]),"bonuses",-bonus)
 	s["best_rating"] = maxf(float(s["best_rating"]),rating)
 	s["reputation"] = clampf(float(s["reputation"])+(1.2 if rating >= 1.05 else 0.3)+(0.5 if won else 0.0),0.0,100.0)
-	var rival_skill := float(team(str(deal["tag"]), c).get("rating",75))
+	var rival_skill := float(Market.competition(c,str(deal["tag"]))["best"])
 	var role_score := Roles.skill(Roles.player_data(c),str(c.get("preferred_role","ENTRY")))
 	var change := 6 if rating >= 1.05 else (-10 if rating < 0.85 else -2)
 	if rating < 1.0 and role_score < rival_skill-12.0:
@@ -558,3 +581,4 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	if int(s["confidence"]) <= 25 and int(s["bench_since"]) == 0:
 		s["bench_since"] = int(c["day"])
 		note(c, "Coach benched you. Train or perform well in FACEIT to regain trust.")
+	_update_selection(c)

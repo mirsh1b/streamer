@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Market = preload("res://scripts/club_market.gd")
 const YEAR := 365
 const MAX_MIXES := 24
 const TIERS := ["T3", "T2", "T1"]
@@ -98,9 +99,13 @@ static func scene(c: Dictionary) -> Array[Dictionary]:
 	for division in divisions:
 		for club in division["teams"]:
 			var roster := club_players(c, str(club["tag"]))
-			if roster.size() != 5:
+			if roster.size() < 5:
 				continue
-			roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return strength(a) > strength(b))
+			if not c.get("club_market",{}).is_empty():
+				roster = Market.lineup(c,str(club["tag"]),false)
+			else:
+				roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return strength(a) > strength(b))
+				roster = roster.slice(0,5)
 			var names: Array = []
 			var ids: Array = []
 			var total := 0.0
@@ -151,69 +156,6 @@ static func _dissolve(s: Dictionary, by_id: Dictionary, id: String, day: int) ->
 		_note(s, p, day, "%s disbanded." % mix["name"])
 	s["mixes"].erase(id)
 	s["disbanded"] = int(s["disbanded"]) + 1
-
-static func _eligible(p: Dictionary, tier: int) -> bool:
-	return int(p["elo"]) >= MIN_ELO[tier] and float(p["skill"]) >= MIN_SKILL[tier] and int(p["matches"]) >= 15
-
-static func _review_clubs(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
-	var market: Array = by_id.values()
-	market.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return strength(a) > strength(b))
-	for tag in s["clubs"]:
-		var club: Dictionary = s["clubs"][tag]
-		var tier := TIERS.find(club["tier"])
-		var offer: Dictionary = club["offer"]
-		if not offer.is_empty() and day >= int(offer["expires"]):
-			var candidate: Dictionary = by_id.get(offer["id"], {})
-			var old_id := str(offer["replace"])
-			var slot: int = club["roster"].find(old_id)
-			if not candidate.is_empty():
-				candidate["career_life"]["offer"] = {}
-				var source := str(candidate["career_life"]["club"])
-				var source_tier := -1 if source.is_empty() else TIERS.find(s["clubs"][source]["tier"])
-				if slot >= 0 and source_tier < tier and _eligible(candidate, tier):
-					var old: Dictionary = by_id[old_id]
-					var source_slot: int = -1 if source.is_empty() else s["clubs"][source]["roster"].find(candidate["id"])
-					if source.is_empty() or (source_slot >= 0 and _eligible(old, source_tier)):
-						var mix_id := str(candidate["career_life"]["mix"])
-						if not mix_id.is_empty():
-							_dissolve(s, by_id, mix_id, day)
-						old["career_life"]["club"] = source
-						old["career_life"]["released_day"] = day
-						old["career_life"]["joined"] = day
-						if not source.is_empty():
-							s["clubs"][source]["roster"][source_slot] = old_id
-						candidate["career_life"]["club"] = tag
-						candidate["career_life"]["joined"] = day
-						club["roster"][slot] = candidate["id"]
-						s["transfers"] = int(s["transfers"]) + 1
-						_note(s, old, day, "%s lost the starting spot at %s%s." % [old["name"], tag, ("; moved to " + source) if not source.is_empty() else ""])
-						_note(s, candidate, day, "%s signed with %s (%s)." % [candidate["name"], tag, club["tier"]])
-			club["offer"] = {}
-		if not club["offer"].is_empty() or club["roster"].is_empty():
-			continue
-		var weakest: Dictionary = by_id[club["roster"][0]]
-		for id in club["roster"]:
-			if strength(by_id[id]) < strength(weakest):
-				weakest = by_id[id]
-		if day - int(weakest["career_life"]["joined"]) < 42:
-			continue
-		# Stagger scouting; avoid replacing a good player every week.
-		if rng.randf() > 0.40 and age(weakest, day) < 30:
-			continue
-		for p in market:
-			var life: Dictionary = p["career_life"]
-			var source := str(life["club"])
-			var source_tier := -1 if source.is_empty() else TIERS.find(s["clubs"][source]["tier"])
-			if source_tier >= tier or not life["offer"].is_empty() or day - int(life["released_day"]) < 28 or not _eligible(p, tier):
-				continue
-			if not source.is_empty() and (day - int(life["joined"]) < 42 or not _eligible(weakest, source_tier)):
-				continue
-			if strength(p) < strength(weakest) + 2.0 and age(weakest, day) < 32:
-				continue
-			club["offer"] = {"id": p["id"], "replace": weakest["id"], "expires": day + 7}
-			life["offer"] = {"club": tag, "expires": day + 7}
-			_note(s, p, day, "%s received a contract offer from %s." % [p["name"], tag])
-			break
 
 static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
 	for id in s["mixes"].keys():
@@ -275,6 +217,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 
 static func daily(c: Dictionary, day: int) -> void:
 	var s := ensure(c)
+	Market.state(c)
 	if day <= int(s["last_day"]):
 		return
 	var rng := _rng("career-day-%d" % day)
@@ -314,8 +257,8 @@ static func daily(c: Dictionary, day: int) -> void:
 			if best != p["preferred_role"]:
 				p["preferred_role"] = best
 				_note(s, p, day, "%s switched role to %s." % [p["name"], best])
+	Market.advance(c,day)
 	if day % 7 == 0:
-		_review_clubs(s, by_id, day, rng)
 		_review_mixes(s, by_id, day, rng)
 		_mix_fixtures(s, by_id, day, rng)
 	s["last_day"] = day

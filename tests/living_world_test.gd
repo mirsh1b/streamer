@@ -12,7 +12,7 @@ func _check(c: Dictionary) -> void:
 	var ids := {}
 	for tag in s["clubs"]:
 		var roster: Array = s["clubs"][tag]["roster"]
-		assert(roster.size() == 5)
+		assert(roster.size() >= 5 and roster.size() <= 7)
 		for id in roster:
 			assert(not ids.has(id), "One player cannot start for two clubs.")
 			ids[id] = true
@@ -51,11 +51,17 @@ func _initialize() -> void:
 		p["development"]["attributes"][key] = 100.0
 	p["development"]["potential"] = 100.0
 	p["career_life"]["birth_day"] = -17 * 365
+	p["development"]["birth_day"] = -17 * 365
+	for role in p["role_skills"]:
+		p["role_skills"][role] = 100.0
 	for tag in s["clubs"]:
 		for id in s["clubs"][tag]["roster"]:
 			var veteran := World.profile(c, id)
 			veteran["career_life"]["joined"] = -100
 			veteran["career_life"]["birth_day"] = -35 * 365
+			veteran["development"]["birth_day"] = -35 * 365
+			for role in veteran["role_skills"]:
+				veteran["role_skills"][role] = 35.0
 			veteran["skill"] = 35.0
 			for key in veteran["development"]["attributes"]:
 				veteran["development"]["attributes"][key] = 35.0
@@ -86,6 +92,7 @@ func _initialize() -> void:
 	# Migration preserves existing FACEIT identity and historical statistics.
 	var legacy := c.duplicate(true)
 	legacy.erase("living_world")
+	legacy.erase("club_market")
 	for npc in legacy["faceit_players"]:
 		npc.erase("career_life")
 	World.ensure_world(legacy)

@@ -2,6 +2,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/game_data.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const Market = preload("res://scripts/club_market.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Life = preload("res://scripts/living_world.gd")
@@ -118,11 +119,17 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			if not Pro.state(c)["history"].is_empty():
 				Pro.state(c)["history"][0]["tournament"] = event["name"]
 		else:
-			var chance := clampf(0.5 + float(int(first["rating"]) - int(second["rating"])) * 0.035, 0.2, 0.8)
+			var chance := clampf(0.5 + (Market.strength(c,a)-Market.strength(c,b)) * 0.035, 0.2, 0.8)
 			var won := rng.randf() < chance
 			var loser_score := rng.randi_range(5, 11)
 			a_score = 13 if won else loser_score
 			b_score = loser_score if won else 13
+		var form_board: Array = board.duplicate()
+		if form_board.is_empty():
+			for npc in ours + theirs:
+				form_board.append({"id":npc["id"],"rating":-1.0})
+		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
+		Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
 		Life.record_pro(c, a, ours, a_score > b_score, board)
 		Life.record_pro(c, b, theirs, b_score > a_score, board)
 		wins_a += int(a_score > b_score)
@@ -165,6 +172,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 		var share := 0.60 if tag == champion else (0.30 if tag == runner else 0.10)
 		var prize := roundi(float(e["prize"]) * share)
 		club["prize"] = int(club["prize"]) + prize
+		Market.post(c,tag,"prizes",prize)
 		club["points"] = int(club["points"]) + (100 if tag == champion else (60 if tag == runner else 25)) * tier_weight
 		if tag == champion:
 			club["titles"] = int(club["titles"]) + 1
@@ -173,6 +181,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 			var personal := roundi(prize * 0.15)
 			var p := Pro.state(c)
 			p["balance"] = int(p["balance"]) + personal
+			Market.post(c,tag,"bonuses",-personal)
 			s["player_prize"] = int(s["player_prize"]) + personal
 			s["player_titles"] = int(s["player_titles"]) + int(tag == champion)
 			if tag == champion and e["tier"] == "T1":

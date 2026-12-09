@@ -1,0 +1,416 @@
+extends RefCounted
+
+# A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
+const Data = preload("res://scripts/game_data.gd")
+const Form = preload("res://scripts/player_form.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const START_CASH = [40000, 200000, 700000]
+const SPONSOR = [330, 1600, 5000]
+const OPERATIONS = [90, 450, 1600]
+const BASE_WAGE = [20, 100, 300]
+const CONTRACT_DAYS = [56, 84, 112]
+const ROSTER_LIMIT = 7
+
+static func _event(s: Dictionary, day: int, kind: String, id: String, origin: String, destination: String, fee: int = 0) -> void:
+	s["news"].push_front({"day":day,"kind":kind,"id":id,"from":origin,"to":destination,"fee":fee})
+	if s["news"].size() > 80:
+		s["news"].pop_back()
+
+static func _profile_index(c: Dictionary) -> Dictionary:
+	var out := {}
+	for p in c.get("faceit_players", []):
+		out[str(p["id"])] = p
+	return out
+
+static func _profile(c: Dictionary, id: String) -> Dictionary:
+	for p in c.get("faceit_players",[]):
+		if str(p["id"]) == id:
+			return p
+	return {}
+
+static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0) -> Dictionary:
+	var daily := maxi(1, roundi(float(BASE_WAGE[tier]) * (0.65 + Roles.skill(p,role)/125.0)))
+	return {"id":p["id"],"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
+
+static func state(c: Dictionary) -> Dictionary:
+	var current: Dictionary = c.get("club_market", {})
+	if not current.is_empty():
+		return current
+	var index := _profile_index(c)
+	var by_name := {}
+	for p in index.values():
+		by_name[str(p["name"])] = p
+	var s := {"clubs":{},"news":[],"last_day":int(c.get("day",1)),"last_market":int(c.get("day",1))-7}
+	var used := {}
+	var pool: Array = index.values()
+	pool.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["elo"]) > int(b["elo"]))
+	var life: Dictionary = c.get("living_world",{})
+	var reserved := {}
+	for tag in life.get("clubs",{}):
+		for id in life["clubs"][tag]["roster"]:
+			reserved[id] = true
+	var divisions := Data.scene_rosters()
+	for tier in range(divisions.size()):
+		for club in divisions[tier]["teams"]:
+			var tag: String = club["tag"]
+			var roster: Array = []
+			var previous: Array = life.get("clubs",{}).get(tag,{}).get("roster",[])
+			for i in range(maxi(6,previous.size())):
+				var role: String = Roles.ROLES[i % 5]
+				var p: Dictionary = {}
+				if i < previous.size():
+					p = index.get(str(previous[i]),{})
+				elif i < 5:
+					p = by_name.get(str(club["players"][i]),{})
+					if not p.is_empty() and used.has(p["id"]):
+						p = {}
+				if p.is_empty():
+					for candidate in pool:
+						if candidate["id"] != "you" and not used.has(candidate["id"]) and not reserved.has(candidate["id"]) and str(candidate.get("preferred_role","")) == role:
+							p = candidate
+							break
+				if p.is_empty():
+					for candidate in pool:
+						if candidate["id"] != "you" and not used.has(candidate["id"]) and not reserved.has(candidate["id"]):
+							p = candidate
+							break
+				if p.is_empty() or used.has(p["id"]):
+					continue
+				used[p["id"]] = true
+				var days := 7 + posmod(str(p["id"]).hash(), CONTRACT_DAYS[tier])
+				roster.append(_new_deal(p,tier,role,int(c["day"]),days))
+			s["clubs"][tag] = {"tag":tag,"tier":tier,"cash":START_CASH[tier],"roster":roster,"income":0,"wages":0,"operations":0,"transfer_in":0,"transfer_out":0,"prizes":0,"bonuses":0,"sponsor":0,"ledger":[]}
+	c["club_market"] = s
+	_sync_life(c,s,int(c["day"]))
+	return s
+
+static func club(c: Dictionary, tag: String) -> Dictionary:
+	return state(c)["clubs"].get(tag,{})
+
+static func post(c: Dictionary, tag: String, category: String, amount: int, day: int = -1) -> void:
+	var b := club(c,tag)
+	if b.is_empty() or amount == 0:
+		return
+	b["cash"] = int(b["cash"])+amount
+	if b.has(category):
+		b[category] = int(b[category])+absi(amount)
+	if amount > 0:
+		b["income"] = int(b["income"])+amount
+	b["ledger"].push_front({"day":int(c["day"]) if day < 0 else day,"category":category,"amount":amount})
+	if b["ledger"].size()>90:
+		b["ledger"].pop_back()
+
+static func wage_bill(c: Dictionary, tag: String) -> int:
+	var b := club(c,tag)
+	var total := 0
+	for d in b.get("roster",[]):
+		total += int(d["daily"])
+	var human: Dictionary = c.get("pro_career",{}).get("contract",{})
+	if human.get("tag","") == tag:
+		total += int(human["daily"])
+	return total
+
+static func affordable(c: Dictionary, tag: String, daily: int, fee: int = 0, bonus: int = 0) -> bool:
+	var b := club(c,tag)
+	if b.is_empty():
+		return false
+	# Keep 14 days of committed expenditure after a signing; bonuses estimated at two weekly wins.
+	var tier := int(b["tier"])
+	var required := fee+14*(wage_bill(c,tag)+daily+OPERATIONS[tier])+4*bonus
+	return int(b["cash"]) >= required
+
+static func transfer(c: Dictionary, origin: String, destination: String, fee: int) -> void:
+	if fee <= 0 or origin == destination:
+		return
+	post(c,destination,"transfer_out",-fee)
+	post(c,origin,"transfer_in",fee)
+
+static func _npc_score(p: Dictionary, d: Dictionary) -> float:
+	return clampf(Roles.skill(p,str(d["role"]))*0.55 + float(p["skill"])*0.15 + float(d.get("form",1.0))*15.0 + float(Form.ensure(p)["confidence"])*0.15,0.0,100.0)
+
+static func competition(c: Dictionary, tag: String) -> Dictionary:
+	var b := club(c,tag)
+	var ps: Dictionary = c.get("pro_career",{})
+	var role := str(c.get("preferred_role","ENTRY"))
+	if not role in Roles.ROLES:
+		role = "ENTRY"
+	var form := 1.0
+	var count := 0
+	for entry in ps.get("history",[]):
+		if not bool(entry.get("trial",false)) and entry.get("tag","")==tag:
+			if count == 0:
+				form = 0.0
+			form += float(entry.get("rating",1.0))
+			count += 1
+			if count == 8:
+				break
+	if count > 0:
+		form /= float(count)
+	var trust := float(ps.get("confidence",60))
+	var player_score := clampf(Roles.skill(Roles.player_data(c),role)*0.55 + float(c["skill"])*0.15 + form*15.0 + trust*0.15,0.0,100.0)
+	var rivals: Array = []
+	for d in b.get("roster",[]):
+		if d["role"] != role:
+			continue
+		var p := _profile(c,str(d["id"]))
+		if not p.is_empty():
+			rivals.append({"id":d["id"],"name":p["name"],"score":_npc_score(p,d),"form":d["form"],"skill":Roles.skill(p,role)})
+	rivals.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["score"]) > float(b["score"]))
+	return {"role":role,"score":player_score,"rivals":rivals,"best":float(rivals[0]["score"]) if not rivals.is_empty() else 0.0}
+
+static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
+	var b := club(c,tag)
+	var result: Array = []
+	var used := {}
+	var human_role := str(c.get("preferred_role","ENTRY"))
+	if not human_role in Roles.ROLES:
+		human_role = "ENTRY"
+	if human:
+		var you := Roles.player_data(c)
+		you["name"] = c["player_name"]
+		you["elo"] = int(c["elo"])
+		you["development"] = Attributes.ensure(c,"you").duplicate(true)
+		you["condition"] = Form.ensure(c).duplicate(true)
+		you["role"] = human_role
+		result.append(you)
+	for role in Roles.ROLES:
+		if human and role == human_role:
+			continue
+		var best: Dictionary = {}
+		var best_score := -1.0
+		for d in b.get("roster",[]):
+			if d["role"] != role or used.has(d["id"]):
+				continue
+			var p := _profile(c,str(d["id"]))
+			if p.is_empty():
+				continue
+			var score := _npc_score(p,d)
+			if score > best_score:
+				best_score = score
+				best = p.duplicate(true)
+		if not best.is_empty():
+			best["role"] = role
+			used[best["id"]] = true
+			result.append(best)
+	for d in b.get("roster",[]):
+		if result.size() >= 5:
+			break
+		if used.has(d["id"]):
+			continue
+		var p := _profile(c,str(d["id"]))
+		if not p.is_empty():
+			result.append(p.duplicate(true))
+			used[p["id"]] = true
+	return result
+
+static func strength(c: Dictionary, tag: String) -> float:
+	var five := lineup(c,tag,false)
+	var total := 0.0
+	for p in five:
+		total += float(p["skill"])
+	return total/maxf(1.0,five.size())
+
+static func record_map(c: Dictionary, tag: String, board: Array, won: bool, seed_value: int) -> void:
+	var b := club(c,tag)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var played := {}
+	for p in board:
+		played[str(p["id"])] = float(p.get("rating",1.0))
+	for d in b.get("roster",[]):
+		if not played.has(d["id"]):
+			continue
+		var p := _profile(c,str(d["id"]))
+		if p.is_empty():
+			continue
+		var rating := float(played[d["id"]])
+		if rating < 0.0:
+			rating = clampf(0.7+float(p["skill"])*0.004+(0.10 if won else -0.07)+rng.randfn(0.0,0.13),0.35,1.8)
+		d["form"] = snappedf(lerpf(float(d["form"]),rating,0.30),0.01)
+		d["maps"] = int(d["maps"])+1
+		Roles.experience(p,str(d["role"]),0.12)
+
+static func free_agents(c: Dictionary) -> Array:
+	var used := {}
+	for b in state(c)["clubs"].values():
+		for d in b["roster"]:
+			used[d["id"]] = true
+	var pool: Array = []
+	for p in c.get("faceit_players",[]):
+		if not used.has(p["id"]) and int(p["elo"]) >= 1400:
+			pool.append(p)
+	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
+	return pool
+
+static func _find_candidate(pool: Array, role: String, tier: int, minimum: float) -> Dictionary:
+	var best: Dictionary = {}
+	var score := minimum
+	for p in pool:
+		if str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+			continue
+		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2
+		if rating > score:
+			score = rating
+			best = p
+	return best
+
+static func _market_day(c: Dictionary, day: int) -> void:
+	var s := state(c)
+	var pool := free_agents(c)
+	for tag in s["clubs"]:
+		var b: Dictionary = s["clubs"][tag]
+		var tier := int(b["tier"])
+		var roster: Array = b["roster"]
+		for i in range(roster.size()-1,-1,-1):
+			var d: Dictionary = roster[i]
+			if day < int(d["end"]):
+				continue
+			var p := _profile(c,str(d["id"]))
+			var role_count := 0
+			for member in roster:
+				if member["role"] == d["role"]:
+					role_count += 1
+			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0) if not p.is_empty() else {}
+			# Preserve a legal five even during financial trouble; release extras or replace expired starters.
+			if role_count > 1 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
+				roster.remove_at(i)
+				if not p.is_empty():
+					pool.append(p)
+				_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
+			elif not candidate.is_empty():
+				var next := _new_deal(candidate,tier,str(d["role"]),day)
+				if affordable(c,tag,maxi(0,int(next["daily"])-int(d["daily"]))):
+					roster[i] = next
+					pool.erase(candidate)
+					if not p.is_empty():
+						pool.append(p)
+					_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
+					_event(s,day,"SIGN",str(candidate["id"]),"FREE",tag)
+				else:
+					d["end"] = day+14
+			else:
+				d["end"] = day+CONTRACT_DAYS[tier]
+				_event(s,day,"RENEW",str(d["id"]),tag,tag)
+		# A club can sign a sixth reserve from the free pool.
+		if roster.size() < 6:
+			var role: String = Roles.ROLES[posmod(day+str(tag).hash(),5)]
+			var p := _find_candidate(pool,role,tier,0.0)
+			if not p.is_empty():
+				var deal := _new_deal(p,tier,role,day)
+				if affordable(c,tag,int(deal["daily"])):
+					roster.append(deal)
+					pool.erase(p)
+					_event(s,day,"SIGN",str(p["id"]),"FREE",tag)
+		# Richer clubs may buy an upgrade from another club, but only a spare for that role.
+		if roster.size() >= ROSTER_LIMIT:
+			continue
+		var best_deal: Dictionary = {}
+		var best_origin := ""
+		var best_value := 0.0
+		for other in s["clubs"]:
+			if other == tag:
+				continue
+			var seller: Dictionary = s["clubs"][other]
+			if int(seller["tier"]) > tier or seller["roster"].size() <= 5:
+				continue
+			for d in seller["roster"]:
+				var same_role := 0
+				for mate in seller["roster"]:
+					if mate["role"] == d["role"]:
+						same_role += 1
+				if same_role < 2:
+					continue
+				var p := _profile(c,str(d["id"]))
+				if p.is_empty():
+					continue
+				var value := _npc_score(p,d)
+				var local_best := 0.0
+				for local in roster:
+					if local["role"] == d["role"]:
+						var lp := _profile(c,str(local["id"]))
+						if not lp.is_empty():
+							local_best = maxf(local_best,_npc_score(lp,local))
+				if value-local_best > maxf(5.0,best_value) and affordable(c,tag,int(d["daily"]),int(d["buyout"])):
+					best_value = value-local_best
+					best_deal = d
+					best_origin = other
+		if not best_deal.is_empty():
+			var fee := int(best_deal["buyout"])
+			s["clubs"][best_origin]["roster"].erase(best_deal)
+			var bought := best_deal.duplicate(true)
+			bought["end"] = day+CONTRACT_DAYS[tier]
+			roster.append(bought)
+			transfer(c,best_origin,tag,fee)
+			_event(s,day,"TRANSFER",str(bought["id"]),best_origin,tag,fee)
+
+static func advance(c: Dictionary, through_day: int = -1) -> void:
+	var s := state(c)
+	var today := int(c["day"]) if through_day < 0 else through_day
+	for day in range(int(s["last_day"])+1,today+1):
+		for tag in s["clubs"]:
+			var b: Dictionary = s["clubs"][tag]
+			var tier := int(b["tier"])
+			var wages := 0
+			for d in b["roster"]:
+				wages += int(d["daily"])
+			post(c,tag,"sponsor",SPONSOR[tier],day)
+			post(c,tag,"operations",-OPERATIONS[tier],day)
+			post(c,tag,"wages",-wages,day)
+		if day-int(s["last_market"]) >= 7:
+			_market_day(c,day)
+			_sync_life(c,s,day)
+			s["last_market"] = day
+		s["last_day"] = day
+
+# Living World remains the source of player relationships and career history.
+# Market contracts are the sole authority for professional membership.
+static func _sync_life(c: Dictionary, s: Dictionary, day: int) -> void:
+	var life: Dictionary = c.get("living_world",{})
+	if life.is_empty():
+		return
+	var index := _profile_index(c)
+	var assigned := {}
+	var moved := {}
+	for tag in s["clubs"]:
+		var ids: Array = []
+		for d in s["clubs"][tag]["roster"]:
+			var id := str(d["id"])
+			assigned[id] = tag
+			ids.append(id)
+		if life["clubs"].has(tag):
+			life["clubs"][tag]["roster"] = ids
+			life["clubs"][tag]["offer"] = {}
+	for p in index.values():
+		var id := str(p["id"])
+		var data: Dictionary = p.get("career_life",{})
+		if data.is_empty():
+			continue
+		var old := str(data.get("club",""))
+		var next := str(assigned.get(id,""))
+		data["offer"] = {}
+		if old == next:
+			continue
+		data["club"] = next
+		data["joined"] = day
+		if next.is_empty():
+			data["released_day"] = day
+		else:
+			if not str(data.get("mix","")).is_empty():
+				moved[str(data["mix"])] = true
+			life["transfers"] = int(life["transfers"])+1
+		var event := {"day":day,"id":id,"text":"%s: %s → %s" % [p["name"],old if not old.is_empty() else "FREE",next if not next.is_empty() else "FREE"]}
+		data["events"].push_front(event.duplicate())
+		while data["events"].size()>12:
+			data["events"].pop_back()
+		life["events"].push_front(event)
+		while life["events"].size()>80:
+			life["events"].pop_back()
+	for mix_id in moved:
+		if not life["mixes"].has(mix_id):
+			continue
+		for member in life["mixes"][mix_id]["roster"]:
+			if index.has(member):
+				index[member]["career_life"]["mix"] = ""
+		life["mixes"].erase(mix_id)
+		life["disbanded"] = int(life["disbanded"])+1
