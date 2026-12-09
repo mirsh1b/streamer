@@ -24,6 +24,7 @@ func _initialize() -> void:
 			var n := int(entry["number"])
 			var alive: Array[bool] = [true, true, true, true, true, true, true, true, true, true]
 			var planted := false
+			var objective_ended := false
 			var kill_counts: Array[int] = [0, 0]
 			var damage: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 			for purchase in entry["purchases"]:
@@ -46,6 +47,8 @@ func _initialize() -> void:
 					planted = true
 				elif kind == "defuse" or kind == "explode":
 					assert(planted, "Objective event requires a prior plant.")
+					assert(not objective_ended, "Bomb must resolve once.")
+					objective_ended = true
 				elif kind == "kill":
 					assert(alive[target] and (actor < 5) != (target < 5))
 					alive[target] = false
@@ -53,6 +56,16 @@ func _initialize() -> void:
 				if event.has("damage"):
 					damage[actor] += int(event["damage"])
 			assert(kill_counts[0] == entry["our_kills"] and kill_counts[1] == entry["enemy_kills"])
+			assert(entry["buy_plans"].size() == 2 and entry["team_budgets"].size() == 2)
+			assert(int(entry["alive_counts"][0]) == 5 - kill_counts[1] and int(entry["alive_counts"][1]) == 5 - kill_counts[0])
+			if planted:
+				assert(objective_ended, "Every plant must end in defuse or explosion.")
+			for purchase in entry["purchases"]:
+				var team := 0 if int(purchase["player"]) < 5 else 1
+				if entry["buy_plans"][team] == "SAVE":
+					assert(int(purchase["spent"]) == 0)
+				if entry["reason"] == "TIME EXPIRED" and team == (1 if entry["side"] == "CT" else 0) and bool(purchase["saved"]):
+					assert(int(purchase["reward"]) == 0)
 			var side := 0 if entry["winner"] == "YOU" else 1
 			prior[side] += 1
 			assert(prior[0] == entry["our_score"] and prior[1] == entry["enemy_score"])
@@ -71,6 +84,21 @@ func _initialize() -> void:
 	for kind in ["kill", "plant", "defuse", "explode", "flash", "grenade", "clutch"]:
 		assert(kinds.has(kind), "Missing event: " + kind)
 	assert(overtime > 0)
+	var economy := MatchSimulator.new()
+	economy.start_match(career, "MIRAGE", 55)
+	assert(economy.economy_preview(0)["plan"] == "PISTOL")
+	economy.play_round()
+	for i in range(5):
+		economy.players[i]["money"] = 2000
+		economy.players[i]["saved"] = false
+	assert(economy.economy_preview(0)["plan"] == "SAVE")
+	assert(economy.economy_preview(0, "FORCE")["plan"] == "FORCE")
+	for i in range(3):
+		economy.players[i]["money"] = 4000
+	assert(economy.economy_preview(0)["plan"] == "FULL")
+	var planned := economy.play_round()
+	assert(planned["buy_plans"][0] == "FULL")
+	assert(planned["team_budgets"][0]["ready"] == 3)
 	var a := MatchSimulator.new()
 	var b := MatchSimulator.new()
 	var first := a.start_match(career, "MIRAGE", 42)

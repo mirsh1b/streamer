@@ -6,6 +6,8 @@ const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
 const MAP_BONUS = {"MIRAGE": 2.0, "INFERNO": 1.0, "ANCIENT": 3.0, "NUKE": 4.0, "ANUBIS": -1.0}
 const TACTICS = ["BALANCED", "FAST", "DEFAULT"]
 const BUY_MODES = ["AUTO", "FORCE", "SAVE"]
+const FULL_BUY_CASH := 3700
+const MAX_REGULAR_OVERTIME_INDEX := 204
 const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
 var rng := RandomNumberGenerator.new()
 var result: Dictionary = {}
@@ -14,6 +16,7 @@ var score: Array[int] = [0, 0]
 var morale: Array[float] = [0.0, 0.0]
 var cohesion: Array[float] = [0.0, 0.0]
 var loss_streak: Array[int] = [0, 0]
+var decider_team := -1
 var starts_ct := false
 var our_elo := 650
 var enemy_elo := 650
@@ -36,6 +39,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	loss_streak = [0, 0]
 	cohesion = [0.0, 0.0]
 	finished = false
+	decider_team = -1
 	players = []
 	our_elo = int(career.get("elo", 650))
 	enemy_elo = clampi(our_elo + rng.randi_range(-90, 90), 450, 2800)
@@ -101,6 +105,45 @@ func _spend(p: Dictionary, amount: int) -> bool:
 	p["money"] -= amount
 	return true
 
+# A rifle already carried over counts toward the next coordinated buy.
+func _team_budget(side: int) -> Dictionary:
+	var cash := 0
+	var ready := 0
+	var carried := 0
+	for i in range(side * 5, side * 5 + 5):
+		var p: Dictionary = players[i]
+		var has_rifle := bool(p["saved"]) and str(p["weapon"]) in ["RIFLE", "AWP"]
+		cash += int(p["money"])
+		carried += int(has_rifle)
+		ready += int(has_rifle or int(p["money"]) >= FULL_BUY_CASH)
+	return {"cash": cash, "ready": ready, "carried": carried}
+
+func _auto_plan(side: int, pistol: bool) -> String:
+	if pistol:
+		return "PISTOL"
+	var budget := _team_budget(side)
+	if int(budget["ready"]) >= 3:
+		return "FULL"
+	var rival := 1 - side
+	if score[rival] >= 12 and score[rival] > score[side]:
+		return "FORCE"
+	if int(budget["carried"]) >= 2 and int(budget["cash"]) >= 11000:
+		return "FORCE"
+	return "SAVE"
+
+func economy_preview(side: int, requested: String = "AUTO") -> Dictionary:
+	if players.size() != 10 or finished:
+		return {}
+	var index: int = result["rounds"].size()
+	if index == 0 or index == 12:
+		return {"cash": 4000, "ready": 0, "carried": 0, "plan": "SAVE" if requested == "SAVE" else "PISTOL", "reset": true}
+	if index >= 24 and (index - 24) % 3 == 0:
+		return {"cash": 50000, "ready": 5, "carried": 0, "plan": "FULL" if requested == "AUTO" else requested, "reset": true}
+	var budget := _team_budget(side)
+	budget["plan"] = _auto_plan(side, false) if requested == "AUTO" else requested
+	budget["reset"] = false
+	return budget
+
 func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 	var p: Dictionary = players[i]
 	var before := int(p["money"])
@@ -118,7 +161,7 @@ func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 		if p["weapon"] == "PISTOL" or p["weapon"] == "SMG":
 			if role == "AWP" and int(p["money"]) >= 5600 and _spend(p, 4750):
 				p["weapon"] = "AWP"
-			elif int(p["money"]) >= (2700 if force else 3700) and _spend(p, 2700):
+			elif int(p["money"]) >= (2700 if force else FULL_BUY_CASH) and _spend(p, 2700):
 				p["weapon"] = "RIFLE"
 			elif (force or int(p["money"]) >= 2400) and _spend(p, 1250):
 				p["weapon"] = "SMG"
@@ -187,6 +230,13 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 	elif index >= 24 and (index - 24) % 3 == 0:
 		_reset_economy(10000)
 	var enemy_tactic: String = TACTICS[rng.randi_range(0, TACTICS.size() - 1)]
+	var plans: Array[String] = [_auto_plan(0, pistol) if buy_mode == "AUTO" else buy_mode, _auto_plan(1, pistol)]
+	if pistol and buy_mode != "SAVE":
+		plans[0] = "PISTOL"
+	var budgets: Array = [_team_budget(0), _team_budget(1)]
+	var emergency := index >= MAX_REGULAR_OVERTIME_INDEX
+	if emergency and decider_team < 0:
+		decider_team = 0 if our_elo >= enemy_elo else 1
 	var buys: Array = []
 	var events: Array = []
 	var deltas: Array[Dictionary] = []
@@ -195,13 +245,13 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 	var team_rifles: Array[int] = [0, 0]
 	for i in range(10):
 		var team_index := 0 if i < 5 else 1
-		var buy := _buy(i, buy_mode if team_index == 0 else "AUTO", pistol, team_index == ct_team)
+		var buy := _buy(i, plans[team_index], pistol, team_index == ct_team)
 		buys.append(buy)
 		team_buy[team_index] += int(buy["spent"])
-		team_rifles[team_index] += int(buy["weapon"] != "PISTOL")
+		team_rifles[team_index] += int(str(buy["weapon"]) in ["RIFLE", "AWP"])
 		deltas.append({"kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0, "traded": false})
 	var site := "A" if rng.randf() < 0.5 else "B"
-	_event(events, "buy", -1, -1, "BUY · $%d vs $%d · %s / %s" % [team_buy[0], team_buy[1], buy_mode, tactic])
+	_event(events, "buy", -1, -1, "BUY · %s $%d vs %s $%d · %s" % [plans[0], team_buy[0], plans[1], team_buy[1], tactic])
 	var planted := false
 	var plant_step := -1
 	var winner := -1
@@ -236,7 +286,8 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			break
 		# A plant is a real objective: subsequent eliminations alone may not win the round.
 		var t_tactic: String = tactic if t_team == 0 else enemy_tactic
-		if not planted and step >= 2 and rng.randf() < (0.50 if t_tactic == "FAST" else 0.34):
+		var plant_chance := clampf((0.42 if t_tactic == "FAST" else (0.28 if t_tactic == "DEFAULT" else 0.34)) + 0.065 * float(alive[t_team].size() - alive[ct_team].size()), 0.08, 0.75)
+		if not emergency and not planted and step >= 2 and rng.randf() < plant_chance:
 			var planter: int = alive[t_team].back()
 			planted = true
 			plant_step = step
@@ -247,7 +298,19 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			reason = "BOMB EXPLODED"
 			_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
 			break
-		if not planted and step >= 6 and rng.randf() < 0.25:
+		if not emergency and planted and alive[ct_team].size() <= 2 and alive[t_team].size() >= alive[ct_team].size() + 2 and step - plant_step >= 2:
+			var valuable := false
+			for member in alive[ct_team]:
+				if str(players[member]["weapon"]) in ["RIFLE", "AWP"]:
+					valuable = true
+			if valuable and rng.randf() < 0.65:
+				for member in alive[ct_team]:
+					_event(events, "save", member, -1, "%s saved %s" % [_name(member), players[member]["weapon"]])
+				winner = t_team
+				reason = "BOMB EXPLODED"
+				_event(events, "explode", -1, -1, "CT saved equipment · bomb exploded")
+				break
+		if not emergency and not planted and step >= 6 and rng.randf() < 0.25:
 			winner = ct_team
 			reason = "TIME EXPIRED"
 			_event(events, "time", -1, -1, "Round timer expired")
@@ -261,20 +324,20 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			powers.append(_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic))
 		var first := _pick(alive[0], powers)
 		var second := _pick(alive[1], powers)
-		var chance := clampf(0.5 + (powers[first] - powers[second]) / 125.0, 0.08, 0.92)
+		var numbers := float(alive[0].size() - alive[1].size())
+		var chance := clampf(0.5 + (powers[first] - powers[second]) / 125.0 + numbers * 0.035, 0.08, 0.92)
 		var killer := first if rng.randf() < chance else second
 		var victim := second if killer == first else first
 		var trade := false
-		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < 0.17 + cohesion[last_loser] * 0.22:
+		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < (0.12 + cohesion[last_loser] * 0.20) * minf(1.0, float(alive[last_loser].size()) / 3.0):
 			killer = _pick(alive[last_loser], powers)
 			victim = last_killer
 			trade = true
 		# Extremely long overtime is bounded without fabricating scoreboard kills.
 		# The emergency decider uses the stronger roster's duel advantage.
-		if index >= 204:
-			var advantaged := 0 if our_elo >= enemy_elo else 1
-			killer = first if advantaged == 0 else second
-			victim = second if advantaged == 0 else first
+		if emergency:
+			killer = first if decider_team == 0 else second
+			victim = second if decider_team == 0 else first
 			trade = false
 		if trade and last_victim >= 0:
 			deltas[last_victim]["traded"] = true
@@ -314,7 +377,8 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		last_victim = victim
 		step += 1
 	if winner == t_team and planted and reason == "ELIMINATION":
-		reason = "SITE SECURED"
+		reason = "BOMB EXPLODED"
+		_event(events, "explode", -1, -1, "Site secured · bomb exploded")
 	if clutch[winner] >= 0 and alive[winner].has(clutch[winner]):
 		_event(events, "clutch", clutch[winner], -1, "%s converted a clutch" % _name(clutch[winner]))
 	_event(events, "round_end", -1, -1, "%s win · %s" % ["CT" if winner == ct_team else "T", reason])
@@ -325,9 +389,9 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			loss_streak[side] = maxi(0, loss_streak[side] - 1)
 			morale[side] = clampf(morale[side] + 1.4, -8.0, 8.0)
 		else:
-			loss_streak[side] = mini(4, loss_streak[side] + 1)
+			loss_streak[side] = mini(5, loss_streak[side] + 1)
 			morale[side] = clampf(morale[side] - 1.4, -8.0, 8.0)
-		var reward := 3250 if side == winner else 1400 + 500 * maxi(0, loss_streak[side] - 1)
+		var reward := (3500 if reason in ["DEFUSE", "BOMB EXPLODED"] else 3250) if side == winner else 1400 + 500 * maxi(0, loss_streak[side] - 1)
 		if side == t_team and side != winner and planted:
 			reward += 800
 		for i in range(side * 5, side * 5 + 5):
@@ -341,7 +405,11 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			board[i]["rating"] = _rating(board[i], index + 1)
 			var p: Dictionary = players[i]
 			p["saved"] = alive[side].has(i)
-			p["money"] = mini(16000, int(p["money"]) + reward)
+			var payout := 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
+			p["money"] = mini(16000, int(p["money"]) + payout)
+			p["form"] = clampf(float(p["form"]) * 0.86 + float(int(d["kills"]) - int(d["deaths"])) * 0.7, -8.0, 8.0)
+			buys[i]["reward"] = payout
+			buys[i]["saved"] = p["saved"]
 			buys[i]["cash_end"] = p["money"]
 	score[winner] += 1
 	var note := reason
@@ -349,7 +417,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		note = "ECO UPSET · " + note
 	if clutch[winner] >= 0 and alive[winner].has(clutch[winner]):
 		note = "CLUTCH · " + note
-	var entry := {"number": index + 1, "winner": "YOU" if winner == 0 else "OPPONENT", "our_score": score[0], "enemy_score": score[1], "side": "CT" if our_ct else "T", "note": note, "our_kills": round_kills[0], "enemy_kills": round_kills[1], "events": events, "purchases": buys, "player_rounds": deltas, "tactic": tactic, "buy_mode": buy_mode, "reason": reason, "morale": morale.duplicate(), "site": site}
+	var entry := {"number": index + 1, "winner": "YOU" if winner == 0 else "OPPONENT", "our_score": score[0], "enemy_score": score[1], "side": "CT" if our_ct else "T", "note": note, "our_kills": round_kills[0], "enemy_kills": round_kills[1], "events": events, "purchases": buys, "player_rounds": deltas, "tactic": tactic, "buy_mode": buy_mode, "buy_plans": plans, "team_budgets": budgets, "alive_counts": [alive[0].size(), alive[1].size()], "reason": reason, "morale": morale.duplicate(), "site": site}
 	result["rounds"].append(entry)
 	result["our_score"] = score[0]
 	result["enemy_score"] = score[1]

@@ -79,6 +79,7 @@ var room_speed := 1.0
 var room_tactic := "BALANCED"
 var room_buy := "AUTO"
 var room_pause_button: Button
+var room_economy_label: Label
 var room_cells: Array = []
 var room_journal: TextEdit
 var room_journal_round := -1
@@ -273,6 +274,7 @@ func _show_page(page_id: String) -> void:
 	room_phase_label = null
 	room_note_label = null
 	room_pause_button = null
+	room_economy_label = null
 	room_cells.clear()
 	room_journal = null
 	room_journal_round = -1
@@ -863,9 +865,26 @@ func _build_match_controls() -> void:
 	var speeds := [0.5, 1.0, 2.0, 4.0]
 	_room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x"], speeds.find(room_speed), func(i: int) -> void: room_speed = float(speeds[i]))
 	_room_option(controls, "TACTIC", MatchSimulator.TACTICS, MatchSimulator.TACTICS.find(room_tactic), func(i: int) -> void: room_tactic = MatchSimulator.TACTICS[i])
-	_room_option(controls, "BUY PLAN", MatchSimulator.BUY_MODES, MatchSimulator.BUY_MODES.find(room_buy), func(i: int) -> void: room_buy = MatchSimulator.BUY_MODES[i])
+	_room_option(controls, "BUY PLAN", MatchSimulator.BUY_MODES, MatchSimulator.BUY_MODES.find(room_buy), func(i: int) -> void:
+		room_buy = MatchSimulator.BUY_MODES[i]
+		_refresh_economy_preview())
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
 	controls.add_child(room_pause_button)
+	room_economy_label = _label("", 12, TEXT, false)
+	room_economy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(room_economy_label)
+	_refresh_economy_preview()
+
+
+func _refresh_economy_preview() -> void:
+	if not is_instance_valid(room_economy_label) or room_simulator == null:
+		return
+	var ours := room_simulator.economy_preview(0, room_buy)
+	var theirs := room_simulator.economy_preview(1)
+	if ours.is_empty() or theirs.is_empty():
+		room_economy_label.text = "MATCH COMPLETE"
+		return
+	room_economy_label.text = "NEXT ROUND · TEAM BANK $%d · %d/5 rifle-ready · %s\nOPPONENT · $%d · %d/5 rifle-ready · %s%s" % [int(ours["cash"]), int(ours["ready"]), str(ours["plan"]), int(theirs["cash"]), int(theirs["ready"]), str(theirs["plan"]), " · ECONOMY RESET" if bool(ours["reset"]) else ""]
 
 
 func _build_live_board() -> void:
@@ -912,7 +931,7 @@ func _refresh_live_details() -> void:
 		var gear := "—"
 		if i < purchases.size():
 			var buy: Dictionary = purchases[i]
-			gear = "%s · $%d" % [buy["weapon"], int(buy["cash_end"])]
+			gear = "%s · $%d%s" % [buy["weapon"], int(buy["cash_end"]), " · S" if bool(buy.get("saved", false)) else ""]
 		var values := [str(p["name"]), str(p["role"]), str(p["kills"]), str(p["deaths"]), str(p["assists"]), "%.0f" % (float(p["damage"]) / maxf(1.0, float(room_round))), "%.2f" % float(p["rating"]), gear]
 		for j in range(values.size()):
 			var cell: Label = room_cells[i][j]
@@ -1107,11 +1126,15 @@ func _update_room_score() -> void:
 		room_phase_label.text = "ROUND %d / %s" % [room_round, entry["side"]]
 		if is_instance_valid(room_note_label):
 			room_note_label.text = str(entry["note"])
+			var remaining: Array = entry.get("alive_counts", [])
+			if remaining.size() == 2:
+				room_note_label.text += " · %d v %d alive" % [int(remaining[0]), int(remaining[1])]
 	if match_busy and (room_stage != "LIVE" or room_round == 0):
 		room_phase_label.text = room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE"
 	if match_busy and room_paused:
 		room_phase_label.text = "PAUSED · " + room_phase_label.text.trim_prefix("PAUSED · ")
 	_refresh_live_details()
+	_refresh_economy_preview()
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)

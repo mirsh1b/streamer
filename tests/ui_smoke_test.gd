@@ -140,6 +140,7 @@ func _run() -> void:
 	assert(game.get("room_result")["rounds"][0]["buy_mode"] == "SAVE")
 	assert(game.get("room_result")["rounds"][0]["tactic"] == "FAST")
 	assert(game.get("room_cells").size() == 10, "All players must have live scoreboard rows.")
+	assert((game.get("room_economy_label") as Label).text.contains("TEAM BANK"), "Next-round economy must be visible.")
 	assert((game.get("room_journal") as TextEdit).text.contains("R01"))
 	game.set("room_buy", "AUTO")
 	game.set("room_tactic", "BALANCED")
