@@ -33,8 +33,10 @@ func _initialize() -> void:
 	assert(serial == parallel, "Thread count must not change any round or scoreboard.")
 	var compact: Array = Batch.new().run(jobs, true)
 	for i in range(jobs.size()):
-		var direct := Sim.new().simulate_match({}, str(jobs[i]["map"]), int(jobs[i]["seed"]), jobs[i]["lobby"])
-		assert(direct == serial[i], "Background matches must use the live engine.")
+		var reference := Sim.new()
+		reference.power_cache_enabled = false
+		var direct := reference.simulate_match({}, str(jobs[i]["map"]), int(jobs[i]["seed"]), jobs[i]["lobby"])
+		assert(direct == serial[i], "Optimized rounds must match the uncached live engine.")
 		assert(compact[i]["scoreboard"] == direct["scoreboard"])
 		assert(int(compact[i]["round_count"]) == direct["rounds"].size())
 		var kills := 0
@@ -55,9 +57,9 @@ func _initialize() -> void:
 			assert(int(history.back()["engine_version"]) == 2)
 			assert(history.back().has("map") and history.back().has("score"))
 			count += 1
-	var stats: Dictionary = c["background_simulation"]
+	var stats: Dictionary = c["background_simulation"].duplicate(true)
 	assert(count == int(stats["last_maps"]) * 10 and count > 0)
 	World.advance_world(c)
 	assert(c["background_simulation"] == stats)
-	print("PASS: serial/parallel/direct full-ledger parity, immutable snapshots, Elo ledger, actual NPC scoreboards. Serial ms %.1f, parallel ms %.1f, daily maps %d, rounds %d." % [float(serial_usec)/1000.0, float(parallel_usec)/1000.0, int(stats["last_maps"]), int(stats["last_rounds"])])
+	print("PASS: serial/parallel/uncached full-ledger parity, immutable snapshots, Elo ledger, actual NPC scoreboards. Serial ms %.1f, parallel ms %.1f, daily maps %d, rounds %d." % [float(serial_usec)/1000.0, float(parallel_usec)/1000.0, int(stats["last_maps"]), int(stats["last_rounds"])])
 	quit()

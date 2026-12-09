@@ -28,6 +28,8 @@ var starts_ct := false
 var our_elo := 650
 var enemy_elo := 650
 var finished := false
+# Diagnostic switch; production matches always use the exact power cache.
+var power_cache_enabled := true
 
 # The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
@@ -400,7 +402,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			for member in alive[side]:
 				var i := int(member)
 				var key := phase * 8 + int(players[i]["utility"])
-				if power_keys[i] != key:
+				if not power_cache_enabled or power_keys[i] != key:
 					power_keys[i] = key
 					cached_powers[i] = _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
 					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic)

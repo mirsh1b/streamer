@@ -3,6 +3,7 @@ extends SceneTree
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const Batch = preload("res://scripts/npc_match_batch.gd")
 
 func _initialize() -> void:
 	var career := GameData.fresh_career()
@@ -120,6 +121,18 @@ func _initialize() -> void:
 	var world := GameData.fresh_career()
 	FaceitWorld.ensure_world(world)
 	var lobby := FaceitWorld.make_lobby(world, [], "ANCIENT", 77)
+	var jobs: Array = []
+	for seed_value in range(12):
+		var a: Array = world["faceit_players"].slice(seed_value * 10, seed_value * 10 + 5)
+		var b: Array = world["faceit_players"].slice(seed_value * 10 + 5, seed_value * 10 + 10)
+		jobs.append(Batch.job(a, b, "ANCIENT", 2000 + seed_value))
+	var serial: Array = Batch.new().run(jobs, false, true)
+	var parallel: Array = Batch.new().run(jobs, true, true)
+	assert(serial == parallel, "Parallel workers must produce identical round ledgers.")
+	for i in range(jobs.size()):
+		var reference := MatchSimulator.new()
+		reference.power_cache_enabled = false
+		assert(reference.simulate_match({}, "ANCIENT", int(jobs[i]["seed"]), jobs[i]["lobby"]) == parallel[i])
 	var played := simulator.simulate_match(world, "ANCIENT", 77, lobby)
 	FaceitWorld.apply_match(world, lobby, played)
 	for p in played["scoreboard"]:

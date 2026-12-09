@@ -316,8 +316,10 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 	club["maps"] = int(club["maps"]) + 1
 	club["wins"] = int(club["wins"]) + int(won)
 	var ratings := {}
+	var round_counts := {}
 	for row in board:
 		ratings[str(row["id"])] = float(row.get("rating", 1.0))
+		round_counts[str(row["id"])] = int(row.get("rounds", 24))
 	for entry in team:
 		var id := str(entry["id"])
 		if not by_id.has(id):
@@ -328,5 +330,5 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 		life["pro_maps"] = int(life["pro_maps"]) + 1
 		life["pro_wins"] = int(life["pro_wins"]) + int(won)
 		life["pro_rating_sum"] = float(life["pro_rating_sum"]) + rating
-		Form.update(p,"MATCH",int(c["day"]),rating,won,24,true)
+		Form.update(p,"MATCH",int(c["day"]),rating,won,int(round_counts.get(id, 24)),true)
 		life["form"] = float(Form.ensure(p)["form"])-55.0

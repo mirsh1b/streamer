@@ -3,6 +3,13 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+
+func _rating_total(c: Dictionary) -> int:
+	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"])
+	for a in Accounts.state(c)["npc"].values():
+		total += int(a["elo"])
+	return total - int(Accounts.state(c)["minted_elo"])
 const Life = preload("res://scripts/living_world.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Cups = preload("res://scripts/tournaments.gd")
@@ -36,11 +43,11 @@ func _initialize() -> void:
 	_check(c)
 	var p: Dictionary = World.profile(c, "npc_0000")
 	var before := int(p["matches"])
-	var initial := Balance.snapshot(c["faceit_players"])
+	var initial := _rating_total(c)
 	c["day"] = 2
 	World.advance_world(c)
 	var daily := Balance.snapshot(c["faceit_players"])
-	assert(int(initial["total_elo"]) == int(daily["total_elo"]), "Daily background Elo must be conserved.")
+	assert(initial == _rating_total(c), "Daily background Elo must be conserved.")
 	print("BALANCE day 2: ", daily)
 	assert(int(p["matches"]) in [before,before+1])
 	assert(int(p["condition"]["steps"]) == 1)

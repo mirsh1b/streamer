@@ -24,6 +24,10 @@ func _initialize() -> void:
 	for e in s["events"]:
 		assert(e["finished"] and e["matches"].size() == 4 and e["finalists"].size() == 2)
 		assert(e["champion"] != e["runner_up"])
+		for series in e["matches"]:
+			for played_map in series["maps"]:
+				assert(int(played_map["engine_version"]) == 2)
+				assert(int(played_map["round_count"]) == int(played_map["a"]) + int(played_map["b"]))
 		var final: Dictionary = e["matches"][3]
 		assert(maxi(final["a_maps"], final["b_maps"]) == 2)
 		prize += int(e["prize"])
