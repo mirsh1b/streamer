@@ -1,7 +1,14 @@
-import hashlib, json, os, pathlib, sys
+import gzip, hashlib, json, os, pathlib, shutil, sys
 d=pathlib.Path(sys.argv[1])
 p=d/"NextRoundLauncher.exe"
 with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
 number=int(os.environ["GITHUB_RUN_NUMBER"]);attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
 m={"number":number,"attempt":attempt,"tag":f"nr-launcher-build-{number}-{attempt}","commit":os.environ["GITHUB_SHA"],"size":p.stat().st_size,"sha256":digest}
+packed=d/"NextRoundLauncher.exe.gz"
+with p.open("rb") as src, packed.open("wb") as dst:
+    with gzip.GzipFile(filename="",mode="wb",fileobj=dst,compresslevel=6,mtime=0) as out:
+        shutil.copyfileobj(src,out)
+with packed.open("rb") as f: compressed_digest=hashlib.file_digest(f,"sha256").hexdigest()
+if packed.stat().st_size <= p.stat().st_size:
+    m.update(compressed_size=packed.stat().st_size,compressed_sha256=compressed_digest)
 (d/"launcher-manifest.json").write_text(json.dumps(m),encoding="utf-8")
