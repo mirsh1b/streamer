@@ -1495,6 +1495,162 @@ const VERIFIED = {
     "ru": "Никита Коченюк сыграл за magic в победной серии против Johnny Speeds на European Pro League Series 4. В первых дуэлях против HEAP счёт составил 2:2.",
     "en": "Nikita Kochenyuk played for magic in its winning series against Johnny Speeds at European Pro League Series 4, going 2–2 in opening duels against HEAP.",
     "source": "https://www.hltv.org/stats/matches/performance/122228/johnny-speeds-vs-magic"
+  },
+  "npc_0107": {
+    "name": "Ag1l",
+    "ru": "Андре Жил остался в SAW при переходе на международный состав весной 2025 года и возвращении к португальской пятёрке летом. Во второй половине года этот состав выиграл 60 карт.",
+    "en": "André Gil remained with SAW through its international experiment in spring 2025 and return to a Portuguese five in summer. That lineup won 60 maps in the second half of the year.",
+    "source": "https://www.hltv.org/stats/teams/lineups/10567/saw"
+  },
+  "npc_0108": {
+    "name": "aragornN",
+    "ru": "Антониу Барбоза впервые подменял MUTiRiS в SAW в ноябре 2023 года. В июне 2025-го перешёл из Rhyno в SAW на постоянной основе.",
+    "en": "António Barbosa stood in for MUTiRiS at SAW in November 2023 before joining permanently from Rhyno in June 2025.",
+    "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
+  },
+  "npc_0109": {
+    "name": "krazy",
+    "ru": "Адониш Нобре выступал за Rhyno с сентября 2023 года и дошёл до финала чемпионата мира IESF 2024. В июне 2025-го подписал контракт с SAW.",
+    "en": "Adones Nobre played for Rhyno from September 2023 and reached the 2024 IESF World Championship final before signing with SAW in June 2025.",
+    "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
+  },
+  "npc_0162": {
+    "name": "cej0t",
+    "ru": "Ян Дыль участвовал в международном эксперименте SAW весной 2025 года. Покинул состав в начале июня, когда организация решила вернуться к португальской пятёрке.",
+    "en": "Jan Dyl took part in SAW's international experiment in spring 2025 and departed in early June as the organization returned to a Portuguese roster.",
+    "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
+  },
+  "npc_0176": {
+    "name": "AZUWU",
+    "ru": "Оскар Белл выступал в англоязычном составе SAW около четырёх месяцев в 2025 году. Вместе с командой сыграл на IEM Melbourne и MESA Nomadic Masters Spring.",
+    "en": "Oscar Bell spent around four months in SAW's English-speaking roster in 2025, attending IEM Melbourne and MESA Nomadic Masters Spring.",
+    "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
+  },
+  "npc_0171": {
+    "name": "Anlelele",
+    "ru": "Антон Хюинь выступал за ECSTATIC как минимум с осени 2024 года. В начале 2026-го продолжил играть в обновлённом составе с nicoodoz и Buzz.",
+    "en": "Anton Huynh represented ECSTATIC from at least autumn 2024 and continued in its revised lineup with nicoodoz and Buzz in early 2026.",
+    "source": "https://www.hltv.org/stats/teams/lineups/11419/ecstatic"
+  },
+  "npc_0172": {
+    "name": "nut nut",
+    "ru": "Мартин Хольм Вестергор выступал в составе ECSTATIC с Kristou в 2025 году. За январь–август эта пятёрка выиграла 135 из 224 карт.",
+    "en": "Martin Holm Vestergaard played alongside Kristou for ECSTATIC in 2025. Their lineup won 135 of 224 maps from January through August.",
+    "source": "https://www.hltv.org/stats/teams/lineups/11419/ecstatic"
+  },
+  "npc_0173": {
+    "name": "sirah",
+    "ru": "Уильям Кьерсгор выступал за ECSTATIC в двух составах 2025 года: сначала с Kristou, затем с acoR. Вторая пятёрка дважды вошла в тройку на LAN.",
+    "en": "William Kjærsgaard played in two ECSTATIC lineups in 2025, first with Kristou and then with acoR. The latter recorded two LAN top-three finishes.",
+    "source": "https://www.hltv.org/stats/teams/lineups/11419/ecstatic"
+  },
+  "npc_0174": {
+    "name": "TMB",
+    "ru": "Томас Бундсбек оставался в ECSTATIC при нескольких изменениях состава с осени 2024 до весны 2026 года. Пятёрка с nicoodoz выиграла 53 из 98 карт.",
+    "en": "Thomas Bundsbæk remained with ECSTATIC through several roster changes from autumn 2024 to spring 2026. Its lineup with nicoodoz won 53 of 98 maps.",
+    "source": "https://www.hltv.org/stats/teams/lineups/11419/ecstatic"
+  },
+  "npc_0145": {
+    "name": "bobeksde",
+    "ru": "Весной 2025 года bobeksde выступал за 9INE вместе с mantuu и faveN. К марту 2026-го представлял EYEBALLERS вместе с JW.",
+    "en": "In spring 2025 bobeksde represented 9INE alongside mantuu and faveN. By March 2026 he was playing for EYEBALLERS with JW.",
+    "source": "https://www.hltv.org/ranking/teams/2025/april/14/8113"
+  },
+  "npc_0146": {
+    "name": "dex",
+    "ru": "В марте 2026 года dex выступал за EYEBALLERS вместе с JW и maxster. На 9 марта команда занимала 44-е место в мировом рейтинге HLTV.",
+    "en": "In March 2026 dex represented EYEBALLERS alongside JW and maxster. The team ranked 44th on HLTV on March 9.",
+    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+  },
+  "npc_0150": {
+    "name": "Ro1f",
+    "ru": "Ro1f входил в состав EYEBALLERS с bobeksde и dex, который в марте 2026 года находился в топ-50 мирового рейтинга HLTV.",
+    "en": "Ro1f played in the EYEBALLERS lineup with bobeksde and dex that ranked among HLTV's global top 50 in March 2026.",
+    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+  },
+  "npc_0163": {
+    "name": "kraghen",
+    "ru": "В апреле 2025 года kraghen выступал за 9INE вместе с mantuu. В марте 2026-го продолжал представлять команду в обновлённой пятёрке с bnox и flayy.",
+    "en": "In April 2025 kraghen represented 9INE alongside mantuu. In March 2026 he remained in its revised lineup with bnox and flayy.",
+    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+  },
+  "npc_0164": {
+    "name": "raalz",
+    "ru": "В августе 2025 года raalz выступал за 9INE вместе с phzy и faveN. На 25 августа команда занимала 41-е место в рейтинге HLTV.",
+    "en": "In August 2025 raalz played for 9INE alongside phzy and faveN. The team ranked 41st on HLTV on August 25.",
+    "source": "https://www.hltv.org/ranking/teams/2025/august/25/12959"
+  },
+  "npc_0161": {
+    "name": "bnox",
+    "ru": "В марте 2026 года bnox выступал за 9INE в составе с raalz и cej0t. Команда занимала 45-е место в рейтинге HLTV на 9 марта.",
+    "en": "In March 2026 bnox represented 9INE alongside raalz and cej0t. The team ranked 45th on HLTV on March 9.",
+    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+  },
+  "npc_0115": {
+    "name": "Sonic",
+    "ru": "В августе 2025 года Sonic представлял Wildcard вместе со stanislaw и JBa. На 25 августа состав занимал 37-е место в мировом рейтинге HLTV.",
+    "en": "In August 2025 Sonic represented Wildcard alongside stanislaw and JBa. The lineup ranked 37th globally on HLTV on August 25.",
+    "source": "https://www.hltv.org/ranking/teams/2025/august/25/12959"
+  },
+  "npc_0225": {
+    "name": "cairne",
+    "ru": "В августе 2025 года cairne выступал за TNL вместе с Dawy и onic. На конец месяца команда занимала 35-е место в рейтинге Valve.",
+    "en": "In August 2025 cairne played for TNL alongside Dawy and onic. The team ranked 35th in Valve's standings at the end of the month.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+  },
+  "npc_0226": {
+    "name": "Dawy",
+    "ru": "Dawy представлял TNL на CCT Season 3 Europe Series 4, где состав встретился с португальской командой SAW.",
+    "en": "Dawy represented TNL at CCT Season 3 Europe Series 4, where the lineup faced Portugal's SAW.",
+    "source": "https://www.hltv.org/matches/2384174/tnl-vs-saw-cct-season-3-europe-series-4"
+  },
+  "npc_0227": {
+    "name": "Flierax",
+    "ru": "Flierax входил в пятёрку TNL с nifee в августе 2025 года. На 31 августа команда набрала 1204 очка в рейтинге Valve.",
+    "en": "Flierax played in TNL alongside nifee in August 2025. The team held 1204 Valve ranking points on August 31.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+  },
+  "npc_0228": {
+    "name": "onic",
+    "ru": "onic выступал за TNL в серии против SAW на CCT Season 3 Europe Series 4. Перед матчем команда занимала 31-е место в мировом рейтинге HLTV.",
+    "en": "onic represented TNL against SAW at CCT Season 3 Europe Series 4. The team was ranked 31st globally by HLTV before the match.",
+    "source": "https://www.hltv.org/matches/2384174/tnl-vs-saw-cct-season-3-europe-series-4"
+  },
+  "npc_0259": {
+    "name": "ChildKing",
+    "ru": "В августе 2025 года ChildKing выступал за Rare Atom вместе с kaze и Tiger. На 31 августа китайский состав занимал 36-е место в рейтинге Valve.",
+    "en": "In August 2025 ChildKing played for Rare Atom alongside kaze and Tiger. The Chinese lineup ranked 36th in Valve's standings on August 31.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+  },
+  "npc_0260": {
+    "name": "L1haNg",
+    "ru": "L1haNg представлял Rare Atom в составе с Summer в конце августа 2025 года. Команда набрала 1183 очка в рейтинге Valve.",
+    "en": "L1haNg represented Rare Atom alongside Summer in late August 2025. The team held 1183 Valve ranking points.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+  },
+  "npc_0262": {
+    "name": "Summer",
+    "ru": "Summer выступал за Rare Atom вместе с kaze и ChildKing в августе 2025 года, когда состав входил в топ-40 рейтинга Valve.",
+    "en": "Summer played for Rare Atom alongside kaze and ChildKing in August 2025, when the lineup ranked among Valve's global top 40.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+  },
+  "npc_0220": {
+    "name": "AntyVirus",
+    "ru": "В июле 2026 года AntyVirus выступал за DragonClaw вместе с PeTeRoOo и Brylu. На 22 июля команда занимала 119-е место в рейтинге Valve.",
+    "en": "In July 2026 AntyVirus represented DragonClaw alongside PeTeRoOo and Brylu. The team ranked 119th in Valve's standings on July 22.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2026/july/22?teamId=7969"
+  },
+  "npc_0221": {
+    "name": "fanatyk",
+    "ru": "fanatyk представлял DragonClaw в июле 2026 года в составе с AntyVirus и suonko. На 22 июля команда имела 925 очков Valve.",
+    "en": "fanatyk represented DragonClaw alongside AntyVirus and suonko in July 2026. The team held 925 Valve points on July 22.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2026/july/22?teamId=7969"
+  },
+  "npc_0224": {
+    "name": "suonko",
+    "ru": "suonko входил в состав DragonClaw с fanatyk и Brylu, который в июле 2026 года находился в топ-120 рейтинга Valve.",
+    "en": "suonko played in the DragonClaw lineup with fanatyk and Brylu that ranked in Valve's global top 120 in July 2026.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2026/july/22?teamId=7969"
   }
 }
 const CUSTOM_FICTION = {
