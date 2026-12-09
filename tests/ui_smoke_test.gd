@@ -12,10 +12,13 @@ func _run() -> void:
 	var game := MAIN.instantiate() as Control
 	game.set("preferences_path", "user://ui_prefs_test_%d.cfg" % Time.get_ticks_usec())
 	root.add_child(game)
-	game.call("_set_ui_preferences", "en", 1.0, false, false)
+	game.call("_set_ui_preferences", "en", 0.8, false, false)
 	await process_frame
 	await process_frame
 	assert(float(game.get("match_pacing_scale")) == 1.0)
+	assert(is_equal_approx(root.content_scale_factor, 0.8))
+	var compact_nav: Dictionary = game.get("nav_buttons")
+	assert((compact_nav["OVERVIEW"] as Button).custom_minimum_size.y <= 30.0)
 	game.set("match_pacing_scale", 0.05)
 	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 	for size in sizes:

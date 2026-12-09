@@ -113,7 +113,7 @@ var ladder_sort := "ELO"
 var ladder_search := ""
 var stats_page := 0
 var ui_language := "ru"
-var ui_scale := 1.0
+var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
 var preferences_path := InterfaceUI.PREFS_PATH
 var scoreboard_sort := "RATING"
@@ -223,15 +223,15 @@ func _build_shell() -> void:
 	add_child(shell)
 
 	var sidebar := PanelContainer.new()
-	sidebar.custom_minimum_size = Vector2(246, 0)
+	sidebar.custom_minimum_size = Vector2(194, 0)
 	sidebar.add_theme_stylebox_override("panel", _make_style(SIDEBAR, LINE, 0))
 	shell.add_child(sidebar)
 
 	var side_margin := MarginContainer.new()
-	side_margin.add_theme_constant_override("margin_left", 19)
-	side_margin.add_theme_constant_override("margin_right", 19)
-	side_margin.add_theme_constant_override("margin_top", 25)
-	side_margin.add_theme_constant_override("margin_bottom", 20)
+	side_margin.add_theme_constant_override("margin_left", 10)
+	side_margin.add_theme_constant_override("margin_right", 10)
+	side_margin.add_theme_constant_override("margin_top", 12)
+	side_margin.add_theme_constant_override("margin_bottom", 10)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -241,15 +241,15 @@ func _build_shell() -> void:
 	side_scroll.add_child(side_margin)
 
 	var side_column := VBoxContainer.new()
-	side_column.add_theme_constant_override("separation", 7)
+	side_column.add_theme_constant_override("separation", 3)
 	side_margin.add_child(side_column)
 
 	var brand_row := HBoxContainer.new()
-	brand_row.add_theme_constant_override("separation", 11)
+	brand_row.add_theme_constant_override("separation", 7)
 	side_column.add_child(brand_row)
 
 	var brand_mark := PanelContainer.new()
-	brand_mark.custom_minimum_size = Vector2(38, 38)
+	brand_mark.custom_minimum_size = Vector2(30, 30)
 	brand_mark.add_theme_stylebox_override("panel", _make_style(ACCENT, ACCENT, 9))
 	brand_row.add_child(brand_mark)
 	var brand_mark_label := _label("N", 21, BG, true)
@@ -288,8 +288,10 @@ func _build_shell() -> void:
 		var page_id: String = item["id"]
 		var nav_button := _button(str(item["label"]), Callable(self, "_show_page").bind(page_id), false)
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nav_button.custom_minimum_size = Vector2(0, 36)
-		nav_button.add_theme_font_size_override("font_size", 13)
+		nav_button.custom_minimum_size = Vector2(0, 28)
+		nav_button.clip_text = true
+		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nav_button.add_theme_font_size_override("font_size", 12)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
 
@@ -301,7 +303,7 @@ func _build_shell() -> void:
 	career_status_label = _label(ContractData.status(career), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
 	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
-	menu_button.custom_minimum_size.y = 37
+	menu_button.custom_minimum_size.y = 29
 	side_column.add_child(menu_button)
 
 	var main_column := VBoxContainer.new()
@@ -311,20 +313,20 @@ func _build_shell() -> void:
 	shell.add_child(main_column)
 
 	var topbar := PanelContainer.new()
-	topbar.custom_minimum_size = Vector2(0, 72)
+	topbar.custom_minimum_size = Vector2(0, 47)
 	topbar.add_theme_stylebox_override("panel", _make_style(SIDEBAR, LINE, 0))
 	main_column.add_child(topbar)
 
 	var top_margin := MarginContainer.new()
-	top_margin.add_theme_constant_override("margin_left", 31)
-	top_margin.add_theme_constant_override("margin_right", 31)
-	top_margin.add_theme_constant_override("margin_top", 12)
-	top_margin.add_theme_constant_override("margin_bottom", 12)
+	top_margin.add_theme_constant_override("margin_left", 14)
+	top_margin.add_theme_constant_override("margin_right", 14)
+	top_margin.add_theme_constant_override("margin_top", 5)
+	top_margin.add_theme_constant_override("margin_bottom", 5)
 	topbar.add_child(top_margin)
 
 	var top_row := HBoxContainer.new()
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_row.add_theme_constant_override("separation", 18)
+	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
 
 	top_title = _label("CAREER HUB", 12, TEXT, true)
@@ -351,15 +353,15 @@ func _build_shell() -> void:
 
 	var content_margin := MarginContainer.new()
 	content_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content_margin.add_theme_constant_override("margin_left", 31)
-	content_margin.add_theme_constant_override("margin_right", 31)
-	content_margin.add_theme_constant_override("margin_top", 27)
-	content_margin.add_theme_constant_override("margin_bottom", 38)
+	content_margin.add_theme_constant_override("margin_left", 14)
+	content_margin.add_theme_constant_override("margin_right", 14)
+	content_margin.add_theme_constant_override("margin_top", 12)
+	content_margin.add_theme_constant_override("margin_bottom", 8)
 	scroll.add_child(content_margin)
 
 	page_container = VBoxContainer.new()
 	page_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_container.add_theme_constant_override("separation", 17)
+	page_container.add_theme_constant_override("separation", 8)
 	content_margin.add_child(page_container)
 
 
@@ -522,7 +524,7 @@ func _build_overview() -> void:
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation", 14)
 	intro.add_child(identity)
-	identity.add_child(VisualAssets.view(VisualAssets.avatar("you"), Vector2(78, 78)))
+	identity.add_child(VisualAssets.view(VisualAssets.avatar("you"), Vector2(58, 58)))
 	var identity_text := VBoxContainer.new()
 	identity_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.add_child(identity_text)
@@ -568,9 +570,12 @@ func _build_overview() -> void:
 	_add_stat_card(stats_row, "MATCH RECORD", "%dW  /  %dL" % [wins, losses], "%d matches played" % matches)
 	_add_stat_card(stats_row, "WIN RATE", "%d%%" % roundi(win_rate), "Build consistency")
 	_add_stat_card(stats_row, "PLAYER OVR", "%.1f / 99" % float(career.get("skill", 34.0)), "Individual development")
-	FaceitUI.condition_card(self,page_container,career,true)
+	var analytics_row := HBoxContainer.new()
+	analytics_row.add_theme_constant_override("separation", 8)
+	page_container.add_child(analytics_row)
+	FaceitUI.condition_card(self, analytics_row, career, true)
 
-	var trend := _card(page_container, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
+	var trend := _card(analytics_row, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
 	var graph := OverviewGraph.new()
 	trend.add_child(graph)
 	graph.set_values(career.get("match_archive", []))
@@ -628,7 +633,7 @@ func _build_faceit() -> void:
 	queue_card.add_child(map_row)
 	var map_picker := OptionButton.new()
 	map_picker_ref = map_picker
-	map_picker.custom_minimum_size = Vector2(180, 42)
+	map_picker.custom_minimum_size = Vector2(145, 30)
 	map_picker.add_theme_stylebox_override("normal", _make_style(PANEL_ALT, LINE, 8))
 	map_picker.add_theme_color_override("font_color", TEXT)
 	map_picker.add_theme_font_size_override("font_size", 12)
@@ -1258,7 +1263,7 @@ func _build_round_journal() -> void:
 	room_journal = TextEdit.new()
 	room_journal.editable = false
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	room_journal.custom_minimum_size.y = 205
+	room_journal.custom_minimum_size.y = 145
 	room_journal.add_theme_font_size_override("font_size", 12)
 	box.add_child(room_journal)
 	room_journal_round = -1
@@ -1519,12 +1524,12 @@ func _build_map_cards() -> void:
 		var map_name: String = VisualAssets.MAPS[i]
 		var button := _button(map_name, Callable(self, "_on_map_selected").bind(i), false)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(92, 102)
+		button.custom_minimum_size = Vector2(76, 76)
 		button.icon = VisualAssets.map_art(map_name)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("icon_max_width", 112)
+		button.add_theme_constant_override("icon_max_width", 76)
 		button.toggle_mode = true
 		row.add_child(button)
 		map_cards.append(button)
@@ -1537,6 +1542,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 		var found := PlayerProfile.find(career, id, title)
 		if not found.is_empty():
 			identity = str(found["player"]["id"])
+	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
 	var button := _button(title, Callable(self, "_open_profile").bind(identity), false)
 	button.icon = VisualAssets.avatar(identity if not identity.is_empty() else title)
 	button.expand_icon = true
@@ -1569,19 +1575,19 @@ func _add_stat_card(parent: Control, title: String, value: String, note: String)
 func _card(parent: Control, heading: String = "", subheading: String = "", min_height: float = 0.0) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(0, min_height)
+	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
 	panel.add_theme_stylebox_override("panel", _make_style(PANEL, LINE, 12))
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 8)
 	margin.add_theme_constant_override("margin_bottom", 16)
 	panel.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 5)
 	margin.add_child(column)
 	if not heading.is_empty():
 		var heading_label := _label(heading, 11, TEXT, true)
@@ -1611,9 +1617,10 @@ func _badge(text_value: String, background: Color, foreground: Color) -> PanelCo
 func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	var button := Button.new()
 	button.text = _t(text_value)
-	button.custom_minimum_size = Vector2(0, 43)
+	button.custom_minimum_size = Vector2(0, 30)
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.focus_mode = Control.FOCUS_ALL
-	button.add_theme_font_size_override("font_size", 13 if button.text.length() > 24 else 14)
+	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 13)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("disabled", _make_style(PANEL_ALT, LINE, 8))
@@ -1630,7 +1637,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	var label := Label.new()
 	label.text = _t(text_value)
-	label.add_theme_font_size_override("font_size", size + 2 if size <= 14 else size)
+	label.add_theme_font_size_override("font_size", InterfaceUI.compact_font(size))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if label.text.length() > 32 else TextServer.AUTOWRAP_OFF
@@ -1658,7 +1665,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.max_value = 100
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 9)
+	bar.custom_minimum_size = Vector2(0, 7)
 	bar.add_theme_stylebox_override("background", _make_style(PANEL_ALT, PANEL_ALT, 5))
 	bar.add_theme_stylebox_override("fill", _make_style(fill_color, fill_color, 5))
 	return bar
@@ -1951,10 +1958,10 @@ func _build_menu() -> void:
 	settings.add_child(language_picker)
 	settings.add_child(_label("UI SCALE", 14, TEXT, true))
 	var scale_picker := OptionButton.new()
-	for value in ["90%", "100%", "110%"]:
+	for value in InterfaceUI.SCALE_LABELS:
 		scale_picker.add_item(value)
-	scale_picker.select(clampi(roundi((ui_scale - 0.9) * 10.0), 0, 2))
-	scale_picker.item_selected.connect(func(index: int): _set_ui_preferences(ui_language, 0.9 + float(index) * 0.1, animate_pages))
+	scale_picker.select(InterfaceUI.scale_index(ui_scale))
+	scale_picker.item_selected.connect(func(index: int): _set_ui_preferences(ui_language, InterfaceUI.scale_at(index), animate_pages))
 	settings.add_child(scale_picker)
 	var animations := CheckButton.new()
 	animations.text = _t("PAGE ANIMATIONS")
@@ -1969,7 +1976,7 @@ func _build_menu() -> void:
 func _set_ui_preferences(language: String, scale: float, animations: bool, persist: bool = true) -> void:
 	var old_page := active_page
 	ui_language = language if language in ["en", "ru"] else "ru"
-	ui_scale = clampf(scale, 0.9, 1.1)
+	ui_scale = clampf(scale, InterfaceUI.SCALE_MIN, InterfaceUI.SCALE_MAX)
 	animate_pages = animations
 	if persist and InterfaceUI.save_preferences(ui_language, ui_scale, animate_pages, preferences_path) != OK:
 		push_warning("Interface preferences could not be saved.")

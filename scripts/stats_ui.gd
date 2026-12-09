@@ -12,7 +12,7 @@ const RED := Color(0.96, 0.31, 0.34)
 
 static func _picker(ui, parent: Control, options: Array, current: String, on_change: Callable) -> void:
 	var picker := OptionButton.new()
-	picker.custom_minimum_size = Vector2(150, 40)
+	picker.custom_minimum_size = Vector2(130, 30)
 	picker.add_theme_font_size_override("font_size", 14)
 	for option in options:
 		picker.add_item(ui._t(str(option)))
@@ -30,8 +30,8 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 13)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 4)
 	parent.add_child(grid)
 	return grid
 
@@ -60,7 +60,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.custom_minimum_size.y = 25
+		label.custom_minimum_size.y = 21
 		if table.columns == 11:
 			var widths: Array = [48, 120, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.has_meta("ladder") else [138, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
 			var column := table.get_child_count() % table.columns
@@ -106,7 +106,7 @@ static func build_ladder(ui) -> void:
 	search.placeholder_text = ui._t("Find player")
 	search.text = ui.ladder_search
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	search.custom_minimum_size = Vector2(160, 40)
+	search.custom_minimum_size = Vector2(145, 30)
 	search.add_theme_font_size_override("font_size", 14)
 	controls.add_child(search)
 	var apply := func():
@@ -166,7 +166,7 @@ static func build_ladder(ui) -> void:
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), 24)
-		player_button.custom_minimum_size = Vector2(120, 31)
+		player_button.custom_minimum_size = Vector2(120, 26)
 		player_button.clip_text = true
 		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
 		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)))

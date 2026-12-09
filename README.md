@@ -155,3 +155,7 @@ Run `powershell -NoProfile -File tools/verify_endurance.ps1` on Windows with God
 ## FACEIT season Top 20
 
 Separate from annual professional awards. Every 182 days the season leaderboard freezes the 20 eligible accounts with the highest pre-reset Elo (ties: season gain, matches, stable account ID), at least ten games and no active ban. It includes NPC main and alternate accounts plus all personal accounts, with account-specific honors and own finishing positions. Old untracked seasons are not fabricated; an incomplete first tracked season is marked partial and awards no historical medals. Existing gain-based rewards are unchanged. Test: `godot --headless --path . --script res://tests/faceit_season_awards_test.gd`.
+
+## Compact desktop interface
+
+The shared UI now uses shorter navigation, compact cards, smaller margins and denser tables. The career overview places form/condition and Elo trend side by side. Interface settings support 70–120% scaling, with 90% as the default. Old scale preferences are reduced by ten percentage points on first migration; career save files and progression are unchanged.

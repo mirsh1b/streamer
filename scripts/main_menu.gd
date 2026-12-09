@@ -21,7 +21,7 @@ var settings_values: Dictionary = {}
 var settings_path := Settings.PATH
 var preferences_path := InterfaceUI.PREFS_PATH
 var ui_language := "ru"
-var ui_scale := 1.0
+var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
 var language_option: OptionButton
 var scale_option: OptionButton
@@ -73,17 +73,17 @@ func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
 	s.border_color = outline
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
-	s.content_margin_left = 14
-	s.content_margin_right = 14
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
 	return s
 
 
 func _label(value: String, font_size: int, color: Color = TEXT, wrap: bool = false) -> Label:
 	var label := Label.new()
 	label.text = _t(value)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", InterfaceUI.compact_font(font_size))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap or label.text.length() > 36:
@@ -96,10 +96,10 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.text = _t(value)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.clip_text = true
-	button.custom_minimum_size.x = 100
+	button.custom_minimum_size.x = 84
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size.y = 48
-	button.add_theme_font_size_override("font_size", 15 if button.text.length() > 24 else 17)
+	button.custom_minimum_size.y = 34
+	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 14)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_color", BG if primary else TEXT)
 	button.add_theme_color_override("font_hover_color", BG if primary else LIME)
@@ -116,15 +116,15 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size.y = min_height
+	panel.custom_minimum_size.y = InterfaceUI.compact_card_height(min_height)
 	panel.add_theme_stylebox_override("panel", _style(PANEL, LINE))
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 13)
+	column.add_theme_constant_override("separation", 6)
 	margin.add_child(column)
 	return column
 
@@ -138,15 +138,15 @@ func _build_shell() -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 30)
+		margin.add_theme_constant_override("margin_" + side, 15)
 	scroll.add_child(margin)
 	var frame := VBoxContainer.new()
-	frame.add_theme_constant_override("separation", 25)
+	frame.add_theme_constant_override("separation", 12)
 	margin.add_child(frame)
 	var top := HBoxContainer.new()
 	frame.add_child(top)
 	var mark := PanelContainer.new()
-	mark.custom_minimum_size = Vector2(44, 44)
+	mark.custom_minimum_size = Vector2(32, 32)
 	mark.add_theme_stylebox_override("panel", _style(LIME, LIME, 8))
 	top.add_child(mark)
 	var monogram := _label("N", 26, BG)
@@ -159,12 +159,12 @@ func _build_shell() -> void:
 	top.add_child(_label("CAREER SIMULATOR    /    SEASON 01", 14, MUTED))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 28)
+	body.add_theme_constant_override("separation", 12)
 	frame.add_child(body)
 	var sidebar := _panel(body)
 	var sidebar_panel := sidebar.get_parent().get_parent() as PanelContainer
 	sidebar_panel.size_flags_horizontal = Control.SIZE_FILL
-	sidebar_panel.custom_minimum_size.x = 250
+	sidebar_panel.custom_minimum_size.x = 190
 	sidebar.add_child(_label("MAIN MENU", 13, MUTED))
 	for entry in [["HOME", "01   HOME"], ["SLOTS", "02   CAREERS"], ["SETTINGS", "03   SETTINGS"], ["ABOUT", "04   ABOUT"]]:
 		var id: String = entry[0]
@@ -180,7 +180,7 @@ func _build_shell() -> void:
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 18)
+	content.add_theme_constant_override("separation", 8)
 	body.add_child(content)
 	var build_label := _label(BuildInfo.diagnostic(), 12, MUTED, true)
 	build_label.tooltip_text = ProjectSettings.globalize_path("res://")
@@ -276,7 +276,7 @@ func _build_home() -> void:
 		copy.add_child(recover)
 	copy.add_child(_button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS")))
 	var art := HeroArt.new()
-	art.custom_minimum_size = Vector2(240, 260)
+	art.custom_minimum_size = Vector2(180, 175)
 	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	art.size_flags_stretch_ratio = 0.8
 	split.add_child(art)
@@ -323,7 +323,7 @@ func _build_slots() -> void:
 		else:
 			details.add_child(_label("EMPTY SLOT", 22, TEXT))
 			details.add_child(_label("Start a new career at 650 Elo.", 15, MUTED, true))
-		var actions := VBoxContainer.new()
+		var actions := HBoxContainer.new()
 		row.add_child(actions)
 		if bool(info.get("occupied", false)):
 			if not bool(info.get("damaged", false)):
@@ -348,8 +348,8 @@ func _build_create() -> void:
 	name_input = LineEdit.new()
 	name_input.placeholder_text = "e.g. rook1e"
 	name_input.max_length = 20
-	name_input.custom_minimum_size.y = 54
-	name_input.add_theme_font_size_override("font_size", 24)
+	name_input.custom_minimum_size.y = 38
+	name_input.add_theme_font_size_override("font_size", 18)
 	name_input.add_theme_stylebox_override("normal", _style(BG, LINE, 8))
 	name_input.add_theme_stylebox_override("focus", _style(BG, LIME, 8))
 	form.add_child(name_input)
@@ -542,8 +542,8 @@ func _quit_prompt() -> void:
 func _option(parent: Control, title: String, choices: Array, selected: int) -> OptionButton:
 	parent.add_child(_label(title, 15, MUTED))
 	var option := OptionButton.new()
-	option.custom_minimum_size.y = 42
-	option.add_theme_font_size_override("font_size", 17)
+	option.custom_minimum_size.y = 31
+	option.add_theme_font_size_override("font_size", 14)
 	for choice in choices:
 		option.add_item(_t(str(choice)))
 	option.select(selected)
@@ -585,13 +585,13 @@ func _build_settings() -> void:
 	volume_slider.max_value = 100
 	volume_slider.step = 1
 	volume_slider.value = float(settings_values["volume"])
-	volume_slider.custom_minimum_size.y = 36
+	volume_slider.custom_minimum_size.y = 26
 	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = "Master volume · %d%%" % roundi(value))
 	right.add_child(volume_slider)
 	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
 	panel.add_child(_label("DISPLAY & LANGUAGE", 18, LIME))
 	language_option = _option(panel, "LANGUAGE", ["English", "Русский"], 1 if ui_language == "ru" else 0)
-	scale_option = _option(panel, "UI SCALE", ["90%", "100%", "110%"], clampi(roundi((ui_scale - 0.9) * 10.0), 0, 2))
+	scale_option = _option(panel, "UI SCALE", InterfaceUI.SCALE_LABELS, InterfaceUI.scale_index(ui_scale))
 	animation_toggle = CheckButton.new()
 	animation_toggle.text = _t("PAGE ANIMATIONS")
 	animation_toggle.button_pressed = animate_pages
@@ -609,7 +609,7 @@ func _apply_settings() -> void:
 	settings_values = values
 	Settings.apply(settings_values)
 	var language := "ru" if language_option.selected == 1 else "en"
-	var scale := 0.9 + float(scale_option.selected) * 0.1
+	var scale := InterfaceUI.scale_at(scale_option.selected)
 	var animations := animation_toggle.button_pressed
 	if InterfaceUI.save_preferences(language, scale, animations, preferences_path) != OK:
 		status = "Settings could not be saved."
@@ -634,7 +634,7 @@ func _restore_defaults() -> void:
 	status = "Defaults selected. Press Apply & Save."
 	_show_view("SETTINGS")
 	language_option.select(1)
-	scale_option.select(1)
+	scale_option.select(InterfaceUI.scale_index(InterfaceUI.SCALE_DEFAULT))
 	animation_toggle.set_pressed_no_signal(true)
 
 

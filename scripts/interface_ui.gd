@@ -2,6 +2,11 @@ extends RefCounted
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
+const SCALE_MIN := 0.7
+const SCALE_MAX := 1.2
+const SCALE_DEFAULT := 0.9
+const SCALE_LABELS := ["70%", "80%", "90%", "100%", "110%", "120%"]
+const DENSITY_VERSION := 2
 const BG := Color("#090e17")
 const SIDEBAR := Color("#101926")
 const PANEL := Color("#15202e")
@@ -600,13 +605,33 @@ static func load_preferences(path: String = PREFS_PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
 	var language := str(config.get_value("interface", "language", "ru"))
-	var scale := float(config.get_value("interface", "scale", 1.0))
-	return {"language": language if language in ["en", "ru"] else "ru", "scale": clampf(scale, 0.9, 1.1), "animations": bool(config.get_value("interface", "animations", true))}
+	var scale := SCALE_DEFAULT
+	if config.has_section_key("interface", "scale"):
+		scale = float(config.get_value("interface", "scale", 1.0))
+		# Older installs had an oversized layout and only three scale choices.
+		if int(config.get_value("interface", "density_version", 1)) < DENSITY_VERSION:
+			scale -= 0.1
+	return {"language": language if language in ["en", "ru"] else "ru", "scale": clampf(scale, SCALE_MIN, SCALE_MAX), "animations": bool(config.get_value("interface", "animations", true))}
+
+static func scale_index(scale: float) -> int:
+	return clampi(roundi((scale - SCALE_MIN) * 10.0), 0, SCALE_LABELS.size() - 1)
+
+static func scale_at(index: int) -> float:
+	return clampf(SCALE_MIN + float(index) * 0.1, SCALE_MIN, SCALE_MAX)
+
+static func compact_font(requested: int) -> int:
+	if requested <= 14:
+		return maxi(11, requested)
+	return maxi(14, roundi(float(requested) * 0.83))
+
+static func compact_card_height(requested: float) -> float:
+	return roundf(requested * 0.72)
 
 static func save_preferences(language: String, scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
 	var config := ConfigFile.new()
 	config.set_value("interface", "language", language)
-	config.set_value("interface", "scale", scale)
+	config.set_value("interface", "scale", clampf(scale, SCALE_MIN, SCALE_MAX))
+	config.set_value("interface", "density_version", DENSITY_VERSION)
 	config.set_value("interface", "animations", animations)
 	return config.save(path)
 
@@ -616,10 +641,10 @@ static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFla
 	style.border_color = outline
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
-	style.content_margin_left = 7
-	style.content_margin_right = 7
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
 	return style
 
 static var _shared_theme: Theme
@@ -632,7 +657,12 @@ static func make_theme() -> Theme:
 	font.font_names = PackedStringArray(["Segoe UI", "Noto Sans", "DejaVu Sans"])
 	if font.has_char(0x0416) and font.has_char(0x0449):
 		theme.default_font = font
-	theme.default_font_size = 15
+	theme.default_font_size = 13
+	for type in ["HBoxContainer", "VBoxContainer"]:
+		theme.set_constant("separation", type, 5)
+	for type in ["GridContainer", "HFlowContainer", "VFlowContainer"]:
+		theme.set_constant("h_separation", type, 6)
+		theme.set_constant("v_separation", type, 5)
 	for type in ["Button", "OptionButton", "LineEdit", "CheckButton", "Label", "PopupMenu"]:
 		theme.set_color("font_color", type, TEXT)
 		theme.set_color("font_hover_color", type, ACCENT)

@@ -92,7 +92,7 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/settings-1920x1080.png") == OK)
 	(menu.get("language_option") as OptionButton).select(1)
-	(menu.get("scale_option") as OptionButton).select(0)
+	(menu.get("scale_option") as OptionButton).select(2)
 	(menu.get("animation_toggle") as CheckButton).set_pressed_no_signal(false)
 	menu.call("_apply_settings")
 	await process_frame
