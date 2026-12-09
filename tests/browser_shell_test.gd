@@ -27,18 +27,25 @@ func _run() -> void:
 	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
-	for site in ["team","scene","messages","market","settings"]:
+	assert(mem["tabs"].has("skins"))
+	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
+	for site in ["team","scene","messages","market","skins","settings"]:
 		browser.call("open_site",site)
 		_assert_single_header(game)
 		match site:
 			"team": _assert_local_nav(game,["CAREER","ROSTER"])
 			"scene": _assert_local_nav(game,["SCENE","TOURNAMENTS","PRO_STATS"])
 			_: _assert_local_nav(game,[])
-		if site in ["messages","market","settings"]:
+		if site in ["messages","market","skins","settings"]:
 			assert(not game.get("shell_sidebar").visible)
 	browser.call("open_site","home")
 	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	var day := int(game.get("career")["day"])
+	browser.call("open_site","skins")
+	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))
+	assert(game.find_child("SkinMarketPage",true,false)!=null)
+	browser.call("_address_entered","next-round.local/skins")
+	assert(game.get("active_page")=="SKIN_MARKET")
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_workspace"))
 	_assert_single_header(game)

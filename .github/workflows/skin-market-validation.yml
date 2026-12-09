@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/skin_*.gd'
+      - 'scripts/browser_shell.gd'
+      - 'tests/skin_market_browser_test.gd'
       - 'scripts/player_respect.gd'
       - 'scripts/faceit_ui.gd'
       - 'scripts/faceit_rules.gd'
@@ -44,3 +46,6 @@ jobs:
           timeout 240s godot --headless --path . --script res://tests/npc_finance_endurance_test.gd 2>&1 | tee endurance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' endurance.log; then exit 1; fi
           grep -F 'PASS: ten-year economy' endurance.log
+          timeout 90s godot --headless --path . --script res://tests/skin_market_browser_test.gd 2>&1 | tee skin-browser.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' skin-browser.log; then exit 1; fi
+          grep -F 'PASS: skin browser' skin-browser.log

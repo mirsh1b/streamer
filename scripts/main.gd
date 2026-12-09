@@ -680,6 +680,10 @@ func _show_page(page_id: String) -> void:
 		"FACEIT_SEASON":
 			top_title.text = "FACEIT SEASON TOP 20"
 			FaceitSeasonUI.build(self)
+		"SKIN_MARKET":
+			top_title.text = "ТОРГОВАЯ ПЛОЩАДКА" if ui_language=="ru" else "SKIN MARKET"
+			if changed_page and not match_busy and not activity_busy: _pause_clock(false)
+			load("res://scripts/skin_market_ui.gd").open_site(self)
 		"MARKET":
 			top_title.text = "CLUB MARKET"
 			ClubMarketUI.build(self)
@@ -4620,7 +4624,7 @@ func _cyber_band() -> int:
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
 		return
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4632,7 +4636,7 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","SKIN_MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return

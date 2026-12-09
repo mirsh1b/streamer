@@ -1,0 +1,70 @@
+extends SceneTree
+const Market = preload("res://scripts/skin_market.gd")
+const Catalog = preload("res://scripts/skin_catalog.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://skin_browser_probe_%d.json" % Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"SkinBrowserQA","elo":1550,"day":12}))
+	file.close()
+	root.size=Vector2i(1280,720)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	await process_frame
+	var browser := game.get("browser_shell") as Control
+	var day := int(game.get("career")["day"])
+	assert(browser.find_child("BrowserTab_skins",true,false)!=null)
+	browser.call("open_site","skins")
+	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))
+	var page := game.find_child("SkinMarketPage",true,false)
+	assert(page!=null and not page is Window and page.get("market_view")=="market")
+	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()>0)
+	var search := page.find_child("SkinMarketSearch",true,false) as LineEdit
+	search.text="dragon lore"
+	search.text_changed.emit(search.text)
+	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()>0)
+	var c: Dictionary = game.get("career")
+	var key := str(Catalog.ITEMS[0]["id"])
+	c["pro_career"]["balance"]=Market.price(c,key)+10000
+	assert(Market.buy(c,key))
+	page.call("_view","inventory")
+	search.text=""
+	search.text_changed.emit(search.text)
+	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()==1)
+	page.call("_view","peer")
+	assert(page.get("market_view")=="peer")
+	page.call("_view","offers")
+	assert(page.get("market_view")=="offers")
+	browser.call("open_site","market")
+	assert(game.get("active_page")=="MARKET")
+	browser.call("open_site","skins")
+	page=game.find_child("SkinMarketPage",true,false)
+	assert(page!=null and page.get("market_view")=="offers")
+	browser.call("open_site","faceit")
+	browser.call("open_site","skins")
+	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))
+	browser.call("close_site","skins")
+	assert(not game.get("browser_state")["tabs"].has("skins"))
+	browser.call("_address_entered","next-round.local/skins")
+	assert(game.get("active_page")=="SKIN_MARKET")
+	assert(int(c["day"])==day)
+	# Original profile inventory continues to work as a window with same logic.
+	var skin_ui = load("res://scripts/skin_market_ui.gd")
+	skin_ui.open_profile(game,{"id":"you","name":"SkinBrowserQA"})
+	var window := game.get_node_or_null("SkinCollection") as Window
+	assert(window!=null)
+	assert(window.get_child_count()>0)
+	window.queue_free()
+	print("PASS: skin browser default tab, catalog search, inventory, peer offers, transfer separation, reopen, profile window and unchanged day")
+	game.queue_free()
+	await process_frame
+	quit()

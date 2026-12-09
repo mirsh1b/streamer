@@ -109,6 +109,7 @@ func _run() -> void:
 	mem = game.get("browser_state")
 	assert(game.get("active_page")=="OVERVIEW")
 	assert(not mem["tabs"].has("market"))
+	assert(mem["tabs"].has("skins"))
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="LADDER" and game.get("faceit_workspace") and game.get("ladder_search")=="deko")
 	browser.call("open_site","aim")
