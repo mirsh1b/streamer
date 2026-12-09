@@ -39,7 +39,8 @@ static func salary_quote(p: Dictionary, tier: int, role: String, cash: int, rati
 	var quality := clampf((Roles.skill(p,role)*0.6+float(p.get("skill",50))*0.4)/100.0,0.0,1.0)
 	var performance := lerpf(1.0,clampf(rating,0.65,1.45),clampf(float(maps)/20.0,0.0,1.0))
 	var finances := clampf(sqrt(float(maxi(cash,0))/float(START_CASH[tier])),0.55,1.45)
-	return maxi(1,roundi(float(BASE_WAGE[tier])*(0.45+quality*1.1)*performance*finances))
+	var elite := 1.0 + 1.8*pow(clampf((quality-0.85)/0.15,0.0,1.0),1.5) if tier==2 else 1.0
+	return maxi(1,roundi(float(BASE_WAGE[tier])*(0.45+quality*1.1)*performance*finances*elite))
 
 static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0, cash: int = -1) -> Dictionary:
 	var daily := salary_quote(p,tier,role,START_CASH[tier] if cash<0 else cash)
