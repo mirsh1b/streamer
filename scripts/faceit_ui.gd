@@ -1645,24 +1645,7 @@ static func report_panel(ui, parent: Control, id: String) -> void:
 				card.add_child(ui._label(("+%d ELO возвращено" if ui.ui_language=="ru" else "+%d ELO refunded") % int(item["elo_refund"]), 13, GREEN, true))
 
 static func moderation_center(ui, parent: Control) -> void:
-	var card: VBoxContainer = ui._card(parent, "FACEIT MODERATION", "REPORT CENTER", 0)
-	var expiry := Moderation.ban_until(ui.career, "you")
-	if expiry > 0:
-		card.add_child(ui._label(ui._t("FACEIT matchmaking suspended.") + " · " + ui._t("UNTIL DAY") + " %d" % expiry, 15, RED, true))
-	else:
-		card.add_child(ui._label("No active matchmaking suspension.", 12, GREEN, true))
-	var cases := Moderation.personal_cases(ui.career)
-	if cases.is_empty():
-		card.add_child(ui._label("No reports for this account.", 12, MUTED, false))
-	for item in cases:
-		var outgoing := bool(item["outgoing"])
-		var p := World.profile(ui.career, str(item["target"])) if outgoing else {}
-		var name := str(p.get("name", item["target"])) if outgoing else Accounts.nickname(ui.career)
-		card.add_child(ui._label("#%d · %s · %s · %s · %s" % [int(item["number"]), ui._t("SENT REPORT" if outgoing else "REPORT AGAINST YOU"), name, ui._t(str(item["reason"])), ui._t(str(item["status"]))], 12, MUTED, false))
-		if int(item.get("elo_refund", 0)) > 0:
-			card.add_child(ui._label(("+%d ELO возвращено" if ui.ui_language=="ru" else "+%d ELO refunded") % int(item["elo_refund"]), 13, GREEN, true))
-		if item["status"] == "PENDING":
-			card.add_child(ui._label(ui._t("REVIEW DAY") + " %d" % int(item["due"]), 11, MUTED, false))
+	preload("res://scripts/faceit_reports_ui.gd").build(ui,parent)
 
 static func _rival_remark(ui, kind: String) -> String:
 	var ru: bool = ui.ui_language=="ru"
