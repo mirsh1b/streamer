@@ -42,7 +42,9 @@ static func sync(c: Dictionary) -> void:
 		for event in old:
 			var line := str(event)
 			if not line.contains("invitation from") and not line.contains("contract offer from"):
-				send(c,"legacy:"+line,"CAREER","Career office","CAREER_UPDATE",line)
+				var parts := line.split("  ·  ",true,1)
+				var event_day := int(parts[0].trim_prefix("DAY ")) if parts.size()==2 else day
+				send(c,"legacy:"+line,"CAREER","Career office","CAREER_UPDATE",line,"",0,maxi(1,event_day))
 	for spec in [["TRIAL","invitations","TRIAL_INVITE"],["OFFER","offers","CONTRACT_OFFER"]]:
 		var kind: String = spec[0]
 		for entry in p.get(spec[1],[]):

@@ -2747,7 +2747,7 @@ func _mail_refresh() -> void:
 	page_scroll.set_deferred("scroll_vertical",0)
 
 func _mail_save() -> void:
-	if not SaveManager.queue_autosave(career):
+	if not SaveManager.queue_social_save(career):
 		mail_notice = "Не удалось поставить сохранение в очередь." if ui_language=="ru" else "Could not queue save."
 
 func _mail_open(id: int) -> void:

@@ -52,7 +52,7 @@ func _run() -> void:
 	p["offers"]=[{"tag":"NTH","tier":"T3","expires":101,"daily":20,"duration":56,"win_bonus":10}]
 	p["trial"]={}
 	Mail.sync(c)
-	var before := Mail.state(c)["messages"].size()
+	var before: int = Mail.state(c)["messages"].size()
 	Mail.sync(c)
 	assert(Mail.state(c)["messages"].size()==before,"Duplicate mail")
 	var a := letter(c,"TRIAL","POL")
