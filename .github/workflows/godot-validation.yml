@@ -28,6 +28,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate career statistics and leaderboard
         run: timeout 90s godot --headless --path . --script res://tests/statistics_test.gd
+      - name: Validate career and transfers
+        run: timeout 90s godot --headless --path . --script res://tests/pro_career_test.gd
       - name: Run UI and matchmaking regression at desktop resolutions
         run: timeout 90s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/ui_smoke_test.gd
       - name: Upload in-game screenshot

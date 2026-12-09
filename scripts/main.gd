@@ -5,6 +5,7 @@ const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
+const ProCareer = preload("res://scripts/pro_career.gd")
 
 const BG := Color(0.027, 0.035, 0.051, 1.0)
 const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
@@ -24,6 +25,7 @@ var active_page := "OVERVIEW"
 var selected_map := "MIRAGE"
 var page_container: VBoxContainer
 var top_title: Label
+var career_status_label: Label
 var elo_top_label: Label
 var day_top_label: Label
 var nav_buttons: Dictionary = {}
@@ -53,6 +55,8 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 func _ready() -> void:
 	career = SaveManager.load_career()
 	FaceitWorld.ensure_world(career)
+	ProCareer.state(career)
+	ProCareer.scout(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	_build_shell()
 	_show_page("OVERVIEW")
@@ -114,7 +118,8 @@ func _build_shell() -> void:
 		{"id": "SCENE", "label": "04   PRO SCENE"},
 		{"id": "TRAINING", "label": "05   TRAINING"},
 		{"id": "LADDER", "label": "06   FACEIT LADDER"},
-		{"id": "STATS", "label": "07   STATISTICS"}
+		{"id": "STATS", "label": "07   STATISTICS"},
+		{"id": "CAREER", "label": "08   TRANSFERS"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -128,10 +133,9 @@ func _build_shell() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_column.add_child(spacer)
 
-	var footer_card := _card(side_column, "PLAYER STATUS", "UNSIGNED ROOKIE", 105)
-	footer_card.add_child(_label("No org. No contract.", 13, TEXT, true))
-	footer_card.add_child(_label("The grind starts now.", 11, MUTED, false))
-	footer_card.add_child(_badge("CAREER ACTIVE", ACCENT_DARK, ACCENT))
+	var footer_card := _card(side_column, "PLAYER STATUS", "", 84)
+	career_status_label = _label(ProCareer.status(career), 13, ACCENT, true)
+	footer_card.add_child(career_status_label)
 
 	var main_column := VBoxContainer.new()
 	main_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -222,6 +226,9 @@ func _show_page(page_id: String) -> void:
 		"STATS":
 			top_title.text = "CAREER ANALYTICS"
 			StatsUI.build_stats(self)
+		"CAREER":
+			top_title.text = "CAREER & TRANSFERS"
+			_build_career()
 		"ROSTER":
 			top_title.text = "YOUR SQUAD"
 			_build_roster()
@@ -242,6 +249,7 @@ func _show_page(page_id: String) -> void:
 func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), GameData.tier_for_elo(int(career.get("elo", 650)))]
 	day_top_label.text = "DAY %02d" % int(career.get("day", 1))
+	career_status_label.text = ProCareer.status(career)
 
 
 func _build_overview() -> void:
@@ -252,10 +260,11 @@ func _build_overview() -> void:
 	page_container.add_child(hero_row)
 
 	var intro := _card(hero_row, "", "", 225)
-	intro.add_child(_badge("OPEN CIRCUIT  /  ROOKIE CONTRACT", ACCENT_DARK, ACCENT))
+	intro.add_child(_badge(ProCareer.status(career), ACCENT_DARK, ACCENT))
 	intro.add_child(_label("FROM PUBLIC LOBBIES\nTO THE BIG STAGE", 29, TEXT, true))
-	intro.add_child(_label("No team history. No tournament wins. Just your first season and a long road ahead.", 13, MUTED, false))
+	intro.add_child(_label("Build your career through FACEIT, team trials and professional contracts.", 13, MUTED, false))
 	intro.add_child(_button("ENTER FACEIT HUB   →", Callable(self, "_show_page").bind("FACEIT"), true))
+	intro.add_child(_button("CAREER & TRANSFERS   →", Callable(self, "_show_page").bind("CAREER"), false))
 
 	var target_card := _card(hero_row, "NEXT MILESTONE", "YOUR FIRST PROFESSIONAL GATE", 225)
 	var current_elo := int(career.get("elo", 650))
@@ -424,6 +433,9 @@ func _build_faceit() -> void:
 
 
 func _build_roster() -> void:
+	if not ProCareer.state(career)["contract"].is_empty():
+		_build_career()
+		return
 	_add_page_header("TEAM / TEMPORARY STACK", "Five players. One shared goal.", "Your first lineup is a pickup squad. Develop your own level, then earn the attention of established teams.")
 
 	var row := HBoxContainer.new()
@@ -526,6 +538,7 @@ func _train(category: String) -> void:
 	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + gain), 0.1)
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
+	ProCareer.tick(career, 6)
 	SaveManager.save_career(career)
 	_show_page("TRAINING")
 
@@ -627,6 +640,7 @@ func _finish_match(result: Dictionary) -> void:
 	career["history"] = history
 	career["last_match"] = result
 	CareerStats.record(career, result)
+	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
 	room_result = result
 	pending_lobby = {}
 	room_round = result["rounds"].size()
@@ -891,3 +905,107 @@ func _tier_unlocked(tier: String) -> bool:
 
 func _signed(value: int) -> String:
 	return ("+" if value >= 0 else "") + str(value)
+
+
+func _career_action(action: String, tag: String = "") -> void:
+	if match_busy:
+		return
+	match action:
+		"trial":
+			ProCareer.start_trial(career, tag)
+		"trial_match":
+			if ProCareer.play(career, true):
+				FaceitWorld.advance_world(career)
+		"official":
+			if ProCareer.play(career, false):
+				FaceitWorld.advance_world(career)
+		"sign":
+			ProCareer.sign(career)
+		"decline":
+			ProCareer.decline(career)
+		"renew":
+			ProCareer.renew(career)
+	var saved := SaveManager.save_career(career)
+	_show_page("CAREER")
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+
+
+func _career_button(parent: Control, title: String, action: String, tag: String = "", accent: bool = false) -> void:
+	var b := _button(title, Callable(self, "_career_action").bind(action, tag), accent)
+	b.disabled = match_busy
+	parent.add_child(b)
+
+
+func _career_line(parent: Control, value: String, strong: bool = false) -> void:
+	var l := _label(value, 13, TEXT if strong else MUTED, strong)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+
+
+func _build_career() -> void:
+	var s := ProCareer.state(career)
+	var deal: Dictionary = s["contract"]
+	var trial: Dictionary = s["trial"]
+	var day := int(career["day"])
+	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
+	var summary := _card(page_container, "CAREER STATUS", ProCareer.status(career), 110)
+	_career_line(summary, "BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d" % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
+	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
+	_career_line(summary, "AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances" % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
+	var club := _card(page_container, "CURRENT CONTRACT", "TEAM / ROLE / COACH TRUST", 100)
+	if deal.is_empty():
+		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
+	else:
+		var team := ProCareer.team(str(deal["tag"]))
+		_career_line(club, "%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING" % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
+		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
+		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
+		var names := PackedStringArray()
+		for p in ProCareer.lineup(career, team, int(s["bench_since"]) == 0):
+			names.append(str(p["name"]))
+		_career_line(club, "STARTING FIVE: " + ", ".join(names))
+		if int(s["bench_since"]) > 0:
+			_career_line(club, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
+			club.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
+		else:
+			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", true)
+		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
+			_career_button(club, "RENEW CONTRACT", "renew")
+	var market := _card(page_container, "TRANSFER INBOX", "INVITATIONS / TRIALS / OFFERS", 120)
+	if not trial.is_empty():
+		var t := ProCareer.team(str(trial["tag"]))
+		_career_line(market, "%s  ·  %s  ·  %d days left" % [t["name"], t["tier"], int(trial["expires"]) - day], true)
+		if bool(trial.get("offer", false)):
+			var terms := ProCareer.terms(str(trial["tag"]))
+			_career_line(market, "CONTRACT OFFER  ·  $%d / week  ·  %d days  ·  starter role" % [int(terms["daily"]) * 7, int(terms["duration"])], true)
+			if not deal.is_empty():
+				_career_line(market, "Accepting transfers you immediately; the acquiring club pays the buyout. Your personal balance is unchanged.")
+			_career_button(market, "ACCEPT CONTRACT", "sign", "", true)
+		else:
+			_career_line(market, "TRIAL %d / 3  ·  %d wins  ·  avg %.2f  ·  target 1.00 rating or 2 wins + 0.90 rating" % [int(trial["games"]), int(trial["wins"]), float(trial["rating_sum"]) / maxf(1.0, float(trial["games"]))])
+			_career_button(market, "PLAY TRIAL MAP", "trial_match", "", true)
+		_career_button(market, "DECLINE / WITHDRAW", "decline")
+	elif not s["invitations"].is_empty():
+		for invite in s["invitations"]:
+			var t := ProCareer.team(str(invite["tag"]))
+			_career_line(market, "%s  ·  %s  ·  expires day %d" % [t["name"], t["tier"], int(invite["expires"])], true)
+			_career_button(market, "ACCEPT TRIAL — " + str(t["tag"]), "trial", str(t["tag"]), true)
+		_career_button(market, "DECLINE ALL INVITATIONS", "decline")
+	else:
+		_career_line(market, "No invitations. Scouts check your progress after completed career days.")
+	var gates := _card(page_container, "ROAD TO T1", "SCOUT REQUIREMENTS", 100)
+	_career_line(gates, "T3: 1,400 ELO / 55 skill / 15 FACEIT matches")
+	_career_line(gates, "T2: 1,750 ELO / 70 skill / 15 official T3 maps")
+	_career_line(gates, "T1: 2,100 ELO / 85 skill / 20 official T2 maps")
+	var results := _card(page_container, "RECENT TEAM RESULTS", "OFFICIAL MAPS AND TRIALS", 100)
+	for i in range(mini(8, s["history"].size())):
+		var entry: Dictionary = s["history"][i]
+		_career_line(results, "%s  %s  %s vs %s  ·  %s  ·  %s  ·  rating %.2f" % ["TRIAL" if entry["trial"] else "OFFICIAL", entry["tag"], entry["score"], entry["opponent"], entry["map"], "W" if entry["won"] else "L", float(entry["rating"])])
+	if s["history"].is_empty():
+		_career_line(results, "No team matches yet.")
+	var inbox := _card(page_container, "CAREER TIMELINE", "LATEST MESSAGES", 100)
+	for i in range(mini(10, s["events"].size())):
+		_career_line(inbox, str(s["events"][i]))
+	if s["events"].is_empty():
+		_career_line(inbox, "No messages yet.")

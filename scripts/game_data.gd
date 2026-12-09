@@ -18,7 +18,8 @@ static func fresh_career() -> Dictionary:
 		"stats_totals": {},
 		"map_stats": {},
 		"match_archive": [],
-		"peak_elo": 650
+		"peak_elo": 650,
+		"pro_career": {}
 	}
 
 

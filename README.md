@@ -34,3 +34,7 @@ This is the single-player career loop with a persistent simulated competitive po
 ## Career analytics
 
 Statistics includes 24 career metrics, map splits, a 50-match ELO graph and a rolling archive of 200 detailed matches. The match scoreboard allocates simulated round events across the same ten actual lobby members and feeds their FACEIT histories. The existing 1,000-NPC ladder supports tier filters, nickname/country search and six sort modes. Detailed personal statistics begin with this update; earlier results are retained. Run `godot --headless --path . --script res://tests/statistics_test.gd` to validate the statistics.
+
+## Career & transfers
+
+The Transfers hub introduces the T3 → T2 → T1 career path, two time-limited scouting invitations, three-map trials, contract offers, weekly salary accrued per career day, club-paid transfer fees, renewals, bench recovery and release. Official and trial maps use the existing round simulator with named club lineups and do not change FACEIT Elo or FACEIT statistics. T3 requires 1,400 Elo, 55 skill and 15 FACEIT matches; T2 requires 1,750 Elo, 70 skill and 15 T3 official maps; T1 requires 2,100 Elo, 85 skill and 20 T2 official maps. Existing saves acquire the new career state automatically. Contracts and trial history are persisted. Run `godot --headless --path . --script res://tests/pro_career_test.gd` to validate the career lifecycle.
