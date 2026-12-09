@@ -10,6 +10,7 @@ on:
       - 'scripts/profile_layout.gd'
       - 'scripts/npc_match_batch.gd'
       - 'tests/match_style_test.gd'
+      - 'tests/npc_match_batch_test.gd'
       - '.github/workflows/match-style-validation.yml'
   workflow_dispatch:
 permissions:
