@@ -224,6 +224,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				social["queue_hour"] = previous_hour
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Calendar.begin(c,kind):
 					World.claim_shared(c,lobby)
+					lobby["auto_role_seed"] = seed_value
 					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
 					var result := Simulator.new().simulate_match(c,map_name,seed_value,lobby)
 					var excluded: Array = []

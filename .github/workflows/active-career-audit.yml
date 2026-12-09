@@ -20,6 +20,10 @@ jobs:
             policy: balanced
           - days: 730
             policy: balanced
+          - days: 1825
+            policy: balanced
+          - days: 3650
+            policy: balanced
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

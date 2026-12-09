@@ -4324,7 +4324,7 @@ func _build_live_matches() -> void:
 		tab.name = "LiveFilter"+key.replace(" ","")
 		filters.add_child(tab)
 	var games: Array = live_world.feed(career,live_filter)
-	var active_count := live_world.top_games(career).size()
+	var active_count: int = live_world.state(career)["active"].size()
 	page_container.add_child(_label("%s: %d · %s: %d" % [_t("LIVE MATCHES"),active_count,_t("RECENT"),live_world.state(career)["recent"].size()],12,MUTED,true))
 	if games.is_empty():
 		var empty := _label("No matching matches. Continue time or choose another filter.",14,MUTED,false)

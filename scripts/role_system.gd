@@ -231,11 +231,24 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 			plan["chat"].append("YOU: %s / CT %s" % [assignments["you"], ct["you"]])
 	return plan
 
+static func auto_context(team: Array, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return {"style":"BALANCED","seed":Negotiation.roll_seed(team,{},rng)}
+
 static func prepare(lobby: Dictionary, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> void:
 	if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5:
 		return
-	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,context)
-	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name)
+	var ours_context := context
+	var theirs_context := {}
+	if lobby.has("auto_role_seed"):
+		var seed_value := int(lobby["auto_role_seed"])
+		if ours_context.is_empty(): ours_context = auto_context(lobby["ours"],seed_value)
+		theirs_context = auto_context(lobby["theirs"],seed_value ^ 0x7f4a7c15)
+	elif not context.is_empty():
+		theirs_context = auto_context(lobby["theirs"],int(context.get("seed",0)) ^ 0x7f4a7c15)
+	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,ours_context)
+	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name,theirs_context)
 	for side in ["ours","theirs"]:
 		var plan: Dictionary = lobby["role_plan_"+side]
 		for p in lobby[side]:

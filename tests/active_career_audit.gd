@@ -5,6 +5,8 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Clock = preload("res://scripts/career_calendar.gd")
+const Live = preload("res://scripts/live_faceit.gd")
+const DM = preload("res://scripts/cybershoke.gd")
 const Planner = preload("res://scripts/career_planner.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -16,6 +18,7 @@ const Generations = preload("res://scripts/npc_generations.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Save = preload("res://scripts/save_manager.gd")
 var c: Dictionary = {}
+var live = Live.new()
 var own_removed := 0
 var signed_count := 0
 var trial_count := 0
@@ -39,9 +42,13 @@ func _initialize() -> void:
 
 func advance(minutes: int, occupied: bool, excluded: Array) -> void:
 	var old_resets := int(c.get("faceit_season_clock",{}).get("resets",0))
-	Clock.advance(c,minutes,occupied,excluded)
+	Clock.advance(c,minutes,occupied,excluded,null,Callable(self,"_live_segment"))
 	if int(c.get("faceit_season_clock",{}).get("resets",0))>old_resets:
 		own_removed+=int(c.get("faceit_season",{}).get("last_reset",0))
+
+func _live_segment(start: int, minutes: int, excluded: Array) -> void:
+	DM.advance(c,start,minutes,excluded)
+	live.advance(c,start,minutes,excluded)
 
 func ledger() -> int:
 	var total := int(c["elo"])
@@ -212,6 +219,8 @@ func _run() -> void:
 					return
 				c=restored
 				World.ensure_world(c)
+				live = Live.new()
+				live.reconcile_restored_rooms(c)
 				print("CAREER SAVE VERIFIED day=",elapsed," size=",FileAccess.open(str(save.get("save_path")),FileAccess.READ).get_length())
 		if steps%10==0: await process_frame
 	print("CAREER COMPLETE days=",days," policy=",policy," player maps=",rated," elapsed_ms=",Time.get_ticks_msec()-started," max_ledger_drift=",max_drift)

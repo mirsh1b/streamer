@@ -36,7 +36,7 @@ static func job(ours: Array, theirs: Array, map_name: String, seed_value: int) -
 		a.append(_snapshot(p))
 	for p in theirs:
 		b.append(_snapshot(p))
-	return {"seed": seed_value, "map": map_name, "lobby": {"ours": a, "theirs": b, "our_avg": _average(a), "enemy_avg": _average(b)}}
+	return {"seed": seed_value, "map": map_name, "lobby": {"ours": a, "theirs": b, "our_avg": _average(a), "enemy_avg": _average(b),"auto_role_seed":seed_value}}
 
 # Every job runs the same engine as the interactive match room. Full round
 # events exist during simulation; only completed scoreboards are retained in

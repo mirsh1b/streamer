@@ -60,10 +60,7 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 				winner = str(id)
 				break
 		disputes.append({"role":role,"claimants":role_claims[role].duplicate(),"winner":winner})
-	var authority := 0.0
-	for member in team:
-		if str(member["id"])=="you":
-			authority = float(member.get("respect",0.0))
+	var authority := team_authority(team)
 	for p in team:
 		var id := str(p["id"])
 		if id == "you":
@@ -137,10 +134,7 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 static func roll_seed(team: Array, relationships: Dictionary, rng: RandomNumberGenerator) -> int:
 	var seed := 0
 	var slot := 0
-	var authority := 0.0
-	for member in team:
-		if str(member["id"])=="you":
-			authority = float(member.get("respect",0.0))
+	var authority := team_authority(team)
 	for p in team:
 		var id := str(p["id"])
 		if id == "you":
@@ -164,3 +158,11 @@ static func roll_seed(team: Array, relationships: Dictionary, rng: RandomNumberG
 		seed |= selected << (slot * 3)
 		slot += 1
 	return seed
+
+
+static func team_authority(team: Array) -> float:
+	var total := 0.0
+	for member in team:
+		if str(member["id"])=="you": return float(member.get("respect",0.0))
+		total += float(member.get("respect",0.0))
+	return total/maxf(1.0,float(team.size()))
