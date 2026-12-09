@@ -14,8 +14,8 @@ AGENT = "NextRoundPersonalFacepack/1.0 (Wikimedia Commons licensed portrait impo
 def fetch(url, limit):
     request = urllib.request.Request(url, headers={"User-Agent": AGENT})
     with urllib.request.urlopen(request, timeout=30) as response:
-        if urllib.parse.urlsplit(response.geturl()).hostname not in ("commons.wikimedia.org", "upload.wikimedia.org"):
-            raise ValueError("Unexpected download host")
+        if urllib.parse.urlsplit(response.geturl()).hostname not in ("commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"):
+            raise ValueError("Unexpected download host: " + str(urllib.parse.urlsplit(response.geturl()).hostname))
         data = response.read(limit + 1)
         if len(data) > limit:
             raise ValueError("Download exceeds limit")
@@ -36,7 +36,10 @@ def main():
             info = json.loads(fetch("https://commons.wikimedia.org/w/api.php?"+query, 1000000))
             page = next(iter(info["query"]["pages"].values()))
             image = page["imageinfo"][0]
-            raw = fetch(image.get("thumburl", image["url"]), 16000000)
+            try:
+                raw = fetch(image.get("thumburl", image["url"]), 16000000)
+            except (OSError, ValueError):
+                raw = fetch(image["url"], 16000000)
             with Image.open(io.BytesIO(raw)) as original:
                 original = ImageOps.exif_transpose(original).convert("RGB")
                 result = ImageOps.fit(original, (512,512), method=Image.Resampling.LANCZOS, centering=(0.5,0.38))

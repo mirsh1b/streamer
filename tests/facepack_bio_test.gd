@@ -4,9 +4,12 @@ const Art = preload("res://scripts/visual_assets.gd")
 func _initialize() -> void:
 	var real := Bio.describe({"id":"npc_0030"},"ru")
 	assert(real["kind"]=="VERIFIED" and not str(real["source"]).is_empty())
+	assert(Bio.describe({"id":"npc_0038"},"en")["kind"]=="VERIFIED")
+	assert(Bio.describe({"id":"npc_0019"},"ru")["kind"]=="VERIFIED")
 	var f := {"id":"npc_0000","preferred_role":"ENTRY"}
 	assert(Bio.describe(f,"ru")==Bio.describe(f,"ru"))
 	assert(Bio.describe(f,"ru")["kind"]=="FICTION")
+	assert(str(Bio.describe(f,"ru")["text"]).begins_with("s0n1c"))
 	assert(Bio.describe({"id":"npc_0030","is_alias":true},"ru")["kind"]=="PRIVATE")
 	assert(Bio.describe({"id":"npc_900000"},"ru")["kind"]=="PENDING_REAL")
 	assert(Art.facepack_texture("npc_alt_0030_1")==null)

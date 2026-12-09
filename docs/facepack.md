@@ -13,4 +13,4 @@ The downloader uses only the explicit Commons file manifest, stores per-photo at
 
 Biography data is in scripts/player_bio.gd. VERIFIED contains sourced real-world text. PENDING_REAL remains incomplete; FICTION is generated offline from stable NPC ID and preferred role. Simulated career outcomes are fictional. Existing portraits are fallback artwork, not newly authored individual illustrations.
 
-Progress: 8 sourced short biographies, 4 photo sources curated (images not bundled), procedural fictional biography fallback. Future batches should add verified bios and licensed portrait sources without altering existing IDs. 
+Progress: 24 sourced short biographies, 8 curated photo sources (not bundled), 4 individually authored fictional biographies plus procedural fallback. Photo dates are capture dates where available; archival photos are not described as current. The first download run succeeded for m0NESY only; the downloader now accepts Wikimedia's thumbnail CDN and retries the original file if the thumbnail fails.
