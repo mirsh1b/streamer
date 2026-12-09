@@ -413,7 +413,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		Activity.reserve_aim(b,day,duel_minute,15)
 		var result := simulate(a,b,mode,rng.randi())
 		var won := bool(result["won"])
-		if rng.randf()<0.08 and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
+		if money_wants(a,day,floori(float(duel_minute)/60.0)) and money_wants(b,day,floori(float(duel_minute)/60.0)) and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
 			result["money_stake"] = 5
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
 		var delta := roundi(32.0*(float(int(won))-expected))
@@ -691,6 +691,37 @@ static func _cup_wallet(c: Dictionary,id: String) -> Dictionary:
 	return load("res://scripts/skin_market.gd").finance(c,World.profile(c,id))
 
 # Cash duels are unranked and settle both wallets in one synchronous transaction.
+# Stable personality: a tiny minority actively seeks cash duels.
+static func money_enthusiast(p: Dictionary) -> bool:
+	return posmod(str(p.get("id","")).hash(),1000)<4
+
+static func money_wants(p: Dictionary,day: int,hour: int) -> bool:
+	var roll := Activity.life_roll(p,day,"cash-interest/%d"%hour,10000)
+	return roll<(2400 if money_enthusiast(p) else 12)
+
+static func money_search(c: Dictionary,mode: String,stake: int) -> Dictionary:
+	if not mode in MODES or not stake in [5,25,50,100,250]: return {}
+	if int(Pro.state(c).get("balance",0))<stake: return {}
+	var day := int(c.get("day",1))
+	var minute := int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))
+	var hour := floori(float(minute)/60.0)
+	var live := World.live_ids(c)
+	for p in c.get("faceit_players",[]):
+		var id := str(p["id"])
+		if not money_wants(p,day,hour): continue
+		if p.has("retired_day") or id in live or Moderation.banned(c,id) or Rules.is_blocked(c,id): continue
+		if not Activity.can_train_aim(c,p,day,minute): continue
+		if MODES[Activity.life_roll(p,day,"cash-mode/%d"%hour,MODES.size())]!=mode: continue
+		var arrival := Activity.life_roll(p,day,"cash-arrival/%d"%hour,45)
+		if minute%60<arrival or minute%60>=arrival+15: continue
+		var cash := int(_cup_wallet(c,id).get("balance",0))
+		if cash<stake*5 or absi(rating(c,p)-int(state(c)["elo"]))>600: continue
+		var s := state(c)
+		s["money_offer_day"] = day
+		s["money_offer"] = {"id":id,"stake":stake,"mode":mode,"text":load("res://scripts/aim_money_dialogue.gd").offer(Activity.life_roll(p,day,"cash-style",3),stake,Activity.life_roll(p,day,"cash-text/%d"%hour,1000000))}
+		return s["money_offer"]
+	return {}
+
 static func money_offer(c: Dictionary) -> Dictionary:
 	var s := state(c)
 	var day := int(c.get("day",1))
@@ -706,7 +737,7 @@ static func money_offer(c: Dictionary) -> Dictionary:
 		var cash := mini(int(_cup_wallet(c,id).get("balance",0)),int(Pro.state(c).get("balance",0)))
 		if cash<25 or absi(rating(c,p)-rating(c,c))>450: continue
 		var stake := 5 if cash<125 else (25 if cash<500 else 50)
-		var style := 1 if Rules.is_friend(c,id) else rng.randi_range(0,2)
+		var style := rng.randi_range(0,2)
 		s["money_offer"] = {"id":id,"stake":stake,"mode":"RIFLE","text":load("res://scripts/aim_money_dialogue.gd").offer(style,stake,rng.randi())}
 		break
 	return s["money_offer"]
