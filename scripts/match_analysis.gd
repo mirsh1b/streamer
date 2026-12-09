@@ -1,0 +1,183 @@
+extends RefCounted
+
+# Read-only analysis of the actual round ledger. No RNG, no inferred spatial data.
+# Kill actor/target indices refer to scoreboard slots, not account IDs.
+static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
+	var events: Variant = round_data.get("events", [])
+	if not events is Array or events.is_empty() or not round_data.get("winner", "") in ["YOU", "OPPONENT"]:
+		return {}
+	var side := floori(float(player) / 5.0)
+	var alive: Array = [[0,1,2,3,4],[5,6,7,8,9]]
+	var m := {"opening_win":0,"opening_loss":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"utility_assists":0,"flash_assists":0}
+	var last_killer := -1
+	var last_victim := -1
+	var ended := false
+	var saved := false
+	for event in events:
+		if not event is Dictionary or ended:
+			return {}
+		var kind := str(event.get("type", ""))
+		if kind == "round_end":
+			ended = true
+			continue
+		if kind == "save" and int(event.get("actor", -1)) == player:
+			saved = true
+		if kind in ["flash", "grenade"] and int(event.get("actor", -1)) == player:
+			m["utility_assists"] += 1
+			m["flash_assists"] += int(kind == "flash")
+		if kind != "kill":
+			continue
+		var a := int(event.get("actor", -1))
+		var v := int(event.get("target", -1))
+		if a < 0 or a >= 10 or v < 0 or v >= 10 or floori(float(a) / 5.0) == floori(float(v) / 5.0) or not a in alive[floori(float(a) / 5.0)] or not v in alive[floori(float(v) / 5.0)]:
+			return {}
+		var trade := bool(event.get("trade", false))
+		if trade and (v != last_killer or last_victim < 0 or floori(float(a) / 5.0) != floori(float(last_victim) / 5.0)):
+			return {}
+		if last_killer == -1:
+			m["opening_win"] = int(a == player)
+			m["opening_loss"] = int(v == player)
+		if a == player:
+			m["kills"] += 1
+			m["trade_kills"] += int(trade)
+		if v == player:
+			m["deaths"] += 1
+			m["tradeable_deaths"] = int(alive[side].size() > 1)
+			m["advantage_deaths"] = int(alive[side].size() > alive[1-side].size())
+		if trade and last_victim == player:
+			m["traded_deaths"] = 1
+		alive[floori(float(v) / 5.0)].erase(v)
+		if m["clutch_size"] == 0 and alive[side].size() == 1 and player in alive[side] and alive[1-side].size() >= 2:
+			m["clutch_size"] = alive[1-side].size()
+		last_killer = a
+		last_victim = v
+	if not ended:
+		return {}
+	# Check the independently recorded round counters when available.
+	var deltas: Variant = round_data.get("player_rounds", [])
+	if deltas is Array and deltas.size() > player and deltas[player] is Dictionary:
+		var d: Dictionary = deltas[player]
+		if int(d.get("kills",-1)) != m["kills"] or int(d.get("deaths",-1)) != m["deaths"] or bool(d.get("traded",false)) != bool(m["traded_deaths"]):
+			return {}
+	if m["clutch_size"] > 0:
+		var won := str(round_data["winner"]) == ("YOU" if side == 0 else "OPPONENT")
+		m["clutch_win"] = int(won and player in alive[side])
+		m["clutch_save"] = int(saved and not won and player in alive[side])
+	return m
+
+static func analyze(result: Dictionary, id: String = "you") -> Dictionary:
+	var board: Variant = result.get("scoreboard", [])
+	var rounds: Variant = result.get("rounds", [])
+	var report := {"total":0,"valid":0,"metrics":{},"evidence":{},"recommendations":[]}
+	if not board is Array or board.size() != 10 or not rounds is Array:
+		return report
+	report["total"] = rounds.size()
+	var player := -1
+	for i in range(board.size()):
+		if board[i] is Dictionary and str(board[i].get("id", "")) == id:
+			if player >= 0:
+				return report
+			player = i
+	if player < 0:
+		return report
+	var totals := {"opening_win":0,"opening_loss":0,"kills":0,"deaths":0,"trade_kills":0,"tradeable_deaths":0,"traded_deaths":0,"advantage_deaths":0,"clutch_size":0,"clutch_win":0,"clutch_save":0,"utility_assists":0,"flash_assists":0}
+	var evidence := {"opening_loss":[],"untraded":[],"advantage_deaths":[],"clutch_loss":[],"clutch_win":[]}
+	for i in range(rounds.size()):
+		if not rounds[i] is Dictionary:
+			continue
+		var m := round_metrics(rounds[i], player)
+		if m.is_empty():
+			continue
+		report["valid"] += 1
+		for key in totals:
+			totals[key] += int(m[key] > 0) if key == "clutch_size" else int(m[key])
+		for key in ["opening_loss", "advantage_deaths", "clutch_win"]:
+			if m[key] > 0:
+				evidence[key].append(i+1)
+		if m["tradeable_deaths"] > m["traded_deaths"]:
+			evidence["untraded"].append(i+1)
+		if m["clutch_size"] > 0 and m["clutch_win"] == 0 and m["clutch_save"] == 0:
+			evidence["clutch_loss"].append(i+1)
+	report["metrics"] = totals
+	report["evidence"] = evidence
+	# Refuse to coach from tiny or badly incomplete samples. The thresholds are
+	# transparent heuristics, not pro benchmarks or causal diagnoses.
+	if report["valid"] < 12 or report["valid"] * 5 < report["total"] * 4:
+		return report
+	var recs: Array = report["recommendations"]
+	var openings: int = totals["opening_win"] + totals["opening_loss"]
+	if openings >= 4 and totals["opening_loss"] >= 3 and totals["opening_win"] * 5 <= openings * 2:
+		recs.append({"focus":"AIM","reason":"opening_loss","count":totals["opening_loss"],"sample":openings})
+	var untraded: int = totals["tradeable_deaths"] - totals["traded_deaths"]
+	if untraded >= 4 and untraded * 5 >= totals["tradeable_deaths"] * 3:
+		recs.append({"focus":"TEAM PLAY","reason":"untraded","count":untraded,"sample":totals["tradeable_deaths"]})
+	var contested: int = totals["clutch_size"] - totals["clutch_save"]
+	var losses: int = contested - totals["clutch_win"]
+	if losses >= 3 and totals["clutch_win"] * 4 <= contested:
+		recs.append({"focus":"CLUTCH","reason":"clutch_loss","count":losses,"sample":contested})
+	if totals["advantage_deaths"] >= 3:
+		recs.append({"focus":"GAME SENSE","reason":"advantage_deaths","count":totals["advantage_deaths"],"sample":totals["deaths"]})
+	return report
+
+static func _text(ui, ru: String, en: String) -> String:
+	return ru if ui.ui_language == "ru" else en
+
+static func _line(ui, parent: Control, value: String, color: Color, size: int = 14) -> void:
+	var label: Label = ui._label(value, size, color, false)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+
+static func _rounds_text(numbers: Array) -> String:
+	var labels := PackedStringArray()
+	for n in numbers.slice(0,12):
+		labels.append(str(n))
+	return ", ".join(labels) + (" …" if numbers.size() > 12 else "")
+
+static func build(ui, parent: Control, result: Dictionary) -> void:
+	var report := analyze(result)
+	var card: VBoxContainer = ui._card(parent, _text(ui,"Разбор матча","Match review"), "", 0)
+	card.name = "MatchAnalysis"
+	_line(ui,card,_text(ui,"Разобрано раундов: %d / %d. Только события симулятора.","Rounds analyzed: %d / %d. Actual simulator events only.") % [report["valid"],report["total"]],ui.MUTED,12)
+	if report["valid"] == 0:
+		_line(ui,card,_text(ui,"Нет журнала раундов. Для этого матча анализ недоступен.","No usable round ledger. Analysis unavailable for this match."),ui.MUTED)
+		return
+	var m: Dictionary = report["metrics"]
+	var openings: int = m["opening_win"] + m["opening_loss"]
+	var facts := [
+		[_text(ui,"Первые дуэли","Opening duels"),_text(ui,"%d побед / %d поражений (участие в %d раундах)","%d wins / %d losses (in %d rounds)") % [m["opening_win"],m["opening_loss"],openings]],
+		[_text(ui,"Размены","Trades"),_text(ui,"%d разменов тобой; %d из %d твоих смертей при живых союзниках разменяли","%d trade kills; %d of %d deaths with teammates alive were traded") % [m["trade_kills"],m["traded_deaths"],m["tradeable_deaths"]]],
+		[_text(ui,"Клатчи 1v2+","Clutches 1v2+"),_text(ui,"%d побед / %d поражений / %d сохранений оружия","%d wins / %d losses / %d saves") % [m["clutch_win"],m["clutch_size"]-m["clutch_win"]-m["clutch_save"],m["clutch_save"]]],
+		[_text(ui,"Игра с командой","Team contribution"),_text(ui,"%d ассистов гранатами, из них %d флешками","%d utility assists, including %d flash assists") % [m["utility_assists"],m["flash_assists"]]],
+		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе твоей команды","%d deaths while your team had a numbers advantage") % m["advantage_deaths"]]
+	]
+	for fact in facts:
+		card.add_child(ui._label(str(fact[0]),15,ui.TEXT,true))
+		_line(ui,card,str(fact[1]),ui.MUTED)
+	if openings >= 4 and m["opening_win"] > m["opening_loss"]:
+		_line(ui,card,_text(ui,"Сильная сторона: чаще выигрывал первые дуэли, чем проигрывал.","Strength: won more opening duels than lost."),ui.ACCENT)
+	if m["clutch_win"] > 0:
+		_line(ui,card,_text(ui,"Выигранные клатчи — раунды: ","Won clutches — rounds: ")+_rounds_text(report["evidence"]["clutch_win"]),ui.ACCENT)
+	_line(ui,card,_text(ui,"Позиционирование: движок не хранит координаты. Смерть без размена или при преимуществе — повод разобрать раунд, а не доказанная ошибка позиции.","Positioning: no spatial telemetry. Untraded or advantage deaths are review cues, not proven positioning errors."),ui.MUTED,12)
+	var recs: Array = report["recommendations"]
+	if recs.is_empty():
+		_line(ui,card,_text(ui,"Недостаточно данных или нет повторяющихся проблем по заданным критериям. Не назначаем тренировку наугад.","Insufficient evidence or no repeated pattern under the review rules. No arbitrary training recommendation."),ui.MUTED)
+		return
+	var training: VBoxContainer = ui._card(parent,_text(ui,"Что потренировать","Suggested practice"),"",0)
+	var names := {"AIM":"AIM LAB","TEAM PLAY":"TEAM PLAY LAB","CLUTCH":"CLUTCH LAB","GAME SENSE":"DEMO REVIEW"}
+	var reasons := {
+		"opening_loss": [_text(ui,"Проигранные первые дуэли","Lost opening duels"),_text(ui,"Отработай первый выстрел и наведение. Исход дуэли зависит также от соперника и закупки.","Practice first-shot accuracy and crosshair placement. Opponents and equipment also affect outcomes.")],
+		"untraded": [_text(ui,"Неразменянные смерти при живых союзниках","Untraded deaths with teammates alive"),_text(ui,"Отработай совместные выходы и коммуникацию. Это командный показатель, а не только твоя ошибка.","Practice coordinated entries and communication. This is a team measure, not solely your fault.")],
+		"clutch_loss": [_text(ui,"Проигранные ситуации 1v2+ без сейва","Lost 1v2+ situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play.")],
+		"advantage_deaths": [_text(ui,"Смерти при численном преимуществе","Deaths with a numbers advantage"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates.")]
+	}
+	for rec in recs:
+		var focus := str(rec["focus"])
+		var reason: Array = reasons[rec["reason"]]
+		training.add_child(ui._label(str(names[focus]),16,ui.TEXT,true))
+		_line(ui,training,"%s: %d / %d" % [reason[0],rec["count"],rec["sample"]],ui.ACCENT)
+		_line(ui,training,str(reason[1]),ui.MUTED,13)
+		_line(ui,training,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,12)
+		var button: Button = ui._button(_text(ui,"К тренировке","Open training"),Callable(ui,"_open_analysis_training").bind(focus),false)
+		button.name = "AnalysisTraining_"+focus.replace(" ","_")
+		button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
+		training.add_child(button)

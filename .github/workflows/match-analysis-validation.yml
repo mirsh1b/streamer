@@ -1,0 +1,54 @@
+name: Match analysis validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/match_analysis.gd'
+      - 'scripts/match_simulator.gd'
+      - 'scripts/match_performance.gd'
+      - 'scripts/player_attributes.gd'
+      - 'scripts/main.gd'
+      - 'tests/match_analysis*.gd'
+      - '.github/workflows/match-analysis-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and parse
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 90s godot --headless --path . --import 2>&1 | tee test-output/analysis-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/analysis-import.log; then exit 1; fi
+      - name: Verify evidence and 100 real simulations
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/match_analysis_test.gd 2>&1 | tee test-output/analysis-logic.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-logic.log; then exit 1; fi
+          grep -F 'PASS: opposite fixtures' test-output/analysis-logic.log
+      - name: Verify completed match and training link in game
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path . --script res://tests/match_analysis_ui_test.gd 2>&1 | tee test-output/analysis-ui.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-ui.log; then exit 1; fi
+          grep -F 'PASS: live match, post-match tab' test-output/analysis-ui.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-analysis
+          path: |
+            test-output/analysis-*.log
+            test-output/match-analysis-*.png

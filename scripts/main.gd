@@ -1,4 +1,5 @@
 extends Control
+const MatchAnalysis = preload("res://scripts/match_analysis.gd")
 const PlayerMail = preload("res://scripts/player_mail.gd")
 const CareerNetwork = preload("res://scripts/career_network.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
@@ -1301,6 +1302,23 @@ func _tournament_day() -> void:
 	_calendar_sleep()
 
 
+# A review suggestion opens the existing focus session without spending time,
+# energy or experience. The player explicitly starts the session.
+func _open_analysis_training(focus: String) -> void:
+	if match_busy or activity_busy or planner_running or not Attributes.FOCUS.has(focus):
+		return
+	_pause_clock(false)
+	section_preferences["TRAINING"]="SESSIONS"
+	_open_career_page("TRAINING")
+	call_deferred("_focus_analysis_training",focus)
+
+func _focus_analysis_training(focus: String) -> void:
+	if active_page!="TRAINING" or not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
+		return
+	var target := page_container.find_child("TrainingStart_"+focus.replace(" ","_"),true,false) as Control
+	if is_instance_valid(target) and target.is_visible_in_tree():
+		page_scroll.ensure_control_visible(target)
+
 func _train(category: String) -> void:
 	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
 		return
@@ -2198,6 +2216,7 @@ func _build_match_room() -> void:
 	var options := [["BOARD","Счёт","Scoreboard"],["OVERVIEW","Составы","Teams"],["EVENTS","Раунды","Rounds"]]
 	if not match_busy:
 		options.append(["STATS","Статистика","Advanced stats"])
+		options.append(["ANALYSIS","Разбор матча","Match review"])
 		options.append(["SOCIAL","После матча","Post-match"])
 	var tabs := _section_bar("MATCH",options,"BOARD")
 	if not match_busy:
@@ -2227,6 +2246,8 @@ func _build_match_room() -> void:
 		if lobby.has("role_plan_ours"):
 			var plan := _match_panel(stats,"ROLE REVIEW")
 			plan.add_child(_label(_t("CT fit %.1f · T fit %.1f · team friction %.1f") % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
+		var analysis := _section_content("ANALYSIS")
+		MatchAnalysis.build(self,analysis,room_result)
 		var social := _section_content("SOCIAL")
 		FaceitUI.post_match(self,social,room_result)
 	_finish_sections("BOARD")
