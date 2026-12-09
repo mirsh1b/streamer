@@ -384,9 +384,9 @@ static func _stamp(c: Dictionary) -> int:
 static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day*7919+3659+index*1723
-	var capacity := [4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)]
+	var capacity: int = int([4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)])
 	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,400][posmod(day,3)])
-	var second := first/4
+	var second := roundi(float(first)*0.25)
 	var day_start := (day-1)*1440
 	var opens := day_start+(480 if index==0 else 840)
 	var closes := day_start+(720 if index==0 else 1140)
@@ -398,6 +398,44 @@ static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary
 		slots.append(opens+mini(closes-opens-1,floori(float(i)*span/maxi(1,capacity-1))))
 	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
 
+# Each confirmed entrant keeps their slot, even if somebody withdraws.
+static func draw_slots(reg: Dictionary) -> Array:
+	var capacity := int(reg.get("capacity",8))
+	var roster: Array = reg["roster"]
+	var draw: Array = reg.get("draw",[]) if reg.get("draw",[]) is Array else []
+	if draw.size()!=capacity:
+		draw = []
+		draw.resize(capacity)
+		draw.fill("")
+	var seen := {}
+	for i in range(draw.size()):
+		var id := str(draw[i])
+		if id.is_empty() or not roster.has(id) or seen.has(id):
+			draw[i] = ""
+		else:
+			seen[id] = true
+	for id in roster:
+		if not seen.has(id):
+			var slot := draw.find("")
+			if slot>=0:
+				draw[slot] = id
+				seen[id] = true
+	reg["draw"] = draw
+	return draw
+
+static func preview_bracket(reg: Dictionary) -> Dictionary:
+	var draw := draw_slots(reg).duplicate()
+	var projected: Array = []
+	for id in reg["queue"]:
+		if reg["roster"].has(id) or draw.has(id):
+			continue
+		var slot := draw.find("")
+		if slot<0:
+			break
+		draw[slot] = id
+		projected.append(id)
+	return {"capacity":int(reg.get("capacity",8)),"roster":draw,"results":[],"projected":projected}
+
 static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var s := state(c)
 	var roster: Array = reg["roster"]
@@ -406,13 +444,14 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 		reg["status"] = "CANCELLED"
 		return
 	var human := roster.has("you")
+	var draw := draw_slots(reg)
 	var start_day := floori(float(reg["close"])/1440.0)+1
-	var bracket := {"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":roster.duplicate(),"remaining":roster.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
+	var bracket := {"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
 	else:
-		_finish_npc_bracket(c,bracket,roster.duplicate())
+		_finish_npc_bracket(c,bracket,draw.duplicate())
 		bracket["status"] = "FINISHED"
 		_award_npc_cup(c,bracket)
 		reg["status"] = "FINISHED"
@@ -427,7 +466,9 @@ static func daily_events(c: Dictionary) -> Array:
 	var now := _stamp(c)
 	var day := int(c.get("day",1))
 	var events: Array = s["daily_cups"]
-	if int(s["daily_cup_day"])!=day:
+	events = events.filter(func(e): return e is Dictionary and _valid_registration(e) and not str(e.get("id","")).is_empty())
+	s["daily_cups"] = events
+	if int(s["daily_cup_day"])!=day or events.is_empty():
 		# Preserve a registered legacy weekly event instead of silently dropping it.
 		var old: Dictionary = s["registration"]
 		if int(s["daily_cup_day"])==0 and not old.is_empty() and old.get("roster",[]).has("you") and old.get("status","") in ["OPEN","PENDING","STARTED"]:
@@ -494,6 +535,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			var p := World.profile(c,id)
 			if not p.is_empty() and not p.has("retired_day") and not Moderation.banned(c,id):
 				roster.append(id)
+				draw_slots(reg)
 	if now>=int(reg["close"]):
 		# Replace retired/suspended registrants at lock time, not after play begins.
 		for id in roster.duplicate():
@@ -534,6 +576,7 @@ static func enter_cup(c: Dictionary, mode: String, _seed_value: int, event_id: S
 	if reg.is_empty() or mode!=str(reg["mode"]) or not entry_reason(c,str(reg["id"])).is_empty():
 		return false
 	reg["roster"].append("you")
+	draw_slots(reg)
 	return true
 
 static func leave_cup(c: Dictionary, event_id: String = "") -> bool:
@@ -541,6 +584,7 @@ static func leave_cup(c: Dictionary, event_id: String = "") -> bool:
 	if reg.is_empty() or reg["status"]!="OPEN" or not reg["roster"].has("you"):
 		return false
 	reg["roster"].erase("you")
+	draw_slots(reg)
 	_update_registration(c,reg,_stamp(c))
 	return true
 

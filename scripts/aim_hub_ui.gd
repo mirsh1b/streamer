@@ -396,8 +396,10 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 				var r := row(c,4)
 				if not id.is_empty():
 					avatar(r,ui,id,20)
-				var tint := ORANGE if id=="you" else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE)
-				var n := label(name_for(ui,id),13,tint)
+				var projected: bool = id in cup.get("projected",[])
+				var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
+				var n := label(name_for(ui,id)+(" *" if projected else ""),13,tint)
+				n.tooltip_text = name_for(ui,id)+(" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован") if projected else "")
 				n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				r.add_child(n)
 				var score := label(scores[i] if scores.size()==2 else "—",14,tint)
@@ -456,7 +458,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		line(conditions,_localized(ui,"Play before","Сыграть до"),_cup_stamp(Aim.deadline_stamp(cup)))
 		var next := action(conditions,_localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
-		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty()
+		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty() or (int(ui.career["day"])-1)*1440+int(Calendar.state(ui.career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(cup)
 	else:
 		conditions.add_child(label(str(statuses.get(reason,_localized(ui,"Registration open","Регистрация открыта"))),15,GREEN if reason in ["","REGISTERED"] else ORANGE,true))
 		var enter := action(conditions,_localized(ui,"REGISTER","ЗАПИСАТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)
@@ -493,12 +495,12 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var bracket: Dictionary = cup if active else reg.get("bracket",{})
 	var preview := bracket.is_empty()
 	if preview:
-		bracket = {"capacity":capacity,"roster":roster,"results":[]}
-		page.add_child(label(_localized(ui,"Preliminary bracket · slots fill as players register","Предварительная сетка · места заполняются по мере регистрации"),14,MUTED,true))
+		bracket = Aim.preview_bracket(reg)
+		page.add_child(label(_localized(ui,"Preliminary bracket · * expected entrants","Предварительная сетка · * ожидаемые участники"),14,MUTED,true))
 	# Full page width also fits the four columns of a 16-player event.
 	_bracket(ui,page,bracket)
 	if preview:
-		page.add_child(label(_localized(ui,"Unfilled slots are not confirmed opponents.","Свободные места — соперники ещё не подтверждены."),14,MUTED,true))
+		page.add_child(label(_localized(ui,"Grey names with * are forecasts, not confirmed registrations.","Серые имена со * — прогноз, а не подтверждённая регистрация."),14,MUTED,true))
 	elif bracket.has("champion"):
 		line(body,_localized(ui,"Champion","Чемпион"),name_for(ui,str(bracket["champion"])),GREEN)
 	if not active and preview and not cup.is_empty() and cup.has("champion"):

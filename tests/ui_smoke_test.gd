@@ -210,6 +210,8 @@ func _run() -> void:
 	assert(daily.size()==2)
 	var first_id := str(daily[0]["id"])
 	_press_named(game.get("page_container"),"AimCupSelect_"+str(daily[1]["id"]))
+	assert(game.get("aim_cup_id")==str(daily[1]["id"]))
+	assert(game.get("page_container").find_child("AimCupBracket",true,false)!=null)
 	_press_named(game.get("page_container"),"AimCupSelect_"+first_id)
 	_press_named(game.get("page_container"),"AimCupEnter")
 	assert(AimModel.sync_cups(aim_probe,first_id)["roster"].has("you"))

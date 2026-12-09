@@ -79,7 +79,11 @@ func _initialize() -> void:
 	assert(reg["roster"].has("you") and not Aim.enter_cup(c,str(reg["mode"]),51,id))
 	assert(Aim.leave_cup(c,id) and not reg["roster"].has("you"))
 	assert(Aim.enter_cup(c,str(reg["mode"]),50,id))
-	var preview := AimSkin.cup_pairs({"capacity":capacity,"roster":reg["roster"],"results":[]})
+	var projected := Aim.preview_bracket(reg)
+	assert(projected["roster"].size()==capacity)
+	var own_slot: int = projected["roster"].find("you")
+	assert(own_slot>=0 and not projected["projected"].has("you"))
+	var preview := AimSkin.cup_pairs(projected)
 	assert(preview.size()==Aim.rounds_for(capacity) and preview[0].size()==(capacity>>1))
 	var save := Save.new()
 	save.save_path = "user://aim_test_%d.json" % Time.get_ticks_usec()
@@ -91,6 +95,7 @@ func _initialize() -> void:
 	reg = Aim.sync_cups(c,id)
 	assert(Aim.state(c)["cup"]["status"]=="ACTIVE")
 	assert(Aim.state(c)["cup"]["roster"].size()==capacity)
+	assert(Aim.state(c)["cup"]["roster"].find("you")==own_slot,"Confirmed draw position changed")
 	assert(not Aim.next_opponent(Aim.state(c)["cup"]).is_empty())
 	while Aim.state(c)["cup"]["status"]=="ACTIVE":
 		assert(not Aim.cup_match(c).is_empty())
@@ -128,6 +133,17 @@ func _initialize() -> void:
 	Aim._award_npc_cup(c,third["bracket"])
 	assert(int(Aim.state(c)["npc_stats"][npc_champion]["cup_prize"])==prize_before)
 	assert(int(Pro.state(c)["balance"])==balance)
+	# Full sixteen-player bracket, no duplicate entrants and all fifteen matches.
+	var large: Dictionary = Aim.daily_events(c)[1]
+	assert(int(large["capacity"])==16)
+	Calendar.state(c)["minute"] = 1140
+	Aim.daily_events(c)
+	assert(large["status"]=="FINISHED" and large["bracket"]["results"].size()==15)
+	assert(large["bracket"]["roster"].size()==16)
+	var unique := {}
+	for contestant in large["bracket"]["roster"]:
+		assert(not unique.has(contestant))
+		unique[contestant] = true
 	for size in [4,8,16]:
 		var bracket := AimSkin.cup_pairs({"capacity":size,"roster":[],"results":[]})
 		assert(bracket.size()==Aim.rounds_for(size) and bracket[0].size()==(size>>1))
