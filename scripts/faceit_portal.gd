@@ -434,18 +434,10 @@ static func _friends(ui, parent: Control) -> void:
 		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(32,32)))
 		var info := _column(row,85)
 		line(ui,info,str(player["name"]),13,WHITE,true)
-		var status := "OFFLINE"
-		if player.has("retired_day"):
-			status = "RETIRED"
-		elif Moderation.banned(c,str(id)):
-			status = "BANNED"
-		elif ui.party_ids.has(id):
-			status = "PARTY"
-		elif live.has(Accounts.owner_id(str(id))):
-			status = "IN MATCH"
-		elif str(id) in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(str(id),int(c["day"]),Rules.queue_hour(c)):
-			status = "ONLINE"
-		line(ui,info,ui._t(status),11,Color("#61d66c") if status in ["ONLINE","PARTY"] else MUTED)
+		var status := Rules.presence(c,str(id),ui.party_ids,live)
+		var detail := Rules.presence_detail(c,str(id),status)
+		var tint := Color("#61d66c") if status in ["ONLINE","PARTY"] else (Color("#ffb35a") if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","STREAMING"] else MUTED)
+		line(ui,info,ui._t(status)+(" · "+detail if not detail.is_empty() else ""),11,tint)
 		var action := orange_button(ui,"›",Callable(ui,"_open_profile").bind(str(id)),false)
 		action.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(action)

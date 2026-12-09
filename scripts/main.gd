@@ -156,6 +156,7 @@ var match_friend_notice := ""
 var social_filter := ""
 var social_tab := "FRIENDS"
 var social_status_filter := 0
+var social_presence_signature := ""
 var social_show_inquiry := false
 var pending_lobby: Dictionary = {}
 var room_result: Dictionary = {}
@@ -688,6 +689,10 @@ func _show_page(page_id: String) -> void:
 	InterfaceUI.stabilize_layout(page_container)
 	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
+	if active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
+		social_presence_signature = FaceitUI.presence_signature(self)
+	else:
+		social_presence_signature = ""
 	if changed_page and animate_pages:
 		page_container.modulate.a = 0.35
 		page_fade = create_tween()
@@ -2857,6 +2862,15 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not match_busy:
 		_prune_guest_party()
 	_refresh_clock()
+	if not activity_busy and not match_busy and active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
+		var signature := FaceitUI.presence_signature(self)
+		if signature!=social_presence_signature:
+			social_presence_signature = signature
+			if clock_running:
+				clock_refresh_due = true
+				clock_refresh_not_before = Time.get_ticks_msec()+20
+			elif _can_refresh_page():
+				_show_page(active_page)
 	if active_page=="LIVE" and not activity_busy:
 		if clock_running:
 			clock_refresh_due = true

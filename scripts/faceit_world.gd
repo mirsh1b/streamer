@@ -755,7 +755,9 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 			var owner := Accounts.owner_id(id)
 			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
 				return {}
-			if respect_schedule and id != "you" and not Activity.can_account(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):
+			if id!="you" and not Activity.commitment_for(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))).is_empty():
+				return {}
+			if respect_schedule and id != "you" and not Rules.available(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):
 				return {}
 			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or Rules.is_blocked(career, owner) or live_ids(career).has(owner) or Moderation.banned(career, id):
 				return {}

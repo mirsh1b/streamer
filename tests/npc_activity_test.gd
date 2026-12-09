@@ -48,6 +48,16 @@ func _initialize() -> void:
 	assert(Rules.request_party(c,"npc_0123",true,false)=="IN TOURNAMENT")
 	assert(Rules.validate_party(c,["npc_0123"])=="IN TOURNAMENT")
 	assert(not Rules.available(c,"npc_0123",day+2,19*60))
+	assert(Rules.presence(c,"npc_0123",["npc_0123"])=="IN TOURNAMENT")
+	assert(Rules.presence_detail(c,"npc_0123","IN TOURNAMENT")=="TEST CUP")
+	assert(Rules.presence(c,"npc_alt_0123_1")=="PLAYER BUSY")
+	assert(Rules.presence_detail(c,"npc_alt_0123_1","PLAYER BUSY").is_empty())
+	assert(Rules.party_accept_reason(c,"npc_0123")=="IN TOURNAMENT")
+	c["day"] = day+5
+	c["live_faceit"] = {"active":[{"lobby":{"ours":[{"id":"npc_alt_0123_1"}],"theirs":[]}}]}
+	assert(Rules.presence(c,"npc_0123",["npc_0123"])=="IN MATCH")
+	assert(Rules.presence(c,"npc_alt_0123_1")=="IN MATCH")
+	assert(Rules.availability_reason(c,"npc_0123")=="IN MATCH")
 	assert(A.category({"id":"npc_mix","career_life":{"mix":"mix_1"}})=="SEMI_PRO")
 	assert(A.category({"id":"npc_stream","npc_category":"STREAMER"})=="STREAMER")
 	assert(A.week_count(p,day)==A.count(p,day))

@@ -54,7 +54,7 @@ static func party(ui, card: Control) -> void:
 		if p.is_empty():
 			continue
 		var toggle := CheckButton.new()
-		toggle.text = str(p["name"]) + " · " + ui._t(_social_status(ui,id,World.live_ids(ui.career)))
+		toggle.text = str(p["name"]) + " · " + presence_text(ui,id,_social_status(ui,id,World.live_ids(ui.career)))
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
 		toggle.disabled = ui.match_busy or ui.activity_busy or p.has("retired_day") or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
@@ -131,21 +131,45 @@ static func social(ui) -> void:
 			_social_workspace(ui, state, contacts)
 
 static func _social_status(ui, id: String, live: Variant) -> String:
-	if World.profile(ui.career, id).has("retired_day"):
-		return "RETIRED"
-	if Moderation.banned(ui.career, id):
-		return "BANNED"
-	var day := int(ui.career["day"])
-	var minute := int(ui.career.get("calendar",{}).get("minute",Rules.queue_hour(ui.career)*60))
-	var reserved := Activity.commitment_for(ui.career,id,day,minute)
-	if not reserved.is_empty():
-		return reserved
-	if ui.party_ids.has(id):
-		return "PARTY"
-	if live.has(Accounts.owner_id(id)):
-		return "IN MATCH"
-	var status := Activity.public_status(ui.career,id,day,minute)
-	return "OFFLINE" if status=="ONLINE" and not Rules.available(ui.career,id,day,minute) else status
+	return Rules.presence(ui.career,id,ui.party_ids,live)
+
+static func presence_color(status: String) -> Color:
+	if status in ["ONLINE","PARTY"]:
+		return GREEN
+	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
+		return Color("#ffb35a")
+	return RED if status=="BANNED" else MUTED
+
+static func presence_text(ui, id: String, status: String) -> String:
+	var detail := Rules.presence_detail(ui.career,id,status)
+	return ui._t(status)+(" · "+detail if not detail.is_empty() else "")
+
+# Cheap change detection on clock steps; never rebuild the entire site on
+# every simulated minute. Actual actions still revalidate on click.
+static func presence_signature(ui) -> String:
+	var s := Rules.social(ui.career)
+	var ids: Array = s["friends"].duplicate()
+	ids.append_array(s["invites"])
+	ids.append_array(s["friend_requests"].keys())
+	ids.append_array(ui.party_ids)
+	if ui.active_page=="PROFILE" and ui.profile_id!="you":
+		ids.append(ui.profile_id)
+	var live := Rules.live_owners(ui.career)
+	var seen := {}
+	var signature := PackedStringArray()
+	for raw in ids:
+		var id := str(raw)
+		if seen.has(id):
+			continue
+		seen[id] = true
+		var status := Rules.presence(ui.career,id,ui.party_ids,live)
+		signature.append("%s:%s:%s" % [id,status,Rules.presence_detail(ui.career,id,status)])
+		if status=="ONLINE":
+			signature.append(Rules.party_invite_reason(ui.career,id))
+	signature.append(str(ui.party_ids))
+	signature.append(str(s["invites"]))
+	return "|".join(signature)
+
 
 static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	var contacts: Array = []
@@ -158,7 +182,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 			continue
 		var bond := Dialogue.bond(s, id)
 		var status := _social_status(ui, id, live)
-		var priority := 0 if status == "PARTY" else (1 if status == "ONLINE" else (2 if status == "IN MATCH" else 3))
+		var priority := 0 if status == "PARTY" else (1 if status == "ONLINE" else (2 if status in ["IN MATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"] else 3))
 		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"])})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if bool(a["favorite"]) != bool(b["favorite"]):
@@ -188,11 +212,12 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	left.add_child(search)
 	var filter := OptionButton.new()
 	filter.name = "SocialStatusFilter"
-	for item in ["ALL FRIENDS","AVAILABLE NOW","PINNED FRIENDS"]:
+	for item in ["ALL FRIENDS","AVAILABLE NOW","PINNED FRIENDS","IN TOURNAMENT","BUSY FRIENDS"]:
 		filter.add_item(ui._t(item))
-	filter.select(clampi(int(ui.social_status_filter),0,2))
+	filter.select(clampi(int(ui.social_status_filter),0,4))
 	left.add_child(filter)
 	var results: Label = ui._label("", 11, MUTED, false)
+	results.name = "SocialContactResults"
 	left.add_child(results)
 	var list := ItemList.new()
 	list.name = "SocialContactList"
@@ -213,16 +238,20 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 		ui.social_show_inquiry = false
 	_fill_contacts(ui, list, results, contacts)
 	_social_detail(ui, right, s, contacts)
+	workspace.set_meta("contacts",contacts)
 	search.text_changed.connect(func(value: String):
+		contacts.assign(_contacts(ui,s,Rules.live_owners(ui.career)))
 		ui.social_filter = value
 		_fill_contacts(ui, list, results, contacts)
 		_social_detail(ui, right, s, contacts))
 	filter.item_selected.connect(func(index: int):
+		contacts.assign(_contacts(ui,s,Rules.live_owners(ui.career)))
 		ui.social_status_filter = index
 		_fill_contacts(ui, list, results, contacts)
 		_social_detail(ui, right, s, contacts))
 	list.item_selected.connect(func(index: int):
 		ui.social_contact_id = str(list.get_item_metadata(index))
+		contacts.assign(_contacts(ui,s,Rules.live_owners(ui.career)))
 		ui.social_show_inquiry = false
 		_social_detail(ui, right, s, contacts))
 
@@ -237,12 +266,16 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			continue
 		if mode == 2 and not bool(contact["favorite"]):
 			continue
-		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],ui._t(str(contact["status"]))]
+		if mode==3 and contact["status"] not in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"]:
+			continue
+		if mode==4 and contact["status"] in ["ONLINE","PARTY"]:
+			continue
+		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],presence_text(ui,str(contact["id"]),str(contact["status"]))]
 		var index := list.item_count
 		list.add_item(text, Art.avatar(str(contact["id"])))
 		list.set_item_metadata(index, contact["id"])
 		list.set_item_tooltip(index, text)
-		list.set_item_custom_fg_color(index, GREEN if contact["status"] in ["ONLINE","PARTY"] else (WHITE if contact["status"] == "IN MATCH" else MUTED))
+		list.set_item_custom_fg_color(index,presence_color(str(contact["status"])))
 		if str(contact["id"]) == ui.social_contact_id:
 			list.select(index)
 	if list.get_selected_items().is_empty():
@@ -280,12 +313,15 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
 	var status := str(contact["status"])
-	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),ui._t(status)],12,GREEN if status in ["ONLINE","PARTY"] else MUTED,true)
+	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
+	subtitle.name = "SocialPresence"
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(subtitle)
-	if status=="IN TOURNAMENT":
-		var event := Activity.tournament(ui.career,Accounts.owner(ui.career,id),int(ui.career["day"]))
-		identity.add_child(ui._label(event,12,GREEN,true))
+	if Accounts.owner_id(id)==id and status!="RETIRED":
+		var person := Accounts.owner(ui.career,id)
+		var day := int(ui.career["day"])
+		var category := Activity.category(person)
+		identity.add_child(ui._label("%s · FACEIT %d/%d · %s %d/%d" % [ui._t(category),Activity.count(person,day),Activity.daily_limit(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[category][1])],11,MUTED,false))
 	var actions := HFlowContainer.new()
 	panel.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
@@ -296,7 +332,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():
-		panel.add_child(ui._label(reason,11,MUTED,false))
+		panel.add_child(ui._label(ui._t(reason),11,MUTED,false))
 	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
@@ -415,6 +451,8 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		open_count += 1
 		var contact: VBoxContainer = ui._card(requests,"","",0)
 		contact.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
+		var presence := Rules.presence(ui.career,id,ui.party_ids)
+		contact.add_child(ui._label(presence_text(ui,id,presence),12,presence_color(presence),true))
 		contact.add_child(ui._label("%s · %s %d" % [ui._t(str(entry["status"])),ui._t("DAY"),int(entry.get("due",entry.get("resolved",0)))],12,MUTED,false))
 		if entry.has("reason"):
 			contact.add_child(ui._label(str(entry["reason"]),12,GREEN,false))
@@ -445,10 +483,14 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		if state["requeue_offers"].has(id):
 			row.add_child(ui._label("WANTS TO PLAY AGAIN",11,GREEN,true))
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
-		var reason := Rules.party_reason(ui.career,str(id),true)
+		var status := Rules.presence(ui.career,str(id),ui.party_ids)
+		row.add_child(ui._label(presence_text(ui,str(id),status),12,presence_color(status),true))
+		var reason := Rules.party_accept_reason(ui.career,str(id))
 		accept.disabled = ui.match_busy or ui.activity_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id)) or not reason.is_empty()
 		accept.tooltip_text = ui._t(reason) if not reason.is_empty() else accept.text
 		row.add_child(accept)
+		if not reason.is_empty():
+			row.add_child(ui._label(ui._t(reason),11,MUTED,false))
 		var decline: Button = ui._button("DECLINE", Callable(ui, "_respond_invite").bind(str(id), false), false)
 		decline.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(decline)
@@ -514,10 +556,7 @@ static func profile(ui) -> void:
 	var development := Attributes.ensure(p)
 	if ui.faceit_workspace:
 		Portal.profile_banner(ui,p,rank)
-		if id!="you":
-			var status := _social_status(ui,id,World.live_ids(ui.career))
-			var detail := Activity.tournament(ui.career,Accounts.owner(ui.career,id),int(ui.career["day"])) if status=="IN TOURNAMENT" else ""
-			ui.page_container.add_child(ui._label(ui._t(status)+(" · "+detail if not detail.is_empty() else ""),13,GREEN,true))
+
 	else:
 		ui._add_page_header("NEXT ROUND / PROFILE",str(p["name"]),"")
 		if Accounts.signed_in(ui.career):
@@ -529,6 +568,9 @@ static func profile(ui) -> void:
 				controls.add_child(avatar_button)
 			else:
 				friendship_controls(ui,controls,id)
+	if id!="you":
+		var status := Rules.presence(ui.career,id,ui.party_ids)
+		ui.page_container.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	# Flow layout responds to the actual page width (not the whole window).
@@ -644,6 +686,12 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		friendship_controls(ui,info,id)
 		if friend:
 			info.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
+			var joined: bool = id in ui.party_ids
+			var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY",Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+			var reason := Rules.party_invite_reason(ui.career,id)
+			invite.disabled = ui.match_busy or ui.activity_busy or (not joined and (not reason.is_empty() or ui.party_ids.size()>=World.PARTY_LIMIT))
+			invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
+			info.add_child(invite)
 			bond_panel(ui, info, id)
 		info.add_child(ui._label(ui._t("TEAMMATE REPUTATION: %d / 100") % Rules.reputation(ui.career, id), 13, GREEN, true))
 		for kind in ["muted", "blocked"]:
