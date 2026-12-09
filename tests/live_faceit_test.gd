@@ -1,0 +1,51 @@
+extends SceneTree
+
+const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Live = preload("res://scripts/live_faceit.gd")
+
+
+func _initialize() -> void:
+	var c := Data.fresh_career()
+	World.ensure_world(c)
+	Rules.social(c)["queue_hour"] = 19
+	var live := Live.new()
+	live.ensure(c, 1, 19, ["npc_0000"])
+	assert(live.top_games(c).size() == 5)
+	var seen := World.live_ids(c)
+	assert(seen.size() == 50 and not seen.has("npc_0000"))
+	var unique := {}
+	for id in seen:
+		assert(not unique.has(id))
+		unique[id] = true
+	var games := live.top_games(c)
+	for i in range(1, games.size()):
+		var a: Dictionary = games[i-1]["lobby"]
+		var b: Dictionary = games[i]["lobby"]
+		assert(float(a["our_avg"]) + float(a["enemy_avg"]) >= float(b["our_avg"]) + float(b["enemy_avg"]))
+	var game: Dictionary = games[0]
+	live.advance(c, 1140, 9)
+	assert(int(game["rounds"]) == 3)
+	var before := live.match_result(game)
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
+	var next := Live.new()
+	var copy := next.find_game(restored, str(game["id"]))
+	assert(int(next.match_result(copy)["our_score"]) == int(before["our_score"]))
+	assert(int(next.match_result(copy)["enemy_score"]) == int(before["enemy_score"]))
+	var lobby := World.make_lobby(c, [], "MIRAGE", 22, 999999)
+	assert(not lobby.is_empty())
+	for p in lobby["ours"] + lobby["theirs"]:
+		assert(not seen.has(p["id"]))
+	var own_elo := int(c["elo"])
+	var own_matches := int(c["matches"])
+	live.advance(c, 1149, 150)
+	assert(not live.state(c)["recent"].is_empty())
+	assert(live.top_games(c).size() == 5)
+	assert(int(c["elo"]) == own_elo and int(c["matches"]) == own_matches)
+	var completed: Dictionary = live.state(c)["recent"][0]
+	var friend_id := str(completed["lobby"]["ours"][0]["id"])
+	Rules.set_friend(c, friend_id, true)
+	assert(Rules.is_friend(c, friend_id))
+	print("PASS: top-five lobby ordering, no duplicated NPCs, round progression, save replay, matchmaking isolation, NPC settlement and friendship.")
+	quit()

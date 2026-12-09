@@ -1,0 +1,107 @@
+extends RefCounted
+
+const World = preload("res://scripts/faceit_world.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Simulator = preload("res://scripts/match_simulator.gd")
+const LIMIT := 5
+const ROUND_MINUTES := 3
+var simulators: Dictionary = {}
+
+
+func state(career: Dictionary) -> Dictionary:
+	var s: Dictionary = career.get("live_faceit", {})
+	var defaults := {"active": [], "recent": [], "serial": 0, "carry": 0}
+	for key in defaults:
+		if not s.has(key):
+			s[key] = defaults[key]
+	career["live_faceit"] = s
+	return s
+
+
+func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> void:
+	var s := state(career)
+	var active: Array = s["active"]
+	if active.size() >= LIMIT:
+		return
+	World.ensure_world(career)
+	var busy := World.live_ids(career)
+	var candidates: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool:
+		return not busy.has(p["id"]) and not excluded.has(p["id"]) and Rules.online_at(str(p["id"]), day, hour))
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
+	while active.size() < LIMIT and candidates.size() >= 10:
+		var ours: Array = []
+		var theirs: Array = []
+		for i in range(10):
+			var p: Dictionary = candidates.pop_front().duplicate(true)
+			p.erase("history")
+			if i % 2 == 0:
+				ours.append(p)
+			else:
+				theirs.append(p)
+		s["serial"] = int(s["serial"]) + 1
+		var id := str(int(s["serial"]))
+		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name}
+		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
+
+
+func engine(game: Dictionary) -> Simulator:
+	var id := str(game["id"])
+	if not simulators.has(id):
+		var match_engine := Simulator.new()
+		match_engine.start_match({}, str(game["lobby"]["map"]), int(game["seed"]), game["lobby"].duplicate(true))
+		for i in range(int(game["rounds"])):
+			if match_engine.finished:
+				break
+			match_engine.play_round()
+		simulators[id] = match_engine
+	return simulators[id]
+
+
+func match_result(game: Dictionary) -> Dictionary:
+	return engine(game).result
+
+
+func advance(career: Dictionary, start: int, minutes: int, excluded: Array = []) -> void:
+	var s := state(career)
+	var elapsed := 0
+	ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded)
+	while elapsed < maxi(0, minutes):
+		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))
+		s["carry"] = int(s["carry"]) + step
+		elapsed += step
+		if int(s["carry"]) < ROUND_MINUTES:
+			break
+		s["carry"] = 0
+		var active: Array = s["active"]
+		var recent: Array = s["recent"]
+		for game in active.duplicate():
+			var match_engine := engine(game)
+			if not match_engine.finished:
+				match_engine.play_round()
+			game["rounds"] = match_engine.result["rounds"].size()
+			if match_engine.finished:
+				World.settle_live(career, match_engine.result)
+				game["finished"] = true
+				active.erase(game)
+				recent.push_front(game)
+				while recent.size() > 5:
+					var old: Dictionary = recent.pop_back()
+					simulators.erase(str(old["id"]))
+		var now := start + elapsed
+		ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded)
+
+
+func top_games(career: Dictionary) -> Array:
+	var games: Array = state(career)["active"].duplicate()
+	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["lobby"]["our_avg"]) + float(a["lobby"]["enemy_avg"]) > float(b["lobby"]["our_avg"]) + float(b["lobby"]["enemy_avg"]))
+	return games
+
+
+func find_game(career: Dictionary, id: String) -> Dictionary:
+	var s := state(career)
+	for game in s["active"] + s["recent"]:
+		if str(game["id"]) == id:
+			return game
+	return {}

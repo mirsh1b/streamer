@@ -21,7 +21,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -237,6 +237,25 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/statistics-1920x1080.png") == OK)
+	game.call("_open_live_list")
+	await process_frame
+	await process_frame
+	var live = game.get("live_world")
+	var live_games: Array = live.top_games(career)
+	assert(live_games.size() == 5)
+	var watched: Dictionary = live_games[0]
+	game.call("_watch_live", str(watched["id"]))
+	game.set("clock_running", false)
+	var live_friend := str(watched["lobby"]["ours"][0]["id"])
+	game.call("_set_friend", live_friend, true)
+	assert(live_friend in career["faceit_social"]["friends"])
+	game.call("_advance_clock", 3)
+	await process_frame
+	await process_frame
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/live-spectator-1920x1080.png") == OK)
 	game.call("_show_page", "TRAINING")
 	await process_frame
 	await process_frame

@@ -19,6 +19,7 @@ const FaceitUI = preload("res://scripts/faceit_ui.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Tournaments = preload("res://scripts/tournaments.gd")
 const TournamentUI = preload("res://scripts/tournament_ui.gd")
+const LiveFaceit = preload("res://scripts/live_faceit.gd")
 
 const BG := InterfaceUI.BG
 const SIDEBAR := InterfaceUI.SIDEBAR
@@ -34,6 +35,8 @@ const RED := Color(0.96, 0.31, 0.34, 1.0)
 const BLUE := Color(0.30, 0.70, 0.96, 1.0)
 
 var career: Dictionary = {}
+var live_world := LiveFaceit.new()
+var live_watch := ""
 var startup_complete := false
 var startup_stage := "Reading career save"
 var page_fade: Tween
@@ -121,10 +124,10 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 func _ready() -> void:
 	career = SaveManager.load_career()
-	Calendar.state(career)
 	if career.is_empty():
 		startup_stage = "Save could not be read; original files retained"
 		return
+	Calendar.state(career)
 	startup_stage = "Restoring role data"
 	Roles.player_data(career)
 	startup_stage = "Loading FACEIT world"
@@ -222,6 +225,7 @@ func _build_shell() -> void:
 		{"id": "CAREER", "label": "08   TRANSFERS"},
 		{"id": "TOURNAMENTS", "label": "12   TOURNAMENTS"},
 		{"id": "SOCIAL", "label": "09   SOCIAL"},
+		{"id": "LIVE", "label": "LIVE MATCHES"},
 		{"id": "INBOX", "label": "10   INBOX"},
 		{"id": "MENU", "label": "11   INTERFACE"},
 		{"id": "CALENDAR", "label": "CALENDAR"}
@@ -308,6 +312,9 @@ func _build_shell() -> void:
 func _show_page(page_id: String) -> void:
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
+	if changed_page and active_page == "LIVE":
+		clock_running = false
+		clock_accumulator = 0.0
 	active_page = page_id
 	if page_container == null:
 		return
@@ -349,6 +356,9 @@ func _show_page(page_id: String) -> void:
 		"PROFILE":
 			top_title.text = "FACEIT PROFILE"
 			FaceitUI.profile(self)
+		"LIVE":
+			top_title.text = "LIVE MATCHES"
+			_build_live_matches()
 		"SOCIAL":
 			top_title.text = "FACEIT SOCIAL"
 			FaceitUI.social(self)
@@ -768,6 +778,11 @@ func _toggle_party(enabled: bool, id: String) -> void:
 func _run_match() -> void:
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
+	for id in party_ids:
+		if FaceitWorld.live_ids(career).has(id):
+			match_status = _t("A party member is in a live match. Advance time or watch them finish.")
+			_show_page("FACEIT")
+			return
 	clock_running = false
 	match_busy = true
 	queue_generation += 1
@@ -1147,7 +1162,7 @@ func _open_profile(id: String) -> void:
 
 
 func _set_friend(id: String, enabled: bool) -> void:
-	if match_busy or activity_busy:
+	if match_busy or activity_busy or id == "you" or FaceitWorld.profile(career, id).is_empty():
 		return
 	FaceitRules.set_friend(career, id, enabled)
 	if not enabled:
@@ -1790,25 +1805,32 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
+	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	Calendar.advance(career, minutes, occupied, excluded)
+	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
+	live_world.advance(career, start, finish - start, excluded + party_ids)
 	_refresh_clock()
+	if active_page == "LIVE" and not activity_busy:
+		_show_page("LIVE")
 
 
 func _process(delta: float) -> void:
 	if career.is_empty() or not clock_running or match_busy or activity_busy:
 		return
 	clock_accumulator += delta * clock_speed
-	if clock_accumulator < 1.0:
+	var interval := 3.0 if active_page == "LIVE" else 1.0
+	if clock_accumulator < interval:
 		return
-	clock_accumulator -= 1.0
+	clock_accumulator -= interval
 	var minute := int(Calendar.state(career)["minute"])
 	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
 		clock_running = false
 		SaveManager.save_career(career)
 		_show_page(active_page)
 		return
-	_advance_clock(mini(15, Calendar.NIGHT - minute))
-	clock_save_minutes += 15
+	var step := mini(3 if active_page == "LIVE" else 15, Calendar.NIGHT - minute)
+	_advance_clock(step)
+	clock_save_minutes += step
 	var now := int(Calendar.state(career)["minute"])
 	if clock_save_minutes >= 60:
 		SaveManager.save_career(career)
@@ -1980,3 +2002,79 @@ func _build_calendar() -> void:
 	for i in range(mini(20, s["history"].size())):
 		var entry: Dictionary = s["history"][i]
 		_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(entry["activity"])), entry["start"], entry["end"], entry["detail"]])
+
+
+func _open_live_list() -> void:
+	live_watch = ""
+	_show_page("LIVE")
+
+
+func _watch_live(id: String) -> void:
+	live_watch = id
+	_show_page("LIVE")
+	if not match_busy and not activity_busy and int(Calendar.state(career)["minute"]) < Calendar.NIGHT:
+		clock_running = true
+		clock_accumulator = 0.0
+		_show_page("LIVE")
+
+
+func _toggle_live_clock() -> void:
+	if match_busy or activity_busy:
+		return
+	clock_running = not clock_running
+	clock_accumulator = 0.0
+	if not clock_running:
+		SaveManager.save_career(career)
+	_show_page("LIVE")
+
+
+func _build_live_matches() -> void:
+	_add_page_header("FACEIT / LIVE", "HIGHEST-ELO LOBBIES", "Watch five high-rated NPC lobbies. Three game minutes per round; no personal ELO changes.")
+	var controls := HBoxContainer.new()
+	page_container.add_child(controls)
+	var toggle := _button("PAUSE TIME" if clock_running else "CONTINUE TIME", Callable(self, "_toggle_live_clock"), true)
+	toggle.disabled = match_busy or activity_busy or int(Calendar.state(career)["minute"]) >= Calendar.NIGHT
+	controls.add_child(toggle)
+	controls.add_child(_button("FRIENDS", Callable(self, "_show_page").bind("SOCIAL"), false))
+	controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
+	var reserved := party_ids.duplicate()
+	for side in ["ours", "theirs"]:
+		for p in pending_lobby.get(side, []):
+			reserved.append(str(p["id"]))
+	live_world.ensure(career, int(career["day"]), FaceitRules.queue_hour(career), reserved)
+	if not live_watch.is_empty():
+		var game := live_world.find_game(career, live_watch)
+		controls.add_child(_button("BACK TO LIVE MATCHES", Callable(self, "_open_live_list"), false))
+		if game.is_empty():
+			page_container.add_child(_label("This match has left the recent feed.", 15, MUTED, true))
+			return
+		var result: Dictionary = live_world.match_result(game)
+		var card := _card(page_container, str(game["lobby"]["map"]), "FINAL" if bool(game.get("finished", false)) else "LIVE", 0)
+		card.add_child(_label("%s  %d : %d  %s" % [str(game["lobby"]["ours"][0]["name"]), int(result["our_score"]), int(result["enemy_score"]), str(game["lobby"]["theirs"][0]["name"])], 24, ACCENT, true))
+		for side in range(2):
+			card.add_child(_label("TEAM %s  ·  %.0f AVG ELO" % ["A" if side == 0 else "B", float(game["lobby"]["our_avg" if side == 0 else "enemy_avg"])], 14, TEXT, true))
+			for p in result["scoreboard"]:
+				if int(p["team"]) != side:
+					continue
+				var row := HBoxContainer.new()
+				card.add_child(row)
+				var name_button := _profile_button(str(p["id"]), str(p["name"]), 24)
+				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(name_button)
+				row.add_child(_label("%s · %d K / %d D / %d A · %.2f" % [p["role"], int(p["kills"]), int(p["deaths"]), int(p["assists"]), float(p["rating"])], 12, TEXT, false))
+				var friend := FaceitRules.is_friend(career, str(p["id"]))
+				var add := _button("REMOVE FRIEND" if friend else "ADD FRIEND", Callable(self, "_set_friend").bind(str(p["id"]), not friend), not friend)
+				add.disabled = match_busy or activity_busy or FaceitRules.is_blocked(career, str(p["id"]))
+				row.add_child(add)
+		var log := _card(page_container, "ROUND LOG", "LATEST ROUNDS", 0)
+		var rounds: Array = result["rounds"]
+		for i in range(rounds.size() - 1, maxi(-1, rounds.size() - 9), -1):
+			var r: Dictionary = rounds[i]
+			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]), int(r["our_score"]), int(r["enemy_score"]), str(r["note"])], 13, TEXT, false))
+		return
+	for game in live_world.top_games(career):
+		var lobby: Dictionary = game["lobby"]
+		var result: Dictionary = live_world.match_result(game)
+		var card := _card(page_container, "%s  ·  %.0f AVG ELO" % [lobby["map"], (float(lobby["our_avg"]) + float(lobby["enemy_avg"])) / 2.0], "LIVE", 0)
+		card.add_child(_label("%s  %d : %d  %s" % [lobby["ours"][0]["name"], int(result["our_score"]), int(result["enemy_score"]), lobby["theirs"][0]["name"]], 22, ACCENT, true))
+		card.add_child(_button("WATCH", Callable(self, "_watch_live").bind(str(game["id"])), true))

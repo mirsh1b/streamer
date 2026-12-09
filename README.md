@@ -76,3 +76,8 @@ Five role ratings, preferred role and experience for all ladder players. Negotia
 ## Career calendar
 
 Calendar dates begin 5 January 2026, 08:00. Training costs 90 minutes and 28 energy (max three daily); FACEIT costs 20 energy and advances the clock during warmup/rounds/breaks, with an optional simulate-remaining control. Trial/official maps use 60 minutes; all player matches share a daily cap of five, with eligible club fixtures at 18:00. Rest consumes 60 minutes and restores 18 energy; end-day/sleep advances to 08:00 and restores energy. Clock speed 1x/2x/4x or pause; actions never overlap. NPC ladder matches, salary and season progression run at day boundaries. Calendar history and clock are stored per career. Run `godot --headless --path . --script res://tests/calendar_test.gd` to validate.
+
+
+## Live FACEIT spectator
+
+The career clock drives five high-ELO NPC lobbies, assembled from online players not already in another live match or the player's party. Each round uses the existing Match Engine and three in-game minutes. Select Live Matches from the sidebar or FACEIT hub, then Watch. Match scores, all ten players' K/D/A and round logs update as time advances. Add a friend or open a profile directly from the spectator screen. Results update NPC Elo and experience only; live lobbies resume from their saved seed and round count. Time pauses on leaving the spectator page. Run `godot --headless --path . --script res://tests/live_faceit_test.gd`.

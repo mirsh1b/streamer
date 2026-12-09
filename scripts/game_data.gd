@@ -11,6 +11,7 @@ static func fresh_career() -> Dictionary:
 		"losses": 0,
 		"streak": 0,
 		"day": 1,
+		"live_faceit": {},
 		"history": [],
 		"faceit_players": [],
 		"faceit_history": [],

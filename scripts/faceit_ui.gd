@@ -15,6 +15,10 @@ static func party(ui, card: Control) -> void:
 	var state := Rules.social(ui.career)
 	card.add_child(ui._label("EU CENTRAL · %d / 1000 NPC ONLINE" % Rules.online_count(ui.career), 12, GREEN, true))
 	card.add_child(ui._label("%02d:00  ·  CAREER CLOCK" % Rules.queue_hour(ui.career), 12, MUTED, true))
+	var social_row := HBoxContainer.new()
+	card.add_child(social_row)
+	social_row.add_child(ui._button("LIVE MATCHES", Callable(ui, "_open_live_list"), false))
+	social_row.add_child(ui._button("FRIENDS", Callable(ui, "_show_page").bind("SOCIAL"), false))
 	card.add_child(ui._label("PARTY  ·  %d / 5 PLAYERS" % (ui.party_ids.size()+1), 13, GREEN, true))
 	var names := PackedStringArray([str(ui.career["player_name"]) + " (YOU)"])
 	for id in ui.party_ids:

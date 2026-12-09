@@ -73,14 +73,15 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var team_index := 0 if i < 5 else 1
 		var elo := int(profile.get("elo", our_elo if team_index == 0 else enemy_elo))
 		var skill := float(profile.get("skill", clampf(30.0 + float(elo - 650) * 0.035, 18.0, 95.0)))
-		if i == 0:
+		var human := i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
+		if human:
 			skill = float(career.get("skill", skill))
 		var role := str(profile.get("role", ROLES[i % 5]))
 		if not ROLES.has(role):
 			role = ROLES[i % 5]
 		var mastery := float(profile.get("role_skill",skill))
 		var attribute_profile: Dictionary = profile if not profile.is_empty() else {"id": "local_%d" % i, "skill": skill}
-		var development: Dictionary = player_development if i == 0 else Attributes.ensure(attribute_profile)
+		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
 		var row := {"role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:

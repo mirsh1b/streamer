@@ -148,6 +148,10 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		var p: Dictionary = table[i]
 		by_id[p["id"]] = p
 		ranks[p["id"]] = i + 1
+	var live := live_ids(career)
+	for id in party:
+		if live.has(id):
+			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
 	for id in party:
@@ -162,7 +166,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var day := int(career.get("day", 1))
 	for p in table:
 		var id := str(p["id"])
-		if not used.has(id) and not Rules.is_blocked(career, id) and (search_range < 0 or Rules.online_at(id, day, hour)):
+		if not used.has(id) and not live.has(id) and not Rules.is_blocked(career, id) and (search_range < 0 or Rules.online_at(id, day, hour)):
 			candidates.append(p)
 	if candidates.size() < 10-fixed.size():
 		return {}
@@ -290,7 +294,8 @@ static func advance_world(career: Dictionary, excluded: Array = []) -> void:
 	ensure_world(career)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var players: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool: return not excluded.has(p["id"]))
+	var busy := live_ids(career)
+	var players: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool: return not excluded.has(p["id"]) and not busy.has(p["id"]))
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Every career day the rest of the ladder plays in nearby-rating groups.
 	for start in range(0, players.size() - 9, 10):
@@ -340,7 +345,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	for side in range(2):
 		for old in previous.get("ours" if side == 0 else "theirs", []):
 			var id: String = old["id"]
-			if not by_id.has(id) or used.has(id) or Rules.is_blocked(career, id):
+			if not by_id.has(id) or used.has(id) or Rules.is_blocked(career, id) or live_ids(career).has(id):
 				return {}
 			used[id] = true
 			teams[side].append(by_id[id])
@@ -349,3 +354,30 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	var a := average(teams[0])
 	var b := average(teams[1])
 	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true}
+
+
+static func live_ids(career: Dictionary) -> Array:
+	var ids: Array = []
+	for game in career.get("live_faceit", {}).get("active", []):
+		var lobby: Dictionary = game.get("lobby", {})
+		for p in lobby.get("ours", []) + lobby.get("theirs", []):
+			ids.append(str(p["id"]))
+	return ids
+
+
+static func settle_live(career: Dictionary, result: Dictionary) -> void:
+	var by_id := {}
+	for p in career["faceit_players"]:
+		by_id[p["id"]] = p
+	var delta := int(result["elo_delta"])
+	for row in result["scoreboard"]:
+		var id := str(row["id"])
+		if not by_id.has(id):
+			continue
+		var entry: Dictionary = row.duplicate(true)
+		var side_a := int(row["team"]) == 0
+		entry["won"] = bool(result["won"]) == side_a
+		entry["map"] = result["map"]
+		_append(by_id[id], entry, delta if side_a else -delta)
+		Roles.experience(by_id[id], str(row["role"]), 0.1)
+		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
