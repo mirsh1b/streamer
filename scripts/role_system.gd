@@ -1,5 +1,4 @@
 extends RefCounted
-const Respect = preload("res://scripts/player_respect.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")

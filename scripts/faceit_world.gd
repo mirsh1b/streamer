@@ -189,6 +189,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Accounts.ensure_npcs(career)
 	if fresh_world:
 		Prehistory.generate(career, progress)
+		Respect.refresh_ladder(career)
 
 # The added public identities occupy dedicated slots and use disjoint IDs
 # from the monotonically allocated youth generation IDs.

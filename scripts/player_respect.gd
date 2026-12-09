@@ -90,7 +90,7 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 	var person := c if p.is_empty() else p
 	var id := _identity(person)
 	var own := id=="you"
-	var anonymous := public_view and _is_alt(c,person)
+	var anonymous := _identity(person).begins_with("npc_alt_") or (public_view and _is_alt(c,person))
 	var key := _public_key(c,person) if public_view else ("you:main" if own else id)
 	var elo := int(person.get("elo",650))
 	var matches := int(person.get("matches",0))
@@ -128,7 +128,12 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 	var legacy := maxf(_legacy(person),85.0 if hall else 0.0)
 	var conduct := clampf((float(career.get("professionalism",65.0))-65.0)*0.16,-10.0,5.0) if own else 0.0
 	var bans := _dict(_dict(c.get("faceit_moderation",{})).get("bans",{}))
-	var penalty := 12.0 if int(bans.get(id,0))>int(c.get("day",1)) else 0.0
+	var sanction_id := id
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()==4:
+			sanction_id = "npc_"+parts[2]
+	var penalty := 12.0 if int(bans.get(sanction_id,0))>int(c.get("day",1)) else 0.0
 	if anonymous:
 		professional = 0.0
 		trophies = 0.0
@@ -145,13 +150,13 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 static func score(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_view: bool = false) -> float:
 	return float(breakdown(c,p,rank,public_view)["score"])
 
-static func tier(value: float) -> String:
-	if value>=85.0: return "Легенда"
-	if value>=65.0: return "Звезда сцены"
-	if value>=45.0: return "Авторитет"
-	if value>=25.0: return "Известный игрок"
-	if value>=10.0: return "На слуху"
-	return "Неизвестный"
+static func tier(value: float, language: String = "ru") -> String:
+	if value>=85.0: return "Легенда" if language=="ru" else "Legend"
+	if value>=65.0: return "Звезда сцены" if language=="ru" else "Scene star"
+	if value>=45.0: return "Авторитет" if language=="ru" else "Established pro"
+	if value>=25.0: return "Известный игрок" if language=="ru" else "Recognized player"
+	if value>=10.0: return "На слуху" if language=="ru" else "Known prospect"
+	return "Неизвестный" if language=="ru" else "Unknown"
 
 static func party_bonus(value: float) -> float:
 	return clampf(value/100.0,0.0,1.0)*0.28

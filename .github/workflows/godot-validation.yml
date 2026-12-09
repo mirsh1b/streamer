@@ -84,6 +84,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/player_form_test.gd
       - name: Validate role assignments and simulation impact
         run: timeout 90s godot --headless --path . --script res://tests/role_system_test.gd
+      - name: Validate global player respect
+        run: timeout 60s godot --headless --path . --script res://tests/player_respect_test.gd
       - name: Validate friend requests and ranked party safeguards
         run: timeout 120s godot --headless --path . --script res://tests/friendship_test.gd
       - name: Validate social dialogue diversity and relationships

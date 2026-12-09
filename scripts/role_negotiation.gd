@@ -84,6 +84,10 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 static func roll_seed(team: Array, relationships: Dictionary, rng: RandomNumberGenerator) -> int:
 	var seed := 0
 	var slot := 0
+	var authority := 0.0
+	for member in team:
+		if str(member["id"])=="you":
+			authority = float(member.get("respect",0.0))
 	for p in team:
 		var id := str(p["id"])
 		if id == "you":
@@ -91,6 +95,8 @@ static func roll_seed(team: Array, relationships: Dictionary, rng: RandomNumberG
 		var bucket := absi(id.hash()) % 100
 		var weights: Array = [1, 2, 3, 3, 4, 5, 6, 3] if bucket < 14 else ([5, 6, 5, 3, 2, 1, 1, 1] if bucket < 48 else [1, 2, 5, 3, 4, 2, 1, 5])
 		var affinity := float(relationships.get(id, 0))
+		if p.has("respect"):
+			affinity += clampf((authority-float(p["respect"]))*0.16,-12.0,12.0)
 		var total := 0.0
 		for i in range(8):
 			weights[i] = maxf(0.25, float(weights[i]) + affinity * (3.5 - i) * 0.09)

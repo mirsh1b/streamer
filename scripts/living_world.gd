@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Data = preload("res://scripts/game_data.gd")
@@ -221,7 +222,7 @@ static func _dissolve(s: Dictionary, by_id: Dictionary, id: String, day: int) ->
 	s["mixes"].erase(id)
 	s["disbanded"] = int(s["disbanded"]) + 1
 
-static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
+static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}) -> void:
 	for id in s["mixes"].keys():
 		var mix: Dictionary = s["mixes"][id]
 		var members: Array = mix["roster"]
@@ -239,9 +240,12 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		var members: Array = [captain]
 		var candidates: Array = free.filter(func(p: Dictionary) -> bool: return p["id"] != captain["id"] and absf(float(p["elo"]) - float(captain["elo"])) <= 350.0)
 		var rel: Dictionary = captain["career_life"]["relations"]
+		var authority := {}
+		for candidate in candidates:
+			authority[candidate["id"]] = Respect.score(c,candidate,0)
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var av := float(rel.get(a["id"], 0)) * 100.0 - absf(float(a["elo"]) - float(captain["elo"]))
-			var bv := float(rel.get(b["id"], 0)) * 100.0 - absf(float(b["elo"]) - float(captain["elo"]))
+			var av := float(rel.get(a["id"], 0)) * 100.0 - absf(float(a["elo"]) - float(captain["elo"])) + float(authority[a["id"]])*3.0
+			var bv := float(rel.get(b["id"], 0)) * 100.0 - absf(float(b["elo"]) - float(captain["elo"])) + float(authority[b["id"]])*3.0
 			return av > bv)
 		if candidates.size() < 4:
 			continue
@@ -341,7 +345,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 	if Generations.review(c, day, excluded) > 0:
 		by_id = index(c)
 	if day % 7 == 0:
-		_review_mixes(s, by_id, day, rng)
+		_review_mixes(s, by_id, day, rng, c)
 		_mix_fixtures(s, by_id, day, rng)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1

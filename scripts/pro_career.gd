@@ -108,8 +108,11 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	var weights := {"ELO":0.11,"FORM":0.18,"CONSISTENCY":0.10,"ROLE":0.15,"POTENTIAL":0.07,"CHARACTER":0.09,"TOURNAMENTS":0.09,"EXPERIENCE":0.11,"RESPECT":0.10}
 	for key in factors:
 		score += float(factors[key]) * float(weights[key])
+	# Respect can only help an otherwise qualified player; do not make
+	# first-team access harder merely because a rookie has no fame yet.
 	var minimum: float = [60.0, 67.0, 74.0][tier]
-	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum - float(factors["RESPECT"])*0.045,"samples":samples.size()}
+	score = clampf((score-float(factors["RESPECT"])*0.10)/0.90 + float(factors["RESPECT"])*0.085,0.0,100.0)
+	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum,"samples":samples.size()}
 
 static func eligible(c: Dictionary, tier: int) -> bool:
 	return bool(assessment(c, tier)["eligible"])

@@ -1,6 +1,7 @@
 extends SceneTree
 const Respect = preload("res://scripts/player_respect.gd")
 const Names = preload("res://scripts/npc_nicknames.gd")
+const Negotiation = preload("res://scripts/role_negotiation.gd")
 func _initialize() -> void:
 	var c := {"day":1,"elo":650,"matches":0,"faceit_players":[]}
 	assert(Respect.score(c)==0.0)
@@ -25,5 +26,14 @@ func _initialize() -> void:
 	Respect.refresh_ladder(c)
 	assert(prior==c["respect_ladder"])
 	assert(int(prior[grinder["id"]]["best_rank"])==1)
-	print("PASS respect: rookie, ladder thresholds, legacy, achievements, alt privacy and idempotent ranks")
+	var team := [{"id":"you","name":"Human","respect":0.0},{"id":"npc_test","name":"Teammate","preferred_role":"AWP","skill":75.0,"role_skills":{"AWP":75.0,"ENTRY":70.0},"respect":50.0}]
+	var assignments := {"you":"AWP","npc_test":"ENTRY"}
+	var positions := {"you":"WINDOW","npc_test":"A SITE"}
+	var prefs := {"you":"WINDOW","npc_test":"WINDOW"}
+	var low := Negotiation.evaluate(team,assignments,positions,prefs,{"seed":3,"style":"BALANCED"})
+	team[0]["respect"] = 95.0
+	var high := Negotiation.evaluate(team,assignments,positions,prefs,{"seed":3,"style":"BALANCED"})
+	assert(float(high["friction"])<float(low["friction"]))
+	assert(float(high["commitment"])>float(low["commitment"]))
+	print("PASS respect: rookie, ladder thresholds, legacy, achievements, alt privacy, idempotent ranks and negotiation")
 	quit()

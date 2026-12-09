@@ -1,4 +1,5 @@
 extends Control
+const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
 
@@ -1409,7 +1410,7 @@ func _build_role_negotiation() -> void:
 	for p in pending_lobby["ours"]:
 		var id: String = p["id"]
 		var role: String = role_preview["roles"][id]
-		var line := _label("%s · %s → %s (%.1f) / %s" % [p["name"],p["preferred_role"],role,Roles.skill(p,role),role_preview["ct"][id]], 12, ACCENT if id=="you" else TEXT, false)
+		var line := _label("%s · %s → %s (%.1f) / %s · %s %.0f" % [p["name"],p["preferred_role"],role,Roles.skill(p,role),role_preview["ct"][id],"Уважение" if ui_language=="ru" else "Respect",float(p.get("respect",0.0))], 12, ACCENT if id=="you" else TEXT, false)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lineup.add_child(line)
 		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
@@ -2324,6 +2325,8 @@ func _build_career() -> void:
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 0)
 	summary.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
+	var authority := Respect.breakdown(career)
+	_career_line(summary,("УВАЖЕНИЕ %.0f / 100 · %s" if ui_language=="ru" else "RESPECT %.0f / 100 · %s") % [authority["score"],Respect.tier(float(authority["score"]),ui_language)],true)
 	_career_line(summary,_t("REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d") % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
 	_career_line(summary, _t("BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d") % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
