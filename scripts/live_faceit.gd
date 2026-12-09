@@ -27,12 +27,24 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> vo
 	var busy := World.live_ids(career)
 	var candidates: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool:
 		return not busy.has(p["id"]) and not excluded.has(p["id"]) and Rules.online_at(str(p["id"]), day, hour))
+	var rare: Array = candidates.filter(func(p: Dictionary) -> bool: return World.potential_account_buyer(p))
+	candidates = candidates.filter(func(p: Dictionary) -> bool: return not World.potential_account_buyer(p))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	while active.size() < LIMIT and candidates.size() >= 10:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
+		var center := World.average(candidates.slice(0, 10))
+		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
+		var special: Dictionary = {}
+		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
+			special = eligible[rng.randi_range(0, eligible.size() - 1)]
+			rare.erase(special)
 		var ours: Array = []
 		var theirs: Array = []
 		for i in range(10):
-			var p: Dictionary = candidates.pop_front().duplicate(true)
+			var selected: Dictionary = special if i == 9 and not special.is_empty() else candidates.pop_front()
+			var p: Dictionary = selected.duplicate(true)
+			p["potential_account_buyer"] = World.potential_account_buyer(selected)
 			p.erase("history")
 			if i % 2 == 0:
 				ours.append(p)

@@ -15,6 +15,8 @@ const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
 const RU := {
+	"Potential account buyer": "Потенциальный аккбаер",
+	"High Elo, low recent performance. Not proof.": "Высокий Elo и слабая статистика. Это не доказательство.",
 	"12   TOURNAMENTS": "12   ТУРНИРЫ",
 	"TOURNAMENT CENTRE": "ТУРНИРНЫЙ ЦЕНТР",
 	"CLUB RANKINGS": "РЕЙТИНГ КЛУБОВ",

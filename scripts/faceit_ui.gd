@@ -185,6 +185,9 @@ static func profile(ui) -> void:
 	identity.add_child(info_column)
 	info_column.add_child(ui._label(str(p["name"]), 28, WHITE, true))
 	info_column.add_child(ui._label("%d ELO  ·  EU #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
+	if World.potential_account_buyer(p, recent):
+		info_column.add_child(ui._label(World.ACCOUNT_BUYER_LABEL, 13, Color("#f4bd63"), true))
+		info_column.add_child(ui._label("High Elo, low recent performance. Not proof.", 11, MUTED, false))
 	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
 	var development := Attributes.ensure(p)
 	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))

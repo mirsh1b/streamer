@@ -10,6 +10,11 @@ const Life = preload("res://scripts/living_world.gd")
 const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
+const ACCOUNT_BUYER_CHANCE := 0.015
+const ACCOUNT_BUYER_COUNT := 12
+const ACCOUNT_BUYER_MIN_ELO := 2600
+const ACCOUNT_BUYER_MAX_GAP := 400
+const ACCOUNT_BUYER_LABEL := "Potential account buyer"
 const SQUAD_NAMES := ["f0x", "mellow", "rune", "vex"]
 const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
@@ -40,6 +45,7 @@ static func ensure_world(career: Dictionary) -> void:
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
+		_seed_account_buyers(career, false)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -95,6 +101,56 @@ static func ensure_world(career: Dictionary) -> void:
 	career["single_region_migrated"] = true
 	Life.ensure(career)
 	career["age_model_migrated"] = true
+	_seed_account_buyers(career, true)
+
+# Seed once per save. Never rewrite historical match records in a migrated career.
+static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
+	if bool(career.get("account_buyers_initialized", false)):
+		return
+	var social := Rules.social(career)
+	var protected: Array = social["friends"].duplicate()
+	protected.append_array(social.get("shared_matches", {}).keys())
+	protected.append_array(social.get("relationships", {}).keys())
+	protected.append_array(social.get("blocked", []))
+	protected.append_array(live_ids(career))
+	var candidates: Array = []
+	for p in career["faceit_players"]:
+		var life: Dictionary = p.get("career_life", {})
+		if protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
+			continue
+		if float(p["skill"]) > 49.0:
+			continue
+		var recent := stats(p)
+		if fresh or (int(recent["count"]) >= 10 and float(recent["kd"]) <= 0.78 and (float(recent["adr"]) < 0.0 or float(recent["adr"]) <= 70.0)):
+			candidates.append(p)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["skill"]) < float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 749128
+	for i in range(mini(ACCOUNT_BUYER_COUNT, candidates.size())):
+		var p: Dictionary = candidates[i]
+		p["account_buyer"] = true
+		p["elo"] = 2850 + i * 27
+		p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))
+		if fresh:
+			# A fictional pre-career record; future matches use actual results.
+			var history: Array = []
+			for j in range(20):
+				var rounds := rng.randi_range(19, 25)
+				var deaths := rng.randi_range(15, rounds)
+				var kills := roundi(float(deaths) * rng.randf_range(0.48, 0.69))
+				history.append(_background_entry(rng, rng.randf() < 0.40, kills, deaths, rounds))
+			p["history"] = history
+	career["account_buyers_initialized"] = true
+
+static func potential_account_buyer(p: Dictionary, recent: Dictionary = {}) -> bool:
+	if not bool(p.get("account_buyer", false)) or int(p.get("elo", 0)) < ACCOUNT_BUYER_MIN_ELO:
+		return false
+	var sample := stats(p) if recent.is_empty() else recent
+	return int(sample.get("count", 0)) >= 10 and float(sample.get("kd", 0.0)) <= 0.80 and (float(sample.get("adr", -1.0)) < 0.0 or float(sample["adr"]) <= 70.0)
+
+static func rare_account_buyer_roll(rng: RandomNumberGenerator) -> bool:
+	return rng.randf() < ACCOUNT_BUYER_CHANCE
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
@@ -179,12 +235,23 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			used[id] = true
 	var center := average(fixed)
 	var candidates: Array = []
+	var rare_candidates: Array = []
+	var fixed_has_suspect := false
+	for p in fixed:
+		if potential_account_buyer(p):
+			fixed_has_suspect = true
+	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
 	var hour := Rules.queue_hour(career)
 	var day := int(career.get("day", 1))
 	for p in table:
 		var id := str(p["id"])
 		if not used.has(id) and not live.has(id) and not Rules.is_blocked(career, id) and (search_range < 0 or Rules.online_at(id, day, hour)):
-			candidates.append(p)
+			if potential_account_buyer(p):
+				var gap := absf(float(p["elo"]) - center)
+				if gap <= ACCOUNT_BUYER_MAX_GAP and (search_range < 0 or gap <= float(search_range)):
+					rare_candidates.append(p)
+			else:
+				candidates.append(p)
 	if candidates.size() < 10-fixed.size():
 		return {}
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -201,7 +268,10 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if search_range >= 999999:
 			pool = candidates.slice(0, mini(candidates.size(), 80))
 	var picked: Array = []
-	for i in range(10 - fixed.size()):
+	# Exactly one rare roll per successful ordinary lobby; never roll per slot.
+	if allow_rare and not rare_candidates.is_empty():
+		picked.append(rare_candidates[rng.randi_range(0, rare_candidates.size() - 1)])
+	for i in range(10 - fixed.size() - picked.size()):
 		var pick := rng.randi_range(0, pool.size() - 1)
 		picked.append(pool.pop_at(pick))
 	var best_a: Array = []
@@ -226,7 +296,7 @@ static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
+		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:

@@ -90,11 +90,11 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition := Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
 		var condition_power := Form.modifier(condition)
-		var row := {"form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var row := {"potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": clampf(rng.randfn(0.0, 7.5)*(1.4-float(development["consistency"])/100.0),-16.0,16.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "form": clampf(rng.randfn(0.0, 7.5)*(1.4-float(development["consistency"])/100.0),-16.0,16.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -222,7 +222,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var mechanics := Performance.mechanical(a,str(p["weapon"]))
 	var mental := Performance.decision(a,step,ct)
 	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
-	var value := 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + clampf(float(int(p["elo"]) - 650) * 0.004,-4.0,12.0) + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var value := 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + clampf(float(int(p.get("combat_elo", p["elo"])) - 650) * 0.004,-4.0,12.0) + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
 	var mastery := float(p["role_skill"])

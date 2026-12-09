@@ -3,6 +3,8 @@ extends RefCounted
 const Stats = preload("res://scripts/career_stats.gd")
 const EloGraph = preload("res://scripts/elo_graph.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const WARNING := Color("#f4bd63")
 const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
@@ -33,12 +35,28 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 	parent.add_child(grid)
 	return grid
 
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "") -> void:
+static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float) -> void:
+	if not flagged:
+		table.add_child(profile)
+		return
+	var stack := VBoxContainer.new()
+	stack.custom_minimum_size.x = width
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("separation", 2)
+	table.add_child(stack)
+	stack.add_child(profile)
+	var warning: Label = ui._label(World.ACCOUNT_BUYER_LABEL, 9, WARNING, true)
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warning.tooltip_text = ui._t("High Elo, low recent performance. Not proof.")
+	warning.mouse_filter = Control.MOUSE_FILTER_PASS
+	stack.add_child(warning)
+
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false) -> void:
 	for i in range(values.size()):
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			table.add_child(profile)
+			_player_cell(ui, table, profile, flagged, 138.0)
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -150,7 +168,7 @@ static func build_ladder(ui) -> void:
 		player_button.custom_minimum_size = Vector2(120, 31)
 		player_button.clip_text = true
 		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
-		table.add_child(player_button)
+		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0)
 		_cells(ui, table, [entry["level"], str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
@@ -304,4 +322,5 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var display_name := str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]))(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)))
+	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))

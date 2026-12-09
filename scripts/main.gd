@@ -1377,6 +1377,10 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
+	if bool(p.get("potential_account_buyer", false)):
+		var warning := _label(FaceitWorld.ACCOUNT_BUYER_LABEL, 11, Color("#f4bd63"), true)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(warning)
 	var s: Dictionary = p["stats"]
 	var line := "%d matches  ·  Last %d:  %.0f%% WR  |  %.1f K  |  %.2f K/D  |  %.0f%% HS" % [int(p["matches"]), int(s["count"]), float(s["winrate"]), float(s["avg_kills"]), float(s["kd"]), float(s["hs"])]
 	if int(s["count"]) == 0:
