@@ -5,6 +5,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const Life = preload("res://scripts/living_world.gd")
 const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
@@ -27,6 +28,7 @@ static func ensure_world(career: Dictionary) -> void:
 				Attributes.ensure(p)
 				Roles.init_profile(p)
 			career["attributes_migrated"] = true
+		Life.ensure(career)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -78,6 +80,7 @@ static func ensure_world(career: Dictionary) -> void:
 	career["faceit_players"] = generated
 	career["attributes_migrated"] = true
 	career["single_region_migrated"] = true
+	Life.ensure(career)
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
@@ -209,21 +212,29 @@ static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p)})
+		out.append({"development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
 	var amounts: Array = [0, 0, 0, 0, 0]
+	var weights: Array[int] = []
+	var sum := 0
+	for p in team:
+		var weight := maxi(1, roundi((float(p["skill"]) + float(p.get("career_life", {}).get("form", 0.0)) * 0.4) / 12.0)) if weighted else 1
+		weights.append(weight)
+		sum += weight
 	for k in range(mini(total, cap * 5)):
-		var choices: Array[int] = []
-		for i in range(5):
-			if int(amounts[i]) < cap:
-				var weight := maxi(1, roundi(float(team[i]["skill"]) / 12.0)) if weighted else 1
-				for j in range(weight):
-					choices.append(i)
-		if choices.is_empty():
+		if sum <= 0:
 			break
-		amounts[choices[rng.randi_range(0, choices.size() - 1)]] += 1
+		var pick := rng.randi_range(1, sum)
+		for n in range(5):
+			pick -= weights[n]
+			if pick <= 0:
+				amounts[n] += 1
+				if int(amounts[n]) >= cap:
+					sum -= weights[n]
+					weights[n] = 0
+				break
 	return amounts
 
 static func match_stats(lobby: Dictionary, result: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
@@ -251,6 +262,8 @@ static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int,
 
 static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)
+	if profile.has("career_life"):
+		profile["career_life"]["peak_elo"] = maxi(int(profile["career_life"]["peak_elo"]), int(profile["elo"]))
 	profile["matches"] = int(profile["matches"]) + 1
 	var history: Array = profile["history"]
 	history.append(entry)
@@ -288,28 +301,45 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Roles.experience(by_id[id], str(details[id].get("role", by_id[id]["preferred_role"])))
 				Attributes.practice(by_id[id], str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	if simulate_background:
-		advance_world(career, details.keys())
+		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
-static func advance_world(career: Dictionary, excluded: Array = []) -> void:
+static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1) -> void:
 	ensure_world(career)
+	var s := Life.ensure(career)
+	var today := int(career.get("day", 1)) if target_day < 0 else target_day
+	for day in range(int(s["last_day"]) + 1, today + 1):
+		Life.daily(career, day)
+		_background_day(career, excluded if day == today else [], day)
+
+static func _background_day(career: Dictionary, excluded: Array, day: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
 	var players: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool: return not excluded.has(p["id"]) and not busy.has(p["id"]))
+	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
+	while players.size() % 10 != 0:
+		players.remove_at(rng.randi_range(0, players.size() - 1))
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Every career day the rest of the ladder plays in nearby-rating groups.
 	for start in range(0, players.size() - 9, 10):
 		var a: Array = []
 		var b: Array = []
-		for i in range(10):
-			if i % 2 == 0:
-				a.append(players[start + i])
-			else:
-				b.append(players[start + i])
+		var group: Array = players.slice(start, start + 10)
+		for i in range(9, 0, -1):
+			var j := rng.randi_range(0, i)
+			var swap: Dictionary = group[i]
+			group[i] = group[j]
+			group[j] = swap
+		a = group.slice(0, 5)
+		b = group.slice(5, 10)
 		var ours := average(a)
 		var theirs := average(b)
-		var won := rng.randf() < expected(ours, theirs)
+		var performance_gap := 0.0
+		for i in range(5):
+			performance_gap += Life.strength(a[i]) - Life.strength(b[i])
+		var won := rng.randf() < clampf(expected(ours, theirs) + performance_gap / 650.0, 0.12, 0.88)
 		var delta := reward(ours, theirs, won)
+		Life.social_match(a, b, won, rng)
 		var rounds := rng.randi_range(16, 24)
 		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
 		var b_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)

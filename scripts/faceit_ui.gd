@@ -112,6 +112,35 @@ static func social(ui) -> void:
 			restrictions.add_child(button)
 	community(ui)
 
+static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
+	var life: Dictionary = p.get("career_life", {})
+	if life.is_empty():
+		return
+	var day := int(ui.career["day"])
+	var years := floori(float(day - int(life["birth_day"])) / 365.0)
+	var club := str(life["club"])
+	var mix_id := str(life["mix"])
+	var world: Dictionary = ui.career.get("living_world", {})
+	var mix: Dictionary = world.get("mixes", {}).get(mix_id, {})
+	var current := club if not club.is_empty() else str(mix.get("name", "FREE AGENT"))
+	var card: VBoxContainer = ui._card(parent, "LIVING CAREER", "PERMANENT PLAYER ID / INDEPENDENT CAREER", 0)
+	card.add_child(ui._label("%d years  ·  %s  ·  Form %+.1f  ·  Peak Elo %d" % [years, current, float(life["form"]), int(life["peak_elo"])], 13, WHITE, true))
+	card.add_child(ui._label("Training days %d  ·  Pro maps %d  ·  Pro wins %d" % [int(life["training"]), int(life["pro_maps"]), int(life["pro_wins"])], 13, MUTED, false))
+	if int(life["pro_maps"]) > 0:
+		card.add_child(ui._label("Professional rating %.2f" % (float(life["pro_rating_sum"]) / float(life["pro_maps"])), 13, MUTED, false))
+	if not life["offer"].is_empty():
+		card.add_child(ui._label("Contract offer: %s" % life["offer"]["club"], 13, GREEN, true))
+	var relations: Dictionary = life["relations"]
+	for id in relations:
+		var affinity := int(relations[id])
+		if absi(affinity) < 2:
+			continue
+		var other := World.profile(ui.career, str(id))
+		if not other.is_empty():
+			card.add_child(ui._label("%s  ·  %s (%+d)" % [str(other["name"]), "FRIEND" if affinity > 0 else "RIVAL", affinity], 12, GREEN if affinity > 0 else RED, false))
+	for event in life["events"].slice(0, 5):
+		card.add_child(ui._label("DAY %d  ·  %s" % [int(event["day"]), str(event["text"])], 12, MUTED, false))
+
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
@@ -184,6 +213,7 @@ static func profile(ui) -> void:
 			shared_card.add_child(ui._label("Day %d · %s · %s %s · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS", entry.get("score", ""), entry.get("role", ""), entry.get("reaction", "")], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
+	_life_profile(ui, ui.page_container, p)
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):

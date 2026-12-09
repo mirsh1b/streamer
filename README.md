@@ -85,3 +85,7 @@ The career clock drives five high-ELO NPC lobbies, assembled from online players
 ## Career progression
 
 Seven career stages track the highest achieved tier, amateur team formation and legacy. Scouts evaluate Elo, recent form, consistency, role skill, potential, professionalism, tournament exposure and experience. Multiple trial invitations and direct contract offers can coexist. Negotiation has three attempts per offer; wins earn contractual bonuses. Benched players can request 28-day loans and return to their parent club. Amateur teams use four FACEIT friends and play a three-win knockout-style cup through the calendar. No amateur or pro maps alter FACEIT Elo.
+
+## Living World
+
+The existing 1,000 FACEIT NPCs are the persistent character database. All nine professional clubs reference their IDs. Daily simulation uses the career calendar; NPCs train and age, experience form, develop relationships, create amateur teams, receive offers, sign and move between organizations. Professional statistics are separate from FACEIT results. The Scene page shows dynamic rosters, news and amateur teams; player profiles show career status. Existing saves preserve their FACEIT records. NPCs in active spectator matches are excluded from background matchmaking. Run tests/living_world_test.gd to validate the subsystem.

@@ -3,6 +3,7 @@ extends Control
 const Attributes = preload("res://scripts/player_attributes.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
+const LivingWorld = preload("res://scripts/living_world.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
@@ -681,7 +682,7 @@ func _build_pro_scene() -> void:
 	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
 	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
-	var scene_data: Array[Dictionary] = GameData.scene_rosters()
+	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
 	var tier_row := HBoxContainer.new()
 	tier_row.add_theme_constant_override("separation", 13)
 	page_container.add_child(tier_row)
@@ -707,12 +708,39 @@ func _build_pro_scene() -> void:
 			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
 			var roster_flow := HFlowContainer.new()
 			tier_card.add_child(roster_flow)
-			for player_name in team["players"]:
-				roster_flow.add_child(_profile_button("", str(player_name), 24, 0))
+			var roster: Array = team["players"]
+			var ids: Array = team.get("player_ids", [])
+			var contract: Dictionary = ProCareer.state(career)["contract"]
+			var own_club := str(contract.get("tag", "")) == str(team["tag"]) and int(ProCareer.state(career)["bench_since"]) == 0
+			if own_club:
+				roster_flow.add_child(_profile_button("you", str(career["player_name"]), 24, 0))
+			for i in range(roster.size() - (1 if own_club else 0)):
+				roster_flow.add_child(_profile_button(str(ids[i]) if i < ids.size() else "", str(roster[i]), 24, 0))
 			_add_rule(tier_card)
 
-	var note := _card(page_container, "SCENE NOTE", "FICTIONAL TEAMS · ORIGINAL PLAYER NAMES", 88)
-	note.add_child(_label("T1, T2 and T3 rosters are original game data. Real FACEIT, Valve, tournament and player databases are not connected in this starter build.", 11, MUTED, false))
+	var life := LivingWorld.ensure(career)
+	var feed := _card(page_container, "LIVING WORLD", "INDEPENDENT CAREERS / WORLD NEWS", 0)
+	_career_line(feed, "%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded" % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
+	feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
+	for event in life["events"].slice(0, 12):
+		_career_line(feed, "DAY %d  ·  %s" % [int(event["day"]), str(event["text"])])
+	if life["events"].is_empty():
+		_career_line(feed, "World events will appear as the career calendar advances.")
+	var mixes := _card(page_container, "AMATEUR TEAMS", "PLAYER-CREATED MIXES", 0)
+	for id in life["mixes"]:
+		var mix: Dictionary = life["mixes"][id]
+		_career_line(mixes, "%s  ·  %d maps / %d wins" % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
+		var flow := HFlowContainer.new()
+		mixes.add_child(flow)
+		for member in mix["roster"]:
+			var p := FaceitWorld.profile(career, str(member))
+			flow.add_child(_profile_button(str(member), str(p["name"]), 24, 0))
+	if life["mixes"].is_empty():
+		_career_line(mixes, "No amateur teams yet. NPCs form lineups during weekly reviews.")
+
+
+func _living_day() -> void:
+	_calendar_sleep()
 
 
 func _build_training() -> void:
@@ -1666,7 +1694,7 @@ func _build_career() -> void:
 	if deal.is_empty():
 		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
 	else:
-		var team := ProCareer.team(str(deal["tag"]))
+		var team := ProCareer.team(str(deal["tag"]), career)
 		club.add_child(VisualAssets.view(VisualAssets.logo(str(deal["tag"])), Vector2(60, 60)))
 		_career_line(club, "%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING" % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
 		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
