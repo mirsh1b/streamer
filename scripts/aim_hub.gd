@@ -118,7 +118,7 @@ static func final_series(cup: Dictionary) -> Dictionary:
 			# then restore integer round IDs before counting or replaying maps.
 			var normalized: Array = []
 			for round_winner in timeline:
-				if not Schema.compatible(round_winner,0) or not round_winner in [0,1]:
+				if not Schema.compatible(round_winner,0) or (float(round_winner)!=0.0 and float(round_winner)!=1.0):
 					break
 				normalized.append(int(round_winner))
 			if normalized.size()!=timeline.size() or normalized.count(0)!=a_score or normalized.count(1)!=b_score:
