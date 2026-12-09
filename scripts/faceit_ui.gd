@@ -26,7 +26,7 @@ static func party(ui, card: Control) -> void:
 	var social_row := HBoxContainer.new()
 	card.add_child(social_row)
 	social_row.add_child(ui._button("LIVE MATCHES", Callable(ui, "_open_live_list"), false))
-	social_row.add_child(ui._button("FRIENDS", Callable(ui, "_show_page").bind("SOCIAL"), false))
+	social_row.add_child(ui._button("FRIENDS", Callable(ui, "_set_social_tab").bind("FRIENDS"), false))
 	card.add_child(ui._label("PARTY  ·  %d / 5 PLAYERS" % (ui.party_ids.size()+1), 13, GREEN, true))
 	var names := PackedStringArray([Accounts.nickname(ui.career) + " (YOU)"])
 	for id in ui.party_ids:
@@ -48,7 +48,7 @@ static func party(ui, card: Control) -> void:
 		toggle.disabled = ui.match_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not toggle.button_pressed)
 		toggle.toggled.connect(ui._toggle_party.bind(id))
 		row.add_child(toggle)
-	card.add_child(ui._button("FRIENDS & INVITATIONS (%d)" % state["invites"].size(), Callable(ui, "_show_page").bind("SOCIAL"), false))
+	card.add_child(ui._button("FRIENDS & INVITATIONS (%d)" % state["invites"].size(), Callable(ui, "_set_social_tab").bind("INVITES"), false))
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
@@ -190,10 +190,12 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	_social_detail(ui, right, s, contacts)
 	search.text_changed.connect(func(value: String):
 		ui.social_filter = value
-		_fill_contacts(ui, list, results, contacts))
+		_fill_contacts(ui, list, results, contacts)
+		_social_detail(ui, right, s, contacts))
 	filter.item_selected.connect(func(index: int):
 		ui.social_status_filter = index
-		_fill_contacts(ui, list, results, contacts))
+		_fill_contacts(ui, list, results, contacts)
+		_social_detail(ui, right, s, contacts))
 	list.item_selected.connect(func(index: int):
 		ui.social_contact_id = str(list.get_item_metadata(index))
 		ui.social_show_inquiry = false
@@ -211,12 +213,18 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 		if mode == 2 and not bool(contact["favorite"]):
 			continue
 		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],ui._t(str(contact["status"]))]
-		var index := list.add_item(text, Art.avatar(str(contact["id"])))
+		var index := list.item_count
+		list.add_item(text, Art.avatar(str(contact["id"])))
 		list.set_item_metadata(index, contact["id"])
 		list.set_item_tooltip(index, text)
 		list.set_item_custom_fg_color(index, GREEN if contact["status"] in ["ONLINE","PARTY"] else (WHITE if contact["status"] == "IN MATCH" else MUTED))
 		if str(contact["id"]) == ui.social_contact_id:
 			list.select(index)
+	if list.get_selected_items().is_empty():
+		ui.social_show_inquiry = false
+		ui.social_contact_id = str(list.get_item_metadata(0)) if list.item_count > 0 else ""
+		if list.item_count > 0:
+			list.select(0)
 	results.text = "%d / %d · %s" % [list.item_count,contacts.size(),ui._t("CONTACTS")] if list.item_count > 0 else ui._t("No matching friends.")
 
 static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -> void:
@@ -243,6 +251,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
 	var nick: Label = ui._label(str(p["name"]), 22, WHITE, true)
+	nick.clip_text = true
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
 	var status := str(contact["status"])
@@ -563,7 +572,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 			if p["id"] != "you":
 				row.add_child(ui._profile_button(str(p["id"]), str(p["name"]), 22))
 		card.add_child(ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true))
-	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_show_page").bind("SOCIAL"), false))
+	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_set_social_tab").bind("INVITES"), false))
 
 static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> void:
 	Roles.init_profile(p)

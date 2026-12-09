@@ -142,6 +142,8 @@ func _run() -> void:
 	search.text = "__no_matching_friend__"
 	search.text_changed.emit(search.text)
 	assert(contacts.item_count == 0 and is_instance_valid(search))
+	assert(str(game.get("social_contact_id")).is_empty())
+	assert(social_box.find_child("SocialPartyAction",true,false) == null)
 	search.text = ""
 	search.text_changed.emit("")
 	assert(contacts.item_count == initial_count)

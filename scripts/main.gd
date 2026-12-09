@@ -2107,7 +2107,7 @@ func _build_inbox() -> void:
 	var social := _card(page_container, "SOCIAL INVITES", "", 0)
 	var social_state := FaceitRules.social(career)
 	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
-	social.add_child(_button("OPEN SOCIAL", Callable(self, "_show_page").bind("SOCIAL"), false))
+	social.add_child(_button("OPEN SOCIAL", Callable(self, "_set_social_tab").bind("INVITES"), false))
 	var results := _card(page_container, "RECENT RESULTS", "", 0)
 	var history: Array = career.get("history", [])
 	for i in range(history.size() - 1, maxi(-1, history.size() - 11), -1):
@@ -2470,7 +2470,7 @@ func _build_live_matches() -> void:
 	var toggle := _button("PAUSE TIME" if clock_running else "CONTINUE TIME", Callable(self, "_toggle_live_clock"), true)
 	toggle.disabled = match_busy or activity_busy or int(Calendar.state(career)["minute"]) >= Calendar.NIGHT
 	controls.add_child(toggle)
-	controls.add_child(_button("FRIENDS", Callable(self, "_show_page").bind("SOCIAL"), false))
+	controls.add_child(_button("FRIENDS", Callable(self, "_set_social_tab").bind("FRIENDS"), false))
 	controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	var reserved := party_ids.duplicate()
 	for side in ["ours", "theirs"]:
