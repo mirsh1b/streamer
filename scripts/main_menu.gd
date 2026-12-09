@@ -7,6 +7,7 @@ const MainScene = "res://scenes/main.tscn"
 const WorldTask = preload("res://scripts/world_generation_task.gd")
 const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
+const RoleChoice = preload("res://scripts/role_choice.gd")
 const BG := Color("#100b0d")
 const PANEL := Color("#1b1114")
 const LINE := Color("#603038")
@@ -31,6 +32,8 @@ var animation_toggle: CheckButton
 var view_tween: Tween
 var status := ""
 var name_input: LineEdit
+var creation_role := "ENTRY"
+var creation_role_picker: OptionButton
 var selected_slot := 0
 var transitioning := false
 var generation_task: WorldTask
@@ -493,6 +496,7 @@ func _start_create(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
 	selected_slot = slot
+	creation_role = "ENTRY"
 	status = ""
 	_show_view("CREATE")
 
@@ -511,6 +515,18 @@ func _build_create() -> void:
 	form.add_child(name_input)
 	var error_label := _label("2–20 characters. Your career starts at 650 Elo.", 15, MUTED, true)
 	form.add_child(error_label)
+	var ru := ui_language=="ru"
+	form.add_child(_label("ИГРОВАЯ РОЛЬ" if ru else "PLAYING ROLE",15,LIME))
+	creation_role_picker = RoleChoice.picker(creation_role,ru)
+	creation_role_picker.name = "MenuRolePicker"
+	form.add_child(creation_role_picker)
+	var role_description := _label(RoleChoice.description(creation_role,ru),15,TEXT,true)
+	role_description.name = "MenuRoleDescription"
+	form.add_child(role_description)
+	form.add_child(_label("Роль можно изменить в профиле персонажа. Прокачка сохраняется." if ru else "You can change your role in your character profile. Mastery is retained.",14,MUTED,true))
+	creation_role_picker.item_selected.connect(func(index: int):
+		creation_role = str(RoleChoice.ROLES[index])
+		role_description.text = RoleChoice.description(creation_role,ru))
 	var start := _button("START CAREER   →", _create_from_input, true)
 	start.name = "MenuCreateConfirm"
 	start.disabled = true
@@ -679,7 +695,7 @@ func _create_from_input() -> void:
 		return
 	var nickname := name_input.text.strip_edges()
 	var slot := selected_slot
-	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname)
+	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname, RoleChoice.selected(creation_role_picker))
 	if fresh.is_empty():
 		status = _loading_text("Не удалось создать карьеру. Проверьте имя и слот.", "Could not create career. Check nickname and slot.")
 		_show_view("CREATE")

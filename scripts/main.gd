@@ -42,6 +42,8 @@ const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
 const MusicUI = preload("res://scripts/music_settings_ui.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const RoleChoice = preload("res://scripts/role_choice.gd")
+var role_choice_window: Window
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
@@ -307,6 +309,8 @@ func _ready() -> void:
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
 	# The expensive market is initialized lazily when opening a relevant page.
 	# Do not run any optional simulation or save writes during scene handover.
+	if RoleChoice.needs_choice(career):
+		_open_role_choice.call_deferred(true)
 
 
 func _initialize_career_market() -> void:
@@ -2947,10 +2951,71 @@ func _build_career() -> void:
 	page_container.move_child(summary.get_parent().get_parent(),page_container.get_child_count()-1)
 	CyberCareer.groups(self,tabs,career_top,career_market_row,CyberCareer.frame(summary),CyberCareer.frame(amateur),history_row,CyberCareer.frame(results),CyberCareer.frame(inbox),s.get("transfer_history",[]))
 
-func _set_preferred_role(role: String) -> void:
-	if match_busy or activity_busy or not role in Roles.ROLES:
+func _open_role_choice(required: bool = false) -> void:
+	if is_instance_valid(role_choice_window) or match_busy or activity_busy or planner_running:
 		return
-	career["preferred_role"] = role
+	clock_running = false
+	clock_accumulator = 0.0
+	var ru := ui_language=="ru"
+	var dialog := Window.new()
+	role_choice_window = dialog
+	dialog.name = "PlayerRoleChoice"
+	dialog.title = ("Выбери игровую роль" if ru else "Choose your playing role") if required else ("Сменить игровую роль" if ru else "Change playing role")
+	dialog.transient = true
+	dialog.exclusive = true
+	dialog.unresizable = true
+	dialog.visible = false
+	add_child(dialog)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["top","bottom","left","right"]:
+		margin.add_theme_constant_override("margin_"+side,20)
+	dialog.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",12)
+	margin.add_child(column)
+	column.add_child(_label("Твоя основная роль" if ru else "Your preferred role",23,TEXT,true))
+	column.add_child(_label("Выбери роль для карьеры. Все накопленные навыки, матчи и ELO сохраняются." if ru else "Choose your career role. All mastery, matches and Elo are preserved.",14,MUTED,false))
+	var picker := RoleChoice.picker(str(career.get("preferred_role","ENTRY")),ru)
+	picker.name = "PlayerRolePicker"
+	column.add_child(picker)
+	var description := _label(RoleChoice.description(RoleChoice.selected(picker),ru),15,TEXT,false)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.custom_minimum_size.y = 58
+	column.add_child(description)
+	picker.item_selected.connect(func(_index: int):
+		description.text = RoleChoice.description(RoleChoice.selected(picker),ru))
+	var notice := _label("Роль можно менять в профиле между матчами." if ru else "Change your role in the profile between matches.",13,MUTED,false)
+	column.add_child(notice)
+	var confirm := _button("ПОДТВЕРДИТЬ РОЛЬ" if ru else "CONFIRM ROLE",func():
+		var previous := str(career.get("preferred_role","ENTRY"))
+		var confirmed: bool = not RoleChoice.needs_choice(career)
+		if not RoleChoice.choose(career,RoleChoice.selected(picker)): return
+		Roles.player_data(career)
+		if not SaveManager.save_career(career):
+			career["preferred_role"] = previous
+			career["role_choice_confirmed"] = confirmed
+			notice.text = "Не удалось сохранить. Повтори попытку." if ru else "Save failed. Try again."
+			return
+		role_choice_window = null
+		dialog.queue_free()
+		_show_page(active_page),true)
+	confirm.name = "PlayerRoleConfirm"
+	column.add_child(confirm)
+	dialog.close_requested.connect(func():
+		if not required:
+			role_choice_window = null
+			dialog.queue_free())
+	if not required:
+		var cancel := _button("ОТМЕНА" if ru else "CANCEL",func():
+			role_choice_window = null
+			dialog.queue_free(),false)
+		column.add_child(cancel)
+	dialog.popup_centered(Vector2i(530,365 if required else 410))
+
+func _set_preferred_role(role: String) -> void:
+	if match_busy or activity_busy or planner_running or not RoleChoice.choose(career,role):
+		return
 	Roles.player_data(career)
 	var saved: bool = SaveManager.save_career(career)
 	_show_page(active_page)
@@ -3447,7 +3512,7 @@ func _pause_clock(save: bool = true) -> void:
 
 
 func _process(delta: float) -> void:
-	if not startup_complete or career.is_empty() or match_busy or activity_busy or planner_running:
+	if not startup_complete or career.is_empty() or match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
 		return
 	if SaveManager.retry_due():
 		_queue_clock_save()

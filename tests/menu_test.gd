@@ -118,6 +118,12 @@ func _run() -> void:
 	input.text = "ui_test_player"
 	input.text_changed.emit(input.text)
 	assert(not create.disabled)
+	var role_picker := menu.find_child("MenuRolePicker",true,false) as OptionButton
+	assert(role_picker!=null and role_picker.item_count==5)
+	role_picker.select(2)
+	role_picker.item_selected.emit(2)
+	assert(menu.get("creation_role")=="SUPPORT")
+	assert(not (menu.find_child("MenuRoleDescription",true,false) as Label).text.is_empty())
 	_press_named(menu,"MenuCreateBack")
 	assert(menu.get("current_view")=="SLOTS")
 	_press_named(menu,"MenuDeleteSlot2")

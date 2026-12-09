@@ -2,7 +2,8 @@ extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
-const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
+const Choice = preload("res://scripts/role_choice.gd")
+const ROLES = Choice.ROLES
 const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
 const POSITIONS = {"MIRAGE":["A ANCHOR","CONNECTOR","WINDOW","SHORT","B ANCHOR"], "INFERNO":["A PIT","A SITE","ARCH","BANANA","B SITE"], "ANCIENT":["A SITE","MID","DONUT","CAVE","B SITE"], "NUKE":["A SITE","RAMP","OUTSIDE","SECRET","B SITE"], "ANUBIS":["A SITE","MID","CANAL","CONNECTOR","B SITE"]}
 
@@ -44,6 +45,9 @@ static func init_profile(p: Dictionary) -> void:
 	var main: String = {"you":"ENTRY","npc_0000":"RIFLER","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id, ROLES[rng.randi_range(0,4)])
 	if not p.get("preferred_role", "") in ROLES:
 		p["preferred_role"] = main
+	# A new player's initial specialization follows the chosen role. Existing
+	# mastery values are never overwritten when the preferred role changes.
+	if id=="you": main = str(p["preferred_role"])
 	for role in ROLES:
 		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)

@@ -326,7 +326,7 @@ func open_slot(slot: int) -> bool:
 
 # These methods are main-thread only. The worker receives only the
 # newly allocated dictionary, and hands it back before any slot write.
-func prepare_new_slot(slot: int, nickname: String) -> Dictionary:
+func prepare_new_slot(slot: int, nickname: String, role: String = "ENTRY") -> Dictionary:
 	var path := slot_path(slot)
 	if path.is_empty() or not valid_name(nickname) or bool(slot_info(slot).get("occupied", false)):
 		return {}
@@ -334,14 +334,17 @@ func prepare_new_slot(slot: int, nickname: String) -> Dictionary:
 	if fresh.is_empty():
 		return {}
 	fresh["player_name"] = nickname.strip_edges()
+	var choice: Script = _dependency("res://scripts/role_choice.gd")
+	if choice == null or not bool(choice.call("choose",fresh,role)):
+		return {}
 	var accounts: Script = _dependency(ACCOUNTS_PATH)
 	if accounts == null:
 		return {}
 	var state: Variant = accounts.call("state",fresh)
 	return fresh if state is Dictionary and not state.is_empty() else {}
 
-func create_slot(slot: int, nickname: String) -> bool:
-	var fresh := prepare_new_slot(slot, nickname)
+func create_slot(slot: int, nickname: String, role: String = "ENTRY") -> bool:
+	var fresh := prepare_new_slot(slot, nickname, role)
 	if fresh.is_empty():
 		return false
 	var world_script: Script = _dependency("res://scripts/faceit_world.gd")

@@ -888,6 +888,13 @@ static func profile(ui) -> void:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
+	if id=="you":
+		var role_panel: VBoxContainer = ui._card(left,"ИГРОВАЯ РОЛЬ" if ui.ui_language=="ru" else "PLAYING ROLE","",0)
+		role_panel.add_child(ui._label(Roles.Choice.title(str(ui.career["preferred_role"]),ui.ui_language=="ru")+" · "+str(ui.career["preferred_role"]),16,WHITE,true))
+		var role_change: Button = ui._button("Сменить роль" if ui.ui_language=="ru" else "Change role",Callable(ui,"_open_role_choice").bind(false),false)
+		role_change.name = "CharacterChangeRole"
+		role_change.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
+		role_panel.add_child(role_change)
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
 	ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)
@@ -1167,7 +1174,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 			group.add_child(actions)
 			if compact: actions.custom_minimum_size.x = 205
 			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
-			choose.disabled = ui.match_busy or p["preferred_role"]==role
+			choose.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or p["preferred_role"]==role
 			actions.add_child(choose)
 			var train: Button = ui._button("TRAIN ROLE",Callable(ui,"_train_role").bind(role),false)
 			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=99.0 or float(Attributes.progress_state(Attributes.ensure(ui.career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001

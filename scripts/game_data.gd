@@ -33,6 +33,7 @@ static func fresh_career() -> Dictionary:
 		"tournaments": {},
 		"single_region_migrated": false,
 		"preferred_role": "ENTRY",
+		"role_choice_confirmed": false,
 		"role_skills": {},
 		"role_matches": {},
 		"condition": {}

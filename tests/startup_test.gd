@@ -39,6 +39,7 @@ func _run() -> void:
 	saves.set("legacy_path", folder.path_join("no_legacy.json"))
 	assert(saves.call("create_slot", 1, "StartupProbe"))
 	var existing: Dictionary = saves.call("load_career")
+	existing.erase("role_choice_confirmed")
 	existing["elo"] = 1777
 	existing["day"] = 42
 	existing["matches"] = 3
@@ -86,6 +87,19 @@ func _run() -> void:
 	assert(current_scene.get("career")["player_name"] == "StartupProbe")
 	assert(int(current_scene.get("career")["elo"]) == 1777)
 	assert(int(current_scene.get("career")["day"]) == 42)
+	await process_frame
+	var role_window := current_scene.find_child("PlayerRoleChoice",true,false) as Window
+	assert(is_instance_valid(role_window) and role_window.visible)
+	var role_picker := role_window.find_child("PlayerRolePicker",true,false) as OptionButton
+	assert(role_picker.item_count==5)
+	var old_mastery: Dictionary = current_scene.get("career")["role_skills"].duplicate(true)
+	role_picker.select(1)
+	(role_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(current_scene.get("career")["preferred_role"]=="AWP")
+	assert(current_scene.get("career")["role_skills"]==old_mastery)
+	var saved_role: Dictionary = saves.call("load_career")
+	assert(saved_role["role_choice_confirmed"] and saved_role["preferred_role"]=="AWP")
 	assert(current_scene.get("career")["faceit_players"].size() == 1030)
 	var restored: Dictionary = current_scene.get("career")
 	assert(int(Pro.state(restored)["balance"]) == 4200)
