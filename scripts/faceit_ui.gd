@@ -135,8 +135,6 @@ static func season_summary(ui, card: Control) -> void:
 # update locally instead of rebuilding the entire page.
 static func social(ui) -> void:
 	var state := Rules.social(ui.career)
-	var live := World.live_ids(ui.career)
-	var contacts := _contacts(ui, state, live)
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
@@ -156,6 +154,12 @@ static func social(ui) -> void:
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
+	# Rivals need neither a friend-presence scan nor the party toolbar.
+	if ui.social_tab=="RIVALS":
+		_rival_list(ui,state)
+		return
+	var live := World.live_ids(ui.career)
+	var contacts := _contacts(ui,state,live)
 	var toolbar := HFlowContainer.new()
 	ui.page_container.add_child(toolbar)
 	var online := 0
@@ -188,8 +192,6 @@ static func social(ui) -> void:
 			community(ui)
 		"FILTERS":
 			_social_filters(ui, state)
-		"RIVALS":
-			_rival_list(ui,state)
 		_:
 			_social_workspace(ui, state, contacts)
 
@@ -1535,9 +1537,15 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 	card.name = "RivalHistory"
 	var played := int(r.get("played",0))
 	var wins := clampi(int(r.get("wins",0)),0,played)
-	card.add_child(ui._label(("Матчи %d · победы %d · поражения %d" if ru else "Matches %d · wins %d · losses %d") % [played,wins,played-wins],14,WHITE,true))
-	if int(r.get("tracked",0))>0:
-		card.add_child(ui._label(("Личные убийства / смерти: %d / %d · учтено карт %d" if ru else "Direct kills / deaths: %d / %d · tracked maps %d") % [int(r.get("kills",0)),int(r.get("deaths",0)),int(r["tracked"])],12,GREEN,true))
+	var metrics := HFlowContainer.new()
+	metrics.add_theme_constant_override("h_separation",6)
+	card.add_child(metrics)
+	_rival_metric(ui,metrics,"Матчи" if ru else "Matches",str(played),WHITE)
+	_rival_metric(ui,metrics,"Победы" if ru else "Wins",str(wins),GREEN)
+	_rival_metric(ui,metrics,"Поражения" if ru else "Losses",str(played-wins),RED)
+	var tracked := int(r.get("tracked",0))
+	_rival_metric(ui,metrics,"Личные K/D" if ru else "Direct K/D","%d / %d"%[int(r.get("kills",0)),int(r.get("deaths",0))] if tracked>0 else "—",Portal.ORANGE)
+	card.add_child(ui._label(("Личная статистика: %d из %d карт" if ru else "Direct stats: %d of %d maps") % [tracked,played],12,MUTED,false))
 	var thread := Memories.array(Memories.dictionary(s.get("dm_threads")).get(id))
 	card.add_child(ui._label(("Сообщений в истории: %d" if ru else "Retained messages: %d") % thread.size(),12,MUTED,false))
 	if not thread.is_empty():
@@ -1551,14 +1559,29 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 		var match_row := VBoxContainer.new()
 		match_row.add_theme_constant_override("separation",1)
 		parent.add_child(match_row)
-		var line := ("День %d" if ru else "Day %d")%int(entry.get("day",0))+" · "+str(entry.get("map",""))+" · "+str(entry.get("score",""))
+		var line := ("День %d" if ru else "Day %d")%int(entry.get("day",0))+" · "+str(entry.get("map",""))+" · "+(("ПОБЕДА" if ru else "WIN") if bool(entry.get("won",false)) else ("ПОРАЖЕНИЕ" if ru else "LOSS"))+" · "+str(entry.get("score",""))
 		if bool(entry.get("known",false)): line += " · %d/%d"%[int(entry.get("kills",0)),int(entry.get("deaths",0))]
-		var label: Label = ui._label(line,12,GREEN if bool(entry.get("won",false)) else MUTED,false)
+		var label: Label = ui._label(line,12,GREEN if bool(entry.get("won",false)) else RED,false)
 		match_row.add_child(label)
 		if entry.has("remark") and not id in s.get("blocked",[]) and not id in s.get("muted",[]):
 			var quote: Label = ui._label(_rival_remark(ui,str(entry["remark"])),12,MUTED,false)
 			quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			match_row.add_child(quote)
+
+static func _rival_metric(ui,parent: Control,title: String,value: String,tint: Color) -> void:
+	var tile := PanelContainer.new()
+	tile.custom_minimum_size.x = 94
+	tile.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#252528") if ui.faceit_workspace else Color("#1b2836"),Color("#3a3a3d") if ui.faceit_workspace else Color("#2b3c4d"),5))
+	parent.add_child(tile)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation",0)
+	tile.add_child(col)
+	var caption: Label = ui._label(title,12,MUTED,false)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(caption)
+	var number: Label = ui._label(value,19,tint,true)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(number)
 
 static func _rival_list(ui,s: Dictionary) -> void:
 	var ru: bool = ui.ui_language=="ru"
@@ -1579,21 +1602,95 @@ static func _rival_list(ui,s: Dictionary) -> void:
 		var bp := int(br.get("played",0))
 		if ap != bp: return ap>bp
 		return str(a["id"])<str(b["id"]))
+	var toolbar := HFlowContainer.new()
+	toolbar.add_theme_constant_override("h_separation",8)
+	card.add_child(toolbar)
+	toolbar.add_child(ui._label(("Соперников: %d" if ru else "Rivals: %d") % rows.size(),14,Portal.ORANGE,true))
+	var find: Button = ui._button("FIND PLAYERS",Callable(ui,"_show_page").bind("LADDER"),false)
+	find.custom_minimum_size.y = 30
+	toolbar.add_child(find)
+	var back: Button = ui._button("BACK TO FACEIT",Callable(ui,"_faceit_open_play"),false)
+	back.name = "FaceitSocialBack"
+	back.disabled = ui.match_busy or ui.activity_busy
+	back.custom_minimum_size.y = 30
+	toolbar.add_child(back)
 	if rows.is_empty():
 		card.add_child(ui._label("Пока нет постоянных соперников." if ru else "No regular rivals yet.",14,MUTED,false))
 		return
-	var list := RuntimeUI.bounded_list(card,310,"RivalList")
-	for entry in rows:
-		var id := str(entry["id"])
-		var r: Dictionary = entry["record"]
-		var p := World.profile(ui.career,id)
-		var name := str(p.get("name",r.get("name",id)))
-		var row := HFlowContainer.new()
-		list.add_child(row)
-		if p.is_empty():
-			row.add_child(ui._label(name,13,WHITE,true))
-		else:
-			var button: Button = ui._profile_button(id,name,26,120,"RIVAL")
-			button.name = "RivalProfile_"+id
-			row.add_child(button)
-		row.add_child(ui._label("%d/%d · %s"%[int(r.get("wins",0)),int(r["played"]),_rival_status_text(ui,s,id)],13,WHITE,false))
+	var list := VBoxContainer.new()
+	list.name = "RivalList"
+	list.add_theme_constant_override("separation",4)
+	card.add_child(list)
+	var nav := HBoxContainer.new()
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(nav)
+	var prev := Button.new()
+	prev.text = "‹"
+	prev.custom_minimum_size = Vector2(36,28)
+	prev.name = "RivalPrevious"
+	nav.add_child(prev)
+	var counter: Label = ui._label("",12,MUTED,true)
+	counter.name = "RivalPageCounter"
+	nav.add_child(counter)
+	var next := Button.new()
+	next.text = "›"
+	next.custom_minimum_size = Vector2(36,28)
+	next.name = "RivalNext"
+	nav.add_child(next)
+	# Only build one visible page of avatar/profile controls. No lost records.
+	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else 10
+	var pages := maxi(1,ceili(float(rows.size())/float(page_size)))
+	var page := clampi(int(ui.get_meta("rival_list_page_"+Accounts.active_id(ui.career),0)),0,pages-1)
+	var show_page := func(index: int):
+		index = clampi(index,0,pages-1)
+		ui.set_meta("rival_list_page_"+Accounts.active_id(ui.career),index)
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		for entry in rows.slice(index*page_size,(index+1)*page_size):
+			_rival_row(ui,list,s,entry)
+		RuntimeUI.stabilize_layout(list)
+		prev.disabled = index==0
+		next.disabled = index==pages-1
+		counter.text = "%d / %d" % [index+1,pages]
+		nav.set_meta("page",index)
+		nav.visible = pages>1
+		ui.page_scroll.queue_sort.call_deferred()
+	prev.pressed.connect(func(): show_page.call(int(nav.get_meta("page",0))-1))
+	next.pressed.connect(func(): show_page.call(int(nav.get_meta("page",0))+1))
+	show_page.call(page)
+
+static func _rival_row(ui,parent: Control,s: Dictionary,entry: Dictionary) -> void:
+	var id := str(entry["id"])
+	var r: Dictionary = entry["record"]
+	var ru: bool = ui.ui_language=="ru"
+	var p := World.profile(ui.career,id)
+	var nickname := str(p.get("name",r.get("name",id)))
+	var surface := PanelContainer.new()
+	surface.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#232326"),Color("#303034"),5))
+	parent.add_child(surface)
+	var row: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=650.0 else VBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	surface.add_child(row)
+	if p.is_empty():
+		row.add_child(ui._label(nickname,14,WHITE,true))
+	else:
+		var button: Button = ui._profile_button(id,nickname,27,176,"RIVAL")
+		button.name = "RivalProfile_"+id
+		button.custom_minimum_size.y = 30
+		row.add_child(button)
+	var played := int(r.get("played",0))
+	var wins := clampi(int(r.get("wins",0)),0,played)
+	var record: Label = ui._label(("%d побед / %d пораж." if ru else "%d W / %d L")%[wins,played-wins],13,GREEN if wins>played-wins else WHITE,true)
+	record.custom_minimum_size.x = 145
+	record.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(record)
+	var kd: Label = ui._label("K/D %d/%d"%[int(r.get("kills",0)),int(r.get("deaths",0))] if int(r.get("tracked",0))>0 else "K/D —",12,MUTED,false)
+	kd.custom_minimum_size.x = 92
+	kd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(kd)
+	var status: Label = ui._label(_rival_status_text(ui,s,id),12,Portal.ORANGE,true)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(status)

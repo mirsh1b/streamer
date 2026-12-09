@@ -272,47 +272,74 @@ static func _museum(ui,parent: Control) -> void:
 	var m := Memories.museum(ui.career)
 	var entries: Dictionary = m["unlocked"]
 	var labels := {"FIRST_CONTRACT":loc(ui,"First pro contract","Первый профессиональный контракт"),"FIRST_TROPHY":loc(ui,"First team trophy","Первый командный трофей"),"FIRST_PRO_WIN":loc(ui,"First FACEIT win against a pro","Первая победа над про на FACEIT"),"WORLD_TOP20":loc(ui,"World Top 20 (annual awards)","Топ-20 мира (итоги года)"),"MILLION":loc(ui,"Career income $1,000,000","Заработан $1 000 000"),"MAJOR":loc(ui,"Played at a Major","Участие в Major")}
-	parent.add_child(ui._label(loc(ui,"Unlocked %d / %d · Recorded income $%d","Открыто %d / %d · Учтённый доход $%d") % [entries.size(),Memories.MILESTONES.size(),Memories.income(ui.career)],14,Design.GOLD,true))
-	var note: Label = ui._label(loc(ui,"Earned from actual results, not tasks. Old saves may have unknown dates. Major requires an actual Major event.","Только реальные результаты. У старых сохранений дата может быть неизвестна. Major требует настоящего турнира Major."),12,Design.MUTED,false)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(note)
+	var unlocked := 0
+	for key in Memories.MILESTONES:
+		if not Memories.dictionary(entries.get(key)).is_empty(): unlocked+=1
+	var summary := HFlowContainer.new()
+	summary.add_theme_constant_override("h_separation",16)
+	parent.add_child(summary)
+	summary.add_child(ui._label(loc(ui,"COLLECTION %d / %d","КОЛЛЕКЦИЯ %d / %d") % [unlocked,Memories.MILESTONES.size()],16,Design.GOLD,true))
+	summary.add_child(ui._label(loc(ui,"Career income $%d","Доход за карьеру $%d") % Memories.income(ui.career),13,Design.WHITE,true))
+	var progress: ProgressBar = ui._progress(100.0*float(unlocked)/float(Memories.MILESTONES.size()),Design.GOLD)
+	parent.add_child(progress)
 	var grid := GridContainer.new()
-	grid.columns = 2 if Design.width(ui)>=760.0 else 1
-	grid.add_theme_constant_override("h_separation",16)
-	grid.add_theme_constant_override("v_separation",6)
+	grid.name = "MuseumMilestones"
+	grid.columns = 3 if Design.width(ui)>=950.0 else (2 if Design.width(ui)>=650.0 else 1)
+	grid.add_theme_constant_override("h_separation",7)
+	grid.add_theme_constant_override("v_separation",7)
 	parent.add_child(grid)
 	for key in Memories.MILESTONES:
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_theme_constant_override("separation",1)
-		grid.add_child(box)
 		var entry := Memories.dictionary(entries.get(key))
-		var title: Label = ui._label(("◆ " if not entry.is_empty() else "◇ ")+str(labels[key]),13,Design.GOLD if not entry.is_empty() else Design.MUTED,true)
+		var earned := not entry.is_empty()
+		var tile := PanelContainer.new()
+		tile.name = "Museum_"+key
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := Design.BaseUI.surface(Color("#28271f") if earned else Design.ALT,Design.GOLD.darkened(0.35) if earned else Design.LINE,6)
+		style.content_margin_left = 9
+		style.content_margin_right = 9
+		style.content_margin_top = 5
+		style.content_margin_bottom = 5
+		style.border_width_left = 3
+		tile.add_theme_stylebox_override("panel",style)
+		grid.add_child(tile)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation",2)
+		tile.add_child(box)
+		var title: Label = ui._label(("◆ " if earned else "◇ ")+str(labels[key]),13,Design.GOLD if earned else Design.WHITE,true)
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(title)
 		var detail := loc(ui,"Not unlocked","Не открыто")
-		if not entry.is_empty():
+		if earned:
 			var day := int(entry.get("day",0))
 			detail = loc(ui,"Day %d","День %d")%day if day>0 else loc(ui,"Date unknown","Дата неизвестна")
 			if not str(entry.get("detail","")).is_empty(): detail += " · "+str(entry["detail"])
-		var description: Label = ui._label(detail,12,Design.WHITE if not entry.is_empty() else Design.MUTED,false)
+		elif key=="MAJOR":
+			detail = loc(ui,"Requires a Major event","Требуется турнир Major")
+		var description: Label = ui._label(detail,12,Design.WHITE if earned else Design.MUTED,false)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(description)
-	parent.add_child(HSeparator.new())
+	var note: Label = ui._label(loc(ui,"Actual results only. Dates in older saves may be unknown.","Только реальные результаты. В старых сохранениях дата может быть неизвестна."),12,Design.MUTED,false)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(note)
 	var best: Dictionary = m["best"]
 	parent.add_child(ui._label(loc(ui,"CAREER RECORD · BEST MATCH","РЕКОРД КАРЬЕРЫ · ЛУЧШИЙ МАТЧ"),15,Design.GOLD,true))
 	if best.is_empty():
 		parent.add_child(ui._label(loc(ui,"No completed matches recorded.","Пока нет завершённых матчей."),13,Design.MUTED,false))
 		return
-	var detail := "%.2f rating · %s"%[float(best.get("rating",0.0)),str(best.get("source",""))]
-	if not str(best.get("map","")).is_empty(): detail += " · "+str(best["map"])
-	if not str(best.get("score","")).is_empty(): detail += " · "+str(best["score"])
-	if int(best.get("kills",-1))>=0: detail += " · %d/%d K/D"%[int(best["kills"]),int(best.get("deaths",0))]
-	var day := int(best.get("day",0))
-	detail += " · "+(loc(ui,"Day %d","День %d")%day if day>0 else loc(ui,"Date unknown","Дата неизвестна"))
-	var record: Label = ui._label(detail,14,Design.WHITE,true)
-	record.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var record := GridContainer.new()
+	record.name = "MuseumBestMatch"
+	record.columns = 3 if Design.width(ui)>=650.0 else 1
+	record.add_theme_constant_override("h_separation",6)
 	parent.add_child(record)
+	Design.metric(ui,record,"RATING","%.2f"%float(best.get("rating",0.0)),Design.GOLD)
+	Design.metric(ui,record,loc(ui,"Score","Счёт"),str(best.get("score","—")),Design.CYAN)
+	Design.metric(ui,record,"K/D","%d / %d"%[int(best["kills"]),int(best.get("deaths",0))] if int(best.get("kills",-1))>=0 else "—",Design.WHITE)
+	var day := int(best.get("day",0))
+	var detail := str(best.get("source",""))+" · "+str(best.get("map","—"))+" · "+(loc(ui,"Day %d","День %d")%day if day>0 else loc(ui,"Date unknown","Дата неизвестна"))
+	var context: Label = ui._label(detail,12,Design.MUTED,false)
+	context.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(context)
+
 
 static func _busy(ui) -> bool:
 	return ui.match_busy or ui.activity_busy or ui.planner_running

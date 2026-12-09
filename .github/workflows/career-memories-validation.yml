@@ -2,7 +2,7 @@ name: Career memories validation
 on:
   push:
     branches: [main]
-    paths: ['scripts/career_memories.gd','scripts/faceit_rules.gd','scripts/career_progress.gd','scripts/pro_career.gd','scripts/tournaments.gd','scripts/annual_awards.gd','scripts/main.gd','scripts/faceit_ui.gd','scripts/cyber_career_ui.gd','tests/career_memories_test.gd','tests/career_memories_ui_test.gd','.github/workflows/career-memories-validation.yml']
+    paths: ['scripts/career_memories.gd','scripts/faceit_rules.gd','scripts/career_progress.gd','scripts/pro_career.gd','scripts/tournaments.gd','scripts/annual_awards.gd','scripts/main.gd','scripts/faceit_ui.gd','scripts/faceit_portal.gd','scripts/cyber_career_ui.gd','tests/career_memories_test.gd','tests/career_memories_ui_test.gd','.github/workflows/career-memories-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read

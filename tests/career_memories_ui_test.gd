@@ -23,6 +23,7 @@ func press(id: String) -> void:
 func shot(name: String) -> void:
 	var scroll := game.get("page_scroll") as ScrollContainer
 	assert(not scroll.get_h_scroll_bar().visible,"Horizontal overflow: "+name)
+	print("MEMORIES LAYOUT ",root.size," ",name," vertical=",scroll.get_v_scroll_bar().visible," extra=",maxf(0,scroll.get_v_scroll_bar().max_value-scroll.get_v_scroll_bar().page))
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/memories-%d-%s.png"%[root.size.x,name])==OK)
@@ -98,11 +99,30 @@ func _run() -> void:
 	for size in [Vector2i(1280,720),Vector2i(1600,900)]:
 		root.size=size
 		await settle()
+		game.call("_open_career_page","TRAINING")
+		await settle()
+		await press("PageSection_SESSIONS")
+		assert(game.find_child("TrainingAvailabilityReason",true,false)!=null)
+		var focus_tabs := game.find_child("TrainingFocusTabs",true,false) as TabContainer
+		for focus in ["AIM","UTILITY","MOVEMENT","GAME_SENSE","CLUTCH","TEAM_PLAY"]:
+			if focus_tabs!=null:
+				focus_tabs.current_tab=0 if focus in ["AIM","UTILITY","MOVEMENT"] else 1
+				await settle()
+			var action := game.find_child("TrainingStart_"+focus,true,false) as Button
+			assert(action!=null and action.is_visible_in_tree(),"Training button missing "+focus)
+		if focus_tabs!=null:
+			focus_tabs.current_tab=0
+			await settle()
+		await shot("training")
 		game.call("_open_career_page","CAREER")
 		await settle()
 		await press("CareerTabMUSEUM")
 		var museum := game.find_child("CareerMuseumGroup",true,false) as Control
 		assert(museum!=null and museum.is_visible_in_tree())
+		for key in M.MILESTONES:
+			var tile := game.find_child("Museum_"+key,true,false) as Control
+			assert(tile!=null and tile.is_visible_in_tree(),"Milestone missing "+key)
+		assert(game.find_child("MuseumBestMatch",true,false)!=null)
 		await shot("museum")
 		game.call("_open_career_page","FACEIT")
 		await settle()
@@ -125,6 +145,33 @@ func _run() -> void:
 			parent.ensure_control_visible(history)
 			await settle()
 		await shot("profile")
+	# Long-career fixture: all rivals reachable without creating all avatars at once.
+	var state := Rules.social(c)
+	var existing: Dictionary = state["rivals"].duplicate(true)
+	for p in c["faceit_players"].slice(0,24):
+		var id := str(p["id"])
+		if not state["rivals"].has(id): state["rivals"][id]={"played":3,"wins":1,"name":p["name"]}
+	game.call("_set_social_tab","RIVALS")
+	await settle()
+	var list := game.find_child("RivalList",true,false) as VBoxContainer
+	var next := game.find_child("RivalNext",true,false) as Button
+	assert(list!=null and next!=null)
+	var seen := {}
+	while true:
+		assert(list.get_child_count()<=10)
+		for row in list.get_children():
+			for button in row.find_children("RivalProfile_*","Button",true,false):
+				assert(not seen.has(button.name))
+				seen[button.name]=true
+		if next.disabled: break
+		next.pressed.emit()
+		await settle()
+	var expected := 0
+	for row in state["rivals"].values():
+		if int(row.get("played",0))>=3: expected+=1
+	assert(seen.size()==expected,"Every rival must be reachable")
+	state["rivals"]=existing
+	print("PASS: bounded rival list, every profile reachable; ",seen.size()," entries")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")
