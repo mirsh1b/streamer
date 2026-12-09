@@ -695,7 +695,7 @@ func _create_from_input() -> void:
 		return
 	var nickname := name_input.text.strip_edges()
 	var slot := selected_slot
-	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname, RoleChoice.selected(creation_role_picker))
+	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname, RoleChoice.selected(creation_role_picker, creation_role))
 	if fresh.is_empty():
 		status = _loading_text("Не удалось создать карьеру. Проверьте имя и слот.", "Could not create career. Check nickname and slot.")
 		_show_view("CREATE")
