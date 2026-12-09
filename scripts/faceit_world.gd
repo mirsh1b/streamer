@@ -580,7 +580,10 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		while a.size() < 5:
 			a.append(remaining.pop_at(rng.randi_range(0, remaining.size() - 1)))
 		remaining.append_array(enemy_group)
-		var cost := absf(average(a) - average(remaining) - target_gap) + 35.0 * float(10 - Rules.role_coverage(a) - Rules.role_coverage(remaining))
+		# Role variety helps, but FACEIT players are not role-locked. Let
+		# naturally overlapping preferences survive matchmaking more often.
+		var role_weight := 22.0 if queued_only else 35.0
+		var cost := absf(average(a) - average(remaining) - target_gap) + role_weight * float(10 - Rules.role_coverage(a) - Rules.role_coverage(remaining))
 		if cost < best_cost:
 			best_cost = cost
 			best_a = a

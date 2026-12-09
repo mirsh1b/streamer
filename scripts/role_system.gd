@@ -131,6 +131,7 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		init_profile(team[i])
 		if team[i]["id"] == "you":
 			own_index = i
+	var claimants := Negotiation.claims(team,requested) if not context.is_empty() else {}
 	# Cache additive terms once, preserving addition and permutation order.
 	var scores: Array[Dictionary] = []
 	for i in range(5):
@@ -143,6 +144,11 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 				if not context.is_empty() and i != own_index:
 					terms.append(float(p.get("respect",0.0))*0.26)
 				if i != own_index:
+					if claimants.get(role,[]).size()>1:
+						# NPCs defend their main role rather than automatically
+						# yielding to a low-mastery human.
+						var stake := (7.0 if role in ["AWP","ENTRY"] else 4.0)*_temperament(str(p["id"]))
+						terms.append(stake+minf(4.0,float(p["role_matches"].get(role,0))*0.025))
 					terms.append(Negotiation.preference_weight(str(p["id"]),maxi(0,i-int(own_index>=0 and i>own_index)),context))
 					if str(context.get("backed_id","")) == str(p["id"]):
 						terms.append(18.0)
@@ -215,7 +221,10 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		for p in team:
 			var id := str(p["id"])
 			preferences[id] = preferred_ct(map_name, str(assignments[id]))
-		var outcome: Dictionary = Negotiation.evaluate(team, assignments, ct, preferences, context)
+		var evaluation_context := context.duplicate()
+		evaluation_context["requested_role"] = requested
+		evaluation_context["insist"] = insist
+		var outcome: Dictionary = Negotiation.evaluate(team, assignments, ct, preferences, evaluation_context)
 		plan.merge(outcome, true)
 		plan["style"] = context.get("style", "BALANCED")
 		if own_index >= 0:

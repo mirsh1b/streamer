@@ -29,6 +29,17 @@ static func preference_weight(id: String, slot: int, context: Dictionary) -> flo
 	var style := str(context.get("style", "BALANCED"))
 	return clampf(mood * 1.7 - affinity * 0.4 + (4.0 if style == "TEAM FIRST" else 0.0), -5.0, 18.0)
 
+# A dispute exists only when multiple teammates want the same role.
+# Derive claims from the actual request, not the career preference of the human.
+static func claims(team: Array, requested: String = "") -> Dictionary:
+	var result := {}
+	for p in team:
+		var id := str(p["id"])
+		var role := requested if id=="you" and not requested.is_empty() else str(p["preferred_role"])
+		if not result.has(role): result[role] = []
+		result[role].append(id)
+	return result
+
 static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary, preferred_positions: Dictionary, context: Dictionary) -> Dictionary:
 	var reactions := {}
 	var chat: Array = []
@@ -38,6 +49,17 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 	var slot := 0
 	var seed := int(context.get("seed", 0))
 	var style := str(context.get("style", "BALANCED"))
+	var requested := str(context.get("requested_role",assignments.get("you","")))
+	var role_claims := claims(team,requested)
+	var disputes: Array = []
+	for role in role_claims:
+		if role_claims[role].size()<2: continue
+		var winner := ""
+		for id in assignments:
+			if assignments[id]==role:
+				winner = str(id)
+				break
+		disputes.append({"role":role,"claimants":role_claims[role].duplicate(),"winner":winner})
 	var authority := 0.0
 	for member in team:
 		if str(member["id"])=="you":
@@ -46,7 +68,8 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 		var id := str(p["id"])
 		if id == "you":
 			continue
-		var state := disposition(seed, slot)
+		var raw_state := disposition(seed, slot)
+		var state := raw_state
 		slot += 1
 		var role := str(assignments[id])
 		var role_conflict := role != str(p["preferred_role"])
@@ -57,6 +80,29 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 		var stress := float(STRESS[state]) + (2.5 * temper if role_conflict else -0.5) + (0.8 * temper if ct_conflict else 0.0) - affinity * 0.12
 		var mastery: Dictionary = p.get("role_skills", {})
 		var gap := float(mastery.get(p["preferred_role"], p["skill"])) - float(mastery.get(role, p["skill"]))
+		var wanted := str(p["preferred_role"])
+		var contenders: Array = role_claims.get(wanted,[])
+		var contested := role_conflict and contenders.size()>1
+		var human_took_role := contested and str(assignments.get("you",""))==wanted
+		var escalation := 0.0
+		if contested:
+			# Stronger role attachment for snipers/entry players and experienced
+			# specialists; calm personalities and friendships moderate the fight.
+			var role_heat := 1.65 if wanted in ["AWP","ENTRY"] else 1.10
+			var experience: Dictionary = p.get("role_matches",{})
+			var attachment := clampf(maxf(0.0,gap)*0.065+log(1.0+maxf(0.0,float(experience.get(wanted,0))))*0.12,0.0,2.1)
+			escalation = role_heat*temper+attachment+float(contenders.size()-2)*0.35
+			if human_took_role and bool(context.get("insist",false)): escalation += 1.1
+			escalation -= clampf(affinity*0.11,-0.65,0.9)
+			if style=="TEAM FIRST": escalation -= 1.1
+			if style=="SHOW SKILL" and human_took_role and gap<=3.0: escalation -= 0.6
+			if style=="FIRM": escalation += 0.8
+			if str(context.get("backed_id",""))==id: escalation -= 1.0
+			escalation = clampf(escalation,0.0,4.0)
+			# Do not convert every disagreement into toxicity: each NPC keeps
+			# their original disposition, with a bounded upward shift.
+			state = mini(7,raw_state+int(escalation>=1.0)+int(escalation>=2.6))
+			stress += escalation
 		if style == "SHOW SKILL":
 			stress -= 0.9 if gap <= 3.0 else -0.5
 		elif style == "TEAM FIRST":
@@ -68,15 +114,22 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 		if p.has("respect") and (role_conflict or ct_conflict):
 			stress -= clampf((authority-float(p["respect"]))*0.045,-2.5,3.5)
 		stress = clampf(stress, -2.5, 8.0)
-		var effort := clampf(float(COMMITMENT[state]) - stress * 0.08, -1.5, 1.5)
-		var relation := clampi(int(RELATION[state]) + (1 if style == "TEAM FIRST" else 0) - int(role_conflict and stress > 3.0), -3, 3)
-		reactions[id] = {"state": REACTIONS[state], "stress": stress, "commitment": effort, "relationship_delta": relation, "role_conflict": role_conflict, "ct_conflict": ct_conflict}
-		vector.append(str(state))
+		var effort := clampf(float(COMMITMENT[raw_state])*0.35+float(COMMITMENT[state])*0.65 - stress * 0.08, -1.5, 1.5)
+		var relation := clampi(int(RELATION[state]) + (1 if style == "TEAM FIRST" else 0) - int(role_conflict and stress > 3.0) - int(human_took_role and state>=6), -3, 3)
+		reactions[id] = {"state": REACTIONS[state], "stress": stress, "commitment": effort, "relationship_delta": relation, "role_conflict": role_conflict, "ct_conflict": ct_conflict,"contested":contested,"wanted":wanted,"escalation":escalation}
+		# Signature records the underlying independent dispositions, even when
+		# multiple dispositions escalate to the same visible reaction.
+		vector.append(str(raw_state))
 		friction += stress
 		commitment += effort
 		var line: String = LINES[state][absi(("%s:%d:%s:%s" % [id, seed, role, positions[id]]).hash()) % 3]
+		if contested and state>=3:
+			var dispute_lines := ["Can I have my main role?","I practice this role every day.","Why do I always have to fill?","I am better on my main role.","I queued to play my main role.","Fine. But I wanted my main role."]
+			line = dispute_lines[posmod(("%s/%d/role-dispute" % [id,seed]).hash(),2)+2*int(state>=5)]
+			if state==7: line = "Fine. But I wanted my main role."
+			chat.append("%s: %s %s." % [p["name"],"I wanted",wanted])
 		chat.append("%s: %s %s / CT %s." % [p["name"], line, role, positions[id]])
-	return {"reactions": reactions, "signature": "-".join(vector), "friction": clampf(friction, -5.0, 24.0), "commitment": commitment / maxf(1.0, slot), "chat": chat}
+	return {"reactions": reactions, "signature": "-".join(vector), "friction": clampf(friction, -5.0, 24.0), "commitment": commitment / maxf(1.0, slot), "chat": chat,"disputes":disputes}
 
 
 # Each response remains possible, but stable personalities and past relationships

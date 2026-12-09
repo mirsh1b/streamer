@@ -1788,6 +1788,17 @@ func _build_role_negotiation(parent: Control) -> void:
 	mood.tooltip_text = _t("Friction: %.1f · disputes reduce team coordination.") % float(role_preview["friction"])
 	mood.mouse_filter = Control.MOUSE_FILTER_PASS
 	lineup.add_child(mood)
+	for dispute in role_preview.get("disputes",[]):
+		var wanted := _t(str(dispute["role"]))
+		var names := PackedStringArray()
+		for claimant in dispute["claimants"]:
+			for candidate in pending_lobby["ours"]:
+				if candidate["id"]==claimant:
+					names.append(("Ты" if ru else "You") if claimant=="you" else str(candidate["name"]))
+					break
+		var warning := _label(("%s · спор: %s" if ru else "%s · contested: %s") % [wanted,", ".join(names)],12,Color("#f0bf72"),true)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lineup.add_child(warning)
 	for p in pending_lobby["ours"]:
 		var id: String = p["id"]
 		var role: String = role_preview["roles"][id]

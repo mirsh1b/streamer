@@ -83,5 +83,42 @@ func _initialize() -> void:
 	assert(float(calm["friction"]) < float(firm["friction"]))
 	var replay := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "TEAM FIRST"})
 	assert(calm == replay, "Rebuilding the screen must not reroll the negotiation.")
+	# Deliberate AWP collision: one human and two NPC specialists.
+	var contested_team: Array = team.duplicate(true)
+	for index in range(contested_team.size()):
+		var member: Dictionary = contested_team[index]
+		if index<3:
+			member["preferred_role"] = "AWP"
+			member["role_skills"]["AWP"] = 80.0
+			for alternative in ["ENTRY","SUPPORT","RIFLER","IGL"]:
+				member["role_skills"][alternative] = 45.0
+	var dispute_plan := Roles.assign(contested_team,"AWP",true,"WINDOW","MIRAGE",{"seed":4095,"style":"FIRM"})
+	assert(dispute_plan["roles"]["you"]=="AWP")
+	assert(not dispute_plan["disputes"].is_empty())
+	var angry := 0
+	var baseline := 0
+	var calm_angry := 0
+	var disputed := 0
+	var fixed_positions: Dictionary = dispute_plan["ct"]
+	var expected_positions := {}
+	for member in contested_team:
+		expected_positions[member["id"]] = Roles.preferred_ct("MIRAGE",str(dispute_plan["roles"][member["id"]]))
+	for seed_value in range(512):
+		var harsh := Negotiation.evaluate(contested_team,dispute_plan["roles"],fixed_positions,expected_positions,{"seed":seed_value,"style":"FIRM","requested_role":"AWP","insist":true})
+		var gentle := Negotiation.evaluate(contested_team,dispute_plan["roles"],fixed_positions,expected_positions,{"seed":seed_value,"style":"TEAM FIRST","requested_role":"AWP","insist":false})
+		var npc_slot := 0
+		for member in contested_team:
+			var id := str(member["id"])
+			if id=="you": continue
+			var reaction: Dictionary = harsh["reactions"][id]
+			if reaction["contested"]:
+				disputed += 1
+				angry += int(reaction["state"] in ["ARGUES","WITHDRAWS"])
+				baseline += int(Negotiation.disposition(seed_value,npc_slot)>=6)
+				calm_angry += int(gentle["reactions"][id]["state"] in ["ARGUES","WITHDRAWS"])
+			npc_slot += 1
+	assert(disputed>0 and angry>baseline and angry>calm_angry)
+	assert(Roles.assign(contested_team,"AWP",true,"WINDOW","MIRAGE",{"seed":4095,"style":"FIRM"})==dispute_plan)
+	print("PASS: contested role escalation: %d/%d strong disputes vs %d baseline and %d conciliatory" % [angry,disputed,baseline,calm_angry])
 	print("PASS: %d response vectors; %d mechanical vectors; role coverage and impact. Wins %d vs %d." % [signatures.size(), effects.size(), better,worse])
 	quit()
