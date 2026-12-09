@@ -28,7 +28,8 @@ $portableLauncher = Join-Path $fixture 'NextRoundLauncher.exe'
 Copy-Item $source $portableLauncher -Force
 $portableRoot = Join-Path $fixture 'NextRound'
 $installedExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
-$p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
+$launcherLog = Join-Path $fixture "launcher-start.log"
+$p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--log-file',('"' + $launcherLog + '"'),'--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
 try {
     $ready = $false
     for ($i=0; $i -lt 180; $i++) {
@@ -37,7 +38,12 @@ try {
         Start-Sleep -Milliseconds 500
     }
     if (Test-Path $log) { Get-Content $log | Tee-Object -FilePath launcher-game-startup.log }
-    if (!$ready) { throw 'Installed game never reached MENU READY through launcher' }
+    if (!$ready) {
+        if (Test-Path $launcherLog) { Get-Content $launcherLog }
+        if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content (Join-Path $data 'downloads.log') -Tail 30 }
+        Write-Host "Expected portable game: $installedExe; exists: $(Test-Path $installedExe)"
+        throw 'Installed game never reached MENU READY through launcher'
+    }
     if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }
     $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
     if (!$child) { throw 'Game process not running from portable path' }

@@ -69,7 +69,7 @@ static func migrate_version(m: Dictionary) -> bool:
 	return verify_launch(m)
 
 static func migration_needed() -> bool:
-	return root()!=LEGACY_ROOT and not FileAccess.file_exists(state_path("current.json")) and (valid(read("user://current.json")) or valid(read("user://current.bak")) or valid(read("user://pending-update.json")))
+	return root()!=LEGACY_ROOT and not FileAccess.file_exists(state_path("legacy-migrated.json")) and not FileAccess.file_exists(state_path("current.json")) and (valid(read("user://current.json")) or valid(read("user://current.bak")) or valid(read("user://pending-update.json")))
 
 static func migrate_legacy() -> Dictionary:
 	if not migration_needed(): return {"ok":true,"migrated":false}
@@ -107,6 +107,8 @@ static func migrate_legacy() -> Dictionary:
 			return {"ok":false,"error":"Не удалось сохранить выбранный патч"}
 	if valid(current) and not atomic_write(state_path("current.json"),current):
 		return {"ok":false,"error":"Не удалось записать установленную версию"}
+	if not atomic_write(state_path("legacy-migrated.json"),{"completed":true}):
+		return {"ok":false,"error":"Не удалось записать отметку переноса"}
 	return {"ok":true,"migrated":true}
 
 static func source(m: Dictionary, name: String) -> String:

@@ -72,6 +72,7 @@ func _ready() -> void:
 		var result := SelfUpdate.apply(args[helper_index+1]) if args.size()>helper_index+1 else 1
 		get_tree().quit(result)
 		return
+	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
 	var saved_patch := U.read(U.state_path("pending-update.json"))
@@ -558,6 +559,7 @@ func install_self() -> bool:
 	return true
 
 func log_download(message: String) -> void:
+	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER: ",message)
 	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(DOWNLOAD_LOG) else FileAccess.WRITE
 	var f := FileAccess.open(DOWNLOAD_LOG,mode)
 	if f==null: return
