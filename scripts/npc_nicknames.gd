@@ -38,71 +38,71 @@ const NAMES = [
 	"dupreeh", "Hiko", "Lobanjica", "ohnePixel", "CeRq", "Anomaly", "freakazoid", "Pimp", "n0thing", "stewie2k",
 	"jasonR", "Tarik", "D0cC", "joispoi24", "eren-", "HObbit", "Batyanya", "ch1ka", "rav3n", "notpirozhok",
 	"notshadow", "lonely_54", "rain", "ZloyKot", "notmist", "danya", "felps", "vinyl", "rei_Lain", "sky",
-	"plantpls_81", "kirill-", "orbit.static", "wind_silence", "onlydeagle-", "usp_enjoyer", "byt3", "usp_enjoyerzz", "-holloweyes-", "k1w1",
-	"melon_bread", "notCePbIu", "Lesnik", "entry.exe", "KOT_B_TAHKE", "-ZloyKot-", "-TYPuCT-", "p1ratx", "CTaPuK_94", "soup",
+	"plantpls_81", "KirSneg", "orbit.static", "wind_silence", "EagleTempo", "usp_enjoyer", "byt3", "usp_enjoyerzz", "-holloweyes-", "k1w1",
+	"melon_bread", "notCePbIu", "Lesnik", "entry.exe", "KOT_B_TAHKE", "KotikNaB", "Vokzalny", "p1ratx", "CTaPuK_94", "soup",
 	"thunder_static", "grenade_89", "notmakar", "lagc0mp", "sab3r", "lunatik-", "notnikita", "notp1rat", "empty.monophobia", "notastral",
-	"MrNobody-", "palace.exe", "vsegdaodin_33", "pirozhok99", "SaNy4.d1mka", "isak", "-connector-", "balamut.makar", "banana_peekq", "noodle666",
-	"swift.exe", "comet", "fullsav3", "notbezshuma", "ra1ny", "sourcekid", "novainho", "t1m1ngd1ff", "-pirozhok-", "faded-",
-	"lonely", "notorbit", "notaim", "salt_storm", "vinyl_87", "pirozhok-", "0b1t0", "notlunatik", "senpai.exe", "junior",
+	"MrNobody-", "palace.exe", "vsegdaodin_33", "pirozhok99", "SaNy4.d1mka", "isak", "underpassKid", "balamut.makar", "banana_peekq", "noodle666",
+	"swift.exe", "comet", "fullsav3", "notbezshuma", "ra1ny", "sourcekid", "novainho", "t1m1ngd1ff", "Batonchik", "greyDecember",
+	"lonely", "notorbit", "notaim", "salt_storm", "vinyl_87", "Sloika", "0b1t0", "notlunatik", "senpai.exe", "junior",
 	"alta1r", "tapq", "saturn_outside", "notsaturn", "leftalone666", "Gr1sha.exe", "pirozhok_70", "notslava", "lowbuy.ancient", "faded_76",
-	"wh1ffmast3r", "r3m", "pepper.exe", "cave2009", "notmid", "sleepwalker", "lasts33n", "BlacK_TigeR-", "tradepls.exe", "lowbuy",
+	"wh1ffmast3r", "r3m", "pepper.exe", "cave2009", "notmid", "sleepwalker", "lasts33n", "LANPanther", "tradepls.exe", "lowbuy",
 	"badping", "sw33t", "p33k", "KZ_addict.exe", "-snegir-", "n3k0", "-XyJIuGaH-", "-canal-", "pluto.night", "notsourcekid",
-	"pelmen_m0roz", "senpai1337", "gh0st", "F1KU", "kiwi-", "phzy", "stanislaw", "4eJloBeK99", "stakan", "electroNic",
+	"pelmen_m0roz", "senpai1337", "gh0st", "F1KU", "citrusAim", "phzy", "stanislaw", "4eJloBeK99", "stakan", "electroNic",
 	"nexa", "mikasa228", "-clutch-", "-ping-", "rei.exe", "oldschool_26", "plantpls.exe", "coffee1337", "badping_50", "mityai_Gr1sha",
-	"gatsu_senpai", "asuka-", "-underpass-", "delta.exe", "a1m", "bean2007", "BOROS", "oldschool_14", "murasam3", "storm_84",
-	"hinata228", "0nlyd3agl3", "notclutch", "-vsegdaodin-", "saberq", "SaNy4-", "breadito", "kirill.exe", "-nerpa-", "rice",
+	"gatsu_senpai", "MisatoRush", "-underpass-", "delta.exe", "a1m", "bean2007", "BOROS", "oldschool_14", "murasam3", "storm_84",
+	"hinata228", "0nlyd3agl3", "notclutch", "tihiiDvor", "saberq", "SaNy4-", "breadito", "kirill.exe", "-nerpa-", "rice",
 	"potato_25", "mid.atlas", "MrGreenito", "nagato", "1.6veteran_81", "inferno_rigel", "-thunder-", "r0maN_Pasha", "snow2004", "KZ_add1ct",
-	"Vov4ik", "nothz", "lime_echo", "-cola-", "banana", "clutch.exe", "notkirito", "atlas.flame", "nova2009", "venus.zen",
-	"notlelouch", "bhopzZ.exe", "sukunaq", "ecohero.kinetic", "-raven-", "TeHbik", "-salt-", "ded_v_kedah", "melonzz", "usp_3nj0y3r",
+	"Vov4ik", "nothz", "lime_echo", "sodaPop", "banana", "clutch.exe", "notkirito", "atlas.flame", "nova2009", "venus.zen",
+	"notlelouch", "bhopzZ.exe", "sukunaq", "ecohero.kinetic", "CrowPulse", "TeHbik", "-salt-", "ded_v_kedah", "melonzz", "pistolHabit",
 	"notsilent", "-senpai-", "notbeta", "notecohero", "painless_hollow", "prime.banana", "canal_47", "eren_12", "TYPuCT666", "v0van",
-	"szejn", "sugar", "m0roz.TYPuCT", "pelmenoff", "lonely_56", "notzen", "lowbuy-", "snegir.r0maN", "peachx", "bezshuma.rainy",
-	"tuman-", "notKOT_B_TAHKE", "lonely77", "chika_59", "REZ", "notcandy", "p1rat-", "Pasha.exe", "notvoid", "roronoa-",
+	"szejn", "sugar", "m0roz.TYPuCT", "pelmenoff", "lonely_56", "notzen", "forceRound", "snegir.r0maN", "peachx", "bezshuma.rainy",
+	"tuman-", "notKOT_B_TAHKE", "lonely77", "chika_59", "REZ", "notcandy", "Bortovoy", "Pasha.exe", "notvoid", "roronoa-",
 	"alex", "n0f33l1ngs", "nova_bread", "tradepls-", "silence77", "BlacK_TigeR", "akira", "hollow-", "yato.roronoa", "net_graph",
 	"notpit", "fadedq", "notB0JIK", "ancient_flash", "snow", "shadow-", "akira_91", "arcade.exe", "-Pasha-", "kebab.exe",
 	"cherry.clutch", "whiffmaster_atlas", "notwaffle", "notsmoke_late", "ZloyKot666", "noodle", "white_noise_73", "notu6uBaToP", "oldschoolek", "SaNy4_10",
 	"dontcryito", "neko_57", "bean.exe", "notnotyourhero", "smoke_late.exe", "notn0fear", "z3r01mpact", "moon", "teammatezero.rat", "Brollan",
-	"notmakima", "raven2004", "murzik.exe", "Lesnik.exe", "notLesnik", "flick_neon", "-ded_v_kedah-", "-saturn-", "SaNy41337", "ancient_awp",
-	"notgojo", "static_46", "rem", "notfaith", "deagle-", "makarik", "faith_10", "mirage.sirius", "-plantpls-", "vitya-",
+	"notmakima", "raven2004", "murzik.exe", "Lesnik.exe", "notLesnik", "flick_neon", "DedNaLave", "-saturn-", "SaNy41337", "ancient_awp",
+	"notgojo", "static_46", "RamEcho", "notfaith", "deagle-", "makarik", "faith_10", "mirage.sirius", "bombCourier", "vitya-",
 	"silentito", "bacon.milk", "Batyanya_Vov4ik", "frost_vega", "vityainho", "lastseen_48", "scoutek", "recoil_64", "sukuna", "mid",
-	"balamut-", "nerpa_slava", "byte77", "n3t_graph", "br0k3nm0us3", "mikasa.Lain", "sakura.nagato", "Gr1sha_72", "aliStair", "pixel",
+	"balamut-", "nerpa_slava", "byte77", "rate25000", "br0k3nm0us3", "mikasa.Lain", "sakura.nagato", "Gr1sha_72", "aliStair", "pixel",
 	"dexter", "Liazz", "lastbullet.exe", "-entry-", "r0maN", "sakura.exe", "sukunainho", "snegiroff", "poteryalsya", "notmurasame",
 	"raven.exe", "snegir_12", "lime.sky", "SaNy42009", "sharp", "rei", "pluto.exe", "orion2004", "shiroito", "cstrike_z3r0",
-	"s3doy-", "palace_solar", "nothaze", "V0v41k", "ram", "Pashaik", "neko.roronoa", "KOT_B_TAHKE228", "static_pixel", "surf.wind",
-	"SaNy4_39", "sakura_nagato", "stakan2004", "-sadboy-", "notchess", "notvitya", "-KOT_B_TAHKE-", "vovan-", "pitito", "kaktus2009",
-	"pizza", "offlineagain2004", "polunoch-", "waffleq", "hz.exe", "vinyl-", "tabseN", "-rifle-", "-atlas-", "rifle_haze",
-	"notice", "lime77", "faded", "Ax1Le", "-flash-", "notdust2only", "bitter.ping", "-hollow-", "p0var-", "bezshumazz",
-	"notdream", "nottuman", "notded_v_kedah", "synth", "p1x3l", "killerbee-", "nofeelings.lonely", "notnebudu", "Gr1sha_r0maN", "surf",
-	"cola", "holloweyes1337", "CePbIuzz", "sleepwalker.painless", "kaktus_Pasha", "peek-", "ping_lowbuy", "kaneki.exe", "a_only_beta", "ded_v_kedah-",
+	"s3doy-", "palace_solar", "nothaze", "VovkaSever", "ram", "Pashaik", "neko.roronoa", "KOT_B_TAHKE228", "static_pixel", "surf.wind",
+	"SaNy4_39", "AkatsukiRain", "stakan2004", "-sadboy-", "notchess", "notvitya", "TankovyDed", "Volodka", "pitito", "kaktus2009",
+	"pizza", "offlineagain2004", "polunoch-", "waffleq", "hz.exe", "needleDrop", "tabseN", "-rifle-", "-atlas-", "rifle_haze",
+	"notice", "lime77", "faded", "Ax1Le", "-flash-", "notdust2only", "bitter.ping", "emptyStation", "p0var-", "bezshumazz",
+	"notdream", "nottuman", "notded_v_kedah", "synth", "subpixelAim", "killerbee-", "nofeelings.lonely", "notnebudu", "Gr1sha_r0maN", "surf",
+	"cola", "holloweyes1337", "CePbIuzz", "sleepwalker.painless", "kaktus_Pasha", "wideSwing", "ping_lowbuy", "kaneki.exe", "a_only_beta", "Kedovod",
 	"nikita-", "CePbIu", "hinatax", "s3cr3t", "crouchpeek-", "TeSeS", "sweet.ancient", "ZloyKot_danya", "nofeelingsik", "dust_rigel",
-	"Vov4ik_Batyanya", "murasame-", "shiro.chika", "banana_46", "beta_38", "1337skill.bhopzZ", "waffl3", "-ya_splyu-", "holloweyes2007", "delta-",
-	"fps40-", "TYPuCT.danya", "ghost2004", "clutchq", "dream228", "p1rat", "plut0", "save_my_awp.exe", "mityaiik", "nofeelings",
+	"Vov4ik_Batyanya", "KenseiBlade", "shiro.chika", "banana_46", "beta_38", "1337skill.bhopzZ", "waffl3", "-ya_splyu-", "holloweyes2007", "delta-",
+	"fps40-", "TYPuCT.danya", "ghost2004", "clutchq", "dream228", "p1rat", "plut0", "save_my_awp.exe", "mityaiik", "silentRain",
 	"eliteplayer.oldmouse", "killerbee_oldmouse", "flame.entry", "burg3r", "holloweyes2004", "candy_anubis", "sigma-", "hz_18", "c0nn3ct0r", "b_site_life.exe",
-	"obito_makima", "pit.exe", "lunar-", "orbitek", "kebab_54", "chika.exe", "cola2009", "-p1rat-", "-teammatezero-", "timingdiff2007",
-	"mono.exe", "dust.candy", "chika", "-alpha-", "balamut.Lesnik", "lemonito", "-killerbee-", "BlacK_TigeR.exe", "d1mka_m0roz", "CTaPuK_59",
-	"4eJloBeK.exe", "nuke.exe", "-oldmouse-", "p0var.CePbIu", "lastseen-", "t1sh1na", "notwind", "fps40.crouchpeek", "echo77", "m1kasa",
+	"obito_makima", "pit.exe", "lunar-", "orbitek", "kebab_54", "chika.exe", "cola2009", "MorskoyVolk", "-teammatezero-", "timingdiff2007",
+	"mono.exe", "dust.candy", "KaguyaAim", "DeltaFlick", "balamut.Lesnik", "lemonito", "LANHornet", "BlacK_TigeR.exe", "d1mka_m0roz", "CTaPuK_59",
+	"4eJloBeK.exe", "nuke.exe", "BallMouse", "p0var.CePbIu", "offlineAgain", "t1sh1na", "notwind", "fps40.crouchpeek", "echo77", "m1kasa",
 	"1337skill_oldmouse", "void1337", "mist_17", "ak47_usp_enjoyer", "offlineagainek", "long.exe", "notvenus", "notsurf4life", "soloqueuer", "coldzera",
-	"nuke-", "d1mka_ded_v_kedah", "kaktus77", "BeZyMeC", "notsleepwalker", "notdust", "r0maN-", "ram_yato", "surf.tape", "void2007",
+	"nuke-", "d1mka_ded_v_kedah", "kaktus77", "BeZyMeC", "notsleepwalker", "notdust", "RomaSneg", "ram_yato", "surf.tape", "void2007",
 	"yukix", "fox", "notsaber", "p1rat2004", "plant-", "notyourhero", "aimless.exe", "sakura_45", "defuse.faith", "TYPuCT",
-	"-pixel-", "slava.exe", "-Vov4ik-", "pirozhok.slava", "pizza_night", "goodbye_summer.exe", "r0maN77", "cave.exe", "-byte-", "b_site_life.sonic",
+	"RasterRush", "slava.exe", "VovaNaMid", "pirozhok.slava", "pizza_night", "goodbye_summer.exe", "r0maN77", "cave.exe", "BitShift", "b_site_life.sonic",
 	"bhopzZ_84", "bacon_66", "tape", "dustzz", "gatsu", "ryzhiy.exe", "CePbIu.nerpa", "karrigan", "-1337skill-", "peach2004",
-	"vsegdaodin_43", "notnerpa", "awp_wolf", "MrNobody_20", "danya_ZloyKot", "l3ftal0n3", "nagat0", "r0maNik", "dontcry-", "dream-",
+	"vsegdaodin_43", "notnerpa", "awp_wolf", "MrNobody_20", "danya_ZloyKot", "l3ftal0n3", "PainOrbit", "r0maNik", "dontcry-", "dream-",
 	"cstr1k3", "lastseen_79", "surf4l1f3", "offlineagain228", "-beztebya-", "asuka", "murzik-", "night.rat", "flash_cheese", "entry_bhop",
-	"-leftalone-", "Cooper", "fl0m", "alpha_11", "beztebya_54", "notcheese", "pirozhok_slava", "canal_26", "BeZyMeC.4eJloBeK", "b_site_life-",
-	"notlemon", "nerpa.exe", "save_my_awpek", "notjupiter", "beta-", "tolian-", "-lowbuy-", "prime_byte", "flash_28", "sun_51",
-	"badp1ng", "pit.ancient", "p1r0zh0k", "b_s1t3_l1f3", "vovan", "cloud-", "crouchpeek_60", "-cyber-", "u6uBaToP-", "holloweyesq",
-	"B0JIK_1.6veteran", "dream.teammatezero", "orionzz", "notcyber", "murasame_mikasa", "s3doy_ryzhiy", "C3PbIu", "tolian_TYPuCT", "sukuna-", "MrGreen-",
-	"ramp.scout", "-poteryalsya-", "cheese.clutch", "snegir_ZloyKot", "9l_n0o6.exe", "sonic.exe", "-bean-", "ZloyKot-", "cloud_plant", "notlastbullet",
+	"nightPlatform", "Cooper", "fl0m", "alpha_11", "beztebya_54", "notcheese", "SlavaBaton", "canal_26", "BeZyMeC.4eJloBeK", "anchorLife",
+	"notlemon", "nerpa.exe", "save_my_awpek", "notjupiter", "beta-", "TolyanMetro", "ecoClutch", "prime_byte", "flash_28", "sun_51",
+	"packetStorm", "pit.ancient", "p1r0zh0k", "b_s1t3_l1f3", "VladimirMix", "cloud-", "crouchpeek_60", "-cyber-", "u6uBaToP-", "holloweyesq",
+	"B0JIK_1.6veteran", "dream.teammatezero", "orionzz", "notcyber", "murasame_mikasa", "s3doy_ryzhiy", "SeryiDym", "tolian_TYPuCT", "RyomenRush", "MrGreen-",
+	"ramp.scout", "bezMarshruta", "cheese.clutch", "snegir_ZloyKot", "9l_n0o6.exe", "sonic.exe", "-bean-", "KotNaKryshe", "cloud_plant", "notlastbullet",
 	"-d1mka-", "recoil-", "lastseen_empty", "dreamito", "acoR", "echo_kinetic", "pirozhokinho", "-aero-", "vega.lowbuy", "dontcry_37",
 	"midcontrol-", "rat77", "Lesnik_25", "dust2only.exe", "aero_milk", "pizza_fullsave", "0r10n", "waffle.exe", "notwindow", "Vov4ikinho",
-	"darkr00m", "k1r1ll", "leftalone228", "zeroimpact", "longplayer", "DemQQ", "killerbee_1.6veteran", "Woro2k", "ryzhiy-", "4eJloBeKzz",
+	"darkr00m", "k1r1ll", "leftalone228", "quietImpact", "longplayer", "DemQQ", "killerbee_1.6veteran", "Woro2k", "ryzhiy-", "4eJloBeKzz",
 	"nevesomostek", "CTaPuK_TeHb", "MrNobody1337", "potato.brokenmouse", "smokex", "KRIMZ", "tap99", "vovanoff", "tea.atlas", "lelouch",
-	"Gr1sha77", "d1mka_99", "obito", "palace-", "onlydeagle_11", "sleepwalker77", "notshinji", "-obito-", "mirage.kiwi", "beta_21",
-	"shiro_Lain", "lobbylegend_plum", "riceek", "notrainy", "leftalone1337", "vsegdaodin666", "t0l1an", "ryzhiy_pelmen", "sl33pwalk3r", "XyJIuGaHinho",
-	"XyJIuGaH.slava", "white_noise.beztebya", "murzikzz", "faith_22", "itachi.exe", "Gr1sha", "notz3r0", "bezshuma_nebudu", "0uts1d3", "-9l_n0o6-",
+	"Gr1sha77", "d1mka_99", "KamuiTrace", "palace-", "onlydeagle_11", "sleepwalker77", "notshinji", "UchihaDusk", "mirage.kiwi", "beta_21",
+	"shiro_Lain", "lobbylegend_plum", "riceek", "notrainy", "leftalone1337", "vsegdaodin666", "t0l1an", "ryzhiy_pelmen", "nightTram", "XyJIuGaHinho",
+	"XyJIuGaH.slava", "white_noise.beztebya", "murzikzz", "faith_22", "itachi.exe", "Gr1sha", "notz3r0", "bezshuma_nebudu", "0uts1d3", "crtVeteran",
 	"fps4099", "Snax", "ak47.longplayer", "jabbi", "notcave", "-retro-", "mid_97", "9l_n006", "haku_murasame", "B0JIK77",
-	"notsoup", "akira1337", "waffle", "Batyanyazz", "vsegdaodin", "berryito", "underpass.exe", "plantpls", "sweet.exe", "eliteplayer",
+	"notsoup", "akira1337", "mapleToast", "Batyanyazz", "vsegdaodin", "berryito", "underpass.exe", "plantpls", "sweet.exe", "eliteplayer",
 	"CTaPuK.exe", "cstrike.1337skill", "oldmouse", "ded_v_kedah.exe", "tuman1337", "CTaPuK.MrNobody", "CePbIu.danya", "nohelmet_orbit", "balamutek", "recoil_72",
-	"m00n", "atlas_83", "lastbullet_scout", "asuka.exe", "starq", "killerbeeik", "chopper", "kyxsan", "kyousuke", "yuurih"
+	"lunarShift", "atlas_83", "lastbullet_scout", "asuka.exe", "starq", "killerbeeik", "chopper", "kyxsan", "kyousuke", "yuurih"
 ]
 
 const CATEGORIES = ["FACEIT","FACEIT","FACEIT","FACEIT","PRO","PRO","COMPETITIVE","PRO","COMPETITIVE","PRO","COMPETITIVE","VETERAN","VETERAN","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","STREAMER","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","COMPETITIVE","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","PRO","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","COMPETITIVE","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","PRO","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","VETERAN","STREAMER","STREAMER","COMPETITIVE","STREAMER","STREAMER","STREAMER","STREAMER","STREAMER","STREAMER","STREAMER","STREAMER","STREAMER","ANIME","COMPETITIVE","CIS","ANIME","FACEIT","CIS","FACEIT","FACEIT","COMPETITIVE","CIS","FACEIT","CIS","COMPETITIVE","FACEIT","ANIME","FACEIT","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","FACEIT","FACEIT","CIS","CIS","FACEIT","OLD_SCHOOL","CIS","CIS","CIS","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","CIS","FACEIT","ANIME","DEAD_INSIDE","CIS","CIS","DEAD_INSIDE","FACEIT","OLD_SCHOOL","FACEIT","DEAD_INSIDE","CIS","CIS","COMPETITIVE","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","DEAD_INSIDE","OLD_SCHOOL","FACEIT","FACEIT","CIS","DEAD_INSIDE","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","FACEIT","CIS","ANIME","DEAD_INSIDE","ANIME","COMPETITIVE","FACEIT","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","CIS","CIS","CIS","FACEIT","DEAD_INSIDE","FACEIT","ANIME","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","DEAD_INSIDE","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","CIS","ANIME","CIS","FACEIT","FACEIT","OLD_SCHOOL","CIS","ANIME","DEAD_INSIDE","COMPETITIVE","FACEIT","COMPETITIVE","COMPETITIVE","OLD_SCHOOL","CIS","COMPETITIVE","COMPETITIVE","ANIME","FACEIT","FACEIT","ANIME","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","CIS","ANIME","ANIME","FACEIT","FACEIT","FACEIT","FACEIT","COMPETITIVE","OLD_SCHOOL","ANIME","FACEIT","ANIME","FACEIT","FACEIT","DEAD_INSIDE","ANIME","CIS","FACEIT","CIS","CIS","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","ANIME","OLD_SCHOOL","FACEIT","FACEIT","CIS","FACEIT","OLD_SCHOOL","CIS","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","ANIME","FACEIT","FACEIT","FACEIT","ANIME","OLD_SCHOOL","ANIME","FACEIT","FACEIT","OLD_SCHOOL","FACEIT","CIS","FACEIT","FACEIT","DEAD_INSIDE","ANIME","FACEIT","FACEIT","DEAD_INSIDE","FACEIT","FACEIT","ANIME","CIS","CIS","COMPETITIVE","FACEIT","CIS","CIS","DEAD_INSIDE","FACEIT","FACEIT","CIS","FACEIT","DEAD_INSIDE","CIS","OLD_SCHOOL","FACEIT","ANIME","PRO","FACEIT","CIS","CIS","FACEIT","ANIME","PRO","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","ANIME","DEAD_INSIDE","ANIME","OLD_SCHOOL","FACEIT","DEAD_INSIDE","OLD_SCHOOL","FACEIT","PRO","FACEIT","ANIME","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","CIS","FACEIT","DEAD_INSIDE","OLD_SCHOOL","OLD_SCHOOL","CIS","DEAD_INSIDE","ANIME","FACEIT","DEAD_INSIDE","FACEIT","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","PRO","ANIME","FACEIT","CIS","CIS","CIS","FACEIT","CIS","FACEIT","CIS","FACEIT","ANIME","FACEIT","ANIME","FACEIT","FACEIT","CIS","FACEIT","FACEIT","FACEIT","CIS","DEAD_INSIDE","FACEIT","CIS","FACEIT","CIS","DEAD_INSIDE","FACEIT","FACEIT","ANIME","FACEIT","CIS","CIS","FACEIT","OLD_SCHOOL","FACEIT","ANIME","ANIME","CIS","COMPETITIVE","FACEIT","COMPETITIVE","COMPETITIVE","FACEIT","FACEIT","CIS","ANIME","ANIME","CIS","DEAD_INSIDE","ANIME","FACEIT","CIS","FACEIT","CIS","FACEIT","ANIME","FACEIT","FACEIT","ANIME","OLD_SCHOOL","CIS","FACEIT","FACEIT","CIS","ANIME","CIS","ANIME","OLD_SCHOOL","FACEIT","FACEIT","CIS","ANIME","CIS","DEAD_INSIDE","FACEIT","CIS","OLD_SCHOOL","CIS","FACEIT","CIS","FACEIT","DEAD_INSIDE","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","PRO","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","COMPETITIVE","FACEIT","OLD_SCHOOL","FACEIT","DEAD_INSIDE","CIS","DEAD_INSIDE","FACEIT","CIS","CIS","FACEIT","FACEIT","OLD_SCHOOL","DEAD_INSIDE","DEAD_INSIDE","CIS","FACEIT","FACEIT","DEAD_INSIDE","CIS","DEAD_INSIDE","CIS","FACEIT","FACEIT","ANIME","FACEIT","CIS","CIS","CIS","ANIME","FACEIT","FACEIT","PRO","FACEIT","CIS","DEAD_INSIDE","FACEIT","CIS","ANIME","ANIME","FACEIT","FACEIT","OLD_SCHOOL","FACEIT","DEAD_INSIDE","DEAD_INSIDE","FACEIT","FACEIT","CIS","DEAD_INSIDE","FACEIT","FACEIT","CIS","FACEIT","FACEIT","CIS","DEAD_INSIDE","OLD_SCHOOL","OLD_SCHOOL","FACEIT","FACEIT","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","ANIME","FACEIT","FACEIT","FACEIT","FACEIT","ANIME","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","ANIME","FACEIT","CIS","FACEIT","OLD_SCHOOL","OLD_SCHOOL","CIS","OLD_SCHOOL","OLD_SCHOOL","FACEIT","OLD_SCHOOL","CIS","DEAD_INSIDE","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","ANIME","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","FACEIT","FACEIT","OLD_SCHOOL","FACEIT","VETERAN","FACEIT","CIS","CIS","OLD_SCHOOL","DEAD_INSIDE","FACEIT","CIS","ANIME","FACEIT","DEAD_INSIDE","ANIME","FACEIT","ANIME","CIS","FACEIT","DEAD_INSIDE","FACEIT","ANIME","FACEIT","CIS","FACEIT","CIS","CIS","CIS","FACEIT","DEAD_INSIDE","CIS","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","ANIME","CIS","CIS","PRO","OLD_SCHOOL","FACEIT","DEAD_INSIDE","CIS","FACEIT","OLD_SCHOOL","CIS","DEAD_INSIDE","ANIME","CIS","DEAD_INSIDE","FACEIT","OLD_SCHOOL","DEAD_INSIDE","OLD_SCHOOL","DEAD_INSIDE","DEAD_INSIDE","ANIME","CIS","FACEIT","FACEIT","FACEIT","DEAD_INSIDE","STREAMER","STREAMER","FACEIT","DEAD_INSIDE","FACEIT","CIS","FACEIT","OLD_SCHOOL","FACEIT","FACEIT","CIS","FACEIT","FACEIT","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","CIS","FACEIT","CIS","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","DEAD_INSIDE","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","ANIME","CIS","CIS","CIS","ANIME","OLD_SCHOOL","FACEIT","DEAD_INSIDE","FACEIT","CIS","OLD_SCHOOL","FACEIT","FACEIT","CIS","FACEIT","FACEIT","CIS","FACEIT","DEAD_INSIDE","FACEIT","PRO","FACEIT","CIS","FACEIT","FACEIT","DEAD_INSIDE","FACEIT","FACEIT","CIS","OLD_SCHOOL","FACEIT","FACEIT","FACEIT","FACEIT","FACEIT","CIS","DEAD_INSIDE","CIS","DEAD_INSIDE","FACEIT","FACEIT","COMPETITIVE","OLD_SCHOOL","COMPETITIVE","CIS","OLD_SCHOOL","DEAD_INSIDE","OLD_SCHOOL","OLD_SCHOOL","FACEIT","FACEIT","PRO","FACEIT","CIS","FACEIT","ANIME","CIS","CIS","ANIME","FACEIT","FACEIT","DEAD_INSIDE","ANIME","ANIME","FACEIT","FACEIT","ANIME","FACEIT","FACEIT","DEAD_INSIDE","DEAD_INSIDE","DEAD_INSIDE","CIS","CIS","DEAD_INSIDE","CIS","CIS","DEAD_INSIDE","CIS","FACEIT","ANIME","CIS","OLD_SCHOOL","DEAD_INSIDE","FACEIT","OLD_SCHOOL","FACEIT","PRO","FACEIT","PRO","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","ANIME","OLD_SCHOOL","FACEIT","ANIME","FACEIT","CIS","DEAD_INSIDE","FACEIT","FACEIT","FACEIT","FACEIT","OLD_SCHOOL","OLD_SCHOOL","OLD_SCHOOL","OLD_SCHOOL","CIS","CIS","OLD_SCHOOL","CIS","FACEIT","CIS","FACEIT","FACEIT","FACEIT","FACEIT","ANIME","FACEIT","OLD_SCHOOL","PRO","PRO","PRO","PRO"]
@@ -154,3 +154,122 @@ static func migrate(career: Dictionary) -> void:
 		else:
 			p.erase("public_handle")
 	career["nickname_pack_v3"] = true
+
+
+# Compare spelling, not only case: common FACEIT leetspeak and separators.
+static func similarity_key(value: String) -> String:
+	var result := ""
+	for ch in value.to_lower():
+		var code := ch.unicode_at(0)
+		if (code>=97 and code<=122) or (code>=48 and code<=57) or (code>=1072 and code<=1103) or code==1105:
+			result += str({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t"}.get(ch,ch))
+	return result
+
+# Only these fictional original identities were renamed. Do not rewrite
+# historical scoreboards or user-owned accounts, or reset a person's stats.
+const SIMILAR_NICK_OLD = {
+  "npc_0351": "kirill-",
+  "npc_0354": "onlydeagle-",
+  "npc_0365": "-ZloyKot-",
+  "npc_0366": "-TYPuCT-",
+  "npc_0386": "-connector-",
+  "npc_0398": "-pirozhok-",
+  "npc_0399": "faded-",
+  "npc_0405": "pirozhok-",
+  "npc_0427": "BlacK_TigeR-",
+  "npc_0444": "kiwi-",
+  "npc_0461": "asuka-",
+  "npc_0473": "-vsegdaodin-",
+  "npc_0493": "-cola-",
+  "npc_0504": "-raven-",
+  "npc_0509": "usp_3nj0y3r",
+  "npc_0526": "lowbuy-",
+  "npc_0536": "p1rat-",
+  "npc_0586": "-ded_v_kedah-",
+  "npc_0592": "rem",
+  "npc_0598": "-plantpls-",
+  "npc_0613": "n3t_graph",
+  "npc_0643": "V0v41k",
+  "npc_0651": "sakura_nagato",
+  "npc_0656": "-KOT_B_TAHKE-",
+  "npc_0657": "vovan-",
+  "npc_0665": "vinyl-",
+  "npc_0677": "-hollow-",
+  "npc_0684": "p1x3l",
+  "npc_0695": "peek-",
+  "npc_0699": "ded_v_kedah-",
+  "npc_0711": "murasame-",
+  "npc_0729": "nofeelings",
+  "npc_0747": "-p1rat-",
+  "npc_0752": "chika",
+  "npc_0753": "-alpha-",
+  "npc_0756": "-killerbee-",
+  "npc_0762": "-oldmouse-",
+  "npc_0764": "lastseen-",
+  "npc_0786": "r0maN-",
+  "npc_0800": "-pixel-",
+  "npc_0802": "-Vov4ik-",
+  "npc_0808": "-byte-",
+  "npc_0826": "nagat0",
+  "npc_0840": "-leftalone-",
+  "npc_0846": "pirozhok_slava",
+  "npc_0849": "b_site_life-",
+  "npc_0855": "tolian-",
+  "npc_0856": "-lowbuy-",
+  "npc_0860": "badp1ng",
+  "npc_0864": "vovan",
+  "npc_0876": "C3PbIu",
+  "npc_0878": "sukuna-",
+  "npc_0881": "-poteryalsya-",
+  "npc_0887": "ZloyKot-",
+  "npc_0913": "zeroimpact",
+  "npc_0932": "obito",
+  "npc_0937": "-obito-",
+  "npc_0948": "sl33pwalk3r",
+  "npc_0959": "-9l_n0o6-",
+  "npc_0972": "waffle",
+  "npc_0990": "m00n"
+}
+
+static func _reserve_similar(reserved: Dictionary, value: Variant) -> void:
+	var normalized := similarity_key(str(value))
+	if not normalized.is_empty(): reserved[normalized] = true
+
+static func migrate_similar(career: Dictionary) -> void:
+	if bool(career.get("similar_nicknames_v1",false)): return
+	var players: Array = career.get("faceit_players",[])
+	var reserved := {}
+	var accounts: Dictionary = career.get("faceit_accounts",{})
+	for group in ["own","npc"]:
+		for record in accounts.get(group,{}).values():
+			if record is Dictionary: _reserve_similar(reserved,record.get("name",""))
+	var generations: Dictionary = career.get("npc_generations",{})
+	for group in ["retired","retired_aliases"]:
+		for record in generations.get(group,{}).values():
+			if record is Dictionary: _reserve_similar(reserved,record.get("name",""))
+	_reserve_similar(reserved,career.get("player_name",""))
+	for p in players:
+		if p is Dictionary:
+			_reserve_similar(reserved,p.get("name",""))
+			_reserve_similar(reserved,p.get("faceit_name",""))
+	for p in players:
+		if not p is Dictionary: continue
+		var id := str(p.get("id",""))
+		if not SIMILAR_NICK_OLD.has(id) or p.has("debut_day"): continue
+		var old := str(SIMILAR_NICK_OLD[id])
+		var previous := str(p.get("name",""))
+		# Old v3 migration could have added a numeric suffix on a name clash.
+		if previous.nocasecmp_to(old)!=0 and not previous.to_lower().begins_with(old.left(15).to_lower()+"_"): continue
+		var candidate := for_index(int(id.trim_prefix("npc_")))
+		var unique := candidate
+		var attempt := 0
+		while reserved.has(similarity_key(unique)):
+			attempt += 1
+			unique = candidate.left(12)+"Q"+str(attempt)
+		_reserve_similar(reserved,unique)
+		p["previous_nickname"] = previous
+		p["name"] = unique
+		# A separately purchased/renamed account belongs to its own history.
+		if str(p.get("faceit_name","")).nocasecmp_to(previous)==0:
+			p["faceit_name"] = unique
+	career["similar_nicknames_v1"] = true

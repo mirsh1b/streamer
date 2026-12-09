@@ -106,6 +106,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 					career["living_world"].erase("startup_schema_v3")
 				if career.get("club_market",{}) is Dictionary:
 					career["club_market"].erase("startup_schema_v2")
+		Nicknames.migrate_similar(career)
 		Life.ensure(career)
 		if not bool(career.get("talent_balance_v4", false)):
 			for p in players:
@@ -207,6 +208,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			career.get("club_market", {}).erase("startup_schema_v2")
 	career["nickname_pack_v3"] = false
 	Nicknames.migrate(career)
+	Nicknames.migrate_similar(career)
 	Life.ensure(career)
 	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true

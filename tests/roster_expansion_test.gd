@@ -4,8 +4,10 @@ const World = preload("res://scripts/faceit_world.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Names = preload("res://scripts/npc_nicknames.gd")
 
 func _initialize() -> void:
+	_nickname_regression()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	assert(World.POPULATION==1151 and c["faceit_players"].size()==1151)
@@ -86,3 +88,41 @@ func _initialize() -> void:
 		assert(saved["faceit_players"][i]["id"]==legacy["faceit_players"][i]["id"])
 	print("PASS: expanded roster 1151, 42 media, 29 veterans, 50 fictional, bilingual lore, preserved legacy slots")
 	quit()
+
+
+func _nickname_regression() -> void:
+	var keys := {}
+	for slot in range(Streamers.TOTAL):
+		var id := "npc_%04d"%slot if slot<Streamers.BASE_POPULATION else Streamers.identity(slot)
+		var nickname := Names.for_index(slot) if slot<Streamers.BASE_POPULATION else str(Streamers.roster_profile(id)["name"])
+		var key := Names.similarity_key(nickname)
+		assert(not key.is_empty())
+		if keys.has(key):
+			assert(keys[key]=="npc_0000" and id=="npc_0115","Similar roster name: "+nickname)
+		else:
+			keys[key]=id
+	assert(Names.SIMILAR_NICK_OLD.size()==61)
+	var c := {"faceit_players":[],"player_name":"DeltaFlick","faceit_accounts":{"own":{"a":{"name":"KotikNaB"}},"npc":{"b":{"name":"CrowPulse"}}},"npc_generations":{"retired":{},"retired_aliases":{}}}
+	for id in Names.SIMILAR_NICK_OLD:
+		var old := str(Names.SIMILAR_NICK_OLD[id])
+		c["faceit_players"].append({"id":id,"name":old,"elo":2345,"skill":71.2,"matches":77,"history":[{"name":old,"score":13}],"faceit_name":old})
+	c["faceit_players"].append({"id":"npc_0210","name":"alpha","elo":3000})
+	var snapshot: Array = c["faceit_players"].duplicate(true)
+	Names.migrate_similar(c)
+	var used := {}
+	for i in range(c["faceit_players"].size()):
+		var p: Dictionary = c["faceit_players"][i]
+		var old: Dictionary = snapshot[i]
+		var key := Names.similarity_key(str(p["name"]))
+		assert(not used.has(key))
+		used[key]=true
+		assert(p["id"]==old["id"] and p["elo"]==old["elo"])
+		if Names.SIMILAR_NICK_OLD.has(p["id"]):
+			assert(p["name"]!=old["name"] and p["faceit_name"]==p["name"])
+			assert(p["matches"]==old["matches"] and p["skill"]==old["skill"] and p["history"]==old["history"])
+		else: assert(p==old)
+	assert(not used.has(Names.similarity_key("DeltaFlick")) and not used.has(Names.similarity_key("KotikNaB")) and not used.has(Names.similarity_key("CrowPulse")))
+	var migrated: Array = c["faceit_players"].duplicate(true)
+	Names.migrate_similar(c)
+	assert(c["faceit_players"]==migrated)
+	print("PASS: nickname normalization, 61 targeted migrations, preserved histories and reserved accounts")

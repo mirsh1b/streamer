@@ -574,7 +574,7 @@
     },
     {
       "id": "npc_0351",
-      "name": "kirill-",
+      "name": "KirSneg",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "be11eac265bc186b942a1f88ea842d41ccfadd00"
     },
@@ -592,7 +592,7 @@
     },
     {
       "id": "npc_0354",
-      "name": "onlydeagle-",
+      "name": "EagleTempo",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "880abeb5260ca7cf526e37d3c4a06959cdf494d4"
     },
@@ -658,13 +658,13 @@
     },
     {
       "id": "npc_0365",
-      "name": "-ZloyKot-",
+      "name": "KotikNaB",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "063fab1005858f16ae0ad26773ba71ea0e8aa292"
     },
     {
       "id": "npc_0366",
-      "name": "-TYPuCT-",
+      "name": "Vokzalny",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b21c2cfd1572a05b58b6cb918e6b0790185ffb9e"
     },
@@ -778,7 +778,7 @@
     },
     {
       "id": "npc_0386",
-      "name": "-connector-",
+      "name": "underpassKid",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "fdaa8a770219ba1e24f0b50db569eba20ce5ac50"
     },
@@ -850,13 +850,13 @@
     },
     {
       "id": "npc_0398",
-      "name": "-pirozhok-",
+      "name": "Batonchik",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "37ed9573475abfbc00a704b2d1f5fbd7a7b69a25"
     },
     {
       "id": "npc_0399",
-      "name": "faded-",
+      "name": "greyDecember",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "984ac1ab9b6837bc1d27b308143359549626713d"
     },
@@ -892,7 +892,7 @@
     },
     {
       "id": "npc_0405",
-      "name": "pirozhok-",
+      "name": "Sloika",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "64048ef86c1ff566ada4d07e250d9113aeceb738"
     },
@@ -1018,7 +1018,7 @@
     },
     {
       "id": "npc_0427",
-      "name": "BlacK_TigeR-",
+      "name": "LANPanther",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "ffe731eb12b32c137c6cf587ff403766663afb8b"
     },
@@ -1114,7 +1114,7 @@
     },
     {
       "id": "npc_0444",
-      "name": "kiwi-",
+      "name": "citrusAim",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "686e135c16f4eae39a07f30ed465291aca0a8fc0"
     },
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "npc_0461",
-      "name": "asuka-",
+      "name": "MisatoRush",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "d38f3943806b51be505c982f6e6bac21f59840bd"
     },
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "npc_0473",
-      "name": "-vsegdaodin-",
+      "name": "tihiiDvor",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "8ade93ba49a78dc2e69259cff0c905235dae83ac"
     },
@@ -1378,7 +1378,7 @@
     },
     {
       "id": "npc_0493",
-      "name": "-cola-",
+      "name": "sodaPop",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "1f93af9ce89e92f4b77b76061f335e3a461475de"
     },
@@ -1444,7 +1444,7 @@
     },
     {
       "id": "npc_0504",
-      "name": "-raven-",
+      "name": "CrowPulse",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "360e6425587dd84d9cf5fa9ff34a6310c07c9eea"
     },
@@ -1474,7 +1474,7 @@
     },
     {
       "id": "npc_0509",
-      "name": "usp_3nj0y3r",
+      "name": "pistolHabit",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "de5f625ca2e3ed4035b8a8ae8c2a22174e7a6d15"
     },
@@ -1570,7 +1570,7 @@
     },
     {
       "id": "npc_0526",
-      "name": "lowbuy-",
+      "name": "forceRound",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "8c0d9751db80d14abd0a25394ba787e7483e5d21"
     },
@@ -1624,7 +1624,7 @@
     },
     {
       "id": "npc_0536",
-      "name": "p1rat-",
+      "name": "Bortovoy",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "909999284d9e6800cb9357c0e366320afba82d36"
     },
@@ -1906,7 +1906,7 @@
     },
     {
       "id": "npc_0586",
-      "name": "-ded_v_kedah-",
+      "name": "DedNaLave",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "4b11c5ed46cefe48c59a373019b6f40ff38188ed"
     },
@@ -1942,7 +1942,7 @@
     },
     {
       "id": "npc_0592",
-      "name": "rem",
+      "name": "RamEcho",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "bf901ce4197870de81575215f98b91998bccb7c7"
     },
@@ -1978,7 +1978,7 @@
     },
     {
       "id": "npc_0598",
-      "name": "-plantpls-",
+      "name": "bombCourier",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "9625989e9c0d092cb6b2d75bf7d48da9a3b5f752"
     },
@@ -2068,7 +2068,7 @@
     },
     {
       "id": "npc_0613",
-      "name": "n3t_graph",
+      "name": "rate25000",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "3d5e5382bd81abd058973644723462b216bf8e9e"
     },
@@ -2230,7 +2230,7 @@
     },
     {
       "id": "npc_0643",
-      "name": "V0v41k",
+      "name": "VovkaSever",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "8ae0a21920e7567e3375bda3198aafbbcaac6820"
     },
@@ -2278,7 +2278,7 @@
     },
     {
       "id": "npc_0651",
-      "name": "sakura_nagato",
+      "name": "AkatsukiRain",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "bb1f8ea3c9717812e6561a9287d58d4fd563a768"
     },
@@ -2308,13 +2308,13 @@
     },
     {
       "id": "npc_0656",
-      "name": "-KOT_B_TAHKE-",
+      "name": "TankovyDed",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "9ec8f2548dfbe0bfbb72c74a9ae5b6c1bca2adcb"
     },
     {
       "id": "npc_0657",
-      "name": "vovan-",
+      "name": "Volodka",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b18337e00dcfbd92de6074ffe026bf4aa147dcdc"
     },
@@ -2362,7 +2362,7 @@
     },
     {
       "id": "npc_0665",
-      "name": "vinyl-",
+      "name": "needleDrop",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "141d47e6a1fb48546f27e5a21e5a24343f4a5011"
     },
@@ -2422,7 +2422,7 @@
     },
     {
       "id": "npc_0677",
-      "name": "-hollow-",
+      "name": "emptyStation",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "10c9a262aef02eab9623d922ef09a630eafe1508"
     },
@@ -2464,7 +2464,7 @@
     },
     {
       "id": "npc_0684",
-      "name": "p1x3l",
+      "name": "subpixelAim",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "681150263249a711788966cffff6de6dc42a7b4b"
     },
@@ -2530,7 +2530,7 @@
     },
     {
       "id": "npc_0695",
-      "name": "peek-",
+      "name": "wideSwing",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "6bcb95f44a566a87b38e5487a85bf8c6888453f4"
     },
@@ -2554,7 +2554,7 @@
     },
     {
       "id": "npc_0699",
-      "name": "ded_v_kedah-",
+      "name": "Kedovod",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "0dce57bc03fbe98685f211ff2e211a89598f75fe"
     },
@@ -2740,7 +2740,7 @@
     },
     {
       "id": "npc_0747",
-      "name": "-p1rat-",
+      "name": "MorskoyVolk",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "e9e8b0a3a43cc5b14f1e645970a1178b67de66c4"
     },
@@ -2770,13 +2770,13 @@
     },
     {
       "id": "npc_0752",
-      "name": "chika",
+      "name": "KaguyaAim",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "4fd8aa29eecedc5a99b4ab4eeddf942a3fd89f3c"
     },
     {
       "id": "npc_0753",
-      "name": "-alpha-",
+      "name": "DeltaFlick",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "916d45b64a2128c31bd883c0e57967d9a83972e9"
     },
@@ -2794,7 +2794,7 @@
     },
     {
       "id": "npc_0756",
-      "name": "-killerbee-",
+      "name": "LANHornet",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "73c12dc5770629f9b08b5ab81f2fee1c8d5c037c"
     },
@@ -2830,7 +2830,7 @@
     },
     {
       "id": "npc_0762",
-      "name": "-oldmouse-",
+      "name": "BallMouse",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "970bcee301b1756aaa8841e491601090c5597bc0"
     },
@@ -2938,7 +2938,7 @@
     },
     {
       "id": "npc_0800",
-      "name": "-pixel-",
+      "name": "RasterRush",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "4489c41251ef659387010242e015fad51e249168"
     },
@@ -2956,7 +2956,7 @@
     },
     {
       "id": "npc_0808",
-      "name": "-byte-",
+      "name": "BitShift",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "792b5422a25fe2163567fda67da9b0ab13269721"
     },
@@ -3070,7 +3070,7 @@
     },
     {
       "id": "npc_0840",
-      "name": "-leftalone-",
+      "name": "nightPlatform",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b546d521bf532d8e481672bba9cb19edec531a25"
     },
@@ -3094,7 +3094,7 @@
     },
     {
       "id": "npc_0846",
-      "name": "pirozhok_slava",
+      "name": "SlavaBaton",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "c81b2a59410087f26383c290601188b270d783ca"
     },
@@ -3112,7 +3112,7 @@
     },
     {
       "id": "npc_0849",
-      "name": "b_site_life-",
+      "name": "anchorLife",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "816ce9d388ecd29f11189f81a851ea9100ebae84"
     },
@@ -3148,13 +3148,13 @@
     },
     {
       "id": "npc_0855",
-      "name": "tolian-",
+      "name": "TolyanMetro",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "115a1fe391c2b8828e6cfc538aaaa1fa5cb9bd11"
     },
     {
       "id": "npc_0856",
-      "name": "-lowbuy-",
+      "name": "ecoClutch",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "de35e71c8e1a54b0c97c212d07081eed3fc7e608"
     },
@@ -3178,7 +3178,7 @@
     },
     {
       "id": "npc_0860",
-      "name": "badp1ng",
+      "name": "packetStorm",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "3121bfe1fec58002352f8681ae55d9a3a3ff8e7a"
     },
@@ -3202,7 +3202,7 @@
     },
     {
       "id": "npc_0864",
-      "name": "vovan",
+      "name": "VladimirMix",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "e41e498dc58c0e59f941f3a8b864a16f59763c51"
     },
@@ -3274,7 +3274,7 @@
     },
     {
       "id": "npc_0876",
-      "name": "C3PbIu",
+      "name": "SeryiDym",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "deb04cdd25a79f9c58daefa60802e8b9121ea4f2"
     },
@@ -3286,7 +3286,7 @@
     },
     {
       "id": "npc_0878",
-      "name": "sukuna-",
+      "name": "RyomenRush",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "d24a654d1125f400b862830b49d3c3e0aa0528f3"
     },
@@ -3304,7 +3304,7 @@
     },
     {
       "id": "npc_0881",
-      "name": "-poteryalsya-",
+      "name": "bezMarshruta",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "2a743fb88a67e4666efb909cf1fe66f66333b6d3"
     },
@@ -3340,7 +3340,7 @@
     },
     {
       "id": "npc_0887",
-      "name": "ZloyKot-",
+      "name": "KotNaKryshe",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "9d3def32efc3b8795bed85e6a3a48e976d859b30"
     },
@@ -3490,7 +3490,7 @@
     },
     {
       "id": "npc_0913",
-      "name": "zeroimpact",
+      "name": "quietImpact",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "e629d177db31b50b47b10ff7c847648a5401aa22"
     },
@@ -3586,7 +3586,7 @@
     },
     {
       "id": "npc_0932",
-      "name": "obito",
+      "name": "KamuiTrace",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "c3c929a1052aab5f604d13129cae445048155156"
     },
@@ -3616,7 +3616,7 @@
     },
     {
       "id": "npc_0937",
-      "name": "-obito-",
+      "name": "UchihaDusk",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "95b60de460947ea1ffe3fb0b8008581f5e32c29b"
     },
@@ -3682,7 +3682,7 @@
     },
     {
       "id": "npc_0948",
-      "name": "sl33pwalk3r",
+      "name": "nightTram",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "222c1f724b61c17994f17ee17a8edce1d40e82ca"
     },
@@ -3748,7 +3748,7 @@
     },
     {
       "id": "npc_0959",
-      "name": "-9l_n0o6-",
+      "name": "crtVeteran",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "41ba94b2753ec40510e7dae66120f6e909e5274b"
     },
@@ -3814,7 +3814,7 @@
     },
     {
       "id": "npc_0972",
-      "name": "waffle",
+      "name": "mapleToast",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "c336eeab1547a4c689c5fda03409aed35cbbc4f0"
     },
@@ -3922,7 +3922,7 @@
     },
     {
       "id": "npc_0990",
-      "name": "m00n",
+      "name": "lunarShift",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b3b66ee20cd8822e71ea046cb1ddf7e39b00ae5d"
     },
