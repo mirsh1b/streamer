@@ -297,6 +297,24 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
 	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Ваша позиция: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
 	box_record_note(ui,summary)
+	# Select a public record to compare it with your own matching best.
+	for item in head.get_children():
+		item.set_selectable(0,true)
+		var rank_index := item.get_index()
+		item.set_metadata(0,best[rank_index])
+	if not tree.has_meta("dm_compare_connected"):
+		tree.set_meta("dm_compare_connected",true)
+		tree.item_selected.connect(func():
+			var selected := tree.get_selected()
+			if selected==null: return
+			var record: Dictionary = selected.get_metadata(0)
+			var result := DM.compare_records(ui.career,str(record.get("id","")),str(record.get("map","")),str(record.get("weapon","")),Rules.level(int(record.get("elo",0))))
+			if result.is_empty():
+				summary.text = localize(ui,"Нет сопоставимого личного рекорда за 30 дней.","No comparable personal best in the last 30 days.")
+				return
+			var own: Dictionary = result["player"]
+			var rival: Dictionary = result["npc"]
+			summary.text = localize(ui,"Вы / соперник · лучшие 15 мин за 30 дней","You / opponent · best 15 min in 30 days")+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
 
 static func box_record_note(ui,summary: Label) -> void:
 	summary.tooltip_text = localize(ui,"Старые сохранения содержат только прежние абсолютные рекорды. Новая разбивка заполняется с новых тренировок.","Old saves contain only previous absolute records. New breakdowns fill as new sessions are played.")
