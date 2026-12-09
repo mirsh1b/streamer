@@ -997,7 +997,7 @@ func _build_training() -> void:
 	overview.add_child(_label("Training does not directly award ELO. It improves your performance in future matches.", 10, MUTED, false))
 
 	var training_row := GridContainer.new()
-	training_row.columns = 2
+	training_row.columns = 2 if CyberDesign.width(self)>=740.0 else 1
 	training_row.add_theme_constant_override("h_separation", 13)
 	training_row.add_theme_constant_override("v_separation", 13)
 	page_container.add_child(training_row)
@@ -2770,7 +2770,8 @@ func _build_calendar() -> void:
 	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(12, calendar_week_offset+1); _show_page("CALENDAR"), false))
 	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
 	var grid := GridContainer.new()
-	grid.columns = 7 if size.x >= 1450.0 else 4
+	grid.name = "CalendarWeekGrid"
+	grid.columns = 7 if CyberDesign.width(self)>=1240.0 else (4 if CyberDesign.width(self)>=740.0 else 2)
 	grid.add_theme_constant_override("h_separation", 6)
 	week.add_child(grid)
 	var ps := ContractData.state(career)
@@ -3223,7 +3224,7 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 func _cyber_band() -> int:
 	var width := CyberDesign.width(self)
 	var band := 0
-	for boundary in [740.0,760.0,850.0,880.0,1000.0,1150.0,1240.0,1370.0]:
+	for boundary in [740.0,750.0,760.0,850.0,880.0,950.0,1000.0,1100.0,1150.0,1240.0,1370.0]:
 		if width >= float(boundary):
 			band += 1
 	return band
@@ -3236,7 +3237,7 @@ func _cyber_resize() -> void:
 		cyber_balance_label.visible = available >= 1120.0
 	if is_instance_valid(cyber_motivation_group):
 		cyber_motivation_group.visible = available >= 1030.0
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -3244,9 +3245,9 @@ func _cyber_resize() -> void:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON"]:
 		return
-	if active_page == "SOCIAL" and get_viewport().gui_get_focus_owner() is LineEdit:
+	if active_page in ["SOCIAL","LADDER"] and get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	if _cyber_band() != cyber_layout_band:
 		_show_page(active_page)

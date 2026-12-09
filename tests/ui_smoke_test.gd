@@ -87,7 +87,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -107,7 +107,7 @@ func _run() -> void:
 	assert(russian_nav["FACEIT_SEASON"].text == "ТОП-20 FACEIT")
 	for size in sizes:
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -119,6 +119,20 @@ func _run() -> void:
 			assert(not ru_scroll.get_h_scroll_bar().visible)
 			var defects := UIStrings.layout_defects(ru_page)
 			assert(defects.is_empty(),"Collapsed Russian labels on %s at %s: %s" % [page,size,"; ".join(defects)])
+	# Stress the largest supported UI scale at the smallest common resolution.
+	root.size = Vector2i(1280,720)
+	game.call("_set_ui_preferences","ru",1.2,false,false)
+	for page in ["OVERVIEW","FACEIT","ROSTER","SCENE","TRAINING","LADDER","STATS","CAREER","SOCIAL","PROFILE","INBOX","MENU","TOURNAMENTS","CLUBS","MARKET","CALENDAR","LIVE","AIM","AWARDS","FACEIT_SEASON"]:
+		game.call("_show_page",page)
+		await process_frame
+		await process_frame
+		await process_frame
+		var stress_scroll := game.get("page_scroll") as ScrollContainer
+		var stress_page := game.get("page_container") as Control
+		assert(not stress_scroll.get_h_scroll_bar().visible,"Page overflow at 120%%: "+page)
+		var defects := UIStrings.layout_defects(stress_page)
+		assert(defects.is_empty(),"Text geometry at 120%% on %s: %s" % [page,"; ".join(defects)])
+	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.size = Vector2i(1920, 1080)
 	game.call("_show_page", "FACEIT")
 	await process_frame
@@ -282,6 +296,9 @@ func _run() -> void:
 	contacts.item_selected.emit(1)
 	assert(str(game.get("social_contact_id")) == str(contacts.get_item_metadata(1)))
 	assert(social_box.find_child("SocialPartyAction",true,false) != null)
+	await process_frame
+	await process_frame
+	assert(UIStrings.layout_defects(social_box).is_empty(),"Rebuilt friend details have collapsed labels.")
 	for tab in ["INVITES","MESSAGES","COMMUNITY","FILTERS","FRIENDS"]:
 		game.call("_set_social_tab",tab)
 		await process_frame
@@ -404,6 +421,7 @@ func _run() -> void:
 	await process_frame
 	var room_scroll := game.get("page_scroll") as ScrollContainer
 	assert(not room_scroll.get_h_scroll_bar().visible, "Match room horizontal overflow.")
+	assert(UIStrings.layout_defects(game.get("page_container")).is_empty(),"Match room text geometry.")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/faceit-live-1920x1080.png") == OK)

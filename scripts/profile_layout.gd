@@ -122,7 +122,7 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 	panel.name = "ProfileAttributes"
 	var table := GridContainer.new()
 	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table.columns = 2
+	table.columns = 2 if ui.page_scroll.size.x>=1000.0 else 1
 	table.add_theme_constant_override("h_separation",16)
 	panel.add_child(table)
 	for group in [Attributes.MECHANICS,Attributes.MENTAL]:
@@ -137,7 +137,10 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 			col.add_child(row)
 			var value := float(development["attributes"][key])
 			var skill_names_ru := {"aim":"Аим","reaction":"Реакция","spray":"Контроль спрея","movement":"Передвижение","crosshair":"Положение прицела","game_sense":"Чувство игры","positioning":"Позиционирование","utility":"Гранаты","communication":"Коммуникация","clutch":"Клатчи"}
-			label(ui,row,localized_text(ui,str(Attributes.LABELS.get(key,key)),str(skill_names_ru.get(key,key))),12,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var skill_label := label(ui,row,localized_text(ui,str(Attributes.LABELS.get(key,key)),str(skill_names_ru.get(key,key))),12,MUTED)
+			skill_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			Layout.readable_label(skill_label)
 			var number := label(ui,row,"%.1f" % value,14,color(value),true)
 			number.autowrap_mode = TextServer.AUTOWRAP_OFF
 			number.custom_minimum_size.x = 52

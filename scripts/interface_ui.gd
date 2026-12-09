@@ -1301,7 +1301,7 @@ static func readable_label(label: Label) -> void:
 		return
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = label.get_theme_font_size("font_size")
-	var natural: float = font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	var natural: float = widest_line(label.text,font,font_size)
 	if not label.text.contains("\n") and natural <= 136.0:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		return
@@ -1309,14 +1309,24 @@ static func readable_label(label: Label) -> void:
 	var floor_width: float = minf(116.0,natural)
 	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x,ceilf(floor_width))
 
+static func widest_line(value: String, font: Font, font_size: int) -> float:
+	var width: float = 0.0
+	for line in value.split("\n"):
+		width = maxf(width,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
+	return width
+
 static func fit_flow_button(button: Button) -> void:
-	if button.text.is_empty() or button.icon != null or button.clip_text:
+	if button.text.is_empty() or button.icon != null:
 		return
 	var font: Font = button.get_theme_font("font")
 	var font_size: int = button.get_theme_font_size("font_size")
 	var width: float = font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 	var padding: float = button.get_theme_stylebox("normal").get_minimum_size().x
 	button.custom_minimum_size.x = maxf(button.custom_minimum_size.x,ceilf(minf(260.0,width+padding+8.0)))
+	if width+padding>260.0:
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if button.tooltip_text.is_empty():
+			button.tooltip_text = button.text
 
 static func stabilize_layout(node: Node) -> void:
 	if node is Label:
@@ -1333,12 +1343,25 @@ static func layout_defects(node: Node) -> PackedStringArray:
 		return defects
 	if node is Label:
 		var label: Label = node
-		if not label.text.is_empty() and label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
+		if not label.text.is_empty() and not label.clip_text and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
 			var font: Font = label.get_theme_font("font")
 			var font_size: int = label.get_theme_font_size("font_size")
-			var natural: float = font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
-			if label.size.x+1.0 < minf(natural,44.0):
+			var natural: float = widest_line(label.text,font,font_size)
+			var required: float = natural if label.autowrap_mode == TextServer.AUTOWRAP_OFF else minf(natural,44.0)
+			if label.size.x+2.0 < required:
 				defects.append("%s: %.1f px for %s" % [str(label.get_path()),label.size.x,label.text.left(60)])
 	for child in node.get_children():
 		defects.append_array(layout_defects(child))
 	return defects
+
+
+# For dense data tables, preserve every column and scroll only the table.
+# Do not let a wide table increase the minimum width of the whole page.
+static func table_view(parent: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "WideDataTable"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	return scroll

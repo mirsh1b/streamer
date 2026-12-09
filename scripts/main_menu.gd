@@ -410,11 +410,13 @@ func _build_home() -> void:
 	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	art.size_flags_stretch_ratio = 0.8
 	split.add_child(art)
-	var features := HBoxContainer.new()
-	features.add_theme_constant_override("separation", 14)
+	var features := HFlowContainer.new()
+	features.add_theme_constant_override("h_separation",14)
+	features.add_theme_constant_override("v_separation",8)
 	content.add_child(features)
 	for data in [["1,000", "FACEIT COMPETITORS", "01"], [str(SaveManager.SLOT_COUNT), "CAREER SLOTS", "02"], ["T3 → T1", "PROGRESSION", "03"]]:
 		var feature := _panel(features, 112)
+		(feature.get_parent().get_parent() as Control).custom_minimum_size.x = 150
 		feature.add_child(_label(data[2] + "  /  " + _t(data[1]), 12, MUTED, true))
 		feature.add_child(_label(data[0], 32, LIME))
 	var journey := _panel(content)
@@ -898,15 +900,18 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 func _build_settings() -> void:
 	_header("03 / PREFERENCES", "Your setup.", "Display, frame rate and master volume. Settings are shared by all three careers.")
 	var panel := _panel(content)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
+	var columns := HFlowContainer.new()
+	columns.add_theme_constant_override("h_separation",16)
+	columns.add_theme_constant_override("v_separation",12)
 	panel.add_child(columns)
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.custom_minimum_size.x = 230
 	left.add_theme_constant_override("separation", 12)
 	columns.add_child(left)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.custom_minimum_size.x = 230
 	right.add_theme_constant_override("separation", 12)
 	columns.add_child(right)
 	left.add_child(_label("DISPLAY", 18, LIME))

@@ -162,7 +162,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	return contacts
 
 static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
-	var workspace: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x >= 780.0 else VBoxContainer.new()
+	var workspace: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x >= 880.0 else VBoxContainer.new()
 	workspace.name = "SocialWorkspace"
 	workspace.add_theme_constant_override("separation", 10)
 	ui.page_container.add_child(workspace)
@@ -321,6 +321,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	panel.add_child(ui._label("One conversation action per in-game hour.",11,MUTED,false))
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,panel,id,true)
+	RuntimeUI.stabilize_layout(panel)
 
 # A named signal handler avoids GDScript's multiline lambda/match parser ambiguity.
 static func _social_menu_action(action: int, ui, panel: Control, s: Dictionary, contacts: Array, id: String, nickname: String) -> void:
@@ -694,23 +695,29 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> voi
 	Roles.init_profile(p)
 	var card: VBoxContainer = ui._card(parent,"ROLE MASTERY",ui._t("PREFERRED: %s · INDIVIDUAL PROFICIENCY") % p["preferred_role"],0)
 	for role in Roles.ROLES:
+		var group := VBoxContainer.new()
+		card.add_child(group)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",10)
-		card.add_child(row)
+		row.add_theme_constant_override("separation",8)
+		group.add_child(row)
 		var description: Label = ui._label("%s · %s" % [ui._t(role),ui._t(str(Roles.DESCRIPTIONS[role]))],12,WHITE,true)
-		description.custom_minimum_size.x = 275
+		description.custom_minimum_size.x = 140
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(description)
 		var bar: ProgressBar = ui._progress(Roles.skill(p,role),GREEN)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(bar)
 		row.add_child(ui._label(ui._t("%.1f / 100  ·  %d games") % [Roles.skill(p,role),int(p["role_matches"].get(role,0))],12,MUTED,true))
 		if editable:
+			var actions := HFlowContainer.new()
+			group.add_child(actions)
 			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
 			choose.disabled = ui.match_busy or p["preferred_role"]==role
-			row.add_child(choose)
+			actions.add_child(choose)
 			var train: Button = ui._button("TRAIN +2.4",Callable(ui,"_train_role").bind(role),false)
 			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=100.0
-			row.add_child(train)
+			actions.add_child(train)
 
 
 static func community(ui) -> void:

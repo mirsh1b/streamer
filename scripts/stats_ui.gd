@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Stats = preload("res://scripts/career_stats.gd")
+const Layout = preload("res://scripts/interface_ui.gd")
+const Design = preload("res://scripts/cyber_design.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const EloGraph = preload("res://scripts/elo_graph.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -33,8 +35,21 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 4)
-	parent.add_child(grid)
+	if columns>=9:
+		var scroll := Layout.table_view(parent)
+		scroll.add_child(grid)
+		# Vertical scrolling stays with the page; the table uses its content height.
+		grid.minimum_size_changed.connect(func(): _fit_table_height(scroll,grid))
+		_fit_table_height.call_deferred(scroll,grid)
+	else:
+		parent.add_child(grid)
 	return grid
+
+static func _fit_table_height(scroll: ScrollContainer, grid: GridContainer) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(grid) or scroll.is_queued_for_deletion():
+		return
+	var bar_height: float = scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = grid.get_combined_minimum_size().y + bar_height + 2.0
 
 static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false) -> void:
 	if not flagged and not smurf:
@@ -71,6 +86,11 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			label.mouse_filter = Control.MOUSE_FILTER_PASS
 			if column >= (3 if table.has_meta("ladder") else 2):
 				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if table.columns>=9:
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			if heading:
+				label.tooltip_text = label.text
+				label.mouse_filter = Control.MOUSE_FILTER_PASS
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		table.add_child(label)
 
@@ -86,11 +106,11 @@ static func build_ladder(ui) -> void:
 			own_rank = int(entry["rank"])
 			break
 	ui._add_page_header("COMPETITIVE / EU RANKINGS", "The ladder never stands still.", "Offline fictional ladder. Other players' ratings evolve after each career day. Recent statistics cover up to 20 games.")
-	var overview := _grid(ui.page_container, 4)
+	var overview := _grid(ui.page_container, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, ui._t("of %d players") % rankings.size())
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
-	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])), str(rankings[0]["name"]))
+	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])) if not rankings.is_empty() else "—", str(rankings[0]["name"]) if not rankings.is_empty() else "—")
 	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU RANKING / SEASON SORT SHOWS SEASON RANK", 0)
 	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var controls := _row(card)
@@ -166,7 +186,7 @@ static func build_ladder(ui) -> void:
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
-		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), 24)
+		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 26)
 		player_button.clip_text = true
 		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
@@ -209,7 +229,7 @@ static func build_stats(ui) -> void:
 	graph.language = ui.ui_language
 	trend.add_child(graph)
 	graph.set_values(career.get("match_archive", []))
-	var cards := _grid(ui.page_container, 4)
+	var cards := _grid(ui.page_container, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, cards, "ELO", str(int(career["elo"])), "Current ladder rating")
 	_metric(ui, cards, "PEAK ELO", str(maxi(int(career["elo"]), int(career.get("peak_elo", 650)))), "Highest recorded")
 	_metric(ui, cards, "MATCHES", str(played), "%dW / %dL" % [wins, int(career["losses"])])
