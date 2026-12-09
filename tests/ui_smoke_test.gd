@@ -39,6 +39,43 @@ func _run() -> void:
 	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
 		assert(overview_box.find_child(panel_name,true,false)!=null, "Missing dashboard panel: "+panel_name)
 	assert((game.get("cyber_energy_bar") as ProgressBar).value == float(game.get("career")["calendar"]["energy"]))
+	# Persistent time toolbar, shared speed, no forced navigation or accidental
+	# time advance during an activity. Call _process explicitly for deterministic ticks.
+	var toolbar := game.find_child("GlobalTimeControls", true, false) as Control
+	assert(is_instance_valid(toolbar) and toolbar.visible)
+	var play := toolbar.find_child("GlobalTimeToggle", true, false) as Button
+	var fast := toolbar.find_child("GlobalTimeSpeed8", true, false) as Button
+	assert(is_instance_valid(play) and not play.disabled and is_instance_valid(fast))
+	var clock_career: Dictionary = game.get("career")
+	var minute_before := int(clock_career["calendar"]["minute"])
+	play.pressed.emit()
+	assert(bool(game.get("clock_running")) and game.get("active_page") == "OVERVIEW")
+	game.call("_process", 3.0)
+	assert(int(clock_career["calendar"]["minute"]) == minute_before + 15)
+	fast.pressed.emit()
+	assert(float(game.get("clock_speed")) == 8.0 and fast.button_pressed)
+	game.call("_process", 0.375)
+	assert(int(clock_career["calendar"]["minute"]) == minute_before + 30)
+	game.call("_show_page", "LIVE")
+	assert(bool(game.get("clock_running")) and toolbar.visible)
+	game.call("_show_page", "FACEIT")
+	assert(bool(game.get("clock_running")) and toolbar.visible)
+	play.pressed.emit()
+	assert(not bool(game.get("clock_running")) and game.get("active_page") == "FACEIT")
+	game.call("_show_page", "OVERVIEW")
+	game.call("_set_clock_speed", 1.0)
+	game.set("activity_busy", true)
+	game.call("_refresh_clock")
+	assert(play.disabled)
+	game.call("_toggle_clock")
+	assert(not bool(game.get("clock_running")))
+	game.set("activity_busy", false)
+	game.call("_refresh_clock")
+	assert(not play.disabled)
+	var minute_saved := int(clock_career["calendar"]["minute"])
+	game.call("_process", 100.0)
+	assert(int(clock_career["calendar"]["minute"]) == minute_saved)
+	assert(toolbar.find_child("GlobalNextMorning", true, false) != null)
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw

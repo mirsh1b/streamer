@@ -91,8 +91,14 @@ var activity_busy := false
 var activity_name := ""
 var activity_progress := 0
 var activity_return_page := ""
+const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
+const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
+var global_clock_status: Label
+var clock_toggle_buttons: Array[Button] = []
+var clock_speed_buttons: Array[Button] = []
+var clock_sleep_buttons: Array[Button] = []
 var clock_accumulator := 0.0
 var clock_save_minutes := 0
 var clock_label: Label
@@ -233,6 +239,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Ready"
 	startup_complete = true
+	_refresh_clock()
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
 	# The expensive market is initialized lazily when opening a relevant page.
 	# Do not run any optional simulation or save writes during scene handover.
@@ -440,6 +447,27 @@ func _build_shell() -> void:
 	faceit_top.hide()
 	top_margin.add_child(faceit_top)
 
+	# One persistent clock, outside both workspace headers and page contents.
+	var time_panel := PanelContainer.new()
+	time_panel.name = "GlobalTimeControls"
+	time_panel.add_theme_stylebox_override("panel", _make_style(Color("#14191f"), Color("#354553"), 0))
+	main_column.add_child(time_panel)
+	var time_margin := MarginContainer.new()
+	time_margin.add_theme_constant_override("margin_left", 12)
+	time_margin.add_theme_constant_override("margin_right", 12)
+	time_margin.add_theme_constant_override("margin_top", 3)
+	time_margin.add_theme_constant_override("margin_bottom", 3)
+	time_panel.add_child(time_margin)
+	var time_row := HFlowContainer.new()
+	time_row.add_theme_constant_override("h_separation", 6)
+	time_row.add_theme_constant_override("v_separation", 4)
+	time_margin.add_child(time_row)
+	global_clock_status = _label("", 13, TEXT, true)
+	global_clock_status.name = "GlobalTimeStatus"
+	global_clock_status.custom_minimum_size.x = 150
+	time_row.add_child(global_clock_status)
+	_build_clock_controls(time_row, true)
+
 	var scroll := ScrollContainer.new()
 	page_scroll = scroll
 	scroll.name = "PageScroll"
@@ -489,9 +517,6 @@ func _show_page(page_id: String) -> void:
 	var changed_page := active_page != page_id
 	faceit_workspace = page_id=="FACEIT" or (faceit_workspace and page_id in ["PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","AIM","TOURNAMENTS","INBOX"])
 	_sync_faceit_shell()
-	if changed_page and active_page == "LIVE":
-		clock_running = false
-		clock_accumulator = 0.0
 	active_page = page_id
 	if page_container == null:
 		return
@@ -2461,6 +2486,7 @@ func _refresh_clock() -> void:
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
 		calendar_energy_bar.value = float(s["energy"])
+	_refresh_time_controls()
 
 
 func _prune_guest_party() -> void:
@@ -2489,47 +2515,129 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 		_show_page("LIVE")
 
 
+func _build_clock_controls(parent: Control, global: bool = false) -> void:
+	var toggle := _button("CONTINUE TIME", Callable(self, "_toggle_clock"), true)
+	toggle.name = "GlobalTimeToggle" if global else "LocalTimeToggle"
+	toggle.custom_minimum_size = Vector2(92, 28)
+	clock_toggle_buttons.append(toggle)
+	parent.add_child(toggle)
+	for speed in CLOCK_SPEEDS:
+		var button := _button("%dx" % int(speed), Callable(self, "_set_clock_speed").bind(float(speed)), false)
+		button.name = ("GlobalTimeSpeed" if global else "LocalTimeSpeed") + str(int(speed))
+		button.toggle_mode = true
+		button.custom_minimum_size = Vector2(38, 28)
+		button.tooltip_text = _t("TIME SPEED") + " %dx" % int(speed)
+		button.set_meta("clock_speed", speed)
+		clock_speed_buttons.append(button)
+		parent.add_child(button)
+	if global:
+		var sleep := _button("NEXT MORNING", Callable(self, "_calendar_sleep"), false)
+		sleep.name = "GlobalNextMorning"
+		sleep.custom_minimum_size.y = 28
+		clock_sleep_buttons.append(sleep)
+		parent.add_child(sleep)
+	_refresh_time_controls()
+
+
+func _refresh_time_controls() -> void:
+	if career.is_empty():
+		return
+	var minute := int(Calendar.state(career)["minute"])
+	var busy := not startup_complete or match_busy or activity_busy
+	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
+	if is_instance_valid(global_clock_status):
+		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
+		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
+	for button in clock_toggle_buttons.duplicate():
+		if not is_instance_valid(button) or button.is_queued_for_deletion():
+			clock_toggle_buttons.erase(button)
+			continue
+		button.text = _t("PAUSE TIME" if clock_running else "CONTINUE TIME")
+		button.tooltip_text = button.text
+		button.disabled = busy or (night and not clock_running)
+	for button in clock_speed_buttons.duplicate():
+		if not is_instance_valid(button) or button.is_queued_for_deletion():
+			clock_speed_buttons.erase(button)
+			continue
+		button.disabled = busy
+		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), clock_speed))
+	for button in clock_sleep_buttons.duplicate():
+		if not is_instance_valid(button) or button.is_queued_for_deletion():
+			clock_sleep_buttons.erase(button)
+			continue
+		button.disabled = busy
+
+
+func _set_clock_speed(speed: float) -> void:
+	if not startup_complete or match_busy or activity_busy or not speed in CLOCK_SPEEDS:
+		return
+	clock_speed = speed
+	clock_accumulator = 0.0
+	_refresh_time_controls()
+
+
+func _pause_clock(save: bool = true) -> void:
+	clock_running = false
+	clock_accumulator = 0.0
+	if save:
+		SaveManager.save_career(career)
+		clock_save_minutes = 0
+	_refresh_clock()
+
+
 func _process(delta: float) -> void:
 	if not startup_complete or career.is_empty() or not clock_running or match_busy or activity_busy:
 		return
-	clock_accumulator += delta * clock_speed
-	var interval := 3.0 if active_page == "LIVE" else 1.0
+	var minute := int(Calendar.state(career)["minute"])
+	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
+		_pause_clock()
+		return
+	# Same game-time rate on all screens. LIVE advances a single round-sized
+	# step; the other pages batch five of those steps through live_world.advance.
+	var quantum := 3 if active_page == "LIVE" else 15
+	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND
+	clock_accumulator = minf(clock_accumulator + delta * clock_speed, interval * 2.0)
 	if clock_accumulator < interval:
 		return
 	clock_accumulator -= interval
-	var minute := int(Calendar.state(career)["minute"])
-	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
-		clock_running = false
-		SaveManager.save_career(career)
-		_show_page(active_page)
-		return
-	var step := mini(3 if active_page == "LIVE" else 15, Calendar.NIGHT - minute)
+	var step := mini(quantum, Calendar.NIGHT - minute)
+	var before := (int(career["day"]) - 1) * 1440 + minute
 	_advance_clock(step)
-	clock_save_minutes += step
 	var now := int(Calendar.state(career)["minute"])
-	if clock_save_minutes >= 60:
+	var after := (int(career["day"]) - 1) * 1440 + now
+	clock_save_minutes += maxi(0, after - before)
+	if now >= Calendar.NIGHT or now < Calendar.MORNING:
+		_pause_clock()
+	elif clock_save_minutes >= 60:
 		SaveManager.save_career(career)
 		clock_save_minutes = 0
-	if floori(float(now) / 60.0) != floori(float(minute) / 60.0):
+	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX"]:
-			# Never destroy a focused search field when the game clock ticks.
-			if active_page != "SOCIAL" or not get_viewport().gui_get_focus_owner() is LineEdit:
+			# Do not replace editable input fields while the player is typing.
+			var focus := get_viewport().gui_get_focus_owner()
+			if not focus is LineEdit and not focus is TextEdit:
 				_show_page(active_page)
 
 
 func _toggle_clock() -> void:
-	if match_busy or activity_busy:
+	if not startup_complete or match_busy or activity_busy:
 		return
-	clock_running = not clock_running
+	if clock_running:
+		_pause_clock()
+		return
+	var minute := int(Calendar.state(career)["minute"])
+	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
+		_refresh_time_controls()
+		return
+	clock_running = true
 	clock_accumulator = 0.0
-	if not clock_running:
-		SaveManager.save_career(career)
-	_show_page("CALENDAR")
+	_refresh_clock()
 
 
 func _timed_activity(kind: String, minutes: int) -> void:
 	activity_return_page = active_page
 	clock_running = false
+	clock_accumulator = 0.0
 	activity_busy = true
 	activity_name = kind
 	activity_progress = 0
@@ -2569,11 +2677,12 @@ func _calendar_rest() -> void:
 
 
 func _calendar_sleep() -> void:
-	if match_busy or activity_busy:
+	if not startup_complete or match_busy or activity_busy:
 		return
 	activity_return_page = active_page
 	var minutes := Calendar.minutes_to_morning(career)
 	clock_running = false
+	clock_accumulator = 0.0
 	activity_busy = true
 	activity_name = "END DAY / SLEEP"
 	activity_progress = 0
@@ -2617,16 +2726,7 @@ func _build_calendar() -> void:
 	_refresh_clock()
 	var controls := HFlowContainer.new()
 	summary.add_child(controls)
-	var toggle := _button("PAUSE TIME" if clock_running else "CONTINUE TIME", Callable(self, "_toggle_clock"), true)
-	toggle.disabled = activity_busy or match_busy
-	controls.add_child(toggle)
-	var speed := OptionButton.new()
-	for option in ["1x", "2x", "4x"]:
-		speed.add_item(option)
-	speed.select([1.0, 2.0, 4.0].find(clock_speed))
-	speed.item_selected.connect(func(index: int): clock_speed = [1.0, 2.0, 4.0][index])
-	speed.disabled = activity_busy or match_busy
-	controls.add_child(speed)
+	_build_clock_controls(controls)
 	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
 	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
 	controls.add_child(rest)
@@ -2698,29 +2798,17 @@ func _open_live_list() -> void:
 func _watch_live(id: String) -> void:
 	live_watch = id
 	_show_page("LIVE")
-	if not match_busy and not activity_busy and int(Calendar.state(career)["minute"]) < Calendar.NIGHT:
-		clock_running = true
-		clock_accumulator = 0.0
-		_show_page("LIVE")
 
 
 func _toggle_live_clock() -> void:
-	if match_busy or activity_busy:
-		return
-	clock_running = not clock_running
-	clock_accumulator = 0.0
-	if not clock_running:
-		SaveManager.save_career(career)
-	_show_page("LIVE")
+	_toggle_clock()
 
 
 func _build_live_matches() -> void:
 	_add_page_header("NEXT ROUND / LIVE", "LIVE MATCHES", "Watch five high-rated NPC lobbies. Three game minutes per round; no personal ELO changes.")
-	var controls := HBoxContainer.new()
+	var controls := HFlowContainer.new()
 	page_container.add_child(controls)
-	var toggle := _button("PAUSE TIME" if clock_running else "CONTINUE TIME", Callable(self, "_toggle_live_clock"), true)
-	toggle.disabled = match_busy or activity_busy or int(Calendar.state(career)["minute"]) >= Calendar.NIGHT
-	controls.add_child(toggle)
+	_build_clock_controls(controls)
 	controls.add_child(_button("FRIENDS", Callable(self, "_set_social_tab").bind("FRIENDS"), false))
 	controls.add_child(_button("CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
 	var reserved := party_ids.duplicate()

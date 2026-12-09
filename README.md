@@ -232,3 +232,6 @@ Ten original electronic instrumental loops (16 bars, 22–35 seconds each, stere
 ## Weapon-specific headshot balance
 
 Headshot probability is conditional on the actual weapon used to make a kill. AWP kills use a low 1–8% probability, pistols/rifles/SMGs use separate attribute-based curves. A sniper may replace a saved rifle with a fully paid AWP at 5600 cash on a buy round. Legacy aggregate-only fallback statistics use an estimated role weapon mix; existing recorded matches are not rewritten. New simulated maps use the revised model. Replay of a saved unfinished match across engine revisions can differ. The performance test covers weapon curves, legacy role mix and saved-rifle upgrades.
+
+### Global career clock
+A persistent toolbar below both career and FACEIT headers offers start/pause, 1×/2×/4×/8×, and next morning. Base speed is five game minutes per real second; browsing pages does not change the rate or pause state. Live spectator ticks are round-sized. The calendar still processes scheduled fixtures, and the same controls are mirrored in Calendar and LIVE. Automatic free time stops at 23:00; next morning uses the existing sleep action. Free-running time is blocked while a match or timed activity owns the calendar and saved on pause or every accumulated hour.
