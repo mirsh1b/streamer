@@ -206,7 +206,9 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 			return "ON BREAK"
 	if daily_limit(p,day)==0:
 		return "DAY OFF"
-	if count(p,day)>=daily_limit(p,day) or week_count(p,day)>=int(CAPS[kind][1]):
+	if week_count(p,day)>=int(CAPS[kind][1]):
+		return "WEEKLY FACEIT LIMIT"
+	if count(p,day)>=daily_limit(p,day):
 		return "FACEIT LIMIT REACHED"
 	return "ONLINE"
 

@@ -1233,7 +1233,7 @@ func _run_match() -> void:
 			_show_page("FACEIT")
 			return
 		if not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])):
-			match_status = _t("A party member is resting or unavailable. Advance time or change the party.")
+			match_status = "%s · %s" % [str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
 			_show_page("FACEIT")
 			return
 	clock_running = false
@@ -1915,8 +1915,8 @@ func _respond_invite(id: String, accept: bool) -> void:
 		if not candidate.has(id):
 			candidate.append(id)
 		var reason := FaceitRules.validate_party(career,candidate,id)
-		if reason.is_empty() and (Moderation.banned(career,id) or FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or not FaceitRules.available(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))):
-			reason = "PLAYER UNAVAILABLE"
+		if reason.is_empty():
+			reason = FaceitRules.party_accept_reason(career,id)
 		if not reason.is_empty():
 			social_notice = reason
 			_save_faceit_social()
@@ -2829,9 +2829,12 @@ func _prune_guest_party() -> void:
 	for member in party_ids.duplicate():
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
-		if not reservation.is_empty():
+		var status := FaceitRules.presence(career,id)
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE"]:
 			party_ids.erase(id)
-			social_notice = _t(reservation)
+			FaceitRules.social(career)["requeue_until"].erase(id)
+			var person := FaceitWorld.profile(career,id)
+			social_notice = "%s · %s" % [str(person.get("name",id)),_t(status)]
 		elif not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
 			party_ids.erase(id)
 

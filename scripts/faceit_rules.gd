@@ -1,6 +1,7 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
@@ -361,12 +362,66 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 		return "RELATIONSHIP STRAINED"
 	return ""
 
+# One presence resolver for friends, profiles, party actions and invitations.
+# Read the live registry directly to avoid a dependency cycle with FaceitWorld.
+static func live_owners(c: Dictionary) -> Dictionary:
+	var ids := {}
+	for game in c.get("live_faceit",{}).get("active",[]):
+		if not game is Dictionary:
+			continue
+		var lobby: Dictionary = game.get("lobby",{})
+		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
+			if p is Dictionary:
+				ids[Accounts.owner_id(str(p.get("id","")))]=true
+	return ids
+
+static func presence(c: Dictionary, id: String, party: Array = [], live: Variant = null) -> String:
+	var day := int(c.get("day",1))
+	var minute := int(c.get("calendar",{}).get("minute",queue_hour(c)*60))
+	var person := Accounts.owner(c,id)
+	if person.is_empty():
+		return "OFFLINE"
+	if person.has("retired_day") or c.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(id)):
+		return "RETIRED"
+	if Moderation.banned(c,id,day):
+		return "BANNED"
+	var reservation := Activity.commitment_for(c,id,day,minute)
+	if not reservation.is_empty():
+		return reservation
+	var playing = live_owners(c) if live==null else live
+	if playing.has(Accounts.owner_id(id)):
+		return "IN MATCH"
+	var status := Activity.public_status(c,id,day,minute)
+	if status=="ONLINE" and not available(c,id,day,minute):
+		status = "OFFLINE"
+	return "PARTY" if id in party and status=="ONLINE" else status
+
+static func presence_detail(c: Dictionary, id: String, status: String) -> String:
+	var day := int(c.get("day",1))
+	if status=="IN TOURNAMENT" or status=="PREPARING FOR TOURNAMENT":
+		var person := Accounts.owner(c,id)
+		var event_day := day+1 if status=="PREPARING FOR TOURNAMENT" else day
+		return Activity.tournament(c,person,event_day)
+	if status=="ON BREAK":
+		var person := Accounts.owner(c,id)
+		var until := int(Activity.ledger(person)["until"])
+		return "%02d:%02d" % [floori(float(posmod(until,1440))/60.0),posmod(until,60)]
+	return ""
+
+static func availability_reason(c: Dictionary, id: String) -> String:
+	var status := presence(c,id)
+	return "" if status=="ONLINE" else status
+
+static func party_accept_reason(c: Dictionary, id: String) -> String:
+	var reason := party_reason(c,id,true)
+	return availability_reason(c,id) if reason.is_empty() else reason
+
 static func party_invite_reason(c: Dictionary, id: String) -> String:
 	var reason := party_reason(c,id)
 	if not reason.is_empty():
 		return reason
-	var status := Activity.public_status(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60)))
-	if status!="ONLINE":
+	var status := availability_reason(c,id)
+	if not status.is_empty():
 		return status
 	if Dialogue.minute(c) < int(social(c)["party_cooldown"].get(id,0)):
 		return "PARTY INVITE COOLDOWN"
@@ -806,7 +861,7 @@ static func online_count(career: Dictionary) -> int:
 	var hour := queue_hour(career)
 	var day := int(career.get("day", 1))
 	for p in career.get("faceit_players", []):
-		count += int(online_at(str(p["id"]), day, hour) and Activity.can_play(career,p,day,int(career.get("calendar",{}).get("minute",hour*60))))
+		count += int(available(career,str(p["id"]),day,int(career.get("calendar",{}).get("minute",hour*60))))
 	return count
 
 static func role_coverage(team: Array) -> int:
@@ -888,7 +943,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var p := contact_profile(career,id)
 	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
 	var bond := Dialogue.bond(s,id)
-	var can_requeue: bool = Activity.commitment_for(career,id,day,int(career.get("calendar",{}).get("minute",queue_hour(career)*60))).is_empty() and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
+	var can_requeue: bool = availability_reason(career,id).is_empty() and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1
@@ -910,7 +965,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 
 static func consume_invite(career: Dictionary, id: String, accept: bool, room_available: bool) -> bool:
 	var s := social(career)
-	if not id in s["invites"] or (accept and (not room_available or not party_reason(career,id,true).is_empty())):
+	if not id in s["invites"] or (accept and (not room_available or not party_accept_reason(career,id).is_empty())):
 		return false
 	if accept and not id in s["friends"]:
 		s["requeue_until"][id] = Dialogue.minute(career)+180
