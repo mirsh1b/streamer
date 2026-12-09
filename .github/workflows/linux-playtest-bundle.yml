@@ -45,7 +45,8 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$dest/startup.log"; then exit 1; fi
           grep -F 'NEXT ROUND BUILD' "$dest/startup.log"
           printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
-          (cd "$dest" && sha256sum Godot_v4.7.2-stable_linux.x86_64 NextRound.pck > SHA256SUMS)
+          git archive --format=zip --output="$dest/source.zip" "$GITHUB_SHA"
+          (cd "$dest" && sha256sum Godot_v4.7.2-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: NextRound-Linux-playtest-${{ github.sha }}
