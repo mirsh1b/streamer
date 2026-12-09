@@ -171,12 +171,11 @@ static func details(ui,parent: Control) -> VBoxContainer:
 	var content:=VBoxContainer.new()
 	content.name="ChronicleProfileDetails"
 	content.add_theme_constant_override("separation",6)
-	var toggle: Button=ui._button(words(ui,"Show profile details","Подробности профиля")+"  ▾",func():
-		content.visible=not content.visible
-	,false)
+	var toggle: Button=ui._button(words(ui,"Show profile details","Подробности профиля")+"  ▾",func(): pass,false)
 	toggle.name="ChronicleDetailsToggle"
 	toggle.toggle_mode=true
 	toggle.toggled.connect(func(open: bool):
+		content.visible=open
 		toggle.text=words(ui,"Hide profile details","Скрыть подробности профиля")+"  ▴" if open else words(ui,"Show profile details","Подробности профиля")+"  ▾"
 	)
 	parent.add_child(toggle)

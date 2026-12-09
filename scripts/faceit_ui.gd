@@ -765,6 +765,7 @@ static func profile(ui) -> void:
 			rank = i+1
 			break
 	var development := Attributes.ensure(p)
+	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day"))
 	if ui.faceit_workspace:
 		Portal.profile_banner(ui,p,rank)
 
@@ -779,17 +780,27 @@ static func profile(ui) -> void:
 				controls.add_child(avatar_button)
 			else:
 				friendship_controls(ui,controls,id)
+	var social_header: Control = ui.page_container
+	if compact_history:
+		var compact_row := HFlowContainer.new()
+		compact_row.name="ChronicleSocialHeader"
+		compact_row.add_theme_constant_override("h_separation",10)
+		compact_row.add_theme_constant_override("v_separation",4)
+		ui.page_container.add_child(compact_row)
+		social_header=compact_row
 	if id!="you":
 		var status := Rules.presence(ui.career,id,ui.party_ids)
-		ui.page_container.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
+		social_header.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
 		if Accounts.signed_in(ui.career):
 			var message_button: Button = ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true)
 			message_button.name = "ProfileMessage"
 			message_button.disabled = ui.match_busy or ui.activity_busy or not Rules.can_message(ui.career,id)
-			ui.page_container.add_child(message_button)
+			social_header.add_child(message_button)
 	var follower_id := Rules.Followers.key(ui.career,id)
-	var follower_row := HFlowContainer.new()
-	ui.page_container.add_child(follower_row)
+	var follower_row: Control = social_header
+	if not compact_history:
+		follower_row=HFlowContainer.new()
+		ui.page_container.add_child(follower_row)
 	var follower_label: Label = ui._label(("%d подписчиков" if ui.ui_language=="ru" else "%d followers") % Rules.Followers.count(ui.career,follower_id),16,WHITE,true)
 	follower_label.name = "ProfileFollowers"
 	follower_row.add_child(follower_label)
@@ -801,7 +812,6 @@ static func profile(ui) -> void:
 		follower_row.add_child(follow)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
-	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day"))
 	var profile_content: Control = ui.page_container
 	if compact_history:
 		ChronicleUI.build(ui,ui.page_container,p,func(panel: Control):

@@ -49,6 +49,7 @@ func _run() -> void:
 	for section in ["TEAMS","MATCHES","PHASES","HONORS"]:
 		var tab := panel.find_child("ChronicleTab"+section,true,false) as Button
 		assert(is_instance_valid(tab) and tab.is_visible_in_tree())
+		tab.button_pressed=true
 		tab.pressed.emit()
 		await process_frame
 		assert(body.get_meta("section")==section and body.get_child_count()>0)
@@ -64,14 +65,17 @@ func _run() -> void:
 	var toggle := game.find_child("ChronicleDetailsToggle",true,false) as Button
 	var details := game.find_child("ChronicleProfileDetails",true,false) as Control
 	assert(not details.visible)
-	toggle.pressed.emit()
+	toggle.button_pressed=true
 	assert(details.visible)
-	toggle.pressed.emit()
+	toggle.button_pressed=false
 	assert(not details.visible)
-	(panel.find_child("ChronicleTabOVERVIEW",true,false) as Button).pressed.emit()
+	var overview := panel.find_child("ChronicleTabOVERVIEW",true,false) as Button
+	overview.button_pressed=true
+	overview.pressed.emit()
 	root.size=Vector2i(1280,720)
 	for frame in range(5): await process_frame
 	assert(not scroll.get_h_scroll_bar().visible)
+	assert(toggle.get_global_rect().end.y<=scroll.get_global_rect().end.y+2.0,"Chronicle details button must fit the viewport at 1280x720")
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle-1280.png")==OK)
 	game.call("_set_ui_preferences","en",1.0,false,false)
