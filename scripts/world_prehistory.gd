@@ -107,7 +107,7 @@ static func _input_key(players: Array, aliases: Dictionary) -> String:
 
 static func _cache_key(players: Array, aliases: Dictionary) -> String:
 	var source := _input_key(players,aliases)
-	for path in ["match_simulator", "match_performance", "match_rating", "role_system", "role_negotiation", "npc_match_batch", "elo_balance", "player_form", "player_attributes", "living_world", "faceit_accounts", "world_prehistory"]:
+	for path in ["match_simulator", "cs_meta", "match_performance", "match_rating", "role_system", "role_negotiation", "npc_match_batch", "elo_balance", "player_form", "player_attributes", "living_world", "faceit_accounts", "world_prehistory"]:
 		for extension in ["gd","gdc","gd.remap"]:
 			var file := "res://scripts/%s.%s" % [path,extension]
 			if FileAccess.file_exists(file): source += FileAccess.get_sha256(file)

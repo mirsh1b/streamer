@@ -1,4 +1,6 @@
 extends RefCounted
+const CSMeta = preload("res://scripts/cs_meta.gd")
+var meta_snapshot: Dictionary = {}
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
@@ -56,6 +58,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	else:
 		rng.randomize()
 	lobby = lobby.duplicate(true)
+	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
+	if not lobby.is_empty() and int(meta_snapshot["serial"])>0:
+		lobby["cs_meta"]=meta_snapshot.duplicate(true)
 	var pair_snapshot := Chemistry.snapshot(career,lobby)
 	pair_scores = pair_snapshot.get("scores",[])
 	chemistry_active=pair_scores.any(func(v): return not is_equal_approx(float(v),50.0))
@@ -168,6 +173,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
+	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
 		result["role_advantage_ct"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],true)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],false)
 		result["role_advantage_t"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],false)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],true)
@@ -267,6 +273,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var side_index := 0 if i < 5 else 1
 	var role: String = result["scoreboard"][i]["role"]
 	var weapon_power: float = {"PISTOL": 0.0, "SMG": 9.0, "RIFLE": 19.0, "AWP": 23.0}.get(p["weapon"], 0.0)
+	weapon_power += CSMeta.offset(meta_snapshot,"weapon",str(p["weapon"]))
 	var data: Dictionary = p["development"]
 	var a: Dictionary = data["attributes"]
 	var mechanics: float = MatchPerformanceModel.mechanical(a,str(p["weapon"]))
@@ -294,6 +301,10 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 		value += 2.0 if ct_pos == RoleSystem.preferred_ct(str(result["map"]),role) else -1.0
 		value += CTPositions.power(str(p["ct_type"]),step,str(p["weapon"]),true)
 	value += float(MAP_BONUS.get(str(result["map"]).to_upper(), 0.0)) if ct else 0.0
+	if int(meta_snapshot.get("serial",0))>0:
+		if ct: value += CSMeta.offset(meta_snapshot,"map_ct",str(result["map"]).to_upper())
+		if tactic=="BALANCED" or (tactic=="FAST" and step<3) or (tactic=="DEFAULT" and step>=3):
+			value += CSMeta.offset(meta_snapshot,"tactic",tactic)
 	if tactic == "FAST":
 		value += 5.0 if step < 3 else -4.0
 	elif tactic == "DEFAULT":
@@ -339,9 +350,11 @@ func _event(events: Array, kind: String, actor: int, target: int, message: Strin
 	e.merge(extra)
 	events.append(e)
 
-func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dictionary:
+func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dictionary:
 	if finished or result.is_empty():
 		return {}
+	if tactic=="AUTO_META" and int(meta_snapshot.get("serial",0))>0:
+		tactic=CSMeta.pick_tactic(meta_snapshot,rng)
 	if not TACTICS.has(tactic):
 		tactic = "BALANCED"
 	if not BUY_MODES.has(buy_mode):
@@ -357,7 +370,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		_reset_economy(800)
 	elif index >= 24 and (index - 24) % 3 == 0:
 		_reset_economy(10000)
-	var enemy_tactic: String = TACTICS[rng.randi_range(0, TACTICS.size() - 1)]
+	var enemy_tactic: String = CSMeta.pick_tactic(meta_snapshot,rng)
 	var plans: Array[String] = [_auto_plan(0, pistol) if buy_mode == "AUTO" else buy_mode, _auto_plan(1, pistol)]
 	if pistol and buy_mode != "SAVE":
 		plans[0] = "PISTOL"

@@ -1,4 +1,5 @@
 extends RefCounted
+const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
@@ -853,6 +854,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		Respect.refresh_ladder(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
+	var meta_snapshot := CSMeta.snapshot(day)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
@@ -905,6 +907,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		job["lobby"]["cs_meta"]=meta_snapshot
 		Chemistry.freeze(career,job["lobby"],day)
 		jobs.append(job)
 	var batch := Batch.new()
@@ -943,6 +946,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			entry["map"] = result["map"]
 			entry["score"] = "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])]
 			entry["engine_version"] = result["engine_version"]
+			entry["cs_meta_version"] = int(result.get("cs_meta_version",0))
 			entry["day"] = day
 			entry["seed"] = result["seed"]
 			entry["elo_delta"] = int(deltas[id])

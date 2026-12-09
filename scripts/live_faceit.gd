@@ -1,4 +1,5 @@
 extends RefCounted
+const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -221,6 +222,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			lobby["auto_role_seed"] = seed_value
 			lobby["match_start"] = absolute
 		Chemistry.freeze(career,lobby,day)
+		CSMeta.freeze(lobby,day)
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()

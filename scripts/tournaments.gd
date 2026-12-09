@@ -1,4 +1,5 @@
 extends RefCounted
+const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -128,6 +129,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs),"pro_tier":str(event["tier"])}
 		Market.prepare_lobby(lobby, map_name)
 		Chemistry.freeze(c,lobby,day)
+		CSMeta.freeze(lobby,day)
 		# BO3 maps remain sequential: condition and lineups can change after a map.
 		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)
 		if not result.get("anticheat_evidence",{}).is_empty():
