@@ -13,6 +13,7 @@ const Schema = preload("res://scripts/save_schema.gd")
 
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const Reciprocity = preload("res://scripts/party_reciprocity.gd")
+const OpponentReactions = preload("res://scripts/opponent_reactions.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
@@ -731,7 +732,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1, "opponent_contact_until": {}, "opponent_party_offers": {}, "duel_offers": {}}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -754,6 +755,14 @@ static func social(career: Dictionary) -> Dictionary:
 			s["invites"].erase(id)
 			s["invite_expiry"].erase(id)
 			s["requeue_offers"].erase(id)
+	for id in s["opponent_party_offers"].keys():
+		if not id in s["invites"]: s["opponent_party_offers"].erase(id)
+	for id in s["duel_offers"].keys():
+		var offer: Variant = s["duel_offers"][id]
+		if not offer is Dictionary or day>=int(offer.get("expires",0)) or _blocked(s,str(id)) or id in s["muted"] or career.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(str(id))):
+			s["duel_offers"].erase(id)
+	for id in s["opponent_contact_until"].keys():
+		if day>=int(s["opponent_contact_until"][id]): s["opponent_contact_until"].erase(id)
 	for id in s["reciprocal_offers"].keys():
 		if not id in s["invites"]:
 			s["reciprocal_offers"].erase(id)
@@ -986,6 +995,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var prior_invites: Array = s["invites"].duplicate()
 	var prior_requests: Dictionary = s["friend_requests"].duplicate(true)
 	var impression := match_impression(career,result)
+	var opponent_offer := maybe_opponent_reaction(career,result,impression,rng)
 	for p in lobby["ours"]:
 		var id: String = p["id"]
 		if id == "you":
@@ -1038,7 +1048,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		var id := str(p["id"])
 		if not _blocked(s,id) and not id in s["muted"]:
 			_remember(career,s,id,impression,{},true)
-			if float(impression["impact"]) >= 0.65 and int(impression["duel_wins"].get(id,0)) >= 2:
+			if id!=str(opponent_offer.get("id","")) and float(impression["impact"]) >= 0.65 and int(impression["duel_wins"].get(id,0)) >= 2:
 				maybe_invite(career,id,bool(result["won"]),rng,true)
 	var club := str(s["community"])
 	if not club.is_empty():
@@ -1052,9 +1062,10 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		progress["points"] = int(progress["points"]) + (3 if result["won"] else 1) + allies
 		s["community_stats"][club] = progress
 	var offers: Array = []
+	if opponent_offer.get("type","")=="DUEL": offers.append(opponent_offer)
 	for id in s["invites"]:
 		if not id in prior_invites:
-			offers.append({"id":str(id),"type":"PARTY","reason":impression_label(career,str(id))})
+			offers.append({"id":str(id),"type":"PARTY","reason":"RESPECTS YOU AS AN OPPONENT" if s["opponent_party_offers"].has(id) else impression_label(career,str(id))})
 	for id in s["friend_requests"]:
 		var request: Dictionary = s["friend_requests"][id]
 		if request.get("status","") == "INCOMING" and prior_requests.get(id,{}).get("status","") != "INCOMING":
@@ -1221,6 +1232,86 @@ static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 	return true
 
 
+# A standout opponent can become a teammate, a sparring rival, or simply
+# send praise. One reaction per match and the existing daily social budget.
+static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
+	if not Accounts.signed_in(c): return {}
+	var stats := OpponentReactions.standout(result)
+	if stats.is_empty(): return {}
+	var s := social(c)
+	if int(s["social_offer_count"])>=2: return {}
+	var day := int(c.get("day",1))
+	var candidates: Array = []
+	for enemy in result.get("lobby",{}).get("theirs",[]):
+		var id := str(enemy.get("id",""))
+		var p := contact_profile(c,id)
+		if id.is_empty() or id=="you" or p.is_empty() or p.has("retired_day") or _blocked(s,id) or id in s["muted"] or Moderation.banned(c,id,day) or day<int(s["opponent_contact_until"].get(id,0)) or day<int(s["invite_cooldown"].get(id,0)) or id in s["invites"] or s["duel_offers"].has(id): continue
+		var b := Dialogue.bond(s,id)
+		var traits := Dialogue.traits(id)
+		var duels := int(impression.get("duel_wins",{}).get(id,0))
+		var interest := clampf(0.035+maxf(0.0,float(impression.get("impact",0.0)))*0.065+minf(0.12,duels*0.022)+float(traits["sociability"])*0.0007+(0.055 if stats["exceptional"] else 0.0)-float(b["tension"])*0.0015,0.0,0.32)
+		if interest<=0.0: continue
+		candidates.append({"id":id,"weight":interest,"duels":duels})
+	if candidates.is_empty(): return {}
+	var total := 0.0
+	for entry in candidates: total+=float(entry["weight"])
+	if rng.randf()>=minf(0.55,total): return {}
+	var pick := rng.randf()*total
+	var target: Dictionary = candidates[-1]
+	for entry in candidates:
+		pick-=float(entry["weight"])
+		if pick<=0.0: target=entry; break
+	var id := str(target["id"])
+	var p := contact_profile(c,id)
+	var b := Dialogue.bond(s,id)
+	var tone := OpponentReactions.tone(Dialogue.style(id))
+	var compatible := _gap(c,p)<=party_gap(c) or mixed_friend_day(c,s,id)
+	var party_ok := compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
+	var duel_ok := Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=20 and float(stats["kpr"])>=0.95 and int(b["tension"])<75
+	var duel_chance := 0.22+0.12*tone+minf(0.15,float(target["duels"])*0.025)
+	var roll := rng.randf()
+	var kind := "DUEL" if duel_ok and roll<duel_chance else ("PARTY" if party_ok and roll<0.88 else "MESSAGE")
+	var variant := tone*512+rng.randi_range(0,511)
+	var reply := {"ru":OpponentReactions.render(kind,variant,"ru"),"en":OpponentReactions.render(kind,variant,"en")}
+	var message := Dialogue.emit(c,s,id,"PRAISE","OPPONENT_MATCH")
+	if message.is_empty(): return {}
+	message["reply"]=reply
+	message["reaction_kind"]=kind
+	message["reaction_variant"]=variant
+	var thread: Array = s["dm_threads"].get(id,[])
+	thread.push_front(message.duplicate(true))
+	while thread.size()>60: thread.pop_back()
+	s["dm_threads"][id]=thread
+	# A reply is an actual message in the inbox, not a random chat bubble.
+	s["opponent_contact_until"][id]=day+3
+	s["social_offer_count"]=int(s["social_offer_count"])+1
+	s["last_invite_day"]=day
+	if kind=="PARTY":
+		s["invites"].append(id)
+		s["invite_expiry"][id]=day+1
+		s["opponent_party_offers"][id]={"day":day,"kills":stats["kills"],"rating":stats["rating"]}
+		if not id in s["friends"]: s["requeue_offers"][id]=day
+	elif kind=="DUEL":
+		s["duel_offers"][id]={"day":day,"expires":day+2,"mode":"RIFLE","kills":stats["kills"],"rating":stats["rating"]}
+	return {"id":id,"type":kind,"reason":"RESPECTS YOU AS AN OPPONENT"}
+
+static func duel_offer_reason(c: Dictionary,id: String) -> String:
+	var s := social(c)
+	if not Accounts.signed_in(c) or not s["duel_offers"].has(id): return "INVITATION EXPIRED"
+	var p := contact_profile(c,id)
+	var day := int(c.get("day",1))
+	if p.is_empty() or p.has("retired_day") or _blocked(s,id) or id in s["muted"] or Moderation.banned(c,id,day): return "PLAYER UNAVAILABLE"
+	if presence(c,id) not in ["ONLINE","TRAINING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return "PLAYER UNAVAILABLE"
+	if not Activity.can_train_aim(c,p,day,int(c.get("calendar",{}).get("minute",queue_hour(c)*60))): return "PLAYER UNAVAILABLE"
+	return ""
+
+static func decline_duel_offer(c: Dictionary,id: String) -> bool:
+	var s := social(c)
+	if not s["duel_offers"].has(id): return false
+	s["duel_offers"].erase(id)
+	s["opponent_contact_until"][id]=int(c.get("day",1))+5
+	return true
+
 static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomNumberGenerator, rival: bool = false) -> void:
 	var s := social(career)
 	var day := int(career["day"])
@@ -1319,6 +1410,7 @@ static func consume_invite(career: Dictionary, id: String, accept: bool, room_av
 	s["invites"].erase(id)
 	s["invite_expiry"].erase(id)
 	s["requeue_offers"].erase(id)
+	s["opponent_party_offers"].erase(id)
 	var reciprocal: bool = s["reciprocal_offers"].has(id)
 	s["reciprocal_offers"].erase(id)
 	if id in s["friends"]:

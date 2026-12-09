@@ -481,6 +481,24 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 	_remember(c, result, true)
 	return result
 
+# Direct challenges are deliberately unranked: consenting to a rematch
+# cannot be used to select opponents for repeated Elo farming.
+static func play_challenge(c: Dictionary,id: String,seed_value: int) -> Dictionary:
+	if not Rules.duel_offer_reason(c,id).is_empty() or Injuries.blocked(c,int(c.get("day",1))): return {}
+	var p := World.profile(c,id)
+	if p.is_empty(): return {}
+	var s := Rules.social(c)
+	var mode := str(s["duel_offers"][id].get("mode","RIFLE"))
+	if not mode in MODES: return {}
+	var result := simulate(c,p,mode,seed_value)
+	if result.is_empty(): return {}
+	result["friendly_challenge"]=true
+	s["duel_offers"].erase(id)
+	s["opponent_contact_until"][id]=int(c.get("day",1))+3
+	_remember(c,result,false)
+	Form.update(p,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not bool(result["won"]),result["rounds"].size(),true)
+	return result
+
 static func expire(c: Dictionary) -> void:
 	var s := state(c)
 	var cup: Dictionary = s["cup"]

@@ -335,7 +335,7 @@ func open_social_invites() -> void:
 	game.set("faceit_workspace",false)
 	var c: Dictionary = game.get("career")
 	var social: Dictionary = c.get("faceit_social",{})
-	game.set("social_tab","INVITES" if not social.get("invites",[]).is_empty() else "INCOMING")
+	game.set("social_tab","INVITES" if not social.get("invites",[]).is_empty() or not social.get("duel_offers",{}).is_empty() else "INCOMING")
 	game.call("_show_page","SOCIAL")
 
 func refresh_status() -> void:
@@ -370,7 +370,7 @@ func refresh_status() -> void:
 	notification_button.text = tr_ui("Почта","Mail")+(" (%d)"%pending if pending>0 else "")
 	var social_pending := 0
 	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
-		social_pending += social.get("invites",[]).size()
+		social_pending += social.get("invites",[]).size()+social.get("duel_offers",{}).size()
 		for entry in social.get("friend_requests",{}).values():
 			if entry is Dictionary and entry.get("status","")=="INCOMING":
 				social_pending += 1

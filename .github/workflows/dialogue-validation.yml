@@ -5,6 +5,9 @@ on:
       - 'scripts/npc_dialogue_situations.gd'
       - 'scripts/npc_chat_personality.gd'
       - 'scripts/social_dialogue.gd'
+      - 'scripts/opponent_reactions.gd'
+      - 'scripts/aim_hub.gd'
+      - 'tests/opponent_reactions_test.gd'
       - 'scripts/party_reciprocity.gd'
       - 'tests/party_reciprocity_test.gd'
       - 'scripts/social_message_policy.gd'
@@ -42,6 +45,12 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd 2>&1 | tee /tmp/dialogue.log
           grep -F 'PASS: 600 Elo rookie ignored' /tmp/dialogue.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/dialogue.log; then exit 1; fi
+      - name: Validate opponent messages and actual challenges
+        run: |
+          set -o pipefail
+          timeout 150s godot --headless --path . --script res://tests/opponent_reactions_test.gd 2>&1 | tee /tmp/opponent-reactions.log
+          grep -F 'PASS opponent party, real unranked duel' /tmp/opponent-reactions.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' /tmp/opponent-reactions.log; then exit 1; fi
       - name: Validate reciprocal party initiative
         run: |
           set -o pipefail

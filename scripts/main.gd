@@ -4647,7 +4647,20 @@ func _aim_find() -> void:
 	_save_faceit_social()
 	if active_page=="AIM": _show_page("AIM")
 
-func _aim_play(cup: bool = false) -> void:
+func _respond_duel_offer(id: String,accept: bool) -> void:
+	if match_busy or activity_busy or planner_running: return
+	if not accept:
+		if FaceitRules.decline_duel_offer(career,id): _save_faceit_social()
+		return
+	if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,id).is_empty() or not Calendar.reason(career,"AIM_DUEL").is_empty():
+		return
+	faceit_workspace=false
+	aim_tab="DUELS"
+	aim_opponent=""
+	_show_page("AIM")
+	_aim_play(false,id)
+
+func _aim_play(cup: bool = false,challenge_id: String = "") -> void:
 	if match_busy or activity_busy:
 		return
 	Aim.expire(career)
@@ -4655,6 +4668,8 @@ func _aim_play(cup: bool = false) -> void:
 		var event: Dictionary = Aim.state(career)["cup"]
 		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
+	elif not challenge_id.is_empty():
+		if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,challenge_id).is_empty(): return
 	elif aim_opponent.is_empty() or not Aim.queue_pool(career,aim_mode).any(func(p): return str(p["id"])==aim_opponent) or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
 		_show_page("AIM")
@@ -4662,7 +4677,7 @@ func _aim_play(cup: bool = false) -> void:
 	if not Calendar.begin(career, "AIM_DUEL",cup):
 		return
 	var start := Calendar.stamp(career)
-	var result := Aim.cup_match(career) if cup else Aim.ranked(career, aim_opponent, aim_mode, randi())
+	var result := Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi()))
 	aim_opponent = ""
 	if result.is_empty():
 		Calendar.add_energy(career, Calendar.AIM_ENERGY)
