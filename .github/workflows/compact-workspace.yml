@@ -1,0 +1,44 @@
+name: Compact workspace audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/aim_hub_ui.gd'
+      - 'scripts/faceit_portal.gd'
+      - 'scripts/faceit_ui.gd'
+      - 'scripts/stats_ui.gd'
+      - 'scripts/faceit_season_ui.gd'
+      - 'scripts/pro_stats_ui.gd'
+      - 'tests/compact_workspace_test.gd'
+      - '.github/workflows/compact-workspace.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and measure real workspace layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --editor --import --quit 2>&1 | tee test-output/compact-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:' test-output/compact-import.log; then exit 1; fi
+          timeout 300s xvfb-run -a -s '-screen 0 1920x1080x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/compact_workspace_test.gd 2>&1 | tee test-output/compact-layout.log
+          grep -F 'PASS: compact workspace navigation' test-output/compact-layout.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/compact-layout.log; then exit 1; fi
+          grep -E '^AUDIT:|^REMAINING ' test-output/compact-layout.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-workspace-screenshots
+          path: test-output/compact-*
+          if-no-files-found: warn
