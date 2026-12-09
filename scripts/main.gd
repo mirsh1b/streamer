@@ -401,6 +401,10 @@ func _build_pro_scene() -> void:
 			team_row.add_child(_label(str(team["name"]), 10, TEXT, true))
 			tier_card.add_child(team_row)
 			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
+			var roster_names := PackedStringArray()
+			for player_name in team["players"]:
+				roster_names.append(str(player_name))
+			tier_card.add_child(_label("PLAYERS  /  " + ", ".join(roster_names), 9, FAINT, false))
 			_add_rule(tier_card)
 
 	var note := _card(page_container, "SCENE NOTE", "FICTIONAL TEAMS · ORIGINAL PLAYER NAMES", 88)
