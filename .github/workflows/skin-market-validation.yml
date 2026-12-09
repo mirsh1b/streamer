@@ -13,6 +13,7 @@ on:
       - 'tests/npc_finance_test.gd'
       - 'tests/skin_peer_test.gd'
       - 'tests/skin_cases_test.gd'
+      - 'tests/skin_case_ui_test.gd'
       - 'tests/npc_finance_endurance_test.gd'
       - 'scripts/living_world.gd'
       - 'scripts/main.gd'
@@ -52,6 +53,9 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/skin_cases_test.gd 2>&1 | tee cases.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' cases.log; then exit 1; fi
           grep -F 'PASS: skin cases' cases.log
+          timeout 30s godot --headless --path . --script res://tests/skin_case_ui_test.gd 2>&1 | tee case-ui.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' case-ui.log; then exit 1; fi
+          grep -F 'PASS: case panel' case-ui.log
           timeout 240s godot --headless --path . --script res://tests/npc_finance_endurance_test.gd 2>&1 | tee endurance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' endurance.log; then exit 1; fi
           grep -F 'PASS: ten-year economy' endurance.log
