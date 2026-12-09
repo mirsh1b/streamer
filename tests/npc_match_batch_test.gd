@@ -24,6 +24,7 @@ func _run() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	_verify_hot_paths(c)
+	_verify_worker_budget()
 	var jobs: Array = []
 	for i in range(24):
 		var start := 10 + i * 10
@@ -35,10 +36,22 @@ func _run() -> void:
 	var serial: Array = Batch.new().run(jobs, false, true)
 	var serial_usec := Time.get_ticks_usec() - started
 	started = Time.get_ticks_usec()
-	var parallel: Array = Batch.new().run(jobs, true, true)
+	var batch := Batch.new()
+	batch.collect_worker_metrics = true
+	var parallel: Array = batch.run(jobs, true, true)
 	var parallel_usec := Time.get_ticks_usec() - started
 	assert(jobs == frozen, "Workers must never mutate input snapshots.")
 	assert(serial == parallel, "Thread count must not change any round or scoreboard.")
+	var metrics := batch.worker_metrics()
+	assert(int(metrics["peak"])>=1 and int(metrics["peak"])<=int(metrics["budget"]))
+	print("WORKERS actual ",metrics)
+	for limit in [1,2,6,12,24,48]:
+		var limited := Batch.new()
+		limited.worker_limit=limit
+		limited.collect_worker_metrics=true
+		var replay: Array = limited.run(jobs,true,true)
+		assert(replay==serial and jobs==frozen,"Worker limit changed match events: %d"%limit)
+		assert(int(limited.worker_metrics()["peak"])<=limit)
 	var single: Array = await Batch.new().run_cooperative(jobs.slice(0,1),self,true)
 	assert(single==serial.slice(0,1),"Single worker must retain exact full round ledger")
 	var cooperative: Array = await Batch.new().run_cooperative(jobs.slice(0,4),self,true)
@@ -106,3 +119,12 @@ func _verify_hot_paths(c: Dictionary) -> void:
 	var expected := Parties.form(candidates,day,minute).map(func(group: Array) -> Array: return Parties.ids(group))
 	assert(World.open_npc_parties(c)==expected,"Party proposals changed")
 	print("PASS: optimized ladder and profiles, exact ranks and party proposals across ",old.size()," accounts")
+
+func _verify_worker_budget() -> void:
+	for pair in [[1,1],[2,1],[4,2],[8,6],[12,10],[16,14],[24,21],[32,28],[64,56],[128,112]]:
+		assert(Batch.worker_budget(pair[0],256)==pair[1],"Unexpected CPU budget: "+str(pair))
+	assert(Batch.worker_budget(64,3)==3)
+	assert(Batch.worker_budget(64,100,8)==8)
+	assert(Batch.worker_budget(64,100,-1,6)==6)
+	assert(Batch.worker_budget(64,0)==0)
+	print("PASS: adaptive worker budgets for 1 through 128 logical CPUs, pool and job caps")

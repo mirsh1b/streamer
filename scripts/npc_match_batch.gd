@@ -1,7 +1,12 @@
 extends RefCounted
 
 const Roles = preload("res://scripts/role_system.gd")
-const MAX_WORKERS := 6
+## Zero means automatic. A positive limit is useful for diagnostics and restricted hosts.
+var worker_limit: int = 0
+var collect_worker_metrics := false
+var _active_workers := 0
+var _peak_workers := 0
+var _thread_ids := {}
 var _jobs: Array = []
 var _results: Array = []
 var _engine: Script
@@ -37,14 +42,25 @@ static func job(ours: Array, theirs: Array, map_name: String, seed_value: int) -
 # events exist during simulation; only completed scoreboards are retained in
 # the daily batch, unless a caller explicitly requests the full ledger.
 func _execute(index: int) -> void:
+	if collect_worker_metrics:
+		_lock.lock()
+		_active_workers += 1
+		_peak_workers = maxi(_peak_workers,_active_workers)
+		_thread_ids[OS.get_thread_caller_id()] = true
+		_lock.unlock()
 	var item: Dictionary = _jobs[index]
 	var sim = _engine.new()
 	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
 	if not _valid_result(result):
+		if collect_worker_metrics:
+			_lock.lock()
+			_active_workers -= 1
+			_lock.unlock()
 		return
 	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"]}
 	_lock.lock()
 	_results[index] = output
+	if collect_worker_metrics: _active_workers -= 1
 	_lock.unlock()
 
 # Run on the main thread. Tasks are independent; join before applying results
@@ -59,14 +75,35 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 	_detailed = detailed
 	_results = []
 	_results.resize(jobs.size())
+	_active_workers = 0
+	_peak_workers = 0
+	_thread_ids.clear()
 	return true
 
+# No fixed six-thread ceiling. The budget counts logical processors, leaves
+# at least two (or one on a dual-core host) for rendering/coordinator/save work,
+# and increases the reserve on workstation-class CPUs.
+static func worker_budget(logical_cpus: int, jobs: int, pool_limit: int = -1, requested_limit: int = 0) -> int:
+	if jobs <= 0: return 0
+	var cpus := maxi(1,logical_cpus)
+	var reserve := maxi(2,ceili(float(cpus)*0.125))
+	var budget := maxi(1,cpus-reserve)
+	if pool_limit>0: budget=mini(budget,pool_limit)
+	if requested_limit>0: budget=mini(budget,requested_limit)
+	return mini(budget,jobs)
+
 func _workers() -> int:
-	# Leave spare CPU capacity for UI and the save worker.
-	return mini(MAX_WORKERS,maxi(1,OS.get_processor_count()-2))
+	return worker_budget(OS.get_processor_count(),_jobs.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit)
+
+# Read after run()/run_cooperative() has joined all tasks.
+func worker_metrics() -> Dictionary:
+	return {"logical_cpus":OS.get_processor_count(),"budget":_workers(),"peak":_peak_workers,"threads":_thread_ids.size(),"jobs":_jobs.size()}
 
 func _launch() -> int:
-	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),mini(_workers(),_jobs.size()),false,"Full NPC match simulation")
+	# This is required work for a locked career activity, not optional background
+	# prefetch. Low-priority pool quotas can otherwise silently cap parallelism.
+	# Explicit budget still reserves capacity for UI, I/O and coordination.
+	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),_workers(),true,"Full NPC match simulation")
 
 func _collect() -> Array:
 	# Same full engine and seed for a missing worker result.
