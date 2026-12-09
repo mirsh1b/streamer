@@ -1,5 +1,7 @@
 extends Control
 
+const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+
 const BuildInfo = preload("res://scripts/build_info.gd")
 
 const ContractData = preload("res://scripts/career_contract_data.gd")
@@ -881,13 +883,14 @@ func _train(category: String) -> void:
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
-	Attributes.train(career, category)
+	Attributes.train(career, category, DynamicCareer.training_factor(career))
 	Form.update(career,"TRAIN",int(career["day"]))
 	var role_data: Dictionary = Roles.player_data(career)
 	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
-		Roles.train(role_data,role,1.0)
+		Roles.train(role_data,role,DynamicCareer.training_factor(career))
 	ProCareer.tick(career, 6)
+	DynamicCareer.activity(career, "TRAINING")
 	Calendar.record(career, "TRAINING", start, category)
 	_finish_activity()
 
@@ -1883,6 +1886,12 @@ func _career_action(action: String, tag: String = "") -> void:
 		_finish_activity()
 		return
 	match action:
+		"dynamic_goal":
+			DynamicCareer.choose_goal(career, tag)
+		"transfer_request":
+			DynamicCareer.request_transfer(career)
+		"transfer_withdraw":
+			DynamicCareer.withdraw_request(career)
 		"trial":
 			ProCareer.start_trial(career, tag)
 		"sign":
@@ -1944,6 +1953,7 @@ func _build_career() -> void:
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, "AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances" % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
 	_career_line(summary,"BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d" % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
+	_build_dynamic_career(page_container)
 	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
 	if deal.is_empty() and s["amateur"].is_empty():
 		var input := LineEdit.new()
@@ -2004,7 +2014,7 @@ func _build_career() -> void:
 		if int(offer["rounds"]) < 3:
 			_career_button(market,"REQUEST +15% SALARY","negotiate_salary",tag)
 			_career_button(market,"REQUEST +25% WIN BONUS","negotiate_bonus",tag)
-		if s["loan"].is_empty() and ClubMarket.affordable(career,tag,int(offer["daily"]),int(deal.get("buyout",0)),int(offer.get("win_bonus",0))):
+		if s["loan"].is_empty() and ClubMarket.affordable(career,tag,int(offer["daily"]),DynamicCareer.transfer_fee(career),int(offer.get("win_bonus",0))):
 			_career_button(market,"ACCEPT CONTRACT — "+tag,"sign",tag,true)
 		else:
 			_career_line(market,"Transfer currently unavailable: budget or active loan.")
@@ -2056,10 +2066,11 @@ func _train_role(role: String) -> void:
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal: Dictionary = Roles.player_data(career)
-	Roles.train(personal,role,2.4)
+	Roles.train(personal,role,2.4 * DynamicCareer.training_factor(career))
 	Attributes.train_role(career, role)
 	Form.update(career,"TRAIN",int(career["day"]))
 	ProCareer.tick(career, 6)
+	DynamicCareer.activity(career, "TRAINING")
 	Calendar.record(career, "TRAINING", start, role)
 	_finish_activity()
 
@@ -2071,6 +2082,10 @@ func _t(value: String) -> String:
 func _build_inbox() -> void:
 	_add_page_header("NOTIFICATIONS", "Career inbox", "Recent match results and club messages.")
 	var club := _card(page_container, "CLUB INBOX", "", 0)
+	var dynamic_news: Array = DynamicCareer.state(career)["events"]
+	for index in range(mini(5, dynamic_news.size())):
+		var entry: Dictionary = dynamic_news[index]
+		_career_line(club, "%s %d · %s · %s" % [_t("DAY"), entry["day"], _t(str(entry["kind"])), str(entry.get("detail", ""))])
 	var award_news := _card(page_container, "AWARDS", "", 0)
 	var news: Array = Awards.state(career)["news"]
 	for index in range(mini(8, news.size())):
@@ -2294,6 +2309,7 @@ func _calendar_rest() -> void:
 	await _timed_activity("REST", Calendar.REST_MINUTES)
 	Calendar.add_energy(career, Calendar.REST_ENERGY)
 	Form.update(career,"REST",int(career["day"]))
+	DynamicCareer.activity(career, "REST")
 	Calendar.record(career, "REST", start)
 	_finish_activity()
 
@@ -2326,6 +2342,7 @@ func _calendar_sleep() -> void:
 		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
 		_refresh_clock()
 	Calendar.add_energy(career, 100)
+	DynamicCareer.activity(career, "SLEEP")
 	Calendar.record(career, "SLEEP", sleep_start)
 	_finish_activity()
 
@@ -2636,3 +2653,44 @@ func _aim_enter_cup() -> void:
 		return
 	if Aim.enter_cup(career, aim_mode, randi()):
 		_save_faceit_social()
+
+
+func _build_dynamic_career(parent: Control) -> void:
+	var d := DynamicCareer.state(career)
+	var ps := ContractData.state(career)
+	var card := _card(parent, "DYNAMIC CAREER", _t(str(d["phase"])), 0)
+	var motivation := float(d["motivation"])
+	card.add_child(_label("%s: %.0f / 100 · %s: %+.1f" % [_t("MOTIVATION"),motivation,_t("MATCH POWER"),DynamicCareer.modifier(career)],15,ACCENT if motivation>=50.0 else RED,true))
+	card.add_child(_progress(motivation,ACCENT if motivation>=50.0 else RED))
+	_career_line(card,"%s: %d · %s: %d · %s: %d" % [_t("BREAKTHROUGHS"),d["breakthroughs"],_t("CRISES"),d["crises"],_t("COMEBACKS"),d["comebacks"]])
+	var goal: Dictionary = d["goal"]
+	if goal.get("status","")=="ACTIVE":
+		_career_line(card,"%s · %s · %d/%d · %s %d" % [_t("PERSONAL GOAL"),_t(str(goal["kind"])),goal["progress"],goal["target"],_t("DAY"),goal["deadline"]],true)
+		card.add_child(_progress(100.0*float(goal["progress"])/maxf(1.0,float(goal["target"])),ACCENT))
+	else:
+		if not goal.is_empty():
+			_career_line(card,"%s · %s" % [_t(str(goal.get("kind",""))),_t(str(goal.get("status","")))])
+		_career_line(card,_t("CHOOSE A 14-DAY GOAL"))
+		var actions := HFlowContainer.new()
+		card.add_child(actions)
+		for kind in DynamicCareer.GOALS:
+			if kind=="PRO FORM" and ps["contract"].is_empty() and ps["trial"].is_empty():
+				continue
+			if kind=="COMEBACK" and d["phase"]!="CAREER CRISIS" and int(ps["bench_since"])==0 and int(d["released_day"])==0:
+				continue
+			_career_button(actions,_t(str(kind))+" · "+str(DynamicCareer.TARGETS[kind]),"dynamic_goal",str(kind))
+	_career_line(card,"%s: %d · %s: %d" % [_t("GOAL COMPLETED"),d["completed"],_t("GOAL MISSED"),d["failed"]])
+	var request: Dictionary = d["request"]
+	if not request.is_empty():
+		_career_line(card,"%s · %s" % [_t("TRANSFER REQUEST"),_t(str(request.get("status","")))],true)
+		if request.get("status","")=="PENDING":
+			_career_line(card,"%s %d" % [_t("DECISION DAY"),request["decision_day"]])
+		elif request.get("status","")=="APPROVED":
+			_career_line(card,"%s $%d · %s %d" % [_t("REDUCED BUYOUT"),DynamicCareer.transfer_fee(career),_t("DAY"),request["expires"]])
+		if request.get("status","") in ["PENDING","APPROVED"]:
+			_career_button(card,"WITHDRAW TRANSFER REQUEST","transfer_withdraw")
+	if not ps["contract"].is_empty() and ps["loan"].is_empty() and int(career["day"])>=int(d["request_cooldown"]) and not request.get("status","") in ["PENDING","APPROVED"]:
+		_career_button(card,"REQUEST TRANSFER","transfer_request")
+	for index in range(mini(6,d["events"].size())):
+		var entry: Dictionary = d["events"][index]
+		_career_line(card,"%s %d · %s · %s" % [_t("DAY"),entry["day"],_t(str(entry["kind"])),str(entry.get("detail",""))])

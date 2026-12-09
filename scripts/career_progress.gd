@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -46,5 +48,6 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	Moderation.observe_result(career, result)
 	career["last_match"] = result
 	CareerStats.record(career, result)
+	DynamicCareer.match_result(career, "FACEIT", float(result["player_rating"]), bool(result["won"]))
 	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
 	FaceitRules.sync_season(career)

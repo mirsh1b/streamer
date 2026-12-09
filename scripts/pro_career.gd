@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const ContractData = preload("res://scripts/career_contract_data.gd")
 
@@ -137,7 +139,7 @@ static func scout(c: Dictionary) -> void:
 	var current: Dictionary = s["contract"]
 	var current_tier: int = -1 if current.is_empty() else TIERS.find(current["tier"])
 	for i in range(2, -1, -1):
-		if i < current_tier:
+		if i < current_tier and not (i == current_tier - 1 and (DynamicCareer.transfer_approved(c) or int(s["bench_since"]) > 0)):
 			continue
 		var exposure: int = int(Accounts.primary(c, "matches", 0)) if i == 0 else int(s["appearances"].get(TIERS[i - 1], 0))
 		if exposure < (8 if i == 0 else 10) or not eligible(c, i):
@@ -150,7 +152,7 @@ static func scout(c: Dictionary) -> void:
 			if tag == current.get("tag", "") or tag == s["trial"].get("tag", ""):
 				continue
 			_world_script().ensure_world(c)
-			if not _market_script().affordable(c,tag,int(terms(tag)["daily"]),int(current.get("buyout",0))):
+			if not _market_script().affordable(c,tag,int(terms(tag)["daily"]),DynamicCareer.transfer_fee(c)):
 				continue
 			var exists := false
 			for invite in s["invitations"] + s["offers"]:
@@ -204,7 +206,7 @@ static func negotiate(c: Dictionary, tag: String, salary_percent: int, bonus_per
 		item["rounds"] = int(item["rounds"]) + 1
 		var salary := roundi(float(item["daily"]) * clampf(float(salary_percent)/100.0, 1.0, 1.4))
 		var bonus := roundi(float(item["win_bonus"]) * clampf(float(bonus_percent)/100.0, 1.0, 1.5))
-		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]) and _market_script().affordable(c,tag,salary,int(state(c)["contract"].get("buyout",0)),bonus):
+		if salary + maxi(0, bonus-int(item["win_bonus"]))/3.0 <= float(item["cap"]) and _market_script().affordable(c,tag,salary,DynamicCareer.transfer_fee(c),bonus):
 			item["daily"] = salary
 			item["win_bonus"] = bonus
 			note(c, "%s accepted your counteroffer." % tag)
@@ -253,6 +255,8 @@ static func loan(c: Dictionary, tag: String) -> bool:
 	s["paid_through"] = int(c["day"])
 	s["confidence"] = 60
 	s["bench_since"] = 0
+	DynamicCareer.withdraw_request(c)
+	DynamicCareer.event(c, "LOAN STARTED", tag)
 	note(c, "Loan to %s until day %d." % [tag,deal["end"]])
 	return true
 
@@ -331,6 +335,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	return true
 
 static func tick(c: Dictionary, recovery: int = 0) -> void:
+	DynamicCareer.tick(c)
 	var s := state(c)
 	var day := int(c["day"])
 	_world_script().ensure_world(c)
@@ -352,6 +357,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 				s["paid_through"] = day
 				s["confidence"] = 55
 				s["bench_since"] = 0
+				DynamicCareer.event(c, "LOAN ENDED", str(parent["tag"]))
 				note(c,"Loan ended; returned to " + str(parent["tag"]))
 				if day >= int(parent["end"]):
 					release(c,"Parent contract expired")
@@ -362,6 +368,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 			var contest: Dictionary = _market_script().competition(c,str(contract["tag"]))
 			if int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-4.0:
 				s["bench_since"] = 0
+				DynamicCareer.event(c, "STARTING SPOT REGAINED", str(contract["tag"]))
 				note(c, "Coach restored your starting spot.")
 			elif day - int(s["bench_since"]) >= 14:
 				release(c, "Released after unsuccessful bench period")
@@ -392,9 +399,11 @@ static func _update_selection(c: Dictionary) -> void:
 	if int(s["bench_since"]) == 0 and (int(s["confidence"]) <= 25 or (not grace and (gap > 12.0 or (int(s["confidence"]) < 65 and gap > 6.0)))):
 		s["bench_since"] = int(c["day"])
 		var rivals: Array = contest["rivals"]
+		DynamicCareer.event(c, "BENCHED", str(deal["tag"]))
 		note(c,"Lost %s starting spot to %s." % [contest["role"],str(rivals[0]["name"]) if not rivals.is_empty() else "the reserve"])
 	elif int(s["bench_since"]) > 0 and int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-2.0:
 		s["bench_since"] = 0
+		DynamicCareer.event(c, "STARTING SPOT REGAINED", str(deal["tag"]))
 		note(c,"Won back the starting spot in " + str(contest["role"]))
 
 
@@ -402,6 +411,7 @@ static func release(c: Dictionary, reason: String) -> void:
 	var s := state(c)
 	if s["contract"].is_empty():
 		return
+	DynamicCareer.released(c, str(s["contract"]["tag"]), reason)
 	note(c, "%s — %s." % [reason, s["contract"]["tag"]])
 	s["contract"] = {}
 	s["loan"] = {}
@@ -452,11 +462,11 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 		return false
 	var previous: Dictionary = s["contract"]
 	_world_script().ensure_world(c)
-	if not _market_script().affordable(c,tag,int(deal["daily"]),int(previous.get("buyout",0)),int(deal.get("win_bonus",0))):
+	if not _market_script().affordable(c,tag,int(deal["daily"]),DynamicCareer.transfer_fee(c),int(deal.get("win_bonus",0))):
 		note(c,"Transfer blocked: club cannot afford the contract.")
 		return false
 	if not previous.is_empty():
-		var fee := int(previous.get("buyout",0))
+		var fee := DynamicCareer.transfer_fee(c)
 		_market_script().transfer(c,str(previous["tag"]),tag,fee)
 		s["transfer_fees"] = int(s["transfer_fees"])+fee
 		s["transfer_history"].push_front({"from":previous["tag"],"to":deal["tag"],"fee":fee,"day":c["day"]})
@@ -477,6 +487,7 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	s["bench_since"] = 0
 	s["coach_relation"] = 65
 	s["next_scout"] = int(c["day"]) + 14
+	DynamicCareer.signed(c, tag, str(previous.get("tag", "")))
 	return true
 
 static func renew(c: Dictionary) -> bool:
@@ -555,6 +566,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	_world_script().ensure_world(c)
 	var rating := float(result["player_rating"])
 	var won := bool(result["won"])
+	DynamicCareer.match_result(c, "TRIAL" if trial_match else "OFFICIAL", rating, won)
 	if result.has("scoreboard"):
 		Form.update(c,"MATCH",int(c["day"]),rating,won,result.get("rounds",[]).size())
 	var history: Array = s["history"]
@@ -570,8 +582,10 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 			if mean >= 1.0 or (int(deal["wins"]) >= 2 and mean >= 0.90):
 				deal["offer"] = true
 				deal["expires"] = int(c["day"]) + 7
+				DynamicCareer.event(c, "TRIAL PASSED", str(deal["tag"]))
 				note(c, "%s offered you a contract." % deal["tag"])
 			else:
+				DynamicCareer.event(c, "TRIAL FAILED", str(deal["tag"]))
 				note(c, "%s declined after the trial." % deal["tag"])
 				s["trial"] = {}
 				s["next_scout"] = maxi(int(s["next_scout"]), int(c["day"]) + 7)

@@ -119,12 +119,12 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 		a[key] = snappedf(minf(maxf(old, potential), old + amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)), 0.001)
 	_record_peak(data)
 
-static func train(profile: Dictionary, focus: String) -> bool:
+static func train(profile: Dictionary, focus: String, intensity: float = 1.0) -> bool:
 	if not FOCUS.has(focus):
 		return false
 	var data := ensure(profile)
 	_note_training(data, 1.0)
-	_improve(data, FOCUS[focus], 0.85)
+	_improve(data, FOCUS[focus], 0.85 * clampf(intensity, 0.65, 1.15))
 	profile["skill"] = overall(data)
 	return true
 

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
@@ -39,6 +41,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		rng.seed = seed
 	else:
 		rng.randomize()
+	var career_motivation: float = DynamicCareer.modifier(career)
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	lobby = lobby.duplicate(true)
@@ -97,7 +100,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
-		var condition_power: float = Form.modifier(condition)
+		var condition_power: float = Form.modifier(condition) + (career_motivation if human else 0.0)
 		var row := {"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
