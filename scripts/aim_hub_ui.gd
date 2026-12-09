@@ -1,98 +1,572 @@
 extends RefCounted
+
 const Aim = preload("res://scripts/aim_hub.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
-const GREEN := Color("#c4f447")
-const WHITE := Color("#edf3fa")
-const MUTED := Color("#a5b5c5")
-const RED := Color("#f65057")
+const Assets = preload("res://scripts/visual_assets.gd")
+const BG := Color("#0e1013")
+const PANEL := Color("#15181c")
+const ALT := Color("#1b1e23")
+const LINE := Color("#303338")
+const ORANGE := Color("#ff5900")
+const WHITE := Color("#f0f1f3")
+const MUTED := Color("#969ba4")
+const GREEN := Color("#62d65d")
+const RED := Color("#ff555b")
+const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER"]
+const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
 
-static func _localized(ui, en: String, ru: String) -> String:
+static func tr(ui, en: String, ru: String) -> String:
 	return ru if ui.ui_language == "ru" else en
+
+static func surface(fill: Color, edge: Color = LINE, pad: int = 8) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill
+	s.border_color = edge
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(5)
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = pad
+	s.content_margin_bottom = pad
+	return s
+
+static func platform_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 14
+	t.set_color("font_color", "Label", WHITE)
+	t.set_color("font_color", "Button", WHITE)
+	t.set_color("font_hover_color", "Button", WHITE)
+	t.set_color("font_disabled_color", "Button", MUTED)
+	for kind in ["Button","OptionButton"]:
+		t.set_stylebox("normal", kind, surface(ALT))
+		t.set_stylebox("hover", kind, surface(Color("#26292e"), ORANGE))
+		t.set_stylebox("pressed", kind, surface(Color("#3a251b"), ORANGE))
+		t.set_stylebox("disabled", kind, surface(PANEL))
+	t.set_stylebox("panel", "PanelContainer", surface(PANEL))
+	t.set_stylebox("background", "ProgressBar", surface(Color("#282b30"), Color("#282b30"), 0))
+	t.set_stylebox("fill", "ProgressBar", surface(ORANGE, ORANGE, 0))
+	return t
+
+static func label(value: String, font_size: int = 14, color: Color = WHITE, wrap: bool = false) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+	return l
+
+static func column(parent: Control, gap: int = 8) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.add_theme_constant_override("separation", gap)
+	parent.add_child(c)
+	return c
+
+static func row(parent: Control, gap: int = 8) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_theme_constant_override("separation", gap)
+	parent.add_child(r)
+	return r
+
+static func panel(parent: Control, title: String = "", edge: Color = LINE, fill: Color = PANEL, pad: int = 10) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", surface(fill, edge, pad))
+	parent.add_child(p)
+	var c := column(p, 8)
+	if not title.is_empty():
+		c.add_child(label(title, 17, WHITE, true))
+	return c
+
+static func action(parent: Control, title: String, callback: Callable, primary: bool = false, selected: bool = false, height: int = 34) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.tooltip_text = title
+	b.custom_minimum_size.y = height
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", surface(ORANGE if primary else (Color("#382319") if selected else ALT), ORANGE if primary or selected else LINE, 5))
+	b.add_theme_stylebox_override("hover", surface(Color("#ff7127") if primary else Color("#30251e"), ORANGE, 5))
+	b.add_theme_stylebox_override("pressed", surface(Color("#d94700") if primary else Color("#42281b"), ORANGE, 5))
+	b.add_theme_stylebox_override("disabled", surface(Color("#202226"), LINE, 5))
+	b.add_theme_color_override("font_color", ORANGE if selected and not primary else WHITE)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+static func metric(parent: Control, caption: String, value: String, tint: Color = WHITE) -> void:
+	var c := column(parent, 3)
+	c.add_child(label(caption, 12, MUTED, true))
+	var l := label(value, 24, tint)
+	l.custom_minimum_size.y = 28
+	c.add_child(l)
+
+static func meter(parent: Control, value: float, maximum: float = 100.0, height: int = 6) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = maxf(1.0, maximum)
+	bar.value = clampf(value, 0.0, bar.max_value)
+	bar.custom_minimum_size.y = height
+	bar.show_percentage = false
+	parent.add_child(bar)
+	return bar
+
+static func line(parent: Control, left: String, right: String, tint: Color = WHITE) -> void:
+	var r := row(parent, 5)
+	var a := label(left, 13, MUTED, true)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(a)
+	var b := label(right, 13, tint, true)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(b)
+
+static func heading(parent: Control, title: String, subtitle: String) -> void:
+	parent.add_child(label(title, 27, WHITE, true))
+	parent.add_child(label(subtitle, 13, MUTED, true))
+
+static func avatar(parent: Control, ui, id: String, size_value: int = 30) -> void:
+	parent.add_child(Assets.view(Assets.account_avatar(ui.career, id), Vector2(size_value, size_value)))
+
+static func name_for(ui, id: String) -> String:
+	if id == "you":
+		return str(ui.career.get("player_name", "PLAYER"))
+	if id.is_empty():
+		return "—"
+	var p := World.profile(ui.career, id)
+	return str(p.get("name", id))
+
+static func winrate(wins: int, count: int) -> String:
+	return "%.1f%%" % (100.0 * float(wins) / count) if count > 0 else "—"
+
+static func _tab_name(ui, tab: String) -> String:
+	match tab:
+		"DUELS": return tr(ui, "Duels", "Дуэли")
+		"CUPS": return tr(ui, "Cups", "Кубки")
+		"HISTORY": return tr(ui, "History", "История")
+		_: return tr(ui, "Ladder", "Ладдер")
 
 static func build(ui) -> void:
 	Aim.expire(ui.career)
 	var s := Aim.state(ui.career)
 	var cal := Calendar.state(ui.career)
-	var busy: bool = ui.match_busy or ui.activity_busy
-	ui._add_page_header("AIM HUB / 1V1", _localized(ui, "Prove your mechanics", "Докажи свой аим"), _localized(ui, "Separate duel rating. No FACEIT Elo changes.", "Отдельный рейтинг дуэлей. Elo FACEIT не меняется."))
-	var summary: VBoxContainer = ui._card(ui.page_container, _localized(ui,"YOUR AIM CAREER","КАРЬЕРА В АИМКАХ"), "", 0)
-	summary.add_child(ui._label(_localized(ui,"%d AIM ELO  ·  %d W / %d L  ·  %d 🏆","%d AIM ELO · %d побед / %d поражений · %d кубков") % [int(s["elo"]),int(s["wins"]),int(s["losses"]),int(s["titles"])], 23, GREEN, true))
-	summary.add_child(ui._label(_localized(ui,"Peak: %d · Duels today: %d/6","Пик: %d · Дуэлей сегодня: %d/6") % [int(s["peak"]),int(cal["aim"])], 14, MUTED, false))
-	var controls: VBoxContainer = ui._card(ui.page_container, _localized(ui,"RANKED DUEL","РЕЙТИНГОВАЯ ДУЭЛЬ"), _localized(ui,"FIRST TO 13 · 15 MIN · 8 ENERGY","ДО 13 · 15 МИН · 8 ЭНЕРГИИ"), 0)
-	var picker := OptionButton.new()
-	for mode in Aim.MODES:
-		picker.add_item({"RIFLE": "Винтовки", "PISTOL": "Пистолеты", "AWP": "AWP"}.get(mode, mode) if ui.ui_language == "ru" else mode)
-	picker.select(maxi(0,Aim.MODES.find(ui.aim_mode)))
-	picker.disabled = busy
-	picker.item_selected.connect(Callable(ui,"_aim_select_mode"))
-	controls.add_child(picker)
-	controls.add_child(ui._label("%s · %s %.1f / 100" % [ui._t(str(Aim.MAPS[ui.aim_mode])),_localized(ui,"Mechanical strength","Механическая сила"),Aim.power(ui.career,ui.aim_mode)], 17, WHITE, true))
+	var busy: bool = ui.activity_busy or ui.match_busy
+	var root := panel(ui.page_container, "", Color("#202328"), BG, 4)
+	root.name = "AimHubWebsite"
+	root.theme = platform_theme()
+	var browser := row(root, 6)
+	var back := action(browser, "‹", Callable(ui, "_aim_close"), false, false, 32)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.custom_minimum_size.x = 40
+	back.disabled = busy
+	var address := panel(browser, "", LINE, ALT, 5)
+	address.add_child(label("aimhub.next-round.local / " + str(ui.aim_tab).to_lower(), 13, MUTED))
+	var close := action(browser, "×", Callable(ui, "_aim_close"), false, false, 32)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.custom_minimum_size.x = 40
+	close.disabled = busy
+	var layout := row(root, 8)
+	var wide: bool = ui.get_viewport_rect().size.x >= 1060.0
+	if wide:
+		var side := panel(layout, "", LINE, BG, 8)
+		var sidebar := side.get_parent() as Control
+		sidebar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		side.custom_minimum_size.x = 138
+		side.add_child(label("NEXT ROUND",20))
+		side.add_child(label("AIM HUB",17,ORANGE))
+		side.add_child(label(tr(ui,"WEB PLATFORM","ВЕБ-ПЛАТФОРМА"),10,MUTED))
+		for tab in TABS:
+			var b := action(side,_tab_name(ui,tab),Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.disabled = busy
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.add_child(spacer)
+		var exit := action(side,tr(ui,"← Career","← Карьера"),Callable(ui,"_aim_close"))
+		exit.disabled = busy
+	var page := column(layout, 10)
+	var top := panel(page, "", LINE, BG, 7)
+	var tabs := row(top, 4)
+	for tab in TABS:
+		var b := action(tabs, _tab_name(ui, tab), Callable(ui, "_aim_switch_tab").bind(tab), false, ui.aim_tab == tab, 38)
+		b.name = "AimTab" + tab
+		b.disabled = busy
+	var profile := row(top, 8)
+	avatar(profile, ui, "you", 30)
+	var nick := label(str(ui.career.get("player_name", "PLAYER")), 15)
+	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile.add_child(nick)
+	var rating_label := label("AIM Elo  %d" % int(s["elo"]), 15, ORANGE)
+	rating_label.custom_minimum_size.x = 100
+	profile.add_child(rating_label)
+	var energy := label(tr(ui, "Energy %d/100", "Энергия %d/100") % int(cal["energy"]), 13, MUTED)
+	energy.custom_minimum_size.x = 108
+	energy.name = "AimEnergy"
+	profile.add_child(energy)
+	if ui.activity_busy and ui.activity_name == "AIM_DUEL":
+		var live := panel(page, tr(ui, "DUEL IN PROGRESS", "ДУЭЛЬ ИДЁТ"), ORANGE)
+		live.name = "AimLive"
+		live.add_child(label(tr(ui, "The match is being played. The result will appear here.", "Матч идёт. Результат появится здесь после завершения."), 16, MUTED, true))
+		var progress := meter(live, float(ui.activity_progress), 100.0, 10)
+		progress.name = "AimLiveProgress"
+		return
+	match ui.aim_tab:
+		"CUPS": _cups(ui, page, s)
+		"HISTORY": _history(ui, page, s)
+		"LADDER": _ladder(ui, page, s)
+		_: _duels(ui, page, s, cal)
+
+static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
+	heading(page, tr(ui, "Ranked 1v1 duels", "Рейтинговые дуэли 1v1"), tr(ui, "Separate AIM Elo • FACEIT rating is unaffected", "Отдельный AIM Elo • рейтинг FACEIT не меняется"))
+	var stats := row(panel(page), 7)
+	metric(stats, "AIM Elo", str(int(s["elo"])), ORANGE)
+	metric(stats, tr(ui, "Peak", "Пик"), str(int(s["peak"])))
+	metric(stats, tr(ui, "Wins", "Победы"), str(int(s["wins"])), GREEN)
+	metric(stats, tr(ui, "Losses", "Поражения"), str(int(s["losses"])), RED)
+	metric(stats, "Winrate", winrate(int(s["wins"]), int(s["played"])))
+	metric(stats, tr(ui, "Cups", "Кубки"), str(int(s["titles"])), ORANGE)
+	var horizontal: bool = ui.get_viewport_rect().size.x >= 1060.0
+	var content: Control = row(page, 10) if horizontal else column(page)
+	var left := column(content)
+	left.size_flags_stretch_ratio = 1.65
+	var selection := panel(left, tr(ui, "SELECT DISCIPLINE", "ВЫБЕРИ ДИСЦИПЛИНУ"))
+	var modes := row(selection, 8)
+	var art := {"RIFLE": "MIRAGE", "PISTOL": "NUKE", "AWP": "ANUBIS"}
+	for i in range(Aim.MODES.size()):
+		var mode: String = Aim.MODES[i]
+		var selected: bool = ui.aim_mode == mode
+		var card := panel(modes, "", ORANGE if selected else LINE, Color("#292019") if selected else ALT, 5)
+		var picture := Assets.view(Assets.map_art(art[mode]), Vector2(0, 92))
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		card.add_child(picture)
+		var choose := action(card, mode, Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
+		choose.name = "AimMode" + mode
+		choose.disabled = ui.match_busy or ui.activity_busy
+		var caption := label(str(Aim.MAPS[mode]), 12, MUTED)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(caption)
+	var mechanics := panel(left, tr(ui, "MECHANICAL STRENGTH", "МЕХАНИЧЕСКАЯ СИЛА"))
+	var power := Aim.power(ui.career, ui.aim_mode)
+	mechanics.add_child(label("%.1f / 100" % power, 29, WHITE))
+	meter(mechanics, power)
 	var weights: Dictionary = Aim.WEIGHTS[ui.aim_mode]
 	var labels := {"aim":"Аим","reaction":"Реакция","spray":"Спрей","movement":"Движение","crosshair":"Прицел","clutch":"Самообладание","positioning":"Позиция"}
 	for key in weights:
-		controls.add_child(ui._label("%s · %.0f%%" % [labels[key] if ui.ui_language == "ru" else Attributes.LABELS[key], float(weights[key])*100.0], 12, MUTED, false))
-	var reason := Calendar.reason(ui.career,"AIM_DUEL")
-	var search: Button = ui._button(_localized(ui,"FIND OPPONENT","НАЙТИ СОПЕРНИКА"),Callable(ui,"_aim_find"),true)
-	search.disabled = busy or not reason.is_empty()
-	controls.add_child(search)
+		var r := row(mechanics, 6)
+		var l := label(str(labels.get(key,key)) if ui.ui_language == "ru" else str(Attributes.LABELS.get(key,key)), 13, MUTED, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(l)
+		var bar := meter(r, float(weights[key]) * 100.0)
+		bar.custom_minimum_size.x = 60
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var value := label("%.0f%%" % (float(weights[key])*100.0), 13)
+		value.custom_minimum_size.x = 42
+		r.add_child(value)
+	var right := column(content)
+	var today := panel(right, tr(ui, "TODAY", "ДУЭЛИ СЕГОДНЯ"))
+	today.add_child(label("%d / %d" % [int(cal["aim"]), Calendar.MAX_AIM], 26, ORANGE))
+	var slots := row(today, 4)
+	for i in range(Calendar.MAX_AIM):
+		var c := ColorRect.new()
+		c.color = ORANGE if i < int(cal["aim"]) else Color("#34373b")
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.custom_minimum_size.y = 7
+		slots.add_child(c)
+	line(today, tr(ui, "Energy", "Энергия"), "%d / 100" % int(cal["energy"]))
+	meter(today, float(cal["energy"]))
+	var rules := panel(right, tr(ui, "MATCH RULES", "ПРАВИЛА ДУЭЛИ"))
+	line(rules, tr(ui, "Format", "Формат"), "1v1")
+	line(rules, tr(ui, "First to", "До"), tr(ui, "13 rounds", "13 раундов"))
+	line(rules, tr(ui, "Duration", "Длительность"), tr(ui, "%d min", "%d мин") % Calendar.AIM_MINUTES)
+	line(rules, tr(ui, "Energy cost", "Стоимость"), str(Calendar.AIM_ENERGY))
+	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
+	line(rules, tr(ui, "Discipline W / games", "Победы / дуэли"), "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
+	var reason := Calendar.reason(ui.career, "AIM_DUEL")
+	var controls := panel(right, "", ORANGE if not ui.aim_opponent.is_empty() else LINE)
 	if not ui.aim_opponent.is_empty():
-		var p := World.profile(ui.career,ui.aim_opponent)
+		var p := World.profile(ui.career, ui.aim_opponent)
 		if not p.is_empty():
-			controls.add_child(ui._profile_button(str(p["id"]),"%s · %d AIM ELO" % [p["name"],Aim.rating(ui.career,p)]))
-			var play: Button = ui._button(_localized(ui,"PLAY DUEL","ИГРАТЬ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false),true)
-			play.disabled = busy or not reason.is_empty()
-			controls.add_child(play)
+			controls.add_child(label(tr(ui, "OPPONENT FOUND", "СОПЕРНИК НАЙДЕН"), 13, GREEN))
+			var r := row(controls)
+			avatar(r, ui, str(p["id"]), 42)
+			var info := column(r, 2)
+			info.add_child(label(str(p["name"]), 19))
+			info.add_child(label("%d AIM Elo" % Aim.rating(ui.career,p), 14, ORANGE))
+			var play := action(controls,tr(ui,"▶ PLAY DUEL","▶ ИГРАТЬ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false),true,false,43)
+			play.name = "AimPlay"
+			play.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+	var search := action(controls,tr(ui,"FIND DUEL","НАЙТИ ДУЭЛЬ") if ui.aim_opponent.is_empty() else tr(ui,"Find another opponent","Найти другого соперника"),Callable(ui,"_aim_find"),ui.aim_opponent.is_empty(),false,44)
+	search.name = "AimFind"
+	search.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
 	if not reason.is_empty():
-		controls.add_child(ui._label(reason,12,RED,false))
-	var discipline: Dictionary = s["mode_stats"].get(ui.aim_mode, {})
-	controls.add_child(ui._label(_localized(ui,"Discipline record: %d wins / %d duels","Статистика дисциплины: %d побед / %d дуэлей") % [int(discipline.get("wins",0)),int(discipline.get("played",0))],13,MUTED,false))
+		controls.add_child(label(ui._t(reason), 13, RED, true))
+	elif not ui.aim_notice.is_empty():
+		controls.add_child(label(ui.aim_notice, 13, MUTED, true))
+
+static func cup_pairs(cup: Dictionary) -> Array:
+	var stages: Array = [[], [], []]
+	var entrants: Array = cup.get("roster", []).duplicate()
+	for stage in range(3):
+		var played: Array = cup.get("results", []).filter(func(r: Dictionary) -> bool: return int(r.get("stage",-1)) == stage)
+		var next: Array = []
+		for i in range(4 >> stage):
+			var pair := {"a": str(entrants[i*2]) if i*2 < entrants.size() else "", "b": str(entrants[i*2+1]) if i*2+1 < entrants.size() else "", "score":"—:—", "winner":""}
+			if i < played.size():
+				pair = played[i]
+			stages[stage].append(pair)
+			next.append(str(pair.get("winner","")))
+		entrants = next
+	return stages
+
+class BracketLines extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(18, 272)
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var pairs := 2 if name == "QuarterLinks" else 1
+		var unit := size.y / float(pairs * 2)
+		for i in range(pairs):
+			var y1 := (float(i * 2) + 0.5) * unit
+			var y2 := y1 + unit
+			var middle := size.x * 0.5
+			var ink := Color("#ff5900")
+			draw_line(Vector2(0,y1), Vector2(middle,y1), ink, 1.5)
+			draw_line(Vector2(0,y2), Vector2(middle,y2), ink, 1.5)
+			draw_line(Vector2(middle,y1), Vector2(middle,y2), ink, 1.5)
+			draw_line(Vector2(middle,(y1+y2)*0.5), Vector2(size.x,(y1+y2)*0.5), ink, 1.5)
+
+static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
+	var bracket := panel(parent, tr(ui,"TOURNAMENT BRACKET","СЕТКА ТУРНИРА"))
+	bracket.name = "AimCupBracket"
+	var stages := cup_pairs(cup)
+	var headers := row(bracket, 18)
+	for caption in [tr(ui,"Quarterfinal","Четвертьфинал"), tr(ui,"Semifinal","Полуфинал"), tr(ui,"Final","Финал")]:
+		var h := label(caption, 12, MUTED, true)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		headers.add_child(h)
+	var body := row(bracket, 0)
+	for stage in range(3):
+		var col := column(body, 0)
+		col.custom_minimum_size.y = 272
+		for pair in stages[stage]:
+			var cellbox := VBoxContainer.new()
+			cellbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			cellbox.alignment = BoxContainer.ALIGNMENT_CENTER
+			col.add_child(cellbox)
+			var mine: bool = pair.get("a","") == "you" or pair.get("b","") == "you"
+			var c := panel(cellbox,"",ORANGE if mine else LINE,ALT,4)
+			var scores: PackedStringArray = str(pair.get("score","—:—")).split(":")
+			for i in range(2):
+				var id := str(pair.get("a" if i==0 else "b",""))
+				var r := row(c,4)
+				if not id.is_empty():
+					avatar(r,ui,id,20)
+				var tint := ORANGE if id=="you" else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE)
+				var n := label(name_for(ui,id),13,tint)
+				n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r.add_child(n)
+				var score := label(scores[i] if scores.size()==2 else "—",14,tint)
+				score.custom_minimum_size.x = 24
+				r.add_child(score)
+		if stage < 2:
+			var links := BracketLines.new()
+			links.name = "QuarterLinks" if stage == 0 else "SemiLinks"
+			body.add_child(links)
+
+static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var cup: Dictionary = s["cup"]
-	var tournament: VBoxContainer = ui._card(ui.page_container,_localized(ui,"WEEKLY AIM CUP","ЕЖЕНЕДЕЛЬНЫЙ AIM CUP"),_localized(ui,"8 PLAYERS · SINGLE ELIMINATION · $200 WINNER","8 ИГРОКОВ · НА ВЫЛЕТ · $200 ЧЕМПИОНУ"),0)
-	tournament.add_child(ui._label(_localized(ui,"Requires 5 duels. One entry per 7 days.","Нужно 5 дуэлей. Одна заявка за 7 дней."),13,MUTED,false))
-	if cup.get("status","") == "ACTIVE":
-		var names := [_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
-		var rival := World.profile(ui.career,str(cup["remaining"][1]))
-		tournament.add_child(ui._label("%s · %s · %s" % [names[int(cup["stage"])],ui._t(str(cup["mode"])),rival.get("name","?")],18,GREEN,true))
-		tournament.add_child(ui._label(_localized(ui,"Deadline: day %d","До дня %d") % int(cup["deadline"]),12,MUTED,false))
-		var next: Button = ui._button(_localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true)
-		next.disabled = busy or not reason.is_empty()
-		tournament.add_child(next)
-		var remaining: Array = cup["remaining"]
-		for i in range(0,remaining.size(),2):
-			var left := World.profile(ui.career,str(remaining[i]))
-			var right := World.profile(ui.career,str(remaining[i+1]))
-			tournament.add_child(ui._label("%s  —  %s" % [left.get("name",remaining[i]),right.get("name",remaining[i+1])],13,WHITE,false))
+	heading(page,tr(ui,"AIM CUP — WEEKLY TOURNAMENT","AIM CUP — ЕЖЕНЕДЕЛЬНЫЙ ТУРНИР"),tr(ui,"8 players • Single elimination • First to 13","8 игроков • На вылет • До 13 раундов"))
+	var summary := row(panel(page), 8)
+	metric(summary,tr(ui,"Players","Игроков"),"8")
+	metric(summary,tr(ui,"Format","Формат"),"1v1")
+	metric(summary,tr(ui,"Discipline","Дисциплина"),str(cup.get("mode",ui.aim_mode)),ORANGE)
+	metric(summary,tr(ui,"Winner prize","Приз чемпиона"),"$%d" % int(Aim.PRIZES[3]),ORANGE)
+	var content: Control = row(page,10) if ui.get_viewport_rect().size.x >= 1060.0 else column(page)
+	var side := column(content)
+	var conditions := panel(side,tr(ui,"ENTRY REQUIREMENTS","УСЛОВИЯ УЧАСТИЯ"))
+	var active: bool = cup.get("status","") == "ACTIVE"
+	line(conditions,tr(ui,"Play five duels","Сыграть 5 дуэлей"),"%d / 5" % mini(5,int(s["played"])),GREEN if int(s["played"])>=5 else MUTED)
+	line(conditions,tr(ui,"Next entry day","Следующая заявка"),str(int(s["next_cup_day"])))
+	if active:
+		var names := [tr(ui,"Quarterfinal","Четвертьфинал"),tr(ui,"Semifinal","Полуфинал"),tr(ui,"Final","Финал")]
+		conditions.add_child(label(names[clampi(int(cup["stage"]),0,2)],19,ORANGE))
+		line(conditions,tr(ui,"Opponent","Соперник"),name_for(ui,str(cup["remaining"][1])))
+		line(conditions,tr(ui,"Deadline day","До дня"),str(int(cup["deadline"])))
+		var next := action(conditions,tr(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
+		next.name = "AimCupPlay"
+		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty()
 	else:
-		var enter: Button = ui._button(_localized(ui,"ENTER CUP","ВСТУПИТЬ В КУБОК"),Callable(ui,"_aim_enter_cup"),true)
-		enter.disabled = busy or int(s["played"]) < 5 or int(ui.career["day"]) < int(s["next_cup_day"])
-		tournament.add_child(enter)
-		tournament.add_child(ui._label(_localized(ui,"Next entry: day %d","Следующая заявка: день %d") % int(s["next_cup_day"]),12,MUTED,false))
-	for match_row in cup.get("results",[]):
-		var a := str(match_row["a"])
-		var b := str(match_row["b"])
-		var pa := World.profile(ui.career,a)
-		var pb := World.profile(ui.career,b)
-		tournament.add_child(ui._label("%s %s %s" % [pa.get("name",a),match_row["score"],pb.get("name",b)],13,WHITE,false))
-	if cup.has("champion"):
-		var champion := World.profile(ui.career,str(cup["champion"]))
-		tournament.add_child(ui._label(_localized(ui,"Champion: %s","Чемпион: %s") % champion.get("name",cup["champion"]),15,GREEN,true))
-	if not s["history"].is_empty():
-		var last: Dictionary = s["history"][0]
-		var report: VBoxContainer = ui._card(ui.page_container, _localized(ui,"LAST DUEL","ПОСЛЕДНЯЯ ДУЭЛЬ"), str(last["map"]),0)
-		report.add_child(ui._label("%d : %d · %s" % [last["our_score"],last["enemy_score"],last["name"]],26,GREEN if last["won"] else RED,true))
-		var flow := HFlowContainer.new()
-		report.add_child(flow)
-		for round_winner in last["rounds"]:
-			flow.add_child(ui._badge("W" if int(round_winner)==0 else "L",GREEN if int(round_winner)==0 else RED,Color("#090e17")))
-	var history: VBoxContainer = ui._card(ui.page_container,_localized(ui,"DUEL HISTORY","ИСТОРИЯ ДУЭЛЕЙ"),_localized(ui,"LAST 40 MATCHES","ПОСЛЕДНИЕ 40 МАТЧЕЙ"),0)
-	for r in s["history"]:
-		history.add_child(ui._label("%s · %s · %d:%d · %+d ELO" % [r["name"],ui._t(str(r["mode"])),r["our_score"],r["enemy_score"],r["elo_delta"]],13,GREEN if r["won"] else RED,false))
-	var board: VBoxContainer = ui._card(ui.page_container,_localized(ui,"AIM LADDER","РЕЙТИНГ АИМА"),_localized(ui,"TOP 15 · SAME NPC WORLD","ТОП-15 · ЕДИНЫЙ МИР NPC"),0)
-	var rows := Aim.ladder(ui.career)
-	var rank := 0
-	for row in rows:
-		rank += 1
-		if rank <= 15 or row["id"] == "you":
-			board.add_child(ui._profile_button(str(row["id"]), "#%d · %s · %d" % [rank,row["name"],row["elo"]],24))
+		var enter := action(conditions,tr(ui,"ENTER CUP","ЗАЯВИТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)
+		enter.name = "AimCupEnter"
+		enter.disabled = ui.match_busy or ui.activity_busy or int(s["played"])<5 or int(ui.career["day"])<int(s["next_cup_day"])
+		if cup.has("champion"):
+			line(conditions,tr(ui,"Champion","Чемпион"),name_for(ui,str(cup["champion"])),GREEN)
+	var rules := panel(side,tr(ui,"RULES","ПРАВИЛА"))
+	rules.add_child(label(tr(ui,"One entry every seven days. Cup duels do not change AIM Elo.","Одна заявка за 7 дней. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
+	line(rules,tr(ui,"Finalist prize","Приз финалиста"),"$%d" % int(Aim.PRIZES[2]))
+	var body := column(content)
+	body.size_flags_stretch_ratio = 2.4
+	_bracket(ui,body,cup)
+	if cup.is_empty():
+		body.add_child(label(tr(ui,"The bracket will appear once you enter the cup.","Сетка заполнится после подачи заявки."),14,MUTED,true))
+
+static func cell(parent: Control, value: String, width: float, tint: Color = WHITE, expand: bool = false) -> Label:
+	var l := label(value,13,tint)
+	l.custom_minimum_size.x = width
+	if expand:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+static func _history(ui, page: Control, s: Dictionary) -> void:
+	heading(page,tr(ui,"Duel history","История дуэлей"),tr(ui,"Last 40 matches • Ranked and cup games","Последние 40 матчей • Рейтинг и кубки"))
+	var source: Array = s["history"]
+	var indices: Array = []
+	for i in range(source.size()):
+		if not source[i] is Dictionary:
+			continue
+		if ui.aim_history_filter == "ALL" or str(source[i].get("mode","")) == ui.aim_history_filter:
+			indices.append(i)
+	var content: Control = row(page,10) if ui.get_viewport_rect().size.x >= 1100.0 else column(page)
+	var history := panel(content,tr(ui,"MATCHES","МАТЧИ"))
+	history.size_flags_stretch_ratio = 1.3
+	var filter := OptionButton.new()
+	filter.name = "AimHistoryFilter"
+	for mode in FILTERS:
+		filter.add_item(tr(ui,"All disciplines","Все дисциплины") if mode=="ALL" else mode)
+	filter.select(maxi(0,FILTERS.find(ui.aim_history_filter)))
+	filter.item_selected.connect(Callable(ui,"_aim_filter_history"))
+	history.add_child(filter)
+	var head := row(history,4)
+	cell(head,tr(ui,"Day","День"),37,MUTED)
+	cell(head,tr(ui,"Opponent","Соперник"),60,MUTED,true)
+	cell(head,tr(ui,"Mode","Режим"),52,MUTED)
+	cell(head,tr(ui,"Score","Счёт"),45,MUTED)
+	cell(head,"Elo",41,MUTED)
+	var pages := maxi(1, ceili(float(indices.size())/10.0))
+	ui.aim_history_page = clampi(ui.aim_history_page,0,pages-1)
+	var start: int = ui.aim_history_page * 10
+	var visible := indices.slice(start,start+10)
+	if not int(ui.aim_history_index) in visible:
+		ui.aim_history_index = int(visible[0]) if not visible.is_empty() else -1
+	for idx in visible:
+		var r: Dictionary = source[idx]
+		var tint := GREEN if bool(r.get("won",false)) else RED
+		var selected: bool = int(idx)==int(ui.aim_history_index)
+		var linebox := panel(history,"",ORANGE if selected else LINE,Color("#302319") if selected else ALT,3)
+		var rrow := row(linebox,4)
+		cell(rrow,str(int(r.get("day",1))),37,MUTED)
+		var opponent := action(rrow,str(r.get("name","—")),Callable(ui,"_aim_pick_history").bind(int(idx)),false,selected,28)
+		opponent.custom_minimum_size.x = 60
+		cell(rrow,str(r.get("mode","—")),52)
+		cell(rrow,"%d:%d" % [int(r.get("our_score",0)),int(r.get("enemy_score",0))],45,tint)
+		cell(rrow,"%+d" % int(r.get("elo_delta",0)) if bool(r.get("ranked",false)) else "—",41,tint)
+	if visible.is_empty():
+		history.add_child(label(tr(ui,"No duels yet.","Дуэлей пока нет."),16,MUTED,true))
+	var pager := row(history)
+	var prev := action(pager,"‹",Callable(ui,"_aim_history_turn").bind(-1))
+	prev.disabled = ui.aim_history_page==0
+	var counter := label("%d / %d" % [ui.aim_history_page+1,pages],14,MUTED)
+	counter.custom_minimum_size.x = 52
+	pager.add_child(counter)
+	var next := action(pager,"›",Callable(ui,"_aim_history_turn").bind(1))
+	next.disabled = ui.aim_history_page+1>=pages
+	var detail := panel(content,tr(ui,"DUEL REPORT","РАЗБОР ДУЭЛИ"))
+	detail.name = "AimHistoryDetail"
+	if ui.aim_history_index < 0:
+		detail.add_child(label(tr(ui,"Choose a completed duel.","Выбери завершённую дуэль."),14,MUTED,true))
+		return
+	var last: Dictionary = source[ui.aim_history_index]
+	var tint := GREEN if bool(last.get("won",false)) else RED
+	detail.add_child(label("%s · %s" % [str(last.get("mode","")),str(last.get("map",""))],13,MUTED))
+	var duel := row(detail)
+	var a := column(duel,4)
+	avatar(a,ui,"you",42)
+	a.add_child(label(name_for(ui,"you"),16))
+	var score := label("%d : %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))],29,tint)
+	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	duel.add_child(score)
+	var b := column(duel,4)
+	avatar(b,ui,str(last.get("b","")),42)
+	b.add_child(label(str(last.get("name","—")),16))
+	detail.add_child(label(tr(ui,"Victory","Победа") if bool(last.get("won",false)) else tr(ui,"Defeat","Поражение"),17,tint))
+	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else tr(ui,"Cup • unchanged","Кубок • без изменений"),tint)
+	line(detail,tr(ui,"Round wins / losses","Раунды: победы / поражения"),"%d / %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))])
+	line(detail,tr(ui,"Day","День"),str(int(last.get("day",1))))
+	detail.add_child(label(tr(ui,"ROUND TIMELINE","ХРОНОЛОГИЯ РАУНДОВ"),13,MUTED))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation",4)
+	detail.add_child(flow)
+	var number := 0
+	for winner in last.get("rounds",[]):
+		number += 1
+		var won := int(winner)==0
+		var block := PanelContainer.new()
+		block.add_theme_stylebox_override("panel",surface(Color("#21412b") if won else Color("#492429"),GREEN if won else RED,4))
+		block.custom_minimum_size = Vector2(24,25)
+		block.tooltip_text = "%d: %s" % [number,"W" if won else "L"]
+		flow.add_child(block)
+		var l := label(str(number),12,GREEN if won else RED)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		block.add_child(l)
+	detail.add_child(label(tr(ui,"Only recorded match data is shown.","Показаны только сохранённые данные дуэли."),12,MUTED,true))
+
+static func _ladder(ui, page: Control, s: Dictionary) -> void:
+	heading(page,tr(ui,"AIM HUB ladder","Ладдер AIM HUB"),tr(ui,"Top 15 • Ranked by AIM Elo • All disciplines","Топ-15 • По AIM Elo • Все дисциплины"))
+	var ranks := Aim.ladder(ui.career)
+	var own_rank := 0
+	for i in range(ranks.size()):
+		if ranks[i]["id"] == "you":
+			own_rank = i+1
+			break
+	var summary := row(panel(page))
+	metric(summary,tr(ui,"Your rank","Твоё место"),"#%d" % own_rank,ORANGE)
+	metric(summary,"AIM Elo",str(int(s["elo"])),ORANGE)
+	metric(summary,tr(ui,"Peak","Пик"),str(int(s["peak"])))
+	metric(summary,"Winrate",winrate(int(s["wins"]),int(s["played"])))
+	var board := panel(page)
+	board.name = "AimLadderTable"
+	var r := row(board,5)
+	cell(r,"#",30,MUTED)
+	cell(r,tr(ui,"Player","Игрок"),100,MUTED,true)
+	cell(r,"AIM Elo",72,MUTED)
+	cell(r,tr(ui,"Peak","Пик"),54,MUTED)
+	cell(r,tr(ui,"Duels","Дуэли"),50,MUTED)
+	cell(r,tr(ui,"W / L","В / П"),60,MUTED)
+	cell(r,"Winrate",60,MUTED)
+	cell(r,tr(ui,"Power","Сила"),54,MUTED)
+	for i in range(mini(15,ranks.size())):
+		_ladder_row(ui,board,ranks[i],i+1,s)
+	if own_rank>15:
+		_ladder_row(ui,board,ranks[own_rank-1],own_rank,s)
+	board.add_child(label(tr(ui,"— means no recorded AIM match statistic for this NPC.","— означает, что статистика дуэлей этого NPC ещё не записана."),12,MUTED,true))
+
+static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Dictionary) -> void:
+	var own: bool = p["id"]=="you"
+	var c := panel(board,"",ORANGE if own else LINE,Color("#332219") if own else (ALT if rank%2==0 else PANEL),3)
+	var r := row(c,5)
+	cell(r,str(rank),30,ORANGE if own or rank<=3 else MUTED)
+	var person := row(r,4)
+	person.custom_minimum_size.x = 100
+	avatar(person,ui,str(p["id"]),24)
+	var nick := label(str(p["name"]),14,ORANGE if own else WHITE)
+	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	person.add_child(nick)
+	cell(r,str(int(p["elo"])),72,ORANGE if own else WHITE)
+	cell(r,str(int(s["peak"])) if own else "—",54)
+	cell(r,str(int(s["played"])) if own else "—",50)
+	cell(r,"%d / %d" % [int(s["wins"]),int(s["losses"])] if own else "—",60)
+	cell(r,winrate(int(s["wins"]),int(s["played"])) if own else "—",60)
+	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
+	cell(r,"%.1f" % Aim.power(profile,ui.aim_mode) if not profile.is_empty() else "—",54)

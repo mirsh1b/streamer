@@ -528,6 +528,13 @@ func _show_page(page_id: String) -> void:
 	if page_container == null:
 		return
 	_apply_page_theme(page_id)
+	# AIM alone has a full-window website shell.
+	shell_sidebar.visible = page_id != "AIM"
+	shell_topbar.visible = page_id != "AIM"
+	if page_id == "AIM":
+		shell_background.color = AimUI.BG
+		page_container.theme = AimUI.platform_theme()
+		page_scroll.add_theme_stylebox_override("panel",_make_style(AimUI.BG,AimUI.BG,0))
 
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
