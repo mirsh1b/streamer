@@ -90,6 +90,37 @@ func run() -> void:
 	assert(U.verify(app.local) and app.launched.is_empty(),"Installation must not launch automatically")
 	await click("Play")
 	assert(app.launched.size()==1)
+	assert(app.status.text.contains("Не удалось запустить"))
+	await click("LaunchRecovery")
+	assert(app.opened.back()==ProjectSettings.globalize_path(U.directory(app.local)))
+	# Exercise recovery using a real disposable Linux child (not a fake PID).
+	if OS.get_name()=="Linux":
+		var child := OS.create_process("/bin/sleep",PackedStringArray(["60"]))
+		assert(child>0 and OS.is_process_running(child))
+		app.game_pid=child
+		app.game_ready=false
+		app.launch_cancelled=false
+		app.launch_started_ms=Time.get_ticks_msec()-app.LAUNCH_SLOW_MS-1000
+		app.refresh()
+		assert(app.play.disabled and app.recovery_button.text=="Отменить запуск")
+		await click("LaunchRecovery")
+		var confirm := app.find_child("ConfirmCancelLaunch",true,false) as ConfirmationDialog
+		assert(confirm!=null)
+		# Cancel dialog must never terminate anything.
+		confirm.canceled.emit()
+		await process_frame
+		assert(OS.is_process_running(child))
+		await click("LaunchRecovery")
+		confirm=app.find_child("ConfirmCancelLaunch",true,false) as ConfirmationDialog
+		assert(confirm!=null)
+		confirm.confirmed.emit()
+		for i in range(150):
+			if app.game_pid<0: break
+			await create_timer(0.02).timeout
+		assert(app.game_pid<0 and not OS.is_process_running(child))
+		assert(not app.play.disabled and app.status.text.contains("Запуск отменён"))
+		assert(U.verify(app.local),"Cancelling must not touch the installed files")
+		print("PASS: stalled launch explicit cancellation, retry and direct folder recovery")
 	assert(app.installed_label.text=="a".repeat(12) and app.available_label.text==app.installed_label.text)
 	assert(app.installed_label.tooltip_text=="a".repeat(40))
 	assert(app.available_label.get_theme_color("font_color")==Color("55d578"))

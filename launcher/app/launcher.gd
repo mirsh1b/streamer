@@ -18,6 +18,9 @@ var launch_serial := 0
 var launch_started_ms := 0
 var launch_poll_ms := 0
 var game_ready := false
+var launch_cancelled := false
+var recovery_button: Button
+const LAUNCH_SLOW_MS := 15000
 var launch_worker: Thread
 var spawn_worker: Thread
 var migration_worker: Thread
@@ -330,8 +333,11 @@ func build() -> void:
 	progress.add_theme_stylebox_override("fill",style(ORANGE,ORANGE,8))
 	add_child(progress)
 	percent = label("0%",Rect2(1034,604,70,37),22,WHITE,true)
-	details = label("Сборки загружаются из GitHub Releases",Rect2(526,641,465,30),16,MUTED)
+	details = label("Сборки загружаются из GitHub Releases",Rect2(526,641,280,30),16,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
+	recovery_button = button("Папка игры",Rect2(812,646,180,30),launch_recovery)
+	recovery_button.name = "LaunchRecovery"
+	recovery_button.add_theme_font_size_override("font_size",14)
 	var logs := button("Логи",Rect2(1002,646,92,30),show_download_log)
 	logs.name = "DownloadLogs"
 	logs.add_theme_font_size_override("font_size",14)
@@ -489,6 +495,7 @@ func refresh() -> void:
 	check_button.disabled = locked
 	play.text = "ЗАПУСК…" if launching or (game_pid>0 and not game_ready) else ("ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ")
 	play.tooltip_text = "Запустить установленную версию без скачивания обновлений"
+	_refresh_launch_recovery()
 	update_button.text = "ПРОДОЛЖИТЬ" if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
 	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
 	discard_patch.visible = not pending_patch.is_empty()
@@ -943,9 +950,59 @@ func discard_pending() -> void:
 	status.text = "Можно выбрать новое обновление"
 	refresh()
 
+# Never terminate a game automatically because its log is slow or missing.
+# The explicit recovery action targets only a child PID created by this launcher.
+func _slow_launch() -> bool:
+	return game_pid>0 and not game_ready and not launch_cancelled and Time.get_ticks_msec()-launch_started_ms>=LAUNCH_SLOW_MS
+
+func _refresh_launch_recovery() -> void:
+	if not is_instance_valid(recovery_button): return
+	var stalled := _slow_launch()
+	recovery_button.text = "Отменить запуск" if stalled else "Папка игры"
+	recovery_button.tooltip_text = "Только если окно игры не появилось. Требуется подтверждение." if stalled else "Открыть папку установленной игры для прямого запуска EXE"
+	recovery_button.disabled = not stalled and (launching or _game_running() or not U.valid(local) or (busy and not checking_remote))
+
+func launch_recovery() -> void:
+	if _slow_launch():
+		var target := game_pid
+		var dialog := ConfirmationDialog.new()
+		dialog.name = "ConfirmCancelLaunch"
+		dialog.title = "Остановить зависший запуск?"
+		dialog.dialog_text = "Останови процесс только если окно игры не появилось. Если игра уже открылась, нажми «Отмена». Сохранения и файлы установки не удаляются."
+		dialog.ok_button_text = "Остановить запуск"
+		dialog.confirmed.connect(func(): _cancel_launch(target))
+		dialog.confirmed.connect(dialog.queue_free)
+		dialog.canceled.connect(dialog.queue_free)
+		add_child(dialog)
+		dialog.popup_centered(Vector2i(640,220))
+		return
+	if U.valid(local) and not launching and not _game_running() and (not busy or checking_remote):
+		open_folder(U.directory(local))
+
+func _cancel_launch(target: int) -> void:
+	# A delayed confirmation cannot kill a different launch or a ready game.
+	if target<=0 or target!=game_pid or not _slow_launch(): return
+	if FileAccess.file_exists(GAME_LOG) and FileAccess.get_file_as_string(GAME_LOG).contains("MENU READY:"):
+		game_ready=true
+		status.text="Игра запущена · главное меню готово"
+		refresh()
+		return
+	if not OS.is_process_running(target): return
+	var err := OS.kill(target)
+	log_download("Запуск: ручная остановка PID %d · код %d"%[target,err])
+	if err==OK:
+		launch_cancelled=true
+		status.text="Остановка запуска…"
+		details.text="После остановки можно повторить"
+	else:
+		status.text="Не удалось остановить запуск"
+		details.text="Код %d · открой Логи"%err
+	refresh()
+
 func launch_installed() -> void:
 	if (busy and not checking_remote) or _game_running(): return
 	launch_serial+=1
+	launch_cancelled=false
 	if not U.launch_present(local):
 		status.text = "Файлы игры отсутствуют · нажми «Проверить файлы»"
 		details.text = "Обновление не запускается автоматически"
@@ -1245,7 +1302,7 @@ func _process(_delta: float) -> void:
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
 	if game_pid>0:
 		var now := Time.get_ticks_msec()
-		if not game_ready and now-launch_poll_ms>=500:
+		if not game_ready and not launch_cancelled and now-launch_poll_ms>=500:
 			launch_poll_ms=now
 			var startup := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
 			if startup.contains("MENU READY:"):
@@ -1254,14 +1311,18 @@ func _process(_delta: float) -> void:
 				details.text="Установленная версия · без обновления"
 				log_download("Запуск: MENU READY")
 				refresh()
-			elif now-launch_started_ms>=15000:
+			elif _slow_launch():
 				status.text="Игра ещё загружается…"
-				details.text="Медленный запуск · подробности в логах"
+				details.text="Если окна нет — отмени запуск"
+				details.tooltip_text="Проверь, появилось ли окно игры. Можно остановить зависший запуск и попробовать снова."
+				_refresh_launch_recovery()
 		if not OS.is_process_running(game_pid):
 			var was_ready := game_ready
-			log_download("Запуск: процесс %d завершился · MENU READY=%s"%[game_pid,str(was_ready)])
+			var was_cancelled := launch_cancelled
+			log_download("Запуск: процесс %d завершился · MENU READY=%s · отменён=%s"%[game_pid,str(was_ready),str(was_cancelled)])
 			game_pid=-1
 			game_ready=false
-			status.text="Игра закрыта · готов к запуску" if was_ready else "Игра закрылась до главного меню"
-			details.text="Нажми «Логи» для причины ошибки" if not was_ready else "Можно играть без обновления"
+			launch_cancelled=false
+			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready else "Игра закрылась до главного меню")
+			details.text="Можно играть без обновления" if was_ready or was_cancelled else "Нажми «Логи» для причины ошибки"
 			refresh()
