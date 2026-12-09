@@ -322,7 +322,8 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 34
 		button.clip_text = true
-		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else key),selected)
+		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else key),false)
+		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
 		button.add_theme_stylebox_override("normal",ui._make_style(Color("#442317") if selected else Color("#131315"),ORANGE if selected else Color("#131315"),3))
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
@@ -349,7 +350,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	search.placeholder_text = words(ui,"Search FACEIT · Enter","Поиск в FACEIT · Enter")
 	search.custom_minimum_size.x = 180
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	search.editable = not busy and signed
+	search.editable = not busy and logged_in
 	search.text_submitted.connect(_submit_search.bind(ui,search))
 	top.add_child(search)
 	var account := orange_button(ui,Accounts.nickname(c) if logged_in else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
@@ -419,6 +420,7 @@ static func _friends(ui, parent: Control) -> void:
 	var social := Rules.social(c)
 	var card := panel(ui,parent,words(ui,"FRIENDS","ДРУЗЬЯ")+" · "+str(social["friends"].size()))
 	var count := 0
+	var live := World.live_ids(c)
 	for id in social["friends"]:
 		if count>=5:
 			break
@@ -430,8 +432,18 @@ static func _friends(ui, parent: Control) -> void:
 		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(32,32)))
 		var info := _column(row,85)
 		line(ui,info,str(player["name"]),13,WHITE,true)
-		var status := Rules.friend_status(c,str(id))
-		line(ui,info,ui._t(status),11,Color("#61d66c") if status=="ONLINE" or status=="PARTY" else MUTED)
+		var status := "OFFLINE"
+		if player.has("retired_day"):
+			status = "RETIRED"
+		elif Moderation.banned(c,str(id)):
+			status = "BANNED"
+		elif ui.party_ids.has(id):
+			status = "PARTY"
+		elif live.has(Accounts.owner_id(str(id))):
+			status = "IN MATCH"
+		elif str(id) in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(str(id),int(c["day"]),Rules.queue_hour(c)):
+			status = "ONLINE"
+		line(ui,info,ui._t(status),11,Color("#61d66c") if status in ["ONLINE","PARTY"] else MUTED)
 		var action := orange_button(ui,"›",Callable(ui,"_open_profile").bind(str(id)),false)
 		action.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(action)
@@ -461,12 +473,12 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 		var j := archive.size()-(history.size()-i)
 		if j>=0 and j<archive.size():
 			var archived: Dictionary = archive[j]
-			map_name = str(archived.get("map",map_name))
-			score = str(archived.get("score",score))
-			if archived.has("elo_delta"):
-				delta = "%+d" % int(archived["elo_delta"])
-			elif archived.has("delta"):
-				delta = "%+d" % int(archived["delta"])
+			# Only enrich a history row when it is demonstrably the same match.
+			if int(archived.get("number",-1))==int(profile["matches"])-(history.size()-1-i) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
+				map_name = str(archived.get("map",map_name))
+				score = str(archived.get("score",score))
+				if archived.has("delta"):
+					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
 			row.add_child(Art.view(Art.map_art(map_name),Vector2(46,27)))
 		line(ui,row,"W" if won else "L",12,Color("#61d66c") if won else Color("#f27479"),true)

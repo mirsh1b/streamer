@@ -461,6 +461,8 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 func _show_page(page_id: String) -> void:
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
+		room_open = false
 	if page_id=="SOCIAL" and not FaceitAccounts.signed_in(career):
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
@@ -2321,7 +2323,10 @@ func _set_ui_preferences(language: String, scale: float, animations: bool, persi
 			remove_child(child)
 			child.queue_free()
 	nav_buttons.clear()
+	var was_faceit := faceit_workspace
+	faceit_workspace = false
 	_build_shell()
+	faceit_workspace = was_faceit
 	_show_page(old_page)
 
 

@@ -144,6 +144,8 @@ func _run() -> void:
 	assert(game.get("faceit_workspace"))
 	assert((game.get("faceit_sidebar") as Control).visible and not (game.get("career_sidebar") as Control).visible)
 	assert((game.get("faceit_top") as Control).visible and not (game.get("career_top") as Control).visible)
+	var portal_search := (game.get("faceit_top") as Control).find_child("FaceitSearch",true,false) as LineEdit
+	assert(portal_search!=null and portal_search.editable)
 	game.call("_exit_faceit_workspace")
 	await process_frame
 	assert(game.get("active_page")=="OVERVIEW" and not game.get("faceit_workspace"))
