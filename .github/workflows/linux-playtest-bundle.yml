@@ -1,0 +1,54 @@
+name: Linux playtest bundle
+run-name: Linux playtest / ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux-playtest-bundle.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Download official engine
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dest="$RUNNER_TEMP/linux-playtest"
+          mkdir -p "$dest"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$dest"
+          chmod +x "$dest/Godot_v4.7.2-stable_linux.x86_64"
+          "$dest/Godot_v4.7.2-stable_linux.x86_64" --version
+      - name: Export and smoke-test standalone PCK
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/linux-playtest"
+          engine="$dest/Godot_v4.7.2-stable_linux.x86_64"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          "$engine" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          "$engine" --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/export.log"; then exit 1; fi
+          test -s "$dest/NextRound.pck"
+          mkdir -p "$RUNNER_TEMP/playtest-home"
+          (cd "$RUNNER_TEMP/playtest-home" && XDG_DATA_HOME="$RUNNER_TEMP/playtest-home" timeout 90s "$engine" --headless --main-pack "$dest/NextRound.pck" --max-fps 60 --quit-after 300 2>&1 | tee "$dest/startup.log")
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$dest/startup.log"; then exit 1; fi
+          grep -F 'NEXT ROUND BUILD' "$dest/startup.log"
+          printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
+          (cd "$dest" && sha256sum Godot_v4.7.2-stable_linux.x86_64 NextRound.pck > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-Linux-playtest-${{ github.sha }}
+          path: ${{ runner.temp }}/linux-playtest/
+          if-no-files-found: error
+          retention-days: 7
