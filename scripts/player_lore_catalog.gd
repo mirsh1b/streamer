@@ -201,6 +201,73 @@ const GOALS = [
   "hopes to one day compete against players he watched when starting out"
  ]
 ]
+# Stable fictional personality details; these have no gameplay effects.
+const TRAITS = [
+ [
+  "Иногда слишком долго ищет идеальный момент для атаки.",
+  "Sometimes he waits too long for the perfect moment to attack."
+ ],
+ [
+  "В напряжённых концовках старается не торопить партнёров.",
+  "In tense finishes he tries not to rush his teammates."
+ ],
+ [
+  "Лучше всего воспринимает замечания с конкретным примером из раунда.",
+  "He responds best to feedback with a concrete example from a round."
+ ],
+ [
+  "Охотно пробует непривычные роли на тренировочных серверах.",
+  "He readily tries unfamiliar roles on practice servers."
+ ],
+ [
+  "Старается заранее договариваться о разменах и гранатах.",
+  "He tries to coordinate trades and utility in advance."
+ ],
+ [
+  "Иногда слишком увлекается индивидуальными дуэлями.",
+  "Sometimes he gets too absorbed in individual duels."
+ ],
+ [
+  "После смены состава долго привыкает к новой коммуникации.",
+  "He takes time to adjust to a new team's communication."
+ ],
+ [
+  "В незнакомой пати предпочитает сначала присмотреться к её стилю.",
+  "In an unfamiliar party he prefers to observe its playstyle first."
+ ],
+ [
+  "На сложных картах старается упрощать решения, а не рисковать без плана.",
+  "On difficult maps he tries to simplify decisions rather than take unplanned risks."
+ ],
+ [
+  "Ему важно, чтобы команда умела обсуждать ошибки без взаимных обвинений.",
+  "He values a team that can discuss mistakes without blaming one another."
+ ],
+ [
+  "Ещё учится вовремя отказываться от рискованных повторных дуэлей.",
+  "He is still learning when to avoid risky repeat duels."
+ ],
+ [
+  "Предпочитает менять по одной детали игры за тренировочный цикл.",
+  "He prefers changing one part of his game per practice cycle."
+ ],
+ [
+  "Старается замечать полезные действия партнёров, даже если они не видны в таблице.",
+  "He tries to notice useful teammate contributions that the scoreboard misses."
+ ],
+ [
+  "Иногда берёт слишком много задач на себя и учится делегировать.",
+  "Sometimes he takes on too much and is learning to delegate."
+ ],
+ [
+  "Особенно внимательно относится к тому, как команда начинает матч.",
+  "He pays particular attention to how the team starts a match."
+ ],
+ [
+  "В новых составах больше всего ценит понятное распределение обязанностей.",
+  "In new rosters he values a clear division of responsibilities most."
+ ]
+]
 const ROLE_RU = {"ENTRY":"входы на плент и первые дуэли","AWP":"снайперские позиции и контроль дистанции","SUPPORT":"гранаты и поддержку тиммейтов","RIFLER":"стрельбу с винтовками и контроль карты","IGL":"командные решения и тактику"}
 const ROLE_EN = {"ENTRY":"opening fights and site entries","AWP":"sniper positions and long-range control","SUPPORT":"utility and supporting teammates","RIFLER":"rifle duels and map control","IGL":"team decisions and tactics"}
 const CATEGORY_RU = {"PRO":"профессиональный игрок","COMPETITIVE":"соревновательный игрок","VETERAN":"ветеран сцены","STREAMER":"стример или автор контента"}
@@ -216,7 +283,8 @@ static func fictional(id: String, ru: bool) -> String:
 	var origin: String = ORIGINS[code % 16][lang]
 	var habit: String = HABITS[(code >> 4) % 16][lang]
 	var goal: String = GOALS[(code >> 8) % 16][lang]
-	return origin+" "+habit+(" и " if ru else " and ")+goal+"."
+	var trait: String = TRAITS[posmod((id+"/lore-detail").hash(),TRAITS.size())][lang]
+	return origin+" "+habit+(" и " if ru else " and ")+goal+". "+trait
 
 static func describe_reference(id: String, ru: bool) -> Dictionary:
 	if not REFERENCE.has(id):
