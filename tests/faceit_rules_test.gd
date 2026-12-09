@@ -82,6 +82,9 @@ func _initialize() -> void:
 	var alias: Dictionary = Accounts.state(career)["npc"].values()[0]
 	alias["elo"] = 3900
 	var before_reset := Balance.snapshot(career["faceit_players"])
+	var elite_before_reset := 0
+	for npc in career["faceit_players"]:
+		elite_before_reset += int(int(npc["elo"]) >= 3000)
 	assert(Accounts.create(career, "season_alt_test"))
 	Rules.sync_season(career)
 	career["elo"] = 2500
@@ -117,22 +120,14 @@ func _initialize() -> void:
 	assert(Rules.season_gain(career, World.player_profile(career))==-2300)
 	career["elo"] = 3000
 	assert(Rules.season_gain(career, World.player_profile(career))==0)
+	# Use a compatible rating for the roster/vote test, independent of NPC schedules.
 	career["elo"] = 700
-	# The season assertions intentionally advanced the date by six months.
-	# Find an actual common free evening rather than bypass NPC schedules.
+	assert(not Rules.validate_party(career,friends).is_empty(), "Low-Elo player cannot queue with an incompatible party.")
+	career["elo"] = 1000
 	career["calendar"] = {"minute":19*60}
-	var compatible_day := false
-	for candidate_day in range(int(career["day"]),int(career["day"])+365):
-		career["day"] = candidate_day
-		var available_count := 0
-		for id in friends:
-			available_count += int(Rules.available(career,str(id),candidate_day,19*60))
-		if available_count==friends.size():
-			compatible_day = true
-			break
-	assert(compatible_day,"No common free evening in one year")
-	# Roster/vote regression is separate from the time-aware queue regression below.
+	assert(Rules.validate_party(career,friends).is_empty(), "Compatible party fixture must pass anti-boosting.")
 	var lobby: Dictionary = World.make_lobby(career,friends,"MIRAGE",22)
+	assert(not lobby.is_empty(), "Compatible party must produce a lobby.")
 	assert(lobby["ours"].size()==5 and lobby["theirs"].size()==5)
 	for i in range(4):
 		assert(lobby["ours"][i+1]["id"]==friends[i])
@@ -156,7 +151,7 @@ func _initialize() -> void:
 	var elite := 0
 	for p in career["faceit_players"]:
 		elite += int(int(p["elo"])>=3000)
-	assert(elite>0 and elite<100)
+	assert(elite > 0 and elite == elite_before_reset, "Season reset must preserve the elite threshold population.")
 	var s := Rules.social(career)
 	career["calendar"]["minute"] = 3*60
 	var night := Rules.online_count(career)
