@@ -3,7 +3,9 @@ extends Node
 # Single persistent music player. No gameplay state or career save dependencies.
 signal changed
 const SETTINGS_PATH := "user://next_round_music.cfg"
-const TRACKS := [
+const Chill = preload("res://scripts/chill_soundtrack.gd")
+const MiniPlayer = preload("res://scripts/music_mini_player.gd")
+const CLASSIC_TRACKS := [
 	{"title":"Neon Queue","genre":"EDM / Electro","bpm":128,"path":"res://assets/music/01_neon_queue.wav"},
 	{"title":"Overtime","genre":"Drum & Bass","bpm":174,"path":"res://assets/music/02_overtime.wav"},
 	{"title":"Clutch Protocol","genre":"Phonk-inspired","bpm":146,"path":"res://assets/music/03_clutch_protocol.wav"},
@@ -15,6 +17,7 @@ const TRACKS := [
 	{"title":"Blacksite","genre":"Dark Phonk","bpm":138,"path":"res://assets/music/09_blacksite.wav"},
 	{"title":"Final Round","genre":"Bass / Electro","bpm":142,"path":"res://assets/music/10_final_round.wav"}
 ]
+static var TRACKS: Array = CLASSIC_TRACKS + Chill.catalog()
 const ORDER := 0
 const SHUFFLE := 1
 const REPEAT := 2
@@ -29,6 +32,11 @@ var audio_available := true
 var player: AudioStreamPlayer
 var persist_timer: Timer
 var _closing := false
+var render_thread: Thread
+var render_index := -1
+var mini_player: CanvasLayer
+var cached_index := -1
+var cached_stream: AudioStreamWAV
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,6 +55,10 @@ func _ready() -> void:
 	_apply_volume()
 	if enabled and allow_audio:
 		_start_track.call_deferred()
+	if allow_audio:
+		mini_player=MiniPlayer.new()
+		add_child(mini_player)
+		mini_player.setup(self)
 	changed.emit()
 
 func load_preferences() -> void:
@@ -73,6 +85,10 @@ func shutdown() -> void:
 	if _closing:
 		return
 	_closing = true
+	if render_thread!=null:
+		render_thread.wait_to_finish()
+		render_thread=null
+	cached_stream=null
 	if is_instance_valid(player):
 		player.stop()
 		player.stream = null
@@ -90,6 +106,9 @@ func _notification(what: int) -> void:
 		get_tree().quit()
 
 func _exit_tree() -> void:
+	if render_thread!=null:
+		render_thread.wait_to_finish()
+		render_thread=null
 	if is_instance_valid(persist_timer) and not persist_timer.is_stopped():
 		save_preferences()
 
@@ -159,6 +178,17 @@ func _on_finished() -> void:
 func _start_track() -> void:
 	if _closing or not allow_audio or not enabled or not is_instance_valid(player):
 		return
+	if TRACKS[track_index].has("original"):
+		if cached_index==track_index and cached_stream!=null:
+			_play_stream(cached_stream)
+		elif render_thread==null:
+			render_index=track_index
+			render_thread=Thread.new()
+			if render_thread.start(Chill.render.bind(int(TRACKS[track_index]["original"])),Thread.PRIORITY_LOW)!=OK:
+				render_thread=null
+				audio_available=false
+				changed.emit()
+		return
 	# Imported WAV streams are loaded on demand, not all held in memory.
 	var path: String = TRACKS[track_index]["path"]
 	var stream: AudioStream = null
@@ -168,6 +198,22 @@ func _start_track() -> void:
 	if stream == null:
 		push_warning("Music track unavailable: "+path)
 		return
+	_play_stream(stream)
+
+func _process(_delta: float) -> void:
+	if render_thread==null or render_thread.is_alive(): return
+	var data: PackedByteArray=render_thread.wait_to_finish()
+	render_thread=null
+	var completed:=render_index
+	if completed==track_index:
+		cached_index=completed
+		cached_stream=Chill.stream(data)
+		if enabled and not _closing: _play_stream(cached_stream)
+		changed.emit()
+	elif enabled and TRACKS[track_index].has("original"):
+		_start_track()
+
+func _play_stream(stream: AudioStream) -> void:
 	var wav := stream as AudioStreamWAV
 	if wav != null:
 		wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
