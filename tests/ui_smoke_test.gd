@@ -395,7 +395,13 @@ func _run() -> void:
 	game.set("clock_running", false)
 	var live_friend := str(watched["lobby"]["ours"][0]["id"])
 	game.call("_set_friend", live_friend, true)
-	assert(live_friend in career["faceit_social"]["friends"])
+	assert(live_friend not in career["faceit_social"]["friends"], "Watching a match must not grant friendship.")
+	game.call("_set_social_tab","INVITES")
+	await process_frame
+	await process_frame
+	assert(game.get("page_container").find_child("SocialFriendRequests",true,false) != null)
+	game.call("_watch_live",str(watched["id"]))
+	game.set("clock_running",false)
 	game.call("_advance_clock", 3)
 	await process_frame
 	await process_frame
