@@ -83,5 +83,5 @@ func _run() -> void:
 	assert(game.find_child("NPCCareerChronicle",true,false)!=null)
 	print("PASS: NPC chronicle accessible from FACEIT, both graphs, language rebuild")
 	game.queue_free()
-	await process_frame
+	for frame in range(3): await process_frame
 	quit()

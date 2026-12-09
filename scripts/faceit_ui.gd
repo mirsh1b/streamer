@@ -814,10 +814,7 @@ static func profile(ui) -> void:
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	var profile_content: Control = ui.page_container
 	if compact_history:
-		ChronicleUI.build(ui,ui.page_container,p,func(panel: Control):
-			AwardsUI.profile(ui,panel,id)
-			FaceitSeasonUI.profile(ui,panel,id)
-		)
+		ChronicleUI.build(ui,ui.page_container,p)
 		profile_content=ChronicleUI.details(ui,ui.page_container)
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.

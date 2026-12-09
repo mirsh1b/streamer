@@ -1,6 +1,8 @@
 extends RefCounted
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Graph = preload("res://scripts/npc_career_history_chart.gd")
+const AwardsUI = preload("res://scripts/awards_ui.gd")
+const SeasonUI = preload("res://scripts/faceit_season_ui.gd")
 const INK := Color("#dbe6f2")
 const MUTED := Color("#9aa9bb")
 const GREEN := Color("#bcf06a")
@@ -27,7 +29,7 @@ static func _metric(ui, parent: Control, heading: String, value: String, hint: S
 	label.tooltip_text=hint
 	label.mouse_filter=Control.MOUSE_FILTER_PASS
 
-static func build(ui,parent: Control,p: Dictionary,honors: Callable=Callable()) -> void:
+static func build(ui,parent: Control,p: Dictionary) -> void:
 	var report := Chronicle.report(ui.career,p)
 	var root: VBoxContainer = ui._card(parent,words(ui,"CAREER CHRONICLE","ХРОНИКА КАРЬЕРЫ"),"",0)
 	root.name = "NPCCareerChronicle"
@@ -53,21 +55,20 @@ static func build(ui,parent: Control,p: Dictionary,honors: Callable=Callable()) 
 	body.add_theme_constant_override("separation",5)
 	root.add_child(body)
 	var options := {"OVERVIEW":words(ui,"Progress","Динамика"),"TEAMS":words(ui,"Teams","Команды"),"MATCHES":words(ui,"Best matches","Лучшие матчи"),"PHASES":words(ui,"Form cycles","Подъёмы и спады"),"HONORS":words(ui,"Honors","Награды")}
-	var buttons := {}
-	var group := ButtonGroup.new()
+	var id := str(p["id"])
 	for key in options:
 		var section := str(key)
-		var button: Button = ui._button(str(options[key]),func(): _render(ui,body,report,honors,section,0),false)
+		var button: Button = ui._button(str(options[key]),_render.bind(ui,body,report,id,section,0),false)
 		button.name="ChronicleTab"+section
 		button.toggle_mode=true
-		button.button_group=group
 		button.custom_minimum_size.y=28
 		tabs.add_child(button)
-		buttons[key]=button
-	buttons["OVERVIEW"].set_pressed_no_signal(true)
-	_render(ui,body,report,honors,"OVERVIEW",0)
+	_render(ui,body,report,id,"OVERVIEW",0)
 
-static func _render(ui,body: VBoxContainer,report: Dictionary,honors: Callable,section: String,page: int) -> void:
+static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int) -> void:
+	var tabs: Node=body.get_parent().get_child(body.get_index()-1)
+	for tab in tabs.get_children():
+		if tab is Button: tab.set_pressed_no_signal(tab.name=="ChronicleTab"+section)
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
@@ -75,12 +76,12 @@ static func _render(ui,body: VBoxContainer,report: Dictionary,honors: Callable,s
 	body.set_meta("page",page)
 	match section:
 		"OVERVIEW": _overview(ui,body,report)
-		"TEAMS": _list(ui,body,report,honors,section,page,report["teams"].duplicate())
-		"MATCHES": _list(ui,body,report,honors,section,page,report["best"].duplicate())
-		"PHASES": _list(ui,body,report,honors,section,page,report["phases"].duplicate())
+		"TEAMS": _list(ui,body,report,id,section,page,report["teams"].duplicate())
+		"MATCHES": _list(ui,body,report,id,section,page,report["best"].duplicate())
+		"PHASES": _list(ui,body,report,id,section,page,report["phases"].duplicate())
 		"HONORS":
-			if honors.is_valid(): honors.call(body)
-			else: line(ui,body,words(ui,"No recorded awards.","Нет записанных наград."),MUTED)
+			AwardsUI.profile(ui,body,id)
+			SeasonUI.profile(ui,body,id)
 
 static func _overview(ui,body: Control,report: Dictionary) -> void:
 	var points: Array = report["samples"]
@@ -124,7 +125,7 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 	else:
 		line(ui,body,words(ui,"Recent trend: not enough recorded days.","Динамика за 28 дней: пока мало данных."),MUTED,12)
 
-static func _list(ui,body: VBoxContainer,report: Dictionary,honors: Callable,section: String,page: int,rows: Array) -> void:
+static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int,rows: Array) -> void:
 	if rows.is_empty():
 		line(ui,body,words(ui,"No recorded entries yet.","Пока нет записей."),MUTED)
 		return
@@ -157,12 +158,12 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,honors: Callable,sec
 	if pages>1:
 		var pager:=HBoxContainer.new()
 		body.add_child(pager)
-		var prev: Button=ui._button("‹",func(): _render(ui,body,report,honors,section,page-1),false)
+		var prev: Button=ui._button("‹",_render.bind(ui,body,report,id,section,page-1),false)
 		prev.name="ChroniclePrev"
 		prev.disabled=page==0
 		pager.add_child(prev)
 		line(ui,pager,"%d / %d · %d %s" % [page+1,pages,rows.size(),words(ui,"entries","записей")],MUTED,12)
-		var next: Button=ui._button("›",func(): _render(ui,body,report,honors,section,page+1),false)
+		var next: Button=ui._button("›",_render.bind(ui,body,report,id,section,page+1),false)
 		next.name="ChronicleNext"
 		next.disabled=page>=pages-1
 		pager.add_child(next)
