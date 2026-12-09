@@ -21,7 +21,7 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 static func talent_class(identity: String) -> String:
 	if identity == "you":
 		return "PLAYER"
-	var stream := Streamers.reference(identity)
+	var stream := Streamers.lookup_profile(identity)
 	if not stream.is_empty():
 		return str(stream["talent"])
 	var slot := absi(identity.hash()) % 1000
@@ -84,7 +84,7 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	var current := overall(data)
 	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
 	if reference.is_empty():
-		reference = Streamers.reference(id)
+		reference = Streamers.lookup_profile(id)
 	var first_reference := not reference.is_empty() and not bool(data.get("real_profile_v1",false))
 	if first_reference:
 		current = float(reference["base"])

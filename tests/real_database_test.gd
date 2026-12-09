@@ -3,8 +3,18 @@ const Data = preload("res://scripts/game_data.gd")
 const Names = preload("res://scripts/npc_nicknames.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const A = preload("res://scripts/player_attributes.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 
 func _initialize() -> void:
+	assert(Streamers.lookup_profile("you").is_empty())
+	assert(Streamers.lookup_profile("npc_899999").is_empty())
+	assert(Streamers.lookup_profile("npc_900030").is_empty())
+	for slot in range(Streamers.BASE_POPULATION, Streamers.TOTAL):
+		var id := Streamers.identity(slot)
+		var creator := Streamers.lookup_profile(id)
+		assert(not creator.is_empty())
+		assert(creator == Streamers.DATA[slot - Streamers.BASE_POPULATION])
+		assert(A.talent_class(id) == str(creator["talent"]))
 	var handles := {}
 	for handle in Names.NAMES:
 		var key := str(handle).to_lower()

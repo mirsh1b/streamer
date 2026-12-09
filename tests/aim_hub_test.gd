@@ -9,6 +9,8 @@ const Save = preload("res://scripts/save_manager.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
 
 func _initialize() -> void:
+	assert(AimSkin._localized({"ui_language":"ru"}, "Duels", "Дуэли") == "Дуэли")
+	assert(AimSkin._localized({"ui_language":"en"}, "Duels", "Дуэли") == "Duels")
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var ids := Aim.opponents(c,7,42)

@@ -193,7 +193,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 # from the monotonically allocated youth generation IDs.
 static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	var id := Streamers.identity(slot)
-	var source := Streamers.reference(id)
+	var source := Streamers.lookup_profile(id)
 	var candidate := str(source["name"])
 	var display := candidate
 	var suffix := 1

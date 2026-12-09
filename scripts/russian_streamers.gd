@@ -41,7 +41,7 @@ const TOTAL := BASE_POPULATION+30
 static func identity(slot: int) -> String:
 	return "npc_%04d" % (FIRST_ID+slot-BASE_POPULATION)
 
-static func reference(id: String) -> Dictionary:
+static func lookup_profile(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
 		return {}
 	var n := int(id.trim_prefix("npc_"))-FIRST_ID
