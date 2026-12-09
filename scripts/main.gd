@@ -301,7 +301,7 @@ func _build_shell() -> void:
 	side_column.add_child(spacer)
 
 	var footer_card := _card(side_column, "PLAYER STATUS", "", 84)
-	career_status_label = _label(ContractData.status(career), 13, ACCENT, true)
+	career_status_label = _label(InterfaceUI.career_status(ContractData.status(career),ui_language), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
 	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
 	menu_button.custom_minimum_size.y = 29
@@ -501,7 +501,7 @@ func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), _t(GameData.tier_for_elo(int(career.get("elo", 650))))]
 	day_top_label.text = "%s %02d" % [_t("DAY"), int(career.get("day", 1))]
 	_refresh_clock()
-	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ContractData.status(career)]
+	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), InterfaceUI.career_status(ContractData.status(career),ui_language)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
@@ -1373,7 +1373,7 @@ func _refresh_round_timeline() -> void:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size.y = 22
 		tile.add_theme_stylebox_override("panel", _make_style(fill, fill, 3))
-		tile.tooltip_text = "R%d · %s" % [i+1, str(entry.get("note","Not played"))]
+		tile.tooltip_text = "R%d · %s" % [i+1, InterfaceUI.event_text(str(entry.get("note","Not played")),ui_language)]
 		var number := _match_metric(str(i+1), 0.0, Color.WHITE if resolved else MUTED, true)
 		tile.add_child(number)
 		room_timeline.add_child(tile)
@@ -1614,7 +1614,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	card.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
 	card.add_child(row)
-	var nickname := _profile_button(str(p["id"]), "%s%s" % [p["name"], " · YOU" if p["id"] == "you" else ""], 36)
+	var nickname := _profile_button(str(p["id"]), "%s%s" % [p["name"], _t(" · YOU") if p["id"] == "you" else ""], 36)
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
@@ -1712,7 +1712,9 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 		if not found.is_empty():
 			identity = str(found["player"]["id"])
 	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
-	var button := _button(title, Callable(self, "_open_profile").bind(identity), false)
+	var button := _button("", Callable(self, "_open_profile").bind(identity), false)
+	# Nicknames are user data, not translation keys.
+	button.text = title
 	button.icon = VisualAssets.avatar(identity if not identity.is_empty() else title)
 	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", icon_size)
@@ -1721,18 +1723,29 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.tooltip_text = "Open profile: " + title
+	button.tooltip_text = _t("Open profile: ") + title
 	button.disabled = identity.is_empty()
 	return button
 
 
 
 func _add_page_header(kicker: String, title: String, description: String) -> void:
-	page_container.add_child(_label(kicker, 10, ACCENT, true))
-	page_container.add_child(_label(title, 31, TEXT, true))
+	var header := VBoxContainer.new()
+	header.add_theme_constant_override("separation", 3)
+	page_container.add_child(header)
+	header.add_child(_label(kicker, 11, ACCENT, true))
+	var heading := _label(title, 31, TEXT, true)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header.add_child(heading)
+	var accent_rule := ColorRect.new()
+	accent_rule.color = ACCENT
+	accent_rule.custom_minimum_size = Vector2(42, 3)
+	accent_rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	accent_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(accent_rule)
 	var description_label := _label(description, 14, MUTED, false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	page_container.add_child(description_label)
+	header.add_child(description_label)
 
 
 func _add_stat_card(parent: Control, title: String, value: String, note: String) -> void:

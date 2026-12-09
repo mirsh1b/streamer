@@ -69,11 +69,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
-	var nickname := label(ui,details,str(p["name"]),30,WHITE,true)
+	var nickname := label(ui,details,"",30,WHITE,true)
+	nickname.text = str(p["name"])
 	nickname.autowrap_mode = TextServer.AUTOWRAP_OFF
 	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nickname.tooltip_text = str(p["name"])
-	label(ui,details,"%s · %s %d" % [str(p["preferred_role"]),localized_text(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
+	label(ui,details,"%s · %s %d" % [ui._t(str(p["preferred_role"])),localized_text(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
 	if not tag.is_empty():
 		var affiliation := HBoxContainer.new()
 		details.add_child(affiliation)

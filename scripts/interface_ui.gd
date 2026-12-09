@@ -1164,9 +1164,9 @@ static func event_text(value: String, language: String) -> String:
 		if value.begins_with(prefix+" · "):
 			return translate(prefix,language)+" · "+event_text(value.substr(prefix.length()+3),language)
 	for side in ["CT","T"]:
-		var prefix := side+" win · "
-		if value.begins_with(prefix):
-			return ("ЗАЩИТА" if side=="CT" else "АТАКА")+" ПОБЕДИЛА · "+event_text(value.substr(prefix.length()),language)
+		var side_prefix: String = str(side)+" win · "
+		if value.begins_with(side_prefix):
+			return ("ЗАЩИТА" if side=="CT" else "АТАКА")+" ПОБЕДИЛА · "+event_text(value.substr(side_prefix.length()),language)
 	var separator := value.find(": ")
 	if separator >= 0:
 		var body := value.substr(separator+2)
@@ -1181,7 +1181,7 @@ static func event_text(value: String, language: String) -> String:
 			var banks := parts[1].split(" vs ",false)
 			if banks.size()==2:
 				for i in range(2):
-					var bank := banks[i].split(" $",false)
+					var bank: PackedStringArray = banks[i].split(" $",false)
 					if bank.size()==2:
 						banks[i]=translate(bank[0],language)+" $"+bank[1]
 				return "ЗАКУП · "+banks[0]+" против "+banks[1]+" · "+translate(parts[2],language)
@@ -1194,3 +1194,14 @@ static func event_text(value: String, language: String) -> String:
 		if _event_regex[i].search(value) != null:
 			return _event_regex[i].sub(value,str(EVENT_PATTERNS[i][1]))
 	return value
+
+
+static func career_status(value: String, language: String) -> String:
+	if language != "ru":
+		return value
+	var divider := value.rfind(" / ")
+	if divider >= 0:
+		var suffix := value.substr(divider+3)
+		if suffix in ["STARTER","BENCHED"]:
+			return value.substr(0,divider+3)+("ОСНОВА" if suffix=="STARTER" else "ЗАПАС")
+	return translate(value,language)

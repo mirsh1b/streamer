@@ -12,6 +12,8 @@ func _initialize() -> void:
 func _run() -> void:
 	assert(UIStrings.event_text("DAY 12  ·  Trial invitation from POL.","ru") == "ДЕНЬ 12 · Приглашение на просмотр от POL.")
 	assert(UIStrings.event_text("WARMUP · 3s","ru") == "РАЗМИНКА · 3 с")
+	assert(UIStrings.career_status("POL / STARTER","ru") == "POL / ОСНОВА")
+	assert(UIStrings.career_status("POL / BENCHED","ru") == "POL / ЗАПАС")
 	assert(UIStrings.event_text("Fox planted · A site","ru") == "Fox установил бомбу · плент A")
 	assert(UIStrings.event_text("Fox planted · A site","en") == "Fox planted · A site")
 	assert(Chat.localize_legacy("Fox: "+Chat.render("WIN",42),"ru") == "Fox: "+Chat.render("WIN",42,"ru"))
