@@ -55,6 +55,7 @@ func _run() -> void:
 	browser.call("close_site","market")
 	browser.call("open_inbox")
 	assert(game.get("active_page")=="INBOX" and not game.get("faceit_workspace"))
+	assert(mem["active"]=="mail")
 	for busy in ["match_busy","activity_busy","planner_running"]:
 		game.set(busy,true)
 		await process_frame
@@ -67,7 +68,19 @@ func _run() -> void:
 		assert(not browser.get("notification_button").disabled)
 	var c: Dictionary = game.get("career")
 	c["calendar"]["energy"] = 63
+	var saved_mail: Variant = c.get("player_mail",{})
+	var saved_social: Dictionary = c.get("faceit_social",{}).duplicate(true)
+	c["player_mail"] = {"messages":[{"read":false,"archived":false},{"read":true,"archived":false},{"read":false,"archived":true}]}
+	c["faceit_social"]["invites"] = ["npc_0000"]
+	c["faceit_social"]["friend_requests"] = {"npc_0001":{"status":"INCOMING"}}
+	c["faceit_accounts"]["signed_in"] = true
 	browser.call("refresh_status")
+	assert(browser.get("notification_button").text.ends_with("(3)"))
+	c["player_mail"]["messages"][0]["read"] = true
+	browser.call("refresh_status")
+	assert(browser.get("notification_button").text.ends_with("(2)"))
+	c["player_mail"] = saved_mail
+	c["faceit_social"] = saved_social
 	assert(browser.get("career_status").text.contains("63%"))
 	assert(int(c["day"])==day and int(c["elo"])==elo)
 	browser.call("flush_memory")
@@ -81,6 +94,11 @@ func _run() -> void:
 	var fields: Dictionary = repaired["tabs"]["aim"]["history"][0]["fields"]
 	assert(not fields.has("aim_mode") and not fields.has("match_busy") and int(fields["aim_history_page"])==0)
 	assert(Browser.sanitize_memory({"version":1,"tabs":null,"order":[]}).is_empty())
+	var bad_path := folder.path_join("corrupt.browser.json")
+	var bad_file := FileAccess.open(bad_path,FileAccess.WRITE)
+	bad_file.store_string("{broken json")
+	bad_file.close()
+	assert(Browser.read_memory(bad_path).is_empty())
 	game.queue_free()
 	await process_frame
 	game = _fixture(path,"BrowserQA")

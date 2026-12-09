@@ -8,12 +8,13 @@ const SITES := {
 	"faceit": ["FACEIT", "FACEIT", "FACEIT"],
 	"aim": ["AIM", "AIM Hub", "AIM Hub"],
 	"messages": ["SOCIAL", "Сообщения", "Messages"],
+	"mail": ["INBOX", "Почта", "Mail"],
 	"team": ["CAREER", "Команды", "Teams"],
 	"market": ["MARKET", "Рынок", "Market"],
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"home","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
 const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_mode":"RIFLE","aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0}
 const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"]}
 const VIEW_ENUMS := {"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
@@ -323,12 +324,18 @@ func refresh_status() -> void:
 	career_status.text = "%s  ·  %d ELO  ·  %s  ·  $%d  ·  %s %d%%  ·  %s %d%%  ·  %s %d, %s" % [str(c.get("player_name","ROOKIE")),int(c.get("elo",650)),team,int(pro.get("balance",0)),tr_ui("Энергия","Energy"),int(calendar.get("energy",100)),tr_ui("Мотивация","Motivation"),int(dynamic.get("motivation",70)),tr_ui("День","Day"),int(c.get("day",1)),Calendar.clock_text(int(calendar.get("minute",480)))]
 	var social: Dictionary = c.get("faceit_social",{})
 	var pending := 0
+	# Mail and the existing career badge count the same unread letters.
+	# Do not count offers again: actionable offers already have a mail entry.
+	var mailbox: Variant = c.get("player_mail",{})
+	if mailbox is Dictionary and mailbox.get("messages") is Array:
+		for letter in mailbox["messages"]:
+			if letter is Dictionary and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)):
+				pending += 1
 	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
-		pending = social.get("invites",[]).size()
+		pending += social.get("invites",[]).size()
 		for entry in social.get("friend_requests",{}).values():
 			if entry is Dictionary and entry.get("status","")=="INCOMING":
 				pending += 1
-	pending += pro.get("invitations",[]).size()+pro.get("offers",[]).size()
 	notification_button.text = tr_ui("Уведомления","Notifications")+(" (%d)"%pending if pending>0 else "")
 
 # UI-only state is small, slot-local and never writes/overwrites the career.
@@ -389,7 +396,10 @@ static func read_memory(path: String) -> Dictionary:
 	var file := FileAccess.open(path,FileAccess.READ)
 	if file==null or file.get_length()>262144:
 		return {}
-	return sanitize_memory(JSON.parse_string(file.get_as_text()))
+	var parser := JSON.new()
+	if parser.parse(file.get_as_text())!=OK:
+		return {}
+	return sanitize_memory(parser.data)
 
 func _schedule_memory() -> void:
 	if is_instance_valid(_persist_timer) and not _memory_path.is_empty():
