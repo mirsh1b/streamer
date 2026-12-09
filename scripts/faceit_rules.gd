@@ -12,6 +12,7 @@ const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 
 const Dialogue = preload("res://scripts/social_dialogue.gd")
+const Reciprocity = preload("res://scripts/party_reciprocity.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
@@ -587,7 +588,7 @@ static func party_invite_reason(c: Dictionary, id: String) -> String:
 	return ""
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
-static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false) -> String:
+static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true) -> String:
 	var reason := party_invite_reason(c,id)
 	if not reason.is_empty():
 		return reason
@@ -612,6 +613,14 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 		return "PLAYER UNAVAILABLE" if not online or busy else "PARTY INVITATION DECLINED"
 	# A successful invitation may be retried after leaving, but never by spam-clicking.
 	s["party_cooldown"][id] = now + 15
+	if record_initiative and id in s["friends"] and not id in s["muted"]:
+		Reciprocity.record(s,id,"outgoing",int(c.get("day",1)))
+		# An accepted outgoing invite already satisfies an outstanding incoming one.
+		if id in s["invites"]:
+			s["invites"].erase(id)
+			s["invite_expiry"].erase(id)
+			s["requeue_offers"].erase(id)
+			s["reciprocal_offers"].erase(id)
 	return "PARTY INVITATION ACCEPTED"
 
 # Preview exact admission constraints without granting a temporary guest pass.
@@ -651,7 +660,7 @@ static func request_join_party(c: Dictionary, members: Array) -> String:
 	if reason.is_empty():
 		for raw in members:
 			var id := str(raw)
-			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"])
+			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false)
 			if accepted != "PARTY INVITATION ACCEPTED":
 				reason = accepted
 				break
@@ -713,6 +722,8 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 			continue
 		s["friends"].erase(id)
 		s["friend_links"].erase(id)
+		s["party_reciprocity"].erase(id)
+		s["reciprocal_offers"].erase(id)
 		s["invites"].erase(id)
 		s["invite_expiry"].erase(id)
 		s["friend_requests"][id] = {"status":"FRIENDSHIP ENDED","resolved":day,"due":day}
@@ -720,7 +731,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -728,6 +739,9 @@ static func social(career: Dictionary) -> Dictionary:
 			s[key] = fallback
 	s["country"] = "EU"
 	var day := int(career.get("day", 1))
+	if int(s["reciprocal_prune_day"])!=day:
+		Reciprocity.prune(s,day)
+		s["reciprocal_prune_day"]=day
 	for id in s["invites"].duplicate():
 		if career.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(str(id))):
 			s["invites"].erase(id)
@@ -736,10 +750,13 @@ static func social(career: Dictionary) -> Dictionary:
 			continue
 		if not s["invite_expiry"].has(id):
 			s["invite_expiry"][id] = day + 3
-		if day >= int(s["invite_expiry"][id]) or id in s["blocked"]:
+		if day >= int(s["invite_expiry"][id]) or _blocked(s,str(id)) or id in s["muted"]:
 			s["invites"].erase(id)
 			s["invite_expiry"].erase(id)
 			s["requeue_offers"].erase(id)
+	for id in s["reciprocal_offers"].keys():
+		if not id in s["invites"]:
+			s["reciprocal_offers"].erase(id)
 	for id in s["requeue_until"].keys():
 		if Dialogue.minute(career) >= int(s["requeue_until"][id]):
 			s["requeue_until"].erase(id)
@@ -776,6 +793,8 @@ static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 	if id in s["friends"]:
 		s["friends"].erase(id)
 		s["friend_links"].erase(id)
+		s["party_reciprocity"].erase(id)
+		s["reciprocal_offers"].erase(id)
 		s["invites"].erase(id)
 		s["invite_expiry"].erase(id)
 		s["friend_requests"].erase(id)
@@ -998,7 +1017,11 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 			continue
 		var msg := Dialogue.on_match(career, s, id, result, reaction, p)
 		_remember(career,s,id,impression,reaction)
-		maybe_invite(career,id,bool(result["won"]),rng)
+		if id in lobby.get("party_ids",[]):
+			if id in s["friends"] and not id in s["muted"]:
+				Reciprocity.record(s,id,"played",int(career["day"]))
+		else:
+			maybe_invite(career,id,bool(result["won"]),rng)
 		if not msg.is_empty():
 			chat.append("%s: %s" % [p["name"], Dialogue.render(str(msg["intent"]), int(msg["variant"]))])
 	var rival_personalities := {}
@@ -1066,6 +1089,8 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 		for target in affected:
 			s["friends"].erase(target)
 			s["friend_links"].erase(target)
+			s["party_reciprocity"].erase(target)
+			s["reciprocal_offers"].erase(target)
 			s["invites"].erase(target)
 			s["invite_expiry"].erase(target)
 			s["friend_requests"].erase(target)
@@ -1234,6 +1259,57 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 		s["social_offer_count"] = int(s["social_offer_count"])+1
 		s["last_invite_day"] = day
 
+# A normal free-time invitation, not a post-match event. Use actual presence,
+# real party rules, a single weighted roll and saved cooldowns.
+static func process_reciprocal_invite(c: Dictionary,party: Array = []) -> bool:
+	if not Accounts.signed_in(c) or party.size()>=4: return false
+	var s := social(c)
+	var now := Dialogue.minute(c)
+	var day := int(c.get("day",1))
+	if now-int(s["reciprocal_tick"])<Reciprocity.MIN_INTERVAL or int(s["reciprocal_day"])==day:
+		return false
+	s["reciprocal_tick"]=now
+	if int(s["social_offer_count"])>=2 or s["invites"].size()>=3: return false
+	var owners := {}
+	for member in party: owners[Accounts.owner_id(str(member))]=true
+	var candidates: Array = s["friends"].duplicate()
+	candidates.sort()
+	var weighted: Array = []
+	var total := 0.0
+	var live := live_owners(c)
+	for raw in candidates:
+		var id := str(raw)
+		if _blocked(s,id) or id in s["muted"] or id in s["invites"] or owners.has(Accounts.owner_id(id)) or day<int(s["invite_cooldown"].get(id,0)):
+			continue
+		var chance := Reciprocity.chance(s,id,day,Dialogue.bond(s,id),float(Dialogue.traits(id)["sociability"]))
+		if chance<=0.0: continue
+		if presence(c,id,party,live) not in ["ONLINE",SharedQueue.STATUS]: continue
+		var proposed := party.duplicate()
+		proposed.append(id)
+		if not validate_party(c,proposed).is_empty(): continue
+		weighted.append([id,chance])
+		total+=chance
+	if weighted.is_empty(): return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/%d/reciprocal-party-v1" % [Accounts.active_id(c),floori(float(now)/Reciprocity.MIN_INTERVAL)]).hash()
+	if rng.randf()>=minf(0.35,total): return false
+	var selected := rng.randf()*total
+	var target := str(weighted[-1][0])
+	for entry in weighted:
+		selected-=float(entry[1])
+		if selected<=0.0:
+			target=str(entry[0])
+			break
+	s["invites"].append(target)
+	s["invite_expiry"][target]=day+1
+	s["invite_cooldown"][target]=day+3
+	s["reciprocal_offers"][target]=now
+	s["reciprocal_day"]=day
+	s["social_offer_count"]=int(s["social_offer_count"])+1
+	s["last_invite_day"]=day
+	Reciprocity.record(s,target,"incoming",day)
+	return true
+
 static func consume_invite(career: Dictionary, id: String, accept: bool, room_available: bool) -> bool:
 	var s := social(career)
 	if not id in s["invites"] or (accept and (not room_available or not party_accept_reason(career,id).is_empty())):
@@ -1243,7 +1319,11 @@ static func consume_invite(career: Dictionary, id: String, accept: bool, room_av
 	s["invites"].erase(id)
 	s["invite_expiry"].erase(id)
 	s["requeue_offers"].erase(id)
-	s["invite_cooldown"][id] = int(career["day"]) + (1 if accept else 3)
+	var reciprocal: bool = s["reciprocal_offers"].has(id)
+	s["reciprocal_offers"].erase(id)
+	if id in s["friends"]:
+		Reciprocity.record(s,id,"accepted" if accept else "declined",int(career["day"]))
+	s["invite_cooldown"][id] = int(career["day"]) + ((2 if accept else 4) if reciprocal else (1 if accept else 3))
 	return true
 
 static func can_rate(career: Dictionary, id: String) -> bool:

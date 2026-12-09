@@ -5,6 +5,8 @@ on:
       - 'scripts/npc_dialogue_situations.gd'
       - 'scripts/npc_chat_personality.gd'
       - 'scripts/social_dialogue.gd'
+      - 'scripts/party_reciprocity.gd'
+      - 'tests/party_reciprocity_test.gd'
       - 'scripts/social_message_policy.gd'
       - 'scripts/faceit_ui.gd'
       - 'scripts/main.gd'
@@ -40,6 +42,12 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd 2>&1 | tee /tmp/dialogue.log
           grep -F 'PASS: 600 Elo rookie ignored' /tmp/dialogue.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/dialogue.log; then exit 1; fi
+      - name: Validate reciprocal party initiative
+        run: |
+          set -o pipefail
+          timeout 150s godot --headless --path . --script res://tests/party_reciprocity_test.gd 2>&1 | tee /tmp/reciprocity.log
+          grep -F 'PASS reciprocal real career' /tmp/reciprocity.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' /tmp/reciprocity.log; then exit 1; fi
       - name: Validate followers and unanswered requests
         run: |
           set -o pipefail

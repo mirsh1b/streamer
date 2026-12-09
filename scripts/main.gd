@@ -2479,6 +2479,7 @@ func _respond_invite(id: String, accept: bool) -> void:
 	if not FaceitRules.consume_invite(career,id,accept,party_ids.size() < FaceitWorld.PARTY_LIMIT or party_ids.has(id)):
 		return
 	if accept and not party_ids.has(id):
+		SharedQueue.leave(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 		party_ids.append(id)
 	social_notice = "PARTY INVITATION ACCEPTED" if accept else "PARTY INVITATION DECLINED"
 	_save_faceit_social()
@@ -3546,6 +3547,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	Aim.expire(career)
 	_refresh_queue_count()
 	FaceitRules.process_dm_offer(career)
+	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
+		FaceitRules.process_reciprocal_invite(career,party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()

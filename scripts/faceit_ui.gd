@@ -476,6 +476,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
 	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
+	var initiative := Rules.Reciprocity.summary(s,id,int(ui.career["day"]))
+	if int(initiative["outgoing"])+int(initiative["played"])+int(initiative["incoming"])>0:
+		var detail: Label = ui._label(("Пати за 30 дней: ты %d · друг %d" if ui.ui_language=="ru" else "Party days in 30d: you %d · friend %d") % [initiative["outgoing"],initiative["incoming"]],11,MUTED,false)
+		detail.name = "PartyReciprocity"
+		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
+		relation.add_child(detail)
 	panel.add_child(HSeparator.new())
 	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -656,7 +662,7 @@ static func _social_invites(ui, state: Dictionary) -> void:
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	inbox.name = "SocialInvites"
 	if state["invites"].is_empty():
-		inbox.add_child(ui._label("No invitations. Friendly teammates may invite you after a match.", 12, MUTED, false))
+		inbox.add_child(ui._label("Пока нет приглашений. Друзья могут сами позвать тебя в игру." if ui.ui_language=="ru" else "No invitations. Friends can invite you to play.", 12, MUTED, false))
 	for id in state["invites"]:
 		var p := World.profile(ui.career, str(id))
 		if p.is_empty():
@@ -667,7 +673,12 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		var name_label: Button = ui._nickname_button(str(id),ui._t("%s · expires day %d") % [p["name"], int(state["invite_expiry"].get(id, 0))],13,WHITE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
-		if state["requeue_offers"].has(id):
+		if state.get("reciprocal_offers",{}).has(id):
+			var initiative: Label = ui._label("Сам зовёт в пати" if ui.ui_language=="ru" else "Invited you to play",11,GREEN,true)
+			initiative.name = "ReciprocalInvite_"+str(id)
+			initiative.tooltip_text = "Помнит ваши совместные игры и приглашения." if ui.ui_language=="ru" else "Remembers your previous games and invitations."
+			row.add_child(initiative)
+		elif state["requeue_offers"].has(id):
 			row.add_child(ui._label("WANTS TO PLAY AGAIN",11,GREEN,true))
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
 		var status := Rules.presence(ui.career,str(id),ui.party_ids)
