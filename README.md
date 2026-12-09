@@ -1,0 +1,32 @@
+# NEXT ROUND
+
+**NEXT ROUND** is a career-management simulator about starting as an unknown Counter-Strike player and working toward the professional scene.
+
+## Current starter build
+
+- Dark esports-style Career Hub with Football Manager-inspired navigation.
+- FACEIT-inspired 5v5 solo matchmaking hub.
+- Automatic match simulation with a round-by-round log.
+- Regulation matches end when a team reaches 13 rounds; a 12:12 score triggers overtime (first to four overtime rounds, win by two).
+- Elo changes after every match using an Elo expected-score calculation.
+- Fictional T3, T2 and T1 teams and player scene.
+- Individual skill development through Aim, Utility and Game Sense training.
+- Local career save at user://next_round_career.json.
+
+## Run
+
+Open this folder in **Godot 4.7.2 Stable** and run scenes/main.tscn (or press F6/F5 from the editor).
+
+## Automated simulation test
+
+Run from a terminal:
+
+```sh
+godot --headless --path . --script res://tests/smoke_test.gd
+```
+
+The smoke test simulates 500 matches and checks match completion, score validity, round-log integrity, overtime termination, winner calculation and T3/T2/T1 rating thresholds.
+
+## Current scope
+
+This is the first playable foundation: a single-player career loop with simulated opponents. It does not connect to real FACEIT services, Counter-Strike game servers, or real professional player databases. All teams and players in the scene are fictional.
