@@ -101,4 +101,4 @@ func _legacy_schema_regression() -> bool:
 		return false
 	var roundtrip: Dictionary = schema.call("normalize",JSON.parse_string(JSON.stringify(owned)),true)
 	var report: Dictionary = history.call("report",roundtrip,roundtrip["faceit_players"][0])
-	return report["samples"].size()==3 and report["wages"]==140 and report["prizes"]==50 and roundtrip["future_field"]==original["future_field"]
+	return report["samples"].size()==3 and report["wages"]==140 and report["prizes"]==50 and roundtrip["future_field"]==JSON.parse_string(JSON.stringify(original["future_field"]))
