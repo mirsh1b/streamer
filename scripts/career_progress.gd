@@ -19,6 +19,9 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 
 # Called only by the match room after claiming the completion.
 static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> void:
+	if not MuseumAccounts.matches_session(career, pending_lobby):
+		push_warning("Ignoring FACEIT result for a different or missing account.")
+		return
 	# A completed match spends the one-shot warm-up; simulation previews do not.
 	Form.clear_dm_warmup(career)
 	FaceitRules.sync_season(career)

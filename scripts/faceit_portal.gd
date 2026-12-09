@@ -101,7 +101,7 @@ static func accounts(ui) -> void:
 	var card := panel(ui,ui.page_container,words(ui,"CHOOSE ACCOUNT","ВЫБЕРИ АККАУНТ"))
 	card.name = "FaceitAccountPicker"
 	line(ui,card,words(ui,"Local simulation only. Do not enter real FACEIT credentials.","Это внутриигровая авторизация. Не вводи реальные пароли FACEIT."),12,MUTED)
-	var busy: bool = ui.match_busy or ui.activity_busy or ui.room_open
+	var busy: bool = ui._faceit_account_busy()
 	for id in state["own"]:
 		var key := str(id)
 		var account: Dictionary = state["own"][key]

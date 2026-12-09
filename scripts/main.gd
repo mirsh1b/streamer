@@ -4403,46 +4403,43 @@ func _set_faceit_tab(tab: String) -> void:
 	page_scroll.set_deferred("scroll_vertical",0)
 
 
-func _faceit_sign_in_input(id: String, pin: LineEdit) -> void:
-	if match_busy or activity_busy or room_open:
+func _faceit_account_busy() -> bool:
+	return match_busy or activity_busy or room_open or role_selecting or planner_running or dm_waiting or FaceitAccounts.session_busy(career)
+
+
+func _faceit_transition(action: String, value: String = "", pin: String = "") -> void:
+	if _faceit_account_busy():
 		return
-	var code := pin.text if is_instance_valid(pin) else ""
-	if FaceitAccounts.sign_in(career,id,code):
-		_faceit_account_changed("ACCOUNT UPDATED")
+	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "save_career"))
+	if status == "OK":
+		_faceit_account_changed(FaceitPortal.words(self,"Account updated.","Аккаунт обновлён.") if action!="logout" else "", action=="logout")
+		return
+	if status == "SAVE_FAILED":
+		social_notice = FaceitPortal.words(self,"Save failed. Account and balance were not changed.","Не удалось сохранить. Аккаунт и баланс не изменились.")
+	elif action == "create" and not FaceitAccounts.can_afford_registration(career):
+		social_notice = FaceitPortal.words(self,"Registration requires $100.","Для регистрации необходимо $100.")
 	else:
-		social_notice = FaceitPortal.words(self,"Sign-in failed: check the local PIN.","Вход не выполнен: проверь локальный PIN.")
-		faceit_tab = "ACCOUNTS"
-		_show_page("FACEIT")
+		social_notice = FaceitPortal.words(self,"Account action failed: check nickname, limit or PIN.","Действие не выполнено: проверь ник, лимит или PIN.")
+	faceit_tab = "ACCOUNTS"
+	_show_page("FACEIT")
+
+
+func _faceit_sign_in_input(id: String, pin: LineEdit) -> void:
+	_faceit_transition("switch", id, pin.text if is_instance_valid(pin) else "")
 
 
 func _faceit_create_input(entry: LineEdit) -> void:
-	if match_busy or activity_busy or room_open or not is_instance_valid(entry):
-		return
-	if FaceitAccounts.create(career,entry.text):
-		FaceitAccounts.sign_in(career,FaceitAccounts.active_id(career))
-		_faceit_account_changed("ACCOUNT UPDATED")
-	else:
-		social_notice = FaceitPortal.words(self,"Registration failed: nickname is invalid, taken or the limit is reached.","Регистрация не удалась: ник занят, недопустим или достигнут лимит.")
-		_show_page("FACEIT")
+	if is_instance_valid(entry):
+		_faceit_transition("create", entry.text)
 
 
 func _faceit_rename_input(entry: LineEdit) -> void:
-	if match_busy or activity_busy or room_open or not FaceitAccounts.signed_in(career) or not is_instance_valid(entry):
-		return
-	_account_action("rename",entry.text)
+	if is_instance_valid(entry):
+		_faceit_transition("rename", entry.text)
 
 
 func _faceit_sign_out() -> void:
-	if match_busy or activity_busy or room_open:
-		return
-	FaceitAccounts.sign_out(career)
-	party_ids.clear()
-	clock_running = false
-	faceit_tab = "ACCOUNTS"
-	social_notice = ""
-	if not SaveManager.save_career(career):
-		social_notice = "SAVE FAILED — progress is only in memory."
-	_show_page("FACEIT")
+	_faceit_transition("logout")
 
 
 func _faceit_pin_input(old_pin: LineEdit, new_pin: LineEdit) -> void:
@@ -4467,58 +4464,43 @@ func _faceit_set_avatar(choice: int) -> void:
 		_show_page("PROFILE" if active_page=="PROFILE" else "FACEIT")
 
 
-func _faceit_account_changed(notice: String) -> void:
+func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
 	SharedQueue.release_human(career)
 	clock_running = false
+	clock_accumulator = 0.0
+	queue_generation += 1
 	party_ids.clear()
 	pending_lobby = {}
 	room_result = {}
+	room_open = false
 	social_contact_id = ""
 	social_tab = "FRIENDS"
 	social_drafts.clear()
 	social_filter = ""
 	social_status_filter = 0
 	social_show_inquiry = false
+	social_presence_signature = ""
+	match_friend_notice = ""
+	profile_id = "you"
+	profile_tab = "FACEIT"
+	profile_return = "LADDER"
+	profile_return_scroll = 0
+	ladder_filter = "ALL"
+	ladder_sort = "ELO"
+	ladder_search = ""
+	ladder_page = 0
+	stats_page = 0
+	section_preferences["FACEIT_HOME"] = "QUEUE"
 	FaceitRules.social(career)
 	FaceitRules.sync_season(career)
 	match_status = ""
 	social_notice = notice
-	faceit_tab = "PLAY"
-	if not SaveManager.save_career(career):
-		social_notice = "SAVE FAILED — progress is only in memory."
+	faceit_tab = "ACCOUNTS" if logged_out else "PLAY"
 	_show_page("FACEIT")
 
 
 func _account_action(action: String, value: String) -> void:
-	if match_busy or activity_busy or room_open:
-		return
-	clock_running = false
-	var ok := false
-	match action:
-		"create": ok = FaceitAccounts.create(career, value)
-		"switch": ok = FaceitAccounts.sign_in(career, value)
-		"rename": ok = FaceitAccounts.rename_first(career, value)
-	if ok:
-		FaceitAccounts.state(career)["signed_in"] = true
-		faceit_tab = "PLAY"
-		party_ids.clear()
-		pending_lobby = {}
-		room_result = {}
-		social_contact_id = ""
-		social_tab = "FRIENDS"
-		social_drafts.clear()
-		social_filter = ""
-		social_status_filter = 0
-		social_show_inquiry = false
-		FaceitRules.social(career)
-		FaceitRules.sync_season(career)
-		match_status = ""
-		social_notice = "ACCOUNT UPDATED"
-		if not SaveManager.save_career(career):
-			social_notice = "SAVE FAILED — progress is only in memory."
-	else:
-		social_notice = "ACCOUNT ACTION FAILED"
-	_show_page("FACEIT")
+	_faceit_transition(action, value)
 
 
 func _account_investigate(id: String, method: String) -> void:

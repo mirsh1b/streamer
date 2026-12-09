@@ -120,6 +120,9 @@ func _initialize() -> void:
 	Accounts.sign_out(saved)
 	assert(not Accounts.sign_in(saved,"alt_1",""))
 	assert(Accounts.sign_in(saved,"alt_1","1234"))
+	assert(not Accounts.switch(saved,"main") or Accounts.active_id(saved) == "main")
+	assert(not Accounts.switch(saved,"alt_1"), "Public switch cannot bypass local PIN")
+	assert(Accounts.sign_in(saved,"alt_1","1234"))
 	# A legacy career imports its original account without charging.
 	var legacy := Data.fresh_career()
 	legacy["elo"] = 1777

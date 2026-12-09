@@ -171,7 +171,9 @@ jobs:
           grep -F 'PASS: rare population' test-output/anticheat.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/anticheat.log; then exit 1; fi
       - name: Validate independent FACEIT accounts and NPC smurfs
-        run: timeout 120s godot --headless --path . --script res://tests/faceit_accounts_test.gd
+        run: |
+          timeout 120s godot --headless --path . --script res://tests/faceit_accounts_test.gd
+          timeout 120s godot --headless --path . --script res://tests/faceit_session_test.gd
       - name: Validate rare account-buyer matchmaking and persistence
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives

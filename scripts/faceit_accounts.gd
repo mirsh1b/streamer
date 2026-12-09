@@ -11,7 +11,7 @@ const NPC_LIMIT := 40
 const NPC_MATCH_CHANCE := 0.035
 const NICK_ROOTS := ["void", "haku", "mako", "stark", "silk", "naviq", "riven", "cinder", "mello", "qiro", "kest", "mizu", "zen", "revo", "lumen", "sain", "tempo", "vesper", "echo", "kairo", "jett", "tide", "rask", "nox", "drake", "astra", "frost", "skye"]
 const NICK_ENDINGS := ["", "x", "q", "7", "99", "ix", "zz", "on", "1k", "e", "v", "us", "17", "en", "r"]
-const ACCOUNT_KEYS := ["elo", "matches", "wins", "losses", "streak", "history", "faceit_history", "last_match", "stats_totals", "map_stats", "match_archive", "peak_elo", "faceit_season", "faceit_social"]
+const ACCOUNT_KEYS := ["elo", "matches", "wins", "losses", "streak", "history", "faceit_history", "last_match", "stats_totals", "map_stats", "match_archive", "peak_elo", "faceit_season", "faceit_social", "legacy_last_match"]
 
 static func _capture(c: Dictionary) -> Dictionary:
 	var data := {}
@@ -22,7 +22,7 @@ static func _capture(c: Dictionary) -> Dictionary:
 	return data
 
 static func _fresh() -> Dictionary:
-	return {"elo": START_ELO, "matches": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "faceit_history": [], "last_match": {}, "stats_totals": {}, "map_stats": {}, "match_archive": [], "peak_elo": START_ELO, "faceit_season": {}, "faceit_social": {"friends": []}}
+	return {"elo": START_ELO, "matches": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "faceit_history": [], "last_match": {}, "stats_totals": {}, "map_stats": {}, "match_archive": [], "peak_elo": START_ELO, "faceit_season": {}, "faceit_social": {"friends": []}, "legacy_last_match": {}}
 
 # Top-level account fields are the active account's live state. Inactive data
 # is copied on switch, so gameplay and existing save code need no parallel ledger.
@@ -162,7 +162,18 @@ static func rename_first(c: Dictionary, raw: String) -> bool:
 	state(c)["own"]["main"]["name"] = raw.strip_edges()
 	return true
 
+# Queue ownership is persisted, so callers outside the UI cannot switch a
+# live ranked session. UI-only activities are checked by the controller.
+static func session_busy(c: Dictionary) -> bool:
+	var queue: Dictionary = c.get("shared_faceit_queue", {})
+	return str(queue.get("human", {}).get("phase", "")) in ["SEARCHING", "OFFER", "PLAYING"]
+
 static func switch(c: Dictionary, id: String) -> bool:
+	if id == active_id(c):
+		return false
+	return sign_in(c, id)
+
+static func _activate(c: Dictionary, id: String) -> bool:
 	var s := state(c)
 	var previous := str(s["active"])
 	if previous == id or not s["own"].has(id):
@@ -188,7 +199,7 @@ static func can_afford_registration(c: Dictionary) -> bool:
 
 static func create(c: Dictionary, raw: String) -> bool:
 	var s := state(c)
-	if s["own"].size() >= LIMIT or not valid_name(c, raw) or not Registration.can_pay(c):
+	if session_busy(c) or s["own"].size() >= LIMIT or not valid_name(c, raw) or not Registration.can_pay(c):
 		return false
 	var serial := maxi(1, int(s.get("next_alt_serial", 1)))
 	var id := "alt_%d" % serial
@@ -211,7 +222,10 @@ static func create(c: Dictionary, raw: String) -> bool:
 		s["active"] = id
 		s["signed_in"] = true
 		return true
-	return switch(c, id)
+	if not _activate(c, id):
+		return false
+	s["signed_in"] = true
+	return true
 
 # This is a local simulated platform session, not a real FACEIT login.
 # Existing saves keep their currently selected account; no external credentials.
@@ -219,7 +233,8 @@ static func signed_in(c: Dictionary) -> bool:
 	return has_account(c) and bool(state(c).get("signed_in",true))
 
 static func sign_out(c: Dictionary) -> void:
-	state(c)["signed_in"] = false
+	if not session_busy(c):
+		state(c)["signed_in"] = false
 
 static func _valid_pin(pin: String) -> bool:
 	if pin.length() < 4 or pin.length() > 8:
@@ -234,16 +249,64 @@ static func _pin_hash(salt: String, pin: String) -> String:
 
 static func sign_in(c: Dictionary, id: String, pin: String = "") -> bool:
 	var s := state(c)
-	if not s["own"].has(id):
+	if session_busy(c) or not s["own"].has(id):
 		return false
 	var account: Dictionary = s["own"][id]
 	var digest := str(account.get("pin_digest",""))
 	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt","")),pin) != digest:
 		return false
-	if id != str(s["active"]) and not switch(c,id):
+	if id != str(s["active"]) and not _activate(c,id):
 		return false
 	s["signed_in"] = true
 	return true
+
+# Transaction boundary for UI entry points. Only account-local state and the
+# wallet are copied, not the NPC world. The disk writer receives the proposed
+# career; failed writes or rejected credentials leave the live session intact.
+static func transition(c: Dictionary, action: String, value: String, pin: String, persist: Callable) -> String:
+	if session_busy(c):
+		return "BUSY"
+	if not persist.is_valid():
+		return "SAVE_FAILED"
+	var original := state(c)
+	var staged := c.duplicate()
+	var accounts := original.duplicate()
+	accounts["own"] = original["own"].duplicate(true)
+	staged["faceit_accounts"] = accounts
+	if action == "create":
+		staged["pro_career"] = c.get("pro_career", {}).duplicate()
+	var accepted := false
+	match action:
+		"create":
+			accepted = create(staged, value)
+		"switch":
+			accepted = sign_in(staged, value, pin)
+		"rename":
+			accepted = signed_in(staged) and rename_first(staged, value)
+		"logout":
+			sign_out(staged)
+			accepted = true
+	if not accepted:
+		return "REJECTED"
+	if not bool(persist.call(staged)):
+		return "SAVE_FAILED"
+	c["faceit_accounts"] = staged["faceit_accounts"]
+	if action == "create":
+		c["pro_career"] = staged["pro_career"]
+	for key in ACCOUNT_KEYS:
+		if staged.has(key):
+			c[key] = staged[key]
+	return "OK"
+
+# A delayed result must never settle against another account's active data.
+# Missing account_id is accepted only for old lobby fixtures / legacy records.
+static func matches_session(c: Dictionary, lobby: Dictionary) -> bool:
+	if not has_account(c):
+		return false
+	for member in lobby.get("ours", []) + lobby.get("theirs", []):
+		if str(member.get("id", "")) == "you":
+			return str(member.get("account_id", active_id(c))) == active_id(c)
+	return false
 
 static func set_local_pin(c: Dictionary, old_pin: String, new_pin: String) -> bool:
 	if not signed_in(c):
