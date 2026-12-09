@@ -26,7 +26,7 @@ static func surface(fill: Color, edge: Color = LINE, pad: int = 8) -> StyleBoxFl
 	s.bg_color = fill
 	s.border_color = edge
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(5)
+	s.set_corner_radius_all(7)
 	s.content_margin_left = pad
 	s.content_margin_right = pad
 	s.content_margin_top = pad
@@ -85,7 +85,7 @@ static func panel(parent: Control, title: String = "", edge: Color = LINE, fill:
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.add_theme_stylebox_override("panel", surface(fill, edge, pad))
 	parent.add_child(p)
-	var c := column(p, 8)
+	var c := column(p, 6)
 	if not title.is_empty():
 		c.add_child(label(title, 17, WHITE, true))
 	return c
@@ -164,45 +164,28 @@ static func build(ui) -> void:
 	var s := Aim.state(ui.career)
 	var cal := Calendar.state(ui.career)
 	var busy: bool = ui.activity_busy or ui.match_busy
-	var root := panel(ui.page_container, "", Color("#202328"), BG, 4)
+	var root := panel(ui.page_container, "", Color("#202328"), BG, 6)
 	root.name = "AimHubWebsite"
 	root.theme = platform_theme()
 	var outer := root.get_parent() as Control
 	outer.custom_minimum_size.y = maxf(0.0, ui.get_viewport_rect().size.y - 36.0)
-	var browser := row(root, 6)
-	var back := action(browser, "‹", Callable(ui, "_aim_close"), false, false, 32)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.custom_minimum_size.x = 40
-	back.disabled = busy
-	var address := panel(browser, "", LINE, ALT, 5)
-	address.add_child(label("aimhub.next-round.local / " + str(ui.aim_tab).to_lower(), 13, MUTED))
-	var close := action(browser, "×", Callable(ui, "_aim_close"), false, false, 32)
+	var browser := row(root,8)
+	var brand := label("AIM HUB",23,ORANGE)
+	brand.custom_minimum_size.x = 115
+	browser.add_child(brand)
+	var descriptor := label(_localized(ui,"COMPETITIVE 1V1  /  NEXT ROUND","СОРЕВНОВАТЕЛЬНЫЕ 1V1  /  NEXT ROUND"),12,MUTED)
+	descriptor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	browser.add_child(descriptor)
+	var close := action(browser,_localized(ui,"← Career","← В карьеру"),Callable(ui,"_aim_close"),false,false,34)
 	close.name = "AimBrowserClose"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.custom_minimum_size.x = 40
+	close.custom_minimum_size.x = 116
 	close.disabled = busy
-	var layout := row(root, 8)
-	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var wide: bool = ui.get_viewport_rect().size.x >= 1060.0
-	if wide:
-		var side := panel(layout, "", LINE, BG, 8)
-		var sidebar := side.get_parent() as Control
-		sidebar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		side.custom_minimum_size.x = 138
-		side.add_child(label("NEXT ROUND",20))
-		side.add_child(label("AIM HUB",17,ORANGE))
-		side.add_child(label(_localized(ui,"WEB PLATFORM","ВЕБ-ПЛАТФОРМА"),10,MUTED))
-		for tab in TABS:
-			var b := action(side,_tab_name(ui,tab),Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab)
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.disabled = busy
-		var spacer := Control.new()
-		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		side.add_child(spacer)
-		var exit := action(side,_localized(ui,"← Career","← Карьера"),Callable(ui,"_aim_close"))
-		exit.disabled = busy
-	var page := column(layout, 10)
-	var top := panel(page, "", LINE, BG, 7)
+	var layout := row(root,8)
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var page := column(layout,8)
+	var top := panel(page,"",LINE,PANEL,6)
 	var header: Control = row(top,8) if wide else column(top,4)
 	var tabs := row(header, 4)
 	tabs.size_flags_stretch_ratio = 1.8
@@ -212,7 +195,7 @@ static func build(ui) -> void:
 		b.disabled = busy
 	var profile := row(header, 8)
 	avatar(profile, ui, "you", 30)
-	var nick := label(str(ui.career.get("player_name", "PLAYER")), 15)
+	var nick := label(str(ui.career.get("player_name", "PLAYER")),15)
 	nick.custom_minimum_size.x = 50
 	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	profile.add_child(nick)
@@ -238,13 +221,14 @@ static func build(ui) -> void:
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	heading(page, _localized(ui, "Ranked 1v1 duels", "Рейтинговые дуэли 1v1"), _localized(ui, "Separate AIM Elo • FACEIT rating is unaffected", "Отдельный AIM Elo • рейтинг FACEIT не меняется"))
-	var stats := row(panel(page), 7)
+	var stats := row(panel(page,"",LINE,PANEL,8),7)
 	metric(stats, "AIM Elo", str(int(s["elo"])), ORANGE)
 	metric(stats, _localized(ui, "Peak", "Пик"), str(int(s["peak"])))
 	metric(stats, _localized(ui, "Wins", "Победы"), str(int(s["wins"])), GREEN)
 	metric(stats, _localized(ui, "Losses", "Поражения"), str(int(s["losses"])), RED)
 	metric(stats, "Winrate", winrate(int(s["wins"]), int(s["played"])))
-	metric(stats, _localized(ui, "Cups", "Кубки"), str(int(s["titles"])), ORANGE)
+	metric(stats,_localized(ui,"Cups","Кубки"),str(int(s["titles"])),ORANGE)
+	metric(stats,_localized(ui,"Prize earnings","Призовые"),"$%d"%int(s["prize"]),ORANGE)
 	var horizontal: bool = ui.get_viewport_rect().size.x >= 1060.0
 	var content: Control = row(page, 10) if horizontal else column(page)
 	var left := column(content)
@@ -255,7 +239,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var mode: String = Aim.MODES[i]
 		var selected: bool = ui.aim_mode == mode
 		var card := panel(modes, "", ORANGE if selected else LINE, Color("#292019") if selected else ALT, 5)
-		var picture := Assets.view(Assets.aim_art(mode), Vector2(0, 118))
+		var picture := Assets.view(Assets.aim_art(mode), Vector2(0,104))
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		card.add_child(picture)
 		var choose := action(card, mode, Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
@@ -302,7 +286,8 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
 	line(rules, _localized(ui, "Discipline W / games", "Победы / дуэли"), "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
 	var reason := Calendar.reason(ui.career, "AIM_DUEL")
-	var controls := panel(right, "", ORANGE if not ui.aim_opponent.is_empty() else LINE)
+	var controls := panel(right,_localized(ui,"MATCHMAKING","ПОДБОР СОПЕРНИКА"),ORANGE)
+	right.move_child(controls.get_parent(),0)
 	if not ui.aim_opponent.is_empty():
 		var p := World.profile(ui.career, ui.aim_opponent)
 		if not p.is_empty():
@@ -322,7 +307,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		controls.add_child(label(ui._t(reason), 13, RED, true))
 	elif not ui.aim_notice.is_empty():
 		controls.add_child(label(ui.aim_notice, 13, MUTED, true))
-	var feed := panel(page,_localized(ui,"RECENT COMMUNITY DUELS","ПОСЛЕДНИЕ ДУЭЛИ ИГРОКОВ"))
+	var feed := panel(right,_localized(ui,"RECENT COMMUNITY DUELS","ПОСЛЕДНИЕ ДУЭЛИ ИГРОКОВ"))
 	feed.name = "AimNpcDuels"
 	if s["npc_history"].is_empty():
 		feed.add_child(label(_localized(ui,"No recorded community duels yet. Advance game time.","Пока нет записанных дуэлей. Продвинь игровое время."),13,MUTED,true))
@@ -365,7 +350,7 @@ class BracketLines extends Control:
 	var pairs := 1
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(18, 272)
+		custom_minimum_size = Vector2(14, 0)
 		resized.connect(queue_redraw)
 	func _draw() -> void:
 		var unit := size.y / float(pairs * 2)
@@ -383,7 +368,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	var bracket := panel(parent, _localized(ui,"TOURNAMENT BRACKET","СЕТКА ТУРНИРА"))
 	bracket.name = "AimCupBracket"
 	var stages := cup_pairs(cup)
-	var headers := row(bracket, 18)
+	var headers := row(bracket,14)
 	var captions := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final · BO3","Финал · BO3")]
 	for caption in captions.slice(4-stages.size()):
 		var h := label(caption, 12, MUTED, true)
@@ -392,23 +377,24 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	var body := row(bracket, 0)
 	for stage in range(stages.size()):
 		var col := column(body,0)
-		col.custom_minimum_size.y = maxi(272,stages[0].size()*76)
+		col.custom_minimum_size.y = maxi(210,stages[0].size()*54)
 		for pair in stages[stage]:
 			var cellbox := VBoxContainer.new()
 			cellbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			cellbox.alignment = BoxContainer.ALIGNMENT_CENTER
 			col.add_child(cellbox)
 			var mine: bool = pair.get("a","") == "you" or pair.get("b","") == "you"
-			var c := panel(cellbox,"",ORANGE if mine else LINE,ALT,4)
+			var c := panel(cellbox,"",ORANGE if mine else LINE,Color("#302319") if mine else ALT,3)
+			c.add_theme_constant_override("separation",2)
 			var scores: PackedStringArray = str(pair.get("score","—:—")).split(":")
 			for i in range(2):
 				var id := str(pair.get("a" if i==0 else "b",""))
 				var r := row(c,4)
 				if not id.is_empty():
-					avatar(r,ui,id,20)
+					avatar(r,ui,id,16)
 				var projected: bool = id in cup.get("projected",[])
 				var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
-				var n := label(name_for(ui,id)+(" *" if projected else ""),13,tint)
+				var n := label(name_for(ui,id)+(" *" if projected else ""),12,tint)
 				n.tooltip_text = name_for(ui,id)+(" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован") if projected else "")
 				n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				r.add_child(n)
@@ -438,28 +424,37 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var active: bool = cup.get("status","")=="ACTIVE" and str(cup.get("id","legacy"))==str(reg["id"])
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
-	heading(page,_localized(ui,"AIM CUP — DAILY TOURNAMENTS","AIM CUP — ЕЖЕДНЕВНЫЕ ТУРНИРЫ"),_localized(ui,"Choose a cup • Single elimination • First to 13","Выбери кубок • На вылет • До 13 раундов"))
-	var listing := panel(page,_localized(ui,"TODAY'S CUPS","ТУРНИРЫ СЕГОДНЯ"))
+	page.add_child(label(_localized(ui,"Daily cups","Ежедневные кубки"),24,WHITE,true))
+	var listing := panel(page,"",LINE,PANEL,6)
 	var cards := row(listing,8)
 	for event in events:
 		var id := str(event["id"])
-		var card := panel(cards,"",ORANGE if id==str(reg["id"]) else LINE)
+		var card := panel(cards,"",ORANGE if id==str(reg["id"]) else LINE,Color("#302319") if id==str(reg["id"]) else ALT,6)
 		var status := str(event["status"])
 		var statuses := {"OPEN":_localized(ui,"Registration","Регистрация"),"PENDING":_localized(ui,"Soon","Скоро"),"STARTED":_localized(ui,"Playing","Идёт"),"FINISHED":_localized(ui,"Finished","Завершён"),"CANCELLED":_localized(ui,"Cancelled","Отменён")}
-		card.add_child(label("%s · %s · %d" % [Calendar.clock_text(int(event["close"])%1440),str(event["mode"]),int(event.get("capacity",8))],16,WHITE,true))
-		card.add_child(label("$%d · %d/%d · %s" % [Aim.prize_for(event,true)+Aim.prize_for(event,false),event["roster"].size(),int(event.get("capacity",8)),str(statuses.get(status,status))],13,ORANGE,true))
-		card.add_child(label((_localized(ui,"Up to","До")+" %d AIM Elo"%int(event["max_elo"])) if int(event.get("max_elo",0))>0 else _localized(ui,"Open rating","Без ограничения рейтинга"),12,MUTED,true))
-		var pick := action(card,_localized(ui,"VIEW BRACKET","СМОТРЕТЬ СЕТКУ"),Callable(ui,"_aim_pick_cup").bind(id),false,id==str(reg["id"]))
+		var event_row := row(card,8)
+		var info := column(event_row,3)
+		info.size_flags_stretch_ratio = 2.0
+		info.add_child(label("%s · %s · %d" % [Calendar.clock_text(int(event["close"])%1440),str(event["mode"]),int(event.get("capacity",8))],16,WHITE,true))
+		info.add_child(label("$%d · %d/%d · %s" % [Aim.prize_for(event,true)+Aim.prize_for(event,false),event["roster"].size(),int(event.get("capacity",8)),str(statuses.get(status,status))],13,ORANGE,true))
+		info.add_child(label((_localized(ui,"Up to","До")+" %d AIM Elo"%int(event["max_elo"])) if int(event.get("max_elo",0))>0 else _localized(ui,"Open rating","Без ограничения рейтинга"),12,MUTED,true))
+		var pick := action(event_row,_localized(ui,"VIEW BRACKET","СМОТРЕТЬ СЕТКУ"),Callable(ui,"_aim_pick_cup").bind(id),false,id==str(reg["id"]),30)
+		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pick.name = "AimCupSelect_"+id
 		pick.disabled = ui.match_busy or ui.activity_busy
-	var summary := row(panel(page),8)
+	var summary := row(panel(page,"",LINE,PANEL,6),8)
 	metric(summary,_localized(ui,"Registered","Записано"),"%d / %d" % [roster.size(),capacity],ORANGE)
 	metric(summary,_localized(ui,"Free slots","Свободно"),str(capacity-roster.size()))
 	metric(summary,_localized(ui,"Discipline","Дисциплина"),str(cup["mode"] if active else reg["mode"]),ORANGE)
 	metric(summary,_localized(ui,"Prize pool","Призовой фонд"),"$%d" % (Aim.prize_for(reg,true)+Aim.prize_for(reg,false)),ORANGE)
-	var content: Control = row(page,10) if ui.get_viewport_rect().size.x>=1060.0 else column(page)
-	var side := column(content)
-	var conditions := panel(side,_localized(ui,"REGISTRATION","РЕГИСТРАЦИЯ"))
+	var wide: bool = ui.get_viewport_rect().size.x>=1180.0
+	var content: Control = row(page,8) if wide else column(page)
+	var body := column(content,8)
+	body.size_flags_stretch_ratio = 3.2
+	var side := column(content,8)
+	if wide:
+		side.custom_minimum_size.x = 245
+	var conditions := panel(side,_localized(ui,"REGISTRATION","РЕГИСТРАЦИЯ"),ORANGE)
 	conditions.name = "AimCupRegistration"
 	line(conditions,_localized(ui,"Opens","Открытие"),_cup_stamp(int(reg["open"])))
 	line(conditions,_localized(ui,"Deadline / start","Закрытие / старт"),_cup_stamp(int(reg["close"])))
@@ -497,12 +492,26 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	rules.add_child(label(_localized(ui,"First come, first served. The cup starts at the deadline, even without you. Cup duels do not change AIM Elo.","Места занимают по очереди. Кубок стартует по дедлайну даже без тебя. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
 	line(rules,_localized(ui,"Format","Формат"),"BO1 → BO3")
 	line(rules,_localized(ui,"Finalist prize","Приз финалиста"),"$%d" % Aim.prize_for(reg,false))
-	var body := column(content)
-	body.size_flags_stretch_ratio = 2.4
+	var bracket: Dictionary = cup if active else reg.get("bracket",{})
+	var preview := bracket.is_empty()
+	if preview:
+		bracket = Aim.preview_bracket(reg)
+	_bracket(ui,body,bracket)
+	if preview:
+		body.add_child(label(_localized(ui,"* Expected player, not yet registered.","* Ожидаемый игрок, ещё не зарегистрирован."),12,MUTED,true))
+	elif bracket.has("champion"):
+		line(body,_localized(ui,"Champion","Чемпион"),name_for(ui,str(bracket["champion"])),GREEN)
 	var entrants := panel(body,_localized(ui,"REGISTERED PLAYERS","ЗАПИСАВШИЕСЯ ИГРОКИ"))
 	entrants.name = "AimCupEntrants"
+	var roster_grid := GridContainer.new()
+	roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_grid.columns = 2 if wide else 1
+	roster_grid.add_theme_constant_override("h_separation",8)
+	roster_grid.add_theme_constant_override("v_separation",5)
+	entrants.add_child(roster_grid)
 	for i in range(capacity):
-		var r := row(entrants,6)
+		var slot := panel(roster_grid,"",LINE,ALT,4)
+		var r := row(slot,5)
 		var id := str(roster[i]) if i<roster.size() else ""
 		if not id.is_empty():
 			avatar(r,ui,id,24)
@@ -518,19 +527,8 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 					nick.tooltip_text = group_name+" · "+_localized(ui,"AIM prize earnings","Призовые AIM")+": $%d" % int(s["npc_stats"].get(id,{}).get("cup_prize",0))
 					r.add_child(label(group_name,11,MUTED))
 				r.add_child(label("%d Elo" % Aim.rating(ui.career,profile),13,MUTED))
-	var bracket: Dictionary = cup if active else reg.get("bracket",{})
-	var preview := bracket.is_empty()
-	if preview:
-		bracket = Aim.preview_bracket(reg)
-		page.add_child(label(_localized(ui,"Preliminary bracket · * expected entrants","Предварительная сетка · * ожидаемые участники"),14,MUTED,true))
-	# Full page width also fits the four columns of a 16-player event.
-	_bracket(ui,page,bracket)
-	if preview:
-		page.add_child(label(_localized(ui,"Grey names with * are forecasts, not confirmed registrations.","Серые имена со * — прогноз, а не подтверждённая регистрация."),14,MUTED,true))
-	elif bracket.has("champion"):
-		line(body,_localized(ui,"Champion","Чемпион"),name_for(ui,str(bracket["champion"])),GREEN)
 	if not active and preview and not cup.is_empty() and cup.has("champion"):
-		var previous := panel(body,_localized(ui,"YOUR LAST CUP","ТВОЙ ПОСЛЕДНИЙ КУБОК"))
+		var previous := panel(side,_localized(ui,"YOUR LAST CUP","ТВОЙ ПОСЛЕДНИЙ КУБОК"))
 		line(previous,_localized(ui,"Champion","Чемпион"),name_for(ui,str(cup["champion"])),GREEN)
 		line(previous,_localized(ui,"Prize","Приз"),"$%d" % int(cup.get("prize",0)))
 

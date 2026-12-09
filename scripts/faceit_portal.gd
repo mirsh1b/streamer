@@ -10,7 +10,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const ORANGE := Color("#ff641d")
 const WHITE := Color("#ececee")
 const MUTED := Color("#a5a5a9")
-const BG := Color("#1b1b1d")
+const BG := Color("#181c21")
 
 static func words(ui, en: String, ru: String) -> String:
 	return ru if str(ui.ui_language)=="ru" else en
@@ -25,27 +25,27 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size.x = minimum
-	box.add_theme_stylebox_override("panel",ui._make_style(BG,Color("#343436"),6))
+	box.add_theme_stylebox_override("panel",ui._make_style(BG,Color("#30363e"),8))
 	parent.add_child(box)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
-		margin.add_theme_constant_override("margin_"+edge,10)
+		margin.add_theme_constant_override("margin_"+edge,12)
 	box.add_child(margin)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation",7)
+	content.add_theme_constant_override("separation",8)
 	margin.add_child(content)
 	if not heading.is_empty():
 		line(ui,content,heading,13,MUTED,true)
 	return content
 
 static func decorate_button(ui, button: Button, selected: bool) -> void:
-	button.add_theme_stylebox_override("normal",ui._make_style(ORANGE if selected else Color("#28282a"),ORANGE if selected else Color("#424244"),4))
-	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#38383b"),ORANGE,4))
-	button.add_theme_stylebox_override("pressed",ui._make_style(Color("#d94709"),ORANGE,4))
+	button.add_theme_stylebox_override("normal",ui._make_style(ORANGE if selected else Color("#252a31"),ORANGE if selected else Color("#39414a"),6))
+	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#343a42"),ORANGE,6))
+	button.add_theme_stylebox_override("pressed",ui._make_style(Color("#d94709"),ORANGE,6))
 	button.add_theme_color_override("font_color",WHITE)
 	button.add_theme_color_override("font_hover_color",WHITE)
 	button.add_theme_color_override("font_pressed_color",WHITE)
-	button.custom_minimum_size.y = 32
+	button.custom_minimum_size.y = 36
 	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#242426"),Color("#303032"),4))
 	button.add_theme_color_override("font_disabled_color",Color("#77777c"))
 
@@ -301,6 +301,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	margin.add_child(nav)
 	line(ui,nav,"FACEIT",27,ORANGE,true)
 	line(ui,nav,"CS2  ·  EU CENTRAL",11,MUTED,true)
+	line(ui,nav,words(ui,"COMPETITIVE","СОРЕВНОВАНИЯ"),10,MUTED,true)
 	var items := [
 		["PLAY",words(ui,"Matchmaking","Матчмейкинг"),Callable(ui,"_faceit_open_play")],
 		["PROFILE",words(ui,"Profile","Профиль"),Callable(ui,"_faceit_profile")],
@@ -316,12 +317,12 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		var button := orange_button(ui,str(item[1]),item[2],false)
 		button.name = "FaceitNav" + key
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size.y = 34
+		button.custom_minimum_size.y = 40
 		button.clip_text = true
 		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else key),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
-		button.add_theme_stylebox_override("normal",ui._make_style(Color("#442317") if selected else Color("#131315"),ORANGE if selected else Color("#131315"),3))
+		button.add_theme_stylebox_override("normal",ui._make_style(Color("#38251c") if selected else Color("#15191e"),ORANGE if selected else Color("#15191e"),5))
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
 		button.disabled = busy or (not logged_in and key!="PLAY")
 		nav.add_child(button)
@@ -330,6 +331,10 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	exit_button.disabled = busy
 	nav.add_child(exit_button)
 	nav.move_child(exit_button,2)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav.add_child(spacer)
+	line(ui,nav,"NEXT ROUND  /  CS2",10,MUTED,true)
 
 	var link := orange_button(ui,words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play"),false)
 	link.name = "FaceitTopPlay"
@@ -497,31 +502,39 @@ static func dashboard(ui) -> void:
 		if str(ladder[i]["id"])=="you":
 			rank = i+1
 			break
-	var top := _flow(ui.page_container)
-	top.name = "FaceitPortalBanner"
-	var hero := panel(ui,top,"",475)
+	var title := line(ui,ui.page_container,words(ui,"PLAY  /  MATCHMAKING","ИГРАТЬ  /  МАТЧМЕЙКИНГ"),13,ORANGE,true)
+	title.name = "FaceitPlayTitle"
+	var body := _flow(ui.page_container)
+	body.name = "FaceitPortalBanner"
+	var main := _column(body,500,2.1)
+	var side := _column(body,265,1.0)
+	var hero := panel(ui,main)
 	var hero_row := HBoxContainer.new()
 	hero.add_child(hero_row)
-	var play := _column(hero_row,205,1.5)
+	var play := _column(hero_row,180,1.7)
 	line(ui,play,"CS2  5V5  ·  EU CENTRAL",11,ORANGE,true)
-	line(ui,play,words(ui,"CS2 MATCHMAKING","МАТЧМЕЙКИНГ CS2"),29,WHITE,true)
-	line(ui,play,words(ui,"Compete. Raise your Elo.","Соревнуйся. Поднимай Elo."),13,MUTED)
+	line(ui,play,words(ui,"READY TO COMPETE","ТВОЙ СЛЕДУЮЩИЙ МАТЧ"),26,WHITE,true)
+	line(ui,play,words(ui,"Select a map and queue solo or with your party.","Выбери карту и начни поиск один или с друзьями."),13,MUTED)
 	ui._build_faceit_queue(play)
-	hero_row.add_child(_mockup_art("res://assets/faceit/matchmaking.webp",Vector2(220,120)))
-	var rank_card := panel(ui,top,"FACEIT LVL "+str(Rules.level(int(c["elo"]))),205)
+	hero_row.add_child(_mockup_art("res://assets/faceit/matchmaking.webp",Vector2(144,100)))
+	ui._build_map_cards(main)
+	var party := panel(ui,side,words(ui,"YOUR PARTY","ТВОЯ ПАТИ"))
+	party.name = "FaceitPartyCard"
+	ui._build_faceit_party(party)
+	var rank_card := panel(ui,side,"FACEIT LVL "+str(Rules.level(int(c["elo"]))))
 	line(ui,rank_card,"%d ELO" % int(c["elo"]),32,ORANGE,true)
 	line(ui,rank_card,"EU #%d" % rank,16,WHITE,true)
 	rank_card.add_child(ui._progress(ui._tier_progress(),ORANGE))
+	var next_elo := Rules.next_elo(int(c["elo"]))
+	line(ui,rank_card,words(ui,"To next level","До следующего уровня")+": "+str(maxi(0,next_elo-int(c["elo"])))+" ELO" if next_elo>int(c["elo"]) else words(ui,"Highest level","Максимальный уровень"),12,MUTED)
 	line(ui,rank_card,words(ui,"Matches","Матчи")+": "+str(profile["matches"]),12,MUTED)
+	_results(ui,rank_card,profile)
 	var rank_link := orange_button(ui,words(ui,"RANKING","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER"),false)
 	rank_link.disabled = ui.match_busy or ui.activity_busy
 	rank_card.add_child(rank_link)
 
-	var body := _flow(ui.page_container)
-	var main := _column(body,540,2.4)
-	var side := _column(body,226,0.9)
 	var tiles := _flow(main)
-	var latest := panel(ui,tiles,words(ui,"LATEST MATCH","ПОСЛЕДНИЙ МАТЧ"),230)
+	var latest := panel(ui,tiles,words(ui,"LATEST MATCH","ПОСЛЕДНИЙ МАТЧ"),190)
 	var last: Dictionary = c.get("last_match",{})
 	if last.is_empty():
 		line(ui,latest,words(ui,"No completed match","Нет завершённых матчей"),16,WHITE,true)
@@ -535,16 +548,13 @@ static func dashboard(ui) -> void:
 			var open := orange_button(ui,words(ui,"OPEN MATCHROOM","ОТКРЫТЬ МАТЧ"),Callable(ui,"_open_previous_room"),false)
 			open.disabled = ui.match_busy or ui.activity_busy
 			latest.add_child(open)
-	var perf := panel(ui,tiles,words(ui,"MY STATISTICS (20)","МОЯ СТАТИСТИКА (20)"),265)
+	var perf := panel(ui,tiles,words(ui,"MY STATISTICS (20)","МОЯ СТАТИСТИКА (20)"),245)
 	_metric_row(ui,perf,profile,stats)
-	_trend(ui,perf,profile)
+	if int(stats["count"])>0:
+		_trend(ui,perf,profile)
+	else:
+		line(ui,perf,words(ui,"Statistics unlock after your first completed match.","Статистика появится после первого завершённого матча."),12,MUTED)
 	_history_list(ui,main,profile)
-	ui._build_map_cards(main)
-	var party := panel(ui,side,words(ui,"PARTY","ПАТИ"))
-	# Existing invitations, friend toggles and party constraints are reused.
-	ui._build_faceit_party(party)
-	var recent := panel(ui,side,words(ui,"RECENT RESULTS","ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ"))
-	_results(ui,recent,profile)
 	var season := Rules.sync_season(c)
 	var season_card := panel(ui,side,words(ui,"SEASON (EU)","СЕЗОН (EU)"))
 	line(ui,season_card,"#%d  ·  %+d ELO" % [int(season["number"]),int(c["elo"])-int(season["own_start"])],18,ORANGE,true)
@@ -611,7 +621,7 @@ static func platform_theme() -> Theme:
 	if is_instance_valid(_platform_theme):
 		return _platform_theme
 	var skin := Theme.new()
-	skin.default_font_size = 13
+	skin.default_font_size = 14
 	for type in ["Button","LineEdit","OptionButton","CheckButton","Label","TextEdit","ItemList"]:
 		skin.set_color("font_color",type,WHITE)
 		skin.set_color("font_hover_color",type,ORANGE)
@@ -620,14 +630,14 @@ static func platform_theme() -> Theme:
 	for type in ["Button","LineEdit","OptionButton","TextEdit","ItemList","PopupMenu"]:
 		for state in ["normal","hover","pressed","focus","panel","read_only"]:
 			var style := StyleBoxFlat.new()
-			style.bg_color = Color("#202022") if state!="hover" else Color("#303032")
-			style.border_color = ORANGE if state in ["focus","pressed"] else Color("#38383a")
+			style.bg_color = Color("#20252b") if state!="hover" else Color("#303740")
+			style.border_color = ORANGE if state in ["focus","pressed"] else Color("#343b44")
 			style.set_border_width_all(1)
-			style.set_corner_radius_all(4)
+			style.set_corner_radius_all(6)
 			style.content_margin_left = 7
 			style.content_margin_right = 7
-			style.content_margin_top = 4
-			style.content_margin_bottom = 4
+			style.content_margin_top = 6
+			style.content_margin_bottom = 6
 			skin.set_stylebox(state,type,style)
 	_platform_theme = skin
 	return skin

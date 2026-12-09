@@ -27,17 +27,44 @@ static func party(ui, card: Control) -> void:
 	var state := Rules.social(ui.career)
 	card.add_child(ui._label(ui._t("EU CENTRAL · %d / 1000 NPC ONLINE") % Rules.online_count(ui.career), 12, GREEN, true))
 	card.add_child(ui._label(ui._t("%02d:00  ·  CAREER CLOCK") % Rules.queue_hour(ui.career), 12, MUTED, true))
-	var social_row := HBoxContainer.new()
-	card.add_child(social_row)
-	social_row.add_child(ui._button("LIVE MATCHES", Callable(ui, "_open_live_list"), false))
-	social_row.add_child(ui._button("FRIENDS", Callable(ui, "_set_social_tab").bind("FRIENDS"), false))
-	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1), 13, GREEN, true))
-	var names := PackedStringArray([Accounts.nickname(ui.career) + " (YOU)"])
-	for id in ui.party_ids:
-		var p := World.profile(ui.career, str(id))
-		if not p.is_empty():
-			names.append(str(p["name"]))
-	card.add_child(ui._label("  /  ".join(names), 12, WHITE, false))
+	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
+	var roster := HBoxContainer.new()
+	roster.name = "FaceitPartySlots"
+	roster.add_theme_constant_override("separation",4)
+	card.add_child(roster)
+	var ids: Array = ["you"]+ui.party_ids
+	for i in range(5):
+		var id := str(ids[i]) if i<ids.size() else ""
+		var profile := World.profile(ui.career,id) if not id.is_empty() and id!="you" else {}
+		var occupied := id=="you" or not profile.is_empty()
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.x = 34
+		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#2e241e") if occupied else Color("#20252b"),Portal.ORANGE if occupied else Color("#39414a"),6))
+		roster.add_child(tile)
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation",3)
+		tile.add_child(content)
+		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(32,32)) if occupied else null
+		if occupied:
+			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			content.add_child(picture)
+		else:
+			var empty: Label = ui._label("+",24,MUTED,true)
+			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty.custom_minimum_size.y = 32
+			content.add_child(empty)
+		var nick := Accounts.nickname(ui.career) if id=="you" else str(profile.get("name","")) if occupied else Portal.words(ui,"Open","Место")
+		var title: Label = ui._label(nick,10,WHITE if occupied else MUTED,false)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.tooltip_text = nick
+		content.add_child(title)
+		var elo: Label = ui._label(str(int(ui.career["elo"])) if id=="you" else str(int(profile.get("elo",0))) if occupied else "—",11,Portal.ORANGE if occupied else MUTED,true)
+		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(elo)
+	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))
 	var friends: Array = sorted_friends(state)
 	var row := HFlowContainer.new()
 	card.add_child(row)
@@ -54,6 +81,7 @@ static func party(ui, card: Control) -> void:
 		if p.is_empty():
 			continue
 		var toggle := CheckButton.new()
+		toggle.name = "FaceitPartyInvite_"+id
 		toggle.text = str(p["name"]) + " · " + presence_text(ui,id,_social_status(ui,id,World.live_ids(ui.career)))
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
@@ -61,7 +89,10 @@ static func party(ui, card: Control) -> void:
 		toggle.tooltip_text = ui._t(reason)
 		toggle.toggled.connect(ui._toggle_party.bind(id))
 		row.add_child(toggle)
-	card.add_child(ui._button(ui._t("FRIENDS & INVITATIONS (%d)") % (state["invites"].size()+_open_request_count(state)), Callable(ui, "_set_social_tab").bind("INVITES"), false))
+	var invitations: Button = Portal.orange_button(ui,ui._t("FRIENDS & INVITATIONS (%d)") % (state["invites"].size()+_open_request_count(state)),Callable(ui,"_set_social_tab").bind("INVITES"),false)
+	invitations.name = "FaceitPartyInvitations"
+	invitations.disabled = ui.match_busy or ui.activity_busy
+	card.add_child(invitations)
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
