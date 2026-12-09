@@ -28,11 +28,12 @@ static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: Opt
 # A workload preview is descriptive only: rest, sleep and fixtures can
 # change the actual simulated duration. Never imply a guaranteed schedule.
 static func workload(ui,plan: Dictionary) -> String:
-	var minutes := plan["training"].size()*Calendar.TRAIN_MINUTES+int(plan["matches"])*Calendar.MATCH_RESERVE
-	var energy := plan["training"].size()*Calendar.TRAIN_ENERGY+int(plan["matches"])*Calendar.MATCH_ENERGY
+	var sessions: int = plan["training"].size()
+	var minutes: int = sessions*Calendar.TRAIN_MINUTES+int(plan["matches"])*Calendar.MATCH_RESERVE
+	var energy: int = sessions*Calendar.TRAIN_ENERGY+int(plan["matches"])*Calendar.MATCH_ENERGY
 	if ui.ui_language=="ru":
-		return "Нагрузка: ~%d ч %02d мин · %d энергии (без отдыха)"%[minutes/60,minutes%60,energy]
-	return "Workload: ~%dh %02dm · %d energy (before rest)"%[minutes/60,minutes%60,energy]
+		return "Нагрузка: ~%d ч %02d мин · %d энергии (без отдыха)"%[floori(float(minutes)/60.0),minutes%60,energy]
+	return "Workload: ~%dh %02dm · %d energy (before rest)"%[floori(float(minutes)/60.0),minutes%60,energy]
 
 static func build(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
