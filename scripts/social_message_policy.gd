@@ -58,7 +58,11 @@ static func allow_reply(id: String, status: String, now: int, history: Array, re
 			return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/%d/mobile-reply-v1" % [id,floori(float(now)/60.0)]).hash()
-	var chance := 0.08 if status=="OFFLINE" else (0.04 if status in ["IN TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE"] else 0.12)
+	var chance := 0.08 if status=="OFFLINE" else (0.04 if status in ["IN TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","PREPARING FOR TOURNAMENT"] else 0.12)
+	if bool(context.get("friend",false)) and bool(context.get("friend_active",false)):
+		var level := clampi(int(context.get("friend_level",1)),1,4)
+		# Still rare during work or a professional event; never during matches/sleep.
+		chance *= float([1.0,1.0,1.3,1.8,2.4][level])
 	return rng.randf()<chance
 
 static func recently_replied(history: Array, answer: Dictionary) -> bool:
@@ -76,15 +80,16 @@ static func recently_replied(history: Array, answer: Dictionary) -> bool:
 
 # Three messages in fifteen minutes are free. Further flooding erodes the
 # relationship, more strongly for impatient NPCs. Return true on a falling out.
-static func penalize_spam(relation: Dictionary, count: int, patience: int, friend: bool, can_see: bool) -> bool:
+static func penalize_spam(relation: Dictionary, count: int, patience: int, friend: bool, can_see: bool, friend_level: int = 1) -> bool:
 	if count>=3:
 		var extra := 2 if patience<45 else 0
 		relation["trust"] = clampi(int(relation.get("trust",40))-4-extra,0,100)
 		relation["tension"] = clampi(int(relation.get("tension",0))+9+extra,0,100)
 	if not friend or not can_see:
 		return false
-	var limit := 6 if patience<45 else 9
-	return int(relation.get("tension",0))>=55 and (count>=limit or int(relation.get("trust",40))<=15)
+	var extra_patience := clampi(friend_level-2,0,2)
+	var limit := (6 if patience<45 else 9)+extra_patience
+	return int(relation.get("tension",0))>=55+extra_patience*8 and (count>=limit or int(relation.get("trust",40))<=15)
 
 static func end_friendship(s: Dictionary, id: String, now: int, relation: Dictionary) -> void:
 	var day := floori(float(now)/1440.0)+1

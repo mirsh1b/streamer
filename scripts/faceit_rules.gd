@@ -75,7 +75,12 @@ static func mixed_friend_day(c: Dictionary, s: Dictionary, id: String) -> bool:
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/%s/%d/mixed-party-v1" % [Accounts.active_id(c),id,day]).hash()
-	return rng.randf() < 0.20 + float(trust-65)*0.005
+	var friendship := Dialogue.friendship(c,s,id)
+	var bonus := 0.0
+	if friendship["active"]:
+		bonus = [0.0,0.0,0.05,0.15,0.27][int(friendship["level"])]
+	# Still a stable daily roll; even an old friend is not a permanent boost.
+	return rng.randf() < minf(0.65,0.20 + float(trust-65)*0.005+bonus)
 
 static func mixed_party(c: Dictionary, party: Array) -> bool:
 	var low := int(c.get("elo",650))
@@ -287,7 +292,7 @@ static func _resolve_requests(c: Dictionary, s: Dictionary, day: int) -> void:
 			r["resolved"] = day
 			if accepted:
 				s["friends"].append(id)
-				s["friend_links"][id] = {"day":day,"source":"REQUEST"}
+				s["friend_links"][id] = Dialogue.new_friend_link(c,s,id,"REQUEST")
 				s["legacy_contacts"].erase(id)
 				Dialogue.emit(c,s,id,"ADD","FRIEND")
 			else:
@@ -320,7 +325,7 @@ static func _migrate_friends(c: Dictionary, s: Dictionary) -> void:
 			removed.append(id)
 	s["friends"] = kept
 	for id in kept:
-		s["friend_links"][id] = {"day":int(c.get("day",1)),"source":"STARTER" if id in STARTER_FRIENDS else "ESTABLISHED"}
+		s["friend_links"][id] = {"day":1 if id in STARTER_FRIENDS else int(c.get("day",1)),"source":"STARTER" if id in STARTER_FRIENDS else "ESTABLISHED","matches_at_start":0,"contact_days":0,"last_positive_day":-1}
 	s["legacy_contacts"] = removed
 	# Legacy incoming invitations could grant instant friendship. Drop them.
 	s["invites"] = []
@@ -398,7 +403,7 @@ static func respond_friend(c: Dictionary, id: String, accept: bool) -> bool:
 	r["resolved"] = int(c.get("day",1))
 	if accept:
 		s["friends"].append(id)
-		s["friend_links"][id] = {"day":int(c.get("day",1)),"source":"INCOMING"}
+		s["friend_links"][id] = Dialogue.new_friend_link(c,s,id,"INCOMING")
 		s["legacy_contacts"].erase(id)
 		Dialogue.emit(c,s,id,"ADD","FRIEND")
 	else:
@@ -527,7 +532,8 @@ static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	var encounters := int(s["shared_matches"].get(id,{}).get("played",0))+int(s["rivals"].get(id,{}).get("played",0))
 	var public_alias := Accounts.owner_id(id)!=id
 	var kind := Activity.category(target) if not public_alias else ""
-	return {"friend":id in s["friends"],"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
+	var friendship := Dialogue.friendship(c,s,id)
+	return {"friend":id in s["friends"],"friend_level":int(friendship["level"]),"friend_active":bool(friendship["active"]),"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
 
 static func send_message(c: Dictionary,id: String,value: String,party: Array = []) -> bool:
 	if value.strip_edges().is_empty() or not can_message(c,id):
@@ -574,6 +580,9 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	var bond := Dialogue.bond(s,id)
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
 	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
+	var friendship := Dialogue.friendship(c,s,id)
+	if friendship["active"] and not cold:
+		chance = minf(0.96,chance+float([0.0,0.0,0.03,0.08,0.13][int(friendship["level"])]))
 	if cold:
 		chance = minf(chance,_interest(c,s,id))
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
@@ -624,6 +633,8 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 	s["friend_review_day"] = day
 	for raw in s["friends"].duplicate():
 		var id := str(raw)
+		# Save newly earned friendship milestones even on a quiet day.
+		Dialogue.remember_friendship(c,s,id)
 		var bond := Dialogue.bond(s,id)
 		if int(bond["trust"]) > 10 or int(bond["tension"]) < 80:
 			continue
@@ -665,6 +676,16 @@ static func social(career: Dictionary) -> Dictionary:
 			s["requeue_until"].erase(id)
 	career["faceit_social"] = s
 	_migrate_friends(career,s)
+	# Repair missing legacy links once, without restarting existing friendship dates.
+	for raw in s["friends"]:
+		var id := str(raw)
+		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
+			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"STARTER" if id in STARTER_FRIENDS else "ESTABLISHED")
+		var link: Dictionary = s["friend_links"][id]
+		if not link.has("matches_at_start"):
+			link["matches_at_start"] = 0
+		if not link.has("day"):
+			link["day"] = day
 	if int(s["request_day"]) != day:
 		s["request_day"] = day
 		s["request_count"] = 0

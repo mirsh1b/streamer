@@ -1113,6 +1113,15 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		var remove: Button = ui._button("REMOVE FRIEND", Callable(ui,"_set_friend").bind(id,false),false)
 		remove.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(remove)
+		var state := Rules.social(ui.career)
+		var history := Dialogue.friendship(ui.career,state,id)
+		var level := int(history["level"])
+		var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ui.ui_language=="ru" else ["","Friend","Established friend","Close friend","Longtime friend"]
+		var caption: Label = ui._label("%s · %d %s · %d %s" % [names[level],int(history["days"]),"дн." if ui.ui_language=="ru" else "days",int(history["matches"]),"совместных матчей" if ui.ui_language=="ru" else "matches together"],12,GREEN if level>=3 and history["active"] else MUTED,true)
+		caption.name = "FriendshipLevel"
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(caption)
+		parent.add_child(ui._label(("Доверие: %d/100 · Дней общения: %d" if ui.ui_language=="ru" else "Trust: %d/100 · Days in touch: %d") % [int(Dialogue.bond(state,id)["trust"]),int(history["contact_days"])],11,MUTED,false))
 		return
 	if status == "PENDING":
 		row.add_child(ui._label("WAITING FOR THEIR RESPONSE",12,MUTED,true))

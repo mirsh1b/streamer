@@ -39,6 +39,54 @@ static func bond(s: Dictionary, id: String) -> Dictionary:
 	all[id] = value
 	return value
 
+# Friendship age and shared experiences belong to the accepted link, not Elo.
+# New links start with a baseline so re-adding a removed contact cannot farm age.
+static func new_friend_link(c: Dictionary,s: Dictionary,id: String,source: String) -> Dictionary:
+	return {"day":int(c.get("day",1)),"source":source,"matches_at_start":int(s.get("shared_matches",{}).get(id,{}).get("played",0)),"contact_days":0,"last_positive_day":-1}
+
+static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
+	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
+		return {"level":0,"days":0,"matches":0,"contact_days":0,"active":false}
+	var day := int(c.get("day",1))
+	var link: Dictionary = s.get("friend_links",{}).get(id,{})
+	var age := maxi(0,day-int(link.get("day",day)))
+	var shared := maxi(0,int(s.get("shared_matches",{}).get(id,{}).get("played",0))-int(link.get("matches_at_start",0)))
+	var contacts := maxi(0,int(link.get("contact_days",0)))
+	var value := bond(s,id)
+	var trust := int(value["trust"])
+	var tension := int(value["tension"])
+	var level := 1
+	# Age alone is not enough. Distinct days of reciprocal conversation
+	# can substitute for playing together, even after a transfer.
+	if age>=7 and (shared>=5 or contacts>=3) and trust>=50:
+		level = 2
+	if age>=30 and (shared>=12 or contacts>=8) and trust>=65:
+		level = 3
+	if age>=90 and (shared>=25 or contacts>=15) and trust>=75:
+		level = 4
+	# Childhood friends have real pre-career history, but still need trust.
+	if link.get("source","")=="STARTER" and trust>=65 and age>=30 and (shared>=8 or contacts>=5):
+		level = maxi(level,3)
+	# Preserve earned history through a temporary argument. The benefits
+	# pause while relations are strained; unfriending clears the link.
+	level = maxi(level,clampi(int(link.get("earned_level",1)),1,4))
+	return {"level":level,"days":age,"matches":shared,"contact_days":contacts,"active":trust>=45 and tension<40}
+
+static func remember_friendship(c: Dictionary,s: Dictionary,id: String,positive: bool = false) -> void:
+	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
+		return
+	var links: Dictionary = s.get("friend_links",{})
+	var link: Dictionary = links.get(id,{})
+	if link.is_empty():
+		link = new_friend_link(c,s,id,"ESTABLISHED")
+	var day := int(c.get("day",1))
+	if positive and day>int(link.get("last_positive_day",-1)):
+		link["contact_days"] = int(link.get("contact_days",0))+1
+		link["last_positive_day"] = day
+	links[id] = link
+	s["friend_links"] = links
+	link["earned_level"] = int(friendship(c,s,id)["level"])
+
 static func relationship(s: Dictionary, id: String) -> String:
 	var value := bond(s, id)
 	var trust := int(value["trust"])
@@ -129,7 +177,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var friend: bool = id in s["friends"]
 	var removed := false
 	if allowed or friend:
-		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"])
+		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"],int(context.get("friend_level",1)))
 	var answer := {}
 	var topic := Chat.topic(value)
 	if removed:
@@ -172,6 +220,13 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		elif topic=="PRAISE" and friend:
 			adjust(s,id,1,0,-1)
 		relation["last_action"] = now
+	# Reward one reciprocal conversation per day, not the number of messages.
+	# Insults, apologies, requests and ignored messages do not build history.
+	if friend and not removed and count<3 and not answer.is_empty() and action.is_empty() and not topic in ["INSULT","APOLOGY","PLAY","OTHER","FRIEND"]:
+		var link: Dictionary = s.get("friend_links",{}).get(id,{})
+		if int(c.get("day",1))>int(link.get("last_positive_day",-1)):
+			adjust(s,id,1,0,-1)
+		remember_friendship(c,s,id,true)
 	while feed.size()>160:
 		feed.pop_back()
 	return true
@@ -207,7 +262,11 @@ static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionar
 	var tolerance := int(traits(id)["patience"])
 	if conflict:
 		trust_delta -= 3 if tolerance >= 65 else 7
+	elif int(friendship(c,s,id)["level"])>=3:
+		# A poor scoreboard alone does not erase years of friendship.
+		trust_delta = maxi(0,trust_delta)
 	adjust(s, id, trust_delta, 2 if not conflict else -3, 10 if conflict else -3)
+	remember_friendship(c,s,id)
 	var intent := "CONFLICT" if conflict else ("CARRY" if rating >= 1.25 else ("STRUGGLE" if rating < 0.75 else ("WIN" if won else "LOSS")))
 	if id not in s["friends"] and style(id) == "RESERVED" and not conflict:
 		return {}
