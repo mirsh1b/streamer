@@ -9,6 +9,7 @@ const MAX_DAILY := 3
 const MAX_ITEMS := 100
 static var _pools: Array = []
 static var _meta: Dictionary = {}
+static var _case_for: Dictionary = {}
 
 static func _tier(row: Dictionary) -> int:
 	match str(row.get("rarity","")):
@@ -33,7 +34,9 @@ static func _prepare() -> void:
 		rows.sort_custom(func(a,b): return int(a["price"])<int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["id"])<str(b["id"]))
 		for i in range(rows.size()):
 			var idx := mini(2,floori(float(i)*3.0/float(rows.size())))
-			_pools[idx][tier].append(str(rows[i]["id"]))
+			var id := str(rows[i]["id"])
+			_pools[idx][tier].append(id)
+			_case_for[id]=idx
 
 static func ensure(s: Dictionary) -> void:
 	if not s.get("case_minted") is Dictionary: s["case_minted"]={}
@@ -73,6 +76,7 @@ static func _main(c: Dictionary) -> bool:
 
 static func _roll(index: int,rng: RandomNumberGenerator) -> Dictionary:
 	_prepare()
+	if index<0 or index>=3: return {}
 	var ticket := rng.randi_range(1,10000)
 	var tier := 0
 	while tier<4 and ticket>int(ODDS[tier]):
@@ -83,13 +87,20 @@ static func _roll(index: int,rng: RandomNumberGenerator) -> Dictionary:
 	return {"id":str(ids[rng.randi_range(0,ids.size()-1)]),"tier":tier}
 
 static func _settle(s: Dictionary,ids: Array,index: int,cost: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
-	if ids.size()>=MAX_ITEMS or cost<=0: return {}
+	if ids.size()>=MAX_ITEMS or cost<=0 or index<0 or index>=3: return {}
+	# Check every possible duplicate payout before drawing. Never reject a
+	# rare result selectively after rolling when the exchange is low on cash.
+	_prepare()
+	var available := int(s.get("treasury",0))+cost
+	if available<1000000:
+		for raw in ids:
+			var key := str(raw)
+			if int(_case_for.get(key,-1))==index and floori(float(quote(s,key))*0.95)>available: return {}
 	var out := _roll(index,rng)
 	if out.is_empty(): return {}
 	var id := str(out["id"])
 	var duplicate := ids.has(id)
 	var payout := floori(float(quote(s,id))*0.95) if duplicate else 0
-	if int(s.get("treasury",0))+cost<payout: return {}
 	s["treasury"]=int(s["treasury"])+cost-payout
 	s["case_minted"][id]=int(s["case_minted"].get(id,0))+1
 	s["case_total"]=int(s["case_total"])+1
@@ -128,6 +139,9 @@ static func open_player(c: Dictionary,index: int,expected: int) -> Dictionary:
 
 static func open_npc(s: Dictionary,f: Dictionary,index: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
 	var cost := price(s,index)
+	return _open_npc_at_price(s,f,index,cost,rng,day,owner)
+
+static func _open_npc_at_price(s: Dictionary,f: Dictionary,index: int,cost: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
 	if cost<=0 or int(f["balance"])-int(f.get("reserve",0))<cost: return {}
 	var result := _settle(s,f["ids"],index,cost,rng,day,owner)
 	if result.is_empty(): return {}
@@ -155,6 +169,6 @@ static func maybe_open(s: Dictionary,f: Dictionary,p: Dictionary,day: int,rng: R
 	var cost := price(s,index)
 	var fraction := 0.16 if style=="SPENDER" else (0.12 if style=="COLLECTOR" else 0.08)
 	if cost>floori(float(spare)*fraction): return {}
-	var result := open_npc(s,f,index,rng,day,str(p["id"]))
+	var result := _open_npc_at_price(s,f,index,cost,rng,day,str(p["id"]))
 	if not result.is_empty(): f["case_next"]=day+rng.randi_range(35,90)
 	return result
