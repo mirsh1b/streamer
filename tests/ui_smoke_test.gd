@@ -181,6 +181,8 @@ func _run() -> void:
 	assert(int(career["day"]) == 1, "A single FACEIT match must not consume a full day.")
 	assert(int(career["calendar"]["minute"]) >= 480 + 10 + 2 * last_match["rounds"].size())
 	assert(int(career["calendar"]["energy"]) == 80)
+	assert(float(career["condition"]["fatigue"]) > 0.0)
+	assert(int(career["condition"]["steps"]) == 1)
 	var settled_elo := int(career["elo"])
 	assert(settled_elo == 650 + int(last_match["elo_delta"]))
 	game.call("_finish_match", last_match)

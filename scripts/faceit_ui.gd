@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -124,7 +125,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	var mix: Dictionary = world.get("mixes", {}).get(mix_id, {})
 	var current := club if not club.is_empty() else str(mix.get("name", "FREE AGENT"))
 	var card: VBoxContainer = ui._card(parent, "LIVING CAREER", "PERMANENT PLAYER ID / INDEPENDENT CAREER", 0)
-	card.add_child(ui._label("%d years  ·  %s  ·  Form %+.1f  ·  Peak Elo %d" % [years, current, float(life["form"]), int(life["peak_elo"])], 13, WHITE, true))
+	card.add_child(ui._label("%d years  ·  %s  ·  Form %.1f / 100  ·  Peak Elo %d" % [years, current, float(Form.ensure(p)["form"]), int(life["peak_elo"])], 13, WHITE, true))
 	card.add_child(ui._label("Training days %d  ·  Pro maps %d  ·  Pro wins %d" % [int(life["training"]), int(life["pro_maps"]), int(life["pro_wins"])], 13, MUTED, false))
 	if int(life["pro_maps"]) > 0:
 		card.add_child(ui._label("Professional rating %.2f" % (float(life["pro_rating_sum"]) / float(life["pro_maps"])), 13, MUTED, false))
@@ -169,6 +170,7 @@ static func profile(ui) -> void:
 	var development := Attributes.ensure(p)
 	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))
 	attribute_panel(ui, ui.page_container, development)
+	condition_card(ui,ui.page_container,p,id=="you")
 	role_card(ui, ui.page_container, p, id=="you")
 	var cards := GridContainer.new()
 	cards.columns = 4
@@ -322,3 +324,33 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			line.add_child(label)
 			line.add_child(ui._label("%.1f" % float(values[key]), 12, GREEN, true))
 			panel.add_child(ui._progress(float(values[key]), GREEN))
+
+static func condition_card(ui, parent: Control, profile: Dictionary, editable: bool) -> void:
+	var state := Form.ensure(profile)
+	var card: VBoxContainer = ui._card(parent,"CURRENT CONDITION","TEMPORARY PERFORMANCE / PERMANENT OVR IS UNCHANGED",0)
+	var base := float(profile.get("skill",34.0))
+	var effective := Form.effective_ovr(base,state)
+	var modifier := Form.modifier(state)
+	card.add_child(ui._label("%s · %.1f OVR / %.1f readiness · %+.1f power" % [Form.label(state),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
+	for key in ["form","fatigue","confidence"]:
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		var heading: Label = ui._label(str(key).to_upper(),12,WHITE,true)
+		heading.custom_minimum_size.x = 115
+		row.add_child(heading)
+		var color := RED if (key=="fatigue" and float(state[key])>55.0) or (key!="fatigue" and float(state[key])<40.0) else GREEN
+		var bar: ProgressBar = ui._progress(float(state[key]),color)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(bar)
+		row.add_child(ui._label("%.1f / 100" % float(state[key]),12,MUTED,true))
+	if editable:
+		card.add_child(ui._label("Matches and training build fatigue. Rest reduces fatigue by 8 points; overnight recovery removes up to 28. Form fluctuates naturally.",12,MUTED,false))
+		var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),true)
+		rest.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("REST").is_empty()
+		card.add_child(rest)
+		var history: Array = state["history"]
+		if not history.is_empty():
+			var recent := PackedStringArray()
+			for i in range(maxi(0,history.size()-7),history.size()):
+				recent.append(str(roundi(float(history[i]["form"]))))
+			card.add_child(ui._label("RECENT FORM  ·  "+"  /  ".join(recent),12,WHITE,true))

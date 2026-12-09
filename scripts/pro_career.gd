@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
@@ -294,6 +295,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		return false
 	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
 	var result := MatchSimulator.new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	Form.update(c,"MATCH",int(c["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
 	a["matches"] = int(a["matches"])+1
 	a["next_day"] = int(c["day"])+1
 	s["tournament_maps"] = int(s["tournament_maps"])+1
@@ -453,7 +455,7 @@ static func lineup(c: Dictionary, t: Dictionary, player: bool) -> Array:
 	roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Life.strength(a) > Life.strength(b))
 	for i in range(mini(roster.size(), 4 if player else 5)):
 		var p: Dictionary = roster[i]
-		var snapshot := {"id": p["id"], "name": p["name"], "skill": p["skill"], "elo": p["elo"], "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "form": p["career_life"]["form"], "development": Attributes.ensure(p).duplicate(true)}
+		var snapshot := {"condition": Form.ensure(p).duplicate(true), "id": p["id"], "name": p["name"], "skill": p["skill"], "elo": p["elo"], "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "form": p["career_life"]["form"], "development": Attributes.ensure(p).duplicate(true)}
 		result.append(snapshot)
 	return result
 
@@ -509,6 +511,8 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		return
 	var rating := float(result["player_rating"])
 	var won := bool(result["won"])
+	if result.has("scoreboard"):
+		Form.update(c,"MATCH",int(c["day"]),rating,won,result.get("rounds",[]).size())
 	var history: Array = s["history"]
 	history.push_front({"day": c["day"], "tag": deal["tag"], "trial": trial_match, "opponent": result["opponent"], "map": result["map"], "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "won": won, "rating": rating})
 	while history.size() > 40:

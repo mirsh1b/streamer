@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -16,6 +17,7 @@ const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er
 
 static func ensure_world(career: Dictionary) -> void:
 	Attributes.ensure(career, "you")
+	Form.ensure(career,"you")
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", [])
 	if players.size() == POPULATION:
@@ -28,6 +30,10 @@ static func ensure_world(career: Dictionary) -> void:
 				Attributes.ensure(p)
 				Roles.init_profile(p)
 			career["attributes_migrated"] = true
+		if not bool(career.get("condition_migrated",false)):
+			for p in players:
+				Form.ensure(p)
+			career["condition_migrated"] = true
 		Life.ensure(career)
 		return
 	var rng := RandomNumberGenerator.new()
@@ -76,16 +82,18 @@ static func ensure_world(career: Dictionary) -> void:
 			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
 		Roles.init_profile(player)
 		Attributes.ensure(player)
+		Form.ensure(player)
 		generated.append(player)
 	career["faceit_players"] = generated
 	career["attributes_migrated"] = true
+	career["condition_migrated"] = true
 	career["single_region_migrated"] = true
 	Life.ensure(career)
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
 	var development := Attributes.ensure(career, "you")
-	return {"development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+	return {"condition": Form.ensure(career,"you"), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
@@ -212,7 +220,7 @@ static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
+		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -220,7 +228,7 @@ static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenera
 	var weights: Array[int] = []
 	var sum := 0
 	for p in team:
-		var weight := maxi(1, roundi((float(p["skill"]) + float(p.get("career_life", {}).get("form", 0.0)) * 0.4) / 12.0)) if weighted else 1
+		var weight := maxi(1, roundi(Form.effective_ovr(float(p["skill"]),Form.ensure(p)) / 12.0)) if weighted else 1
 		weights.append(weight)
 		sum += weight
 	for k in range(mini(total, cap * 5)):
@@ -299,6 +307,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			if id != "you" and by_id.has(id):
 				_append(by_id[id], details[id], delta if is_ours else -delta)
 				Roles.experience(by_id[id], str(details[id].get("role", by_id[id]["preferred_role"])))
+				Form.update(by_id[id],"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(by_id[id], str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
@@ -315,10 +324,18 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
-	var players: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool: return not excluded.has(p["id"]) and not busy.has(p["id"]))
+	var players: Array = []
+	for p in career["faceit_players"]:
+		if excluded.has(p["id"]) or busy.has(p["id"]):
+			continue
+		if Form.background_rest(p,day):
+			Form.update(p,"REST",day,1.0,false,0,true)
+		else:
+			players.append(p)
 	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
 	while players.size() % 10 != 0:
-		players.remove_at(rng.randi_range(0, players.size() - 1))
+		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
+		Form.update(rested,"REST",day,1.0,false,0,true)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Every career day the rest of the ladder plays in nearby-rating groups.
 	for start in range(0, players.size() - 9, 10):
@@ -348,7 +365,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 			var kills := _allocate(team, a_kills if is_ours else b_kills, rounds * 5, rng, true)
 			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
 			for i in range(5):
-				_append(team[i], _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds), delta if is_ours else -delta)
+				var entry := _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds)
+				_append(team[i], entry, delta if is_ours else -delta)
+				Form.update(team[i],"MATCH",day,float(entry["rating"]),bool(entry["won"]),rounds,true)
 				Roles.experience(team[i], str(team[i]["preferred_role"]), 0.1)
 				if int(team[i]["matches"]) % 20 == 0:
 					Attributes.practice(team[i], Attributes.MAPS[rng.randi_range(0, 4)], str(team[i]["preferred_role"]), 1.0, true)
@@ -409,5 +428,6 @@ static func settle_live(career: Dictionary, result: Dictionary) -> void:
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
 		_append(by_id[id], entry, delta if side_a else -delta)
+		Form.update(by_id[id],"MATCH",int(career["day"]),float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)

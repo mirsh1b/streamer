@@ -34,7 +34,8 @@ func _initialize() -> void:
 	Clock.advance(c, Clock.minutes_to_morning(c))
 	assert(c["day"] == 2 and s["minute"] == 480)
 	assert(s["training"] == 0 and s["matches"] == 0)
-	assert(int(npc["matches"]) == before + 1)
+	assert(int(npc["matches"]) in [before,before+1], "NPC may play or recover on a new day.")
+	assert(int(npc["condition"]["steps"]) == 1)
 	Clock.add_energy(c, 100)
 	assert(s["energy"] == 100)
 	s["training"] = Clock.MAX_TRAINING

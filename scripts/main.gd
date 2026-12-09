@@ -1,6 +1,7 @@
 extends Control
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
@@ -486,6 +487,7 @@ func _build_overview() -> void:
 	_add_stat_card(stats_row, "MATCH RECORD", "%dW  /  %dL" % [wins, losses], "%d matches played" % matches)
 	_add_stat_card(stats_row, "WIN RATE", "%d%%" % roundi(win_rate), "Build consistency")
 	_add_stat_card(stats_row, "PLAYER OVR", "%d / 100" % roundi(float(career.get("skill", 34.0))), "Individual development")
+	FaceitUI.condition_card(self,page_container,career,true)
 
 	var trend := _card(page_container, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
 	var graph := OverviewGraph.new()
@@ -760,6 +762,7 @@ func _build_training() -> void:
 	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
 	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
 	_add_training_card(training_row, "MOVEMENT LAB", "MOVEMENT", "Movement, crosshair placement and reaction.", 0.0)
+	FaceitUI.condition_card(self,page_container,career,true)
 	FaceitUI.attribute_panel(self, page_container, Attributes.ensure(career))
 	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
 
@@ -786,6 +789,7 @@ func _train(category: String) -> void:
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	Attributes.train(career, category)
+	Form.update(career,"TRAIN",int(career["day"]))
 	var role_data := Roles.player_data(career)
 	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
@@ -1780,6 +1784,7 @@ func _train_role(role: String) -> void:
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal := Roles.player_data(career)
 	Roles.train(personal,role,2.4)
+	Form.update(career,"TRAIN",int(career["day"]))
 	ProCareer.tick(career, 6)
 	Calendar.record(career, "TRAINING", start, role)
 	_finish_activity()
@@ -2001,6 +2006,7 @@ func _calendar_rest() -> void:
 	var start := Calendar.stamp(career)
 	await _timed_activity("REST", Calendar.REST_MINUTES)
 	Calendar.add_energy(career, Calendar.REST_ENERGY)
+	Form.update(career,"REST",int(career["day"]))
 	Calendar.record(career, "REST", start)
 	_finish_activity()
 
@@ -2047,6 +2053,8 @@ func _build_calendar() -> void:
 	summary.add_child(calendar_progress_label)
 	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
 	summary.add_child(calendar_energy_bar)
+	var condition := Form.ensure(career)
+	summary.add_child(_label("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f" % [condition["form"],condition["fatigue"],condition["confidence"]],12,MUTED,true))
 	summary.add_child(_label("%s %d / %d   ·   %s %d / %d" % [_t("TRAINING"), int(s["training"]), Calendar.MAX_TRAINING, _t("MATCHES"), int(s["matches"]), Calendar.MAX_MATCHES], 13, MUTED, true))
 	_refresh_clock()
 	var controls := HFlowContainer.new()

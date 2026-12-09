@@ -1,0 +1,85 @@
+extends RefCounted
+
+# Form is temporary and independent of permanent attributes and role mastery.
+static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
+	var state: Dictionary = p.get("condition", {})
+	if state.has("form") and state.has("fatigue") and state.has("confidence") and state.has("trend") and state.has("steps") and state.has("history"):
+		return state
+	var id := identity if not identity.is_empty() else str(p.get("id","you"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id.hash()+31791
+	state = {"form": 55.0 if id=="you" else rng.randf_range(38.0,72.0), "fatigue": 0.0 if id=="you" else rng.randf_range(0.0,24.0), "confidence": 50.0 if id=="you" else rng.randf_range(35.0,65.0), "trend":0.0, "steps":0, "history":[]}
+	p["condition"] = state
+	return state
+
+static func _rng(p: Dictionary, state: Dictionary, day: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/%d/%d" % [str(p.get("id","you")),day,int(state["steps"])]).hash()
+	return rng
+
+static func _bound(x: float) -> float:
+	return snappedf(clampf(x,0.0,100.0),0.1)
+
+static func label(state: Dictionary) -> String:
+	var v := float(state["form"])
+	if v >= 80.0: return "ON FIRE"
+	if v >= 65.0: return "GOOD"
+	if v >= 45.0: return "STEADY"
+	if v >= 30.0: return "OUT OF FORM"
+	return "SLUMP"
+
+# Additive duel-power modifier; fatigue remains costly even for elite players.
+static func modifier(state: Dictionary) -> float:
+	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24
+
+static func effective_ovr(ovr: float, state: Dictionary) -> float:
+	return clampf(ovr+modifier(state),1.0,100.0)
+
+static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false) -> void:
+	var s := ensure(p)
+	var rng := _rng(p,s,day)
+	var form := float(s["form"])
+	var fatigue := float(s["fatigue"])
+	var confidence := float(s["confidence"])
+	var consistency := float(p.get("development",{}).get("consistency",60.0))
+	# Slowly changing hot/cold streaks; stronger consistency damps volatility.
+	var volatility := 1.25-consistency*0.006
+	var trend := clampf(float(s["trend"])*0.70 + rng.randfn(0.0,2.4)*volatility,-7.0,7.0)
+	var performance := 0.0
+	match action:
+		"MATCH":
+			fatigue += (7.0 if npc else 10.0) + clampf((rounds-20)*0.18,-2.0,5.0)
+			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
+			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
+		"TRAIN":
+			fatigue += 12.0
+			performance = 1.5 if fatigue<60.0 else -2.0
+		"REST":
+			fatigue -= 32.0 if npc else 8.0
+			performance = 2.5 if npc else 0.8
+			confidence += (50.0-confidence)*0.04
+		"SLEEP":
+			fatigue -= 28.0
+			performance = 2.0
+			confidence += (50.0-confidence)*0.10
+		_:
+			fatigue -= 12.0
+	fatigue = _bound(fatigue)
+	# Mean reversion prevents a permanent death spiral or infinite hot streak.
+	var scale := 0.25 if action=="REST" and not npc else 1.0
+	form += ((55.0-form)*0.09 + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
+	confidence += (50.0-confidence)*0.055
+	s["form"] = _bound(form)
+	s["fatigue"] = fatigue
+	s["confidence"] = _bound(confidence)
+	s["trend"] = trend
+	s["steps"] = int(s["steps"])+1
+	if not npc:
+		var history: Array = s["history"]
+		history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
+		while history.size()>60:
+			history.pop_front()
+
+static func background_rest(p: Dictionary, day: int) -> bool:
+	var s := ensure(p)
+	return float(s["fatigue"])>=65.0 or _rng(p,s,day).randf()<0.27

@@ -98,6 +98,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 	var maps: Array = []
 	var target := 2 if is_final else 1
 	while wins_a < target and wins_b < target:
+		if not maps.is_empty():
+			ours = Pro.lineup(c, first, not player_tag.is_empty())
+			theirs = Pro.lineup(c, second, false)
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
 		var a_score: int
 		var b_score: int

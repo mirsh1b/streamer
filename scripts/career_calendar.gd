@@ -1,6 +1,7 @@
 extends RefCounted
 
 const World = preload("res://scripts/faceit_world.gd")
+const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Cups = preload("res://scripts/tournaments.gd")
@@ -116,6 +117,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
 			s["minute"] = int(s["minute"]) - 1440
+			Form.update(c,"SLEEP",int(c.get("day",1)))
 			c["day"] = int(c.get("day", 1)) + 1
 			s["training"] = 0
 			s["matches"] = 0

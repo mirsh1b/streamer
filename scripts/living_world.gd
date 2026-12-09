@@ -3,6 +3,7 @@ extends RefCounted
 const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
 const YEAR := 365
 const MAX_MIXES := 24
 const TIERS := ["T3", "T2", "T1"]
@@ -80,8 +81,7 @@ static func age(p: Dictionary, day: int) -> int:
 	return maxi(16, floori(float(day - int(p["career_life"]["birth_day"])) / YEAR))
 
 static func strength(p: Dictionary) -> float:
-	var life: Dictionary = p["career_life"]
-	return float(p["skill"]) + float(life["form"]) * 0.40 + clampf(float(int(p["elo"]) - 1400) / 100.0, -12.0, 25.0)
+	return Form.effective_ovr(float(p["skill"]),Form.ensure(p)) + clampf(float(int(p["elo"]) - 1400) / 180.0,-7.0,12.0)
 
 static func club_players(c: Dictionary, tag: String) -> Array:
 	var s := ensure(c)
@@ -284,7 +284,7 @@ static func daily(c: Dictionary, day: int) -> void:
 		var development := Attributes.ensure(p)
 		development["age"] = years
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
-		life["form"] = clampf(float(life["form"]) * 0.94 + rng.randfn(0.0, 2.8), -20.0, 20.0)
+		life["form"] = float(Form.ensure(p)["form"])-55.0
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
 		var gain := float(life["talent"]) * 0.20 * youth * (1.0 - float(p["skill"]) / 120.0)
 		if rng.randf() < 0.65:
@@ -345,8 +345,9 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 			continue
 		var p: Dictionary = by_id[id]
 		var life: Dictionary = p["career_life"]
-		var rating := float(ratings.get(id, clampf(0.75 + float(p["skill"]) / 250.0 + float(life["form"]) / 100.0 + (0.08 if won else -0.08), 0.3, 2.5)))
+		var rating := float(ratings.get(id, clampf(0.75 + float(p["skill"]) / 250.0 + Form.modifier(Form.ensure(p)) / 100.0 + (0.08 if won else -0.08), 0.3, 2.5)))
 		life["pro_maps"] = int(life["pro_maps"]) + 1
 		life["pro_wins"] = int(life["pro_wins"]) + int(won)
 		life["pro_rating_sum"] = float(life["pro_rating_sum"]) + rating
-		life["form"] = clampf(float(life["form"]) + (rating - 1.0) * 2.0, -20.0, 20.0)
+		Form.update(p,"MATCH",int(c["day"]),rating,won,24,true)
+		life["form"] = float(Form.ensure(p)["form"])-55.0

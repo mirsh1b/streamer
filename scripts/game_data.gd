@@ -28,7 +28,8 @@ static func fresh_career() -> Dictionary:
 		"single_region_migrated": false,
 		"preferred_role": "ENTRY",
 		"role_skills": {},
-		"role_matches": {}
+		"role_matches": {},
+		"condition": {}
 	}
 
 

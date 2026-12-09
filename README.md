@@ -89,3 +89,7 @@ Seven career stages track the highest achieved tier, amateur team formation and 
 ## Living World
 
 The existing 1,000 FACEIT NPCs are the persistent character database. All nine professional clubs reference their IDs. Daily simulation uses the career calendar; NPCs train and age, experience form, develop relationships, create amateur teams, receive offers, sign and move between organizations. Professional statistics are separate from FACEIT results. The Scene page shows dynamic rosters, news and amateur teams; player profiles show career status. Existing saves preserve their FACEIT records. NPCs in active spectator matches are excluded from background matchmaking. Run tests/living_world_test.gd to validate the subsystem.
+
+## Dynamic form and fatigue
+
+Each competitor has persistent form, accumulated fatigue, confidence and a temporary trend, separate from OVR and calendar energy. Training adds 12 fatigue, matches usually add about 10, a 60-minute break removes up to 8, overnight recovery removes up to 28. The live engine reduces Elo double counting, softens morale snowballing and incorporates temporary condition in duel power. FACEIT opponents and background players also experience fatigue and recovery; NPCs may skip background games to rest. Official and tournament matches update personal condition. Existing saves migrate without resetting permanent attributes. In-progress spectator replays from older engine versions may replay differently after this balance update.

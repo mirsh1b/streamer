@@ -37,7 +37,8 @@ func _initialize() -> void:
 	var before := int(p["matches"])
 	c["day"] = 2
 	World.advance_world(c)
-	assert(int(p["matches"]) == before + 1)
+	assert(int(p["matches"]) in [before,before+1])
+	assert(int(p["condition"]["steps"]) == 1)
 	var after := int(p["matches"])
 	World.advance_world(c)
 	assert(int(p["matches"]) == after, "Day cannot be processed twice.")
