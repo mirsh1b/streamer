@@ -148,15 +148,19 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable()) -> void:
 	var s := state(c)
 	var remaining := maxi(0, minutes)
 	Aim.sync_cups(c)
 	while remaining > 0:
+		var frame_started := Time.get_ticks_usec()
 		var minute := int(s["minute"])
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
+		if live_progress.is_valid():
+			step = mini(step,15)
+			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
 		s["minute"] = minute + step
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
@@ -170,6 +174,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
+				if live_progress.is_valid():
+					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
 				s["minute"] = int(s["minute"]) + 60 * played
 				record(c, "CLUB TOURNAMENT", start, "%d maps" % played)
 				remaining = maxi(0, remaining - 60 * played)
@@ -204,3 +210,5 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				World.advance_world(c,excluded)
 			Pro.tick(c)
 		Aim.sync_cups(c)
+		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
+			await tree.process_frame

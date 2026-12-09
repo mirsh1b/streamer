@@ -138,7 +138,7 @@ static func valid_scoreboard_row(row: Variant) -> bool:
 # enter the simulator or reserve players forever.
 static func normalize_live(value: Variant) -> Dictionary:
 	var s: Dictionary = value if value is Dictionary else {}
-	fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0})
+	fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1})
 	var seen := {}
 	var active_players := {}
 	var serial := maxi(0, int(s["serial"]))

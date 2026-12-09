@@ -124,7 +124,10 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 			game["rounds"] = match_engine.result["rounds"].size()
 			if match_engine.finished:
 				var ended := start+elapsed
-				World.settle_live(career, match_engine.result,floori(float(ended)/1440.0)+1,ended%1440)
+				var began := int(game.get("started_at",ended-1))
+				var played_day := floori(float(began)/1440.0)+1
+				var end_minute := ended-(played_day-1)*1440
+				World.settle_live(career,match_engine.result,played_day,end_minute)
 				_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
 				game["ended_at"] = ended
 				game["finished"] = true

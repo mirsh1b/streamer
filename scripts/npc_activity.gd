@@ -48,7 +48,7 @@ static func daily_limit(p: Dictionary, day: int) -> int:
 	var roll := _roll(p,day,"quota")
 	var off := 35 if kind in ["T1","VETERAN"] else (20 if kind in ["T2","CASUAL"] else 10)
 	if roll < off:
-		return 0
+		return 1 if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] else 0
 	return 1 + floori(float((roll-off)*cap)/float(100-off))
 
 static func count(p: Dictionary, day: int) -> int:
@@ -83,8 +83,10 @@ static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, backgr
 	if background:
 		return true
 	var hour := minute/60.0
-	var start := 17.0 if kind in ["T1","T2","T3"] else 10.0+float(_roll(p,day,"start")%7)
-	var end := 23.0 if kind in ["T1","T2","T3","CASUAL","VETERAN"] else 24.0
+	var start := 17.0 if kind in ["T1","T2","T3"] else 8.0+float(_roll(p,day,"start")%9)
+	if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
+		start = 8.0
+	var end := 22.0 if kind in ["T1","T2","T3","CASUAL","VETERAN"] else 22.5
 	if hour < start or hour >= end:
 		return false
 	return (day-1)*1440+minute >= int(ledger(p)["until"])

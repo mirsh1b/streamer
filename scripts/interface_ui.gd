@@ -1164,7 +1164,11 @@ const RU := {
 	"TOURNAMENT": "ТУРНИР",
 	"AMATEUR": "ЛЮБИТЕЛИ",
 	"TRAIN ROLE": "ТРЕНИРОВАТЬ РОЛЬ",
-	"Daily learning budget exhausted.": "Дневной лимит опыта исчерпан."
+	"Daily learning budget exhausted.": "Дневной лимит опыта исчерпан.",
+	"Watch ongoing NPC matches. The feed follows game time and player availability.": "Наблюдайте за текущими матчами NPC. Лента зависит от игрового времени и доступности игроков.",
+	"No active matches. Continue time to see new games.": "Нет активных матчей. Продолжите время, чтобы появились новые.",
+	"A party member is resting or unavailable. Advance time or change the party.": "Участник группы отдыхает или недоступен. Продолжите время или измените состав.",
+	"REMATCH UNAVAILABLE — players may be resting or unavailable.": "РЕВАНШ НЕДОСТУПЕН — игроки могут отдыхать или быть заняты."
 }
 
 static func translate(value: String, language: String) -> String:

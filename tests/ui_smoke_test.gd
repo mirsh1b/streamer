@@ -697,7 +697,7 @@ func _run() -> void:
 	await process_frame
 	var live = game.get("live_world")
 	var live_games: Array = live.top_games(career)
-	assert(live_games.size() == 5)
+	assert(not live_games.is_empty() and live_games.size()<=8)
 	var watched: Dictionary = live_games[0]
 	_press_named(game.get("page_container"),"FaceitWatch_"+str(watched["id"]))
 	assert(game.get("live_watch")==str(watched["id"]))

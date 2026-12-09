@@ -10,6 +10,7 @@ func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	Rules.social(c)["queue_hour"] = 19
+	c["calendar"] = {"minute":1140}
 	var live := Live.new()
 	live.ensure(c, 1, 19, ["npc_0000"])
 	assert(live.top_games(c).size() > 0 and live.top_games(c).size() <= 2)

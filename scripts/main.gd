@@ -1191,8 +1191,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 			social_notice = reason
 			_save_faceit_social()
 			return
-		var starter: bool = id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
-		var online: bool = starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
+		var online := FaceitRules.available(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var busy: bool = FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or Moderation.banned(career, id)
 		for member in party_ids:
 			if FaceitAccounts.owner_id(str(member)) == FaceitAccounts.owner_id(id):
@@ -1228,6 +1227,10 @@ func _run_match() -> void:
 			return
 		if FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(str(id))):
 			match_status = _t("A party member is in a live match. Advance time or watch them finish.")
+			_show_page("FACEIT")
+			return
+		if not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])):
+			match_status = _t("A party member is resting or unavailable. Advance time or change the party.")
 			_show_page("FACEIT")
 			return
 	clock_running = false
@@ -1745,9 +1748,9 @@ func _request_rematch() -> void:
 		return
 	clock_running = false
 	var previous: Dictionary = room_result.get("lobby", {})
-	var next := FaceitWorld.rematch(career, previous)
+	var next := FaceitWorld.rematch(career, previous, true)
 	if next.is_empty():
-		page_container.add_child(_label("REMATCH UNAVAILABLE — roster changed or party incompatible.", 13, RED, true))
+		page_container.add_child(_label("REMATCH UNAVAILABLE — players may be resting or unavailable.", 13, RED, true))
 		return
 	room_open = false
 	match_busy = true
@@ -1909,7 +1912,7 @@ func _respond_invite(id: String, accept: bool) -> void:
 		if not candidate.has(id):
 			candidate.append(id)
 		var reason := FaceitRules.validate_party(career,candidate,id)
-		if reason.is_empty() and (Moderation.banned(career,id) or FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or (not id in FaceitRules.STARTER_FRIENDS and not FaceitRules.online_at(id,int(career["day"]),FaceitRules.queue_hour(career)))):
+		if reason.is_empty() and (Moderation.banned(career,id) or FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or not FaceitRules.available(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))):
 			reason = "PLAYER UNAVAILABLE"
 		if not reason.is_empty():
 			social_notice = reason
@@ -2823,25 +2826,13 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
-	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
+	excluded.append_array(party_ids)
+	var live_progress := Callable(self,"_advance_live_segment")
 	if smooth:
-		await Calendar.advance(career,minutes,occupied,excluded,get_tree())
+		await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress)
 	else:
-		Calendar.advance(career,minutes,occupied,excluded)
+		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
 	Aim.expire(career)
-	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
-	if smooth:
-		var cursor := start
-		var budget_start := Time.get_ticks_usec()
-		while cursor<finish:
-			var step := mini(3,finish-cursor)
-			live_world.advance(career,cursor,step,excluded+party_ids)
-			cursor += step
-			if Time.get_ticks_usec()-budget_start>=4000:
-				await get_tree().process_frame
-				budget_start = Time.get_ticks_usec()
-	else:
-		live_world.advance(career,start,finish-start,excluded+party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career))
 	if not match_busy:
 		_prune_guest_party()
@@ -2859,22 +2850,15 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded: Array = []) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
-	var start := (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
-	Calendar.advance(career,minutes,occupied,excluded)
+	excluded.append_array(party_ids)
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment"))
 	Aim.expire(career)
-	var finish := (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
-	var cursor := start
-	var frame_started := Time.get_ticks_usec()
-	var live_excluded: Array = excluded + party_ids
-	while cursor < finish:
-		var chunk := mini(15,finish-cursor)
-		live_world.advance(career,cursor,chunk,live_excluded)
-		cursor += chunk
-		if Time.get_ticks_usec()-frame_started >= 8000 and cursor < finish:
-			await get_tree().process_frame
-			frame_started = Time.get_ticks_usec()
 	SocialDialogue.tick(career,FaceitRules.social(career))
 	_prune_guest_party()
+
+
+func _advance_live_segment(start: int, minutes: int, excluded: Array) -> void:
+	live_world.advance(career,start,minutes,excluded)
 
 
 func _build_clock_controls(parent: Control, global: bool = false) -> void:

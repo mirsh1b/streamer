@@ -287,7 +287,7 @@ static func _contact_preview(ui, social: Dictionary) -> Array:
 			status = "PARTY"
 		elif live.has(AccountModel.owner_id(id)):
 			status = "IN MATCH"
-		elif id in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(id,day,hour):
+		elif Rules.available(c,id,day,int(c.get("calendar",{}).get("minute",hour*60))):
 			status = "ONLINE"
 		var bond: Dictionary = social.get("bonds",{}).get(id,{})
 		contacts.append({"id":id,"name":str(p.get("name",id)),"elo":int(p.get("elo",650)),"status":status,"favorite":bool(bond.get("favorite",false)),"priority":0 if status=="PARTY" else (1 if status=="ONLINE" else (2 if status=="IN MATCH" else 3))})

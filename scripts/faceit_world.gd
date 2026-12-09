@@ -733,7 +733,7 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 			return p
 	return Generations.archived(career, id)
 
-static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
+static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: bool = false) -> Dictionary:
 	if previous.is_empty() or Moderation.banned(career, "you"):
 		return {}
 	var old_party: Array = previous.get("party_ids", []) if previous.get("party_ids", []) is Array else []
@@ -752,6 +752,8 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 			var id: String = old["id"]
 			var owner := Accounts.owner_id(id)
 			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
+				return {}
+			if respect_schedule and id != "you" and not Activity.can_account(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):
 				return {}
 			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or Rules.is_blocked(career, owner) or live_ids(career).has(owner) or Moderation.banned(career, id):
 				return {}
@@ -804,6 +806,10 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		var side_a := int(row["team"]) == 0
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
+		entry["day"] = day
+		entry["rounds"] = result["rounds"].size()
+		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
+		entry["elo_delta"] = int(deltas.get(id,0))
 		_append(by_id[id], entry, int(deltas.get(id, 0)))
 		Activity.record(by_id[id],day,minute)
 		Form.update(by_id[id],"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
