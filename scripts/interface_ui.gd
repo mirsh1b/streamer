@@ -1163,7 +1163,8 @@ const RU := {
 	"TEAM": "КОМАНДА",
 	"TOURNAMENT": "ТУРНИР",
 	"AMATEUR": "ЛЮБИТЕЛИ",
-	"TRAIN ROLE": "ТРЕНИРОВАТЬ РОЛЬ"
+	"TRAIN ROLE": "ТРЕНИРОВАТЬ РОЛЬ",
+	"Daily learning budget exhausted.": "Дневной лимит опыта исчерпан."
 }
 
 static func translate(value: String, language: String) -> String:

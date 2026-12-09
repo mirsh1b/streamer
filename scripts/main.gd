@@ -125,6 +125,10 @@ var cyber_resize_queued := false
 var calendar_status_label: Label
 var calendar_progress_label: Label
 var calendar_energy_bar: ProgressBar
+var calendar_condition_label: Label
+var calendar_fatigue_bar: ProgressBar
+var calendar_recovery_label: Label
+var calendar_counts_label: Label
 var calendar_week_offset := 0
 var planner_day := 1
 var planner_days := 7
@@ -604,10 +608,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "FRIENDS"
 			if FaceitAccounts.signed_in(career):
 				FaceitUI.social(self)
-				if not faceit_workspace:
-					var dashboard = _cyber_dashboard()
-					if dashboard != null:
-						dashboard.social_extras(self)
+				# Friends remains a dedicated two-pane workspace. Live previews belong to the career hub.
 			else:
 				_add_page_header("NEXT ROUND / SOCIAL","FRIENDS","")
 				var login := _card(page_container,"FRIENDS","",0)
@@ -1081,6 +1082,11 @@ func _build_training() -> void:
 	load_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overview.add_child(load_label)
 	overview.add_child(_progress(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0, ACCENT))
+	var training_reason := Calendar.reason(career,"TRAINING")
+	if not training_reason.is_empty():
+		var warning := _label(training_reason,12,RED,false)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		overview.add_child(warning)
 	var last: Dictionary = ledger["last"]
 	if not last.is_empty():
 		var recent := _label("%s: %s · +%.3f OVR" % [_t("LAST DEVELOPMENT"), _t(str(last["source"])), float(last["gain"])], 12, MUTED, false)
@@ -2638,6 +2644,15 @@ func _refresh_clock() -> void:
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
 		calendar_energy_bar.value = float(s["energy"])
+	if is_instance_valid(calendar_condition_label):
+		var condition := Form.ensure(career)
+		calendar_condition_label.text = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		if is_instance_valid(calendar_fatigue_bar):
+			calendar_fatigue_bar.value = float(condition["fatigue"])
+	if is_instance_valid(calendar_recovery_label):
+		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+	if is_instance_valid(calendar_counts_label):
+		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
 	_refresh_time_controls()
 
 	if active_page == "AIM" and is_instance_valid(page_container):
@@ -2981,13 +2996,18 @@ func _build_calendar() -> void:
 	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
 	summary.add_child(calendar_energy_bar)
 	var condition := Form.ensure(career)
-	summary.add_child(_label(_t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]],12,MUTED,true))
-	var fatigue_meter := _progress(float(condition["fatigue"]), RED if float(condition["fatigue"]) >= 40.0 else ACCENT)
-	summary.add_child(fatigue_meter)
-	var recovery_info := _label("%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)), _t("MATCHES WITHOUT BREAK"), int(s["matches_since_break"]), Calendar.MAX_STRAIGHT_MATCHES, _t("LAST SLEEP"), Calendar.clock_text(int(s["last_sleep_minutes"]))], 12, MUTED, true)
-	recovery_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(recovery_info)
-	summary.add_child(_label("%s %d / %d   ·   %s %d / %d" % [_t("TRAINING"), int(s["training"]), Calendar.MAX_TRAINING, _t("MATCHES"), int(s["matches"]), Calendar.MAX_MATCHES], 13, MUTED, true))
+	calendar_condition_label = _label("",12,MUTED,true)
+	calendar_condition_label.name = "CalendarCondition"
+	calendar_condition_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_condition_label)
+	calendar_fatigue_bar = _progress(float(condition["fatigue"]),RED)
+	summary.add_child(calendar_fatigue_bar)
+	calendar_recovery_label = _label("",12,MUTED,true)
+	calendar_recovery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_recovery_label)
+	calendar_counts_label = _label("",13,MUTED,true)
+	calendar_counts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_counts_label)
 	_refresh_clock()
 	var controls := HFlowContainer.new()
 	summary.add_child(controls)

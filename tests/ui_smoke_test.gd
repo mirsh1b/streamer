@@ -400,6 +400,7 @@ func _run() -> void:
 	await process_frame
 	var social_box := game.get("page_container") as Control
 	assert(social_box.find_child("SocialWorkspace",true,false) != null)
+	assert(social_box.find_child("CyberSocialEvents",true,false) == null)
 	assert(social_box.find_child("SocialInvites",true,false) == null)
 	var contacts := social_box.find_child("SocialContactList",true,false) as ItemList
 	var search := social_box.find_child("SocialSearch",true,false) as LineEdit
