@@ -72,6 +72,8 @@ func _run() -> void:
 			await process_frame
 			var body := menu.get("content") as Control
 			_assert_buttons(body)
+			if view == "SLOTS":
+				_assert_slot_action_text(body)
 			assert(body.size.x > 0 and body.get_global_rect().end.x <= menu.size.x + 1.0, "Menu layout overflow: " + view)
 			var layout: Script = load("res://scripts/interface_ui.gd") as Script
 			var defects: PackedStringArray = layout.call("layout_defects",body)
@@ -168,3 +170,13 @@ func _assert_buttons(parent: Node) -> void:
 		if button.disabled or button is OptionButton or button is CheckButton or button is CheckBox or button is MenuButton or not button.is_visible_in_tree():
 			continue
 		assert(not button.get_signal_connection_list("pressed").is_empty() or not button.get_signal_connection_list("toggled").is_empty(),"Disconnected menu action: "+button.text)
+
+
+func _assert_slot_action_text(parent: Node) -> void:
+	for prefix in ["MenuCreateSlot*", "MenuLoadSlot*", "MenuDeleteSlot*"]:
+		for node in parent.find_children(prefix, "Button", true, false):
+			var button := node as Button
+			var font := button.get_theme_font("font")
+			var needed := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
+			needed += button.get_theme_stylebox("normal").get_minimum_size().x
+			assert(button.size.x + 0.1 >= needed, "Truncated career action: " + button.text)

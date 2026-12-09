@@ -473,13 +473,19 @@ func _build_slots() -> void:
 			if not bool(info.get("damaged", false)):
 				var load_button := _button("LOAD   →", _open_slot.bind(slot), true)
 				load_button.name = "MenuLoadSlot" + str(slot)
+				load_button.clip_text = false
+				load_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 				actions.add_child(load_button)
 			var delete_button := _button("DELETE", _delete_prompt.bind(slot))
 			delete_button.name = "MenuDeleteSlot" + str(slot)
+			delete_button.clip_text = false
+			delete_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 			actions.add_child(delete_button)
 		else:
 			var create_button := _button("CREATE   +", _start_create.bind(slot), true)
 			create_button.name = "MenuCreateSlot" + str(slot)
+			create_button.clip_text = false
+			create_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 			actions.add_child(create_button)
 
 
