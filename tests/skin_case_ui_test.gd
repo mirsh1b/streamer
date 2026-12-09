@@ -37,6 +37,8 @@ func _run():
 	panel.theme=preload("res://scripts/interface_ui.gd").make_theme()
 	panel.setup(host,page)
 	await process_frame
+	assert(panel.case_cards.size()==3 and panel.triple_button!=null)
+	assert(ResourceLoader.exists("res://assets/cases/case_art.webp"))
 	panel._confirm()
 	panel.confirmation.canceled.emit()
 	panel.confirmation.hide()
@@ -58,11 +60,40 @@ func _run():
 	assert(absf(midpoint-panel.reel.size.x*0.5)<1.0)
 	panel._open()
 	assert(Market.wallet(host.career)==cash and int(host.career["skin_market"]["case_total"])==1)
+	# One more opening that day leaves fewer than three available.
+	assert(panel.triple_button.disabled)
+	host.career["day"]=2
+	panel._update()
+	assert(not panel.triple_button.disabled)
+	panel._confirm(3)
+	panel.confirmation.canceled.emit()
+	panel.confirmation.hide()
+	panel._open()
+	assert(int(host.career["skin_market"]["case_total"])==1)
+	panel._confirm(3)
+	panel.confirmation.confirmed.emit()
+	panel.confirmation.hide()
+	await process_frame
+	await process_frame
+	assert(panel.busy and panel.extra_tracks.size()==2 and panel.batch.size()==3)
+	assert(int(host.career["skin_market"]["case_total"])==4)
+	var triple_cash := Market.wallet(host.career)
+	panel._finish()
+	await process_frame
+	assert(not panel.busy and Cases.remaining(host.career)==0 and panel.triple_button.disabled)
+	for track in panel.extra_tracks:
+		var lane: Control=track["reel"]
+		var belt: HBoxContainer=track["strip"]
+		var winner: Control=track["winner"]
+		assert(absf(belt.position.x+winner.position.x+winner.size.x*0.5-lane.size.x*0.5)<1.0)
+	panel._open()
+	assert(Market.wallet(host.career)==triple_cash)
 	var saved := FileAccess.open(path,FileAccess.READ)
 	assert(saved!=null)
 	var data: Dictionary=JSON.parse_string(saved.get_as_text())
 	saved.close()
 	assert(data["skin_market"]["case_last"]["id"]==host.career["skin_market"]["case_last"]["id"])
+	assert(data["skin_market"]["case_last_batch"].size()==3)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("PASS: case panel cancel, saved result, animation alignment and confirmation replay prevention")
 	quit()
