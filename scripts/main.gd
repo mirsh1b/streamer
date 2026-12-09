@@ -1910,6 +1910,12 @@ func _respond_friend_request(id: String, accept: bool) -> void:
 	_save_faceit_social()
 
 
+func _set_follow(id: String,enabled: bool) -> void:
+	if match_busy or activity_busy or not FaceitAccounts.signed_in(career) or id=="you" or FaceitWorld.profile(career,id).is_empty():
+		return
+	if FaceitRules.Followers.set_follow(career,id,FaceitRules.Followers.key(career,"you"),enabled,int(career["day"])):
+		_save_faceit_social()
+
 func _cancel_friend_request(id: String) -> void:
 	if match_busy or activity_busy:
 		return
@@ -3721,7 +3727,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
 		return
 	social_tab = tab
 	_show_page("SOCIAL")

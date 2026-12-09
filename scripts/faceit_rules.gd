@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const Followers = preload("res://scripts/faceit_followers.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 
@@ -41,6 +42,8 @@ static func personality(id: String) -> String:
 const STARTER_FRIENDS = ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
 const FRIEND_LIMIT := 40
 const REQUEST_LIMIT := 5
+const REQUEST_PENDING_LIMIT := 20
+const REQUEST_EXPIRY_DAYS := 14
 const REQUEST_COOLDOWN := 5
 const PARTY_COOLDOWN_MINUTES := 120
 
@@ -260,11 +263,25 @@ static func _resolve_requests(c: Dictionary, s: Dictionary, day: int) -> void:
 		if _blocked(s,id):
 			requests.erase(id)
 			continue
+		if not r.has("direction"):
+			r["direction"] = "IN" if r.get("status","")=="INCOMING" or (not r.has("due_minute") and r.has("reason")) else "OUT"
+		if r.get("status","")=="PENDING" and day>=int(r.get("expires",int(r.get("sent",day))+REQUEST_EXPIRY_DAYS)):
+			r["status"] = "EXPIRED"
+			r["resolved"] = day
+			s["friend_cooldown"][id] = day+REQUEST_COOLDOWN
+			continue
 		if str(r.get("status","")) == "PENDING" and (Dialogue.minute(c) >= int(r["due_minute"]) if r.has("due_minute") else day >= int(r.get("due", day+1))):
 			# Friend requests are asynchronous: wait until the NPC can check messages.
 			var person := Accounts.owner(c,id)
-			if not person.is_empty() and Activity.routine_status(c,person,day,int(c.get("calendar",{}).get("minute",int(s["queue_hour"])*60))) in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","SLEEPING","AT SCHOOL","AT WORK"]:
+			if person.is_empty():
 				continue
+			var now := Dialogue.minute(c)
+			var status := Activity.routine_status(c,person,day,int(c.get("calendar",{}).get("minute",int(s["queue_hour"])*60)))
+			if status!="ONLINE" or live_owners(c).has(Accounts.owner_id(id)):
+				continue
+			if not Dialogue.Policy.has_attention(id,now,Dialogue.bond(s,id),inbox_context(c,s,id)):
+				continue
+			r["read_minute"] = now
 			var accepted := _request_outcome(c,s,id,r)
 			r["status"] = "ACCEPTED" if accepted else "DECLINED"
 			r["resolved"] = day
@@ -323,12 +340,31 @@ static func friend_request_reason(c: Dictionary, id: String) -> String:
 	var pending := 0
 	for entry in s["friend_requests"].values():
 		pending += int(entry.get("status","") == "PENDING")
-	if pending >= REQUEST_LIMIT or int(s["request_count"]) >= REQUEST_LIMIT:
+	if pending >= REQUEST_PENDING_LIMIT:
+		return "PENDING REQUEST LIMIT"
+	if int(s["request_count"]) >= REQUEST_LIMIT:
 		return "DAILY REQUEST LIMIT"
 	return ""
 
 static func friend_accept_reason(c: Dictionary, id: String) -> String:
 	return _friend_reason(c,social(c),id)
+
+static func request_rows(s: Dictionary,direction: String) -> Array:
+	var rows: Array = []
+	for id in s["friend_requests"]:
+		var entry: Dictionary = s["friend_requests"][id]
+		if str(entry.get("direction","OUT"))!=direction:
+			continue
+		var row := entry.duplicate()
+		row["id"]=str(id)
+		rows.append(row)
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var open_a: bool = a.get("status","") in ["PENDING","INCOMING"]
+		var open_b: bool = b.get("status","") in ["PENDING","INCOMING"]
+		if open_a!=open_b:
+			return open_a
+		return int(a.get("sent_minute",int(a.get("sent",0))*1440))>int(b.get("sent_minute",int(b.get("sent",0))*1440)))
+	return rows
 
 static func friend_status(c: Dictionary, id: String) -> String:
 	var s := social(c)
@@ -347,7 +383,7 @@ static func request_friend(c: Dictionary, id: String) -> String:
 	var chance := _interest(c,s,id)
 	var wait := 20 + posmod((key+"/wait").hash(),161)
 	var due := Dialogue.minute(c)+wait
-	s["friend_requests"][id] = {"status":"PENDING","sent":day,"due":floori(float(due)/1440.0)+1,"due_minute":due,"roll":roll,"chance":chance}
+	s["friend_requests"][id] = {"status":"PENDING","direction":"OUT","sent":day,"sent_minute":Dialogue.minute(c),"expires":day+REQUEST_EXPIRY_DAYS,"due":floori(float(due)/1440.0)+1,"due_minute":due,"roll":roll,"chance":chance}
 	s["request_count"] = int(s["request_count"])+1
 	return "FRIEND REQUEST SENT"
 
@@ -905,6 +941,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		var request: Dictionary = s["friend_requests"][id]
 		if request.get("status","") == "INCOMING" and prior_requests.get(id,{}).get("status","") != "INCOMING":
 			offers.append({"id":str(id),"type":"FRIEND","reason":request.get("reason",impression_label(career,str(id)))})
+	result["new_followers"] = Followers.observe(career,result,Followers.ranks(career),int(career["day"]))
 	result["social_offers"] = offers
 	result["team_chat"] = chat
 	advance_qualification(career, bool(result["won"]))
@@ -1082,7 +1119,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 		open_incoming += int(request.get("status","") == "INCOMING")
 	var status := str(s["friend_requests"].get(id,{}).get("status",""))
 	if open_incoming < 3 and status not in ["PENDING","INCOMING"] and day >= int(s["friend_cooldown"].get(id,0)) and _friend_reason(career,s,id).is_empty() and rng.randf() < chance*minf(1.0,interest*2.0):
-		s["friend_requests"][id] = {"status":"INCOMING","sent":day,"due":day+3,"reason":impression_label(career,id)}
+		s["friend_requests"][id] = {"status":"INCOMING","direction":"IN","sent":day,"sent_minute":Dialogue.minute(career),"due":day+3,"reason":impression_label(career,id)}
 		s["social_offer_count"] = int(s["social_offer_count"])+1
 		s["last_invite_day"] = day
 

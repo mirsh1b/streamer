@@ -133,13 +133,19 @@ static func social(ui) -> void:
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.page_container.add_child(tabs)
-	for item in [["FRIENDS","FRIENDS"],["INVITES","INVITATIONS"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
+	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
 		var key := str(item[0])
 		var title: String = ui._t(str(item[1]))
 		if key == "INVITES":
-			var pending: int = state["invites"].size() + _open_request_count(state)
+			var pending: int = state["invites"].size()
 			if pending > 0:
 				title += " (%d)" % pending
+		if key in ["INCOMING","OUTGOING"]:
+			var open := 0
+			for request in Rules.request_rows(state,"IN" if key=="INCOMING" else "OUT"):
+				open += int(request.get("status","") in ["PENDING","INCOMING"])
+			if open>0:
+				title += " (%d)" % open
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
@@ -163,6 +169,10 @@ static func social(ui) -> void:
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ui.page_container.add_child(notice)
 	match ui.social_tab:
+		"INCOMING":
+			_social_requests(ui,state,"IN")
+		"OUTGOING":
+			_social_requests(ui,state,"OUT")
 		"INVITES":
 			_social_invites(ui, state)
 		"MESSAGES":
@@ -216,6 +226,10 @@ static func presence_signature(ui) -> String:
 			signature.append(Rules.party_invite_reason(ui.career,id))
 	signature.append(str(ui.party_ids))
 	signature.append(str(s["invites"]))
+	for id in s["friend_requests"]:
+		signature.append(str(id)+":"+str(s["friend_requests"][id].get("status","")))
+	if ui.social_tab in ["INCOMING","OUTGOING"]:
+		signature.append(str(ui.career["day"]))
 	if ui.active_page=="SOCIAL":
 		signature.append(str(s["dialogue_serial"]))
 	return "|".join(signature)
@@ -584,37 +598,44 @@ static func _open_request_count(state: Dictionary) -> int:
 		total += int(request.get("status","") in ["PENDING","INCOMING"])
 	return total
 
-static func _social_invites(ui, state: Dictionary) -> void:
-	var requests: VBoxContainer = ui._card(ui.page_container,"FRIEND REQUESTS","",0)
-	requests.name = "SocialFriendRequests"
-	requests.add_child(ui._label("5 REQUESTS PER DAY · REPLIES DURING THE DAY",12,MUTED,false))
-	var open_count := 0
-	for key in state["friend_requests"]:
-		var id := str(key)
-		var entry: Dictionary = state["friend_requests"][key]
-		if entry.get("status","") not in ["PENDING","INCOMING","DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
-			continue
+static func _social_requests(ui,state: Dictionary,direction: String) -> void:
+	var requests: VBoxContainer = ui._card(ui.page_container,"INCOMING REQUESTS" if direction=="IN" else "OUTGOING REQUESTS","",0)
+	requests.name = "SocialIncomingRequests" if direction=="IN" else "SocialOutgoingRequests"
+	var rows := Rules.request_rows(state,direction)
+	if direction=="OUT":
+		var open := 0
+		for entry in rows:
+			open += int(entry.get("status","")=="PENDING")
+		requests.add_child(ui._label(("Ожидают: %d/20 · Отправлено сегодня: %d/5 · срок 14 дней" if ui.ui_language=="ru" else "Pending: %d/20 · Sent today: %d/5 · expires after 14 days") % [open,int(state["request_count"])],12,MUTED,false))
+	if rows.is_empty():
+		requests.add_child(ui._label("Нет заявок" if ui.ui_language=="ru" else "No requests",13,MUTED,false))
+	var day := int(ui.career["day"])
+	for entry in rows:
+		var id := str(entry["id"])
 		var p := World.profile(ui.career,id)
 		if p.is_empty():
 			continue
-		open_count += 1
-		var contact: VBoxContainer = ui._card(requests,"","",0)
-		contact.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
+		var card: VBoxContainer = ui._card(requests,"","",0)
+		card.name = "Request_"+id
+		card.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
 		var presence := Rules.presence(ui.career,id,ui.party_ids)
-		contact.add_child(ui._label(presence_text(ui,id,presence),12,presence_color(presence),true))
-		contact.add_child(ui._label("%s · %s %d" % [ui._t(str(entry["status"])),ui._t("DAY"),int(entry.get("due",entry.get("resolved",0)))],12,MUTED,false))
-		if entry.has("reason"):
-			contact.add_child(ui._label(str(entry["reason"]),12,GREEN,false))
-		friendship_controls(ui,contact,id)
-	if open_count == 0:
-		requests.add_child(ui._label("No open requests. Meet players in matches first.",12,MUTED,false))
-	if not state["legacy_contacts"].is_empty():
-		var legacy: VBoxContainer = ui._card(ui.page_container,"LEGACY CONTACTS","",0)
-		legacy.add_child(ui._label("These old connections need renewed consent. Match history is preserved.",12,MUTED,false))
-		for id in state["legacy_contacts"].slice(0,20):
-			var p := World.profile(ui.career,str(id))
-			if not p.is_empty():
-				legacy.add_child(ui._profile_button(str(id),"%s · %d ELO" % [p["name"],int(p["elo"])],28))
+		card.add_child(ui._label(presence_text(ui,id,presence),12,presence_color(presence),true))
+		var status := str(entry.get("status",""))
+		var label: Label = ui._label(ui._t(status),13,GREEN if status=="ACCEPTED" else MUTED,true)
+		if status=="PENDING":
+			label.text = "Ожидает ответа · не прочитано" if ui.ui_language=="ru" else "Awaiting response · unread"
+		if status=="EXPIRED" and direction=="OUT" and not entry.has("read_minute"):
+			label.text = "Истекла · без ответа" if ui.ui_language=="ru" else "Expired · no response"
+		label.name = "RequestStatus_"+id
+		card.add_child(label)
+		var sent := int(entry.get("sent",day))
+		card.add_child(ui._label(("Отправлено: день %d · прошло %d дн." if ui.ui_language=="ru" else "Sent: day %d · %d days ago") % [sent,maxi(0,day-sent)],11,MUTED,false))
+		if status in ["PENDING","INCOMING"]:
+			friendship_controls(ui,card,id)
+		elif entry.has("resolved"):
+			card.add_child(ui._label(("Завершено: день %d" if ui.ui_language=="ru" else "Resolved: day %d") % int(entry["resolved"]),11,MUTED,false))
+
+static func _social_invites(ui, state: Dictionary) -> void:
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	inbox.name = "SocialInvites"
 	if state["invites"].is_empty():
@@ -726,6 +747,18 @@ static func profile(ui) -> void:
 			message_button.name = "ProfileMessage"
 			message_button.disabled = ui.match_busy or ui.activity_busy or not Rules.can_message(ui.career,id)
 			ui.page_container.add_child(message_button)
+	var follower_id := Rules.Followers.key(ui.career,id)
+	var follower_row := HFlowContainer.new()
+	ui.page_container.add_child(follower_row)
+	var follower_label: Label = ui._label(("%d подписчиков" if ui.ui_language=="ru" else "%d followers") % Rules.Followers.count(ui.career,follower_id),16,WHITE,true)
+	follower_label.name = "ProfileFollowers"
+	follower_row.add_child(follower_label)
+	if id!="you" and Accounts.signed_in(ui.career):
+		var following := Rules.Followers.follows(ui.career,follower_id,Rules.Followers.key(ui.career,"you"))
+		var follow: Button = ui._button("UNFOLLOW" if following else "FOLLOW",Callable(ui,"_set_follow").bind(id,not following),not following)
+		follow.name = "ProfileFollowButton"
+		follow.disabled = ui.match_busy or ui.activity_busy
+		follower_row.add_child(follow)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	# Flow layout responds to the actual page width (not the whole window).
@@ -756,6 +789,7 @@ static func profile(ui) -> void:
 	var respect_detail: Label = ui._label(("FACEIT %.0f · Проф. сцена %.0f · Трофеи %.0f · Награды %.0f" if ui.ui_language=="ru" else "FACEIT %.0f · Pro scene %.0f · Trophies %.0f · Awards %.0f") % [respect["faceit"],respect["professional"],respect["trophies"],respect["annual"]],12,MUTED,false)
 	respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	respect_card.add_child(respect_detail)
+	respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
 	if float(respect["legacy"])>0.0:
 		respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	if p.has("retired_day"):

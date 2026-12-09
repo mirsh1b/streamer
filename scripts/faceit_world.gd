@@ -1,6 +1,7 @@
 extends RefCounted
 const RatingModel = preload("res://scripts/match_rating.gd")
 const Respect = preload("res://scripts/player_respect.gd")
+const Followers = preload("res://scripts/faceit_followers.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
@@ -708,6 +709,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		results = batch.run(jobs)
 	var budget_start := Time.get_ticks_usec()
 	var round_total := 0
+	var follower_ranks := Followers.ranks(career)
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
 		var group: Array = groups[n]
@@ -742,6 +744,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			Roles.experience(person, str(entry["role"]), 0.1)
 			if int(record["matches"]) % 20 == 0:
 				Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
+		Followers.observe(career,result,follower_ranks,day)
 		Moderation.observe(career, group, report_rows, day, rng, false)
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
@@ -853,4 +856,5 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		Form.update(by_id[id],"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
+	Followers.observe(career,result,Followers.ranks(career),day)
 	Moderation.observe_result(career, result, false)
