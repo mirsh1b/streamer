@@ -42,6 +42,8 @@ var selected_tab := 0
 var check_button: Button
 var update_button: Button
 var checking_remote := false
+var pending_patch: Dictionary = {}
+var discard_patch: Button
 var tab_status: Label
 var self_button: Button
 var self_version: Label
@@ -64,6 +66,8 @@ func _ready() -> void:
 		return
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
+	var saved_patch := U.read("user://pending-update.json")
+	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"): pending_patch=saved_patch
 	settings = U.read("user://settings.json")
 	auto_update = bool(settings.get("auto_check",true))
 	auto_self = bool(settings.get("auto_self",true))
@@ -235,7 +239,9 @@ func build() -> void:
 	check_button = button("Проверить обновления",Rect2(64,646,220,30),check_remote)
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
-	label("Обновление по желанию",Rect2(293,646,220,30),14,MUTED)
+	discard_patch = button("Выбрать новый патч",Rect2(293,646,220,30),discard_pending)
+	discard_patch.name = "DiscardPatch"
+	discard_patch.add_theme_font_size_override("font_size",14)
 	status = label("Готов к проверке",Rect2(526,574,568,32),17,WHITE,true)
 	progress = ProgressBar.new()
 	progress.position = Vector2(526,616)
@@ -402,8 +408,11 @@ func refresh() -> void:
 	check_button.disabled = locked
 	play.text = "ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ"
 	play.tooltip_text = "Запустить установленную версию без скачивания обновлений"
-	update_button.text = "↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ"
-	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (remote_ok and same_build)))
+	update_button.text = "ПРОДОЛЖИТЬ" if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
+	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
+	discard_patch.visible = not pending_patch.is_empty()
+	discard_patch.disabled = locked
+	discard_patch.tooltip_text = "Выбрать другую сборку; уже записанные части останутся на диске"
 	update_button.tooltip_text = "Установка обновления по желанию, без автоматического запуска игры"
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
@@ -822,6 +831,9 @@ func update_game() -> void:
 	if not pinned_commit.is_empty():
 		status.text = "Сначала сними фиксацию версии в настройках"
 		return
+	if not pending_patch.is_empty():
+		await install(pending_patch.duplicate(true))
+		return
 	if not online and not await check_remote(): return
 	if _game_running(): return
 	if not U.valid(remote): return
@@ -829,6 +841,15 @@ func update_game() -> void:
 		status.text = "Установлена актуальная версия"
 		return
 	await install(remote.duplicate(true))
+
+func discard_pending() -> void:
+	if busy or _game_running(): return
+	if FileAccess.file_exists("user://pending-update.json") and DirAccess.remove_absolute("user://pending-update.json")!=OK:
+		status.text = "Не удалось изменить выбранную сборку"
+		return
+	pending_patch={}
+	status.text = "Можно выбрать новое обновление"
+	refresh()
 
 func launch_installed() -> void:
 	if (busy and not checking_remote) or _game_running(): return
@@ -866,7 +887,9 @@ func install(m: Dictionary) -> bool:
 	percent.text = "0%"
 	download_total = 0
 	download_done = 0
-	if U.valid(local) and local["commit"]!=m["commit"] and m.has("patch_chunks"):
+	if m.has("patch_chunks") and local.get("commit")!=m["commit"]:
+		if not U.atomic_write("user://pending-update.json",m): return patch_failed("Не удалось сохранить выбранную сборку")
+		pending_patch=m.duplicate(true)
 		return await install_incremental(m,folder)
 	# Reuse identical verified files from the active or previous installation.
 	var pending_files: Array[String] = []
@@ -931,6 +954,9 @@ func finish_install(m: Dictionary) -> bool:
 		refresh()
 		return false
 	local = m.duplicate(true)
+	if pending_patch.get("commit")==m["commit"]:
+		pending_patch={}
+		DirAccess.remove_absolute("user://pending-update.json")
 	busy = false
 	progress.value = 100
 	percent.text = "100%"
@@ -951,7 +977,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 	if not file_matches(target,size,hash):
 		status.text = "Подготовка патча…"
 		details.text = "Сравнение с установленными файлами"
-		var old := U.directory(local).path_join("NextRound.exe")
+		var old := U.directory(local).path_join("NextRound.exe") if U.valid(local) else ""
 		var worker := Thread.new()
 		var err := worker.start(Callable(PatchData,"prepare").bind(old,local.get("patch_chunks",[]),stage,m["patch_chunks"],size))
 		if err!=OK: return patch_failed("Не удалось запустить подготовку патча")
