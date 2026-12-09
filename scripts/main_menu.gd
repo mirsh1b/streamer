@@ -50,6 +50,7 @@ var menu_boot_notice: PanelContainer
 var menu_boot_label: Label
 var menu_shell: ScrollContainer
 var menu_boot_pending := true
+var menu_boot_failed := false
 var display_options: OptionButton
 var resolution_options: OptionButton
 var fps_options: OptionButton
@@ -91,6 +92,9 @@ func _build_boot_notice() -> void:
 	box.add_child(quit_button)
 
 func _menu_boot_error(reason: String) -> void:
+	if menu_boot_failed:
+		return
+	menu_boot_failed = true
 	menu_boot_pending = false
 	menu_boot_complete = false
 	var detail := _stop_startup_capture()
@@ -104,19 +108,19 @@ func _finish_menu_boot() -> void:
 	# Let the loading notice reach the renderer before any file access.
 	await get_tree().process_frame
 	_begin_startup_capture()
-	menu_boot_stage = "Building navigation"
-	# The menu has its own cyan styles; no dependency on the career NEON theme.
-	_build_shell()
-	if not is_instance_valid(content) or nav.size()!=4:
-		_menu_boot_error(menu_boot_stage)
-		return
 	menu_boot_stage = "Loading interface preferences"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = str(prefs.get("language","ru"))
 	ui_scale = float(prefs.get("scale",InterfaceUI.SCALE_DEFAULT))
+	if not is_finite(ui_scale):
+		ui_scale = InterfaceUI.SCALE_DEFAULT
 	animate_pages = bool(prefs.get("animations",true))
-	theme = InterfaceUI.make_theme()
-	get_window().content_scale_factor = ui_scale
+	menu_boot_stage = "Building navigation"
+	# Native theme and the menu's own overrides suffice even without the career theme.
+	_build_shell()
+	if not is_instance_valid(content) or nav.size()!=4:
+		_menu_boot_error(menu_boot_stage)
+		return
 	if not resized.is_connected(queue_redraw):
 		resized.connect(queue_redraw)
 	# Paint the full menu before inspecting potentially large save files.
@@ -137,6 +141,9 @@ func _finish_menu_boot() -> void:
 	menu_boot_pending = false
 	if current_view == "HOME":
 		_show_view("HOME")
+	if content.find_child("PrimaryCareerAction",true,false)==null:
+		_menu_boot_error("No actionable career button after save scan")
+		return
 	menu_boot_stage = "Applying display settings"
 	settings_values = Settings.load_settings(settings_path)
 	_apply_boot_display.call_deferred()
@@ -149,10 +156,13 @@ func _finish_menu_boot() -> void:
 
 func _menu_boot_watchdog() -> void:
 	await get_tree().create_timer(15.0).timeout
-	if not menu_boot_complete and menu_boot_pending:
+	if not menu_boot_complete and not menu_boot_failed:
 		_menu_boot_error(menu_boot_stage)
 
 func _apply_boot_display() -> void:
+	if transitioning or not menu_boot_complete:
+		return
+	get_window().content_scale_factor = ui_scale
 	Settings.apply(settings_values)
 
 
@@ -292,7 +302,7 @@ func _build_shell() -> void:
 
 
 func _show_view(view: String) -> void:
-	if transitioning or (menu_boot_pending and view!="HOME"):
+	if transitioning or menu_boot_failed or (menu_boot_pending and view!="HOME"):
 		return
 	if current_view == "SETTINGS" and view != "SETTINGS":
 		settings_values = Settings.load_settings(settings_path)
@@ -443,7 +453,7 @@ func _build_slots() -> void:
 
 
 func _start_create(slot: int) -> void:
-	if transitioning:
+	if transitioning or not menu_boot_complete:
 		return
 	selected_slot = slot
 	status = ""
@@ -680,7 +690,7 @@ func _create_from_input() -> void:
 
 
 func _open_slot(slot: int) -> void:
-	if transitioning:
+	if transitioning or not menu_boot_complete:
 		return
 	if not SaveManager.open_slot(slot):
 		status = "Unable to load this slot."

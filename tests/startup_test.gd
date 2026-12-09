@@ -70,8 +70,10 @@ func _run() -> void:
 	menu.set("preferences_path", folder.path_join("ui.cfg"))
 	root.add_child(menu)
 	current_scene = menu
-	await process_frame
-	await process_frame
+	var boot_deadline := Time.get_ticks_msec()+30000
+	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<boot_deadline:
+		await process_frame
+	assert(bool(menu.get("menu_boot_complete")), "Main menu did not initialize.")
 	menu.call("_open_slot", 1)
 	for i in range(120):
 		await process_frame
@@ -125,7 +127,10 @@ func _run() -> void:
 	new_menu.set("preferences_path", folder.path_join("ui.cfg"))
 	root.add_child(new_menu)
 	current_scene = new_menu
-	await process_frame
+	var new_boot_deadline := Time.get_ticks_msec()+30000
+	while not bool(new_menu.get("menu_boot_complete")) and Time.get_ticks_msec()<new_boot_deadline:
+		await process_frame
+	assert(bool(new_menu.get("menu_boot_complete")), "New-career menu did not initialize.")
 	new_menu.call("_start_create", 2)
 	await process_frame
 	var input := new_menu.get("name_input") as LineEdit

@@ -1,0 +1,49 @@
+extends SceneTree
+
+const MENU_PATH := "res://scenes/menu.tscn"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var folder := "user://menu_boot_probe_%d" % Time.get_ticks_usec()
+	saves.set("slot_directory",folder)
+	saves.set("legacy_path",folder.path_join("no_legacy.json"))
+	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))==OK)
+	# A minimal existing career avoids generating the full match history.
+	var path: String = saves.call("slot_path",1)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"BootProbe","elo":1550,"day":12}))
+	file.close()
+	var packed := load(MENU_PATH) as PackedScene
+	assert(packed!=null)
+	var menu := packed.instantiate() as Control
+	menu.set("settings_path",folder.path_join("settings.cfg"))
+	menu.set("preferences_path",folder.path_join("ui.cfg"))
+	root.add_child(menu)
+	assert(menu.find_child("MenuBootNotice",true,false)!=null)
+	var deadline := Time.get_ticks_msec()+15000
+	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(bool(menu.get("menu_boot_complete")),str(menu.get("menu_boot_stage")))
+	await process_frame
+	var shell := menu.find_child("MainMenuShell",true,false) as Control
+	var action := menu.find_child("PrimaryCareerAction",true,false) as Button
+	assert(shell!=null and shell.is_visible_in_tree() and shell.size.x>0.0 and shell.size.y>0.0)
+	assert(action!=null and action.is_visible_in_tree() and not action.disabled)
+	var nav: Dictionary = menu.get("nav")
+	assert(nav.size()==4)
+	for view in ["SLOTS","SETTINGS","ABOUT","HOME"]:
+		menu.call("_show_view",view)
+		await process_frame
+		var content := menu.get("content") as Control
+		assert(content.get_child_count()>0 and content.is_visible_in_tree(),"Blank view: "+view)
+	assert(FileAccess.file_exists(path),"Menu boot must not remove saves.")
+	menu.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+	print("PASS: main menu boot, visible shell, career action and all menu pages without world simulation.")
+	quit()
