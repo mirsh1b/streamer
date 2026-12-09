@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/skin_catalog.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
 const Traits = preload("res://scripts/skin_personality.gd")
+const History = preload("res://scripts/skin_market_history.gd")
 const CAP := 2.5
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -37,6 +38,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("prices") is Dictionary: s["prices"] = {}
 	if not s.get("flow") is Dictionary: s["flow"] = {}
 	Peer.init(s,int(c.get("day",1)))
+	History.ensure(s)
 	c["skin_market"] = s
 	return s
 
@@ -81,6 +83,7 @@ static func _record(s: Dictionary,day: int,owner: String,id: String,amount: int,
 	s["volume"] = int(s["volume"])+amount
 	s["transactions"] = int(s["transactions"])+1
 	s["recent"].push_front({"day":day,"owner":owner,"id":id,"amount":amount,"buy":bought})
+	History.record(s,s["recent"][0])
 	if s["recent"].size()>MAX_RECENT: s["recent"].pop_back()
 
 static func _take(s: Dictionary,id: String,amount: int) -> bool:
@@ -340,6 +343,7 @@ static func _reprice(s: Dictionary,day: int) -> void:
 		var target := float(base)*clampf(1.0+scarcity*0.8,0.5,2.0)
 		var change := clampf((target/float(maxi(1,current))-1.0)*0.035+flow*0.12,-0.02,0.02)
 		s["prices"][id] = clampi(roundi(float(current)*(1.0+change)),maxi(1,roundi(base*0.5)),base*3)
+		History.capture(s,id,day,int(s["prices"][id]))
 	s["flow"].clear()
 	s["price_day"] = day
 

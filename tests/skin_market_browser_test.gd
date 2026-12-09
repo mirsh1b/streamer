@@ -33,6 +33,7 @@ func _run() -> void:
 	var page := game.find_child("SkinMarketPage",true,false)
 	assert(page!=null and not page is Window and page.get("market_view")=="market")
 	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()>0)
+	assert(page.find_child("SkinMarketFilters",true,false)!=null)
 	var search := page.find_child("SkinMarketSearch",true,false) as LineEdit
 	search.text="dragon lore"
 	search.text_changed.emit(search.text)
@@ -41,6 +42,22 @@ func _run() -> void:
 	var key := str(Catalog.ITEMS[0]["id"])
 	c["pro_career"]["balance"]=Market.price(c,key)+10000
 	assert(Market.buy(c,key))
+	page.call("_view","history")
+	assert(page.get("market_view")=="history" and c["skin_market"]["player_history"].size()>0)
+	page.call("_view","market")
+	page.call("_reset_filters")
+	page.call("_toggle_favorite",key)
+	assert(key in c["skin_market"]["favorites"])
+	var favorite := page.find_child("SkinMarketFavorites",true,false) as CheckBox
+	favorite.set_pressed_no_signal(true)
+	page.call("refresh")
+	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()==1)
+	page.call("_reset_filters")
+	var maximum := page.find_child("SkinMarketMaxPrice",true,false) as SpinBox
+	maximum.set_value_no_signal(1)
+	page.call("refresh")
+	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()==0)
+	page.call("_reset_filters")
 	page.call("_view","inventory")
 	search.text=""
 	search.text_changed.emit(search.text)

@@ -2,6 +2,7 @@ extends RefCounted
 # Peer trading shares the career's actual inventories and cash. No stock or
 # treasury is touched by a private transfer. Only the day loop posts listings.
 const Catalog = preload("res://scripts/skin_catalog.gd")
+const History = preload("res://scripts/skin_market_history.gd")
 static var _metadata: Dictionary = {}
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -91,6 +92,7 @@ static func _record(s: Dictionary,day: int,seller: String,buyer: String,id: Stri
 	s["transactions"]=int(s["transactions"])+1
 	s["volume"]=int(s["volume"])+amount
 	s["recent"].push_front({"day":day,"owner":buyer,"seller":seller,"id":id,"amount":amount,"buy":true,"direct":true,"swap":other})
+	History.record(s,s["recent"][0])
 	if s["recent"].size()>MAX_RECENT: s["recent"].pop_back()
 
 static func _move(c: Dictionary,s: Dictionary,seller: String,buyer: String,id: String,amount: int,day: int) -> bool:
