@@ -76,7 +76,7 @@ func _run() -> void:
 	await verify("npc_0000","FICTION","ru","lore-career-fiction-1280")
 	browser.call("open_site","faceit")
 	game.call("_open_profile","npc_900000")
-	await verify("npc_900000","REFERENCE","ru","lore-faceit-reference-1280")
+	await verify("npc_900000","VERIFIED","ru","lore-faceit-real-1280")
 	var tab: Button = null
 	for node in game.find_children("*","Button",true,false):
 		if node.has_meta("profile_tab") and node.get_meta("profile_tab")=="SOCIAL":
@@ -84,7 +84,7 @@ func _run() -> void:
 			break
 	assert(tab!=null)
 	tab.pressed.emit()
-	await verify("npc_900000","REFERENCE","ru","lore-faceit-social-1280")
+	await verify("npc_900000","VERIFIED","ru","lore-faceit-social-1280")
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	root.size=Vector2i(1920,1080)
 	await frames()
