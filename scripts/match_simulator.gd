@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Attributes = preload("res://scripts/player_attributes.gd")
+
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const RoleSystem = preload("res://scripts/role_system.gd")
@@ -64,6 +66,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			if team["name"] == opponent:
 				for j in range(5):
 					names[5 + j] = team["players"][j]
+	var player_development := Attributes.ensure(career, "you")
 	var board: Array[Dictionary] = []
 	for i in range(10):
 		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
@@ -76,17 +79,23 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		if not ROLES.has(role):
 			role = ROLES[i % 5]
 		var mastery := float(profile.get("role_skill",skill))
-		var row := {"role_skill": mastery, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var attribute_profile: Dictionary = profile if not profile.is_empty() else {"id": "local_%d" % i, "skill": skill}
+		var development: Dictionary = player_development if i == 0 else Attributes.ensure(attribute_profile)
+		skill = Attributes.overall(development)
+		var row := {"role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"role_skill": mastery, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": rng.randf_range(-6.0, 6.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": rng.randf_range(-6.0, 6.0) * (1.4 - float(development["consistency"]) / 100.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
 		for i in range(team_index * 5, team_index * 5 + 5):
 			spread += absf(float(players[i]["elo"]) - mean) / 5.0
-		cohesion[team_index] = clampf(0.75 - spread / 650.0, 0.2, 0.9)
+		var comm := 0.0
+		for i in range(team_index * 5, team_index * 5 + 5):
+			comm += float(players[i]["development"]["attributes"]["communication"]) / 5.0
+		cohesion[team_index] = clampf(0.5 + comm / 200.0 - spread / 650.0, 0.2, 0.9)
 	if profiles.size() == 10:
 		var party: Array = lobby.get("party_ids", [])
 		for i in range(1, 5):
@@ -195,19 +204,24 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var side_index := 0 if i < 5 else 1
 	var role: String = result["scoreboard"][i]["role"]
 	var weapon_power: float = {"PISTOL": 0.0, "SMG": 9.0, "RIFLE": 19.0, "AWP": 23.0}.get(p["weapon"], 0.0)
-	var value := 18.0 + float(p["skill"]) * 0.85 + float(int(p["elo"]) - 650) * 0.012 + float(p["form"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var data: Dictionary = p["development"]
+	var a: Dictionary = data["attributes"]
+	var mechanics := Attributes.average(a, Attributes.MECHANICS)
+	var mental := Attributes.average(a, Attributes.MENTAL)
+	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
+	var value := 18.0 + mechanics * 0.49 + mental * 0.26 + map_skill * 0.10 + float(int(p["elo"]) - 650) * 0.012 + float(p["form"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
 	var mastery := float(p["role_skill"])
 	value += (mastery-float(p["skill"]))*0.48
-	value += (2.0+mastery*0.09) if role == "ENTRY" and step < 3 else 0.0
-	value += (2.0+mastery*0.09) if role == "AWP" and p["weapon"] == "AWP" else 0.0
-	value += mastery*0.065 if role=="LURK" and step>=3 else 0.0
-	value += mastery*0.04 if role=="SUPPORT" and int(p["utility"])>0 else 0.0
+	value += (2.0 + mastery * 0.04 + (float(a["reaction"]) + float(a["movement"])) * 0.05) if role == "ENTRY" and step < 3 else 0.0
+	value += (2.0 + mastery * 0.04 + (float(a["reaction"]) + float(a["positioning"])) * 0.05) if role == "AWP" and p["weapon"] == "AWP" else 0.0
+	value += (mastery * 0.035 + float(a["spray"]) * 0.05) if role == "RIFLER" and p["weapon"] == "RIFLE" else 0.0
+	value += (mastery * 0.02 + float(a["utility"]) * 0.05) if role == "SUPPORT" and int(p["utility"]) > 0 else 0.0
 	var leader_bonus := 0.0
 	for member in range(side_index*5,side_index*5+5):
 		if result["scoreboard"][member]["role"]=="IGL":
-			leader_bonus = float(players[member]["role_skill"])*0.06
+			leader_bonus = float(players[member]["role_skill"])*0.03 + float(players[member]["development"]["attributes"]["game_sense"])*0.03
 	value += leader_bonus
 	var ct_pos := str(result["scoreboard"][i].get("ct_position",""))
 	if ct and not ct_pos.is_empty():
@@ -348,7 +362,10 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		var powers: Array[float] = []
 		for i in range(10):
 			var side := 0 if i < 5 else 1
-			powers.append(_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic))
+			var power := _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
+			if alive[side].size() == 1:
+				power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
+			powers.append(power)
 		var first := _pick(alive[0], powers)
 		var second := _pick(alive[1], powers)
 		var numbers := float(alive[0].size() - alive[1].size())
@@ -375,7 +392,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		var flash := false
 		for member in alive[attacking]:
 			var support_bonus := 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
-			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < 0.32+support_bonus:
+			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < 0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus:
 				helper = member
 				players[member]["utility"] -= 1
 				utility = true
@@ -395,7 +412,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		deltas[killer]["kills"] += 1
 		deltas[killer]["damage"] += 100 - assist_damage
 		deltas[victim]["deaths"] += 1
-		var hs := rng.randf() < clampf(0.30 + float(players[killer]["skill"]) * 0.003, 0.30, 0.65)
+		var hs := rng.randf() < clampf(0.30 + Attributes.average(players[killer]["development"]["attributes"], ["aim", "crosshair"]) * 0.003, 0.30, 0.65)
 		deltas[killer]["headshots"] += int(hs)
 		alive[defending].erase(victim)
 		players[killer]["money"] = mini(16000, int(players[killer]["money"]) + (100 if players[killer]["weapon"] == "AWP" else (600 if players[killer]["weapon"] == "SMG" else 300)))

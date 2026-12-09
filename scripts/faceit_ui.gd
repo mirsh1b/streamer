@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Attributes = preload("res://scripts/player_attributes.gd")
+
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -137,7 +139,7 @@ static func profile(ui) -> void:
 	ui._add_stat_card(cards, "K/D", "%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—", "Last 20")
 	ui._add_stat_card(cards, "HEADSHOTS", "%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—", "Last 20")
 	ui._add_stat_card(cards, "AVERAGE KILLS", "%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—", "Last 20")
-	ui._add_stat_card(cards, "SKILL", "%.0f" % float(p["skill"]), "Individual ability")
+	ui._add_stat_card(cards, "OVR", "%.0f" % float(p["skill"]), "Derived ability")
 	ui._add_stat_card(cards, "SEASON ELO", "%+d" % Rules.season_gain(ui.career, p), "Current season gain")
 	var info: VBoxContainer = ui._card(ui.page_container, "PLAYER DETAILS", "", 0)
 	if id != "you":
@@ -159,6 +161,7 @@ static func profile(ui) -> void:
 			shared_card.add_child(ui._label("Day %d · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS"], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
+	attribute_panel(ui, ui.page_container, Attributes.ensure(p))
 	role_card(ui, ui.page_container, p, id=="you")
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
@@ -237,3 +240,26 @@ static func community(ui) -> void:
 	var enter: Button = ui._button("ENTER QUALIFIER", Callable(ui, "_enter_qualification"), true)
 	enter.disabled = ui.match_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
 	qualifier.add_child(enter)
+
+static func attribute_panel(ui, parent: Control, development: Dictionary) -> void:
+	var identity: VBoxContainer = ui._card(parent, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
+	var description: Label = ui._label("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f" % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	identity.add_child(description)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 15)
+	grid.add_theme_constant_override("v_separation", 10)
+	identity.add_child(grid)
+	for group in ["MECHANICS", "GAME INTELLIGENCE", "MAP KNOWLEDGE"]:
+		var panel: VBoxContainer = ui._card(grid, group, "", 0)
+		var values: Dictionary = development["attributes"] if group in ["MECHANICS", "GAME INTELLIGENCE"] else development["maps"]
+		var keys: Array = Attributes.MECHANICS if group == "MECHANICS" else (Attributes.MENTAL if group == "GAME INTELLIGENCE" else Attributes.MAPS)
+		for key in keys:
+			var line := HBoxContainer.new()
+			panel.add_child(line)
+			var label: Label = ui._label(str(Attributes.LABELS.get(key, key)), 12, WHITE, false)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(label)
+			line.add_child(ui._label("%.1f" % float(values[key]), 12, GREEN, true))
+			panel.add_child(ui._progress(float(values[key]), GREEN))

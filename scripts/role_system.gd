@@ -1,7 +1,7 @@
 extends RefCounted
 
-const ROLES = ["ENTRY", "AWP", "SUPPORT", "LURK", "IGL"]
-const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "LURK":"Flanks / survival", "IGL":"Team coordination"}
+const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
+const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
 const POSITIONS = {"MIRAGE":["A ANCHOR","CONNECTOR","WINDOW","SHORT","B ANCHOR"], "INFERNO":["A PIT","A SITE","ARCH","BANANA","B SITE"], "ANCIENT":["A SITE","MID","DONUT","CAVE","B SITE"], "NUKE":["A SITE","RAMP","OUTSIDE","SECRET","B SITE"], "ANUBIS":["A SITE","MID","CANAL","CONNECTOR","B SITE"]}
 
 static func positions(map_name: String) -> Array:
@@ -15,11 +15,20 @@ static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))
 	var base := clampf(float(p.get("skill", 34.0)), 1.0, 100.0)
 	var scores: Dictionary = p.get("role_skills", {})
+	if scores.has("LURK"):
+		scores["RIFLER"] = scores.get("RIFLER", scores["LURK"])
+		scores.erase("LURK")
+	if p.get("preferred_role", "") == "LURK":
+		p["preferred_role"] = "RIFLER"
+	var counts: Dictionary = p.get("role_matches", {})
+	if counts.has("LURK"):
+		counts["RIFLER"] = int(counts.get("RIFLER", 0)) + int(counts["LURK"])
+		counts.erase("LURK")
 	if scores.size() == ROLES.size() and p.get("preferred_role","") in ROLES and p.has("role_matches"):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(id.hash()) + 9137
-	var main: String = {"you":"ENTRY","npc_0000":"LURK","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id, ROLES[rng.randi_range(0,4)])
+	var main: String = {"you":"ENTRY","npc_0000":"RIFLER","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id, ROLES[rng.randi_range(0,4)])
 	if not p.get("preferred_role", "") in ROLES:
 		p["preferred_role"] = main
 	for role in ROLES:
@@ -154,9 +163,9 @@ static func team_power(team: Array, plan: Dictionary, ct: bool) -> float:
 	for p in team:
 		var role := str(p.get("role",p.get("preferred_role","ENTRY")))
 		var aptitude := skill(p,role)
-		var weight: float = {"ENTRY":1.3,"AWP":1.15,"SUPPORT":1.2,"LURK":1.0,"IGL":1.35}.get(role,1.0)
+		var weight: float = {"ENTRY":1.3,"AWP":1.15,"SUPPORT":1.2,"RIFLER":1.0,"IGL":1.35}.get(role,1.0)
 		if ct:
-			weight = {"ENTRY":0.95,"AWP":1.4,"SUPPORT":1.15,"LURK":1.2,"IGL":1.3}.get(role,1.0)
+			weight = {"ENTRY":0.95,"AWP":1.4,"SUPPORT":1.15,"RIFLER":1.2,"IGL":1.3}.get(role,1.0)
 		total += (aptitude-float(p.get("skill",34.0)))*weight
 		if ct and p.get("ct_position","") == preferred_ct(str(plan.get("map","MIRAGE")),role):
 			total += 3.0
@@ -167,9 +176,9 @@ static func event_weight(p: Dictionary, event: String) -> float:
 	var aptitude := float(p.get("role_skill",p.get("skill",34.0)))
 	var factor := 1.0
 	match event:
-		"kill": factor = {"ENTRY":1.20,"AWP":1.28,"SUPPORT":0.82,"LURK":1.06,"IGL":0.88}.get(role,1.0)
-		"death": factor = {"ENTRY":1.35,"AWP":0.85,"SUPPORT":1.0,"LURK":0.76,"IGL":1.0}.get(role,1.0)
-		"assist": factor = {"ENTRY":0.85,"AWP":0.65,"SUPPORT":1.9,"LURK":0.7,"IGL":1.35}.get(role,1.0)
+		"kill": factor = {"ENTRY":1.20,"AWP":1.28,"SUPPORT":0.82,"RIFLER":1.06,"IGL":0.88}.get(role,1.0)
+		"death": factor = {"ENTRY":1.35,"AWP":0.85,"SUPPORT":1.0,"RIFLER":0.76,"IGL":1.0}.get(role,1.0)
+		"assist": factor = {"ENTRY":0.85,"AWP":0.65,"SUPPORT":1.9,"RIFLER":0.7,"IGL":1.35}.get(role,1.0)
 	return maxf(0.1, factor*(0.6+aptitude/55.0) if event!="death" else factor*(1.4-aptitude/150.0))
 
 static func pick(profiles: Array, candidates: Array, event: String, rng: RandomNumberGenerator) -> int:

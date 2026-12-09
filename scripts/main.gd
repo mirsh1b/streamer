@@ -1,5 +1,7 @@
 extends Control
 
+const Attributes = preload("res://scripts/player_attributes.gd")
+
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
@@ -439,7 +441,7 @@ func _build_overview() -> void:
 	_add_stat_card(stats_row, "CURRENT ELO", str(int(career.get("elo", 650))), "Starting rating: 650")
 	_add_stat_card(stats_row, "MATCH RECORD", "%dW  /  %dL" % [wins, losses], "%d matches played" % matches)
 	_add_stat_card(stats_row, "WIN RATE", "%d%%" % roundi(win_rate), "Build consistency")
-	_add_stat_card(stats_row, "PLAYER SKILL", "%d / 100" % roundi(float(career.get("skill", 34.0))), "Individual development")
+	_add_stat_card(stats_row, "PLAYER OVR", "%d / 100" % roundi(float(career.get("skill", 34.0))), "Individual development")
 
 	var trend := _card(page_container, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
 	var graph := OverviewGraph.new()
@@ -667,25 +669,29 @@ func _build_pro_scene() -> void:
 
 
 func _build_training() -> void:
-	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Turn practice into progress.", "Training raises your individual skill rating, which contributes to your team's simulated round strength.")
+	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Turn practice into progress.", "Practice improves individual attributes; OVR is their average.")
 
-	var overview := _card(page_container, "INDIVIDUAL SKILL", "CURRENT PLAYER DEVELOPMENT", 125)
+	var overview := _card(page_container, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 125)
 	overview.add_child(_label("%d / 100" % roundi(float(career.get("skill", 34.0))), 31, ACCENT, true))
 	overview.add_child(_progress(float(career.get("skill", 34.0)), ACCENT))
 	overview.add_child(_label("Training does not directly award ELO. It improves your performance in future matches.", 10, MUTED, false))
 
-	var training_row := HBoxContainer.new()
-	training_row.add_theme_constant_override("separation", 13)
+	var training_row := GridContainer.new()
+	training_row.columns = 2
+	training_row.add_theme_constant_override("h_separation", 13)
+	training_row.add_theme_constant_override("v_separation", 13)
 	page_container.add_child(training_row)
 	_add_training_card(training_row, "AIM LAB", "AIM", "Crosshair placement, first bullet accuracy and controlled sprays.", 2.5)
 	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
 	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
+	_add_training_card(training_row, "MOVEMENT LAB", "MOVEMENT", "Movement, crosshair placement and reaction.", 0.0)
+	FaceitUI.attribute_panel(self, page_container, Attributes.ensure(career))
 	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, gain: float) -> void:
 	var card := _card(parent, title, "FOCUS SESSION", 235)
-	card.add_child(_label("+%.1f SKILL" % gain, 24, ACCENT, true))
+	card.add_child(_label("TARGETED TRAINING", 15, ACCENT, true))
 	card.add_child(_label(description, 11, MUTED, false))
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
 	button.disabled = match_busy
@@ -709,13 +715,12 @@ func _tournament_day() -> void:
 func _train(category: String) -> void:
 	if match_busy:
 		return
-	var gains := {"AIM": 2.5, "UTILITY": 2.0, "GAME SENSE": 2.2}
-	var gain: float = float(gains.get(category, 2.0))
+	if not Attributes.train(career, category):
+		return
 	var role_data := Roles.player_data(career)
-	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","LURK"],"GAME SENSE":["IGL","LURK"]}.get(category,[])
+	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"]}.get(category,[])
 	for role in trained:
 		Roles.train(role_data,role,1.0)
-	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + gain), 0.1)
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
 	ProCareer.tick(career, 6)

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Attributes = preload("res://scripts/player_attributes.gd")
+
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
@@ -25,7 +27,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
-	career["skill"] = snappedf(minf(100.0, float(career.get("skill", 34.0)) + 0.15), 0.1)
+	Attributes.practice(career, str(result["map"]), str(personal["role"]), float(result["player_rating"]))
 	career["day"] = int(career.get("day", 1)) + 1
 
 	var history: Array = career.get("history", [])

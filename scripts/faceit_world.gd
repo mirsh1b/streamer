@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Attributes = preload("res://scripts/player_attributes.gd")
+
 const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -12,15 +14,19 @@ const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox"
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
 
 static func ensure_world(career: Dictionary) -> void:
+	Attributes.ensure(career, "you")
+	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", [])
 	if players.size() == POPULATION:
 		if str(players[0].get("country", "")) != "EU" or not bool(career.get("single_region_migrated", false)):
 			for p in players:
 				p["country"] = "EU"
 			career["single_region_migrated"] = true
-		for p in players:
-			if not p.has("role_skills"):
+		if not bool(career.get("attributes_migrated", false)):
+			for p in players:
+				Attributes.ensure(p)
 				Roles.init_profile(p)
+			career["attributes_migrated"] = true
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -67,13 +73,16 @@ static func ensure_world(career: Dictionary) -> void:
 			var rounds := maxi(deaths, rng.randi_range(16, 30))
 			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
 		Roles.init_profile(player)
+		Attributes.ensure(player)
 		generated.append(player)
 	career["faceit_players"] = generated
+	career["attributes_migrated"] = true
 	career["single_region_migrated"] = true
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
-	return {"preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+	var development := Attributes.ensure(career, "you")
+	return {"development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
@@ -196,7 +205,7 @@ static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p)})
+		out.append({"development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p)})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -273,6 +282,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			if id != "you" and by_id.has(id):
 				_append(by_id[id], details[id], delta if is_ours else -delta)
 				Roles.experience(by_id[id], str(details[id].get("role", by_id[id]["preferred_role"])))
+				Attributes.practice(by_id[id], str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	advance_world(career, details.keys())
 
 static func advance_world(career: Dictionary, excluded: Array = []) -> void:
@@ -304,6 +314,8 @@ static func advance_world(career: Dictionary, excluded: Array = []) -> void:
 			for i in range(5):
 				_append(team[i], _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds), delta if is_ours else -delta)
 				Roles.experience(team[i], str(team[i]["preferred_role"]), 0.1)
+				if int(team[i]["matches"]) % 20 == 0:
+					Attributes.practice(team[i], Attributes.MAPS[rng.randi_range(0, 4)], str(team[i]["preferred_role"]), 1.0, true)
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":
