@@ -148,3 +148,14 @@ jobs:
             gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           fi
           gh release upload "$tag" dist/launcher-manifest.json --clobber
+          # Verify the actual published pointer, not just a successful upload.
+          mkdir -p "$RUNNER_TEMP/published-launcher"
+          gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/published-launcher" --clobber
+          cmp dist/launcher-manifest.json "$RUNNER_TEMP/published-launcher/launcher-manifest.json"
+          gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe
+          gh release view "$immutable" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe.gz
+          {
+            echo "## Verified launcher publication"
+            echo "Build: $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
+            echo "Download: https://github.com/$GH_REPO/releases/download/$tag/NextRoundLauncher.exe"
+          } >> "$GITHUB_STEP_SUMMARY"
