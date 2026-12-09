@@ -253,6 +253,10 @@ static func offers(c: Dictionary) -> Array:
 		if not exists:
 			var item := _offer(c,str(trial["tag"]))
 			item["expires"] = trial["expires"]
+			# Keep the referral provenance through a successful trial and signing.
+			for key in ["recommended_by","recommended_name","source"]:
+				if trial.has(key):
+					item[key] = trial[key]
 			s["offers"].append(item)
 			Mail.sync(c)
 	return s["offers"]

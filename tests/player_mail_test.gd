@@ -22,6 +22,82 @@ func letter(c: Dictionary,kind: String,tag: String) -> Dictionary:
 		if m["kind"]==kind and m["tag"]==tag: return m
 	return {}
 
+# Use a copy of the real initialized world, never change the user's career.
+# Controlled scoreboards exercise the ordinary three-map trial decision.
+func check_club_referral(source: Dictionary) -> void:
+	var c := source.duplicate(true)
+	var p := Pro.state(c)
+	for key in ["contract","trial","loan"]:
+		p[key]={}
+	p["invitations"]=[]
+	p["offers"]=[]
+	p["professionalism"]=85.0
+	p["tournament_maps"]=15
+	c["matches"]=50
+	c["elo"]=2200
+	c["faceit_history"]=[]
+	for i in range(20):
+		c["faceit_history"].append({"rating":1.20})
+	var dev: Dictionary=c["development"]
+	for key in dev["attributes"]:
+		dev["attributes"][key]=65.0
+	dev["consistency"]=85.0
+	for key in c["role_skills"]:
+		c["role_skills"][key]=70.0
+	var social := Rules.social(c)
+	var sponsor_id := ""
+	var tag := ""
+	for person in c["faceit_players"]:
+		var id := str(person["id"])
+		var club_tag := str(person.get("career_life",{}).get("club",""))
+		var club: Dictionary=c.get("club_market",{}).get("clubs",{}).get(club_tag,{})
+		if int(club.get("tier",-1))==0 and Network.valid_person(c,social,id):
+			for row in club.get("roster",[]):
+				if str(row.get("id",""))==id:
+					sponsor_id=id
+					tag=club_tag
+					break
+		if not sponsor_id.is_empty(): break
+	assert(not sponsor_id.is_empty(),"No T3 sponsor in initialized world")
+	if not sponsor_id in social["friends"]:
+		social["friends"].append(sponsor_id)
+	social["friend_links"][sponsor_id]={"day":1,"contact_days":15,"earned_level":4,"matches_at_start":0}
+	Dialogue.bond(social,sponsor_id)["trust"]=95
+	Dialogue.bond(social,sponsor_id)["tension"]=0
+	Network.state(c)["club_until"].erase(tag)
+	var club: Dictionary=c["club_market"]["clubs"][tag]
+	# First confirm that a friend cannot bypass the club's budget.
+	club["cash"]=0
+	assert(not Pro.recommended_trial(c,sponsor_id))
+	club["cash"]=10000000
+	# Or the minimum experience requirements.
+	c["matches"]=0
+	assert(not Pro.recommended_trial(c,sponsor_id))
+	c["matches"]=50
+	assert(Pro.recommended_trial(c,sponsor_id),"Qualified player was not referred")
+	assert(not Pro.recommended_trial(c,sponsor_id),"Duplicate trial")
+	var invite: Dictionary=p["invitations"][0]
+	assert(invite["source"]=="NETWORK" and invite["recommended_by"]==sponsor_id)
+	assert(not letter(c,"TRIAL",tag).is_empty())
+	assert(Pro.start_trial(c,tag))
+	assert(p["trial"]["recommended_by"]==sponsor_id)
+	var fail := c.duplicate(true)
+	var result := {"player_rating":0.45,"won":false,"opponent":"Trial opponent","map":"MIRAGE","our_score":5,"enemy_score":13}
+	for i in range(3):
+		Pro.record(fail,true,result)
+	assert(Pro.state(fail)["trial"].is_empty() and Pro.state(fail)["offers"].is_empty(),"Friendship guaranteed a contract despite poor performance")
+	result["player_rating"]=1.25
+	result["won"]=true
+	result["our_score"]=13
+	result["enemy_score"]=5
+	for i in range(3):
+		Pro.record(c,true,result)
+	assert(p["trial"]["offer"] and p["offers"].size()==1)
+	assert(p["offers"][0]["recommended_by"]==sponsor_id)
+	assert(Pro.sign(c,tag),"Qualified trial did not produce a signable contract")
+	assert(p["contract"]["recommended_by"]==sponsor_id)
+	print("PASS: actual club recommendation, budget/experience gates, failed and successful three-map trial, contract provenance")
+
 func _run() -> void:
 	var saves := root.get_node("SaveManager")
 	var folder := "user://mail_test_%d" % Time.get_ticks_usec()
@@ -197,6 +273,7 @@ func _run() -> void:
 	assert(Mail.unread(loaded)==0)
 	assert(Mail.find(loaded,int(introduction["id"]))["status"]=="ACCEPTED")
 	assert(target_id in Rules.social(loaded)["friends"])
+	check_club_referral(loaded)
 	assert(Pro.state(loaded)["contract"]["tag"]=="LBC" and Mail.find(loaded,int(signing["id"]))["status"]=="ACCEPTED")
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if DisplayServer.get_name()!="headless":
