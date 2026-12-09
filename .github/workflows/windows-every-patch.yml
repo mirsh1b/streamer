@@ -12,7 +12,9 @@ permissions:
 # Keep the running build pinned to its SHA; coalesce queued automatic pushes.
 # Manual exports remain independent and cannot be displaced by automatic runs.
 concurrency:
-  group: next-round-game-build-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
+  # Explicit release requests have their own queue, just like manual exports.
+  # Normal push builds still coalesce; a subsequent commit cannot cancel a pinned build.
+  group: next-round-game-build-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[pin-build]')) && format('pinned-{0}', github.run_id) || github.ref }}
   cancel-in-progress: false
 
 jobs:
