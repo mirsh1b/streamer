@@ -711,7 +711,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	var ru: bool = ui.ui_language=="ru"
 	if not p.has("retired_day"):
 		var focus := Activity.training_focus(p,day)
-		var focus_text := (["Низкая","Обычная","Высокая"] if ru else ["Low","Normal","High"])[focus+1]
+		var focus_text: String = (["Низкая","Обычная","Высокая"] if ru else ["Low","Normal","High"])[focus+1]
 		card.add_child(ui._label(("Текущая мотивация: " if ru else "Current training focus: ")+str(focus_text),13,MUTED,false))
 	var contacts: Array = life.get("social_bonds",{}).keys()
 	for id in life.get("relations",{}):
