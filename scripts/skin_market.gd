@@ -342,7 +342,7 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 		var id := str(drop["id"])
 		if not bool(drop["duplicate"]) and id!=wish and rng.randf()<0.45:
 			if not s["listings"].has(owner):
-				s["listings"][owner]={"owner":owner,"name":str(p.get("name",owner)),"id":id,"markup":rng.randi_range(100,108),"created":day,"expires":day+rng.randi_range(10,21)}
+				s["listings"][owner]={"owner":owner,"name":str(p.get("name",owner)),"id":id,"source":"case","markup":rng.randi_range(100,108),"created":day,"expires":day+rng.randi_range(10,21)}
 			elif rng.randf()<0.4: _npc_sell(s,f,id,day,owner)
 		if f["ids"].has(wish): _wish(s,p,f,rng,day)
 		return
