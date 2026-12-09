@@ -50,3 +50,35 @@ static func year_card(top: Variant) -> Array:
 		if raw.has("rating"): p["rating"]=float(raw["rating"])
 		result.append(p)
 	return result
+
+# Old background simulations retain the same engine seed, day, map and
+# original team on each participant's history entry. Reassemble only a complete,
+# unambiguous ten-person scoreboard. Never infer from score/map alone.
+static func legacy_match(c: Dictionary,story: Dictionary) -> Dictionary:
+	var m: Dictionary=story.get("data",{})
+	if not m.has("seed") or not m.has("engine_version") or not m.has("team") or not m.has("day") or not m.has("map"): return {}
+	var score := str(m.get("score","")).split(":")
+	var side := int(m["team"])
+	if score.size()!=2 or not score[0].is_valid_int() or not score[1].is_valid_int() or side not in [0,1]: return {}
+	var a := int(score[side])
+	var b := int(score[1-side])
+	var rows := []
+	var ids := {}
+	var found := false
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary: continue
+		for e in p.get("history",[]):
+			if not e is Dictionary or not e.has("seed") or not e.has("engine_version"): continue
+			if int(e["seed"])!=int(m["seed"]) or int(e["engine_version"])!=int(m["engine_version"]) or int(e.get("day",-1))!=int(m["day"]) or str(e.get("map",""))!=str(m["map"]): continue
+			var team := int(e.get("team",-1))
+			var id := str(e.get("id",""))
+			if team not in [0,1] or id.is_empty() or ids.has(id): return {}
+			var expected := "%d:%d"%[a,b] if team==0 else "%d:%d"%[b,a]
+			if str(e.get("score",""))!=expected: return {}
+			ids[id]=true
+			rows.append(e)
+			if id==str(story.get("id","")):
+				if int(e.get("kills",-1))!=int(m.get("kills",-2)) or team!=side: return {}
+				found=true
+	if not found: return {}
+	return match_card({"map":m["map"],"our_score":a,"enemy_score":b,"scoreboard":rows})

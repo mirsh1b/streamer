@@ -209,7 +209,7 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	for key in ["key","source","category","day","order","priority","id","person","profile","milestone"]:
 		if row.has(key): item[key] = row[key]
 	var data := {}
-	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent"]:
+	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value

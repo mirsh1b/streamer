@@ -173,6 +173,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	if source in ["MATCH","NPC_MATCH","RIVAL"]:
 		var card := Event.match_card(_dict(m.get("news_match")))
 		if card.is_empty() and Data.can_review_match(ui.career,row): card=Event.match_card(_dict(ui.career.get("last_match")))
+		if card.is_empty() and source=="NPC_MATCH": card=Event.legacy_match(ui.career,row)
 		if not card.is_empty():
 			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
 			var side := 0
@@ -189,8 +190,9 @@ static func _read_story(ui,row: Dictionary) -> void:
 			_event_line(ui,content,_t(ui,"Сохранённая таблица завершённого матча. Журнал раундов доступен только для последнего собственного матча.","Recorded final scoreboard. Round log is available only for the latest personal match."),12)
 		else:
 			var stats := []
-			for key in ["kills","deaths","assists","rating","rounds","adr","headshots","elo_delta"]:
-				if m.has(key): stats.append([key.to_upper(),m[key]])
+			var names := {"kills":_t(ui,"Убийства","Kills"),"deaths":_t(ui,"Смерти","Deaths"),"assists":_t(ui,"Помощь","Assists"),"rating":_t(ui,"Рейтинг","Rating"),"rounds":_t(ui,"Раунды","Rounds"),"adr":"ADR","headshots":_t(ui,"Хедшоты","Headshots"),"elo_delta":"ELO"}
+			for key in names:
+				if m.has(key): stats.append([names[key],m[key]])
 			if not stats.is_empty(): _event_table(content,[_t(ui,"Показатель","Stat"),_t(ui,"Значение","Value")],stats,mini(220,35+stats.size()*24))
 			_event_line(ui,content,_t(ui,"Старое событие: сохранён только индивидуальный результат. Полная таблица недоступна.","Legacy event: only the individual result was retained. Full scoreboard unavailable."),12)
 	elif source=="CUP":

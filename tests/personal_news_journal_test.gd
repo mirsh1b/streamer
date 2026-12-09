@@ -113,6 +113,16 @@ func _run() -> void:
 	assert(retained["data"]["news_match"]["scoreboard"][0]["kills"]==44)
 	assert(retained["data"]["news_match"]["scoreboard"][9]["name"]=="Player 9")
 	assert(News._snapshot({"key":"old","source":"NPC_MATCH","data":{"kills":44}})["data"].get("news_match",{}).is_empty())
+	var legacy := {"faceit_players":[]}
+	for p in card["scoreboard"]:
+		var entry: Dictionary=p.duplicate(true)
+		entry.merge({"seed":12345,"engine_version":2,"day":1,"map":"MIRAGE","score":"16:12" if int(p["team"])==0 else "12:16"})
+		legacy["faceit_players"].append({"id":p["id"],"history":[entry]})
+	var legacy_story := {"id":"p0","data":legacy["faceit_players"][0]["history"][0]}
+	var helper = preload("res://scripts/news_event_snapshot.gd")
+	assert(helper.legacy_match(legacy,legacy_story)==card)
+	legacy["faceit_players"].pop_back()
+	assert(helper.legacy_match(legacy,legacy_story).is_empty(),"Incomplete old roster must not invent players")
 	print("PASS: exact archived ten-player match cards and honest legacy fallback")
 	print("PASS: complete category search beyond 60 stories, archive search and exact primary match review eligibility")
 	quit()
