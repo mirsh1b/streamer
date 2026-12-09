@@ -20,6 +20,10 @@ jobs:
           version: 4.7.2
           use-dotnet: false
           include-templates: true
+      - name: Embed launcher build number
+        shell: bash
+        run: |
+          printf 'extends RefCounted\nconst NUMBER := %s\nconst COMMIT := "%s"\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > launcher/app/build_version.gd
       - name: Import and test launcher
         shell: bash
         run: |
@@ -58,6 +62,7 @@ jobs:
           godot --headless --path launcher/app --export-release "Windows Desktop" "$PWD/dist/NextRoundLauncher.exe" 2>&1 | tee dist/export.log
           test -s dist/NextRoundLauncher.exe
           test ! -f dist/NextRoundLauncher.pck
+          python launcher/tests/build_manifest.py dist
       - uses: actions/upload-artifact@v4
         with:
           name: NextRoundLauncher
@@ -68,6 +73,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: NextRoundLauncher
@@ -81,11 +87,17 @@ jobs:
           if (!(Test-Path $log)) { throw "No runtime log" }
           Get-Content $log
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Launcher script error" }
+      - name: Real Windows self-update and rollback
+        shell: pwsh
+        run: |
+          ./launcher/tests/windows_self_update.ps1 -Launcher dist/NextRoundLauncher.exe | Tee-Object -FilePath launcher-self-update.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: launcher-windows-log
-          path: launcher-windows.log
+          path: |
+            launcher-windows.log
+            launcher-self-update.log
   publish:
     needs: [build, windows-smoke]
     runs-on: ubuntu-latest
@@ -103,10 +115,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Each downloaded binary has its own immutable tag; update pointer last.
+          immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
+          if ! gh release view "$immutable" >/dev/null 2>&1; then
+            gh release create "$immutable" dist/NextRoundLauncher.exe --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
+          fi
           tag=nr-launcher-v1
+          mkdir -p "$RUNNER_TEMP/previous-launcher"
+          if gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/previous-launcher" >/dev/null 2>&1; then
+            previous=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["number"])' "$RUNNER_TEMP/previous-launcher/launcher-manifest.json")
+            if [ "$previous" -gt "$GITHUB_RUN_NUMBER" ]; then echo "Newer launcher already published"; exit 0; fi
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --clobber
             gh release edit "$tag" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           else
             gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           fi
+          gh release upload "$tag" dist/launcher-manifest.json --clobber

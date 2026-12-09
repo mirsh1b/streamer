@@ -1,5 +1,7 @@
 extends Control
 const U = preload("res://updater.gd")
+const SelfUpdate = preload("res://self_update.gd")
+const Build = preload("res://build_version.gd")
 const ORANGE := Color("ff5700")
 const WHITE := Color("f6f6f7")
 const MUTED := Color("a5a6ad")
@@ -34,19 +36,37 @@ var selected_tab := 0
 var check_button: Button
 var offline_button: Button
 var tab_status: Label
+var self_button: Button
+var self_version: Label
+var self_remote: Dictionary = {}
+var auto_self := false
+var self_toggle: CheckButton
+var self_status := ""
 
 
 func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var helper_index := args.find("--apply-launcher-update")
+	if helper_index>=0:
+		var result := SelfUpdate.apply(args[helper_index+1]) if args.size()>helper_index+1 else 1
+		get_tree().quit(result)
+		return
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
 	settings = U.read("user://settings.json")
 	auto_update = bool(settings.get("auto_check",true))
+	auto_self = bool(settings.get("auto_self",false))
 	pinned_commit = str(settings.get("pinned_commit",""))
 	http = HTTPRequest.new()
 	http.timeout = 20.0
 	add_child(http)
 	build()
 	refresh()
+	var confirm_index := args.find("--confirm-launcher-update")
+	if confirm_index>=0 and args.size()>confirm_index+1:
+		await get_tree().process_frame
+		SelfUpdate.confirm(args[confirm_index+1])
+		status.text = "Лаунчер обновлён"
 	if "--preview" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -56,10 +76,33 @@ func _ready() -> void:
 		var timer := Timer.new()
 		timer.wait_time = 60.0
 		timer.timeout.connect(func():
-			if auto_update and not busy and game_pid <= 0: check_remote())
+			if not busy and not _game_running(): periodic_check())
 		add_child(timer)
 		timer.start()
-		if auto_update and not OS.has_environment("NR_LAUNCHER_TEST"): check_remote.call_deferred()
+		if not OS.has_environment("NR_LAUNCHER_TEST"): periodic_check.call_deferred()
+
+func _self_supported() -> bool:
+	return OS.get_name()=="Windows" and not OS.has_feature("editor")
+
+func _self_number() -> int:
+	return Build.NUMBER
+
+func _self_target() -> String:
+	return OS.get_executable_path()
+
+func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
+	if SelfUpdate.launch_helper(target,token,manifest)<=0: return false
+	get_tree().quit()
+	return true
+
+func periodic_check() -> void:
+	if busy or _game_running(): return
+	if _self_supported():
+		await check_self()
+		if auto_self and self_available():
+			await install_self()
+			if busy: return
+	if auto_update and not busy: await check_remote()
 
 func _release_base() -> String:
 	return U.BASE
@@ -79,6 +122,7 @@ func _game_running() -> bool:
 
 func _save_settings() -> void:
 	settings["auto_check"] = auto_update
+	settings["auto_self"] = auto_self
 	settings["pinned_commit"] = pinned_commit
 	if not U.atomic_write("user://settings.json",settings):
 		status.text = "Настройки не сохранены на диск"
@@ -145,9 +189,9 @@ func build() -> void:
 		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
 		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
 		nav[i].name = "Nav"+str(i)
-	label("◉",Rect2(1268,35,55,50),35,ORANGE,true)
-	label("Локальная карьера",Rect2(1330,35,250,27),20,WHITE,true)
-	label("RU  ·  Windows x64",Rect2(1330,66,250,25),16,MUTED)
+	self_version = label("Лаунчер · "+("DEV" if _self_number()==0 else "v"+str(_self_number())),Rect2(1240,22,360,29),18,MUTED,true)
+	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
+	self_button.name = "UpdateLauncher"
 	var hero := TextureRect.new()
 	hero.position = Vector2(16,118)
 	hero.size = Vector2(1091,334)
@@ -259,6 +303,13 @@ func show_tab(tab: int) -> void:
 			toggle.button_pressed = auto_update
 			toggle.toggled.connect(func(value): auto_update=value; _save_settings(); tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check") == value else "Ошибка записи настроек")
 			overlay.add_child(toggle)
+			self_toggle = CheckButton.new()
+			self_toggle.name = "AutoLauncherUpdate"
+			self_toggle.text = "Автоматически устанавливать обновления лаунчера"
+			self_toggle.position = Vector2(35,145)
+			self_toggle.button_pressed = auto_self
+			self_toggle.toggled.connect(func(value): auto_self=value; _save_settings())
+			overlay.add_child(self_toggle)
 			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.ROOT),false,overlay).name = "OpenGameFolder"
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
@@ -309,6 +360,10 @@ func refresh() -> void:
 	installed_label.text = str(local.get("commit","Не установлена")).left(14)
 	available_label.text = str(remote.get("commit","—")).left(12)
 	var locked := busy or _game_running()
+	self_button.disabled = locked or not _self_supported()
+	self_button.text = "↻  Установить лаунчер v%d" % int(self_remote["number"]) if self_available() else "↻  Обновить лаунчер"
+	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
+	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("1a1a1e"),ORANGE if self_available() else Color("303035")))
 	play.disabled = locked
 	repair.disabled = locked
 	check_button.disabled = locked
@@ -322,6 +377,78 @@ func refresh() -> void:
 	else:
 		news_title.text = "Последняя сборка"
 		news_body.text = "Проверь обновления для получения данных релиза."
+
+func self_available() -> bool:
+	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
+
+func check_self(manual: bool = false) -> bool:
+	if busy or _game_running() or not _self_supported(): return false
+	busy = true
+	if manual: status.text = "Проверка версии лаунчера…"
+	refresh()
+	http.download_file = ""
+	http.timeout = 20.0
+	http.body_size_limit = 1048576
+	self_remote = {}
+	var err := http.request(_release_base()+SelfUpdate.POINTER,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
+	if err==OK:
+		var response: Array = await http.request_completed
+		if response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200:
+			var parsed = JSON.parse_string(response[3].get_string_from_utf8())
+			if SelfUpdate.valid(parsed): self_remote = parsed
+	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
+	if manual: status.text = self_status
+	busy = false
+	refresh()
+	return not self_remote.is_empty()
+
+func self_action() -> void:
+	if busy or _game_running() or not _self_supported(): return
+	# Always recheck the published pointer before a manual installation.
+	if not await check_self(true): return
+	if self_available(): await install_self()
+
+func install_self() -> bool:
+	if busy or _game_running() or not _self_supported() or not self_available(): return false
+	var m := self_remote.duplicate(true)
+	var target := _self_target()
+	var token := SelfUpdate.make_token()
+	var part := SelfUpdate.staged(target,token)
+	busy = true
+	refresh()
+	progress.value = 0
+	percent.text = "0%"
+	download_total = int(m["size"])
+	download_done = 0
+	start_ms = Time.get_ticks_msec()
+	status.text = "Загрузка новой версии лаунчера…"
+	http.download_file = part
+	http.timeout = 1800.0
+	http.body_size_limit = download_total
+	downloading = true
+	var err := http.request(SelfUpdate.asset(_release_base(),m))
+	var good := false
+	if err==OK:
+		var response: Array = await http.request_completed
+		good = response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200 and SelfUpdate.verified(part,m)
+	downloading = false
+	if not good:
+		DirAccess.remove_absolute(part)
+		busy = false
+		status.text = "Обновление лаунчера не прошло проверку"
+		refresh()
+		return false
+	progress.value = 100
+	percent.text = "100%"
+	status.text = "Обновление проверено · перезапуск…"
+	details.text = "Сохранения и установленная игра не изменяются"
+	if not _handoff_self(target,token,m):
+		DirAccess.remove_absolute(part)
+		busy = false
+		status.text = "Не удалось заменить лаунчер · проверь папку"
+		refresh()
+		return false
+	return true
 
 func check_remote() -> bool:
 	if busy or _game_running(): return false

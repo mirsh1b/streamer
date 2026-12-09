@@ -1,5 +1,6 @@
 extends SceneTree
 const U = preload("res://updater.gd")
+const SelfUpdater = preload("res://self_update.gd")
 const Driver = preload("res://tests/test_driver.gd")
 var app: Control
 var fixture: String
@@ -42,6 +43,18 @@ func run() -> void:
 	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(app)
 	await process_frame
+	await click("UpdateLauncher")
+	await idle()
+	assert(app.self_handoffs==1,"Launcher update button did not download and verify")
+	var self_manifest := fixture.path_join("download/nr-launcher-v1/launcher-manifest.json")
+	var self_data := U.read(self_manifest)
+	assert(U.valid({})==false)
+	assert(not SelfUpdater.valid({"tag":"../bad"}))
+	self_data["sha256"]="f".repeat(64)
+	assert(U.write(self_manifest,self_data))
+	await click("UpdateLauncher")
+	await idle()
+	assert(app.self_handoffs==1,"Corrupt launcher download reached handoff")
 	await click("Nav1")
 	assert(app.selected_tab==1)
 	await click("OpenReleases")
@@ -83,6 +96,10 @@ func run() -> void:
 	assert(app.auto_update and U.read("user://settings.json")["auto_check"])
 	await click("AutoCheck")
 	assert(not app.auto_update and not U.read("user://settings.json")["auto_check"])
+	await click("AutoLauncherUpdate")
+	assert(app.auto_self and U.read("user://settings.json")["auto_self"])
+	await click("AutoLauncherUpdate")
+	assert(not app.auto_self)
 	await click("OpenGameFolder")
 	assert(app.opened.back().ends_with("a".repeat(40)))
 	await click("OpenSaves")

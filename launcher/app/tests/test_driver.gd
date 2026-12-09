@@ -9,3 +9,19 @@ func _open_external(path: String) -> int:
 func _start_game(path: String) -> int:
 	launched.append(path)
 	return -1
+
+var self_handoffs := 0
+func _self_supported() -> bool:
+	return true
+func _self_number() -> int:
+	return 1
+func _self_target() -> String:
+	return ProjectSettings.globalize_path("user://test-launcher.exe")
+func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
+	assert(SelfUpdate.verified(SelfUpdate.staged(target,token),manifest))
+	self_handoffs += 1
+	DirAccess.remove_absolute(SelfUpdate.staged(target,token))
+	self_remote = {}
+	busy = false
+	refresh()
+	return true

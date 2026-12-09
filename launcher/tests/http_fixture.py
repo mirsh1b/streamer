@@ -9,3 +9,10 @@ for ch in 'abc':
  (root/(ch+'.json')).write_text(json.dumps(m))
 (root/'latest/download').mkdir(parents=True,exist_ok=True)
 (root/'latest/download/manifest.json').write_bytes((root/'a.json').read_bytes())
+
+# Separate launcher release pointer, immutable build asset.
+d=root/'download'/'nr-launcher-build-2-1';d.mkdir(parents=True,exist_ok=True)
+b=b'new launcher fixture';(d/'NextRoundLauncher.exe').write_bytes(b)
+m={'number':2,'attempt':1,'tag':'nr-launcher-build-2-1','commit':'d'*40,'size':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+p=root/'download'/'nr-launcher-v1';p.mkdir(parents=True,exist_ok=True)
+(p/'launcher-manifest.json').write_text(json.dumps(m))
