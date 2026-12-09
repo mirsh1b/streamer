@@ -91,6 +91,13 @@ jobs:
           if (!(Test-Path $log)) { throw "No runtime log" }
           Get-Content $log
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Launcher script error" }
+      - name: Real installed game startup through launcher
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ./launcher/tests/windows_game_launch.ps1 -Launcher dist/NextRoundLauncher.exe
       - name: Real Windows self-update and rollback
         shell: pwsh
         run: |
@@ -102,6 +109,7 @@ jobs:
           path: |
             launcher-windows.log
             launcher-self-update.log
+            launcher-game-startup.log
   publish:
     needs: [build, windows-smoke]
     runs-on: ubuntu-latest

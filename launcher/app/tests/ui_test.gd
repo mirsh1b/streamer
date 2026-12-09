@@ -27,6 +27,11 @@ func click(id: String) -> void:
 	ev.pressed = false
 	root.push_input(ev,true)
 	await process_frame
+	if id=="Play":
+		for i in range(600):
+			if not app.launching: break
+			await create_timer(0.02).timeout
+		assert(not app.launching,"Launch verification did not finish")
 	print("CLICK: ",id)
 func idle() -> void:
 	for i in range(600):

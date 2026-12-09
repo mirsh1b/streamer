@@ -1,0 +1,43 @@
+param([Parameter(Mandatory=$true)][string]$Launcher)
+$ErrorActionPreference = 'Stop'
+$env:NR_LAUNCHER_TEST = '1'
+$source = (Resolve-Path $Launcher).Path
+# Use an actual published, Windows-smoke-tested build, not a fake process driver.
+$fixture = Join-Path $env:RUNNER_TEMP 'NR real game launch'
+New-Item -ItemType Directory -Force $fixture | Out-Null
+$tag = gh api "repos/$env:GH_REPO/releases/latest" --jq .tag_name
+if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^nr-game-[a-f0-9]{40}$') { throw 'No stable game release' }
+gh release download $tag --repo $env:GH_REPO --pattern manifest.json --pattern NextRound.exe --dir $fixture
+if ($LASTEXITCODE -ne 0) { throw 'Game download failed' }
+$m = Get-Content (Join-Path $fixture 'manifest.json') -Raw | ConvertFrom-Json
+if ($m.channel -ne 'windows-smoke-tested' -or $tag -ne "nr-game-$($m.commit)") { throw 'Invalid standalone manifest' }
+$exe = Join-Path $fixture 'NextRound.exe'
+if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.files.'NextRound.exe'.sha256) { throw 'Wrong downloaded EXE' }
+$data = Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND Launcher'
+$version = Join-Path $data "versions/$($m.commit)"
+New-Item -ItemType Directory -Force $version | Out-Null
+Copy-Item $exe (Join-Path $version 'NextRound.exe') -Force
+# Deliberately omit the redundant external pack.
+Remove-Item (Join-Path $version 'NextRound.pck') -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $fixture 'manifest.json') (Join-Path $data 'current.json') -Force
+$log = Join-Path $data 'game-startup.log'
+Remove-Item $log -ErrorAction SilentlyContinue
+$installedExe = Join-Path $version 'NextRound.exe'
+$p = Start-Process -FilePath $source -ArgumentList @('--headless','--','--play-installed') -WorkingDirectory $fixture -PassThru
+try {
+    $ready = $false
+    for ($i=0; $i -lt 180; $i++) {
+        if ($p.HasExited) { throw "Launcher exited unexpectedly: $($p.ExitCode)" }
+        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'MENU READY:' -Quiet)) { $ready=$true; break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (Test-Path $log) { Get-Content $log | Tee-Object -FilePath launcher-game-startup.log }
+    if (!$ready) { throw 'Installed game never reached MENU READY through launcher' }
+    if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }
+    $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
+    if (!$child) { throw 'Game process not running' }
+    Write-Host "PASS: real exported launcher started installed Windows game to MENU READY without external PCK or game download"
+} finally {
+    if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe } | Stop-Process -Force -ErrorAction SilentlyContinue
+}

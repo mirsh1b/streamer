@@ -13,6 +13,13 @@ var busy := false
 var online := false
 var auto_update := true
 var game_pid := -1
+var launching := false
+var launch_serial := 0
+var launch_started_ms := 0
+var launch_poll_ms := 0
+var game_ready := false
+var launch_worker: Thread
+const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
 var play: Button
 var repair: Button
@@ -86,6 +93,10 @@ func _ready() -> void:
 		settings.erase("self_failed_number")
 		_save_settings()
 		status.text = "Лаунчер обновлён"
+	if "--play-installed" in args:
+		await get_tree().process_frame
+		launch_installed()
+		return
 	if "--preview" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -118,6 +129,7 @@ func periodic_check() -> void:
 	if busy or _game_running(): return
 	if _self_supported():
 		await check_self()
+		if _game_running(): return
 		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):
 			await install_self()
 			if busy: return
@@ -134,10 +146,16 @@ func _open_external(path: String) -> int:
 
 func _start_game(path: String) -> int:
 	if OS.get_name() != "Windows": return -1
-	return OS.create_process(path,PackedStringArray(["--main-pack",path.get_base_dir().path_join("NextRound.pck")]))
+	var args := PackedStringArray(["--log-file",ProjectSettings.globalize_path(GAME_LOG)])
+	# Do not override the embedded pack of a standalone release: launch exactly
+	# the EXE validated in CI. Older split exports still need their external pack.
+	if not U.standalone(local):
+		args.append_array(PackedStringArray(["--main-pack",path.get_base_dir().path_join("NextRound.pck")]))
+	if DisplayServer.get_name()=="headless": args.append("--headless")
+	return OS.create_process(path,args)
 
 func _game_running() -> bool:
-	return game_pid>0 and OS.is_process_running(game_pid)
+	return launching or (game_pid>0 and OS.is_process_running(game_pid))
 
 func _save_settings() -> void:
 	settings["auto_check"] = auto_update
@@ -403,10 +421,11 @@ func refresh() -> void:
 	self_button.text = "↻  Установить лаунчер v%d" % int(self_remote["number"]) if self_available() else "↻  Обновить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
 	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("1a1a1e"),ORANGE if self_available() else Color("303035")))
-	play.disabled = (busy and not checking_remote) or _game_running() or not U.present(local)
+	# A missing/corrupt install has an actionable Play response, never a silent button.
+	play.disabled = (busy and not checking_remote) or _game_running() or not U.valid(local)
 	repair.disabled = locked
 	check_button.disabled = locked
-	play.text = "ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ"
+	play.text = "ЗАПУСК…" if launching or (game_pid>0 and not game_ready) else ("ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ")
 	play.tooltip_text = "Запустить установленную версию без скачивания обновлений"
 	update_button.text = "ПРОДОЛЖИТЬ" if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
 	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
@@ -429,6 +448,8 @@ func self_available() -> bool:
 func check_self(manual: bool = false) -> bool:
 	if busy or _game_running() or not _self_supported(): return false
 	busy = true
+	checking_remote = true
+	var before_launch := launch_serial
 	if manual: status.text = "Проверка версии лаунчера…"
 	refresh()
 	http.download_file = ""
@@ -444,7 +465,8 @@ func check_self(manual: bool = false) -> bool:
 	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
 	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
 		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
-	if manual: status.text = self_status
+	if manual and before_launch==launch_serial and not _game_running(): status.text = self_status
+	checking_remote = false
 	busy = false
 	refresh()
 	return not self_remote.is_empty()
@@ -520,12 +542,14 @@ func log_download(message: String) -> void:
 
 func show_download_log() -> void:
 	var all := FileAccess.get_file_as_string(DOWNLOAD_LOG) if FileAccess.file_exists(DOWNLOAD_LOG) else "Загрузок пока не было"
+	if FileAccess.file_exists(GAME_LOG):
+		all+="\n--- Лог запуска игры ---\n"+FileAccess.get_file_as_string(GAME_LOG).right(65536)
 	var lines := all.strip_edges().split("\n")
 	var recent := PackedStringArray()
 	for i in range(maxi(0,lines.size()-12),lines.size()):
 		recent.append(lines[i])
 	var dialog := AcceptDialog.new()
-	dialog.title = "Диагностика загрузки"
+	dialog.title = "Диагностика загрузки и запуска"
 	dialog.dialog_text = "\n".join(recent)
 	dialog.add_button("Копировать все",true,"copy")
 	dialog.custom_action.connect(func(action: StringName):
@@ -585,6 +609,7 @@ func curl_fallback(url: String, path: String, size: int, digest: String) -> bool
 	return good
 
 func _exit_tree() -> void:
+	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
 	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
 func file_matches(path: String, size: int, digest: String) -> bool:
@@ -790,6 +815,7 @@ func check_remote() -> bool:
 	if busy or _game_running(): return false
 	checking_remote = true
 	busy = true
+	var before_launch := launch_serial
 	status.text = "Проверка обновлений…"
 	refresh()
 	http.download_file = ""
@@ -818,10 +844,11 @@ func check_remote() -> bool:
 	if not ok: remote = {}
 	checking_remote = false
 	busy = false
-	if ok:
-		status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Установлена актуальная версия" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
-	elif missing and local.is_empty(): status.text = "Стабильная сборка ещё не опубликована"
-	else: status.text = "Релиз недоступен" if local.is_empty() else "Офлайн · можно запустить установленную версию"
+	if before_launch==launch_serial and not _game_running():
+		if ok:
+			status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Установлена актуальная версия" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
+		elif missing and local.is_empty(): status.text = "Стабильная сборка ещё не опубликована"
+		else: status.text = "Релиз недоступен" if local.is_empty() else "Офлайн · можно запустить установленную версию"
 	refresh()
 	return ok
 
@@ -853,11 +880,51 @@ func discard_pending() -> void:
 
 func launch_installed() -> void:
 	if (busy and not checking_remote) or _game_running(): return
-	if not U.verify(local):
-		status.text = "Файлы отсутствуют или повреждены. Проверь файлы."
+	launch_serial+=1
+	if not U.launch_present(local):
+		status.text = "Файлы игры отсутствуют · нажми «Проверить файлы»"
+		details.text = "Обновление не запускается автоматически"
+		log_download("Запуск: отсутствует или неверный размер EXE")
 		return
-	game_pid = _start_game(ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe")))
-	status.text = "Игра запущена" if game_pid > 0 else "Не удалось запустить Windows-сборку"
+	launching=true
+	game_ready=false
+	status.text="Проверка и запуск игры…"
+	details.text="Без скачивания обновлений"
+	log_download("Запуск установленной сборки "+str(local["commit"]))
+	refresh()
+	# Hash on a worker; on an HDD the full executable can take seconds to read.
+	launch_worker=Thread.new()
+	var err := launch_worker.start(Callable(U,"verify_launch").bind(local.duplicate(true)))
+	if err!=OK:
+		launch_worker=null
+		launching=false
+		status.text="Не удалось начать проверку игры"
+		refresh()
+		return
+	while launch_worker.is_alive(): await get_tree().process_frame
+	var good: bool=launch_worker.wait_to_finish()
+	launch_worker=null
+	if not good:
+		launching=false
+		status.text="Файлы повреждены · нажми «Проверить файлы»"
+		details.text="SHA-256 установленной игры не совпадает"
+		log_download("Запуск: проверка SHA-256 не пройдена")
+		refresh()
+		return
+	DirAccess.remove_absolute(GAME_LOG)
+	var path := ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe"))
+	game_pid=_start_game(path)
+	launching=false
+	launch_started_ms=Time.get_ticks_msec()
+	launch_poll_ms=0
+	if game_pid>0:
+		status.text="Игра запускается…"
+		details.text="Ожидание главного меню · PID %d"%game_pid
+		log_download("Запуск: PID %d · %s"%[game_pid,path])
+	else:
+		status.text="Не удалось запустить EXE"
+		details.text="Проверь защиту Windows и логи запуска"
+		log_download("Запуск: OS.create_process вернул %d · %s"%[game_pid,path])
 	refresh()
 
 func repair_files() -> void:
@@ -1111,7 +1178,25 @@ func _process(_delta: float) -> void:
 			speed_sample_ms = now
 			speed_sample_bytes = amount
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
-	if game_pid>0 and not OS.is_process_running(game_pid):
-		game_pid = -1
-		status.text = "Игра закрыта · готов к запуску"
-		refresh()
+	if game_pid>0:
+		var now := Time.get_ticks_msec()
+		if not game_ready and now-launch_poll_ms>=500:
+			launch_poll_ms=now
+			var startup := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
+			if startup.contains("MENU READY:"):
+				game_ready=true
+				status.text="Игра запущена · главное меню готово"
+				details.text="Установленная версия · без обновления"
+				log_download("Запуск: MENU READY")
+				refresh()
+			elif now-launch_started_ms>=15000:
+				status.text="Игра ещё загружается…"
+				details.text="Медленный запуск · подробности в логах"
+		if not OS.is_process_running(game_pid):
+			var was_ready := game_ready
+			log_download("Запуск: процесс %d завершился · MENU READY=%s"%[game_pid,str(was_ready)])
+			game_pid=-1
+			game_ready=false
+			status.text="Игра закрыта · готов к запуску" if was_ready else "Игра закрылась до главного меню"
+			details.text="Нажми «Логи» для причины ошибки" if not was_ready else "Можно играть без обновления"
+			refresh()

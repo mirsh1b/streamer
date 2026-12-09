@@ -59,6 +59,22 @@ static func present(m: Dictionary) -> bool:
 		if f == null or f.get_length() != int(m["files"][n]["size"]): return false
 	return true
 
+# Stable releases are byte-identical to the standalone Windows smoke-tested
+# executable. The external PCK is a compatibility asset, not a launch dependency.
+static func standalone(m: Dictionary) -> bool:
+	return str(m.get("channel",""))=="windows-smoke-tested" or bool(m.get("standalone",false))
+
+static func launch_present(m: Dictionary) -> bool:
+	if not valid(m): return false
+	if not standalone(m): return present(m)
+	var f := FileAccess.open(directory(m).path_join("NextRound.exe"),FileAccess.READ)
+	return f!=null and f.get_length()==int(m["files"]["NextRound.exe"]["size"])
+
+static func verify_launch(m: Dictionary) -> bool:
+	if not launch_present(m): return false
+	if not standalone(m): return verify(m)
+	return FileAccess.get_sha256(directory(m).path_join("NextRound.exe"))==str(m["files"]["NextRound.exe"]["sha256"])
+
 static func verify(m: Dictionary, folder: String = "") -> bool:
 	if not valid(m): return false
 	var path := directory(m) if folder.is_empty() else folder

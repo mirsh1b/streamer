@@ -41,5 +41,13 @@ func run() -> void:
 	assert(U.extract_pack("user://embedded.exe","user://extracted.pck",pack.size(),FileAccess.get_sha256("user://expected.pck")))
 	assert(not U.extract_pack("user://embedded.exe","user://extracted.pck",pack.size(),"f".repeat(64)))
 	assert(not U.extract_pack("user://embedded.exe","user://extracted.pck",pack.size()+1,"f".repeat(64)))
+	var standalone := fixture("c","standalone")
+	standalone["channel"]="windows-smoke-tested"
+	assert(DirAccess.remove_absolute(U.directory(standalone).path_join("NextRound.pck"))==OK)
+	assert(not U.verify(standalone) and U.launch_present(standalone) and U.verify_launch(standalone),"Standalone game must launch without duplicate PCK")
+	var corrupt := FileAccess.open(U.directory(standalone).path_join("NextRound.exe"),FileAccess.WRITE)
+	corrupt.store_string("BAD")
+	corrupt.close()
+	assert(not U.verify_launch(standalone))
 	print("PASS: manifest bounds, SHA-256, activation, previous-version recovery and corruption rejection")
 	quit()
