@@ -20,3 +20,42 @@ packed=gzip.compress(b,mtime=0);(d/'NextRoundLauncher.exe.gz').write_bytes(packe
 m.update(compressed_size=len(packed),compressed_sha256=hashlib.sha256(packed).hexdigest())
 p=root/'download'/'nr-launcher-v1';p.mkdir(parents=True,exist_ok=True)
 (p/'launcher-manifest.json').write_text(json.dumps(m))
+
+# Legacy standalone pack and indexed releases, with shifted resource offsets.
+import struct
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+from patch_index import index
+
+def make_game(ch, resources, indexed):
+    folder=root/'download'/('nr-game-'+ch*40)
+    folder.mkdir(parents=True,exist_ok=True)
+    pack=bytearray(112)
+    entries=[]
+    for i, payload in enumerate(resources):
+        offset=len(pack)-112
+        pack.extend(payload)
+        entries.append((f"asset-{i}".encode()+b"\0",offset,payload))
+        pack.extend(b"\0"*((-len(pack))%16))
+    directory=len(pack)
+    pack.extend(struct.pack("<I",len(entries)))
+    for name,offset,payload in entries:
+        pack.extend(struct.pack("<I",len(name))+name+struct.pack("<QQ16sI",offset,len(payload),hashlib.md5(payload).digest(),0))
+    struct.pack_into("<4s5I2Q",pack,0,b"GDPC",4,4,7,2,2,112,directory)
+    exe=b"MZ"+b"E"*(1048576-2)+bytes(pack)+struct.pack("<Q4s",len(pack),b"GDPC")
+    m={"commit":ch*40,"channel":"windows-smoke-tested","files":{}}
+    for name,payload in [("NextRound.exe",exe),("NextRound.pck",pack)]:
+        (folder/name).write_bytes(payload)
+        m["files"][name]={"size":len(payload),"sha256":hashlib.sha256(payload).hexdigest()}
+    if indexed: m["patch_chunks"]=index(exe)
+    (root/(ch+".json")).write_text(json.dumps(m))
+    return folder,exe
+
+resources=[b"A"*32768,b"B"*65536,b"C"*65536,b"D"*65536,b"E"*65536]
+make_game("d",resources,False)
+changed=[b"a"*49152,resources[1],b"c"*65536,resources[3],resources[4]]
+folder,exe=make_game("e",changed,True)
+make_game("f",changed,True)
+(folder/"good.exe").write_bytes(exe)
+bad=bytearray(exe)
+bad[1048576+112+49152+65536+100]^=1
+(folder/"NextRound.exe").write_bytes(bad)

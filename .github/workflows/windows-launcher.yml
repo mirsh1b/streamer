@@ -47,6 +47,10 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/launcher-ui-test" NR_LAUNCHER_TEST=1 NR_TEST_RANGES=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 --script res://tests/ui_test.gd 2>&1 | tee dist/ui-test.log
           grep -F 'PASS: all launcher buttons via pointer events' dist/ui-test.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/ui-test.log; then exit 1; fi
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-incremental-test" NR_LAUNCHER_TEST=1 NR_TEST_RANGES=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 90s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 --script res://tests/incremental_test.gd 2>&1 | tee dist/incremental.log
+          grep -F 'PASS: resource-aligned patch' dist/incremental.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/incremental.log; then exit 1; fi
+          cp "$RUNNER_TEMP/launcher-incremental-test/godot/app_userdata/NEXT ROUND Launcher/incremental-preview.png" dist/incremental-preview.png
       - name: Real interface screenshot
         shell: bash
         run: |
@@ -118,7 +122,7 @@ jobs:
           # Each downloaded binary has its own immutable tag; update pointer last.
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
           if ! gh release view "$immutable" >/dev/null 2>&1; then
-            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
+            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
           fi
           tag=nr-launcher-v1
           mkdir -p "$RUNNER_TEMP/previous-launcher"
@@ -130,6 +134,6 @@ jobs:
             gh release upload "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --clobber
             gh release edit "$tag" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           else
-            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           fi
           gh release upload "$tag" dist/launcher-manifest.json --clobber
