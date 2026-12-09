@@ -456,6 +456,8 @@ static func message_suggestions(c: Dictionary,id: String,language: String,party:
 # A chat invitation goes through the same admission/consent model as the
 # normal invite button. Temporary guest permission is rolled back on failure.
 static func chat_party(c: Dictionary,id: String,party: Array) -> String:
+	if not can_message(c,id):
+		return "COMMUNICATION RESTRICTED"
 	if id in party:
 		return "ALREADY IN PARTY"
 	var status := presence(c,id)

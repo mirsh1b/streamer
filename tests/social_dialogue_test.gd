@@ -46,7 +46,7 @@ func _initialize() -> void:
 				for choice in choices:
 					assert(not topics.has(choice["topic"]))
 					assert(Situations.classify(choice["text"])==choice["topic"])
-					if status not in ["ONLINE","PARTY"]:
+					if status!="ONLINE":
 						assert(choice["topic"]!="PLAY")
 					topics[choice["topic"]]=true
 	print("PASS: ",situations," distinct composed answers per language and contextual three-choice suggestions")
@@ -112,5 +112,67 @@ func _initialize() -> void:
 	assert(s["dialogue_feed"].size()==160)
 	Rules.set_restriction(c,deko,"blocked",true)
 	assert(not s["dm_threads"].has(deko))
+	# Minimal independent world, without prehistory or UI state.
+	var action_c := Data.fresh_career()
+	var starter := {"id":"npc_0000","name":"Starter","elo":650,"skill":34.0,"matches":0,"career_life":{"club":"","mix":""},"development":{"age":23},"npc_category":"GRINDER"}
+	var stranger := {"id":"npc_0030","name":"Guest","elo":650,"skill":34.0,"matches":0,"career_life":{"club":"","mix":""},"development":{"age":23},"npc_category":"GRINDER"}
+	action_c["faceit_players"] = [starter,stranger]
+	action_c["calendar"] = {"minute":19*60}
+	var action_s := Rules.social(action_c)
+	var room: Array = []
+	var found := false
+	for minute in range(0,1440,15):
+		action_c["calendar"]["minute"] = minute
+		if Rules.presence(action_c,"npc_0000")=="ONLINE":
+			found = true
+			break
+	assert(found,"Starter has no free time on day one")
+	assert(Rules.send_message(action_c,"npc_0000","го фейсит?",room))
+	assert(room==["npc_0000"])
+	assert(action_s["dm_threads"]["npc_0000"][0]["action"]["result"]=="PARTY INVITATION ACCEPTED")
+	assert(Rules.validate_party(action_c,room).is_empty())
+	assert(Rules.send_message(action_c,"npc_0000","го фейсит?",room))
+	assert(room.size()==1)
+	assert(action_s["dm_threads"]["npc_0000"][0]["action"]["result"]=="ALREADY IN PARTY")
+	room.clear()
+	starter["career_life"]["club"]="TEST_CLUB"
+	action_c["tournaments"]={"events":[{"name":"TEST CUP","teams":["TEST_CLUB"],"start":1}],"archive":[]}
+	assert(Rules.send_message(action_c,"npc_0000","го фейсит?",room))
+	assert(room.is_empty())
+	assert(action_s["dm_threads"]["npc_0000"][0]["action"]["result"]=="IN TOURNAMENT")
+	assert(action_s["dm_threads"]["npc_0000"][0]["reply"]["ru"].contains("TEST CUP"))
+	assert(Rules.send_message(action_c,"npc_0000","го фейсит завтра?",room))
+	assert(not action_s["dm_threads"]["npc_0000"][0].has("action"))
+	assert(Rules.send_message(action_c,"npc_0030","добавь меня в друзья",room))
+	assert(action_s["friend_requests"]["npc_0030"]["status"]=="PENDING")
+	assert(not "npc_0030" in action_s["friends"])
+	assert(action_s["dm_threads"]["npc_0030"][0]["action"]["type"]=="FRIEND")
+	Rules.cancel_friend(action_c,"npc_0030")
+	D.bond(action_s,"npc_0030")["trust"]=90
+	D.bond(action_s,"npc_0030")["chemistry"]=80
+	action_s["shared_matches"]["npc_0030"]={"played":20,"our_rating_sum":24.0,"our_rated":20}
+	var accepted := false
+	for day in range(2,30):
+		action_c["day"] = day
+		for minute in range(0,1440,60):
+			action_c["calendar"]["minute"] = minute
+			if Rules.presence(action_c,"npc_0030")!="ONLINE":
+				continue
+			var outcome := Rules.chat_party(action_c,"npc_0030",room)
+			if outcome=="PARTY INVITATION ACCEPTED":
+				accepted = true
+				break
+			assert(room.is_empty())
+			assert(not action_s["requeue_until"].has("npc_0030"))
+		if accepted:
+			break
+	assert(accepted,"Expected a guest acceptance across many genuine available hours")
+	assert(room==["npc_0030"])
+	assert(not "npc_0030" in action_s["friends"])
+	assert(Rules.validate_party(action_c,room).is_empty())
+	assert(int(action_s["requeue_until"]["npc_0030"])>D.minute(action_c))
+	var restored_action: Dictionary = JSON.parse_string(JSON.stringify(action_c))
+	assert(Rules.social(restored_action)["dm_threads"]["npc_0000"][1]["text"]=="го фейсит завтра?")
+	print("PASS: real chat party join, duplicate, busy refusal, future intent, friend request and temporary guest consent")
 	print("PASS: 6144 distinct legacy lines, direct text, named styles, busy replies, block and persistence")
 	quit()

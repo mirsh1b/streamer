@@ -498,6 +498,7 @@ func _run() -> void:
 	assert(game.get("social_tab") == "FRIENDS" and game.get("social_contact_id") == "npc_0000")
 	# Test a real nonfriend chat without mutating the smoke career.
 	var dm_original: Dictionary = game.get("career")
+	var dm_original_party: Array = game.get("party_ids").duplicate()
 	var dm_probe := dm_original.duplicate(true)
 	game.set("career",dm_probe)
 	game.call("_open_social_contact","npc_0030")
@@ -518,6 +519,9 @@ func _run() -> void:
 	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"].size()==2)
 	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][1]["text"]=="го фейсит?")
 	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][0].has("reply"))
+	var dm_result: String = dm_probe["faceit_social"]["dm_threads"]["npc_0030"][0]["action"]["result"]
+	assert(("npc_0030" in game.get("party_ids")) == (dm_result in ["PARTY INVITATION ACCEPTED","ALREADY IN PARTY"]))
+	game.set("party_ids",dm_original_party)
 	game.set("career",dm_original)
 	game.call("_open_social_contact","npc_0000")
 	await process_frame

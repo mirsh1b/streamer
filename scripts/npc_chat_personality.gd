@@ -61,7 +61,13 @@ static func friend_reply_text(id: String,result: String,serial: int) -> Dictiona
 	var seed := (id+str(serial)+result).hash()
 	if result=="FRIEND REQUEST SENT":
 		return _pair(_pick(["вижу заявку, отвечу когда смогу","заявка пришла, потом посмотрю","ок, запрос получил, решение позже"],seed),_pick(["Got your request, I'll answer when I can.","Request received; I'll check later.","Okay, I'll decide later."],seed))
-	return _pair("сейчас новую заявку не оформить: "+result,"Can't create another friend request: "+result)
+	match result:
+		"ALREADY FRIENDS": return _pair("мы уже в друзьях)","We are already friends.")
+		"REQUEST ALREADY OPEN": return _pair("заявка уже есть, подожди решения","The request is already open; wait for a decision.")
+		"REQUEST COOLDOWN": return _pair("давай не повторять заявку так скоро","Let's not repeat the request so soon.")
+		"DAILY REQUEST LIMIT": return _pair("у тебя лимит заявок, попробуй в другой день","You have reached the request limit; try another day.")
+		"FRIEND LIST FULL": return _pair("список друзей заполнен","The friend list is full.")
+		_: return _pair("сейчас добавить в друзья не получится","Can't add a friend right now.")
 
 static func party_reply_text(id: String,result: String,status: String,detail: String,serial: int) -> Dictionary:
 	var tone := str(traits(id)["style"])
