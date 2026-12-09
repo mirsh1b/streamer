@@ -12,7 +12,12 @@ const CURATED := {
 	"m0nesy":["WARM",70,73,95],
 	"zywoo":["CALM",92,65,91],
 	"karrigan":["ANALYTICAL",84,77,93],
-	"strogo":["WARM",66,92,76]
+	"strogo":["WARM",66,92,76],
+	"jame":["ANALYTICAL",91,48,87],
+	"niko":["COMPETITIVE",56,64,96],
+	"sh1ro":["ANALYTICAL",78,58,92],
+	"ropz":["RESERVED",84,50,94],
+	"yekindar":["ANALYTICAL",71,73,93]
 }
 # Additional streamer archetypes are fictional gameplay choices, not
 # sourced assertions about the real people or their private conduct.
@@ -83,12 +88,14 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 			ru += " ("+detail+")"
 			en += " ("+detail+")"
 		if name=="deko" and hard:
-			return _pair(_pick(["да бля, занят щас, "+ru,"ёпта, не до каток, "+ru,"да отстань пока, "+ru],seed),_pick(["I'm fucking busy, "+en,"Not now, "+en,"Leave it for later, "+en],seed))
+			return _pair(_pick(["да бля, занят щас, "+ru,"ёпта, не до каток, "+ru,"да отстань пока, "+ru,"да пошёл ты нахуй, ёпта, я занят — "+ru] if repeat_count>=2 or tension>=45 else ["да бля, занят щас, "+ru,"ёпта, не до каток, "+ru,"не сейчас, "+ru],seed),_pick(["I'm fucking busy, "+en,"Not now, "+en,"Leave it for later, "+en],seed))
 		if tone=="ANALYTICAL":
-			return _pair("Сейчас "+ru+". Сначала закончу, потом обсудим.","Busy with "+en+". Let's discuss it afterwards.")
+			if name=="jame": return _pair("сейчас "+ru+". Не вижу смысла отвлекаться, напиши позже","Busy with "+en+". Let’s focus on that first.")
+			return _pair(_pick(["Сейчас "+ru+". Сначала закончу, потом обсудим.","У меня "+ru+". Напиши после.","Не могу отвлекаться: "+ru],seed),"Busy with "+en+". Let's discuss it afterwards.")
 		if tone=="WARM" or warmth>=65.0:
-			return _pair("бро, щас "+ru+", давай позже)" if name=="m0nesy" or name=="strogo" else "Привет! Сейчас "+ru+", напиши чуть позже.","Hey! Busy with "+en+", message me later.")
-		if name=="donk": return _pair("щас "+ru+", потом","Busy with "+en+", later.")
+			return _pair(_pick(["бро, щас "+ru+", давай позже)","сорян, "+ru+", потом спишемся","не могу пока, "+ru+" :)"],seed) if name=="m0nesy" or name=="strogo" else _pick(["Привет! Сейчас "+ru+", напиши чуть позже.","Извини, у меня "+ru+".","Пока занят: "+ru+". Давай потом!"],seed),"Hey! Busy with "+en+", message me later.")
+		if name=="donk": return _pair(_pick(["щас "+ru+", потом","не, "+ru,"позже, щас "+ru],seed),"Busy with "+en+", later.")
+		if name=="s1mple": return _pair(_pick(["не до фейсита, "+ru,"щас "+ru+", потом напиши","сначала "+ru+", потом остальное"],seed),"Not now, "+en+".")
 		if terse: return _pair("не могу щас, "+ru,"Not now, "+en)
 		return _pair("Сейчас "+ru+", освобожусь — поговорим.","Busy with "+en+". We can talk when I'm free.")
 	match key:
@@ -112,6 +119,9 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 			if name=="donk": return _pair("ку, норм","Hey, all good.")
 			if name=="m0nesy": return _pair("привет бро) всё норм, ты как?","Hey bro, all good, you?")
 			if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.","Hey! I'm good, thanks.")
+			if name=="jame": return _pair("привет. что хотел обсудить?","Hi. What would you like to discuss?")
+			if name=="ropz": return _pair("привет, всё нормально","Hi, all good.")
+			if name=="sh1ro": return _pair("привет, норм, разбираем игру","Hi, good, reviewing our game.")
 			return _pair(_pick(["ку","привет","здаров, чё хотел"] if terse else ["Привет! Как дела?","Йо, как катки?","Здорово, что нового?"],seed),_pick(["Hey.","Hi, how's it going?","Hey, how are the games?"],seed))
 		_:
 			return _pair(_pick(["чё именно?","не понял, уточни","и что ты предлагаешь?"] if terse else ["Расскажи подробнее, что имеешь в виду?","Хм, уточни, о чём речь.","Понял. А что именно хочешь обсудить?"],seed),_pick(["What exactly?","Can you clarify?","What do you mean?"],seed))

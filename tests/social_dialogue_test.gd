@@ -60,5 +60,14 @@ func _initialize() -> void:
 	assert(D.message_text(chat_save["faceit_social"]["dialogue_feed"][1],"ru")=="привет")
 	assert(Chat.topic("го фейсит?")=="PLAY")
 	assert(Chat.topic("сорян")=="APOLOGY")
+	for i in range(200):
+		D.emit(c,s,other,"WIN","MATCH")
+	assert(D.thread_messages(s,deko).size()==4)
+	for i in range(40):
+		assert(D.send_text(c,s,deko,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
+	assert(D.thread_messages(s,deko).size()==60)
+	assert(s["dialogue_feed"].size()==160)
+	Rules.set_restriction(c,deko,"blocked",true)
+	assert(not s["dm_threads"].has(deko))
 	print("PASS: 6144 distinct legacy lines, direct text, named styles, busy replies, block and persistence")
 	quit()

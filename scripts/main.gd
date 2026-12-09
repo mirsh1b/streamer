@@ -2875,7 +2875,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		if signature!=social_presence_signature:
 			social_presence_signature = signature
 			var focus := get_viewport().gui_get_focus_owner()
-			if active_page=="SOCIAL" and social_tab=="FRIENDS" and focus is LineEdit and focus.name=="SocialSearch":
+			if active_page=="SOCIAL" and social_tab in ["FRIENDS","MESSAGES"] and focus is LineEdit and focus.name=="SocialSearch":
 				FaceitUI.refresh_contacts(self)
 			elif clock_running:
 				clock_refresh_due = true
@@ -3676,6 +3676,7 @@ func _account_action(action: String, value: String) -> void:
 		room_result = {}
 		social_contact_id = ""
 		social_tab = "FRIENDS"
+		social_drafts.clear()
 		social_filter = ""
 		social_status_filter = 0
 		social_show_inquiry = false

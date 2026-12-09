@@ -152,6 +152,10 @@ static func presence_signature(ui) -> String:
 	ids.append_array(s["invites"])
 	ids.append_array(s["friend_requests"].keys())
 	ids.append_array(ui.party_ids)
+	if ui.active_page=="SOCIAL" and ui.social_tab=="MESSAGES":
+		ids.append_array(s.get("dm_threads",{}).keys())
+		if not ui.social_contact_id.is_empty():
+			ids.append(ui.social_contact_id)
 	if ui.active_page=="PROFILE" and ui.profile_id!="you":
 		ids.append(ui.profile_id)
 	var live := Rules.live_owners(ui.career)
@@ -168,6 +172,8 @@ static func presence_signature(ui) -> String:
 			signature.append(Rules.party_invite_reason(ui.career,id))
 	signature.append(str(ui.party_ids))
 	signature.append(str(s["invites"]))
+	if ui.active_page=="SOCIAL":
+		signature.append(str(s["dialogue_serial"]))
 	return "|".join(signature)
 
 
@@ -177,6 +183,11 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	if ui.social_tab=="MESSAGES":
 		if not ui.social_contact_id.is_empty() and not ui.social_contact_id in ids:
 			ids.append(ui.social_contact_id)
+		var thread_ids: Array = s.get("dm_threads",{}).keys()
+		thread_ids.sort_custom(func(a,b): return int(s["dm_threads"][a][0].get("serial",0))>int(s["dm_threads"][b][0].get("serial",0)))
+		for target in thread_ids.slice(0,80):
+			if not target in ids:
+				ids.append(target)
 		for msg in s["dialogue_feed"]:
 			var target := str(msg.get("id",""))
 			if ids.size()>=80:
@@ -216,7 +227,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.15
 	var search := LineEdit.new()
 	search.name = "SocialSearch"
-	search.placeholder_text = ui._t("SEARCH FRIENDS")
+	search.placeholder_text = ("Поиск собеседников" if ui.ui_language=="ru" else "Search conversations") if ui.social_tab=="MESSAGES" else ui._t("SEARCH FRIENDS")
 	search.clear_button_enabled = true
 	search.text = ui.social_filter
 	left.add_child(search)
@@ -391,7 +402,16 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
 	panel.add_child(HSeparator.new())
 	panel.add_child(ui._label("RECENT MESSAGES",12,WHITE,true))
-	_social_messages(ui,panel,s,id,12)
+	var chat_scroll := ScrollContainer.new()
+	chat_scroll.name = "SocialChatHistory"
+	chat_scroll.custom_minimum_size.y = 225
+	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(chat_scroll)
+	var chat_log := VBoxContainer.new()
+	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_scroll.add_child(chat_log)
+	_social_messages(ui,chat_log,s,id,60)
+	chat_scroll.set_deferred("scroll_vertical",1000000)
 	panel.add_child(ui._label(("Игровой характер: " if ui.ui_language=="ru" else "In-game style: ")+ui._t(Dialogue.style(id)),12,MUTED,false))
 	var compose := HBoxContainer.new()
 	panel.add_child(compose)
@@ -458,7 +478,8 @@ static func _social_menu_action(action: int, ui, panel: Control, s: Dictionary, 
 
 static func _social_messages(ui, parent: Control, s: Dictionary, id: String, limit: int) -> void:
 	var messages: Array = []
-	for msg in s["dialogue_feed"]:
+	var source: Array = s["dialogue_feed"] if id.is_empty() else Dialogue.thread_messages(s,id)
+	for msg in source:
 		if not id.is_empty() and msg["id"] != id:
 			continue
 		if msg["id"] in s["blocked"] or msg["id"] in s["muted"]:
@@ -488,9 +509,13 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			row.add_child(open)
 		else:
 			row.add_child(ui._label(heading,11,MUTED,true))
-		var body: Label = ui._label(Dialogue.message_text(msg,ui.ui_language),13,WHITE,false)
+		var body: Label = ui._label("",13,WHITE,false)
+		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
+		if msg.get("source","")=="PLAYER":
+			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			body.add_theme_color_override("font_color",GREEN)
 
 static func _open_request_count(state: Dictionary) -> int:
 	var total := 0

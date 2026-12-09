@@ -92,6 +92,19 @@ static func message_text(msg: Dictionary, language: String) -> String:
 		return str(msg["reply"].get(language,msg["reply"].get("en","")))
 	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),language)
 
+# Direct conversations retain their own last 60 messages. The global
+# 160-entry feed remains a lightweight recent-activity index.
+static func thread_messages(s: Dictionary,id: String) -> Array:
+	var entries: Array = s.get("dm_threads",{}).get(id,[]).duplicate()
+	var seen := {}
+	for item in entries:
+		seen[int(item.get("serial",-1))] = true
+	for item in s["dialogue_feed"]:
+		if item.get("id","")==id and not seen.has(int(item.get("serial",-1))):
+			entries.append(item)
+	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("serial",0))>int(b.get("serial",0)))
+	return entries.slice(0,60)
+
 static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
@@ -99,7 +112,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var now := minute(c)
 	var relation := bond(s,id)
 	var count := 0
-	for entry in s["dialogue_feed"]:
+	for entry in thread_messages(s,id):
 		if now-int(entry.get("minute",now))>15:
 			break
 		if entry.get("id","")==id and entry.get("source","")=="PLAYER":
@@ -107,8 +120,16 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var serial := int(s["dialogue_serial"])+1
 	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
 	var feed: Array = s["dialogue_feed"]
-	feed.push_front({"id":id,"source":"PLAYER","text":value,"minute":now,"serial":serial})
-	feed.push_front({"id":id,"source":"DIRECT","reply":answer,"minute":now,"serial":serial+1})
+	var outgoing := {"id":id,"source":"PLAYER","text":value,"minute":now,"serial":serial}
+	var incoming := {"id":id,"source":"DIRECT","reply":answer,"minute":now,"serial":serial+1}
+	var threads: Dictionary = s.get("dm_threads",{})
+	var thread: Array = threads.get(id,[])
+	thread.push_front(outgoing)
+	thread.push_front(incoming)
+	threads[id] = thread.slice(0,60)
+	s["dm_threads"] = threads
+	feed.push_front(outgoing)
+	feed.push_front(incoming)
 	s["dialogue_serial"] = serial+1
 	relation["last_contact"] = now
 	relation["messages"] = int(relation["messages"])+1

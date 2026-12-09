@@ -493,6 +493,27 @@ func _run() -> void:
 	game.call("_open_social_contact","npc_0000")
 	await process_frame
 	assert(game.get("social_tab") == "FRIENDS" and game.get("social_contact_id") == "npc_0000")
+	# Test a real nonfriend chat without mutating the smoke career.
+	var dm_original: Dictionary = game.get("career")
+	var dm_probe := dm_original.duplicate(true)
+	game.set("career",dm_probe)
+	game.call("_open_social_contact","npc_0030")
+	await process_frame
+	assert(game.get("social_tab")=="MESSAGES")
+	var dm_input := social_box.find_child("SocialMessageInput",true,false) as LineEdit
+	assert(dm_input!=null and dm_input.editable)
+	dm_input.text = "го фейсит?"
+	dm_input.text_changed.emit(dm_input.text)
+	assert(not (social_box.find_child("SocialSendMessage",true,false) as Button).disabled)
+	dm_input.text_submitted.emit(dm_input.text)
+	await process_frame
+	await process_frame
+	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"].size()==2)
+	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][1]["text"]=="го фейсит?")
+	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][0].has("reply"))
+	game.set("career",dm_original)
+	game.call("_open_social_contact","npc_0000")
+	await process_frame
 	# Presence must agree on every surface, including a focused search and
 	# pending invites. Restore the exact career after this isolated probe.
 	var presence_original: Dictionary = game.get("career")
