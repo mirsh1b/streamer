@@ -26,6 +26,24 @@ static func verified(path: String, m: Dictionary) -> bool:
 	f.close()
 	return FileAccess.get_sha256(path)==str(m["sha256"])
 
+# Optional compressed transport; older manifests still use the raw EXE.
+static func has_compressed(m: Dictionary) -> bool:
+	return valid(m) and positive_int(m.get("compressed_size"),int(m["size"])) and U.hex(str(m.get("compressed_sha256","")),64)
+
+static func unpack(packed: String, target: String, m: Dictionary) -> bool:
+	if not has_compressed(m): return false
+	var f := FileAccess.open(packed,FileAccess.READ)
+	if f == null or f.get_length()!=int(m["compressed_size"]): return false
+	f.close()
+	if FileAccess.get_sha256(packed)!=str(m["compressed_sha256"]): return false
+	var data := FileAccess.get_file_as_bytes(packed).decompress(int(m["size"]),FileAccess.COMPRESSION_GZIP)
+	if data.size()!=int(m["size"]): return false
+	f = FileAccess.open(target,FileAccess.WRITE)
+	if f == null: return false
+	f.store_buffer(data)
+	f.close()
+	return verified(target,m)
+
 static func job_path(token: String) -> String:
 	return JOBS.path_join(token+".json")
 
