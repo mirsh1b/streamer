@@ -14,13 +14,35 @@ const WHITE := Color("#eef5ff")
 const MUTED := Color("#a5b8ce")
 const LINE := Color("#284356")
 const NAV := ["OVERVIEW","FACEIT","ROSTER","CAREER","CALENDAR","SOCIAL","LIVE","TRAINING","PROFILE","MENU","AIM","SCENE","LADDER","STATS","TOURNAMENTS","INBOX","AWARDS","FACEIT_SEASON"]
-const UNCHANGED := ["FACEIT","LADDER","PROFILE","FACEIT_SEASON","AIM"]
+const EXTERNAL_PAGES := ["FACEIT","AIM"]
 
 static func enabled(page: String) -> bool:
-	return not page in UNCHANGED
+	return not page in EXTERNAL_PAGES
 
 static func ink(color: Color) -> Color:
-	return CYAN if color == BaseUI.ACCENT else color
+	if color == BaseUI.ACCENT:
+		return CYAN
+	if color == BaseUI.TEXT:
+		return WHITE
+	if color == BaseUI.MUTED:
+		return MUTED
+	return color
+
+# Translate legacy shared surface tokens, not arbitrary team/semantic colors.
+static func surface_color(color: Color) -> Color:
+	if color == BaseUI.BG:
+		return BG
+	if color == BaseUI.SIDEBAR or color == BaseUI.PANEL:
+		return PANEL
+	if color == BaseUI.PANEL_ALT:
+		return ALT
+	if color == BaseUI.LINE:
+		return LINE
+	if color == BaseUI.ACCENT:
+		return CYAN
+	if color == BaseUI.ACCENT_DARK:
+		return Color("#12323d")
+	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	var style := BaseUI.surface(PANEL, color.darkened(0.52), 7)
@@ -169,6 +191,18 @@ static func page_theme() -> Theme:
 		skin.set_stylebox("hover",kind,BaseUI.surface(ALT.lightened(0.05),CYAN,5))
 		skin.set_stylebox("pressed",kind,BaseUI.surface(Color("#12323d"),CYAN,5))
 		skin.set_stylebox("focus",kind,BaseUI.surface(Color.TRANSPARENT,VIOLET,5))
+	for kind in ["Button","OptionButton"]:
+		skin.set_stylebox("disabled",kind,BaseUI.surface(PANEL,LINE.darkened(0.35),5))
+	skin.set_stylebox("panel","PanelContainer",panel())
+	skin.set_stylebox("panel","Panel",panel())
+	skin.set_stylebox("background","ProgressBar",BaseUI.surface(ALT,LINE,4))
+	skin.set_stylebox("fill","ProgressBar",BaseUI.surface(CYAN,CYAN,4))
+	skin.set_stylebox("panel","TabContainer",panel())
+	skin.set_stylebox("tab_selected","TabContainer",BaseUI.surface(Color("#12323d"),CYAN,4))
+	skin.set_stylebox("tab_unselected","TabContainer",BaseUI.surface(ALT,LINE,4))
+	skin.set_stylebox("tab_hovered","TabContainer",BaseUI.surface(ALT,VIOLET,4))
+	skin.set_stylebox("separator","HSeparator",BaseUI.surface(LINE,LINE,0))
+	skin.set_stylebox("separator","VSeparator",BaseUI.surface(LINE,LINE,0))
 	skin.set_stylebox("normal","LineEdit",BaseUI.surface(BG,LINE,5))
 	skin.set_stylebox("focus","LineEdit",BaseUI.surface(BG,CYAN,5))
 	skin.set_stylebox("panel","ItemList",BaseUI.surface(BG,LINE,5))

@@ -498,7 +498,7 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_stylebox_override("pressed", CyberDesign.navigation(true, true))
 	button.add_theme_color_override("font_color", CyberDesign.CYAN if selected else TEXT)
 	button.add_theme_color_override("font_hover_color", CyberDesign.CYAN if selected else TEXT)
-	button.add_theme_color_override("font_pressed_color", ACCENT)
+	button.add_theme_color_override("font_pressed_color", CyberDesign.CYAN)
 	button.add_theme_color_override("icon_normal_color", CyberDesign.CYAN if selected else Color.WHITE)
 	button.add_theme_color_override("icon_hover_color", Color.WHITE)
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
@@ -508,23 +508,14 @@ func _show_page(page_id: String) -> void:
 		return
 	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
 		room_open = false
-	if page_id=="SOCIAL" and not FaceitAccounts.signed_in(career):
-		page_id = "FACEIT"
-		faceit_tab = "ACCOUNTS"
 	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
-	faceit_workspace = page_id=="FACEIT" or (faceit_workspace and page_id in ["PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","AIM","TOURNAMENTS","INBOX"])
-	_sync_faceit_shell()
 	active_page = page_id
 	if page_container == null:
 		return
-	page_container.theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else null)
-	if faceit_workspace or page_id=="PROFILE":
-		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
-	else:
-		page_scroll.remove_theme_stylebox_override("panel")
+	_apply_page_theme(page_id)
 
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
@@ -575,10 +566,16 @@ func _show_page(page_id: String) -> void:
 			_build_live_matches()
 		"SOCIAL":
 			top_title.text = "FRIENDS"
-			FaceitUI.social(self)
-			var dashboard = _cyber_dashboard()
-			if dashboard != null:
-				dashboard.social_extras(self)
+			if FaceitAccounts.signed_in(career):
+				FaceitUI.social(self)
+				var dashboard = _cyber_dashboard()
+				if dashboard != null:
+					dashboard.social_extras(self)
+			else:
+				_add_page_header("NEXT ROUND / SOCIAL","FRIENDS","")
+				var login := _card(page_container,"FRIENDS","",0)
+				login.add_child(_label("Sign in to FACEIT to use friends and messages." if ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
+				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
 			StatsUI.build_ladder(self)
@@ -623,6 +620,7 @@ func _show_page(page_id: String) -> void:
 			_build_training()
 		_:
 			active_page = "OVERVIEW"
+			_apply_page_theme(active_page)
 			top_title.text = "CAREER HUB"
 			_build_overview()
 
@@ -638,9 +636,29 @@ func _show_page(page_id: String) -> void:
 		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+# Theme ownership depends ONLY on destination, never on previous page or tab.
+func _apply_page_theme(page_id: String) -> void:
+	faceit_workspace = page_id == "FACEIT"
+	_sync_faceit_shell()
+	if faceit_workspace:
+		page_container.theme = FaceitPortal.platform_theme()
+		page_scroll.theme = InterfaceUI.make_theme()
+		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
+	elif CyberDesign.enabled(page_id):
+		page_container.theme = CyberDesign.page_theme()
+		page_scroll.theme = CyberDesign.page_theme()
+		page_scroll.remove_theme_stylebox_override("panel")
+	else:
+		# AIM keeps its own builder and original base theme.
+		page_container.theme = InterfaceUI.make_theme()
+		page_scroll.theme = InterfaceUI.make_theme()
+		page_scroll.remove_theme_stylebox_override("panel")
+
 func _sync_faceit_shell() -> void:
 	if not is_instance_valid(faceit_sidebar) or not is_instance_valid(faceit_top):
 		return
+	career_sidebar.theme = CyberDesign.page_theme()
+	career_top.theme = CyberDesign.page_theme()
 	career_sidebar.visible = not faceit_workspace
 	career_top.visible = not faceit_workspace
 	faceit_sidebar.visible = faceit_workspace
@@ -2025,6 +2043,9 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 
 
 func _make_style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
+	if CyberDesign.enabled(active_page):
+		background = CyberDesign.surface_color(background)
+		border = CyberDesign.surface_color(border)
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
 	style.border_color = border
@@ -2400,10 +2421,10 @@ func _set_ui_preferences(language: String, scale: float, animations: bool, persi
 			remove_child(child)
 			child.queue_free()
 	nav_buttons.clear()
-	var was_faceit := faceit_workspace
 	faceit_workspace = false
+	# Build the shared chrome in career style even while FACEIT/AIM is open.
+	active_page = "OVERVIEW"
 	_build_shell()
-	faceit_workspace = was_faceit
 	_show_page(old_page)
 
 

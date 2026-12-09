@@ -499,7 +499,19 @@ static func profile(ui) -> void:
 			rank = i+1
 			break
 	var development := Attributes.ensure(p)
-	Portal.profile_banner(ui,p,rank)
+	if ui.faceit_workspace:
+		Portal.profile_banner(ui,p,rank)
+	else:
+		ui._add_page_header("NEXT ROUND / PROFILE",str(p["name"]),"")
+		if Accounts.signed_in(ui.career):
+			var controls := HFlowContainer.new()
+			ui.page_container.add_child(controls)
+			if id == "you":
+				var avatar_button: Button = ui._button("CHANGE AVATAR",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
+				avatar_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open
+				controls.add_child(avatar_button)
+			else:
+				friendship_controls(ui,controls,id)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	# Flow layout responds to the actual page width (not the whole window).

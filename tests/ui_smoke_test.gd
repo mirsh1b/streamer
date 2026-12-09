@@ -2,6 +2,8 @@ extends SceneTree
 
 const MAIN = preload("res://scenes/main.tscn")
 const UIStrings = preload("res://scripts/interface_ui.gd")
+const NeonSkin = preload("res://scripts/cyber_design.gd")
+const FaceitSkin = preload("res://scripts/faceit_portal.gd")
 const Chat = preload("res://scripts/social_dialogue.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const ProfileCharts = preload("res://scripts/profile_charts.gd")
@@ -91,6 +93,7 @@ func _run() -> void:
 			await process_frame
 			await process_frame
 			var scroll := game.get("page_scroll") as ScrollContainer
+			_assert_page_theme(game, str(page))
 			var page_box := game.get("page_container") as Control
 			assert(scroll.size.x > 0.0 and scroll.size.y > 0.0, "Scroll viewport collapsed.")
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
@@ -110,6 +113,7 @@ func _run() -> void:
 			await process_frame
 			await process_frame
 			var ru_scroll := game.get("page_scroll") as ScrollContainer
+			_assert_page_theme(game, str(page))
 			var ru_page := game.get("page_container") as Control
 			assert(ru_page.size.x <= ru_scroll.size.x + 1.0, "Russian layout overflow: %s at %s" % [page, size])
 			assert(not ru_scroll.get_h_scroll_bar().visible)
@@ -200,6 +204,10 @@ func _run() -> void:
 	game.call("_faceit_sign_out")
 	await process_frame
 	assert(game.get("find_match_button")==null)
+	game.call("_show_page","SOCIAL")
+	await process_frame
+	_assert_page_theme(game,"SOCIAL")
+	game.call("_set_faceit_tab","ACCOUNTS")
 	game.call("_faceit_sign_in_input","main",null)
 	await process_frame
 	assert(game.get("find_match_button")!=null)
@@ -217,8 +225,10 @@ func _run() -> void:
 	game.call("_open_profile", "npc_0000")
 	await create_timer(0.25).timeout
 	assert(game.get("active_page") == "PROFILE" and game.get("profile_id") == "npc_0000")
-	assert(ProfileLayout.can_instantiate(), "Profile layout must compile independently.")
-	assert(ProfileCharts.can_instantiate(), "Profile charts must compile independently.")
+	var layout_script: Script = load("res://scripts/profile_layout.gd") as Script
+	var charts_script: Script = load("res://scripts/profile_charts.gd") as Script
+	assert(layout_script != null and layout_script.can_instantiate(), "Profile layout must compile independently.")
+	assert(charts_script != null and charts_script.can_instantiate(), "Profile charts must compile independently.")
 	assert(ProfileLayout.localized_text(game,"TEST","ТЕСТ") == "TEST")
 	var profile_box := game.get("page_container") as Control
 	assert(profile_box.find_child("ProfileIdentity",true,false)!=null)
@@ -538,3 +548,23 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	print("PASS: navigation, responsive page widths, search, duplicate guard, selected map, result and save.")
 	quit()
+
+
+func _assert_page_theme(game: Control, page: String) -> void:
+	var body := game.get("page_container") as Control
+	var sidebar := game.get("career_sidebar") as Control
+	var top := game.get("career_top") as Control
+	var faceit_sidebar := game.get("faceit_sidebar") as Control
+	var faceit_top := game.get("faceit_top") as Control
+	assert(str(game.get("active_page")) == page,"Wrong destination: "+page)
+	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Leaked FACEIT workspace: "+page)
+	assert(sidebar.visible == (page!="FACEIT") and top.visible == (page!="FACEIT"),"Career shell hidden: "+page)
+	assert(faceit_sidebar.visible == (page=="FACEIT") and faceit_top.visible == (page=="FACEIT"),"FACEIT shell leaked: "+page)
+	if page=="FACEIT":
+		assert(body.theme == FaceitSkin.platform_theme(),"FACEIT skin changed")
+	elif page=="AIM":
+		assert(body.theme == UIStrings.make_theme(),"AIM must keep original theme")
+	else:
+		assert(body.theme == NeonSkin.page_theme(),"Missing NEON skin: "+page)
+		assert(sidebar.theme == NeonSkin.page_theme() and top.theme == NeonSkin.page_theme(),"NEON chrome mismatch: "+page)
+		assert(body.find_child("FaceitProfileBanner",true,false)==null,"FACEIT profile banner leaked")

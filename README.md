@@ -235,3 +235,7 @@ Headshot probability is conditional on the actual weapon used to make a kill. AW
 
 ### Global career clock
 A persistent toolbar below both career and FACEIT headers offers start/pause, 1×/2×/4×/8×, and next morning. Base speed is five game minutes per real second; browsing pages does not change the rate or pause state. Live spectator ticks are round-sized. The calendar still processes scheduled fixtures, and the same controls are mirrored in Calendar and LIVE. Automatic free time stops at 23:00; next morning uses the existing sleep action. Free-running time is blocked while a match or timed activity owns the calendar and saved on pause or every accumulated hour.
+
+## Theme ownership (NEON4)
+
+FACEIT matchmaking/accounts and AIM HUB are the only exceptions to the neon career design. All other destinations, including profiles, ladder, statistics, friends, LIVE, tournaments and season rankings, use NEON regardless of where navigation started. The FACEIT workspace is derived from the current destination, not remembered across pages. Signed-out players see a neon sign-in prompt in Friends; the original FACEIT account gate is unchanged. The UI smoke test checks actual theme resources and both chrome visibility states on every page, in both languages and five resolutions.
