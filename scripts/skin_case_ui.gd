@@ -31,6 +31,7 @@ var batch: Array=[]
 var confirmed_count := 0
 var extra_box: HBoxContainer
 var reels_box: HBoxContainer
+var reel_marker: ColorRect
 var extra_tracks: Array=[]
 const ART_PATH := "res://assets/cases/case_art.webp"
 
@@ -82,8 +83,10 @@ func setup(ui: Control,page: Control) -> void:
 	strip=HBoxContainer.new()
 	strip.add_theme_constant_override("separation",8)
 	reel.add_child(strip)
+	_add_edge_fade(reel)
 	var marker := ColorRect.new()
-	marker.color=ACCENT
+	reel_marker=marker
+	marker.color=Color(Cases.COLORS[choice])
 	marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	reel.add_child(marker)
 	marker.anchor_left=0.5
@@ -168,7 +171,7 @@ func _update() -> void:
 	for i in range(case_cards.size()):
 		case_prices[i].text="$%d"%Cases.price(s,i)
 		case_cards[i].disabled=busy
-		case_cards[i].add_theme_stylebox_override("normal",SharedUI.surface(Color("#222937"),Color(Cases.COLORS[i]) if i==choice else Color("#344051"),8))
+		case_cards[i].add_theme_stylebox_override("normal",SharedUI.surface(Color("#11151d"),Color(Cases.COLORS[i]) if i==choice else Color("#344051"),8))
 	open_button.disabled=busy or not page_ui.owns() or not page_ui._peer_allowed() or Cases.remaining(host.career)<=0 or Market.wallet(host.career)<price or s.get("own",[]).size()>=Cases.MAX_ITEMS or price<=0
 	triple_button.disabled=open_button.disabled or Cases.remaining(host.career)<3 or Market.wallet(host.career)<price*3 or s.get("own",[]).size()+3>Cases.MAX_ITEMS
 	picker.disabled=busy
@@ -277,7 +280,7 @@ func _build_cases() -> void:
 	for i in range(3):
 		var button := Button.new()
 		button.name="SkinCaseCard_%d"%i
-		button.custom_minimum_size=Vector2(180,154)
+		button.custom_minimum_size=Vector2(180,174)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_select.bind(i))
 		cards.add_child(button)
@@ -292,13 +295,14 @@ func _build_cases() -> void:
 		col.offset_bottom=-5
 		var picture := TextureRect.new()
 		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		picture.custom_minimum_size.y=94
+		picture.custom_minimum_size.y=114
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if art!=null:
 			var atlas := AtlasTexture.new()
 			atlas.atlas=art
-			atlas.region=Rect2(float(art.get_width())*i/3.0,0,float(art.get_width())/3.0,art.get_height())
+			atlas.region=Rect2(float(art.get_width())*i/3.0,art.get_height()*0.13,float(art.get_width())/3.0,art.get_height()*0.75)
+			atlas.filter_clip=true
 			picture.texture=atlas
 		col.add_child(picture)
 		var title := _label(Cases.LABELS[i],16,Color(Cases.COLORS[i]))
@@ -311,7 +315,7 @@ func _build_cases() -> void:
 		col.add_child(amount)
 		case_prices.append(amount)
 
-func _new_lane() -> Dictionary:
+func _new_lane(case_index: int) -> Dictionary:
 	var lane := Control.new()
 	lane.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	lane.custom_minimum_size=Vector2(0,142)
@@ -325,8 +329,9 @@ func _new_lane() -> Dictionary:
 	var belt := HBoxContainer.new()
 	belt.add_theme_constant_override("separation",8)
 	lane.add_child(belt)
+	_add_edge_fade(lane)
 	var marker := ColorRect.new()
-	marker.color=Color(Cases.COLORS[choice])
+	marker.color=Color(Cases.COLORS[case_index])
 	marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	lane.add_child(marker)
 	marker.anchor_left=0.5
@@ -351,7 +356,8 @@ func _populate_tracks(animated: bool) -> void:
 	rng.randomize()
 	for i in range(batch.size()):
 		var result: Dictionary=batch[i]
-		var track: Dictionary={"reel":reel,"strip":strip,"winner":null} if i==0 else _new_lane()
+		var track: Dictionary={"reel":reel,"strip":strip,"winner":null} if i==0 else _new_lane(int(result["case"]))
+		if i==0: reel_marker.color=Color(Cases.COLORS[int(result["case"])])
 		var belt: HBoxContainer=track["strip"]
 		belt.position=Vector2.ZERO
 		for j in range(17 if animated else 1):
@@ -408,3 +414,18 @@ func _scroll_to(target: Control) -> void:
 			ancestor.ensure_control_visible.call_deferred(target)
 			return
 		ancestor=ancestor.get_parent()
+
+func _add_edge_fade(lane: Control) -> void:
+	var gradient := Gradient.new()
+	gradient.offsets=PackedFloat32Array([0.0,0.12,0.88,1.0])
+	gradient.colors=PackedColorArray([Color("#151a23"),Color(0.08,0.10,0.14,0),Color(0.08,0.10,0.14,0),Color("#151a23")])
+	var texture := GradientTexture2D.new()
+	texture.gradient=gradient
+	texture.width=256
+	texture.height=4
+	var edge := TextureRect.new()
+	edge.texture=texture
+	edge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	edge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	lane.add_child(edge)
+	edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
