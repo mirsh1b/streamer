@@ -190,8 +190,8 @@ const VERIFIED = {
   },
   "npc_0036": {
     "name": "apEX",
-    "ru": "Дан Мадесклер — французский игрок и капитан команды. К концу 2025 года выиграл четыре Major: в Клуж-Напоке, Париже, Остине и Будапеште.",
-    "en": "Dan Madesclaire is a French player and in-game leader. By the end of 2025 he had won four Majors: Cluj-Napoca, Paris, Austin and Budapest.",
+    "ru": "Дан Мадесклер выиграл свой первый Major в 2015 году с EnVyUs, ещё до перехода на капитанскую роль. В январе 2020-го возглавил Vitality, с которой победил на Major в Париже, Остине и Будапеште, доведя число чемпионств до четырёх к концу 2025 года.",
+    "en": "Dan Madesclaire won his first Major with EnVyUs in 2015 before becoming an in-game leader. He took charge of Vitality in January 2020 and won the Paris, Austin and Budapest Majors, bringing his total to four by the end of 2025.",
     "source": "https://www.hltv.org/news/43476/after-winning-his-fourth-major-apex-sets-new-targets"
   },
   "npc_0342": {
@@ -304,9 +304,9 @@ const VERIFIED = {
   },
   "npc_0050": {
     "name": "Techno",
-    "ru": "Содбаяр Мунхболд выступал на трёх Major подряд в Антверпене, Рио и Париже. В 2025 году вместе с The MongolZ дошёл до финала Austin Major.",
-    "en": "Sodbayar Munkhbold competed at three consecutive Majors in Antwerp, Rio and Paris. In 2025 he reached the Austin Major final with The MongolZ.",
-    "source": "https://www.hltv.org/news/43528/top-20-players-of-2025-senzu-13"
+    "ru": "Содбаяр Мунхболд прошёл с монгольским составом несколько Major и в 2025 году дошёл до финала в Остине. В августе вместе с The MongolZ выиграл Esports World Cup и получил свою первую медаль MVP HLTV, завершив турнир с рейтингом 1,39.",
+    "en": "Sodbayar Munkhbold competed at several Majors with the Mongolian roster and reached the Austin final in 2025. That August he won the Esports World Cup with The MongolZ and earned his first HLTV MVP medal with a 1.39 event rating.",
+    "source": "https://www.hltv.org/news/42532/techno-earns-career-first-mvp-at-ewc-2025"
   },
   "npc_0046": {
     "name": "910",
@@ -1090,9 +1090,9 @@ const VERIFIED = {
   },
   "npc_0106": {
     "name": "nicx",
-    "ru": "Ник Ли вошёл в обновлённый состав Complexity в январе 2025 года. Вместе с Cxzi, Grim, JT и hallzerk провёл 79 карт до августа того же года.",
-    "en": "Nick Lee joined Complexity's rebuilt roster in January 2025. Alongside Cxzi, Grim, JT and hallzerk he played 79 maps through August of that year.",
-    "source": "https://www.hltv.org/stats/teams/lineups/5005/complexity"
+    "ru": "Ник Ли вошёл в состав Complexity в январе 2025 года вместе с cxzi. После участия в домашнем Austin Major в августе перешёл в Passion UA вместе с ядром команды: JT, Grim и hallzerk. В декабре новый состав достиг третьей стадии Budapest Major.",
+    "en": "Nick Lee joined Complexity alongside cxzi in January 2025. After competing at his home Austin Major, he transferred to Passion UA with JT, Grim and hallzerk in August. The new roster reached Stage 3 of the Budapest Major in December.",
+    "source": "https://www.hltv.org/player/21620/nicx"
   },
   "npc_0618": {
     "name": "aliStair",
@@ -1402,9 +1402,9 @@ const VERIFIED = {
   },
   "npc_0113": {
     "name": "Jeorge",
-    "ru": "Джордж Эндикотт выступал за Evil Geniuses и Nouns, а в составе NRG сыграл на двух Major в 2025 году.",
-    "en": "Jeorge Endicott played for Evil Geniuses and Nouns before attending two Majors with NRG in 2025.",
-    "source": "https://www.hltv.org/player/20333/jeorge"
+    "ru": "Джордж Эндикотт прошёл североамериканскую сцену, включая Nouns и Evil Geniuses. С NRG выступил на двух Major в 2025 году, в начале 2026-го уступил место Grim, но летом вернулся в состав и вновь стал его партнёром.",
+    "en": "Jeorge Endicott developed on the North American scene, including Nouns and Evil Geniuses. He played two Majors with NRG in 2025, made way for Grim in early 2026 and returned that summer to play alongside him.",
+    "source": "https://www.hltv.org/news/45099/nrg-sign-hallzerk-and-bring-back-jeorge"
   },
   "npc_0149": {
     "name": "maxster",
@@ -1504,14 +1504,14 @@ const VERIFIED = {
   },
   "npc_0108": {
     "name": "aragornN",
-    "ru": "Антониу Барбоза впервые подменял MUTiRiS в SAW в ноябре 2023 года. В июне 2025-го перешёл из Rhyno в SAW на постоянной основе.",
-    "en": "António Barbosa stood in for MUTiRiS at SAW in November 2023 before joining permanently from Rhyno in June 2025.",
+    "ru": "Антониу Барбоза познакомился с системой SAW ещё в ноябре 2023 года, когда временно заменял капитана MUTiRiS. В июне 2025-го вместе с krazy перешёл из Rhyno на постоянной основе, став частью возвращения клуба к португальской пятёрке.",
+    "en": "António Barbosa first played for SAW in November 2023 as a temporary replacement for captain MUTiRiS. In June 2025 he transferred from Rhyno alongside krazy as the organization returned to a Portuguese-speaking lineup.",
     "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
   },
   "npc_0109": {
     "name": "krazy",
-    "ru": "Адониш Нобре выступал за Rhyno с сентября 2023 года и дошёл до финала чемпионата мира IESF 2024. В июне 2025-го подписал контракт с SAW.",
-    "en": "Adones Nobre played for Rhyno from September 2023 and reached the 2024 IESF World Championship final before signing with SAW in June 2025.",
+    "ru": "Адониш Нобре выступал за Rhyno с сентября 2023 года. Вместе с составом дошёл до финала чемпионата мира IESF 2024 в Эр-Рияде, а в июне 2025-го получил контракт с SAW в ходе возвращения клуба к национальной пятёрке.",
+    "en": "Adones Nobre represented Rhyno from September 2023 and helped the team reach the 2024 IESF World Championship final in Riyadh. In June 2025 he signed with SAW as the club returned to a national roster.",
     "source": "https://www.hltv.org/news/42001/saw-return-to-full-portuguese-lineup-with-rhyno-duo"
   },
   "npc_0162": {
@@ -1552,21 +1552,21 @@ const VERIFIED = {
   },
   "npc_0145": {
     "name": "bobeksde",
-    "ru": "Весной 2025 года bobeksde выступал за 9INE вместе с mantuu и faveN. К марту 2026-го представлял EYEBALLERS вместе с JW.",
-    "en": "In spring 2025 bobeksde represented 9INE alongside mantuu and faveN. By March 2026 he was playing for EYEBALLERS with JW.",
-    "source": "https://www.hltv.org/ranking/teams/2025/april/14/8113"
+    "ru": "Юнатан Перссон провёл семь месяцев в международной пятёрке 9INE, с которой дошёл до финала Level Up LUND! и занял третье место на Glitched Masters. Летом 2025 года перешёл в шведскую EYEBALLERS вместо HEAP.",
+    "en": "Jonatan Persson spent seven months with 9INE, reaching the Level Up LUND! final and finishing third at Glitched Masters. In summer 2025 he joined Sweden's EYEBALLERS in place of HEAP.",
+    "source": "https://www.hltv.org/news/42092/eyeballers-to-replace-heap-with-bobeksde"
   },
   "npc_0146": {
     "name": "dex",
-    "ru": "В марте 2026 года dex выступал за EYEBALLERS вместе с JW и maxster. На 9 марта команда занимала 44-е место в мировом рейтинге HLTV.",
-    "en": "In March 2026 dex represented EYEBALLERS alongside JW and maxster. The team ranked 44th on HLTV on March 9.",
-    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+    "ru": "Себастьян Самуэльссон выступал за шведскую EYEBALLERS более двух лет. В 2026 году играл рядом с JW и Ro1f на международных турнирах, а в ноябре клуб перевёл его в запас, завершив 26-месячный период сотрудничества.",
+    "en": "Sebastian Samuelsson represented Sweden's EYEBALLERS for over two years. He competed alongside JW and Ro1f in international events in 2026 before the club benched him in November, ending a 26-month partnership.",
+    "source": "https://www.hltv.org/news/45944/eyeballers-bench-dex"
   },
   "npc_0150": {
     "name": "Ro1f",
-    "ru": "Ro1f входил в состав EYEBALLERS с bobeksde и dex, который в марте 2026 года находился в топ-50 мирового рейтинга HLTV.",
-    "en": "Ro1f played in the EYEBALLERS lineup with bobeksde and dex that ranked among HLTV's global top 50 in March 2026.",
-    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+    "ru": "Калле Юханссон покинул Johnny Speeds весной 2025 года после короткого периода в запасе. В мае подписал контракт с EYEBALLERS и получил возможность играть в одной команде с трёхкратным чемпионом Major JW.",
+    "en": "Kalle Johansson left Johnny Speeds in spring 2025 after a brief period on the bench. In May he signed with EYEBALLERS and gained the opportunity to play alongside three-time Major champion JW.",
+    "source": "https://www.hltv.org/news/41720/short-news-week-21"
   },
   "npc_0163": {
     "name": "kraghen",
@@ -1582,39 +1582,39 @@ const VERIFIED = {
   },
   "npc_0161": {
     "name": "bnox",
-    "ru": "В марте 2026 года bnox выступал за 9INE в составе с raalz и cej0t. Команда занимала 45-е место в рейтинге HLTV на 9 марта.",
-    "en": "In March 2026 bnox represented 9INE alongside raalz and cej0t. The team ranked 45th on HLTV on March 9.",
-    "source": "https://www.hltv.org/ranking/teams/2026/march/9/13623"
+    "ru": "Бартош Небиш присоединился к 9INE в декабре 2025 года во время обновления международного состава. В мае 2026-го покинул активную пятёрку, а в июле продолжил карьеру в Sangal, вновь получив опыт международных соревнований.",
+    "en": "Bartosz Niebisz joined 9INE in December 2025 during an international roster rebuild. He left the starting lineup in May 2026 and continued his career with Sangal in July, returning to international competition.",
+    "source": "https://www.hltv.org/player/20309/bnox"
   },
   "npc_0115": {
     "name": "Sonic",
-    "ru": "В августе 2025 года Sonic представлял Wildcard вместе со stanislaw и JBa. На 25 августа состав занимал 37-е место в мировом рейтинге HLTV.",
-    "en": "In August 2025 Sonic represented Wildcard alongside stanislaw and JBa. The lineup ranked 37th globally on HLTV on August 25.",
-    "source": "https://www.hltv.org/ranking/teams/2025/august/25/12959"
+    "ru": "Аран Грусбек — южноафриканский игрок, выступавший за Wildcard на североамериканской сцене. Летом 2025 года ненадолго взял капитанские обязанности после перестановок в команде, а в сентябре перешёл в NRG вместо nosraC.",
+    "en": "Aran Groesbeek is a South African player who represented Wildcard on the North American scene. He briefly took over calling duties during the summer 2025 roster changes before joining NRG in September in place of nosraC.",
+    "source": "https://www.hltv.org/news/42605/nrg-sign-sonic-to-replace-nosrac"
   },
   "npc_0225": {
     "name": "cairne",
-    "ru": "В августе 2025 года cairne выступал за TNL вместе с Dawy и onic. На конец месяца команда занимала 35-е место в рейтинге Valve.",
-    "en": "In August 2025 cairne played for TNL alongside Dawy and onic. The team ranked 35th in Valve's standings at the end of the month.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+    "ru": "Артём Мушинский выступал за украинский TNL в 2025 году, затем вместе с составом перешёл в Inner Circle. В январе 2026 года получил контракт с Ninjas in Pyjamas, заменив ewjerkz и объединившись с r1nkle.",
+    "en": "Artem Mushynskyi represented Ukraine's TNL in 2025 before moving with the roster to Inner Circle. In January 2026 he signed with Ninjas in Pyjamas, replacing ewjerkz and joining fellow Ukrainian player r1nkle.",
+    "source": "https://www.hltv.org/news/43597/nip-complete-roster-with-cairne"
   },
   "npc_0226": {
     "name": "Dawy",
-    "ru": "Dawy представлял TNL на CCT Season 3 Europe Series 4, где состав встретился с португальской командой SAW.",
-    "en": "Dawy represented TNL at CCT Season 3 Europe Series 4, where the lineup faced Portugal's SAW.",
-    "source": "https://www.hltv.org/matches/2384174/tnl-vs-saw-cct-season-3-europe-series-4"
+    "ru": "Давид Бибик участвовал в подъёме украинского TNL в 2025 году. В сентябре состав подписала Inner Circle перед дебютом на ESL Pro League Season 22; Dawy сохранил место в команде и после прихода headtr1ck весной 2026-го.",
+    "en": "David Bibik was part of TNL's rise in 2025. Inner Circle signed the roster before its ESL Pro League Season 22 debut that September; Dawy retained his spot when headtr1ck arrived in spring 2026.",
+    "source": "https://www.hltv.org/news/44084/inner-circle-sign-headtr1ck"
   },
   "npc_0227": {
     "name": "Flierax",
-    "ru": "Flierax входил в пятёрку TNL с nifee в августе 2025 года. На 31 августа команда набрала 1204 очка в рейтинге Valve.",
-    "en": "Flierax played in TNL alongside nifee in August 2025. The team held 1204 Valve ranking points on August 31.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+    "ru": "Артём Хиоара проявил себя в составе TNL, регулярно доходившем до поздних стадий онлайн-турниров и небольших LAN в 2025 году. В сентябре перешёл в Inner Circle вместе с пятёркой, а в марте 2026-го был выставлен на трансфер.",
+    "en": "Artem Khioara made his name with TNL during its deep runs at online events and smaller LANs in 2025. He transferred to Inner Circle with the roster in September and was transfer-listed in March 2026.",
+    "source": "https://www.hltv.org/news/44020/inner-circle-bench-and-transfer-list-flierax"
   },
   "npc_0228": {
     "name": "onic",
-    "ru": "onic выступал за TNL в серии против SAW на CCT Season 3 Europe Series 4. Перед матчем команда занимала 31-е место в мировом рейтинге HLTV.",
-    "en": "onic represented TNL against SAW at CCT Season 3 Europe Series 4. The team was ranked 31st globally by HLTV before the match.",
-    "source": "https://www.hltv.org/matches/2384174/tnl-vs-saw-cct-season-3-europe-series-4"
+    "ru": "Виктор Бабий выступал за украинскую пятёрку TNL вместе с cairne, Dawy и Flierax. Осенью 2025 года перешёл в Inner Circle перед ESL Pro League Season 22, где получил возможность соревноваться с более сильными международными составами.",
+    "en": "Viktor Babii represented TNL's Ukrainian lineup with cairne, Dawy and Flierax. He transferred to Inner Circle before ESL Pro League Season 22 in autumn 2025, gaining an opportunity to compete against stronger international rosters.",
+    "source": "https://www.hltv.org/news/42725/inner-circle-complete-signing-of-tnl-roster"
   },
   "npc_0259": {
     "name": "ChildKing",
@@ -1630,9 +1630,9 @@ const VERIFIED = {
   },
   "npc_0262": {
     "name": "Summer",
-    "ru": "Summer выступал за Rare Atom вместе с kaze и ChildKing в августе 2025 года, когда состав входил в топ-40 рейтинга Valve.",
-    "en": "Summer played for Rare Atom alongside kaze and ChildKing in August 2025, when the lineup ranked among Valve's global top 40.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/31?teamId=5995"
+    "ru": "Цай Юйлунь — опытный игрок китайского Counter-Strike, выступавший за TYLOO. Осенью 2023 года вошёл в новое китайское ядро Rare Atom вместе с somebody и expro, получив опыт международного состава с европейскими игроками.",
+    "en": "YuLun Cai is a veteran of Chinese Counter-Strike who represented TYLOO. In autumn 2023 he formed Rare Atom's new Chinese core with somebody and expro, gaining experience in a roster that also featured European players.",
+    "source": "https://www.hltv.org/news/37220/rare-atom-signs-new-lineup-with-european-duo"
   },
   "npc_0220": {
     "name": "AntyVirus",
@@ -1708,9 +1708,9 @@ const VERIFIED = {
   },
   "npc_0178": {
     "name": "Gizmy",
-    "ru": "В августе 2025 года Gizmy представлял Monte вместе с Bymas и afro. К ноябрю эта пятёрка занимала 60-е место в рейтинге HLTV.",
-    "en": "Gizmy represented Monte alongside Bymas and afro in August 2025. By November the lineup ranked 60th on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Джек фон Шпрекельзен начинал в Monte Gen в 2023 году. С января 2025-го полтора года руководил основным составом Monte: выиграл три LAN-титула и дошёл до третьей стадии Cologne Major 2026, после чего покинул организацию.",
+    "en": "Jack von Spreckelsen joined Monte Gen in 2023. From January 2025 he captained Monte's main roster for eighteen months, winning three LAN titles and reaching Stage 3 of the Cologne Major 2026 before departing the organization.",
+    "source": "https://www.hltv.org/news/45036/monte-bid-gizmy-farewell"
   },
   "npc_0179": {
     "name": "ryu",
@@ -1744,21 +1744,21 @@ const VERIFIED = {
   },
   "npc_0268": {
     "name": "Beccie",
-    "ru": "Beccie выступал за Sashi вместе с Cabbi и Zyphon в ноябре 2025 года. Команда поднялась на 11 позиций до 62-го места HLTV.",
-    "en": "Beccie played for Sashi alongside Cabbi and Zyphon in November 2025, when the team climbed eleven places to 62nd on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Лукас Баудер Бальсельс выступал в молодом датском составе Sashi. Летом 2025 года вошёл в пятёрку с вернувшимся MistR, опытным снайпером Lucky и тренером HUNDEN; к ноябрю команда поднялась до 62-го места HLTV.",
+    "en": "Lukas Bauder Balcells represented Sashi's young Danish roster. In summer 2025 he played alongside returning MistR, experienced AWPer Lucky and coach HUNDEN; by November the team reached 62nd in the HLTV ranking.",
+    "source": "https://www.hltv.org/news/42244/mistr-returns-to-sashi"
   },
   "npc_0269": {
     "name": "Cabbi",
-    "ru": "Cabbi представлял Espionage в марте 2024 года вместе с Lucky и MistR. Команда занимала 86-е место в рейтинге Valve.",
-    "en": "Cabbi represented Espionage alongside Lucky and MistR in March 2024, when the team ranked 86th in Valve's standings.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2024/march/13?teamId=3044"
+    "ru": "Каспер Йенсен перешёл из Espionage в Sashi в апреле 2024 года вместе со всей датской пятёркой. Продолжал выступать с Lucky и MistR, пока осенью 2026-го клуб не начал перестройку состава с попыткой смены региона Valve.",
+    "en": "Casper Jensen moved from Espionage to Sashi with the entire Danish roster in April 2024. He continued playing alongside Lucky and MistR until the club began a roster overhaul in autumn 2026 involving an attempted Valve region switch.",
+    "source": "https://www.hltv.org/news/45678/mistr-mutually-parts-ways-with-sashi"
   },
   "npc_0270": {
     "name": "MistR",
-    "ru": "MistR выступал вместе с Cabbi за Espionage весной 2024 года, а в ноябре 2025-го оба значились в составе Sashi.",
-    "en": "MistR played alongside Cabbi for Espionage in spring 2024, and both were listed with Sashi in November 2025.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Миккель Томсен прошёл академию Astralis Talent, затем выступал за Espionage. Весной 2024 года вместе с пятёркой перешёл в Sashi, а летом 2025-го вернулся в её активный состав. В октябре 2026 года покинул клуб по взаимному соглашению.",
+    "en": "Mikkel Thomsen came through Astralis Talent before representing Espionage. He moved to Sashi with the lineup in spring 2024, returned to its starting five in summer 2025 and left by mutual agreement in October 2026.",
+    "source": "https://www.hltv.org/news/45678/mistr-mutually-parts-ways-with-sashi"
   },
   "npc_0272": {
     "name": "Zyphon",
@@ -1846,9 +1846,9 @@ const VERIFIED = {
   },
   "npc_0132": {
     "name": "sausol",
-    "ru": "В марте 2024 года sausol представлял Sangal вместе с xfl0ud и LNZ. Состав занимал 84-е место рейтинга Valve.",
-    "en": "In March 2024 sausol represented Sangal alongside xfl0ud and LNZ, ranked 84th in Valve's standings.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2024/march/13?teamId=3044"
+    "ru": "Пере Сольсона Саумель получил международный опыт в составе Partizan. В октябре 2022 года вернулся на испанскую сцену, подписав контракт с Movistar Riders вместо DeathZz. Позднее выступал в международной пятёрке Sangal.",
+    "en": "Pere Solsona Saumell gained international experience with Partizan. In October 2022 he returned to the Spanish scene by joining Movistar Riders in place of DeathZz. He later represented Sangal's international lineup.",
+    "source": "https://www.hltv.org/news/34863/sausol-completes-movistar-riders-move"
   },
   "npc_0156": {
     "name": "kashl1d",
@@ -1900,9 +1900,9 @@ const VERIFIED = {
   },
   "npc_0203": {
     "name": "twist",
-    "ru": "twist выступал за Alliance вместе с eraa. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
-    "en": "twist represented Alliance alongside eraa. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+    "ru": "Симон Элиассон дошёл до полуфинала ELEAGUE Major Atlanta 2017 с fnatic. Осенью 2019-го перешёл в NiP как снайпер, а в 2020 году сменил роль на рифлера после прихода nawwk. Позднее выступал за шведскую Alliance.",
+    "en": "Simon Eliasson reached the ELEAGUE Major Atlanta 2017 semifinals with fnatic. He joined NiP as an AWPer in autumn 2019, switching to rifling in 2020 after nawwk took over the sniper role. He later represented Sweden's Alliance.",
+    "source": "https://www.hltv.org/news/31167/nip-release-twist"
   },
   "npc_0204": {
     "name": "upE",
@@ -1912,33 +1912,33 @@ const VERIFIED = {
   },
   "npc_0205": {
     "name": "bajmi",
-    "ru": "bajmi выступал за ESC вместе с olimp. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
-    "en": "bajmi represented ESC alongside olimp. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+    "ru": "Войцех Стшельчик выступал за польский ESC в успешной серии сентября 2025 года: команда выиграла 13 матчей подряд. В победном финале CCT Season 3 Europe Series 6 против BETBOOM его результат — 43 убийства и 75,3 среднего урона.",
+    "en": "Wojciech Strzelczyk represented Poland's ESC during its 13-series winning streak in September 2025. In the CCT Season 3 Europe Series 6 final victory over BETBOOM he recorded 43 kills and 75.3 ADR.",
+    "source": "https://www.hltv.org/news/42738/esc-win-cct-s3-s6-to-mark-13-series-wins-in-a-row"
   },
   "npc_0206": {
     "name": "moonwalk",
-    "ru": "moonwalk выступал за ESC вместе с SaMey. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
-    "en": "moonwalk represented ESC alongside SaMey. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+    "ru": "Бартош Миколайчик выступал за польский ESC в успешной серии сентября 2025 года: команда выиграла 13 матчей подряд. В победном финале CCT Season 3 Europe Series 6 против BETBOOM его результат — лучший рейтинг серии 1,38 и 53 убийства.",
+    "en": "Bartosz Mikołajczyk represented Poland's ESC during its 13-series winning streak in September 2025. In the CCT Season 3 Europe Series 6 final victory over BETBOOM he recorded a series-best 1.38 rating and 53 kills.",
+    "source": "https://www.hltv.org/news/42738/esc-win-cct-s3-s6-to-mark-13-series-wins-in-a-row"
   },
   "npc_0207": {
     "name": "olimp",
-    "ru": "olimp выступал за ESC вместе с reiko. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
-    "en": "olimp represented ESC alongside reiko. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+    "ru": "Патрык Возняк выступал за польский ESC в успешной серии сентября 2025 года: команда выиграла 13 матчей подряд. В победном финале CCT Season 3 Europe Series 6 против BETBOOM его результат — рейтинг 1,17 при равном счёте 44–44 по убийствам и смертям.",
+    "en": "Patryk Woźniak represented Poland's ESC during its 13-series winning streak in September 2025. In the CCT Season 3 Europe Series 6 final victory over BETBOOM he recorded a 1.17 rating with a 44–44 kill-death record.",
+    "source": "https://www.hltv.org/news/42738/esc-win-cct-s3-s6-to-mark-13-series-wins-in-a-row"
   },
   "npc_0208": {
     "name": "reiko",
-    "ru": "reiko выступал за ESC вместе с bajmi. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
-    "en": "reiko represented ESC alongside bajmi. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+    "ru": "Камиль Цегелко выступал за польский ESC в успешной серии сентября 2025 года: команда выиграла 13 матчей подряд. В победном финале CCT Season 3 Europe Series 6 против BETBOOM его результат — 45 убийств в трёхкарточном финале.",
+    "en": "Kamil Cegiełko represented Poland's ESC during its 13-series winning streak in September 2025. In the CCT Season 3 Europe Series 6 final victory over BETBOOM he recorded 45 kills in the three-map final.",
+    "source": "https://www.hltv.org/news/42738/esc-win-cct-s3-s6-to-mark-13-series-wins-in-a-row"
   },
   "npc_0209": {
     "name": "SaMey",
-    "ru": "SaMey выступал за ESC вместе с moonwalk. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
-    "en": "SaMey represented ESC alongside moonwalk. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+    "ru": "Давид Станчак выступал за польский ESC в успешной серии сентября 2025 года: команда выиграла 13 матчей подряд. В победном финале CCT Season 3 Europe Series 6 против BETBOOM его результат — рейтинг 1,08 и 41 убийство.",
+    "en": "Dawid Stańczak represented Poland's ESC during its 13-series winning streak in September 2025. In the CCT Season 3 Europe Series 6 final victory over BETBOOM he recorded a 1.08 rating and 41 kills.",
+    "source": "https://www.hltv.org/news/42738/esc-win-cct-s3-s6-to-mark-13-series-wins-in-a-row"
   },
   "npc_0210": {
     "name": "alpha",
@@ -1948,21 +1948,21 @@ const VERIFIED = {
   },
   "npc_0211": {
     "name": "bl1x1",
-    "ru": "bl1x1 выступал за CYBERSHOKE вместе с FenomeN. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
-    "en": "bl1x1 represented CYBERSHOKE alongside FenomeN. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+    "ru": "Давид Степанянц развивался в составе CYBERSHOKE и выступал в европейских онлайн-турнирах вместе с glowiing. В 2026 году несколько раз упоминался в материалах HLTV Prospects; в августе клуб перевёл обоих игроков в запас.",
+    "en": "David Stepanyants developed with CYBERSHOKE and competed in European online tournaments alongside glowiing. He featured in several HLTV Prospects reports in 2026, before both players were moved to the bench in August.",
+    "source": "https://www.hltv.org/player/22803/bl1x1"
   },
   "npc_0212": {
     "name": "glowiing",
-    "ru": "glowiing выступал за CYBERSHOKE вместе с notineki. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
-    "en": "glowiing represented CYBERSHOKE alongside notineki. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+    "ru": "Александр Мациевич добился прорыва на международной сцене в возрасте 30 лет. В 2024 году помог 9 Pandas пройти квалификацию Copenhagen Major, обыграв GamerLegion; однако команда не смогла прибыть на турнир и уступила ей место.",
+    "en": "Aleksandr Matsievich broke through internationally at age 30. In 2024 he helped 9 Pandas qualify for the Copenhagen Major by defeating GamerLegion, but travel difficulties prevented his team from attending and GamerLegion took its spot.",
+    "source": "https://www.hltv.org/news/38469/glowiing-in-his-30s-who-is-9-pandas-star-rifler"
   },
   "npc_0213": {
     "name": "notineki",
-    "ru": "notineki выступал за CYBERSHOKE вместе с alpha. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
-    "en": "notineki represented CYBERSHOKE alongside alpha. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+    "ru": "Денис Калачёв провёл два года в составе CYBERSHOKE — с апреля 2024-го по апрель 2026-го. Среди выступлений за клуб выделяется победная карта Ancient против 9INE в декабре 2025 года, где его рейтинг составил 1,65.",
+    "en": "Denis Kalachev spent two years with CYBERSHOKE from April 2024 to April 2026. A notable performance during that period came on Ancient against 9INE in December 2025, where he recorded a 1.65 rating in a map win.",
+    "source": "https://www.hltv.org/stats/players/matches/21710/notineki"
   },
   "npc_0222": {
     "name": "Frontsiderr",
@@ -2008,21 +2008,21 @@ const VERIFIED = {
   },
   "npc_0274": {
     "name": "levi",
-    "ru": "levi выступал за 9z вместе с Luken. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
-    "en": "levi represented 9z alongside Luken. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+    "ru": "Гильерме Густаво выступал за W7M до перехода в 9z в июле 2025 года. Вместе с urban0 вошёл в обновлённую южноамериканскую пятёрку после ухода MartinezSa. В ноябре клуб перевёл бразильское дуо в запас.",
+    "en": "Guilherme Gustavo represented W7M before joining 9z in July 2025. Alongside urban0 he entered the rebuilt South American lineup following MartinezSa's departure. The club benched the Brazilian duo in November.",
+    "source": "https://www.hltv.org/news/43235/9z-sign-meyern-and-luchov"
   },
   "npc_0276": {
     "name": "urban0",
-    "ru": "urban0 выступал за 9z вместе с HUASOPEEK. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
-    "en": "urban0 represented 9z alongside HUASOPEEK. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+    "ru": "Лукас Урбано продолжил карьеру в 9z летом 2025 года после выступлений за W7M. Его приход вместе с levi позволил клубу вновь собрать полностью южноамериканский состав; позднее их места заняли meyern и luchov.",
+    "en": "Lucas Urbano continued his career with 9z in summer 2025 after representing W7M. His arrival alongside levi restored an all-South-American lineup; their positions were later filled by meyern and luchov.",
+    "source": "https://www.hltv.org/news/42317/9z-sign-brazilian-duo"
   },
   "npc_0235": {
     "name": "adamb",
-    "ru": "adamb выступал за OG вместе с cadiaN. На 22 декабря 2025 года состав занимал 47-е место мирового рейтинга HLTV.",
-    "en": "adamb represented OG alongside cadiaN. On December 22, 2025, the lineup ranked 47 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+    "ru": "Адам Онгстрём помог Metizport выиграть Svenska Cupen 2024 и дважды пройти на BLAST Premier Showdown. После неудачного Austin Major 2025 покинул клуб, выступал за OG, а в сентябре 2026 года получил контракт с NiP.",
+    "en": "Adam Ångström helped Metizport win Svenska Cupen 2024 and qualify for BLAST Premier Showdown twice. After a difficult Austin Major 2025 he left the club, represented OG and joined NiP in September 2026.",
+    "source": "https://www.hltv.org/player/20878/adamb"
   },
   "npc_0239": {
     "name": "spooke",
