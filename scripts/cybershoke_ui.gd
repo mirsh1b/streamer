@@ -156,6 +156,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var count := label("",13,GREEN)
 		count.name = "DMCount%d"%i
 		card.add_child(count)
+		var access := label("",12,MUTED,true)
+		access.name = "DMAccess%d"%i
+		card.add_child(access)
 		var b := action(card,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
 		b.disabled = ui.activity_busy or selected
 	_program_card(ui,root,s)
@@ -390,6 +393,16 @@ static func refresh(ui) -> void:
 			for member in s["servers"][i]["rows"]:
 				pros += int(member.get("pro",false) and member["id"]!="you")
 			count.text = "●  %d / %d  ·  PRO %d"%[s["servers"][i]["rows"].size(),DM.CAPACITY,pros]
+			var occupancy: int = s["servers"][i]["rows"].size()
+			count.modulate = Color(1.0,0.78,0.50) if occupancy>=DM.PUBLIC_CAPACITY else Color.WHITE
+			var access := root.find_child("DMAccess%d"%i,true,false) as Label
+			if is_instance_valid(access):
+				if occupancy>=DM.CAPACITY:
+					access.text = localize(ui,"Полный · очередь для всех","Full · all plans wait")
+				elif occupancy>=DM.PUBLIC_CAPACITY:
+					access.text = localize(ui,"FREE: очередь · PREMIUM: вход","FREE: queue · PREMIUM: join")
+				else:
+					access.text = localize(ui,"Свободный вход · %d обычных мест","Open · %d public seats")%(DM.PUBLIC_CAPACITY-occupancy)
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
 	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()

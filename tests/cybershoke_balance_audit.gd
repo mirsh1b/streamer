@@ -68,6 +68,25 @@ func _measure(skill: float, style: String, stability: float, weapon: String, pop
 	deaths.sort()
 	return {"skill":skill,"style":style,"stability":stability,"weapon":weapon,"population":population,"fatigue":fatigue,"sessions":SAMPLES,"kills":float(sum_k)/SAMPLES,"deaths":float(sum_d)/SAMPLES,"kd":float(sum_k)/maxf(1.0,float(sum_d)),"hs":100.0*heads/maxf(1.0,float(sum_k)),"k10":kills[int(SAMPLES*0.1)],"k90":kills[int(SAMPLES*0.9)],"ms":Time.get_ticks_msec()-start}
 
+# A pair of counterfactual queues on identical career snapshots. The actual
+# queue reservation and advancement code determine the wait, not a formula.
+func _wait_probe(source: Dictionary,index: int,plan: String) -> int:
+	var c: Dictionary = source.duplicate(true)
+	var s := DM.state(c)
+	s["subscription"] = plan
+	s["expires"] = DM.stamp(c)+43200
+	if DM.can_join(c,index):
+		return 0
+	if not DM.queue(c,index):
+		return -1
+	for elapsed in range(3,61,3):
+		DM.advance(c,DM.stamp(c),3)
+		Calendar.state(c)["minute"] += 3
+		if DM.can_join(c,index):
+			DM.cancel_queue(c)
+			return elapsed
+	return 63
+
 func _world_probe() -> Dictionary:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
@@ -87,6 +106,7 @@ func _world_probe() -> Dictionary:
 	var peak_full := 0
 	var night_count := 0
 	var night_fill := 0
+	var waits := []
 	var hour_sum := []
 	hour_sum.resize(24)
 	hour_sum.fill(0)
@@ -99,6 +119,17 @@ func _world_probe() -> Dictionary:
 		for hour in range(24):
 			Calendar.state(c)["minute"] = hour*60
 			var stamp := DM.stamp(c)
+			if hour in [13,19,21]:
+				DM.sync(c,stamp)
+				var sample: Dictionary = c.duplicate(true)
+				var offset := posmod(day*7+hour*3,15)
+				DM.advance(sample,stamp,offset)
+				Calendar.state(sample)["minute"] += offset
+				var index := posmod(day+hour,DM.MAPS.size())
+				var free := _wait_probe(sample,index,"FREE")
+				var paid := _wait_probe(sample,index,"PREMIUM")
+				if free>=0 and paid>=0:
+					waits.append([free,paid])
 			DM.advance(c,stamp,60)
 			var seen := {}
 			for server in DM.state(c)["servers"]:
@@ -129,6 +160,14 @@ func _world_probe() -> Dictionary:
 			max_dm = maxi(max_dm,DM.npc_minutes(p,day))
 	var s := DM.state(c)
 	assert(unique and max_dm<=DM.NPC_DM_LIMIT)
+	var free_sum := 0
+	var paid_sum := 0
+	var faster := 0
+	for pair in waits:
+		free_sum += int(pair[0])
+		paid_sum += int(pair[1])
+		faster += int(pair[0]>pair[1])
+	print("DM_QUEUE ",JSON.stringify({"samples":waits.size(),"free_mean":float(free_sum)/maxi(1,waits.size()),"premium_mean":float(paid_sum)/maxi(1,waits.size()),"premium_faster":faster,"pairs":waits}))
 	return {"days":7,"unique":people.size(),"pro_unique":pro_seen.size(),"pro_6h_bins":pro_hours,"mean_fill":float(fill)/maxi(1,snapshots),"snapshots":snapshots,"max_npc_minutes":max_dm,"public_blocked_pct":100.0*busy/snapshots,"full_pct":100.0*full/snapshots,"premium_immediate_when_free_blocked_pct":100.0*priority_open/maxi(1,busy),"peak_public_blocked_pct":100.0*peak_busy/maxi(1,peak_count),"peak_full_pct":100.0*peak_full/maxi(1,peak_count),"night_mean":float(night_fill)/maxi(1,night_count),"hour_fill":hour_sum.map(func(v): return float(v)/21.0),"record_count":s["records"].size(),"record_scopes":s.get("record_scopes",{}).size(),"record_days":s.get("record_days",{}).size(),"ms":Time.get_ticks_msec()-start}
 
 func _run() -> void:
