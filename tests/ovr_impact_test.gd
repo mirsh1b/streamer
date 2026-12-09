@@ -27,8 +27,8 @@ func profile(id: String, ovr: float, role: String) -> Dictionary:
 	p["development"] = data
 	p["condition"] = {"form":55.0,"fatigue":0.0,"confidence":50.0,"trend":0.0,"steps":0,"strain":0.0,"history":[]}
 	var mastery := {}
-	for role in Roles.ROLES:
-		mastery[role] = ovr
+	for role_name in Roles.ROLES:
+		mastery[role_name] = ovr
 	p["role_skills"] = mastery
 	p["role_matches"] = {}
 	assert(is_equal_approx(Attributes.overall(data),ovr))
