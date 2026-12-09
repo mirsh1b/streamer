@@ -35,6 +35,23 @@ class Recovery(unittest.TestCase):
             r.retry(run(attempt=2))
             gh.assert_not_called()
 
+    def test_cancelled_retry(self):
+        row = run(conclusion="cancelled")
+        with patch.object(r,"api",return_value=row), patch.object(r,"gh") as gh:
+            r.retry(row)
+            gh.assert_called_once_with("run","rerun","1","--repo",REPO)
+
+    def test_manifest_not_release_notes(self):
+        release = {"body":"Build: "+SHA, "assets":[
+            {"name":"NextRoundLauncher.exe","state":"uploaded","size":100,"digest":"sha256:"+"b"*64},
+            {"name":"launcher-manifest.json","state":"uploaded","size":330}]}
+        manifest = {"commit":SHA,"size":100,"sha256":"b"*64}
+        import json
+        with patch.object(r,"release",return_value=release), patch.object(r,"local_commit",return_value=True), patch.object(r,"gh",return_value=json.dumps(manifest)):
+            self.assertEqual(r.published_launcher(),SHA)
+            release["assets"][0]["size"]=101
+            self.assertEqual(r.published_launcher(),"")
+
     def test_missing_launcher_dispatch(self):
         with patch.object(r,"published_launcher",return_value=""), patch.object(r,"same_launcher",return_value=False), patch.object(r,"runs",return_value=[]), patch.object(r,"dispatch") as dispatch:
             r.launcher()

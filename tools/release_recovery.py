@@ -70,8 +70,12 @@ def retry(run):
     if fresh["conclusion"] not in {"failure", "cancelled", "timed_out", "action_required", "startup_failure"}:
         note(f"Run {run['id']} does not require retry.")
         return
-    gh("run", "rerun", str(run["id"]), "--failed", "--repo", REPO)
-    note(f"Requested one retry of failed jobs for {run['id']}.")
+    # Cancelled runs may not contain any failed jobs to rerun.
+    args = ["run", "rerun", str(run["id"])]
+    if fresh["conclusion"] == "failure":
+        args.append("--failed")
+    gh(*args, "--repo", REPO)
+    note(f"Requested one retry for {run['id']}.")
 
 
 def dispatch(workflow):
@@ -92,13 +96,23 @@ def release(path):
 
 def published_launcher():
     rel = release("releases/tags/nr-launcher-v1")
-    body = rel.get("body") or ""
-    import re
-    match = re.search(r"Build: ([0-9a-f]{40})", body)
-    names = {a["name"] for a in rel.get("assets", []) if a.get("state") == "uploaded"}
-    if not match or not {"NextRoundLauncher.exe", "launcher-manifest.json"} <= names:
+    assets = {a["name"]: a for a in rel.get("assets", []) if a.get("state") == "uploaded"}
+    if not {"NextRoundLauncher.exe", "launcher-manifest.json"} <= assets.keys():
         return ""
-    return match.group(1)
+    # Release notes can advance before the manifest upload. Only the actual
+    # manifest consumed by installed launchers is authoritative.
+    manifest = json.loads(gh("release", "download", "nr-launcher-v1", "--pattern",
+                             "launcher-manifest.json", "--output", "-", "--repo", REPO))
+    sha = manifest.get("commit", "")
+    digest = manifest.get("sha256", "")
+    if not local_commit(sha) or not isinstance(digest, str) or len(digest) != 64:
+        return ""
+    exe = assets["NextRoundLauncher.exe"]
+    if exe.get("size") != manifest.get("size"):
+        return ""
+    if exe.get("digest") and exe["digest"] != "sha256:" + digest:
+        return ""
+    return sha
 
 
 def launcher():
