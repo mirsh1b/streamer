@@ -890,13 +890,13 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	var in_faceit: bool = game.get("faceit_workspace")
 	var morning := game.find_child("GlobalNextMorning",true,false) as Button
 	if is_instance_valid(morning) and morning.is_visible_in_tree():
-		assert(morning.size.x>=100.0,"Next morning button collapsed")
+		assert(morning.get_combined_minimum_size().x>=100.0,"Next morning button collapsed")
 		var toggle := game.find_child("GlobalTimeToggle",true,false) as Button
 		assert(toggle.text_overrun_behavior==TextServer.OVERRUN_NO_TRIMMING and not toggle.clip_text,"Time toggle label clipped")
 	if in_faceit:
 		var elo_label := faceit_top.find_child("FaceitTopElo",true,false) as Label
 		if is_instance_valid(elo_label):
-			assert(elo_label.size.x>=76.0 and elo_label.autowrap_mode==TextServer.AUTOWRAP_OFF,"Elo header collapsed")
+			assert(elo_label.get_combined_minimum_size().x>=76.0 and elo_label.autowrap_mode==TextServer.AUTOWRAP_OFF,"Elo header collapsed")
 	assert(not in_faceit or page in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"],"Invalid FACEIT route: "+page)
 	assert(sidebar.visible == (not in_faceit) and top.visible == (not in_faceit),"Career shell hidden: "+page)
 	assert(faceit_sidebar.visible == in_faceit and faceit_top.visible == in_faceit,"FACEIT shell leaked: "+page)
