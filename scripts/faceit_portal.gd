@@ -335,7 +335,8 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		["STATS",words(ui,"Track","Статистика"),Callable(ui,"_show_page").bind("STATS")],
 		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
 		["LIVE",words(ui,"Watch","Смотреть"),Callable(ui,"_open_live_list")],
-		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")]
+		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")],
+		["REPORTS",words(ui,"Reports","Жалобы"),Callable(ui,"_set_faceit_tab").bind("REPORTS")]
 	]
 	for item in items:
 		var key := str(item[0])
@@ -345,7 +346,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 40
 		button.clip_text = true
-		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else key),false)
+		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else key)),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
 		button.add_theme_stylebox_override("normal",ui._make_style(Color("#292929") if selected else Color("#171717"),Color("#3a3a3a") if selected else Color("#171717"),3))
