@@ -63,5 +63,29 @@ func _initialize() -> void:
 		var roll := Cases._roll(1,rng)
 		draws[int(roll["tier"])]+=1
 	for i in range(5): assert(absi(int(draws[i])-int(Cases.ODDS[i])*10)<maxi(100,int(Cases.ODDS[i])*2))
+	_test_insolvent_exchange()
 	print("PASS: skin cases pools, daily limits, settlement, duplicate handling, cash, new item accounting, reload and odds; draws=",draws)
 	quit()
+
+func _test_insolvent_exchange() -> void:
+	var c := {"day":1,"pro_career":{"balance":1000000},"faceit_players":[]}
+	Market.bootstrap(c,1)
+	var s := Market.state(c)
+	var rare := str(Cases.pool(2,4)[0])
+	assert(Market.buy(c,rare))
+	var cost := Cases.price(s,2)
+	assert(Market.sell_price(rare,c)>cost)
+	s["treasury"]=0
+	var snapshot := JSON.stringify(c)
+	var rng := RandomNumberGenerator.new()
+	rng.seed=1234
+	var before := rng.state
+	assert(Cases._settle(s,s["own"],2,cost,rng,1,"you").is_empty())
+	assert(rng.state==before and JSON.stringify(c)==snapshot)
+	assert(Cases.open_player(c,2,cost).is_empty())
+	assert(JSON.stringify(c)==snapshot)
+	s["treasury"]=100000000
+	c["pro_career"]["balance"]=cost-1
+	snapshot=JSON.stringify(c)
+	assert(Cases.open_player(c,2,cost).is_empty())
+	assert(JSON.stringify(c)==snapshot)
