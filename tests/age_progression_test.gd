@@ -3,6 +3,7 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const A = preload("res://scripts/player_attributes.gd")
 const W = preload("res://scripts/faceit_world.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 
 func path(rate: float, years: int) -> Dictionary:
 	var c := Data.fresh_career()
@@ -48,6 +49,14 @@ func _initialize() -> void:
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(slow))
 	assert(A.ensure(restored)["birth_day"] == slow["development"]["birth_day"])
 	assert(A.ensure(restored)["training_sessions"] == slow["development"]["training_sessions"])
+	var birthday_career := Data.fresh_career()
+	birthday_career["day"] = 365
+	W.ensure_world(birthday_career)
+	Calendar.state(birthday_career)["minute"] = 1439
+	assert(int(A.ensure(birthday_career)["age"]) == 16)
+	Calendar.advance(birthday_career, 1)
+	assert(int(A.ensure(birthday_career)["age"]) == 17)
+	assert(Calendar.state(birthday_career)["history"][0]["activity"] == "BIRTHDAY")
 	var legacy := Data.fresh_career()
 	legacy["day"] = 367
 	assert(int(A.ensure(legacy)["age"]) == 17)

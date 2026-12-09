@@ -149,7 +149,13 @@ static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: 
 
 static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
 	var data := ensure(profile)
-	_refresh_age(data, day, decay)
+	# Existing Living World birthdays are authoritative; keep both views in sync.
+	var life: Dictionary = profile.get("career_life", {})
+	if not bool(data["is_player"]) and life.has("birth_day") and int(life["birth_day"]) != int(data["birth_day"]):
+		data["birth_day"] = int(life["birth_day"])
+		_refresh_age(data, day, false, true)
+	else:
+		_refresh_age(data, day, decay)
 	profile["skill"] = overall(data)
 
 static func training_pace(data: Dictionary) -> float:
