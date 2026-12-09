@@ -9,6 +9,8 @@ on:
       - 'scripts/visual_assets.gd'
       - 'scripts/profile_layout.gd'
       - 'data/facepack_sources.json'
+      - 'assets/facepack/**'
+      - 'tests/bundled_facepack_test.gd'
       - 'tools/build_facepack.py'
       - 'tests/facepack_bio_test.gd'
       - '.github/workflows/facepack-validation.yml'
@@ -32,6 +34,12 @@ jobs:
           set -o pipefail
           godot --headless --path . --import 2>&1 | tee /tmp/facepack-import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/facepack-import.log; then exit 1; fi
+      - name: Verify bundled 2D facepack
+        run: |
+          set -eo pipefail
+          timeout 45s godot --headless --path . --script res://tests/bundled_facepack_test.gd 2>&1 | tee /tmp/bundled-facepack.log
+          grep -F 'PASS: 52 bundled 2D portraits' /tmp/bundled-facepack.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/bundled-facepack.log; then exit 1; fi
       - name: Test biography and optional textures
         run: |
           set -eo pipefail
