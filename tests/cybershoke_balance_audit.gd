@@ -124,7 +124,23 @@ func _run() -> void:
 		print("DM_AUDIT ",JSON.stringify(r))
 	assert(float(result[0]["kd"])<float(result[1]["kd"]) and float(result[1]["kd"])<float(result[2]["kd"]) and float(result[2]["kd"])<float(result[3]["kd"]) and float(result[3]["kd"])<float(result[4]["kd"]))
 	assert(float(result[-1]["kd"])<float(result[3]["kd"]))
+	# Equal skill must not erase the difference in career styles, and a
+	# stable player must have a narrower observed spread than an erratic one.
+	assert(float(result[5]["kills"])>float(result[6]["kills"])*1.25)
+	assert(float(result[5]["deaths"])>float(result[6]["deaths"])*1.25)
+	assert(float(result[10]["hs"])<float(result[3]["hs"]))
+	assert(float(result[11]["kd"])<float(result[3]["kd"]))
+	assert(float(result[14]["k90"])-float(result[14]["k10"])>float(result[15]["k90"])-float(result[15]["k10"])+10.0)
+	var choices := {}
+	var habits := {}
+	for i in range(300):
+		var profile := _profile(i,65.0,"COMPLETE",70.0,"AK-47")
+		choices[DM.npc_weapon(profile)] = true
+		habits[DM._personal_choice(profile,"dm-pro-habit",3)] = true
+	assert(choices.size()==DM.WEAPONS.size() and habits.size()==3)
 	var world := _world_probe()
+	for count in world["pro_6h_bins"]:
+		assert(int(count)>0)
 	print("DM_WORLD ",JSON.stringify(world))
 	var report := {"scenarios":result,"world":world}
 	var f := FileAccess.open("res://test-output/dm-balance.json",FileAccess.WRITE)

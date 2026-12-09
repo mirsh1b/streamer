@@ -21,6 +21,12 @@ const WINDOW := 15
 const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
 const TIERS := ["FREE","PREMIUM","ELITE"]
 const Mail = preload("res://scripts/player_mail.gd")
+const MatchPerf = preload("res://scripts/match_performance.gd")
+# Contact tempo changes encounter frequency, not the underlying skill score.
+const CAREER_TEMPO := {"AGGRESSIVE":1.30,"PRECISION_AWP":0.87,"COMPLETE":1.0,"RIFLE_PRECISION":1.04,"POSITIONAL":0.90,"TEAM_SUPPORT":0.93,"TACTICIAN":0.96}
+const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":0.88,"Desert Eagle":0.94,"USP-S":0.92,"Glock-18":1.06}
+# In mixed-weapon FFA, pistols trade stopping power for targeted practice.
+const WEAPON_POWER := {"AK-47":0.0,"M4A1-S":-0.8,"M4A4":-0.5,"AWP":1.5,"Desert Eagle":-4.0,"USP-S":-6.0,"Glock-18":-6.5}
 const BASE_WEIGHTS := {"aim":0.30,"reaction":0.20,"crosshair":0.15,"spray":0.15,"movement":0.10,"positioning":0.10}
 # Modifiers are deliberately modest; skills dominate any loadout advantage.
 const WEAPON_WEIGHTS := {
@@ -125,7 +131,8 @@ static func focus(weapon: String, style: String) -> Array:
 		"SPRAY": return ["spray","aim"] if weapon_mode(weapon)=="RIFLE" else ["aim","crosshair"]
 		"FLICK": return ["reaction","aim"]
 		"MOVEMENT": return ["movement","crosshair"]
-		_: return {"RIFLE":["aim","spray","crosshair"],"PISTOL":["aim","reaction","movement"],"AWP":["reaction","aim","crosshair"]}[weapon_mode(weapon)]
+		_:
+			return {"AK-47":["aim","spray","crosshair"],"M4A1-S":["aim","spray","crosshair"],"M4A4":["aim","spray","movement"],"AWP":["reaction","aim","crosshair"],"Desert Eagle":["aim","crosshair","reaction"],"USP-S":["aim","crosshair","movement"],"Glock-18":["reaction","movement","aim"]}.get(weapon,["aim","crosshair"])
 
 static func skill_weights(weapon: String,style: String) -> Dictionary:
 	var weapon_mod: Array = WEAPON_WEIGHTS.get(weapon,[1,1,1,1,1,1])
@@ -148,7 +155,7 @@ static func power(p: Dictionary, weapon: String, style: String) -> float:
 	for key in weights:
 		total += float(attrs[key])*float(weights[key])
 	# No overall rating, ELO, role label or subscription multiplier.
-	return clampf(total+Form.modifier(Form.ensure(p)),1.0,100.0)
+	return clampf(total+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p)),1.0,100.0)
 
 static func headshot_rate(p: Dictionary,weapon: String,style: String) -> float:
 	var a: Dictionary = Attributes.ensure(p)["attributes"]
@@ -164,7 +171,29 @@ static func consistency(p: Dictionary) -> float:
 	return clampf(float(Attributes.ensure(p).get("consistency",60.0)),0.0,100.0)
 
 static func variation(rng: RandomNumberGenerator,stability: float) -> float:
-	return clampf(rng.randfn(0.0,lerpf(7.5,2.0,clampf(stability,0.0,100.0)/100.0)),-12.0,12.0)
+	return clampf(rng.randfn(0.0,lerpf(12.0,2.5,clampf(stability,0.0,100.0)/100.0)),-22.0,22.0)
+
+static func _personal_choice(p: Dictionary,salt: String,count: int) -> int:
+	# Activity.personal_roll multiplies by a multiple of 3; modulo 3 was
+	# always zero. Use a seeded RNG for independent three-way choices.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (str(p.get("id",""))+"/"+salt).hash()
+	return rng.randi_range(0,maxi(0,count-1))
+
+static func tempo(p: Dictionary,weapon: String) -> float:
+	var data: Dictionary = p.get("development",{})
+	var style := MatchPerf.playing_style(data,str(p.get("preferred_role","RIFLER")))
+	return clampf(float(CAREER_TEMPO.get(style,1.0))*float(WEAPON_TEMPO.get(weapon,1.0)),0.70,1.40)
+
+static func _window_variation(id: String,stability: float,end: int) -> float:
+	# Maintain a hot/cold spell for the full 15-minute window. Independent
+	# noise every three minutes averaged away almost all consistency effects.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/dm-form/%d"%[id,floori(float(maxi(0,end-1))/WINDOW)]).hash()
+	return variation(rng,stability)
+
+static func _weighted_index(prefix: Array[float],value: float) -> int:
+	return clampi(prefix.bsearch(value,false),0,prefix.size()-1)
 
 static func hit_chance(p: float, other: float) -> float:
 	return clampf(1.0/(1.0+exp((other-p)/17.0)),0.08,0.92)
@@ -172,15 +201,15 @@ static func hit_chance(p: float, other: float) -> float:
 static func npc_weapon(p: Dictionary) -> String:
 	var data := Attributes.ensure(p)
 	var a: Dictionary = data["attributes"]
-	var seed_value := Activity.personal_roll(p,"dm-weapon-v2",100)
+	var seed_value := _personal_choice(p,"dm-weapon-v2",100)
 	# Most players warm up with a rifle; mechanically strong flickers are
 	# more likely to choose AWP, while pistol practice remains occasional.
 	var awp_chance := clampi(roundi(18.0+(float(a["reaction"])-float(a["spray"]))*0.6),6,42)
 	if seed_value<awp_chance:
 		return "AWP"
 	if seed_value<awp_chance+16:
-		return str(WEAPONS[4+Activity.personal_roll(p,"dm-pistol",3)])
-	return str(WEAPONS[Activity.personal_roll(p,"dm-rifle",3)])
+		return str(WEAPONS[4+_personal_choice(p,"dm-pistol",3)])
+	return str(WEAPONS[_personal_choice(p,"dm-rifle",3)])
 
 static func npc_style(p: Dictionary, weapon: String) -> String:
 	# A stable personal preference, biased toward the player's strongest skill.
@@ -224,6 +253,7 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	r["power"] = strength
 	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
 	r["consistency"] = consistency(p)
+	r["tempo"] = tempo(p,str(r["weapon"]))
 	r["elo"] = int(p.get("elo",r["elo"]))
 	r["slot"] = int(p.get("population_slot",-1))
 	if str(r["id"])!="you":
@@ -232,7 +262,7 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
 	var strength := power(p,weapon,style)
 	var hs_rate := headshot_rate(p,weapon,style)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -247,8 +277,8 @@ static func target_load(server: int, at: int) -> int:
 static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
 	if Activity.club_day(c,p,day+1):
 		return Vector2i(19*60,20*60)
-	var offset := Activity.personal_roll(p,"dm-time-offset",31)
-	var habit := Activity.personal_roll(p,"dm-pro-habit",3)
+	var offset := _personal_choice(p,"dm-time-offset",31)
+	var habit := _personal_choice(p,"dm-pro-habit",3)
 	match habit:
 		0: return Vector2i(8*60+offset,10*60+30+offset)
 		1: return Vector2i(22*60+offset,60+offset)
@@ -408,7 +438,8 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 	# Settle elapsed NPC time before joining; no backdated kills for the user.
 	var server: Dictionary = s["servers"][index]
 	var now := stamp(c)
-	_simulate(c,index,maxi(0,now-int(server["last"])),now)
+	if int(server["last"])>=0:
+		_simulate(c,index,clampi(now-int(server["last"]),0,WINDOW),now)
 	server["last"] = now
 	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"day":int(c.get("day",1))}
 	server["rows"].append(row(World.player_profile(c),weapon,style))
@@ -426,7 +457,7 @@ static func change_loadout(c: Dictionary, weapon: String, style: String) -> bool
 	for p in s["servers"][int(active["server"])]["rows"]:
 		if p["id"]=="you":
 			var fresh := row(World.player_profile(c),weapon,style)
-			for key in ["weapon","style","power","hs_rate","consistency","sample_k","sample_d","sample_hs","sample_minutes"]:
+			for key in ["weapon","style","power","hs_rate","consistency","tempo","sample_k","sample_d","sample_hs","sample_minutes"]:
 				p[key] = fresh[key]
 	return true
 
@@ -564,12 +595,29 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			profiles[p["id"]] = profile
 			_refresh_power(profile,p)
 	var fluctuating := {}
+	var prefix: Array[float] = []
+	var weights: Array[float] = []
+	var total_weight := 0.0
 	for p in rows:
-		fluctuating[p["id"]] = float(p["power"])+variation(rng,float(p.get("consistency",60.0)))
+		var shock := _window_variation(str(p["id"]),float(p.get("consistency",60.0)),end)
+		fluctuating[p["id"]] = float(p["power"])+shock
+		var weight := clampf(float(p.get("tempo",1.0))*clampf(1.0+shock*0.012,0.78,1.22),0.50,1.75)
+		weights.append(weight)
+		total_weight += weight
+		prefix.append(total_weight)
 	var density := clampf(float(n-1)/13.0,0.16,1.0)
 	for i in range(roundi(float(n*minutes)*density)):
-		var a := rng.randi_range(0,n-1)
-		var b := posmod(a+rng.randi_range(1,n-1),n)
+		# Draw two distinct players with tempo-weighted contact probability.
+		# The server still produces the same number of events; kills and deaths
+		# remain conserved, and aggressive players expose themselves as well.
+		var a := _weighted_index(prefix,rng.randf()*total_weight)
+		var roll := rng.randf()*(total_weight-weights[a])
+		var left := prefix[a]-weights[a]
+		if roll>=left:
+			roll += weights[a]
+		var b := _weighted_index(prefix,roll)
+		if b==a:
+			b = (a+1)%n
 		var one: Dictionary = rows[a]
 		var two: Dictionary = rows[b]
 		var chance := hit_chance(float(fluctuating[one["id"]]),float(fluctuating[two["id"]]))
