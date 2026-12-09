@@ -74,7 +74,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	# Existing browser memories gain a dedicated skin site without resetting tabs.
 	_ensure("skins")
 	state["order"].erase("skins")
-	var skin_position := state["order"].find("cybershoke")+1
+	var skin_position: int = state["order"].find("cybershoke")+1
 	state["order"].insert(clampi(skin_position,0,state["order"].size()),"skins")
 	_persist_timer = Timer.new()
 	_persist_timer.one_shot = true
