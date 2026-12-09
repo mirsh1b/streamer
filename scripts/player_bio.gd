@@ -1651,6 +1651,60 @@ const VERIFIED = {
     "ru": "suonko входил в состав DragonClaw с fanatyk и Brylu, который в июле 2026 года находился в топ-120 рейтинга Valve.",
     "en": "suonko played in the DragonClaw lineup with fanatyk and Brylu that ranked in Valve's global top 120 in July 2026.",
     "source": "https://www.hltv.org/valve-ranking/teams/2026/july/22?teamId=7969"
+  },
+  "npc_0190": {
+    "name": "beastik",
+    "ru": "Себастьян Даньо — многолетний игрок SINNERS. В серии против ALLINNERS на ESL Challenger League Season 50 получил рейтинг 1,78.",
+    "en": "Sebastian Daňo is a longtime SINNERS player. He posted a 1.78 rating against ALLINNERS in ESL Challenger League Season 50.",
+    "source": "https://www.hltv.org/matches/2387200/allinners-vs-sinners-esl-challenger-league-season-50-europe-cup-4"
+  },
+  "npc_0191": {
+    "name": "kisserek",
+    "ru": "Камиль Банак выступал за SINNERS во второй половине 2025 года вместе с Pepo. Этот состав выиграл 104 из 169 карт.",
+    "en": "Kamil Banak played for SINNERS alongside Pepo in the second half of 2025. Their lineup won 104 of 169 maps.",
+    "source": "https://www.hltv.org/stats/teams/lineups/10577/sinners"
+  },
+  "npc_0192": {
+    "name": "Pepo",
+    "ru": "Петер Ружичка выступал за SINNERS в двух составах 2025 года: сначала с ZEDKO, затем с kisserek. Во втором составе трижды попадал в тройку на LAN.",
+    "en": "Peter Ružička played in two SINNERS lineups in 2025, first with ZEDKO and then with kisserek. The latter recorded three LAN top-three finishes.",
+    "source": "https://www.hltv.org/stats/teams/lineups/10577/sinners"
+  },
+  "npc_0193": {
+    "name": "SHOCK",
+    "ru": "Макс Квапил — один из многолетних игроков SINNERS. За текущий период выступлений за клуб сыграл более двух тысяч карт по данным HLTV.",
+    "en": "Max Kvapil is a longtime SINNERS player. HLTV records more than two thousand maps during his current tenure with the club.",
+    "source": "https://www.hltv.org/team/10577/sinners"
+  },
+  "npc_0194": {
+    "name": "stressarN",
+    "ru": "Джордан Маневски выступал за SINNERS вместе с Pepo в 2025 году и продолжил карьеру в обновлённом составе с MoDo в 2026-м.",
+    "en": "Jordan Manevski played alongside Pepo for SINNERS in 2025 and continued with its revised roster featuring MoDo in 2026.",
+    "source": "https://www.hltv.org/stats/teams/lineups/10577/sinners"
+  },
+  "npc_0196": {
+    "name": "cass1n",
+    "ru": "Кассио Сантос — бразильский игрок, выступавший за аргентинскую организацию BESTIA. Остался в составе после ухода tomaszin в августе 2026 года.",
+    "en": "Cássio Santos is a Brazilian player who represented Argentina's BESTIA. He remained on the roster after tomaszin departed in August 2026.",
+    "source": "https://www.hltv.org/news/45389/bestia-bid-farewell-to-tomaszin"
+  },
+  "npc_0197": {
+    "name": "Noktse",
+    "ru": "Николас Давила руководил составом BESTIA в качестве капитана. Его бывший тиммейт tomaszin описывал командную игру того периода как основанную на заранее подготовленных тактиках.",
+    "en": "Nicolás Dávila captained BESTIA. His former teammate tomaszin described the team's approach during that period as relying on prepared strategies and defaults.",
+    "source": "https://www.hltv.org/news/44076/tomaszin-on-roster-changes-were-approaching-the-game-differently"
+  },
+  "npc_0198": {
+    "name": "timo",
+    "ru": "Кристиан Перес помог BESTIA квалифицироваться на Austin Major 2025, хотя команда не смогла посетить турнир из-за визовых проблем. В конце года выиграл DraculaN Season 4.",
+    "en": "Cristhian Perez helped BESTIA qualify for Austin Major 2025, although visa issues prevented the team from attending. He won DraculaN Season 4 at the end of the year.",
+    "source": "https://www.hltv.org/news/43852/bestia-bench-timo"
+  },
+  "npc_0199": {
+    "name": "tomaszin",
+    "ru": "Томас Корна провёл более трёх лет в BESTIA. На американском RMR к Shanghai Major показал рейтинг 1,42 за девять карт, а в 2025 году выиграл DraculaN Season 4.",
+    "en": "Tomas Corna spent over three years with BESTIA. He posted a 1.42 rating across nine maps at the Shanghai Major Americas RMR and won DraculaN Season 4 in 2025.",
+    "source": "https://www.hltv.org/news/45389/bestia-bid-farewell-to-tomaszin"
   }
 }
 const CUSTOM_FICTION = {
