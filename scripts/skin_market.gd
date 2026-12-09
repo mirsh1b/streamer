@@ -91,7 +91,6 @@ static func _return(s: Dictionary,id: String,amount: int) -> bool:
 	return true
 
 static func buy(c: Dictionary, id: String) -> bool:
-	var row := item(id)
 	var s := state(c)
 	var ids := clean(s["own"])
 	var price := price_in(s,id)
@@ -183,7 +182,7 @@ static func _npc_buy(s: Dictionary,f: Dictionary,id: String,day: int,owner: Stri
 
 static func _npc_sell(s: Dictionary,f: Dictionary,id: String,day: int,owner: String) -> bool:
 	var ids: Array = f["ids"]
-	var price := sell_price(id)
+	var price := floori(float(price_in(s,id))*0.95)
 	if not ids.has(id) or not _return(s,id,price): return false
 	ids.erase(id)
 	f["balance"] = int(f["balance"])+price
