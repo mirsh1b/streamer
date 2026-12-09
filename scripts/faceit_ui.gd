@@ -47,10 +47,12 @@ static func party(ui, card: Control) -> void:
 		var toggle := CheckButton.new()
 		toggle.text = str(p["name"])
 		toggle.button_pressed = ui.party_ids.has(id)
-		toggle.disabled = ui.match_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not toggle.button_pressed)
+		var reason := Rules.party_invite_reason(ui.career,id)
+		toggle.disabled = ui.match_busy or ui.activity_busy or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
+		toggle.tooltip_text = ui._t(reason)
 		toggle.toggled.connect(ui._toggle_party.bind(id))
 		row.add_child(toggle)
-	card.add_child(ui._button(ui._t("FRIENDS & INVITATIONS (%d)") % state["invites"].size(), Callable(ui, "_set_social_tab").bind("INVITES"), false))
+	card.add_child(ui._button(ui._t("FRIENDS & INVITATIONS (%d)") % (state["invites"].size()+_open_request_count(state)), Callable(ui, "_set_social_tab").bind("INVITES"), false))
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
@@ -82,8 +84,10 @@ static func social(ui) -> void:
 	for item in [["FRIENDS","FRIENDS"],["INVITES","INVITATIONS"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
 		var key := str(item[0])
 		var title: String = ui._t(str(item[1]))
-		if key == "INVITES" and not state["invites"].is_empty():
-			title += " (%d)" % state["invites"].size()
+		if key == "INVITES":
+			var pending: int = state["invites"].size() + _open_request_count(state)
+			if pending > 0:
+				title += " (%d)" % pending
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
@@ -93,6 +97,7 @@ static func social(ui) -> void:
 	for contact in contacts:
 		online += int(contact["status"] in ["ONLINE","PARTY"])
 	toolbar.add_child(ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true))
+	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
 	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
 	toolbar.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
 	if not ui.social_notice.is_empty():
@@ -265,8 +270,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var joined: bool = ui.party_ids.has(id)
 	var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 	invite.name = "SocialPartyAction"
-	invite.disabled = busy or (not joined and (status != "ONLINE" or ui.party_ids.size() >= World.PARTY_LIMIT))
+	var reason := Rules.party_invite_reason(ui.career,id)
+	invite.disabled = busy or (not joined and (status != "ONLINE" or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
+	invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
 	actions.add_child(invite)
+	if not joined and not reason.is_empty():
+		panel.add_child(ui._label(reason,11,MUTED,false))
 	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
@@ -362,7 +371,39 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
 
+static func _open_request_count(state: Dictionary) -> int:
+	var total := 0
+	for request in state["friend_requests"].values():
+		total += int(request.get("status","") in ["PENDING","INCOMING"])
+	return total
+
 static func _social_invites(ui, state: Dictionary) -> void:
+	var requests: VBoxContainer = ui._card(ui.page_container,"FRIEND REQUESTS","",0)
+	requests.name = "SocialFriendRequests"
+	requests.add_child(ui._label("3 REQUESTS PER DAY · REPLY NEXT DAY",12,MUTED,false))
+	var open_count := 0
+	for key in state["friend_requests"]:
+		var id := str(key)
+		var entry: Dictionary = state["friend_requests"][key]
+		if entry.get("status","") not in ["PENDING","INCOMING","DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
+			continue
+		var p := World.profile(ui.career,id)
+		if p.is_empty():
+			continue
+		open_count += 1
+		var contact: VBoxContainer = ui._card(requests,"","",0)
+		contact.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
+		contact.add_child(ui._label("%s · %s %d" % [ui._t(str(entry["status"])),ui._t("DAY"),int(entry.get("due",entry.get("resolved",0)))],12,MUTED,false))
+		friendship_controls(ui,contact,id)
+	if open_count == 0:
+		requests.add_child(ui._label("No open requests. Meet players in matches first.",12,MUTED,false))
+	if not state["legacy_contacts"].is_empty():
+		var legacy: VBoxContainer = ui._card(ui.page_container,"LEGACY CONTACTS","",0)
+		legacy.add_child(ui._label("These old connections need renewed consent. Match history is preserved.",12,MUTED,false))
+		for id in state["legacy_contacts"].slice(0,20):
+			var p := World.profile(ui.career,str(id))
+			if not p.is_empty():
+				legacy.add_child(ui._profile_button(str(id),"%s · %d ELO" % [p["name"],int(p["elo"])],28))
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	inbox.name = "SocialInvites"
 	if state["invites"].is_empty():
@@ -378,7 +419,9 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
-		accept.disabled = ui.match_busy or ui.activity_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id))
+		var reason := Rules.party_reason(ui.career,str(id))
+		accept.disabled = ui.match_busy or ui.activity_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id)) or not reason.is_empty()
+		accept.tooltip_text = ui._t(reason) if not reason.is_empty() else accept.text
 		row.add_child(accept)
 		var decline: Button = ui._button("DECLINE", Callable(ui, "_respond_invite").bind(str(id), false), false)
 		decline.disabled = ui.match_busy or ui.activity_busy
@@ -515,10 +558,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 	if id != "you":
 		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [ui._t(Rules.personality(id)), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
-		var action: Button = ui._button("REMOVE FRIEND" if friend else "ADD FRIEND", Callable(ui, "_set_friend").bind(id, not friend), not friend)
-		action.disabled = ui.match_busy
-		action.disabled = ui.match_busy or Rules.is_blocked(ui.career, id)
-		info.add_child(action)
+		friendship_controls(ui,info,id)
 		if friend:
 			info.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
 			bond_panel(ui, info, id)
@@ -680,6 +720,47 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			line.add_child(label)
 			line.add_child(ui._label("%.1f" % float(values[key]), 12, GREEN, true))
 			panel.add_child(ui._progress(float(values[key]), GREEN))
+
+
+static func friendship_controls(ui, parent: Control, id: String) -> void:
+	var status := Rules.friend_status(ui.career,id)
+	var reason := Rules.friend_request_reason(ui.career,id)
+	var row := HFlowContainer.new()
+	parent.add_child(row)
+	if status == "FRIEND":
+		var remove: Button = ui._button("REMOVE FRIEND", Callable(ui,"_set_friend").bind(id,false),false)
+		remove.disabled = ui.match_busy or ui.activity_busy
+		row.add_child(remove)
+		return
+	if status == "PENDING":
+		row.add_child(ui._label("REQUEST PENDING · RESPONSE TOMORROW",12,MUTED,true))
+		var cancel: Button = ui._button("CANCEL REQUEST",Callable(ui,"_cancel_friend_request").bind(id),false)
+		cancel.disabled = ui.match_busy or ui.activity_busy
+		row.add_child(cancel)
+		return
+	if status == "INCOMING":
+		var accept: Button = ui._button("ACCEPT FRIEND REQUEST",Callable(ui,"_respond_friend_request").bind(id,true),true)
+		var eligibility := Rules.friend_accept_reason(ui.career,id)
+		accept.disabled = ui.match_busy or ui.activity_busy or not eligibility.is_empty()
+		accept.tooltip_text = ui._t(eligibility) if not eligibility.is_empty() else accept.text
+		row.add_child(accept)
+		var decline: Button = ui._button("DECLINE",Callable(ui,"_respond_friend_request").bind(id,false),false)
+		decline.disabled = ui.match_busy or ui.activity_busy
+		row.add_child(decline)
+		return
+	var request: Button = ui._button("SEND FRIEND REQUEST",Callable(ui,"_set_friend").bind(id,true),true)
+	request.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+	row.add_child(request)
+	if not reason.is_empty():
+		var explanation: Label = ui._label(reason,11,MUTED,false)
+		explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(explanation)
+	var state := Rules.social(ui.career)
+	var played := int(state["shared_matches"].get(id,{}).get("played",0))
+	var trust := int(Dialogue.bond(state,id)["trust"])
+	parent.add_child(ui._label("%s: %d · %s: %d/100" % [ui._t("PLAYED TOGETHER"),played,ui._t("TRUST"),trust],11,MUTED,false))
+	if status in ["DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
+		parent.add_child(ui._label("LAST REQUEST: " + status,11,MUTED,false))
 
 
 static func sorted_friends(s: Dictionary) -> Array:
@@ -851,7 +932,7 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 		if not direct and Rules.is_friend(ui.career, id):
 			card.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
 		elif not direct and not Rules.is_blocked(ui.career, id):
-			card.add_child(ui._button("ADD FRIEND", Callable(ui, "_set_friend").bind(id, true), false))
+			friendship_controls(ui,card,id)
 		card.add_child(ui._label("One attempt per game day. A failed search is not proof.", 11, MUTED, false))
 	for entry in info["log"].slice(0, 5):
 		card.add_child(ui._label("%s %d · %s · %s" % [ui._t("DAY"), int(entry["day"]), ui._t(Accounts.CLUE_LABELS.get(entry["method"], "")), ui._t(str(responses.get(entry["reply"], "")))], 11, MUTED, false))
