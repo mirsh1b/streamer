@@ -66,8 +66,10 @@ func _initialize() -> void:
 	for i in range(5):
 		assert(not Aim.ranked(c,str(p["id"]),"RIFLE",i).is_empty())
 	assert(int(c["elo"])==elo and int(c["matches"])==0)
+	Aim.state(c)["elo"] = 1000
 	var events := Aim.daily_events(c)
 	assert(events.size()==2)
+	assert(int(events[0]["max_elo"])==1250 and int(events[1]["max_elo"])==0)
 	var reg: Dictionary = events[0]
 	var evening: Dictionary = events[1]
 	var id := str(reg["id"])
@@ -199,6 +201,10 @@ func _initialize() -> void:
 		assert(Calendar.begin(c,"AIM_DUEL"))
 	assert(not Calendar.begin(c,"AIM_DUEL"))
 	assert(int(Calendar.state(c)["energy"])==52)
+	for i in range(5):
+		assert(Calendar.begin(c,"AIM_DUEL",true))
+	assert(not Calendar.begin(c,"AIM_DUEL",true))
+	assert(int(Calendar.state(c)["energy"])==12)
 	print("PASS: stat weighting, 300 duels, independent Elo, eight-player bracket and calendar limits.")
 	quit()
 

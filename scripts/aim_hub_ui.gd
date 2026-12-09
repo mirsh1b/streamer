@@ -283,14 +283,15 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		r.add_child(value)
 	var right := column(content)
 	var today := panel(right, _localized(ui, "TODAY", "ДУЭЛИ СЕГОДНЯ"))
-	today.add_child(label("%d / %d" % [int(cal["aim"]), Calendar.MAX_AIM], 26, ORANGE))
+	today.add_child(label("%d / %d" % [int(cal["aim"]), Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM], 26, ORANGE))
 	var slots := row(today, 4)
-	for i in range(Calendar.MAX_AIM):
+	for i in range(Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM):
 		var c := ColorRect.new()
 		c.color = ORANGE if i < int(cal["aim"]) else Color("#34373b")
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.custom_minimum_size.y = 7
 		slots.add_child(c)
+	line(today,_localized(ui,"Cup map allowance","Лимит с кубками"),str(Calendar.MAX_AIM_CUP))
 	line(today, _localized(ui, "Energy", "Энергия"), "%d / 100" % int(cal["energy"]))
 	meter(today, float(cal["energy"]))
 	var rules := panel(right, _localized(ui, "MATCH RULES", "ПРАВИЛА ДУЭЛИ"))
@@ -447,6 +448,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		var statuses := {"OPEN":_localized(ui,"Registration","Регистрация"),"PENDING":_localized(ui,"Soon","Скоро"),"STARTED":_localized(ui,"Playing","Идёт"),"FINISHED":_localized(ui,"Finished","Завершён"),"CANCELLED":_localized(ui,"Cancelled","Отменён")}
 		card.add_child(label("%s · %s · %d" % [Calendar.clock_text(int(event["close"])%1440),str(event["mode"]),int(event.get("capacity",8))],16,WHITE,true))
 		card.add_child(label("$%d · %d/%d · %s" % [Aim.prize_for(event,true)+Aim.prize_for(event,false),event["roster"].size(),int(event.get("capacity",8)),str(statuses.get(status,status))],13,ORANGE,true))
+		card.add_child(label((_localized(ui,"Up to","До")+" %d AIM Elo"%int(event["max_elo"])) if int(event.get("max_elo",0))>0 else _localized(ui,"Open rating","Без ограничения рейтинга"),12,MUTED,true))
 		var pick := action(card,_localized(ui,"VIEW BRACKET","СМОТРЕТЬ СЕТКУ"),Callable(ui,"_aim_pick_cup").bind(id),false,id==str(reg["id"]))
 		pick.name = "AimCupSelect_"+id
 		pick.disabled = ui.match_busy or ui.activity_busy
@@ -461,10 +463,11 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	conditions.name = "AimCupRegistration"
 	line(conditions,_localized(ui,"Opens","Открытие"),_cup_stamp(int(reg["open"])))
 	line(conditions,_localized(ui,"Deadline / start","Закрытие / старт"),_cup_stamp(int(reg["close"])))
+	line(conditions,_localized(ui,"AIM rating limit","Лимит рейтинга AIM"),str(int(reg["max_elo"])) if int(reg.get("max_elo",0))>0 else _localized(ui,"Open","Открытый"))
 	line(conditions,_localized(ui,"Winner prize","Приз чемпиона"),"$%d" % Aim.prize_for(reg,true))
 	line(conditions,_localized(ui,"Play five duels","Сыграть 5 дуэлей"),"%d / 5" % mini(5,int(s["played"])),GREEN if int(s["played"])>=5 else MUTED)
 	var reason := Aim.entry_reason(ui.career,str(reg["id"]))
-	var statuses := {"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок")}
+	var statuses := {"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок"),"RATING_LIMIT":_localized(ui,"Above rating limit — choose an open cup","Рейтинг выше лимита — выбери открытый кубок")}
 	if active:
 		var names := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
 		var final := Aim.is_final(cup)
@@ -480,7 +483,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		line(conditions,_localized(ui,"Play before","Сыграть до"),_cup_stamp(Aim.deadline_stamp(cup)))
 		var next := action(conditions,_localized(ui,"PLAY NEXT MAP","ИГРАТЬ СЛЕДУЮЩУЮ КАРТУ") if final else _localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
-		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty() or (int(ui.career["day"])-1)*1440+int(Calendar.state(ui.career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(cup)
+		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL",true).is_empty() or (int(ui.career["day"])-1)*1440+int(Calendar.state(ui.career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(cup)
 	else:
 		conditions.add_child(label(str(statuses.get(reason,_localized(ui,"Registration open","Регистрация открыта"))),15,GREEN if reason in ["","REGISTERED"] else ORANGE,true))
 		var enter := action(conditions,_localized(ui,"REGISTER","ЗАПИСАТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)

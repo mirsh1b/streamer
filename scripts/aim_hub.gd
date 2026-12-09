@@ -179,7 +179,7 @@ static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 				return true
 	return false
 
-static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -1) -> float:
+static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -1, first_prize: int = 200) -> float:
 	if p.has("retired_day") or not Activity.commitment(c,p,int(c.get("day",1)) if day<0 else day,0,true).is_empty():
 		return 0.0
 	var group := activity_group(c,p)
@@ -192,11 +192,13 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 		var club: Dictionary = c.get("club_market",{}).get("clubs",{}).get(tag,{})
 		for deal in club.get("roster",[]):
 			if deal is Dictionary and str(deal.get("id",""))==str(p.get("id","")):
-				# $200 is substantial to a low-paid player, negligible to a star.
+				# Compare the actual winner prize with a week of salary.
 				if cup:
-					weight *= clampf(200.0/maxf(200.0,float(deal.get("daily",0))*7.0),0.12,1.0)
+					weight *= clampf(float(first_prize)/maxf(float(first_prize),float(deal.get("daily",0))*7.0),0.03,1.0)
 				break
-	if not cup:
+	if cup:
+		weight *= clampf((60.0-float(Form.ensure(p)["fatigue"]))/30.0,0.0,1.0)
+	else:
 		var fatigue := float(Form.ensure(p)["fatigue"])
 		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
 		if _club_played_today(c,p,int(c.get("day",1)) if day<0 else day):
@@ -204,14 +206,21 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	return clampf(weight,0.0,1.0)
 
 # Weighted sampling without replacement; a low-weight pro can still enter.
-static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = []) -> Array:
+static func cup_rating(c: Dictionary,p: Dictionary) -> int:
+	# A low earned AIM rating cannot disguise elite mechanics.
+	var a := Attributes.ensure(p)
+	var average := (_weighted(a["attributes"],"RIFLE")+_weighted(a["attributes"],"PISTOL")+_weighted(a["attributes"],"AWP"))/3.0
+	var baseline := roundi(1000.0+(average-35.0)*24.0)
+	return maxi(baseline,rating(c,p))
+
+static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0) -> Array:
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id):
 			continue
-		var weight := activity_weight(c,p,true)
-		if weight<=0.0:
+		var weight := activity_weight(c,p,true,-1,first_prize)
+		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
 			continue
 		candidates.append({"id":id,"priority":-log(maxf(0.0000001,rng.randf()))/weight})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["priority"])<float(b["priority"]))
@@ -272,7 +281,7 @@ static func simulate(a: Dictionary, b: Dictionary, mode: String, seed_value: int
 	var momentum := 0.0
 	# First to 13. No draws.
 	while maxi(score[0], score[1]) < 13:
-		var chance := 1.0 / (1.0 + exp(-(sa - sb + momentum) / 17.0))
+		var chance := 1.0 / (1.0 + exp(-(sa - sb + momentum) / 22.0))
 		var winner := 0 if rng.randf() < clampf(chance, 0.08, 0.92) else 1
 		score[winner] += 1
 		momentum = clampf(momentum * 0.6 + (1.2 if winner == 0 else -1.2), -3.0, 3.0)
@@ -443,13 +452,14 @@ static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary
 	var day_start := (day-1)*1440
 	var opens := day_start+(480 if index==0 else 840)
 	var closes := day_start+(720 if index==0 else 1140)
-	var queue := _cup_candidates(c,rng,capacity)
+	var max_elo := int([1350,1250,0][posmod(day,3)]) if index==0 else 0
+	var queue := _cup_candidates(c,rng,capacity,[],first,max_elo)
 	var slots: Array = []
 	# A varying signup rush can fill the bracket well before the cutoff.
 	var span := rng.randi_range(90,closes-opens-1)
 	for i in range(queue.size()):
 		slots.append(opens+mini(closes-opens-1,floori(float(i)*span/maxi(1,capacity-1))))
-	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
+	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"max_elo":max_elo,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
 
 # Each confirmed entrant keeps their slot, even if somebody withdraws.
 static func draw_slots(reg: Dictionary) -> Array:
@@ -592,12 +602,15 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 	if now>=int(reg["close"]):
 		# Replace retired/suspended registrants at lock time, not after play begins.
 		for id in roster.duplicate():
-			if id!="you" and (World.profile(c,str(id)).is_empty() or World.profile(c,str(id)).has("retired_day") or Moderation.banned(c,str(id))):
+			if id=="you":
+				continue
+			var entrant := World.profile(c,str(id))
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0:
 				roster.erase(id)
 		if roster.size()<capacity:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(reg["seed"])+9871
-			roster.append_array(_cup_candidates(c,rng,capacity-roster.size(),roster))
+			roster.append_array(_cup_candidates(c,rng,capacity-roster.size(),roster,prize_for(reg,true),int(reg.get("max_elo",0))))
 		_start_registered_cup(c,reg)
 
 static func entry_reason(c: Dictionary, event_id: String = "") -> String:
@@ -622,6 +635,8 @@ static func entry_reason(c: Dictionary, event_id: String = "") -> String:
 		return "FULL"
 	if int(s["played"])<5:
 		return "QUALIFICATION"
+	if int(reg.get("max_elo",0))>0 and cup_rating(c,c)>int(reg["max_elo"]):
+		return "RATING_LIMIT"
 	return ""
 
 static func enter_cup(c: Dictionary, mode: String, _seed_value: int, event_id: String = "") -> bool:
@@ -709,6 +724,10 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
 		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id})
 		winners.append(a_id if result["won"] else b_id)
+		if a_id!="you":
+			_cup_load(a,result,true,int(c["day"]))
+		if b_id!="you":
+			_cup_load(b,result,false,int(c["day"]))
 		if a_id=="you" or b_id=="you":
 			own = _own_result(result,a,a_id,b_id)
 	if not own.is_empty():
@@ -760,6 +779,10 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 	_finish_cup(c,"CHAMPION" if winner=="you" else "ELIMINATED",prize_for(cup,winner=="you"))
 	return own
 
+static func _cup_load(p: Dictionary,result: Dictionary,side_a: bool,day: int) -> void:
+	var margin := float(int(result["our_score"])-int(result["enemy_score"]))*(1.0 if side_a else -1.0)
+	Form.update(p,"AIM_DUEL",day,1.0+margin/26.0,bool(result["won"])==side_a,result["rounds"].size(),true)
+
 static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: String, stage: int, index: int) -> String:
 	var a := World.profile(c, a_id)
 	var b := World.profile(c, b_id)
@@ -774,13 +797,16 @@ static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: St
 				var played := _series_map(a,b,cup,stage,index,maps.size())
 				maps.append(played)
 				wins[0 if played["won"] else 1] += 1
-				Form.update(a,"AIM_DUEL",int(c["day"]),1.0,bool(played["won"]),played["rounds"].size(),true)
-				Form.update(b,"AIM_DUEL",int(c["day"]),1.0,not bool(played["won"]),played["rounds"].size(),true)
+				_cup_load(a,played,true,int(c["day"]))
+				_cup_load(b,played,false,int(c["day"]))
 		var champion := a_id if wins[0]==2 else b_id
 		cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"%d:%d"%wins,"winner":champion,"best_of":3,"maps":maps,"forfeit":missing})
 		return champion
 	# Archived or missing contestants cannot crash an unattended bracket.
 	var result := simulate(a,b,str(cup["mode"]),int(cup["seed"])+stage*100+index) if not a.is_empty() and not b.is_empty() else {"won":not a.is_empty(),"our_score":13 if not a.is_empty() else 0,"enemy_score":0 if not a.is_empty() else 13}
+	if not a.is_empty() and not b.is_empty():
+		_cup_load(a,result,true,int(c["day"]))
+		_cup_load(b,result,false,int(c["day"]))
 	var winner := a_id if result["won"] else b_id
 	cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner})
 	return winner

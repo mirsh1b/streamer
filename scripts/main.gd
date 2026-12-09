@@ -3818,7 +3818,7 @@ func _aim_play(cup: bool = false) -> void:
 		aim_opponent = ""
 		_show_page("AIM")
 		return
-	if not Calendar.begin(career, "AIM_DUEL"):
+	if not Calendar.begin(career, "AIM_DUEL",cup):
 		return
 	var start := Calendar.stamp(career)
 	var result := Aim.cup_match(career) if cup else Aim.ranked(career, aim_opponent, aim_mode, randi())

@@ -18,6 +18,8 @@ const CUP_TIME := 1080
 const AIM_MINUTES := 15
 const AIM_ENERGY := 8
 const MAX_AIM := 6
+# Two full cup paths may require eleven maps in one day (5 + 6).
+const MAX_AIM_CUP := 11
 const TRAIN_MINUTES := 90
 const TRAIN_ENERGY := 28
 const MATCH_RESERVE := 90
@@ -61,7 +63,7 @@ static func minutes_to_morning(c: Dictionary) -> int:
 	var minute := int(state(c)["minute"])
 	return MORNING - minute if minute < MORNING else 1440 - minute + MORNING
 
-static func reason(c: Dictionary, kind: String) -> String:
+static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if not kind in ["FACEIT","OFFICIAL","TRIAL","TRAINING","REST","AIM_DUEL"]:
 		return "Unknown activity."
 	if kind == "FACEIT" and Moderation.banned(c, "you"):
@@ -73,7 +75,7 @@ static func reason(c: Dictionary, kind: String) -> String:
 	if kind == "AIM_DUEL":
 		duration = AIM_MINUTES
 		cost = AIM_ENERGY
-		if int(s["aim"]) >= MAX_AIM:
+		if int(s["aim"]) >= (MAX_AIM_CUP if cup else MAX_AIM):
 			return "Daily aim duel limit reached."
 	if minute < MORNING or minute + duration > NIGHT:
 		return "Not enough time today. Rest or advance to morning."
@@ -93,8 +95,8 @@ static func reason(c: Dictionary, kind: String) -> String:
 		return "Club match scheduled at 18:00. Leave time for it."
 	return ""
 
-static func begin(c: Dictionary, kind: String) -> bool:
-	if not reason(c, kind).is_empty():
+static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
+	if not reason(c, kind,cup).is_empty():
 		return false
 	var s := state(c)
 	if kind == "TRAINING":
