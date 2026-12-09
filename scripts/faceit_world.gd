@@ -838,6 +838,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				if record.is_empty():
 					continue
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.1)
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
@@ -978,6 +979,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			_append(record, entry, int(deltas[id]))
+			NPCParties.record_ranked(person,int(deltas[id]),day)
 			Activity.record(person,day,0,true)
 			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
 			Roles.experience(person, str(entry["role"]), 0.1)
@@ -1129,6 +1131,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["profile_match_id"] = match_id
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		_append(record, entry, int(deltas.get(id, 0)))
+		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
 		Activity.record(person,day,minute)
 		Form.update(person,"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(person, str(row["role"]), 0.1)
