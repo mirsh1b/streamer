@@ -83,7 +83,8 @@ static func social(ui) -> void:
 		var p := World.profile(ui.career, str(id))
 		if p.is_empty():
 			continue
-		var row := HBoxContainer.new()
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 8)
 		inbox.add_child(row)
 		var name_label: Label = ui._label("%s · expires day %d" % [p["name"], int(state["invite_expiry"].get(id, 0))], 13, WHITE, true)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -101,7 +102,9 @@ static func social(ui) -> void:
 		var p := World.profile(ui.career, str(id))
 		if p.is_empty() or (not ui.social_filter.is_empty() and not str(p["name"]).to_lower().contains(ui.social_filter.to_lower())):
 			continue
-		var row := HBoxContainer.new()
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("v_separation", 6)
 		friends.add_child(row)
 		var nickname: Button = ui._profile_button(str(id), "%s  ·  %s  ·  %d ELO" % [p["name"], Rules.label(int(p["elo"])), int(p["elo"])], 32)
 		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -390,6 +393,7 @@ static func conversation(ui, parent: Control) -> void:
 	if not id.is_empty():
 		var p := World.profile(ui.career, id)
 		if not p.is_empty():
+			card.add_child(ui._button("ALL MESSAGES", Callable(ui, "_clear_social_contact"), false))
 			card.add_child(ui._label(str(p["name"]), 22, WHITE, true))
 			bond_panel(ui, card, id)
 			var buttons := HFlowContainer.new()

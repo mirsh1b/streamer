@@ -92,6 +92,8 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = _t(value)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.clip_text = true
+	button.custom_minimum_size.x = 100
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 48
 	button.add_theme_font_size_override("font_size", 15 if button.text.length() > 24 else 17)
@@ -127,7 +129,7 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 func _build_shell() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -207,7 +209,11 @@ func _show_view(view: String) -> void:
 		_:
 			_build_home()
 	if not status.is_empty():
-		content.add_child(_label(status, 15, ORANGE, true))
+		var notice := _panel(content)
+		var message := _label(status, 15, ORANGE, true)
+		message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		notice.add_child(message)
+		content.move_child(notice.get_parent().get_parent(), 0)
 	if view_tween != null and view_tween.is_valid():
 		view_tween.kill()
 	content.modulate.a = 1.0
@@ -291,13 +297,15 @@ func _build_slots() -> void:
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
 		var info := SaveManager.slot_info(slot)
 		var card := _panel(content, 110)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 14)
+		row.add_theme_constant_override("v_separation", 8)
 		card.add_child(row)
 		var number := _label("%02d" % slot, 34, LIME)
 		number.custom_minimum_size.x = 57
 		row.add_child(number)
 		var details := VBoxContainer.new()
+		details.custom_minimum_size.x = 170
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(details)
 		if bool(info.get("damaged", false)):
@@ -399,7 +407,7 @@ func _finish_enter_game() -> void:
 	var script: Script = candidate.get_script()
 	if script == null or not script.can_instantiate():
 		candidate.free()
-		_load_failed("Career script did not compile. Check Godot output.")
+		_load_failed("Career script did not compile. " + _career_compile_diagnostic())
 		return
 	var tree := get_tree()
 	candidate.hide()
@@ -415,6 +423,23 @@ func _finish_enter_game() -> void:
 	tree.current_scene = candidate
 	hide()
 	queue_free()
+
+
+func _career_compile_diagnostic() -> String:
+	# Report the actual failing dependency paths, rather than suggesting that a save is damaged.
+	var failed := PackedStringArray()
+	var directory := DirAccess.open("res://scripts")
+	if directory != null:
+		for file in directory.get_files():
+			if not file.ends_with(".gd") or file == "main_menu.gd":
+				continue
+			var path := "res://scripts/" + file
+			var dependency := ResourceLoader.load(path, "Script") as Script
+			if dependency == null or not dependency.can_instantiate():
+				failed.append(file)
+	if failed.is_empty():
+		return "Check Godot output for the first SCRIPT ERROR."
+	return "Check Godot output. Affected scripts: " + ", ".join(failed)
 
 
 func _load_failed(reason: String) -> void:

@@ -2000,7 +2000,9 @@ func _process(delta: float) -> void:
 		clock_save_minutes = 0
 	if floori(float(now) / 60.0) != floori(float(minute) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX"]:
-			_show_page(active_page)
+			# Never destroy a focused search field when the game clock ticks.
+			if active_page != "SOCIAL" or not get_viewport().gui_get_focus_owner() is LineEdit:
+				_show_page(active_page)
 
 
 func _toggle_clock() -> void:
@@ -2271,6 +2273,12 @@ func _open_social_contact(id: String) -> void:
 	if not FaceitRules.is_friend(career, id):
 		return
 	social_contact_id = id
+	_show_page("SOCIAL")
+	page_scroll.set_deferred("scroll_vertical", 0)
+
+
+func _clear_social_contact() -> void:
+	social_contact_id = ""
 	_show_page("SOCIAL")
 
 

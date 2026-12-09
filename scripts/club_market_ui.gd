@@ -44,13 +44,13 @@ static func build(ui) -> void:
 		ui._career_line(info,"CASH $%d · DAILY WAGES $%d" % [b["cash"],Market.wage_bill(c,tag)],true)
 		if int(b["cash"]) < 0:
 			ui._career_line(info,"FINANCIAL DEFICIT — new signings blocked.",true)
-		var projected := Market.SPONSOR[int(b["tier"])]-Market.OPERATIONS[int(b["tier"])]-Market.wage_bill(c,tag)
+		var projected: int = int(Market.SPONSOR[int(b["tier"])]) - int(Market.OPERATIONS[int(b["tier"])]) - Market.wage_bill(c, tag)
 		ui._career_line(info,"Projected 7-day operating balance: $%d (excluding transfers and prizes)" % (projected*7))
 		ui._career_line(info,"SPONSORS $%d · PRIZES $%d · WAGES PAID $%d · OPERATIONS $%d" % [b["sponsor"],b["prizes"],b["wages"],b["operations"]])
 		ui._career_line(info,"TRANSFER IN $%d · TRANSFER OUT $%d · BONUSES $%d" % [b["transfer_in"],b["transfer_out"],b["bonuses"]])
 		var starters := {}
 		var human: Dictionary = Pro.state(c)["contract"]
-		var include := human.get("tag","")==tag and int(Pro.state(c)["bench_since"])==0
+		var include: bool = str(human.get("tag", "")) == tag and int(Pro.state(c)["bench_since"]) == 0
 		for p in Market.lineup(c,tag,include):
 			starters[p["id"]] = true
 		if include:

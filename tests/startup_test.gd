@@ -7,6 +7,13 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	# Check every dependency before touching even the isolated test saves.
+	var directory := DirAccess.open("res://scripts")
+	assert(directory != null)
+	for filename in directory.get_files():
+		if filename.ends_with(".gd"):
+			var script := load("res://scripts/" + filename) as Script
+			assert(script != null and script.can_instantiate(), "Script cannot compile: " + filename)
 	var saves := root.get_node("SaveManager")
 	var folder := "user://startup_regression_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory", folder)
@@ -42,6 +49,10 @@ func _run() -> void:
 	assert(current_scene.get("career")["faceit_players"].size() == 1000)
 	var page := current_scene.get("page_container") as Control
 	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
+	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "OVERVIEW"]:
+		current_scene.call("_show_page", tab)
+		await process_frame
+		assert(page.get_child_count() > 0, "Empty career page: " + tab)
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw

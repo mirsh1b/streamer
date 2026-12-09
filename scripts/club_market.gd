@@ -78,7 +78,7 @@ static func state(c: Dictionary) -> Dictionary:
 				if p.is_empty() or used.has(p["id"]):
 					continue
 				used[p["id"]] = true
-				var days := 7 + posmod(str(p["id"]).hash(), CONTRACT_DAYS[tier])
+				var days: int = 7 + posmod(str(p["id"]).hash(), int(CONTRACT_DAYS[tier]))
 				roster.append(_new_deal(p,tier,role,int(c["day"]),days))
 			s["clubs"][tag] = {"tag":tag,"tier":tier,"cash":START_CASH[tier],"roster":roster,"income":0,"wages":0,"operations":0,"transfer_in":0,"transfer_out":0,"prizes":0,"bonuses":0,"sponsor":0,"ledger":[]}
 	c["club_market"] = s
@@ -117,7 +117,7 @@ static func affordable(c: Dictionary, tag: String, daily: int, fee: int = 0, bon
 		return false
 	# Keep 14 days of committed expenditure after a signing; bonuses estimated at two weekly wins.
 	var tier := int(b["tier"])
-	var required := fee+14*(wage_bill(c,tag)+daily+OPERATIONS[tier])+4*bonus
+	var required: int = fee + 14 * (wage_bill(c, tag) + daily + int(OPERATIONS[tier])) + 4 * bonus
 	return int(b["cash"]) >= required
 
 static func transfer(c: Dictionary, origin: String, destination: String, fee: int) -> void:

@@ -12,7 +12,7 @@ const ACTIONS = ["CHECKIN", "PRAISE", "TACTICS", "APOLOGY"]
 static func render(intent: String, variant: int, language: String = "en") -> String:
 	var lang := 1 if language == "ru" else 0
 	var key := intent if LINES.has(intent) else "CHECKIN"
-	var n := posmod(variant, 512)
+	var n: int = posmod(variant, 512)
 	var a := n % 8
 	var mid := floori(float(n) / 8.0) % 8
 	var z := floori(float(n) / 64.0) % 8
@@ -64,7 +64,7 @@ static func emit(c: Dictionary, s: Dictionary, id: String, intent: String, sourc
 	s["dialogue_serial"] = serial
 	var variant := absi(("%s:%d:%s:%s" % [id, serial, intent, style(id)]).hash()) % 512
 	# Stable temperament influences the opening; all variants remain available across NPCs.
-	var tone := STYLES.find(style(id))
+	var tone: int = STYLES.find(style(id))
 	variant = (variant - variant % 8) + posmod(variant + tone, 8)
 	if value["last_intent"] == intent and int(value["last_variant"]) == variant:
 		variant = (variant + 1) % 512
@@ -101,7 +101,7 @@ static func contact(c: Dictionary, s: Dictionary, id: String, action: String) ->
 	emit(c, s, id, action, "DIRECT")
 	return true
 
-static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionary, reaction: Dictionary, teammate: Dictionary) -> Dictionary:
+static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionary, reaction: Dictionary, _teammate: Dictionary) -> Dictionary:
 	var won := bool(result.get("won", false))
 	var rating := float(result.get("player_rating", 1.0))
 	var stress := float(reaction.get("stress", 0.0))
