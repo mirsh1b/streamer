@@ -177,6 +177,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	control.add_child(status)
 	var selectors := row(control,5)
 	var weapon := OptionButton.new()
+	weapon.clip_text = true
 	weapon.name = "DMWeapon"
 	weapon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for w in DM.WEAPONS:
@@ -185,6 +186,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	weapon.item_selected.connect(Callable(ui,"_dm_weapon_changed"))
 	selectors.add_child(weapon)
 	var style_picker := OptionButton.new()
+	style_picker.clip_text = true
 	style_picker.name = "DMStyle"
 	style_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var choices := DM.styles(ui.dm_weapon)
@@ -272,6 +274,11 @@ static func _build_records(ui,root: Control) -> void:
 	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",380)
 	var summary := label("",14,PURPLE,true)
 	box.add_child(summary)
+	box.add_child(label(localize(ui,"Выберите ник в таблице для сравнения с вашим рекордом за 30 дней.","Select a nickname to compare with your 30-day personal best."),13,MUTED,true))
+	var comparison := label("",15,WHITE,true)
+	comparison.name = "DMComparison"
+	comparison.custom_minimum_size.y = 48
+	box.add_child(comparison)
 	var update := func(_index: int):
 		var indices := [map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected]
 		ui.set_meta("dm_record_filters",indices)
@@ -281,6 +288,9 @@ static func _build_records(ui,root: Control) -> void:
 	_render_records(ui,tree,summary,[map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected])
 
 static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void:
+	var comparison := summary.get_parent().get_node_or_null("DMComparison") as Label
+	if is_instance_valid(comparison):
+		comparison.text = ""
 	tree.clear()
 	var head := tree.create_item()
 	var map_filter := str(DM.MAPS[int(indices[0])-1]) if int(indices[0])>0 else ""
@@ -303,22 +313,23 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 	box_record_note(ui,summary)
 	# Select a public record to compare it with your own matching best.
 	for item in head.get_children():
-		item.set_selectable(0,true)
 		var rank_index := item.get_index()
-		item.set_metadata(0,best[rank_index])
+		var record: Dictionary = best[rank_index]
+		item.set_selectable(0,str(record.get("id",""))!="you")
+		item.set_metadata(0,record)
 	if not tree.has_meta("dm_compare_connected"):
 		tree.set_meta("dm_compare_connected",true)
 		tree.item_selected.connect(func():
 			var selected := tree.get_selected()
-			if selected==null: return
+			if selected==null or not is_instance_valid(comparison): return
 			var record: Dictionary = selected.get_metadata(0)
 			var result := DM.compare_records(ui.career,str(record.get("id","")),str(record.get("map","")),str(record.get("weapon","")),Rules.level(int(record.get("elo",0))))
 			if result.is_empty():
-				summary.text = localize(ui,"Нет сопоставимого личного рекорда за 30 дней.","No comparable personal best in the last 30 days.")
+				comparison.text = str(record.get("name",""))+" · "+localize(ui,"Нет сопоставимого личного рекорда за 30 дней.","No comparable personal best in the last 30 days.")
 				return
 			var own: Dictionary = result["player"]
 			var rival: Dictionary = result["npc"]
-			summary.text = localize(ui,"Вы / соперник · лучшие 15 мин за 30 дней","You / opponent · best 15 min in 30 days")+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
+			comparison.text = localize(ui,"Вы / ","You / ")+str(record.get("name",""))+" · "+str(result["map"])+" · "+str(result["weapon"])+" · "+localize(ui,"Ур. ","Lvl ")+str(result["level"])+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
 
 static func box_record_note(ui,summary: Label) -> void:
 	summary.tooltip_text = localize(ui,"Старые сохранения содержат только прежние абсолютные рекорды. Новая разбивка заполняется с новых тренировок.","Old saves contain only previous absolute records. New breakdowns fill as new sessions are played.")
