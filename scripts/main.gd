@@ -1,5 +1,6 @@
 extends Control
 const MatchAnalysis = preload("res://scripts/match_analysis.gd")
+const Memories = preload("res://scripts/career_memories.gd")
 const PlayerMail = preload("res://scripts/player_mail.gd")
 const CareerNetwork = preload("res://scripts/career_network.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
@@ -280,6 +281,7 @@ func _ready() -> void:
 	PlayerMail.sync(career)
 	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)
+	Memories.legacy(career,{"match_archive":FaceitAccounts.primary(career,"match_archive",[]),"stats_totals":FaceitAccounts.primary(career,"stats_totals",{})})
 	Awards.close_before(career, int(career["day"]))
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	startup_stage = "Preparing interface"
@@ -4102,7 +4104,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS"]:
 		return
 	social_tab = tab
 	_show_page("SOCIAL")

@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
@@ -991,13 +992,18 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		maybe_invite(career,id,bool(result["won"]),rng)
 		if not msg.is_empty():
 			chat.append("%s: %s" % [p["name"], Dialogue.render(str(msg["intent"]), int(msg["variant"]))])
+	var rival_personalities := {}
+	for p in lobby.get("theirs", []):
+		rival_personalities[str(p["id"])] = personality(str(p["id"]))
+	Memories.rivals(s,result,int(career["day"]),rival_personalities)
+	for note in result.get("rival_notes",[]):
+		var kind := str(note["kind"])
+		if kind == "RESPECT" or kind == "REVENGE":
+			Dialogue.adjust(s,str(note["id"]),3,1,-1)
+		elif kind == "TEASE":
+			Dialogue.adjust(s,str(note["id"]),-1,0,2)
 	for p in lobby.get("theirs", []):
 		var id := str(p["id"])
-		var rivals: Dictionary = s["rivals"]
-		var record: Dictionary = rivals.get(id, {"played": 0, "wins": 0})
-		record["played"] = int(record["played"]) + 1
-		record["wins"] = int(record["wins"]) + int(bool(result["won"]))
-		rivals[id] = record
 		if not _blocked(s,id) and not id in s["muted"]:
 			_remember(career,s,id,impression,{},true)
 			if float(impression["impact"]) >= 0.65 and int(impression["duel_wins"].get(id,0)) >= 2:

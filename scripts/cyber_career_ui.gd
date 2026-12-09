@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -7,7 +8,7 @@ const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
-const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY"]
+const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY","MUSEUM"]
 
 static func loc(ui, en: String, ru: String) -> String:
 	return ru if ui.ui_language == "ru" else en
@@ -18,7 +19,7 @@ static func tabs(ui) -> HFlowContainer:
 	bar.add_theme_constant_override("h_separation",5)
 	bar.add_theme_constant_override("v_separation",5)
 	ui.page_container.add_child(bar)
-	var labels := [loc(ui,"Dynamics & transfers","Динамика и трансферы"),loc(ui,"Progress & reputation","Прогресс и репутация"),loc(ui,"Achievements","Достижения"),loc(ui,"Career history","История карьеры")]
+	var labels := [loc(ui,"Dynamics & transfers","Динамика и трансферы"),loc(ui,"Progress & reputation","Прогресс и репутация"),loc(ui,"Achievements","Достижения"),loc(ui,"Career history","История карьеры"),loc(ui,"Museum","Музей")]
 	for i in range(TABS.size()):
 		var key: String = TABS[i]
 		var button: Button = Button.new()
@@ -54,6 +55,9 @@ static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summa
 	Design.metric(ui,metrics,loc(ui,"Top 20","Топ-20"),str(own.get("top20",0)),Design.PINK)
 	Design.metric(ui,metrics,loc(ui,"Best player","Игрок года"),str(own.get("number_one",0)),Design.VIOLET)
 	AwardsUI.profile(ui,honors,"you")
+	var museum := Design.accent_card(ui,ui.page_container,loc(ui,"CAREER MUSEUM","МУЗЕЙ КАРЬЕРЫ"),"",Design.GOLD)
+	frame(museum).name = "CareerMuseumGroup"
+	_museum(ui,museum)
 	honors.add_child(ui._button(loc(ui,"OPEN AWARDS","ОТКРЫТЬ НАГРАДЫ"),Callable(ui,"_show_page").bind("AWARDS"),true))
 	var transfers := Design.accent_card(ui,ui.page_container,loc(ui,"TRANSFER HISTORY","ИСТОРИЯ ТРАНСФЕРОВ"),"",Design.VIOLET)
 	frame(transfers).name = "CareerTransferHistoryGroup"
@@ -77,7 +81,7 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 			var selected: bool = str(b.get_meta("career_tab",""))==key
 			b.set_pressed_no_signal(selected)
 			Design.action(b,selected,Design.PINK if selected else Design.CYAN)
-	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerTransferHistoryGroup":key=="HISTORY"}
+	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerMuseumGroup":key=="MUSEUM","CareerTransferHistoryGroup":key=="HISTORY"}
 	for node_name in states:
 		var node := ui.page_container.find_child(node_name,true,false) as Control
 		if node != null:
@@ -244,3 +248,49 @@ static func _filter(ui,bar: Control,contracts: Control,trials: Control,key: Stri
 			var selected: bool = child.get_meta("offer_filter","")==key
 			child.set_pressed_no_signal(selected)
 			Design.action(child,selected,Design.CYAN)
+
+static func _museum(ui,parent: Control) -> void:
+	var m := Memories.museum(ui.career)
+	var entries: Dictionary = m["unlocked"]
+	var labels := {"FIRST_CONTRACT":loc(ui,"First pro contract","Первый профессиональный контракт"),"FIRST_TROPHY":loc(ui,"First team trophy","Первый командный трофей"),"FIRST_PRO_WIN":loc(ui,"First FACEIT win against a pro","Первая победа над про на FACEIT"),"WORLD_TOP20":loc(ui,"World Top 20 (annual awards)","Топ-20 мира (итоги года)"),"MILLION":loc(ui,"Career income $1,000,000","Заработан $1 000 000"),"MAJOR":loc(ui,"Played at a Major","Участие в Major")}
+	parent.add_child(ui._label(loc(ui,"Unlocked %d / %d · Recorded income $%d","Открыто %d / %d · Учтённый доход $%d") % [entries.size(),Memories.MILESTONES.size(),Memories.income(ui.career)],14,Design.GOLD,true))
+	var note: Label = ui._label(loc(ui,"Earned from actual results, not tasks. Old saves may have unknown dates. Major requires an actual Major event.","Только реальные результаты. У старых сохранений дата может быть неизвестна. Major требует настоящего турнира Major."),12,Design.MUTED,false)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(note)
+	var grid := GridContainer.new()
+	grid.columns = 2 if Design.width(ui)>=760.0 else 1
+	grid.add_theme_constant_override("h_separation",16)
+	grid.add_theme_constant_override("v_separation",6)
+	parent.add_child(grid)
+	for key in Memories.MILESTONES:
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_theme_constant_override("separation",1)
+		grid.add_child(box)
+		var entry := Memories.dictionary(entries.get(key))
+		var title: Label = ui._label(("◆ " if not entry.is_empty() else "◇ ")+str(labels[key]),13,Design.GOLD if not entry.is_empty() else Design.MUTED,true)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(title)
+		var detail := loc(ui,"Not unlocked","Не открыто")
+		if not entry.is_empty():
+			var day := int(entry.get("day",0))
+			detail = loc(ui,"Day %d","День %d")%day if day>0 else loc(ui,"Date unknown","Дата неизвестна")
+			if not str(entry.get("detail","")).is_empty(): detail += " · "+str(entry["detail"])
+		var description: Label = ui._label(detail,12,Design.WHITE if not entry.is_empty() else Design.MUTED,false)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(description)
+	parent.add_child(HSeparator.new())
+	var best: Dictionary = m["best"]
+	parent.add_child(ui._label(loc(ui,"CAREER RECORD · BEST MATCH","РЕКОРД КАРЬЕРЫ · ЛУЧШИЙ МАТЧ"),15,Design.GOLD,true))
+	if best.is_empty():
+		parent.add_child(ui._label(loc(ui,"No completed matches recorded.","Пока нет завершённых матчей."),13,Design.MUTED,false))
+		return
+	var detail := "%.2f rating · %s"%[float(best.get("rating",0.0)),str(best.get("source",""))]
+	if not str(best.get("map","")).is_empty(): detail += " · "+str(best["map"])
+	if not str(best.get("score","")).is_empty(): detail += " · "+str(best["score"])
+	if int(best.get("kills",-1))>=0: detail += " · %d/%d K/D"%[int(best["kills"]),int(best.get("deaths",0))]
+	var day := int(best.get("day",0))
+	detail += " · "+(loc(ui,"Day %d","День %d")%day if day>0 else loc(ui,"Date unknown","Дата неизвестна"))
+	var record: Label = ui._label(detail,14,Design.WHITE,true)
+	record.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(record)

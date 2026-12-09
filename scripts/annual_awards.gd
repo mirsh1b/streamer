@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 
 # Awards use completed official cups only, not Elo, training, trial maps or
 # repeatable friendlies. All data belongs to the individual career save.
@@ -237,6 +238,8 @@ static func close_before(c: Dictionary, day: int) -> void:
 			var h := _honor(s, row)
 			var rank := int(row["rank"])
 			h["top20"] = int(h["top20"]) + 1
+			if str(row["id"]) == "you":
+				Memories.unlock(c,"WORLD_TOP20",day,"%d · #%d" % [year,rank])
 			h["top5"] = int(h["top5"]) + int(rank <= 5)
 			h["number_one"] = int(h["number_one"]) + int(rank == 1)
 			h["best_rank"] = mini(int(h["best_rank"]), rank)

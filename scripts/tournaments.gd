@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 
@@ -136,6 +137,8 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			result["opponent"] = second["name"]
 			result["official_cup"] = not regular
 			Pro.record(c, false, result)
+			if not regular and (bool(event.get("major",false)) or "major" in str(event.get("name","")).to_lower().split(" ")):
+				Memories.unlock(c,"MAJOR",day,str(event["name"]))
 			var career_state := ContractData.state(c)
 			if not regular: career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
 			if not career_state["history"].is_empty():
@@ -200,8 +203,12 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 			var p := ContractData.state(c)
 			p["balance"] = int(p["balance"]) + personal
 			Market.post(c,tag,"bonuses",-personal)
+			var before_income := Memories.income(c)
 			s["player_prize"] = int(s["player_prize"]) + personal
+			Memories.income_changed(c,before_income)
 			s["player_titles"] = int(s["player_titles"]) + int(tag == champion)
+			if tag == champion:
+				Memories.unlock(c,"FIRST_TROPHY",int(e["start"])+3,str(e["name"])+" · "+str(tag))
 			if tag == champion and e["tier"] == "T1":
 				p["t1_titles"] = int(p["t1_titles"])+1
 			Pro.note(c, "%s / %s: tournament prize $%d." % [e["name"], tag, personal])

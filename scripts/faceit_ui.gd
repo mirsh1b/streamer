@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const SkinUI = preload("res://scripts/skin_market_ui.gd")
@@ -139,9 +140,9 @@ static func social(ui) -> void:
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
-	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
+	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"]]:
 		var key := str(item[0])
-		var title: String = ui._t(str(item[1]))
+		var title: String = ("СОПЕРНИКИ" if ui.ui_language=="ru" else "RIVALS") if key=="RIVALS" else ui._t(str(item[1]))
 		if key == "INVITES":
 			var pending: int = state["invites"].size()
 			if pending > 0:
@@ -187,6 +188,8 @@ static func social(ui) -> void:
 			community(ui)
 		"FILTERS":
 			_social_filters(ui, state)
+		"RIVALS":
+			_rival_list(ui,state)
 		_:
 			_social_workspace(ui, state, contacts)
 
@@ -1023,7 +1026,9 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
 		var shared_card: VBoxContainer = ui._card(parent, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
-		var rival: Dictionary = Rules.social(ui.career)["rivals"].get(id, {})
+		var rival: Dictionary = Memories.dictionary(Rules.social(ui.career)["rivals"].get(id))
+		if int(rival.get("played",0))>0:
+			_rival_card(ui,parent,Rules.social(ui.career),id,rival)
 		shared_card.add_child(ui._label(ui._t("Against: %d games · %d wins | Disputes: %d") % [int(rival.get("played", 0)), int(rival.get("wins", 0)), int(shared.get("conflicts", 0))], 12, WHITE, true))
 		if int(shared.get("rated", 0)) > 0:
 			shared_card.add_child(ui._label(ui._t("Average teammate rating: %.2f") % (float(shared.get("rating_sum", 0.0)) / int(shared["rated"])), 12, WHITE, true))
@@ -1065,6 +1070,12 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 			card.add_child(ui._label(Dialogue.localize_legacy(str(line),ui.ui_language), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
 	var state := Rules.social(ui.career)
+	for note in Memories.array(result.get("rival_notes")):
+		var id := str(note.get("id",""))
+		if not id in state["muted"] and not id in state["blocked"]:
+			var remark: Label = ui._label(str(note.get("name",id))+": "+_rival_remark(ui,str(note.get("kind",""))),13,WHITE,false)
+			remark.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			card.add_child(remark)
 	var new_followers: Array = result.get("new_followers",[])
 	for follower in new_followers:
 		var id := str(follower)
@@ -1492,3 +1503,82 @@ static func moderation_center(ui, parent: Control) -> void:
 		card.add_child(ui._label("#%d · %s · %s · %s · %s" % [int(item["number"]), ui._t("SENT REPORT" if outgoing else "REPORT AGAINST YOU"), name, ui._t(str(item["reason"])), ui._t(str(item["status"]))], 12, MUTED, false))
 		if item["status"] == "PENDING":
 			card.add_child(ui._label(ui._t("REVIEW DAY") + " %d" % int(item["due"]), 11, MUTED, false))
+
+static func _rival_remark(ui, kind: String) -> String:
+	var ru: bool = ui.ui_language=="ru"
+	match kind:
+		"REVENGE": return "Ладно, реванш за тобой. Увидимся в следующей катке." if ru else "Alright, you got your revenge. See you next match."
+		"RESPECT": return "Хорошо стрелял. В следующий раз будет сложнее." if ru else "Nice shots. Next time won't be so easy."
+		"TEASE": return "Опять попались друг другу? Придётся тебе ещё потренироваться." if ru else "You again? Looks like you need more practice."
+		"FAMILIAR": return "Снова знакомые лица. Увидимся ещё." if ru else "Familiar faces again. See you around."
+		_: return ""
+
+static func _rival_status_text(ui, s: Dictionary, id: String) -> String:
+	var status := Memories.rivalry_status(s,id,int(ui.career["day"]))
+	var ru: bool = ui.ui_language=="ru"
+	var labels := {"ENCOUNTER":"Знакомый соперник" if ru else "Familiar opponent","RIVAL":"Соперник" if ru else "Rival","RESPECT":"Уважительное соперничество" if ru else "Respectful rivalry","TENSE":"Напряжённые отношения" if ru else "Tense rivalry","FRIEND":"Друг и соперник" if ru else "Friend & rival","DORMANT":"Давно не встречались" if ru else "Inactive rivalry","BLOCKED":"Заблокирован" if ru else "Blocked"}
+	return str(labels.get(status,status))
+
+static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dictionary) -> void:
+	var ru: bool = ui.ui_language=="ru"
+	var card: VBoxContainer = ui._card(parent,"ЛИЧНОЕ СОПЕРНИЧЕСТВО" if ru else "HEAD TO HEAD",_rival_status_text(ui,s,id),0)
+	card.name = "RivalHistory"
+	var played := int(r.get("played",0))
+	var wins := clampi(int(r.get("wins",0)),0,played)
+	card.add_child(ui._label(("Матчи %d · победы %d · поражения %d" if ru else "Matches %d · wins %d · losses %d") % [played,wins,played-wins],14,WHITE,true))
+	if int(r.get("tracked",0))>0:
+		card.add_child(ui._label(("Личные убийства / смерти: %d / %d · учтено карт %d" if ru else "Direct kills / deaths: %d / %d · tracked maps %d") % [int(r.get("kills",0)),int(r.get("deaths",0)),int(r["tracked"])],12,GREEN,true))
+	var thread := Memories.array(Memories.dictionary(s.get("dm_threads")).get(id))
+	card.add_child(ui._label(("Сообщений в истории: %d" if ru else "Retained messages: %d") % thread.size(),12,MUTED,false))
+	if not thread.is_empty():
+		var chat: Button = ui._button("ПЕРЕПИСКА" if ru else "OPEN CHAT",Callable(ui,"_open_social_contact").bind(id),false)
+		chat.disabled = not Rules.can_message(ui.career,id)
+		card.add_child(chat)
+	var recent := Memories.array(r.get("recent")).duplicate()
+	recent.reverse()
+	for raw in recent.slice(0,5):
+		var entry := Memories.dictionary(raw)
+		var line := ("День %d" if ru else "Day %d")%int(entry.get("day",0))+" · "+str(entry.get("map",""))+" · "+str(entry.get("score",""))
+		if bool(entry.get("known",false)): line += " · %d/%d"%[int(entry.get("kills",0)),int(entry.get("deaths",0))]
+		var label: Label = ui._label(line,12,GREEN if bool(entry.get("won",false)) else MUTED,false)
+		card.add_child(label)
+		if entry.has("remark") and not id in s.get("blocked",[]) and not id in s.get("muted",[]):
+			var quote: Label = ui._label(_rival_remark(ui,str(entry["remark"])),12,MUTED,false)
+			quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			card.add_child(quote)
+
+static func _rival_list(ui,s: Dictionary) -> void:
+	var ru: bool = ui.ui_language=="ru"
+	var card: VBoxContainer = ui._card(ui.page_container,"ЛИЧНЫЕ СОПЕРНИКИ" if ru else "PERSONAL RIVALS","",0)
+	card.name = "PersonalRivals"
+	var desc: Label = ui._label("После трёх очных матчей здесь появятся знакомые противники. Список не влияет на подбор игроков." if ru else "Opponents appear after three head-to-head matches. This list does not influence matchmaking.",12,MUTED,false)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(desc)
+	var rows: Array = []
+	for raw in Memories.dictionary(s.get("rivals")):
+		var id := str(raw)
+		var r := Memories.dictionary(s["rivals"][id])
+		if int(r.get("played",0))>=3: rows.append({"id":id,"record":r})
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var ar: Dictionary = a["record"]
+		var br: Dictionary = b["record"]
+		var ap := int(ar.get("played",0))
+		var bp := int(br.get("played",0))
+		if ap != bp: return ap>bp
+		return str(a["id"])<str(b["id"]))
+	if rows.is_empty():
+		card.add_child(ui._label("Пока нет постоянных соперников." if ru else "No regular rivals yet.",14,MUTED,false))
+		return
+	var list := RuntimeUI.bounded_list(card,310,"RivalList")
+	for entry in rows:
+		var id := str(entry["id"])
+		var r: Dictionary = entry["record"]
+		var p := World.profile(ui.career,id)
+		var name := str(p.get("name",r.get("name",id)))
+		var row := HFlowContainer.new()
+		list.add_child(row)
+		if p.is_empty():
+			row.add_child(ui._label(name,13,WHITE,true))
+		else:
+			row.add_child(ui._profile_button(id,name,26,120,"SOCIAL"))
+		row.add_child(ui._label("%d/%d · %s"%[int(r.get("wins",0)),int(r["played"]),_rival_status_text(ui,s,id)],13,WHITE,false))

@@ -1,4 +1,5 @@
 extends RefCounted
+const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Network = preload("res://scripts/career_network.gd")
@@ -397,6 +398,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		return false
 	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
 	var result: Dictionary = _simulator_script().new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	Memories.match_result(c,result,"AMATEUR")
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]), false, "AMATEUR", result["rounds"].size())
 	Roles.experience(Roles.player_data(c), str(result["scoreboard"][0]["role"]), 0.35)
 	Form.update(c,"MATCH",int(c["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
@@ -410,7 +412,12 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		if int(a["cup_round"]) == 3:
 			a["titles"] = int(a["titles"])+1
 			a["cup_round"] = 0
+			var before_income := Memories.income(c)
 			s["balance"] = int(s["balance"])+150
+			var museum := Memories.museum(c)
+			museum["amateur_income"] = int(museum.get("amateur_income",0))+150
+			Memories.unlock(c,"FIRST_TROPHY",int(c["day"]),str(a.get("name",a.get("title","Amateur Cup")))+" · Amateur Cup")
+			Memories.income_changed(c,before_income)
 			note(c,"Amateur cup champion — $150 personal prize.")
 	else:
 		a["cup_round"] = 0
@@ -442,8 +449,10 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		var until := mini(day, int(contract["end"]))
 		var elapsed := maxi(0, until - int(s["paid_through"]))
 		var amount := elapsed * int(contract["daily"])
+		var before_income := Memories.income(c)
 		s["balance"] = int(s["balance"]) + amount
 		s["earned"] = int(s["earned"]) + amount
+		Memories.income_changed(c,before_income)
 		_market_script().post(c,str(contract["tag"]),"wages",-amount)
 		s["paid_through"] = maxi(int(s["paid_through"]), until)
 		if amount>0:
@@ -606,6 +615,7 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	deal["start"] = int(c["day"])
 	deal["end"] = int(c["day"]) + int(deal["duration"])
 	s["contract"] = deal
+	Memories.unlock(c,"FIRST_CONTRACT",int(c["day"]),str(deal["tag"]))
 	s["highest_tier"] = maxi(int(s["highest_tier"]), TIERS.find(deal["tier"]))
 	s["trial"] = {}
 	s["invitations"] = []
@@ -695,6 +705,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		return
 	_world_script().ensure_world(c)
 	var rating := float(result["player_rating"])
+	Memories.match_result(c,result,"TRIAL" if trial_match else "OFFICIAL")
 	var won := bool(result["won"])
 	DynamicCareer.match_result(c, "TRIAL" if trial_match else "OFFICIAL", rating, won)
 	if result.get("scoreboard", []) is Array and not result.get("scoreboard", []).is_empty():
@@ -735,7 +746,9 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	if won:
 		var bonus := int(deal.get("win_bonus",0))
 		s["balance"] = int(s["balance"])+bonus
+		var before_income := Memories.income(c)
 		s["win_bonuses"] = int(s["win_bonuses"])+bonus
+		Memories.income_changed(c,before_income)
 		_market_script().post(c,str(deal["tag"]),"bonuses",-bonus)
 	s["best_rating"] = maxf(float(s["best_rating"]),rating)
 	s["reputation"] = clampf(float(s["reputation"])+(1.2 if rating >= 1.05 else 0.3)+(0.5 if won else 0.0),0.0,100.0)
