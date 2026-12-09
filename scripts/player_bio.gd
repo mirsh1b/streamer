@@ -1849,6 +1849,186 @@ const VERIFIED = {
     "ru": "В марте 2024 года sausol представлял Sangal вместе с xfl0ud и LNZ. Состав занимал 84-е место рейтинга Valve.",
     "en": "In March 2024 sausol represented Sangal alongside xfl0ud and LNZ, ranked 84th in Valve's standings.",
     "source": "https://www.hltv.org/valve-ranking/teams/2024/march/13?teamId=3044"
+  },
+  "npc_0156": {
+    "name": "kashl1d",
+    "ru": "kashl1d выступал за K27 вместе с qw1nk1. На 15 декабря 2025 года состав занимал 41-е место мирового рейтинга HLTV.",
+    "en": "kashl1d represented K27 alongside qw1nk1. On December 15, 2025, the lineup ranked 41 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0157": {
+    "name": "qw1nk1",
+    "ru": "qw1nk1 выступал за K27 вместе с relaxxie. На 15 декабря 2025 года состав занимал 41-е место мирового рейтинга HLTV.",
+    "en": "qw1nk1 represented K27 alongside relaxxie. On December 15, 2025, the lineup ranked 41 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0158": {
+    "name": "relaxxie",
+    "ru": "relaxxie выступал за K27 вместе с xeedo. На 15 декабря 2025 года состав занимал 41-е место мирового рейтинга HLTV.",
+    "en": "relaxxie represented K27 alongside xeedo. On December 15, 2025, the lineup ranked 41 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0159": {
+    "name": "X5G7V",
+    "ru": "X5G7V выступал за K27 вместе с kashl1d. На 15 декабря 2025 года состав занимал 41-е место мирового рейтинга HLTV.",
+    "en": "X5G7V represented K27 alongside kashl1d. On December 15, 2025, the lineup ranked 41 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0160": {
+    "name": "xeedo",
+    "ru": "xeedo выступал за K27 вместе с X5G7V. На 15 декабря 2025 года состав занимал 41-е место мирового рейтинга HLTV.",
+    "en": "xeedo represented K27 alongside X5G7V. On December 15, 2025, the lineup ranked 41 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0200": {
+    "name": "avid",
+    "ru": "avid выступал за Alliance вместе с twist. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
+    "en": "avid represented Alliance alongside twist. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0201": {
+    "name": "eraa",
+    "ru": "eraa выступал за Alliance вместе с upE. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
+    "en": "eraa represented Alliance alongside upE. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0202": {
+    "name": "poiii",
+    "ru": "poiii выступал за Alliance вместе с avid. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
+    "en": "poiii represented Alliance alongside avid. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0203": {
+    "name": "twist",
+    "ru": "twist выступал за Alliance вместе с eraa. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
+    "en": "twist represented Alliance alongside eraa. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0204": {
+    "name": "upE",
+    "ru": "upE выступал за Alliance вместе с poiii. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
+    "en": "upE represented Alliance alongside poiii. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0205": {
+    "name": "bajmi",
+    "ru": "bajmi выступал за ESC вместе с olimp. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
+    "en": "bajmi represented ESC alongside olimp. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+  },
+  "npc_0206": {
+    "name": "moonwalk",
+    "ru": "moonwalk выступал за ESC вместе с SaMey. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
+    "en": "moonwalk represented ESC alongside SaMey. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+  },
+  "npc_0207": {
+    "name": "olimp",
+    "ru": "olimp выступал за ESC вместе с reiko. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
+    "en": "olimp represented ESC alongside reiko. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+  },
+  "npc_0208": {
+    "name": "reiko",
+    "ru": "reiko выступал за ESC вместе с bajmi. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
+    "en": "reiko represented ESC alongside bajmi. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+  },
+  "npc_0209": {
+    "name": "SaMey",
+    "ru": "SaMey выступал за ESC вместе с moonwalk. На 22 сентября 2025 года состав занимал 38-е место мирового рейтинга HLTV.",
+    "en": "SaMey represented ESC alongside moonwalk. On September 22, 2025, the lineup ranked 38 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/22/12548"
+  },
+  "npc_0210": {
+    "name": "alpha",
+    "ru": "alpha выступал за CYBERSHOKE вместе с glowiing. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
+    "en": "alpha represented CYBERSHOKE alongside glowiing. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0211": {
+    "name": "bl1x1",
+    "ru": "bl1x1 выступал за CYBERSHOKE вместе с FenomeN. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
+    "en": "bl1x1 represented CYBERSHOKE alongside FenomeN. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0212": {
+    "name": "glowiing",
+    "ru": "glowiing выступал за CYBERSHOKE вместе с notineki. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
+    "en": "glowiing represented CYBERSHOKE alongside notineki. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0213": {
+    "name": "notineki",
+    "ru": "notineki выступал за CYBERSHOKE вместе с alpha. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
+    "en": "notineki represented CYBERSHOKE alongside alpha. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0222": {
+    "name": "Frontsiderr",
+    "ru": "Frontsiderr выступал за Oramond вместе с fanatyk. На 15 декабря 2025 года состав занимал 44-е место мирового рейтинга HLTV.",
+    "en": "Frontsiderr represented Oramond alongside fanatyk. On December 15, 2025, the lineup ranked 44 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0223": {
+    "name": "SpavaQu",
+    "ru": "SpavaQu выступал за Oramond вместе с suonko. На 15 декабря 2025 года состав занимал 44-е место мирового рейтинга HLTV.",
+    "en": "SpavaQu represented Oramond alongside suonko. On December 15, 2025, the lineup ranked 44 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+  },
+  "npc_0230": {
+    "name": "doc",
+    "ru": "doc выступал за Sharks вместе с aNgelo. На 14 июля 2025 года состав занимал 64-е место мирового рейтинга HLTV.",
+    "en": "doc represented Sharks alongside aNgelo. On July 14, 2025, the lineup ranked 64 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/july/14/4411"
+  },
+  "npc_0231": {
+    "name": "gafolo",
+    "ru": "gafolo выступал за Sharks вместе с koala. На 14 июля 2025 года состав занимал 64-е место мирового рейтинга HLTV.",
+    "en": "gafolo represented Sharks alongside koala. On July 14, 2025, the lineup ranked 64 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/july/14/4411"
+  },
+  "npc_0232": {
+    "name": "koala",
+    "ru": "koala выступал за Sharks вместе с rdnzao. На 14 июля 2025 года состав занимал 64-е место мирового рейтинга HLTV.",
+    "en": "koala represented Sharks alongside rdnzao. On July 14, 2025, the lineup ranked 64 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/july/14/4411"
+  },
+  "npc_0234": {
+    "name": "rdnzao",
+    "ru": "rdnzao выступал за Sharks вместе с doc. На 14 июля 2025 года состав занимал 64-е место мирового рейтинга HLTV.",
+    "en": "rdnzao represented Sharks alongside doc. On July 14, 2025, the lineup ranked 64 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/july/14/4411"
+  },
+  "npc_0273": {
+    "name": "HUASOPEEK",
+    "ru": "HUASOPEEK выступал за 9z вместе с max. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
+    "en": "HUASOPEEK represented 9z alongside max. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+  },
+  "npc_0274": {
+    "name": "levi",
+    "ru": "levi выступал за 9z вместе с Luken. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
+    "en": "levi represented 9z alongside Luken. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+  },
+  "npc_0276": {
+    "name": "urban0",
+    "ru": "urban0 выступал за 9z вместе с HUASOPEEK. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
+    "en": "urban0 represented 9z alongside HUASOPEEK. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+  },
+  "npc_0235": {
+    "name": "adamb",
+    "ru": "adamb выступал за OG вместе с cadiaN. На 22 декабря 2025 года состав занимал 47-е место мирового рейтинга HLTV.",
+    "en": "adamb represented OG alongside cadiaN. On December 22, 2025, the lineup ranked 47 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_0239": {
+    "name": "spooke",
+    "ru": "spooke выступал за OG вместе с arrozdoce. На 22 декабря 2025 года состав занимал 47-е место мирового рейтинга HLTV.",
+    "en": "spooke represented OG alongside arrozdoce. On December 22, 2025, the lineup ranked 47 globally on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
   }
 }
 const CUSTOM_FICTION = {
