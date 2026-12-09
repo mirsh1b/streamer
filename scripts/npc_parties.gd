@@ -3,6 +3,18 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 
 # Long-lived, symmetric relationship records. Legacy relations remain readable.
 const BOND_LIMIT := 32
+const PARTY_INITIATIVE := 60
+const CLUB_INITIATIVE_BONUS := 10
+const CLUB_PARTNER_PREFERENCE := 12.0
+
+static func club_id(p: Dictionary) -> String:
+	# Hidden alternate accounts must not advertise their owner's club.
+	if bool(p.get("is_alias",false)) or str(p.get("id","")).begins_with("npc_alt_"): return ""
+	return str(p.get("career_life",{}).get("club",""))
+
+static func same_club(a: Dictionary,b: Dictionary) -> bool:
+	var club := club_id(a)
+	return not club.is_empty() and club==club_id(b)
 
 static func bond(a: Dictionary,b: Dictionary) -> Dictionary:
 	var life: Dictionary = a.get("career_life",{})
@@ -136,7 +148,11 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 		if taken.has(id):
 			continue
 		var key := "%s/%d/%d/npc-party-v2" % [id,day,session]
-		if posmod(key.hash(),100)>=60:
+		var roll := posmod(key.hash(),100)
+		# A modest extra opportunity to initiate a club session, not a
+		# guaranteed party. The extra roll may only recruit clubmates.
+		var club_only := roll>=PARTY_INITIATIVE
+		if roll>=PARTY_INITIATIVE+CLUB_INITIATIVE_BONUS or (club_only and club_id(host).is_empty()):
 			continue
 		var life: Dictionary = host.get("career_life",{})
 		var contacts: Array = life.get("relations",{}).keys()
@@ -157,6 +173,8 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			if member==id or taken.has(member) or not by_id.has(member):
 				continue
 			var person: Dictionary = by_id[member]
+			var teammate := same_club(host,person)
+			if club_only and not teammate: continue
 			var gap := absf(float(host["elo"])-float(person["elo"]))
 			var row := bond(host,person)
 			var chemistry := Chemistry.row(c,id,member)
@@ -165,6 +183,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
 			if not Chemistry.willing(c,id,member,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
+			if teammate: score+=CLUB_PARTNER_PREFERENCE
 			ranked.append({"id":member,"score":score})
 		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 		var group: Array = [host]
