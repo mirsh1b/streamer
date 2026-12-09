@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Data = preload("res://scripts/game_data.gd")
@@ -268,6 +269,7 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 
 # Fictional, stable individual queue schedules with overnight wraparound.
 static func chronotype(p: Dictionary) -> String:
+	if Special.is_identity(str(p.get("id",""))): return "NIGHT"
 	var kind := category(p)
 	if kind in ["T1","T2","T3"]:
 		return "PRO"

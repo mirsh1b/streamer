@@ -37,7 +37,7 @@ func _initialize() -> void:
 	var reference_count := 0
 	for slot in range(Streamers.TOTAL):
 		var id := "npc_%04d" % slot if slot < Streamers.BASE_POPULATION else Streamers.identity(slot)
-		var is_real := Nicknames.REAL_PROFILES.has(id) or not Streamers.lookup_profile(id).is_empty()
+		var is_real := id!="npc_900130" and (Nicknames.REAL_PROFILES.has(id) or not Streamers.lookup_profile(id).is_empty())
 		var p := {"id":id,"preferred_role":"ENTRY"}
 		var ru := Bio.describe(p,"ru")
 		var en := Bio.describe(p,"en")
@@ -68,7 +68,7 @@ func _initialize() -> void:
 			fictional_ru[ru["text"]] = true
 			fictional_en[en["text"]] = true
 	assert(factual_count+reference_count+fictional_ru.size()==Streamers.TOTAL)
-	assert(factual_count==396 and reference_count==50 and fictional_ru.size()==684)
+	assert(factual_count==396 and reference_count==50 and fictional_ru.size()==685)
 	assert(Bio.VERIFIED.size()==396 and verified_ru.size()==396 and verified_en.size()==396)
 	print("BIOGRAPHY AUDIT: 396 stable identities, unique bilingual texts, HTTPS sources, alias privacy; shortest real RU text=",min_real_length)
 	assert(Bio.describe({"id":"npc_9000999"},"ru")["kind"]=="FICTION")

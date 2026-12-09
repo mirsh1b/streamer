@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
 const MECHANICS = ["aim", "reaction", "spray", "movement", "crosshair"]
@@ -73,6 +74,7 @@ static func prospect_kind(profile: Dictionary) -> String:
 	if not data is Dictionary:
 		return ""
 	var kind := str(data.get("talent_class",""))
+	if Special.is_identity(id) and kind=="PRODIGY" and not bool(profile.get("is_alias",false)): return "GENIUS"
 	if kind in ["TALENT","PRODIGY"]:
 		return "TALENT"
 	if kind!="PROMISING":
@@ -84,6 +86,7 @@ static func prospect_kind(profile: Dictionary) -> String:
 	return "WORKER" if posmod((id+"/worker-v1").hash(),3)==0 else ""
 
 static func prospect_label(kind: String, language: String) -> String:
+	if kind=="GENIUS": return "Гений" if language=="ru" else "Genius"
 	if kind=="TALENT":
 		return "Талант" if language=="ru" else "Talent"
 	if kind=="WORKER":
@@ -91,6 +94,7 @@ static func prospect_label(kind: String, language: String) -> String:
 	return ""
 
 static func prospect_hint(kind: String, language: String) -> String:
+	if kind=="GENIUS": return "Состоявшийся гений-одиночка: выдающаяся механика, ограниченный возрастом рост." if language=="ru" else "Established solo genius: exceptional mechanics, age-limited growth."
 	if kind=="TALENT":
 		return "Быстрее учится, но может растерять потенциал. Знакомство может пригодиться." if language=="ru" else "Learns faster but may waste potential. Worth getting to know."
 	if kind=="WORKER":
@@ -98,11 +102,12 @@ static func prospect_hint(kind: String, language: String) -> String:
 	return ""
 
 static func prospect_color(kind: String) -> Color:
-	return Color("#f4bd63") if kind=="TALENT" else Color("#81cbb2")
+	return Color("#dba5ff") if kind=="GENIUS" else (Color("#f4bd63") if kind=="TALENT" else Color("#81cbb2"))
 
 # A prospect has an individual deterministic trajectory, including a chance
 # of a longer slump. No extra random rolls on reopening a page or loading a save.
 static func prospect_phase(profile: Dictionary, day: int) -> String:
+	if Special.is_identity(str(profile.get("id",""))): return "NORMAL"
 	if prospect_kind(profile).is_empty():
 		return "NORMAL"
 	var id := str(profile.get("id",""))
@@ -124,6 +129,7 @@ static func prospect_phase(profile: Dictionary, day: int) -> String:
 	return "FOCUSED" if roll<0.58 else "NORMAL"
 
 static func prospect_growth(profile: Dictionary, day: int) -> float:
+	if Special.is_identity(str(profile.get("id",""))): return 0.35
 	var kind := prospect_kind(profile)
 	if kind.is_empty():
 		return 1.0
@@ -134,6 +140,7 @@ static func prospect_growth(profile: Dictionary, day: int) -> float:
 	return base*(1.20 if phase=="FOCUSED" else 1.0)
 
 static func prospect_training_bonus(profile: Dictionary, day: int) -> int:
+	if Special.is_identity(str(profile.get("id",""))): return -15
 	var kind := prospect_kind(profile)
 	if kind.is_empty():
 		return 0
@@ -227,6 +234,29 @@ static func map_limit(data: Dictionary) -> float:
 	return minf(float(NPC_LIMITS.get(data.get("talent_class","ORDINARY"),89.0)),float(data.get("potential",70.0))+5.0)
 
 static func _talent_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
+	var special_id := identity if not identity.is_empty() else str(profile.get("id",""))
+	if Special.is_identity(special_id):
+		var first := not bool(data.get("evil_arthas_v1",false))
+		var special_keys: Array=MECHANICS+MENTAL
+		var special_caps := {}
+		for i in range(special_keys.size()):
+			var key: String=special_keys[i]
+			special_caps[key]=Special.CAPS[i]
+			data["attributes"][key]=Special.START[i] if first else minf(float(data["attributes"][key]),float(Special.CAPS[i]))
+		data["potential"]=Special.POTENTIAL
+		data["talent_class"]="PRODIGY"
+		data["attribute_caps"]=special_caps
+		data["talent_version"]=TALENT_VERSION
+		data["signature_style"]="Independent clutch genius"
+		data["evil_arthas_v1"]=true
+		if first:
+			data["consistency"]=87.0
+			profile["preferred_role"]="RIFLER"
+			profile["role_skills"]={"RIFLER":94.0,"ENTRY":91.0,"SUPPORT":74.0,"AWP":88.0,"IGL":68.0}
+			data["maps"]={"MIRAGE":93.0,"INFERNO":89.0,"ANCIENT":84.0,"NUKE":85.0,"ANUBIS":81.0}
+		for map_name in MAPS:
+			data["maps"][map_name]=minf(float(data["maps"][map_name]),map_limit(data))
+		return
 	if _finite_number(data.get("talent_version")) and int(data["talent_version"]) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary:
 		var existing_caps: Dictionary = data.get("attribute_caps",{})
 		var valid_caps := str(data.get("talent_class","")) in ["PLAYER","ORDINARY","PROMISING","TALENT","PRODIGY"] and existing_caps.size()==10
@@ -566,7 +596,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	data["training_sessions"] = int(data.get("training_sessions", 0)) if data.get("training_sessions", 0) is int or data.get("training_sessions", 0) is float else 0
 	data["training_units"] = float(data.get("training_units", 0.0)) if data.get("training_units", 0.0) is int or data.get("training_units", 0.0) is float else 0.0
 	data["training_start_day"] = int(data.get("training_start_day", day)) if data.get("training_start_day", day) is int or data.get("training_start_day", day) is float else day
-	data["peak_age"] = 26 if player else rng.randi_range(22, 25)
+	data["peak_age"] = 26 if player or Special.is_identity(id) else rng.randi_range(22, 25)
 	data["peak_ovr"] = overall(data)
 	data["peak_reached_age"] = -1
 	var initial := 52.0

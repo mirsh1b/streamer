@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 
 # Symmetric teammate graph, independent of social friendship.
 # Record: maps, wins, trades, assists, available trade opportunities,
@@ -132,6 +133,12 @@ static func observed(opportunities: float,trades: float,assists: float) -> float
 # Official lineups and random matchmaking are NOT blocked by this preference.
 static func willing(c: Dictionary,a: String,b: String,day: int,session: int) -> bool:
 	var v := row(c,a,b)
+	if Special.is_identity(a) or Special.is_identity(b):
+		# No cold auto-stacks; sustained positive chemistry can earn a rare party.
+		if v.is_empty() or int(v[0])<12 or score(v,day)<70.0: return false
+		var pair := [a,b]
+		pair.sort()
+		if posmod(("%s/%s/%d/%d/solo"%[pair[0],pair[1],day,session]).hash(),100)>=12: return false
 	if v.is_empty() or int(v[0])<8 or score(v,day)>=43.0: return true
 	var ids := [a,b]
 	ids.sort()

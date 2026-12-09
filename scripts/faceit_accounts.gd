@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 
 const Schema = preload("res://scripts/save_schema.gd")
 const RosterLookup = preload("res://scripts/roster_lookup.gd")
@@ -372,6 +373,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
 		return false
 	var owner_key := str(p["id"])
+	if Special.is_identity(owner_key): return false
 	if not established and not Registration.can_pay(c, owner_key):
 		return false
 	var serials: Dictionary = s["next_npc_serial"]
@@ -402,7 +404,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 
 static func _candidates(c: Dictionary) -> Array:
 	return c.get("faceit_players", []).filter(func(p: Dictionary) -> bool:
-		return int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
+		return not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
 
 static func ensure_npcs(c: Dictionary) -> void:
 	var s := state(c)

@@ -124,7 +124,7 @@ func _initialize() -> void:
 		if profile["talent_class"]=="PRODIGY":
 			assert(profile.has("signature_style"))
 			signatures[profile["signature_style"]] = true
-	assert(unique_names.size()==W.POPULATION and signatures.size()==5)
+	assert(unique_names.size()==W.POPULATION and signatures.size()==6)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(c))
 	W.ensure_world(saved)
 	for i in range(W.POPULATION):

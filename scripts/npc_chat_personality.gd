@@ -7,6 +7,7 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 const Situations = preload("res://scripts/npc_dialogue_situations.gd")
 const ARCHETYPES := ["CALM","COMPETITIVE","WARM","RESERVED","ANALYTICAL","IMPULSIVE","LOYAL","AMBITIOUS"]
 const CURATED := {
+	"evilarthas":["RESERVED",36,12,24],
 	"deko":["IMPULSIVE",28,55,78],
 	"s1mple":["COMPETITIVE",40,55,98],
 	"donk":["AMBITIOUS",64,48,98],
@@ -72,6 +73,9 @@ static func friend_reply_text(id: String,result: String,serial: int) -> Dictiona
 static func party_reply_text(id: String,result: String,status: String,detail: String,serial: int) -> Dictionary:
 	var tone := str(traits(id)["style"])
 	var seed := (id+str(serial)+result).hash()
+	if original_name(id)=="evilarthas":
+		if result=="PARTY INVITATION ACCEPTED": return _pair("Ладно, одну сыграем. Только по делу.","Fine, one game. Keep it focused.")
+		if result=="PARTY INVITATION DECLINED": return _pair("Не, соло пойду.","Nah, I will solo queue.")
 	var voice: Array = Situations.TONES.get(tone,Situations.TONES["CALM"])
 	if result=="PARTY INVITATION ACCEPTED":
 		var ru := ["го, залетел в пати","ок, я в лобби, собирай остальных","давай одну, уже в пати","я зашёл, решаем по ролям","го, готов, я в твоём лобби"]

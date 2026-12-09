@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 
 # Initial population targets, not quotas imposed on an existing career.
 const FLOOR := 400
@@ -88,7 +89,7 @@ static func target_rating(profile: Dictionary) -> int:
 static func legacy_rating(profile: Dictionary, season_reset: bool) -> int:
 	var old := maxi(FLOOR,int(profile.get("elo",650)))
 	# Preserve deliberate low-rating alt/smurf and bought-account mechanics.
-	if bool(profile.get("account_buyer",false)):
+	if bool(profile.get("account_buyer",false)) or Special.is_identity(str(profile.get("id",""))):
 		return old
 	var target := target_rating(profile)
 	if season_reset:
@@ -98,7 +99,7 @@ static func legacy_rating(profile: Dictionary, season_reset: bool) -> int:
 	return maxi(FLOOR,old+change*(1 if gap>0 else -1))
 
 static func seed_profile(profile: Dictionary) -> void:
-	var rating := target_rating(profile)
+	var rating := Special.START_ELO if Special.is_identity(str(profile.get("id",""))) else target_rating(profile)
 	profile["elo"] = rating
 	if profile.get("career_life",{}) is Dictionary and not profile.get("career_life",{}).is_empty():
 		profile["career_life"]["peak_elo"] = rating

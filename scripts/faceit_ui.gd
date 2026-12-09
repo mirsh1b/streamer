@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const ChemistryUI = preload("res://scripts/team_chemistry_ui.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -1643,6 +1644,7 @@ static func moderation_center(ui, parent: Control) -> void:
 static func _rival_remark(ui, kind: String) -> String:
 	var ru: bool = ui.ui_language=="ru"
 	match kind:
+		Special.REMARK: return Special.remark(str(ui.ui_language))
 		"REVENGE": return "Ладно, реванш за тобой. Увидимся в следующей катке." if ru else "Alright, you got your revenge. See you next match."
 		"RESPECT": return "Хорошо стрелял. В следующий раз будет сложнее." if ru else "Nice shots. Next time won't be so easy."
 		"TEASE": return "Опять попались друг другу? Придётся тебе ещё потренироваться." if ru else "You again? Looks like you need more practice."

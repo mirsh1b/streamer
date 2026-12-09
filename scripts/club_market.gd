@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -388,7 +389,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if Injuries.blocked(p,int(c.get("day",1))) or str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Special.is_identity(str(p.get("id",""))) or Injuries.blocked(p,int(c.get("day",1))) or str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		if rating > score:

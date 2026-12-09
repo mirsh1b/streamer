@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -49,7 +50,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
 	# Append to either historical roster size, retaining existing object records.
-	if players.size() in [BASE_POPULATION,Streamers.LEGACY_TOTAL] and not bool(career.get("roster_expansion_v1",false)):
+	if (players.size() in [BASE_POPULATION,Streamers.LEGACY_TOTAL] and not bool(career.get("roster_expansion_v1",false))) or players.size()==POPULATION-1:
 		var old_size := players.size()
 		var valid_base := true
 		for i in range(old_size):
@@ -62,6 +63,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			for slot in range(old_size,POPULATION):
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
 				players.append(added)
+				if Special.is_identity(str(added["id"])):
+					var account_state := Accounts.state(career)
+					account_state["minted_elo"]=int(account_state.get("minted_elo",0))+int(added["elo"])
 				Chronicle.observe(added,int(career.get("day",1)),true)
 			career["streamer_expansion_v1"] = true
 			career["roster_expansion_v1"] = true
@@ -299,8 +303,15 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	Roles.init_profile(p)
 	Form.ensure(p)
 	Life._init_player(p,day)
-	Balance.seed_profile(p)
-	if Rules.season_period(day)>1:
+	if Special.is_identity(id):
+		# Fresh account, never an administrative Elo boost.
+		p["elo"]=Special.START_ELO
+		p["elo_calibrated_v2"]=true
+		p["career_life"]["peak_elo"]=Special.START_ELO
+		p["special_npc_joined_day"]=day
+	else:
+		Balance.seed_profile(p)
+	if Rules.season_period(day)>1 and not Special.is_identity(id):
 		p["elo"] = Rules.reset_elo(int(p["elo"]))
 		p["career_life"]["peak_elo"] = p["elo"]
 	p.erase("day")

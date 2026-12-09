@@ -3,7 +3,8 @@ extends RefCounted
 # Stable append-only identity range. Public participation has sources.
 # Elo, roles, ages and goals are simulated, never claims of current real stats.
 const FIRST_ID := 900030
-const COUNT := 100
+const COUNT := 101
+const Special = preload("res://scripts/special_npc.gd")
 const DATA = [
 	{"name":"Shoke","role":"RIFLER","base":65,"seed_elo":2900,"age":27,"category":"STREAMER","talent":"ORDINARY","rank":0,"role_known":false,"source":"https://www.cybersport.ru/tournaments/cs2/streamers-league-1","source_elo":0,"reference_status":"ESTIMATE","ru":"Shoke участвовал в медийном турнире CS2 в составе Buster. В NEXT ROUND его игровая цель — собрать медийную пятёрку и выиграть LAN. Рейтинг и дальнейшая карьера моделируются.","en":"Shoke participated in a CS2 media tournament with Buster. In NEXT ROUND his simulated goal is to assemble a media five and win a LAN. Ratings and future career are simulated."},
 	{"name":"Renatko","role":"AWP","base":64,"seed_elo":2800,"age":25,"category":"STREAMER","talent":"ORDINARY","rank":0,"role_known":false,"source":"https://www.cybersport.ru/tournaments/cs2/betboom-streamers-battle-3-cs","source_elo":0,"reference_status":"ESTIMATE","ru":"Renatko участвовал в медийном турнире CS2 в составе By_Owl. В NEXT ROUND его игровая цель — закрепить место основного снайпера в постоянном стаке. Рейтинг и дальнейшая карьера моделируются.","en":"Renatko participated in a CS2 media tournament with By_Owl. In NEXT ROUND his simulated goal is to secure the main AWPer position in a regular stack. Ratings and future career are simulated."},
@@ -104,7 +105,8 @@ const DATA = [
 	{"name":"SteppeMouse","role":"ENTRY","base":57,"seed_elo":2250,"age":20,"category":"FACEIT","talent":"ORDINARY","ru":"SteppeMouse — вымышленный игрок. Играет из небольшого города, где трудно найти локальную команду. Через FACEIT хочет познакомиться с единомышленниками и набраться опыта.","en":"SteppeMouse is a fictional player. Plays from a small city with few local teams. Wants to meet like-minded players and gain experience through FACEIT."},
 	{"name":"TapeMeasure","role":"IGL","base":38,"seed_elo":1180,"age":43,"category":"FACEIT","talent":"ORDINARY","ru":"TapeMeasure — вымышленный игрок. Бывший любитель CS 1.6 теперь играет ради общения с друзьями. Предпочитает понятные планы, но не стремится соревноваться с профессионалами.","en":"TapeMeasure is a fictional player. A former CS 1.6 amateur who now plays to socialize. Prefers clear plans without aspiring to compete with professionals."},
 	{"name":"NeonRepair","role":"RIFLER","base":66,"seed_elo":3000,"age":25,"category":"FACEIT","talent":"ORDINARY","ru":"NeonRepair — вымышленный игрок. Мастер по ремонту компьютеров знает, как важна стабильная система. Тренируется короткими блоками и хочет сыграть первый серьёзный турнир.","en":"NeonRepair is a fictional player. A computer repair technician who values stable equipment. Practices in short blocks and wants to enter his first serious tournament."},
-	{"name":"MidnightTutor","role":"SUPPORT","base":55,"seed_elo":2080,"age":30,"category":"FACEIT","talent":"ORDINARY","ru":"MidnightTutor — вымышленный игрок. Преподаватель заканчивает работу поздно и тренируется в ночных лобби. Любит помогать менее опытным напарникам и разбирать спорные раунды без ссор.","en":"MidnightTutor is a fictional player. A teacher who finishes work late and practices in night lobbies. Enjoys helping less experienced teammates and reviewing disputed rounds calmly."}
+	{"name":"MidnightTutor","role":"SUPPORT","base":55,"seed_elo":2080,"age":30,"category":"FACEIT","talent":"ORDINARY","ru":"MidnightTutor — вымышленный игрок. Преподаватель заканчивает работу поздно и тренируется в ночных лобби. Любит помогать менее опытным напарникам и разбирать спорные раунды без ссор.","en":"MidnightTutor is a fictional player. A teacher who finishes work late and practices in night lobbies. Enjoys helping less experienced teammates and reviewing disputed rounds calmly."},
+	{"name":"EvilArthas","role":"RIFLER","base":89,"seed_elo":650,"age":30,"category":"STREAMER","talent":"PRODIGY","rank":0,"role_known":false,"source":"","source_elo":0,"reference_status":"FICTION","ru":"EvilArthas — игровая интерпретация образа Папича, а не документальная биография. В мире NEXT ROUND это 30-летний стример-одиночка с невероятной механикой и холодной головой в клатчах. Начинает новый аккаунт с 650 ELO, не нуждается в признании команд и редко принимает приглашения. Уважение заслуживают сильная игра и ненавязчивое общение; возраст ограничивает дальнейший рост. Его цель — доказать, что индивидуального мастерства достаточно, чтобы подняться в рейтинге.","en":"EvilArthas is a fictional NEXT ROUND character inspired by the streamer persona, not a factual biography. At age 30 he opens a fresh 650 Elo account with remarkable mechanics and composure in clutches. He prefers solo queue, rarely accepts invitations and values strong play over status. His age limits further improvement; his goal is to climb by his own skill."}
 ]
 
 static func lookup(id: String) -> Dictionary:
@@ -117,7 +119,7 @@ static func biography(id: String, ru: bool) -> Dictionary:
 	var p := lookup(id)
 	if p.is_empty():
 		return {}
-	var kind := "FICTION" if p["category"]=="FACEIT" else "REFERENCE"
+	var kind := "FICTION" if p["category"]=="FACEIT" or Special.is_identity(id) else "REFERENCE"
 	var result := {"kind":kind,"text":p["ru" if ru else "en"]}
 	if kind=="REFERENCE":
 		result["source"]=p["source"]

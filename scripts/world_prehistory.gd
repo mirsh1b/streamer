@@ -1,4 +1,6 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
+const Expansion = preload("res://scripts/roster_expansion.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
@@ -119,7 +121,7 @@ static func _valid_payload(data: Variant, key: String = "") -> Dictionary:
 	var players: Variant = data.get("players")
 	var aliases: Variant = data.get("aliases")
 	var archive: Variant = data.get("archive")
-	if not players is Array or players.size() != 1030 or not aliases is Dictionary or not archive is Dictionary:
+	if not players is Array or players.size() not in [1030,1030+Expansion.COUNT-1] or not aliases is Dictionary or not archive is Dictionary:
 		return {}
 	var version: Variant = archive.get("version")
 	var maps: Variant = archive.get("maps")
@@ -167,14 +169,15 @@ static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -
 	var maps: Variant = archive.get("maps")
 	var initial: Variant = archive.get("initial_total_elo")
 	var final: Variant = archive.get("final_total_elo")
-	var expected := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
+	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
+	var expected := MAIN_WAVES * floori(float(eligible.size())/10.0) + ALIAS_WAVES * aliases.size()
 	if not (count is int or count is float) or count != expected:
 		return false
 	if not maps is Array or maps.size() != expected:
 		return false
 	if not (initial is int or initial is float) or not (final is int or final is float) or initial != final:
 		return false
-	for p in players:
+	for p in eligible:
 		if not p is Dictionary:
 			return false
 		var matches: Variant = p.get("matches")
@@ -204,7 +207,8 @@ static func _write_cache(key: String, data: Dictionary) -> void:
 static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	if not c.get("world_prehistory", {}).is_empty():
 		return
-	var players: Array = c["faceit_players"]
+	var late: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return Special.is_identity(str(p["id"])))
+	var players: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return not Special.is_identity(str(p["id"])))
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
 	var total := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
@@ -219,7 +223,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	else:
 		cached = _read_cache(key)
 	if not cached.is_empty():
-		c["faceit_players"] = cached["players"]
+		c["faceit_players"] = cached["players"]+late
 		state["npc"] = cached["aliases"]
 		c["world_prehistory"] = cached["archive"]
 		if progress.is_valid():

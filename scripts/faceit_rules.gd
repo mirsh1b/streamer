@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -148,6 +149,7 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var quality := clampf((avg-1.0)*0.15,-0.12,0.12)
 	var authority := Respect.score(c,{},-1,true)
 	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension + Respect.party_bonus(authority)
+	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
 	# Cold requests are possible, but an elite stranger has no reason to add
 	# a rookie. A remarkable actual encounter can change that, even across ranks.
 	if not known:
@@ -603,6 +605,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	var friendship := Dialogue.friendship(c,s,id)
 	if friendship["active"] and not cold:
 		chance = minf(0.96,chance+float([0.0,0.0,0.03,0.08,0.13][int(friendship["level"])]))
+	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
 	if cold:
 		chance = minf(chance,_interest(c,s,id))
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
@@ -1250,6 +1253,7 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 		var traits := Dialogue.traits(id)
 		var duels := int(impression.get("duel_wins",{}).get(id,0))
 		var interest := clampf(0.035+maxf(0.0,float(impression.get("impact",0.0)))*0.065+minf(0.12,duels*0.022)+float(traits["sociability"])*0.0007+(0.055 if stats["exceptional"] else 0.0)-float(b["tension"])*0.0015,0.0,0.32)
+		if Special.is_identity(Accounts.owner_id(id)): interest*=0.12
 		if interest<=0.0: continue
 		candidates.append({"id":id,"weight":interest,"duels":duels})
 	if candidates.is_empty(): return {}
@@ -1325,6 +1329,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 		chance *= 0.6
 	if rival:
 		chance *= 0.22
+	if Special.is_identity(Accounts.owner_id(id)): chance*=0.12
 	var friend: bool = id in s["friends"]
 	# Good games can produce a play-again offer before either side adds a friend.
 	var p := contact_profile(career,id)
@@ -1373,6 +1378,7 @@ static func process_reciprocal_invite(c: Dictionary,party: Array = []) -> bool:
 		if _blocked(s,id) or id in s["muted"] or id in s["invites"] or owners.has(Accounts.owner_id(id)) or day<int(s["invite_cooldown"].get(id,0)):
 			continue
 		var chance := Reciprocity.chance(s,id,day,Dialogue.bond(s,id),float(Dialogue.traits(id)["sociability"]))
+		if Special.is_identity(Accounts.owner_id(id)): chance*=0.12
 		if chance<=0.0: continue
 		if presence(c,id,party,live) not in ["ONLINE",SharedQueue.STATUS]: continue
 		var proposed := party.duplicate()

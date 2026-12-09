@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 
 # Account-local rival records reuse the existing FACEIT social ledger. Career
 # milestones belong to the save itself, not to an alternate FACEIT account.
@@ -62,7 +63,7 @@ static func rivals(s: Dictionary, result: Dictionary, day: int, personalities: D
 			r["tracked"] = int(r.get("tracked",0))+1
 		var entry := {"day":day,"map":str(result.get("map","")),"score":"%d:%d"%[int(result.get("our_score",0)),int(result.get("enemy_score",0))],"won":won,"known":known,"kills":k,"deaths":d}
 		# One non-intrusive remark across the account per seven days at most.
-		if int(r["played"]) >= 3 and notes.is_empty() and day-int(s.get("rival_remark_day",-10000)) >= 7 and not id in array(s.get("blocked")) and not id in array(s.get("muted")):
+		if not Special.is_identity(id) and int(r["played"]) >= 3 and notes.is_empty() and day-int(s.get("rival_remark_day",-10000)) >= 7 and not id in array(s.get("blocked")) and not id in array(s.get("muted")):
 			var kind := ""
 			if won and before <= -2: kind = "REVENGE"
 			elif known and k-d >= 3: kind = "RESPECT"
@@ -74,6 +75,9 @@ static func rivals(s: Dictionary, result: Dictionary, day: int, personalities: D
 				if not news_card.is_empty(): entry["news_match"]=news_card
 				notes.append({"id":id,"name":r["name"],"kind":kind})
 				s["rival_remark_day"] = day
+		if Special.is_identity(id) and not won and int(result.get("enemy_score",0))>int(result.get("our_score",0)) and not id in array(s.get("blocked")) and not id in array(s.get("muted")):
+			entry["remark"]=Special.REMARK
+			notes.append({"id":id,"name":r["name"],"kind":Special.REMARK})
 		var recent := array(r.get("recent"))
 		recent.append(entry)
 		while recent.size() > RECENT_LIMIT: recent.pop_front()

@@ -1,0 +1,71 @@
+extends SceneTree
+const Data=preload("res://scripts/game_data.gd")
+const World=preload("res://scripts/faceit_world.gd")
+const Special=preload("res://scripts/special_npc.gd")
+const A=preload("res://scripts/player_attributes.gd")
+const Rules=preload("res://scripts/faceit_rules.gd")
+const Bio=preload("res://scripts/player_bio.gd")
+const Accounts=preload("res://scripts/faceit_accounts.gd")
+const Memories=preload("res://scripts/career_memories.gd")
+const Chemistry=preload("res://scripts/team_chemistry.gd")
+const Activity=preload("res://scripts/npc_activity.gd")
+const Art=preload("res://scripts/visual_assets.gd")
+
+func _initialize() -> void: call_deferred("_run")
+
+func _run() -> void:
+	var c:=Data.fresh_career()
+	World.ensure_world(c)
+	var p:=World.profile(c,Special.ID)
+	assert(not p.is_empty())
+	var d:=A.ensure(p)
+	assert(p["name"]==Special.NAME and int(p["elo"])==650 and int(p["matches"])==0)
+	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),94.0) and is_equal_approx(float(p["skill"]),89.0))
+	assert(d["talent_class"]=="PRODIGY" and A.prospect_kind(p)=="GENIUS" and A.prospect_label("GENIUS","ru")=="Гений")
+	assert(Bio.describe(p,"ru")["kind"]=="FICTION" and Activity.chronotype(p)=="NIGHT")
+	assert(not Chemistry.willing(c,Special.ID,"npc_0000",1,1))
+	assert(Special.party_factor(90,0)>Special.party_factor(20,0))
+	assert(Accounts.aliases_for(c,Special.ID).is_empty())
+	var before:Dictionary=p.duplicate(true)
+	var old:=c.duplicate(true)
+	old["faceit_players"].pop_back()
+	var unchanged:Dictionary=old["faceit_players"][0].duplicate(true)
+	World.ensure_world(old)
+	assert(old["faceit_players"].size()==World.POPULATION and old["faceit_players"][0]==unchanged)
+	var added:=World.profile(old,Special.ID)
+	assert(int(added["elo"])==650 and int(added["matches"])==0)
+	World.ensure_world(old)
+	assert(old["faceit_players"].size()==World.POPULATION)
+	# Real memory pipeline: defeat, victory, teammate, mute and duplicate entry.
+	var social:=Rules.social(c)
+	var result:Dictionary={"won":false,"our_score":8,"enemy_score":13,"map":"MIRAGE","lobby":{"ours":[{"id":"you","name":"ROOKIE"}],"theirs":[p,p]},"scoreboard":[],"rounds":[]}
+	Memories.rivals(social,result,1,{})
+	assert(result["rival_notes"].size()==1 and result["rival_notes"][0]["kind"]==Special.REMARK)
+	assert(Special.remark("ru")=="Чета изи не почувствовал")
+	assert(social["rivals"][Special.ID]["recent"].back()["remark"]==Special.REMARK)
+	result["won"]=true
+	result["our_score"]=13
+	result["enemy_score"]=8
+	Memories.rivals(social,result,2,{})
+	assert(result["rival_notes"].is_empty())
+	result["won"]=false
+	result["our_score"]=8
+	result["enemy_score"]=13
+	social["muted"].append(Special.ID)
+	Memories.rivals(social,result,3,{})
+	assert(result["rival_notes"].is_empty())
+	social["muted"].erase(Special.ID)
+	result["lobby"]["ours"].append(p)
+	result["lobby"]["theirs"]=[]
+	Memories.rivals(social,result,4,{})
+	assert(result["rival_notes"].is_empty())
+	var saved:Dictionary=JSON.parse_string(JSON.stringify(before))
+	saved["elo"]=987
+	A.ensure(saved)
+	assert(int(saved["elo"])==987 and is_equal_approx(float(saved["skill"]),89.0))
+	for day in range(2,1096):
+		A.sync_age(saved,day)
+		A.train_npc(saved,"RIFLER",0.15*A.prospect_growth(saved,day))
+	assert(int(saved["development"]["age"])>=32 and float(saved["skill"])<=90.8 and float(saved["skill"])>=80.0)
+	print("PASS: EvilArthas identity, debut, old save migration, genius cap, solo preference and exact defeat-only remark; 3-year OVR=",saved["skill"])
+	quit()

@@ -47,6 +47,10 @@ func _initialize() -> void:
 	assert(rounds == int(archive["rounds"]))
 	for p in c["faceit_players"] + Accounts.state(c)["npc"].values():
 		var id := str(p["id"])
+		if id=="npc_900130":
+			assert(int(p["matches"])==0 and int(p["elo"])==650 and p["history"].is_empty())
+			assert(not counts.has(id))
+			continue
 		assert(int(p["matches"]) == int(counts[id]) and int(p["elo"]) == int(ratings[id]))
 		assert(p["history"].size() == mini(20, int(counts[id])))
 		for row in p["history"]:
