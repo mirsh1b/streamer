@@ -196,9 +196,9 @@ const VERIFIED = {
   },
   "npc_0342": {
     "name": "rain",
-    "ru": "Ховард Нюгор — норвежский игрок в Counter-Strike. Выиграл PGL Major Antwerp 2022 с FaZe и получил награду MVP турнира.",
-    "en": "Håvard Nygaard is a Norwegian Counter-Strike player. He won PGL Major Antwerp 2022 with FaZe and earned its MVP award.",
-    "source": "https://www.hltv.org/news/33884/rain-claims-pgl-major-antwerp-mvp-award"
+    "ru": "Ховард Нюгор пришёл в FaZe в январе 2016 года вместе с бывшим составом G2. За почти десять лет в клубе выиграл Major и Intel Grand Slam; в Антверпене в 2022 году получил MVP. Трижды входил в годовой топ-20 HLTV.",
+    "en": "Håvard Nygaard joined FaZe in January 2016 with the former G2 roster. During nearly a decade with the club he won a Major and Intel Grand Slam, earning the Antwerp 2022 MVP. He made HLTV's annual top 20 three times.",
+    "source": "https://www.hltv.org/news/42809/faze-announce-rain-benching"
   },
   "npc_0012": {
     "name": "TaZ",
@@ -208,9 +208,9 @@ const VERIFIED = {
   },
   "npc_0331": {
     "name": "Tarik",
-    "ru": "Тарик Челик выиграл ELEAGUE Major Boston 2018 в составе Cloud9. HLTV признал его самым ценным игроком турнира.",
-    "en": "Tarik Celik won ELEAGUE Major Boston 2018 with Cloud9. HLTV named him the tournament MVP.",
-    "source": "https://www.hltv.org/news/22638/tarik-claims-eleague-major-mvp-award"
+    "ru": "Тарик Челик выиграл ELEAGUE Major Boston 2018 в составе Cloud9 и получил MVP. Летом того же года присоединился к бразильскому ядру MIBR, вновь оказавшись в одной команде с бывшим партнёром Stewie2K.",
+    "en": "Tarik Celik won ELEAGUE Major Boston 2018 with Cloud9 and earned the MVP medal. That summer he joined MIBR's Brazilian core, reuniting with former teammate Stewie2K.",
+    "source": "https://www.hltv.org/news/24266/mibr-confirm-tarik-signing"
   },
   "npc_0008": {
     "name": "FL1T",
@@ -250,9 +250,9 @@ const VERIFIED = {
   },
   "npc_0013": {
     "name": "tN1R",
-    "ru": "Андрей Татаринович выступал за HEROIC с января по сентябрь 2025 года. После этого продолжил профессиональную карьеру в Team Spirit.",
-    "en": "Andrey Tatarinovich played for HEROIC from January to September 2025 before continuing his professional career with Team Spirit.",
-    "source": "https://www.hltv.org/player/19808/tn1r"
+    "ru": "Андрей Татаринович прошёл через FORZE, а в январе 2025 года присоединился к HEROIC. После сезона в международном составе 8 сентября 2025 года подписал контракт с Team Spirit, заняв место zont1x.",
+    "en": "Andrey Tatarinovich played for FORZE before joining HEROIC in January 2025. Following a spell with the international roster, he signed for Team Spirit on September 8, 2025, replacing zont1x.",
+    "source": "https://www.hltv.org/news/42432/official-spirit-sign-tn1r-to-replace-zont1x"
   },
   "npc_0066": {
     "name": "huNter-",
@@ -274,15 +274,15 @@ const VERIFIED = {
   },
   "npc_0097": {
     "name": "Maden",
-    "ru": "Павле Бошкович выступал за ENCE с января 2022 года. Дошёл с командой до полуфинала PGL Major Antwerp, а в 2023 году выиграл IEM Dallas.",
-    "en": "Pavle Bošković joined ENCE in January 2022. He reached the PGL Major Antwerp semifinals with the team and won IEM Dallas in 2023.",
-    "source": "https://www.hltv.org/news/36418/sunpayus-shines-bright-as-ence-romp-to-iem-dallas-title-over-mouz"
+    "ru": "Павле Бошкович присоединился к ENCE в январе 2022 года. Вместе с командой дошёл до полуфинала Antwerp Major и финалов ESL Pro League 15 и IEM Dallas 2022; в 2023-м выиграл IEM Dallas, после чего в декабре покинул клуб.",
+    "en": "Pavle Bošković joined ENCE in January 2022. He reached the Antwerp Major semifinals and the ESL Pro League 15 and IEM Dallas 2022 finals, won IEM Dallas 2023 and departed the club that December.",
+    "source": "https://www.hltv.org/news/37797/ence-announce-departure-of-sunpayus-maden"
   },
   "npc_0070": {
     "name": "NertZ",
-    "ru": "Гай Илуз — израильский рифлер, проявивший себя в составе ENCE. В финале IEM Dallas 2023 помог команде победить MOUZ и выиграть титул.",
-    "en": "Guy Iluz is an Israeli rifler who made his mark with ENCE. He helped the team defeat MOUZ in the IEM Dallas 2023 final and take the title.",
-    "source": "https://www.hltv.org/news/36418/sunpayus-shines-bright-as-ence-romp-to-iem-dallas-title-over-mouz"
+    "ru": "Гай Илуз подписал контракт с Endpoint в конце 2021 года, а в 2023-м получил шанс в ENCE. Помог международному составу выиграть IEM Dallas и впервые вошёл в годовой топ-20 HLTV, заняв четырнадцатое место.",
+    "en": "Guy Iluz signed with Endpoint in late 2021 before earning an opportunity with ENCE in 2023. He helped the international roster win IEM Dallas and made his annual HLTV top-20 debut in fourteenth place.",
+    "source": "https://www.hltv.org/news/37882/top-20-players-of-2023-nertz-14"
   },
   "npc_0100": {
     "name": "Snappi",
@@ -370,9 +370,9 @@ const VERIFIED = {
   },
   "npc_0069": {
     "name": "NAF",
-    "ru": "Кит Маркович — канадский рифлер, выступавший за Team Liquid. В 2019 году вместе с EliGE и nitr0 выиграл второй сезон Intel Grand Slam.",
-    "en": "Keith Markovic is a Canadian rifler who represented Team Liquid. In 2019 he won the second Intel Grand Slam alongside EliGE and nitr0.",
-    "source": "https://www.hltv.org/news/33046/nitr0-makes-csgo-return-with-liquid"
+    "ru": "Кит Маркович вернулся из Renegades в Team Liquid после Boston Major 2018. Уже в 2018 году занял шестое место в рейтинге HLTV, а в 2019-м выиграл Intel Grand Slam и завершил сезон седьмым.",
+    "en": "Keith Markovic returned to Team Liquid from Renegades after the Boston Major 2018. He placed sixth in HLTV's annual ranking that year, won the Intel Grand Slam in 2019 and finished that season seventh.",
+    "source": "https://www.hltv.org/news/28837/top-20-players-of-2019-naf-7"
   },
   "npc_0148": {
     "name": "nitr0",
@@ -1108,9 +1108,9 @@ const VERIFIED = {
   },
   "npc_0621": {
     "name": "Liazz",
-    "ru": "Джей Трегиллгас выступал за FlyQuest на победном ESL Challenger Atlanta 2024. В финале против BIG нанёс в среднем 78,1 урона за раунд.",
-    "en": "Jay Tregillgas represented FlyQuest at its victorious ESL Challenger Atlanta 2024 campaign. In the final against BIG he averaged 78.1 damage per round.",
-    "source": "https://www.hltv.org/matches/2376312/flyquest-vs-big-esl-challenger-atlanta-2024"
+    "ru": "Джей Трегиллгас выступал за Kings и ORDER, привлекая внимание выступлениями на IEM Sydney 2018. Осенью 2018-го перешёл в Renegades вместе с Gratisfaction, а в 2024 году выиграл ESL Challenger Atlanta с FlyQuest.",
+    "en": "Jay Tregillgas represented Kings and ORDER, drawing attention at IEM Sydney 2018. In autumn 2018 he joined Renegades alongside Gratisfaction and in 2024 won ESL Challenger Atlanta with FlyQuest.",
+    "source": "https://www.hltv.org/news/24962/official-renegades-sign-liazz-and-gratisfaction"
   },
   "npc_0080": {
     "name": "AW",
@@ -1408,15 +1408,15 @@ const VERIFIED = {
   },
   "npc_0149": {
     "name": "maxster",
-    "ru": "Макс Янссон перешёл из Young Ninjas в основной состав NIP в марте 2024 года. Вместе с командой занял второе место на YaLLa Compass 2024.",
-    "en": "Max Jansson graduated from Young Ninjas to the main NIP roster in March 2024 and helped the team finish second at YaLLa Compass 2024.",
-    "source": "https://www.hltv.org/news/40916/maxster-departs-nip"
+    "ru": "Макс Янссон вырос в системе Young Ninjas и весной 2024 года получил постоянное место в основном составе NIP после неудачной квалификации клуба на Copenhagen Major. Вместе с командой дошёл до финала YaLLa Compass 2024.",
+    "en": "Max Jansson developed in the Young Ninjas system and earned a permanent NIP starting position in spring 2024 following the club's failed Copenhagen Major qualification. He helped the roster reach the YaLLa Compass 2024 final.",
+    "source": "https://www.hltv.org/news/38606/nip-promote-maxster-to-main-team"
   },
   "npc_0277": {
     "name": "dycha",
-    "ru": "Павел Дыха выступил за Venom в качестве замены на Fragadelphia Miami в начале 2026 года, где польский состав дошёл до четвертьфинала.",
-    "en": "Paweł Dycha stood in for Venom at Fragadelphia Miami in early 2026, helping the Polish lineup reach the quarterfinals.",
-    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+    "ru": "Павел Дыха стал одним из лидеров ENCE, выигравшей IEM Dallas 2023 — первый трофей клуба с 2019 года. В феврале 2024-го продлил контракт, но после перестройки ролей и снижения результатов в мае был переведён в запас.",
+    "en": "Paweł Dycha became one of the leading players of ENCE's IEM Dallas 2023-winning roster, which ended the club's trophy drought dating to 2019. He renewed his contract in February 2024 but was benched in May following role changes and declining results.",
+    "source": "https://www.hltv.org/news/39099/ence-swap-dycha-and-hades-for-sdy-and-podi"
   },
   "npc_0278": {
     "name": "flayy",
@@ -1426,9 +1426,9 @@ const VERIFIED = {
   },
   "npc_0279": {
     "name": "innocent",
-    "ru": "Павел Моцек выступал в польском составе Venom вместе с flayy и Qlocuu. В январе 2026 года команда распалась.",
-    "en": "Paweł Mocek played alongside flayy and Qlocuu in Venom's Polish lineup, which disbanded in January 2026.",
-    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+    "ru": "Павел Моцек выступал в международном составе PENTA на PGL Major Krakow 2017. После перехода ядра в Sprout играл за немецкий клуб до мая 2018 года. Позднее вернулся к польским проектам, включая Venom.",
+    "en": "Paweł Mocek represented PENTA's international lineup at PGL Major Krakow 2017. He followed its core to Sprout and played for the German club until May 2018, later returning to Polish projects including Venom.",
+    "source": "https://www.hltv.org/news/23477/innocent-leaves-sprout"
   },
   "npc_0280": {
     "name": "Qlocuu",
@@ -1444,15 +1444,15 @@ const VERIFIED = {
   },
   "npc_0292": {
     "name": "draken",
-    "ru": "Вильям Сундин выступал за Johnny Speeds в 2024 году и остался в составе к возвращению Lekr0 в августе 2025 года.",
-    "en": "William Sundin played for Johnny Speeds in 2024 and remained with the team when Lekr0 returned in August 2025.",
-    "source": "https://www.hltv.org/news/42402/johnny-speeds-make-lekr0s-return-official"
+    "ru": "Вильям Сундин прошёл через шведский Epsilon, с которым выиграл WCA Finals. В марте 2017 года получил место снайпера NiP, а в июне 2018-го перешёл во fnatic, где вновь объединился с капитаном Xizt.",
+    "en": "William Sundin developed with Sweden's Epsilon, winning the WCA Finals. In March 2017 he earned the NiP AWPer position before joining fnatic in June 2018 and reuniting with captain Xizt.",
+    "source": "https://www.hltv.org/news/23981/official-draken-joins-fnatic"
   },
   "npc_0293": {
     "name": "HEAP",
-    "ru": "Людвиг Алонсо присоединился к Johnny Speeds летом 2025 года. Спустя год покинул организацию после окончания контракта.",
-    "en": "Ludvig Alonso joined Johnny Speeds in summer 2025 and departed a year later when his contract was not renewed.",
-    "source": "https://www.hltv.org/news/45210/johnny-speeds-and-heap-part-ways"
+    "ru": "Людвиг Алонсо провёл полтора года в Dignitas рядом с ветеранами f0rest и friberg. Летом 2022 года получил испытательный срок в fnatic, а позднее продолжил карьеру на шведской сцене в Johnny Speeds.",
+    "en": "Ludvig Alonso spent a year and a half with Dignitas alongside veterans f0rest and friberg. In summer 2022 he earned a trial with fnatic before later continuing his career on the Swedish scene with Johnny Speeds.",
+    "source": "https://www.hltv.org/news/34094/fnatic-add-heap-on-trial"
   },
   "npc_0294": {
     "name": "jocab",
@@ -1576,9 +1576,9 @@ const VERIFIED = {
   },
   "npc_0164": {
     "name": "raalz",
-    "ru": "В августе 2025 года raalz выступал за 9INE вместе с phzy и faveN. На 25 августа команда занимала 41-е место в рейтинге HLTV.",
-    "en": "In August 2025 raalz played for 9INE alongside phzy and faveN. The team ranked 41st on HLTV on August 25.",
-    "source": "https://www.hltv.org/ranking/teams/2025/august/25/12959"
+    "ru": "Расмус Стенсборг перешёл из Lyngby Vikings в Sprout в августе 2021 года. Как капитан участвовал в отборочных стадиях IEM Katowice и IEM Cologne 2022 и ESL Pro League 15. В 2023-м вернулся в Sprout после ухода годом ранее.",
+    "en": "Rasmus Steensborg moved from Lyngby Vikings to Sprout in August 2021. As captain he competed in the IEM Katowice and Cologne 2022 play-ins and ESL Pro League 15. He returned to Sprout in 2023 after leaving the previous year.",
+    "source": "https://www.hltv.org/news/34321/sprout-announce-raalz-departure"
   },
   "npc_0161": {
     "name": "bnox",
@@ -1720,27 +1720,27 @@ const VERIFIED = {
   },
   "npc_0282": {
     "name": "clax",
-    "ru": "clax представлял Sangal вместе с Patsi в августе 2025 года. Команда занимала 73-е место в рейтинге Valve.",
-    "en": "clax represented Sangal alongside Patsi in August 2025, when the team ranked 73rd in Valve's standings.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/22?teamId=12257"
+    "ru": "Тимур Сабиров выступал за 9 Pandas, а в августе 2024 года перешёл в Aurora в рамках обмена на r3salt. Позднее продолжил карьеру на европейской сцене в составе Sangal.",
+    "en": "Timur Sabirov represented 9 Pandas before moving to Aurora in August 2024 as part of the trade for r3salt. He later continued competing on the European scene with Sangal.",
+    "source": "https://www.hltv.org/news/39639/aurora-and-9-pandas-trade-r3salt-and-clax"
   },
   "npc_0283": {
     "name": "danistzz",
-    "ru": "danistzz выступал за Sangal в пятёрке с Norwi и r3salt, которая к 24 ноября 2025 года поднялась на семь позиций до 61-го места HLTV.",
-    "en": "danistzz played alongside Norwi and r3salt in Sangal, whose lineup rose seven places to 61st on HLTV on November 24, 2025.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Данил Росляков выступал за BETBOOM до весны 2024 года, когда его место занял Magnojez из Spirit Academy. В 2025 году вернулся к международным матчам в составе Sangal вместе с Norwi и r3salt.",
+    "en": "Danil Roslyakov represented BETBOOM until spring 2024, when Spirit Academy player Magnojez took his place. In 2025 he continued international competition with Sangal alongside Norwi and r3salt.",
+    "source": "https://www.hltv.org/news/38559/betboom-bring-in-magnojez-for-danistzz"
   },
   "npc_0284": {
     "name": "Norwi",
-    "ru": "Norwi входил в состав Sangal с clax и Patsi как в августе, так и в ноябре 2025 года.",
-    "en": "Norwi was part of Sangal's lineup with clax and Patsi in both August and November 2025.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Евгений Ермолин провёл более двух лет в Aurora, с ноября 2022 по апрель 2025 года. После этого продолжил карьеру в Sangal, где в 2025-м выступал вместе с clax и Patsi.",
+    "en": "Evgeny Ermolin spent over two years with Aurora, from November 2022 to April 2025. He subsequently continued his career with Sangal, competing alongside clax and Patsi in 2025.",
+    "source": "https://www.hltv.org/player/19882/norwi"
   },
   "npc_0286": {
     "name": "r3salt",
-    "ru": "r3salt представлял Sangal вместе с danistzz в августе 2025 года. Пятёрка имела 909 очков Valve.",
-    "en": "r3salt represented Sangal alongside danistzz in August 2025, when the lineup held 909 Valve points.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/22?teamId=12257"
+    "ru": "Евгений Фролов в 17 лет перешёл из VP.Prodigy в FORZE в начале 2023 года. Весной 2024-го его приобрела Aurora, а в августе клуб обменял молодого игрока на clax из 9 Pandas.",
+    "en": "Evgeny Frolov moved from VP.Prodigy to FORZE at age 17 in early 2023. Aurora acquired him in spring 2024 before trading him for 9 Pandas player clax that August.",
+    "source": "https://www.hltv.org/news/39639/aurora-and-9-pandas-trade-r3salt-and-clax"
   },
   "npc_0268": {
     "name": "Beccie",
@@ -1762,9 +1762,9 @@ const VERIFIED = {
   },
   "npc_0272": {
     "name": "Zyphon",
-    "ru": "Zyphon представлял Sashi в ноябре 2025 года вместе с MistR и Beccie. Команда набрала 12 очков в рейтинге HLTV.",
-    "en": "Zyphon represented Sashi alongside MistR and Beccie in November 2025, when the team held 12 HLTV ranking points.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Расмус Нордфосс стал известен в составе Copenhagen Flames, который занял место в топ-11 Stockholm Major 2021 и вышел в четвертьфинал Antwerp Major 2022. Летом 2022 года покинул клуб после успешного цикла выступлений.",
+    "en": "Rasmus Nordfoss rose to prominence with Copenhagen Flames, which placed in the top eleven at the Stockholm Major 2021 and reached the Antwerp Major 2022 quarterfinals. He left the club in summer 2022 after that successful run.",
+    "source": "https://www.hltv.org/news/34338/copenhagen-flames-announce-zyphon-exit"
   },
   "npc_0254": {
     "name": "mag1k3Y",
@@ -1780,9 +1780,9 @@ const VERIFIED = {
   },
   "npc_0256": {
     "name": "SELLTER",
-    "ru": "SELLTER входил в пятёрку GUN5 с mag1k3Y и Sdaim, занимавшую 66-е место мирового рейтинга HLTV 24 ноября 2025 года.",
-    "en": "SELLTER was part of the GUN5 lineup with mag1k3Y and Sdaim ranked 66th globally by HLTV on November 24, 2025.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Иван Мирошников выступал за FORZE вместе с tN1R и r3salt. Весной 2024 года клуб отправил состав в запас после неудачного начала сезона. В 2025-м продолжил соревновательную карьеру за GUN5.",
+    "en": "Ivan Miroshnikov represented FORZE alongside tN1R and r3salt. In spring 2024 the club benched its roster after a difficult start to the season. He continued competing with GUN5 in 2025.",
+    "source": "https://www.hltv.org/news/38683/forze-bench-roster-r3salt-joins-aurora"
   },
   "npc_0257": {
     "name": "tex1y",
@@ -1822,9 +1822,9 @@ const VERIFIED = {
   },
   "npc_0326": {
     "name": "freakazoid",
-    "ru": "В июле 2023 года freakazoid представлял Mythic вместе с fl0m и Cooper. Команда поднялась на 15 позиций до 101-го места HLTV.",
-    "en": "In July 2023 freakazoid represented Mythic alongside fl0m and Cooper, when the team climbed 15 places to 101st on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+    "ru": "Райан Абадир вернулся в профессиональный CS весной 2015 года, подписав контракт с Cloud9. Летом команда трижды подряд дошла до финалов международных турниров. Позднее выступал в североамериканском составе Swole Patrol.",
+    "en": "Ryan Abadir returned to professional Counter-Strike with Cloud9 in spring 2015. That summer the team reached three consecutive international event finals. He later represented North America's Swole Patrol.",
+    "source": "https://www.hltv.org/news/29614/freakazoid-calls-it-quits"
   },
   "npc_0841": {
     "name": "Cooper",
@@ -1894,9 +1894,9 @@ const VERIFIED = {
   },
   "npc_0202": {
     "name": "poiii",
-    "ru": "poiii выступал за Alliance вместе с avid. На 22 декабря 2025 года состав занимал 45-е место мирового рейтинга HLTV.",
-    "en": "poiii represented Alliance alongside avid. On December 22, 2025, the lineup ranked 45 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+    "ru": "Алекс Нюхольм Сундгрен развивался в EYEBALLERS под руководством JW. Летом 2025 года на правах свободного агента перешёл в Alliance, где продолжил учиться у опытного капитана twist.",
+    "en": "Alex Nyholm Sundgren developed in EYEBALLERS under JW's guidance. In summer 2025 he joined Alliance on a free transfer, continuing his development under experienced in-game leader twist.",
+    "source": "https://www.hltv.org/news/42097/alliance-announce-poiii-on-a-free-transfer"
   },
   "npc_0203": {
     "name": "twist",
@@ -1942,9 +1942,9 @@ const VERIFIED = {
   },
   "npc_0210": {
     "name": "alpha",
-    "ru": "alpha выступал за CYBERSHOKE вместе с glowiing. На 15 декабря 2025 года состав занимал 43-е место мирового рейтинга HLTV.",
-    "en": "alpha represented CYBERSHOKE alongside glowiing. On December 15, 2025, the lineup ranked 43 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/15/13404"
+    "ru": "Даниил Дёмин присоединился к Sprout в мае 2023 года и уже в 18 лет получил капитанскую роль в международной пятёрке с w0nderful, raalz и spooke. Позднее продолжил выступления за CYBERSHOKE.",
+    "en": "Daniil Demin joined Sprout in May 2023 and at age 18 took over leadership of the international roster featuring w0nderful, raalz and spooke. He later continued competing with CYBERSHOKE.",
+    "source": "https://www.hltv.org/news/36617/sprout-reveal-new-roster"
   },
   "npc_0211": {
     "name": "bl1x1",
@@ -2026,9 +2026,9 @@ const VERIFIED = {
   },
   "npc_0239": {
     "name": "spooke",
-    "ru": "spooke выступал за OG вместе с arrozdoce. На 22 декабря 2025 года состав занимал 47-е место мирового рейтинга HLTV.",
-    "en": "spooke represented OG alongside arrozdoce. On December 22, 2025, the lineup ranked 47 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+    "ru": "Улле Грундстрём получил контракт со Sprout в 2023 году вместе с w0nderful и raalz. В международном составе играл под руководством молодого капитана alpha; позднее представлял шведскую Johnny Speeds и OG.",
+    "en": "Olle Grundström signed for Sprout in 2023 alongside w0nderful and raalz. In the international roster he played under young captain alpha, later representing Sweden's Johnny Speeds and OG.",
+    "source": "https://www.hltv.org/news/36617/sprout-reveal-new-roster"
   },
   "npc_900000": {
     "name": "StRoGo",
