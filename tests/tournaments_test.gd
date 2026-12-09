@@ -1,6 +1,7 @@
 extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const Cups = preload("res://scripts/tournaments.gd")
+const ProStats = preload("res://scripts/pro_stats.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -20,23 +21,46 @@ func _initialize() -> void:
 	c["day"] = 6
 	Cups.advance(c)
 	assert(s["archive"].size() == 3)
+	var tracked_maps := 0
 	var prize := 0
 	for e in s["events"]:
 		assert(e["finished"] and e["matches"].size() == 4 and e["finalists"].size() == 2)
 		assert(e["champion"] != e["runner_up"])
 		for series in e["matches"]:
 			for played_map in series["maps"]:
+				tracked_maps += 1
 				assert(int(played_map["engine_version"]) == 2)
 				assert(int(played_map["round_count"]) == int(played_map["a"]) + int(played_map["b"]))
 		var final: Dictionary = e["matches"][3]
 		assert(maxi(final["a_maps"], final["b_maps"]) == 2)
 		prize += int(e["prize"])
+	var recorded := ProStats.filtered(c)
+	assert(recorded.size() == tracked_maps)
+	var kills := 0
+	var deaths := 0
+	var appearances := 0
+	for m in recorded:
+		assert(m["rows"].size() == 10)
+		assert(int(m["rounds"]) == int(m["score_a"])+int(m["score_b"]))
+		for row in m["rows"]:
+			kills += int(row[ProStats.K])
+			deaths += int(row[ProStats.D])
+	var ranked := ProStats.rankings(recorded)
+	for row in ranked:
+		appearances += int(row["maps"])
+		assert(row["rating"] >= 0.0 and row["kast"] <= 100.0)
+	assert(appearances == tracked_maps*10 and kills == deaths)
+	var tier_maps := ProStats.filtered(c,0,"T1")
+	assert(not tier_maps.is_empty() and tier_maps.size() < tracked_maps)
+	var restored_stats: Dictionary = JSON.parse_string(JSON.stringify(c))
+	assert(ProStats.rankings(ProStats.filtered(restored_stats)) == ranked)
 	var paid := 0
 	for club in s["clubs"].values():
 		paid += int(club["prize"])
 	assert(paid == prize)
 	Cups.advance(c)
 	assert(s["archive"].size() == 3)
+	assert(ProStats.filtered(c).size() == tracked_maps)
 	c["day"] = 20
 	Cups.advance(c)
 	assert(s["archive"].size() == 6 and s["edition"] == 2)
