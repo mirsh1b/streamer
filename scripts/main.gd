@@ -4547,10 +4547,28 @@ func _aim_select_mode(index: int) -> void:
 func _aim_find() -> void:
 	if match_busy or activity_busy:
 		return
-	var ids := Aim.opponents(career, 1, randi(), aim_mode)
-	aim_opponent = str(ids[0]) if not ids.is_empty() else ""
-	aim_notice = ("Соперники сейчас недоступны." if ui_language=="ru" else "No available opponents right now.") if ids.is_empty() else ""
-	_show_page("AIM")
+	aim_opponent = ""
+	activity_busy = true
+	var mode := aim_mode
+	var waited := 0
+	while waited<=30:
+		if active_page!="AIM" or aim_mode!=mode or not Calendar.reason(career,"AIM_DUEL").is_empty():
+			break
+		aim_notice = ("Поиск соперника · %d мин" if ui_language=="ru" else "Searching for opponent · %d min")%waited
+		_show_page("AIM")
+		await get_tree().create_timer(0.7).timeout
+		if active_page!="AIM" or aim_mode!=mode: break
+		var ids := Aim.opponents(career,1,randi(),mode)
+		if not ids.is_empty():
+			aim_opponent = str(ids[0])
+			break
+		if waited==30: break
+		_advance_clock(3,true)
+		waited += 3
+	activity_busy = false
+	aim_notice = ("Соперники сейчас недоступны." if ui_language=="ru" else "No available opponents right now.") if aim_opponent.is_empty() else ""
+	_save_faceit_social()
+	if active_page=="AIM": _show_page("AIM")
 
 func _aim_play(cup: bool = false) -> void:
 	if match_busy or activity_busy:
@@ -4560,7 +4578,7 @@ func _aim_play(cup: bool = false) -> void:
 		var event: Dictionary = Aim.state(career)["cup"]
 		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
-	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
+	elif aim_opponent.is_empty() or not Aim.queue_pool(career,aim_mode).any(func(p): return str(p["id"])==aim_opponent) or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
 		_show_page("AIM")
 		return
