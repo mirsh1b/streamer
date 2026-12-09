@@ -264,13 +264,20 @@ static func eligible_players(c: Dictionary) -> Array:
 		pool.append(p)
 	return pool
 
+# Independent arrival windows: clicking search never changes NPC intent.
 static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
 	var pool: Array = []
 	var day := int(c.get("day",1))
-	var hour := Rules.queue_hour(c)
+	var minute := int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))
+	var hour := floori(float(minute)/60.0)
 	for p in eligible_players(c):
-		var interest := float(Activity.life_roll(p,day,"aim-arrival/%d/%s"%[hour,mode],10000))/10000.0
-		if interest<activity_weight(c,p):
+		var interest := float(Activity.life_roll(p,day,"aim-arrival/%d"%hour,10000))/10000.0
+		if interest>=activity_weight(c,p): continue
+		var preferred: String = MODES[Activity.life_roll(p,day,"aim-mode/%d"%hour,MODES.size())]
+		if preferred!=mode: continue
+		var arrival := Activity.life_roll(p,day,"aim-minute/%d"%hour,48)
+		var patience := 5+Activity.life_roll(p,day,"aim-patience/%d"%hour,8)
+		if minute%60>=arrival and minute%60<arrival+patience:
 			pool.append(p)
 	return pool
 
