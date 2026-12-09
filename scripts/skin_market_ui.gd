@@ -302,7 +302,7 @@ func refresh() -> void:
 	if not selected_id in visible_ids: selected_id = str(visible_ids[0]) if not visible_ids.is_empty() else ""
 	var grid := GridContainer.new()
 	grid.name="SkinMarketGrid"
-	var width := ui.get_viewport_rect().size.x
+	var width: float = ui.get_viewport_rect().size.x
 	grid.columns = (4 if width>=1300.0 else (3 if width>=1000.0 else 2)) if embedded else (4 if width>=1200.0 else 2)
 	page_grid=grid
 	grid.add_theme_constant_override("h_separation",8)
