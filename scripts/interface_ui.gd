@@ -1329,6 +1329,32 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 	theme.set_stylebox("panel", "PopupMenu", surface(raised, edge, 8))
 	theme.set_stylebox("hover", "PopupMenu", surface(edge, edge, 4))
 	theme.set_constant("v_separation", "PopupMenu", 8)
+	# Use the workspace accent for native tabs, dialogs and tooltips too.
+	# Keep compact margins so internal pages remain usable at 720p.
+	for kind in ["TabBar", "TabContainer"]:
+		var selected := surface(raised, accent, 5)
+		selected.border_width_bottom = 2
+		theme.set_stylebox("tab_selected", kind, selected)
+		theme.set_stylebox("tab_unselected", kind, surface(bg, edge, 5))
+		theme.set_stylebox("tab_hovered", kind, surface(raised.lightened(0.08), accent, 5))
+		theme.set_stylebox("tab_disabled", kind, surface(bg, edge.darkened(0.25), 5))
+		theme.set_color("font_selected_color", kind, text)
+		theme.set_color("font_unselected_color", kind, muted)
+		theme.set_color("font_hovered_color", kind, text)
+		theme.set_color("font_disabled_color", kind, muted.darkened(0.3))
+	theme.set_stylebox("panel", "TabContainer", surface(bg, edge, 6))
+	theme.set_stylebox("panel", "AcceptDialog", surface(bg, edge, 8))
+	for item in ["embedded_border", "embedded_unfocused_border"]:
+		var original := ThemeDB.get_default_theme().get_stylebox(item,"Window") as StyleBoxFlat
+		if original!=null:
+			var frame := original.duplicate() as StyleBoxFlat
+			frame.bg_color = raised
+			frame.border_color = edge if item=="embedded_unfocused_border" else accent.darkened(0.35)
+			theme.set_stylebox(item,"Window",frame)
+	theme.set_color("title_color","Window",text)
+	theme.set_stylebox("panel","TooltipPanel",surface(raised,edge,5))
+	theme.set_color("font_color","TooltipLabel",text)
+
 
 static var _shared_theme: Theme
 

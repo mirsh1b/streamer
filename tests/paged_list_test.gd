@@ -55,6 +55,24 @@ func _run() -> void:
 				reached[row.name]=true
 	assert(reached.size()==100,"Wrapped records skipped")
 	print("PASS wrapped history: 100 unique records across ",pages," stable pages")
+	# Reflow existing controls even when their identities and the list width stay unchanged.
+	var dynamic_pager := Pager.new()
+	var dynamic_body := dynamic_pager.setup(200)
+	host.add_child(dynamic_pager)
+	for i in range(5):
+		var entry := Label.new()
+		entry.text = "Record %d" % i
+		entry.custom_minimum_size.y = 25
+		dynamic_body.add_child(entry)
+	await settle()
+	assert(dynamic_pager.page_count==1)
+	dynamic_body.get_child(0).custom_minimum_size.y=145
+	await settle()
+	assert(dynamic_pager.page_count==2,"Growing rows must invalidate cached page boundaries")
+	dynamic_body.get_child(0).custom_minimum_size.y=25
+	await settle()
+	assert(dynamic_pager.page_count==1,"Shrinking rows must recombine pages")
+	print("PASS dynamic list reflow: 1 -> 2 -> 1 pages")
 	assert(host.find_children("*","ScrollContainer",true,false).is_empty())
 	var original := "История игрока. \n".repeat(80)+"Конец"
 	var label := Label.new()

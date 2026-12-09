@@ -28,12 +28,14 @@ func setup(table: GridContainer) -> void:
 	prev = Button.new()
 	prev.name = "ColumnsPrevious"
 	prev.text = "‹"
+	prev.custom_minimum_size = Vector2(30,26)
 	nav.add_child(prev)
 	counter = Label.new()
 	nav.add_child(counter)
 	next = Button.new()
 	next.name = "ColumnsNext"
 	next.text = "›"
+	next.custom_minimum_size = Vector2(30,26)
 	nav.add_child(next)
 	prev.pressed.connect(func(): _select(page-1))
 	next.pressed.connect(func(): _select(page+1))
@@ -61,7 +63,7 @@ func _rebuild() -> void:
 		var cell := cells[i] as Control
 		if cell!=null: widths[i%column_count] = maxf(widths[i%column_count],cell.get_combined_minimum_size().x)
 	var gap := float(grid.get_theme_constant("h_separation"))
-	var pinned := 2 if grid.has_meta("ladder") else 1
+	var pinned := mini(column_count,2 if grid.has_meta("ladder") else 1)
 	var fixed: Array[int] = []
 	var used := 0.0
 	for col in range(pinned):

@@ -17,6 +17,7 @@ var _updating := false
 var _pages: Array = []
 var _rows: Array[Control] = []
 var _layout_width := -1.0
+var _heights: Array[float] = []
 
 func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_budget = maxf(64.0,height-34.0)
@@ -56,7 +57,9 @@ func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_schedule()
 	return body
 
-func _watch_row(_node: Node) -> void:
+func _watch_row(node: Node) -> void:
+	if node is Control and not node.minimum_size_changed.is_connected(_schedule):
+		node.minimum_size_changed.connect(_schedule)
 	_schedule()
 
 func _schedule() -> void:
@@ -77,7 +80,9 @@ func _rebuild() -> void:
 	var rows: Array[Control] = []
 	for node in body.get_children():
 		if node is Control and not node.is_queued_for_deletion(): rows.append(node)
-	if width == _layout_width and rows == _rows:
+	var heights: Array[float] = []
+	for row in rows: heights.append(_row_height(row,width))
+	if width == _layout_width and rows == _rows and heights == _heights:
 		return
 	var anchor: Variant = null
 	if not _pages.is_empty() and not _pages[page].is_empty():
@@ -85,12 +90,14 @@ func _rebuild() -> void:
 	_updating = true
 	_layout_width = width
 	_rows = rows
+	_heights = heights
 	_pages.clear()
 	var current: Array[Control] = []
 	var used := 0.0
 	var gap := float(body.get_theme_constant("separation"))
-	for row in _rows:
-		var height := _row_height(row,width)
+	for i in range(_rows.size()):
+		var row := _rows[i]
+		var height := _heights[i]
 		if not current.is_empty() and used+gap+height>_budget:
 			_pages.append(current)
 			current = []
