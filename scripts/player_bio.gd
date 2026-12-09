@@ -4,27 +4,27 @@ const Lore = preload("res://scripts/player_lore_catalog.gd")
 const VERIFIED = {
   "npc_0030": {
     "name": "donk",
-    "ru": "Данил Крышковец — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 2-е место.",
-    "en": "Danil Kryshkovets is a professional Counter-Strike player. He placed 2nd in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Данил Крышковец вырос из академии Spirit в звезду основного состава. В 2024 году выиграл Shanghai Major и его MVP, стал первым в рейтинге HLTV, а в 2025-м занял второе место.",
+    "en": "Danil Kryshkovets progressed from Spirit Academy to the main roster. In 2024 he won the Shanghai Major and its MVP, finished first in HLTV's ranking, then placed second in 2025.",
+    "source": "https://www.hltv.org/news/43609/top-20-players-of-2025-donk-2"
   },
   "npc_0031": {
     "name": "m0NESY",
-    "ru": "Илья Осипов — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 4-е место.",
-    "en": "Ilya Osipov is a professional Counter-Strike player. He placed 4th in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Илья Осипов закрепился среди сильнейших снайперов мира в G2. В 2024 году получил три награды MVP и стал вторым в рейтинге HLTV; в 2025-м занял четвёртое место.",
+    "en": "Ilya Osipov established himself among elite AWPers with G2. He earned three MVP medals and placed second in HLTV's 2024 ranking, then fourth in 2025.",
+    "source": "https://www.hltv.org/news/43585/top-20-players-of-2025-m0nesy-4"
   },
   "npc_0035": {
     "name": "ZywOo",
-    "ru": "Матьё Эрбо — французский профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 1-е место.",
-    "en": "Mathieu Herbaut is a French professional Counter-Strike player. He placed 1st in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Матьё Эрбо — французский снайпер Vitality, выступающий на высшем уровне с 2019 года. В 2019, 2020, 2023 и 2025 годах становился первым в рейтинге HLTV.",
+    "en": "Mathieu Herbaut is a French Vitality AWPer who has played at the elite level since 2019. He topped HLTV's annual ranking in 2019, 2020, 2023 and 2025.",
+    "source": "https://www.hltv.org/news/43610/top-20-players-of-2025-zywoo-1"
   },
   "npc_0039": {
     "name": "NiKo",
-    "ru": "Никола Ковач — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 18-е место.",
-    "en": "Nikola Kovač is a professional Counter-Strike player. He placed 18th in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Никола Ковач — боснийский рифлер, выигравший IEM Cologne 2023 вместе с G2. Получил MVP турнира, а год завершил вторым в рейтинге HLTV.",
+    "en": "Nikola Kovač is a Bosnian rifler who won IEM Cologne 2023 with G2. He received the event MVP and finished the year second in HLTV's ranking.",
+    "source": "https://www.hltv.org/news/37952/top-20-players-of-2023-niko-2"
   },
   "npc_0043": {
     "name": "s1mple",
@@ -46,15 +46,15 @@ const VERIFIED = {
   },
   "npc_0040": {
     "name": "ropz",
-    "ru": "Робин Коол — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 3-е место.",
-    "en": "Robin Kool is a professional Counter-Strike player. He placed 3rd in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Робин Коол прошёл путь от FACEIT Pro League до мировой профессиональной сцены. В 2025 году эстонский рифлер перешёл из FaZe в Vitality и повторил свой результат 2023 года — третье место в рейтинге HLTV.",
+    "en": "Robin Kool progressed from FACEIT Pro League to elite Counter-Strike. In 2025 the Estonian rifler moved from FaZe to Vitality and matched his 2023 achievement of third place in HLTV's ranking.",
+    "source": "https://www.hltv.org/news/43608/top-20-players-of-2025-ropz-3"
   },
   "npc_0018": {
     "name": "molodoy",
-    "ru": "Данил Голубенко — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 6-е место.",
-    "en": "Danil Golubenko is a professional Counter-Strike player. He placed 6th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Данил Голубенко начинал в казахстанских ALLINNERS, затем выступал за DMS и AMKAL. Весной 2025 года перешёл в FURIA, выиграл четыре турнира, получил два MVP и стал шестым игроком года по HLTV.",
+    "en": "Danil Golubenko began with Kazakhstan's ALLINNERS before joining DMS and AMKAL. In spring 2025 he moved to FURIA, won four events, claimed two MVPs and placed sixth in HLTV's ranking.",
+    "source": "https://www.hltv.org/news/43576/top-20-players-of-2025-molodoy-6"
   },
   "npc_0033": {
     "name": "frozen",
@@ -118,27 +118,27 @@ const VERIFIED = {
   },
   "npc_0021": {
     "name": "iM",
-    "ru": "Михай Иван — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 19-е место.",
-    "en": "Mihai Ivan is a professional Counter-Strike player. He placed 19th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Михай Иван — румынский рифлер, который вместе с NAVI выиграл PGL Major Copenhagen 2024. Эта победа сделала его первым представителем Румынии, ставшим чемпионом Major.",
+    "en": "Mihai Ivan is a Romanian rifler who won PGL Major Copenhagen 2024 with NAVI. He became the first Romanian to win a Major.",
+    "source": "https://navi.gg/en/publications/navi-player-statistics-pgl-major-copenhagen"
   },
   "npc_0019": {
     "name": "b1t",
-    "ru": "Валерий Ваховский — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 20-е место.",
-    "en": "Valeriy Vakhovskiy is a professional Counter-Strike player. He placed 20th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Валерий Ваховский — украинский рифлер NAVI. Выиграл Major в 2021 и 2024 годах, став двукратным чемпионом и получив чемпионские стикеры на обоих турнирах.",
+    "en": "Valeriy Vakhovskiy is a Ukrainian NAVI rifler. He won Majors in 2021 and 2024, receiving champion stickers for both victories.",
+    "source": "https://navi.gg/en/publications/navi-player-statistics-pgl-major-copenhagen"
   },
   "npc_0007": {
     "name": "Jame",
-    "ru": "Джами Али — профессиональный игрок в Counter-Strike из России. Выступал как в CS:GO, так и в CS2.",
-    "en": "Dzhami Ali is a professional Counter-Strike player from Russia. He has competed in both CS:GO and CS2.",
-    "source": "https://liquipedia.net/counterstrike/Jame"
+    "ru": "Джами Али — снайпер и капитан Outsiders на IEM Rio Major 2022. Привёл команду к победе и получил MVP с рейтингом 1.30 на основной стадии турнира.",
+    "en": "Dzhami Ali captained Outsiders as their AWPer at IEM Rio Major 2022. He led the team to victory and won the MVP with a 1.30 rating in the main stage.",
+    "source": "https://www.hltv.org/news/35071/jame-claims-iem-rio-major-mvp-award"
   },
   "npc_0015": {
     "name": "Aleksib",
-    "ru": "Алекси Виролайнен — финский профессиональный игрок в Counter-Strike. Выступал на профессиональной сцене CS:GO и CS2.",
-    "en": "Aleksi Virolainen is a Finnish professional Counter-Strike player. He has competed professionally in CS:GO and CS2.",
-    "source": "https://liquipedia.net/counterstrike/Aleksib"
+    "ru": "Алекси Виролайнен — финский капитан, ранее выступавший за ENCE. В 2024 году привёл NAVI к победе на первом Major по CS2 и стал первым финским чемпионом Major.",
+    "en": "Aleksi Virolainen is a Finnish in-game leader formerly of ENCE. In 2024 he led NAVI to the first CS2 Major title, becoming Finland's first Major champion.",
+    "source": "https://navi.gg/en/publications/navi-player-statistics-pgl-major-copenhagen"
   },
   "npc_0041": {
     "name": "device",
@@ -154,9 +154,9 @@ const VERIFIED = {
   },
   "npc_0020": {
     "name": "w0nderful",
-    "ru": "Игорь Жданов — профессиональный игрок в Counter-Strike. Занял 11-е место в рейтинге HLTV за 2024 год.",
-    "en": "Ihor Zhdanov is a professional Counter-Strike player. He placed 11th in the 2024 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Игорь Жданов — украинский снайпер NAVI. На PGL Major Copenhagen 2024 помог команде выиграть первый Major по CS2 и закончил турнир с рейтингом 1.11.",
+    "en": "Ihor Zhdanov is a Ukrainian NAVI AWPer. He helped the team win the first CS2 Major in Copenhagen in 2024, finishing with a 1.11 rating.",
+    "source": "https://navi.gg/en/publications/navi-player-statistics-pgl-major-copenhagen"
   },
   "npc_0029": {
     "name": "malbsMd",
@@ -211,6 +211,90 @@ const VERIFIED = {
     "ru": "Тарик Челик выиграл ELEAGUE Major Boston 2018 в составе Cloud9. HLTV признал его самым ценным игроком турнира.",
     "en": "Tarik Celik won ELEAGUE Major Boston 2018 with Cloud9. HLTV named him the tournament MVP.",
     "source": "https://www.hltv.org/news/22638/tarik-claims-eleague-major-mvp-award"
+  },
+  "npc_0008": {
+    "name": "FL1T",
+    "ru": "Евгений Лебедев присоединился к составу Virtus.pro незадолго до Stockholm Major 2021. В следующем сезоне выиграл IEM Rio Major под тегом Outsiders и претендовал на MVP.",
+    "en": "Evgenii Lebedev joined the Virtus.pro roster shortly before the Stockholm Major in 2021. The next season he won IEM Rio Major under the Outsiders name and was an MVP contender.",
+    "source": "https://www.hltv.org/news/35071/jame-claims-iem-rio-major-mvp-award"
+  },
+  "npc_0009": {
+    "name": "n0rb3r7",
+    "ru": "Давид Данилян выступал за K23, а в мае 2022 года вошёл в обновлённый состав Virtus.pro. Через несколько месяцев стал чемпионом IEM Rio Major вместе с Outsiders.",
+    "en": "David Danielyan played for K23 before joining Virtus.pro in May 2022. A few months later he became an IEM Rio Major champion with Outsiders.",
+    "source": "https://www.hltv.org/news/35349/kair0n-replaces-n0rb3r7-on-outsiders"
+  },
+  "npc_0010": {
+    "name": "fame",
+    "ru": "Пётр Болышев перешёл из K23 в Virtus.pro вместе с n0rb3r7 весной 2022 года. Уже в первый сезон в новом составе выиграл IEM Rio Major под тегом Outsiders.",
+    "en": "Petr Bolyshev moved from K23 to Virtus.pro alongside n0rb3r7 in spring 2022. In his first season with the new roster he won IEM Rio Major under the Outsiders name.",
+    "source": "https://www.hltv.org/news/35349/kair0n-replaces-n0rb3r7-on-outsiders"
+  },
+  "npc_0004": {
+    "name": "sdy",
+    "ru": "Виктор Оруджев — украинский игрок, ранее выступавший за NAVI. В январе 2023 года присоединился к Monte, разделял капитанские обязанности и помог команде выйти в плей-офф Paris Major.",
+    "en": "Viktor Orudzhev is a Ukrainian player formerly of NAVI. He joined Monte in January 2023, shared in-game leadership duties and helped the team reach the Paris Major playoffs.",
+    "source": "https://www.hltv.org/news/38348/sdy-departs-monte-by-mutual-agreement"
+  },
+  "npc_0005": {
+    "name": "biguzera",
+    "ru": "Родриго Биттенкурт — бразильский игрок paiN. В 2025 году вместе с командой победил FURIA в четвертьфинале Austin Major и дошёл до полуфинала турнира.",
+    "en": "Rodrigo Bittencourt is a Brazilian paiN player. In 2025 he helped the team beat FURIA in the Austin Major quarterfinals and reach the semifinals.",
+    "source": "https://www.hltv.org/news/42014/pain-grind-out-inferno-overtime-decider-to-win-brazilian-derby"
+  },
+  "npc_0006": {
+    "name": "Krimbo",
+    "ru": "Карим Мусса прошёл академию BIG и выступал за ALTERNATE aTTaX и cowana. В марте 2022 года стал первым игроком академии BIG, которого на постоянной основе перевели в основной состав.",
+    "en": "Karim Moussa came through BIG Academy and played for ALTERNATE aTTaX and cowana. In March 2022 he became the first BIG Academy player permanently promoted to the main roster.",
+    "source": "https://www.hltv.org/news/33403/big-promote-krimbo-to-main-squad"
+  },
+  "npc_0013": {
+    "name": "tN1R",
+    "ru": "Андрей Татаринович выступал за HEROIC с января по сентябрь 2025 года. После этого продолжил профессиональную карьеру в Team Spirit.",
+    "en": "Andrey Tatarinovich played for HEROIC from January to September 2025 before continuing his professional career with Team Spirit.",
+    "source": "https://www.hltv.org/player/19808/tn1r"
+  },
+  "npc_0066": {
+    "name": "huNter-",
+    "ru": "Неманья Ковач — рифлер, выступавший в международном составе G2 вместе с NiKo и m0NESY. В 2023 году выиграл IEM Cologne, где G2 победила ENCE в финале.",
+    "en": "Nemanja Kovač is a rifler who played on G2's international roster alongside NiKo and m0NESY. In 2023 he won IEM Cologne as G2 defeated ENCE in the final.",
+    "source": "https://www.hltv.org/news/36832/g2-triumph-over-ence-to-take-iem-cologne-trophy"
+  },
+  "npc_0078": {
+    "name": "HooXi",
+    "ru": "Расмус Нильсен — датский капитан, возглавлявший международный состав G2 в 2023 году. Вместе с командой выиграл IEM Cologne, завершив финал против ENCE победой 3:1.",
+    "en": "Rasmus Nielsen is a Danish in-game leader who captained G2's international roster in 2023. He won IEM Cologne with the team after a 3–1 final against ENCE.",
+    "source": "https://www.hltv.org/news/36832/g2-triumph-over-ence-to-take-iem-cologne-trophy"
+  },
+  "npc_0068": {
+    "name": "SunPayus",
+    "ru": "Альваро Гарсия — испанский снайпер, перешедший в ENCE в середине 2022 года. В 2023-м выиграл IEM Dallas, получил MVP турнира и занял шестое место в рейтинге HLTV.",
+    "en": "Álvaro García is a Spanish AWPer who joined ENCE in mid-2022. In 2023 he won IEM Dallas, earned its MVP and placed sixth in HLTV's ranking.",
+    "source": "https://www.hltv.org/news/37927/top-20-players-of-2023-sunpayus-6"
+  },
+  "npc_0097": {
+    "name": "Maden",
+    "ru": "Павле Бошкович выступал за ENCE с января 2022 года. Дошёл с командой до полуфинала PGL Major Antwerp, а в 2023 году выиграл IEM Dallas.",
+    "en": "Pavle Bošković joined ENCE in January 2022. He reached the PGL Major Antwerp semifinals with the team and won IEM Dallas in 2023.",
+    "source": "https://www.hltv.org/news/36418/sunpayus-shines-bright-as-ence-romp-to-iem-dallas-title-over-mouz"
+  },
+  "npc_0070": {
+    "name": "NertZ",
+    "ru": "Гай Илуз — израильский рифлер, проявивший себя в составе ENCE. В финале IEM Dallas 2023 помог команде победить MOUZ и выиграть титул.",
+    "en": "Guy Iluz is an Israeli rifler who made his mark with ENCE. He helped the team defeat MOUZ in the IEM Dallas 2023 final and take the title.",
+    "source": "https://www.hltv.org/news/36418/sunpayus-shines-bright-as-ence-romp-to-iem-dallas-title-over-mouz"
+  },
+  "npc_0100": {
+    "name": "Snappi",
+    "ru": "Марко Пфайффер — датский капитан, руководивший международным составом ENCE. В 2023 году выиграл IEM Dallas, где команда победила MOUZ в финале.",
+    "en": "Marco Pfeiffer is a Danish in-game leader who captained ENCE's international roster. In 2023 he won IEM Dallas after the team defeated MOUZ in the final.",
+    "source": "https://www.hltv.org/news/36418/sunpayus-shines-bright-as-ence-romp-to-iem-dallas-title-over-mouz"
+  },
+  "npc_0071": {
+    "name": "siuhy",
+    "ru": "Камиль Шкарадек — польский капитан, руководивший молодым составом MOUZ. В 2024 году привёл его к победе в ESL Pro League Season 19, обыграв Vitality в финале 3:0.",
+    "en": "Kamil Szkaradek is a Polish in-game leader who led the young MOUZ roster. In 2024 he won ESL Pro League Season 19 after sweeping Vitality 3–0.",
+    "source": "https://www.hltv.org/news/38969/mouz-smother-vitality-to-win-esl-pro-league-s19"
   }
 }
 const CUSTOM_FICTION = {
