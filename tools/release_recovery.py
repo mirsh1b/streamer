@@ -1,0 +1,193 @@
+"""Reconcile automatic releases without bypassing any existing test gate."""
+import json
+import os
+import subprocess
+from pathlib import Path
+
+REPO = os.environ.get("GH_REPO", "")
+ACTIVE = {"queued", "pending", "in_progress", "waiting", "requested"}
+LAUNCHER = "windows-launcher.yml"
+GAME = "windows-every-patch.yml"
+STABLE = "windows-stable.yml"
+
+
+def gh(*args):
+    return subprocess.check_output(["gh", *args], text=True)
+
+
+def api(path):
+    return json.loads(gh("api", f"repos/{REPO}/{path}"))
+
+
+def runs(workflow):
+    return api(f"actions/workflows/{workflow}/runs?branch=main&per_page=50")["workflow_runs"]
+
+
+def local_commit(sha):
+    return isinstance(sha, str) and len(sha) == 40 and all(c in "0123456789abcdef" for c in sha) and subprocess.run(
+        ["git", "cat-file", "-e", sha + "^{commit}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode == 0
+
+
+def ancestor(sha, newer="HEAD"):
+    return local_commit(sha) and local_commit(newer if newer != "HEAD" else subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()) and subprocess.run(
+        ["git", "merge-base", "--is-ancestor", sha, newer]
+    ).returncode == 0
+
+
+def same_launcher(sha):
+    return ancestor(sha) and subprocess.run(
+        ["git", "diff", "--quiet", sha, "HEAD", "--", "launcher/", ".github/workflows/windows-launcher.yml"]
+    ).returncode == 0
+
+
+def note(message):
+    print(message, flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with Path(summary).open("a", encoding="utf-8") as f:
+            f.write("- " + message + "\n")
+
+
+def trusted(run):
+    return (run.get("head_branch") == "main" and
+            (run.get("head_repository") or {}).get("full_name") == REPO)
+
+
+def active(rows):
+    return any(r.get("status") in ACTIVE for r in rows)
+
+
+def retry(run):
+    # One automatic retry only, preserving the original run and test gates.
+    if run.get("run_attempt", 1) != 1:
+        note(f"Run {run['id']} needs a code/CI fix; automatic retry limit reached.")
+        return
+    fresh = api(f"actions/runs/{run['id']}")
+    if not trusted(fresh) or fresh["status"] != "completed" or fresh["run_attempt"] != 1:
+        note(f"Run {run['id']} changed; no retry.")
+        return
+    if fresh["conclusion"] not in {"failure", "cancelled", "timed_out", "action_required", "startup_failure"}:
+        note(f"Run {run['id']} does not require retry.")
+        return
+    gh("run", "rerun", str(run["id"]), "--failed", "--repo", REPO)
+    note(f"Requested one retry of failed jobs for {run['id']}.")
+
+
+def dispatch(workflow):
+    gh("workflow", "run", workflow, "--ref", "main", "--repo", REPO)
+    note(f"Requested {workflow} on main.")
+
+
+def release(path):
+    # A missing release is allowed on a new repo. Network/auth errors must
+    # fail closed instead of being mistaken for a missing publication.
+    p = subprocess.run(["gh", "api", f"repos/{REPO}/{path}"], text=True, capture_output=True)
+    if p.returncode:
+        if "HTTP 404" in p.stderr:
+            return {}
+        raise RuntimeError(p.stderr)
+    return json.loads(p.stdout)
+
+
+def published_launcher():
+    rel = release("releases/tags/nr-launcher-v1")
+    body = rel.get("body") or ""
+    import re
+    match = re.search(r"Build: ([0-9a-f]{40})", body)
+    names = {a["name"] for a in rel.get("assets", []) if a.get("state") == "uploaded"}
+    if not match or not {"NextRoundLauncher.exe", "launcher-manifest.json"} <= names:
+        return ""
+    return match.group(1)
+
+
+def launcher():
+    if same_launcher(published_launcher()):
+        note("Launcher: current launcher source already published.")
+        return
+    rows = [r for r in runs(LAUNCHER) if trusted(r)]
+    if active(rows):
+        note("Launcher: existing queued/running build retained.")
+        return
+    matching = [r for r in rows if same_launcher(r["head_sha"])]
+    if not matching:
+        dispatch(LAUNCHER)
+        return
+    last = max(matching, key=lambda r: r["run_number"])
+    if last.get("conclusion") == "success":
+        # A successfully completed workflow whose pointer is missing or stale:
+        # retry publication using the same tested artifact, not a fresh binary.
+        # Successful runs cannot rerun failed jobs; dispatch once only if the
+        # previous success was a normal push, not a watchdog dispatch.
+        if last.get("event") == "workflow_dispatch":
+            note("Launcher: successful recovery run but pointer still stale; investigate publication.")
+        else:
+            dispatch(LAUNCHER)
+    else:
+        retry(last)
+
+
+def stable():
+    rows = [r for r in runs(GAME) if trusted(r)]
+    good = [r for r in rows if r.get("conclusion") == "success" and ancestor(r["head_sha"])]
+    latest = release("releases/latest")
+    tag = latest.get("tag_name", "")
+    published = tag.removeprefix("nr-game-") if tag.startswith("nr-game-") else ""
+    if not good:
+        note("Game: no successful Windows-tested candidate in recent runs.")
+    else:
+        candidate = max(good, key=lambda r: r["run_number"])
+        sha = candidate["head_sha"]
+        if published == sha or (local_commit(published) and ancestor(sha, published)):
+            note("Game: latest tested candidate already published.")
+        else:
+            publications = [r for r in runs(STABLE) if trusted(r)]
+            if active(publications):
+                note("Game: existing stable publication retained.")
+            else:
+                # The candidate's finish time may be later than an older
+                # publisher's start. Only reuse attempts for this candidate.
+                related = [r for r in publications if r["created_at"] >= candidate["updated_at"]]
+                if not related:
+                    dispatch(STABLE)
+                else:
+                    last = max(related, key=lambda r: r["run_number"])
+                    if last.get("conclusion") == "success":
+                        if last.get("event") == "workflow_dispatch":
+                            note("Game: recovery publisher succeeded but stable pointer is stale; investigate.")
+                        else:
+                            dispatch(STABLE)
+                    else:
+                        retry(last)
+    # Recover a missing/cancelled/failed latest export, without constantly
+    # rebuilding a commit that already passed or restarting an older commit.
+    if active(rows):
+        note("Game: existing Windows build retained.")
+        return
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    exact = [r for r in rows if r["head_sha"] == head]
+    if not exact:
+        dispatch(GAME)
+    else:
+        last = max(exact, key=lambda r: r["run_number"])
+        if last.get("conclusion") != "success":
+            retry(last)
+
+
+def main():
+    if not REPO:
+        raise RuntimeError("GH_REPO missing")
+    # Attempt the two independent channels even if one API call fails.
+    failed = []
+    for channel in (launcher, stable):
+        try:
+            channel()
+        except (RuntimeError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
+            note(f"{channel.__name__}: reconciliation failed: {exc}")
+            failed.append(channel.__name__)
+    if failed:
+        raise SystemExit("Failed: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()
