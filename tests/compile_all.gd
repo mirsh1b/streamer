@@ -29,6 +29,52 @@ func _run() -> void:
 	if not failed.is_empty():
 		print("\n".join(failed))
 		quit(1)
+	elif not _check_optional_art():
+		quit(1)
 	else:
 		print("PASS: all production scripts loaded")
 		quit(0)
+
+# Run this on every startup/compile CI check, before long world simulation.
+# A user:// copy has no imported texture and exercises the raw WebP path.
+func _check_optional_art() -> bool:
+	var art: Script = ResourceLoader.load("res://scripts/visual_assets.gd", "Script") as Script
+	if art == null or not art.can_instantiate():
+		return false
+	for mode in ["RIFLE", "PISTOL", "AWP"]:
+		var texture: Texture2D = art.call("aim_art", mode) as Texture2D
+		if texture == null or texture.get_width() <= 0 or texture.get_height() <= 0:
+			push_error("AIM artwork unavailable: " + mode)
+			return false
+	var fixture := "user://aim_art_regression_%d.webp" % Time.get_ticks_usec()
+	var missing: Texture2D = art.call("optional_webp", fixture + ".missing.webp", "NUKE") as Texture2D
+	if missing == null or missing.get_width() <= 0:
+		push_error("Missing optional artwork has no fallback")
+		return false
+	var file := FileAccess.open(fixture, FileAccess.WRITE)
+	if file == null:
+		push_error("Cannot write optional artwork fixture")
+		return false
+	file.store_string("not a WebP image")
+	file.close()
+	var invalid: Texture2D = art.call("optional_webp", fixture, "INFERNO") as Texture2D
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture))
+	if invalid == null or invalid.get_width() <= 0:
+		push_error("Invalid optional artwork has no fallback")
+		return false
+	var source := "res://assets/aim/rifle.webp"
+	if FileAccess.file_exists(source):
+		var raw_path := fixture + ".raw.webp"
+		var raw := FileAccess.open(raw_path, FileAccess.WRITE)
+		if raw == null:
+			push_error("Cannot write raw WebP fixture")
+			return false
+		raw.store_buffer(FileAccess.get_file_as_bytes(source))
+		raw.close()
+		var decoded: Texture2D = art.call("optional_webp", raw_path, "MIRAGE") as Texture2D
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(raw_path))
+		if decoded == null or decoded.get_width() <= 0:
+			push_error("Unimported WebP has no usable texture")
+			return false
+	print("PASS: optional AIM artwork with missing, corrupt and unimported resources")
+	return true
