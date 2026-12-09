@@ -38,20 +38,13 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 4)
 	if columns>=9:
-		var scroll := Layout.table_view(parent)
-		scroll.add_child(grid)
-		# Vertical scrolling stays with the page; the table uses its content height.
-		grid.minimum_size_changed.connect(func(): _fit_table_height(scroll,grid))
-		_fit_table_height.call_deferred(scroll,grid)
+		var pager := preload("res://scripts/column_pager.gd").new()
+		pager.name = "WideDataTable"
+		parent.add_child(pager)
+		pager.setup(grid)
 	else:
 		parent.add_child(grid)
 	return grid
-
-static func _fit_table_height(scroll: ScrollContainer, grid: GridContainer) -> void:
-	if not is_instance_valid(scroll) or not is_instance_valid(grid) or scroll.is_queued_for_deletion():
-		return
-	var bar_height: float = scroll.get_h_scroll_bar().get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = grid.get_combined_minimum_size().y + bar_height + 2.0
 
 static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "") -> void:
 	if not flagged and not smurf and prospect.is_empty():

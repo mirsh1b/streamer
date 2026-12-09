@@ -16,6 +16,9 @@ on:
       - 'scripts/stats_ui.gd'
       - 'scripts/faceit_season_ui.gd'
       - 'scripts/pro_stats_ui.gd'
+      - 'scripts/column_pager.gd'
+      - 'scripts/paged_list.gd'
+      - 'tests/late_career_layout_test.gd'
       - 'tests/compact_workspace_test.gd'
       - '.github/workflows/compact-workspace.yml'
   workflow_dispatch:
@@ -24,7 +27,7 @@ permissions:
 jobs:
   layout:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -43,9 +46,21 @@ jobs:
           grep -F 'PASS: compact workspace navigation' test-output/compact-layout.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/compact-layout.log; then exit 1; fi
           grep -E '^AUDIT:|^REMAINING ' test-output/compact-layout.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Late career layout and data reachability
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 300s xvfb-run -a -s '-screen 0 1920x1080x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/late_career_layout_test.gd 2>&1 | tee test-output/late-layout.log
+          grep -F 'PASS late-career data reachability' test-output/late-layout.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/late-layout.log; then exit 1; fi
+          grep -E '^LATE AUDIT:|^LATE REMAINING ' test-output/late-layout.log >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compact-workspace-screenshots
-          path: test-output/compact-*
+          path: |
+            test-output/compact-*
+            test-output/late-*
           if-no-files-found: warn
