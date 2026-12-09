@@ -22,8 +22,8 @@ func _initialize() -> void:
 	assert(Aim.activity_group(probe,grinder)=="GRINDER")
 	grinder["career_life"]["club"] = "TEST"
 	assert(Aim.activity_group(probe,grinder)=="T1")
-	assert(Aim.activity_weight(probe,grinder)<free_ranked*0.03)
-	assert(Aim.activity_weight(probe,grinder,true)<free_cup*0.01)
+	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.025 and Aim.activity_weight(probe,grinder)<free_ranked*0.08)
+	assert(Aim.activity_weight(probe,grinder,true)>free_cup*0.003 and Aim.activity_weight(probe,grinder,true)<free_cup*0.015)
 	probe["club_market"]["clubs"]["TEST"]["tier"] = 0
 	assert(Aim.activity_group(probe,grinder)=="T3")
 	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.05)
@@ -44,7 +44,7 @@ func _initialize() -> void:
 		assert(picked.size()==8)
 		for id in picked:
 			pro_entries += int(str(id).begins_with("p"))
-	assert(pro_entries<20,"Tier 1 entered too many small cups")
+	assert(pro_entries>0 and pro_entries<30,"Tier 1 should be rare but present")
 	var ids := Aim.opponents(c,7,42)
 	assert(ids.size()==7)
 	var p := World.profile(c,str(ids[0]))

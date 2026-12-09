@@ -194,7 +194,7 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	if p.has("retired_day") or not Activity.commitment(c,p,int(c.get("day",1)) if day<0 else day,0,true).is_empty():
 		return 0.0
 	var group := activity_group(c,p)
-	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.13,"T2":0.045,"T1":0.012} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.06,"T2":0.012,"T1":0.002}
+	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.22,"T2":0.10,"T1":0.045} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
 	var weight := float(weights[group])
 	# Stable individual interests, so not every free agent is an AIM grinder.
 	weight *= 0.75+float(posmod(str(p.get("id","")).hash(),51))/100.0
@@ -205,7 +205,7 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 			if deal is Dictionary and str(deal.get("id",""))==str(p.get("id","")):
 				# Compare the actual winner prize with a week of salary.
 				if cup:
-					weight *= clampf(float(first_prize)/maxf(float(first_prize),float(deal.get("daily",0))*7.0),0.03,1.0)
+					weight *= 0.15+0.85*clampf(float(first_prize)/maxf(float(first_prize),float(deal.get("daily",0))*7.0),0.0,1.0)
 				break
 	if cup:
 		weight *= clampf((60.0-float(Form.ensure(p)["fatigue"]))/30.0,0.0,1.0)
