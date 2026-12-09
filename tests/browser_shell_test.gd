@@ -26,8 +26,10 @@ func _run() -> void:
 	assert(mem["active"]=="home")
 	_assert_local_nav(game,["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
+	_assert_single_header(game)
 	for site in ["team","scene","messages","market","settings"]:
 		browser.call("open_site",site)
+		_assert_single_header(game)
 		match site:
 			"team": _assert_local_nav(game,["CAREER","ROSTER"])
 			"scene": _assert_local_nav(game,["SCENE","TOURNAMENTS","PRO_STATS"])
@@ -39,6 +41,9 @@ func _run() -> void:
 	var day := int(game.get("career")["day"])
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_workspace"))
+	_assert_single_header(game)
+	if is_instance_valid(game.find_child("FaceitTopElo",true,false)):
+		assert(not str(browser.get("career_status").text).contains(" ELO"),"FACEIT account Elo is already visible")
 	assert(game.get("faceit_sidebar").is_visible_in_tree())
 	_assert_local_nav(game,[])
 	await process_frame
@@ -47,6 +52,7 @@ func _run() -> void:
 	assert(mem["active"]=="faceit")
 	browser.call("open_site","aim")
 	assert(game.get("active_page")=="AIM" and not game.get("faceit_workspace"))
+	_assert_single_header(game)
 	await process_frame
 	await process_frame
 	browser.call("open_site","faceit")
@@ -75,6 +81,7 @@ func _run() -> void:
 	await process_frame
 	browser = game.get("browser_shell") as Control
 	assert(mem["tabs"].has("faceit") and game.get("active_page")=="TRAINING")
+	_assert_single_header(game)
 	assert(int(game.get("career")["day"])==day)
 	print("PASS: browser tabs, history, reload, local address, busy guard, closing, preference rebuild, unchanged day")
 	game.queue_free()
@@ -94,3 +101,15 @@ func _assert_local_nav(game: Control, expected: Array) -> void:
 	assert(actual.size()==expected.size(),"Unexpected visible sidebar pages: "+str(actual))
 	for key in expected:
 		assert(key in actual,"Missing local sidebar page: "+str(key))
+
+func _assert_single_header(game: Control) -> void:
+	var browser := game.get("browser_shell") as Control
+	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
+	assert((game.get("career_top") as Control).get_child_count()==1,"Career header must contain only the page title")
+	var status := browser.find_child("BrowserCareerStatus",true,false) as Label
+	assert(is_instance_valid(status) and status.is_visible_in_tree())
+	assert(not status.text.contains("День ") and not status.text.contains("Day "),"The global clock owns time")
+	assert(browser.find_child("BrowserNotifications",true,false).is_visible_in_tree())
+	assert(game.find_child("GlobalTimeControls",true,false).is_visible_in_tree())
+	var popup := (browser.find_child("BrowserNewTab",true,false) as MenuButton).get_popup()
+	assert(popup.item_count==preload("res://scripts/browser_shell.gd").SITES.size(),"All sites must remain accessible")

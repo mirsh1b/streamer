@@ -20,7 +20,6 @@ const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_mode":"RIFLE"
 const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"]}
 const VIEW_ENUMS := {"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
 const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
-const Calendar = preload("res://scripts/career_calendar.gd")
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
 const BG := Color("#111318")
@@ -127,7 +126,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	stack.add_child(status_row)
 	career_status = Label.new()
 	career_status.name = "BrowserCareerStatus"
-	career_status.add_theme_font_size_override("font_size",12)
+	career_status.add_theme_font_size_override("font_size",13)
 	career_status.add_theme_color_override("font_color",INK)
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -336,7 +335,15 @@ func refresh_status() -> void:
 	var dynamic: Dictionary = c.get("dynamic_career",{})
 	var contract: Dictionary = pro.get("contract",{})
 	var team := str(contract.get("tag",tr_ui("Без команды","Free agent")))
-	career_status.text = "%s  ·  %d ELO  ·  %s  ·  $%d  ·  %s %d%%  ·  %s %d%%  ·  %s %d, %s" % [str(c.get("player_name","ROOKIE")),int(c.get("elo",650)),team,int(pro.get("balance",0)),tr_ui("Энергия","Energy"),int(calendar.get("energy",100)),tr_ui("Мотивация","Motivation"),int(dynamic.get("motivation",70)),tr_ui("День","Day"),int(c.get("day",1)),Calendar.clock_text(int(calendar.get("minute",480)))]
+	# FACEIT already shows the signed-in account Elo; the global clock owns time.
+	var parts := PackedStringArray([str(c.get("player_name","ROOKIE"))])
+	if not bool(game.get("faceit_workspace")) or not bool(c.get("faceit_accounts",{}).get("signed_in",true)):
+		parts.append("%d ELO" % int(c.get("elo",650)))
+	parts.append(team)
+	parts.append("$%d" % int(pro.get("balance",0)))
+	parts.append("%s %d%%" % [tr_ui("Энергия","Energy"),int(calendar.get("energy",100))])
+	parts.append("%s %.0f%%" % [tr_ui("Мотивация","Motivation"),float(dynamic.get("motivation",70))])
+	career_status.text = "  ·  ".join(parts)
 	var social: Dictionary = c.get("faceit_social",{})
 	var pending := 0
 	# Mail and the existing career badge count the same unread letters.

@@ -49,7 +49,10 @@ func _run() -> void:
 	var overview_box := game.get("page_container") as Control
 	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
 		assert(overview_box.find_child(panel_name,true,false)!=null, "Missing dashboard panel: "+panel_name)
-	assert((game.get("cyber_energy_bar") as ProgressBar).value == float(game.get("career")["calendar"]["energy"]))
+	var browser_status := game.find_child("BrowserCareerStatus",true,false) as Label
+	assert(is_instance_valid(browser_status) and browser_status.is_visible_in_tree())
+	assert(browser_status.text.contains("%d%%" % int(game.get("career")["calendar"]["energy"])))
+	assert((game.get("career_top") as Control).get_child_count()==1,"Duplicate career header widgets")
 	# Persistent time toolbar, shared speed, no forced navigation or accidental
 	# time advance during an activity. Call _process explicitly for deterministic ticks.
 	var toolbar := game.find_child("GlobalTimeControls", true, false) as Control

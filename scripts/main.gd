@@ -121,8 +121,6 @@ var section_preferences: Dictionary = {}
 var section_key := ""
 var top_title: Label
 var career_status_label: Label
-var elo_top_label: Label
-var day_top_label: Label
 var nav_buttons: Dictionary = {}
 var page_scroll: ScrollContainer
 var find_match_button: Button
@@ -146,15 +144,6 @@ var clock_save_minutes := 0
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
-var clock_label: Label
-var cyber_energy_label: Label
-var cyber_motivation_label: Label
-var cyber_balance_label: Label
-var cyber_energy_bar: ProgressBar
-var cyber_motivation_bar: ProgressBar
-var cyber_energy_group: VBoxContainer
-var cyber_motivation_group: VBoxContainer
-var cyber_notices: Button
 var cyber_layout_band := -1
 var cyber_resize_queued := false
 var calendar_status_label: Label
@@ -453,7 +442,7 @@ func _build_shell() -> void:
 
 	var topbar := PanelContainer.new()
 	shell_topbar = topbar
-	topbar.custom_minimum_size = Vector2(0, 47)
+	topbar.custom_minimum_size = Vector2(0, 34)
 	topbar.add_theme_stylebox_override("panel", _make_style(CyberDesign.PANEL, CyberDesign.CYAN.darkened(0.55), 0))
 	main_column.add_child(topbar)
 
@@ -474,44 +463,6 @@ func _build_shell() -> void:
 	top_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(top_title)
 
-	elo_top_label = _label("650 ELO", 12, ACCENT, true)
-	top_row.add_child(elo_top_label)
-	day_top_label = _label("DAY 01", 11, MUTED, true)
-	top_row.add_child(day_top_label)
-	clock_label = _label("08:00", 12, ACCENT, true)
-	top_row.add_child(clock_label)
-	cyber_energy_group = VBoxContainer.new()
-	cyber_energy_group.add_theme_constant_override("separation",2)
-	cyber_energy_group.custom_minimum_size.x = 78
-	top_row.add_child(cyber_energy_group)
-	cyber_energy_label = _label("", 12, CyberDesign.CYAN, true)
-	cyber_energy_group.add_child(cyber_energy_label)
-	cyber_energy_bar = _progress(0.0,CyberDesign.CYAN)
-	cyber_energy_group.add_child(cyber_energy_bar)
-	cyber_motivation_group = VBoxContainer.new()
-	cyber_motivation_group.add_theme_constant_override("separation",2)
-	cyber_motivation_group.custom_minimum_size.x = 100
-	top_row.add_child(cyber_motivation_group)
-	cyber_motivation_label = _label("", 12, CyberDesign.PINK, true)
-	cyber_motivation_group.add_child(cyber_motivation_label)
-	cyber_motivation_bar = _progress(0.0,CyberDesign.PINK)
-	cyber_motivation_group.add_child(cyber_motivation_bar)
-	cyber_balance_label = _label("", 12, CyberDesign.GOLD, true)
-	top_row.add_child(cyber_balance_label)
-	var notices := _button("NOTIFICATIONS", Callable(self, "_show_page").bind("INBOX"), false)
-	cyber_notices = notices
-	CyberDesign.action(notices, false)
-	top_row.add_child(notices)
-	# At narrow effective resolutions, keep the clock and energy visible.
-	var available := get_viewport_rect().size.x
-	cyber_balance_label.visible = available >= 1120.0
-	cyber_motivation_group.visible = available >= 1030.0
-	notices.tooltip_text = _t("NOTIFICATIONS")
-	notices.text = ""
-	notices.icon = VisualAssets.nav_icon("INBOX",false)
-	notices.add_theme_constant_override("icon_max_width",18)
-	notices.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notices.custom_minimum_size.x = 38
 	top_title.clip_text = true
 	faceit_top = HBoxContainer.new()
 	faceit_top.name = "FaceitTopbar"
@@ -936,8 +887,6 @@ func _faceit_jump_to(anchor: String) -> void:
 
 
 func _refresh_topbar() -> void:
-	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), _t(GameData.tier_for_elo(int(career.get("elo", 650))))]
-	day_top_label.text = "%s %02d" % [_t("DAY"), int(career.get("day", 1))]
 	_refresh_clock()
 	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), InterfaceUI.career_status(ContractData.status(career),ui_language)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3112,32 +3061,11 @@ func _refresh_clock() -> void:
 		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
 		if is_instance_valid(main_menu):
 			main_menu.disabled = navigation_locked
-	if is_instance_valid(cyber_notices):
-		cyber_notices.disabled = navigation_locked
-	if is_instance_valid(day_top_label):
-		day_top_label.text = "%s %02d" % [_t("DAY"), int(career["day"])]
-	if is_instance_valid(clock_label):
-		clock_label.text = Calendar.clock_text(int(s["minute"]))
-	if is_instance_valid(cyber_energy_label):
-		cyber_energy_label.text = "%s %d%%" % [_t("ENERGY"), int(s["energy"])]
-		cyber_energy_label.tooltip_text = "%s %.0f/100 · %s" % [_t("FATIGUE"), float(Form.ensure(career)["fatigue"]), _t(Calendar.fatigue_label(career))]
-	if is_instance_valid(cyber_energy_bar):
-		cyber_energy_bar.value = float(s["energy"])
-	var motivation: float = float(DynamicCareer.state(career)["motivation"])
-	if is_instance_valid(cyber_motivation_label):
-		cyber_motivation_label.text = "%s %.0f%%" % [_t("MOTIVATION"), motivation]
-	if is_instance_valid(cyber_motivation_bar):
-		cyber_motivation_bar.value = motivation
-	if is_instance_valid(cyber_balance_label):
-		cyber_balance_label.text = "$%d" % int(ContractData.state(career)["balance"])
-	if is_instance_valid(cyber_notices):
-		var unread := PlayerMail.unread(career)
-		cyber_notices.text = str(unread) if unread>0 else ""
-		cyber_notices.tooltip_text = ("Почта" if ui_language=="ru" else "Mail") + (" · %d" % unread if unread>0 else "")
-		cyber_notices.custom_minimum_size.x = 54 if unread>0 else 38
-		var mail_nav := nav_buttons.get("INBOX") as Button
-		if is_instance_valid(mail_nav):
-			mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
+	# BrowserShell owns the global status and mail button. Keep the local mail badge current.
+	var unread := PlayerMail.unread(career)
+	var mail_nav := nav_buttons.get("INBOX") as Button
+	if is_instance_valid(mail_nav):
+		mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
@@ -4320,11 +4248,6 @@ func _cyber_band() -> int:
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
 		return
-	var available := get_viewport_rect().size.x
-	if is_instance_valid(cyber_balance_label):
-		cyber_balance_label.visible = available >= 1120.0
-	if is_instance_valid(cyber_motivation_group):
-		cyber_motivation_group.visible = available >= 1030.0
 	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
