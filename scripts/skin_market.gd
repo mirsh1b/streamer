@@ -5,6 +5,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
 const Traits = preload("res://scripts/skin_personality.gd")
 const History = preload("res://scripts/skin_market_history.gd")
+const Cases = preload("res://scripts/skin_cases.gd")
 const CAP := 2.5
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -39,6 +40,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("flow") is Dictionary: s["flow"] = {}
 	Peer.init(s,int(c.get("day",1)))
 	History.ensure(s)
+	Cases.ensure(s)
 	c["skin_market"] = s
 	return s
 
@@ -333,6 +335,16 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	if f["ids"].size()>=goal:
 		if not s["listings"].has(owner) and (f["ids"].size()>goal or rng.randf()<0.22):
 			Peer.publish(s,p,f,day,rng,true)
+		return
+	# Rare discretionary case opening, only after expenses and reserves.
+	var drop := Cases.maybe_open(s,f,p,day,rng)
+	if not drop.is_empty():
+		var id := str(drop["id"])
+		if not bool(drop["duplicate"]) and id!=wish and rng.randf()<0.45:
+			if not s["listings"].has(owner):
+				s["listings"][owner]={"owner":owner,"name":str(p.get("name",owner)),"id":id,"markup":rng.randi_range(100,108),"created":day,"expires":day+rng.randi_range(10,21)}
+			elif rng.randf()<0.4: _npc_sell(s,f,id,day,owner)
+		if f["ids"].has(wish): _wish(s,p,f,rng,day)
 		return
 	var probability := float(Traits.SPEND.get(f["style"],0.38))
 	var free_cash := maxi(0,int(f["balance"])-reserve)

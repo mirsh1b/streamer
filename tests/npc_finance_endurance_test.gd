@@ -28,7 +28,7 @@ func _audit(c: Dictionary,initial: Dictionary,day: int) -> void:
 	var sold_out := 0
 	for key in initial:
 		assert(int(s["stock"][key])>=0)
-		assert(int(s["stock"][key])+int(count.get(key,0))==int(initial[key]))
+		assert(int(s["stock"][key])+int(count.get(key,0))==int(initial[key])+int(s["case_minted"].get(key,0)))
 		if int(s["stock"][key])==0: sold_out+=1
 	for row in Catalog.ITEMS:
 		var price := Market.price(c,str(row["id"]))
@@ -37,6 +37,7 @@ func _audit(c: Dictionary,initial: Dictionary,day: int) -> void:
 	assert(styles.size()==6)
 	print("ECONOMY DAY %d cash=%d assets=%d trades=%d peer=%d sold_out=%d listings=%d style_changes=%d records=%d bytes=%d liquidity_sales=%d" % [day,cash,assets,s["transactions"],s["direct_count"],sold_out,s["listings"].size(),changes,s["npc"].size(),JSON.stringify(s).length(),s["liquidity_sales"]])
 	if day>=3650:
+		assert(int(s["case_npc"])>0)
 		assert(changes>100 and int(s["direct_count"])>100)
 		assert(int(s["liquidity_sales"])>100)
 		assert(sold_out<Catalog.ITEMS.size()*0.40)

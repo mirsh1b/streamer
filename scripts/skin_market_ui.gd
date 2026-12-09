@@ -5,6 +5,7 @@ const Catalog = preload("res://scripts/skin_catalog.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
 const History = preload("res://scripts/skin_market_history.gd")
 const PriceChart = preload("res://scripts/skin_price_chart.gd")
+const CasePanel = preload("res://scripts/skin_case_ui.gd")
 const ACCENT := Color("#b9f447")
 const INK := Color("#edf3fa")
 const MUTED := Color("#a5b5c5")
@@ -104,7 +105,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	if not embedded: ui._pause_clock(false)
 	var memory: Dictionary = ui.get_meta("skin_market_view_state",{}) if embedded else {}
 	market_view = str(memory.get("view","market" if embedded else "inventory"))
-	if not market_view in ["market","inventory","peer","offers","history","my_listings"]: market_view="market"
+	if not market_view in ["market","inventory","peer","offers","history","my_listings","cases"]: market_view="market"
 	layout_width = ui.get_viewport_rect().size.x
 	if not embedded: layout_width = minf(layout_width,1080.0)
 	wide_layout = embedded and layout_width>=1200.0
@@ -160,6 +161,12 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		my_lots.pressed.connect(func(): _view("my_listings"))
 		view_buttons["my_listings"]=my_lots
 		nav.add_child(my_lots)
+		var cases_button := Button.new()
+		cases_button.name="SkinMarketCases"
+		cases_button.text=loc("Кейсы","Cases")
+		cases_button.pressed.connect(func(): _view("cases"))
+		view_buttons["cases"]=cases_button
+		nav.add_child(cases_button)
 		inbox_button = Button.new()
 		inbox_button.pressed.connect(func(): _view("offers"))
 		inbox_button.name="SkinMarketOffers"
@@ -421,13 +428,22 @@ func refresh() -> void:
 	inspection_panel.visible=catalogue_view
 	facet_panel.visible=catalogue_view
 	sort_picker.visible=catalogue_view
-	query.visible=market_view not in ["offers","history","my_listings"]
+	query.visible=market_view not in ["offers","history","my_listings","cases"]
 	stock_picker.visible=market_view=="market"
 	affordable_picker.visible=market_view=="market"
 	favorite_picker.visible=owns()
 	if embedded and not owns():
 		finance_label.text=loc("Просмотр каталога. Сделки доступны только с основного аккаунта.","Browse the catalogue. Trading requires the main account.")
 		finance_label.visible=true
+	if market_view=="cases":
+		_page(0)
+		if owns():
+			var cases := CasePanel.new()
+			list.add_child(cases)
+			cases.setup(ui,self)
+		else: _empty_peer(loc("Кейсы доступны на основном аккаунте.","Cases require the main account."))
+		_remember()
+		return
 	if market_view=="my_listings":
 		_refresh_my_listings()
 		_remember()
@@ -1006,7 +1022,7 @@ func _refresh_history() -> void:
 		var detail := VBoxContainer.new()
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(detail)
-		var kind := loc("Обмен","Swap") if not swap.is_empty() else (loc("Покупка","Buy") if received else loc("Продажа","Sell"))
+		var kind := loc("Кейс","Case") if entry.has("case") else (loc("Обмен","Swap") if not swap.is_empty() else (loc("Покупка","Buy") if received else loc("Продажа","Sell")))
 		detail.add_child(_label(kind+" · "+loc("День %d","Day %d")%int(entry.get("day",0)),12,MUTED))
 		var name := _label(str(Market.item(id).get("name",id)),14,INK)
 		name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1015,6 +1031,8 @@ func _refresh_history() -> void:
 			var other := _label(loc("Второй предмет: ","Other item: ")+str(Market.item(swap).get("name",swap)),12,MUTED)
 			other.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			detail.add_child(other)
+		if entry.has("case") and int(entry.get("payout",0))>0:
+			detail.add_child(_label(loc("Дубликат продан за $%d","Duplicate sold for $%d")%int(entry["payout"]),12,MUTED))
 		var amount := _label((loc("Оборот $%d","Volume $%d") if not swap.is_empty() else ("−$%d" if received else "+$%d"))%int(entry.get("amount",0)),16,INK if not swap.is_empty() else (Color("#f08484") if received else ACCENT))
 		row.add_child(amount)
 

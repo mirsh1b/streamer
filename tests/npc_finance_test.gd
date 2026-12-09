@@ -61,7 +61,7 @@ func _initialize() -> void:
 	for f in s["npc"].values():
 		for key in f["ids"]: owned_counts[key]=int(owned_counts.get(key,0))+1
 	for key in before_stock:
-		assert(int(s["stock"][key])+int(owned_counts.get(key,0))==int(before_stock[key])+int(initial_owned.get(key,0)))
+		assert(int(s["stock"][key])+int(owned_counts.get(key,0))==int(before_stock[key])+int(initial_owned.get(key,0))+int(s["case_minted"].get(key,0)))
 	assert(s["recent"].size()<=40)
 	assert(int(s["treasury"])>=0)
 	for n in s["stock"].values(): assert(int(n)>=0)
