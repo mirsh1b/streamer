@@ -11,6 +11,9 @@ const Chemistry=preload("res://scripts/team_chemistry.gd")
 const Activity=preload("res://scripts/npc_activity.gd")
 const Art=preload("res://scripts/visual_assets.gd")
 const Chat=preload("res://scripts/npc_chat_personality.gd")
+const Aim=preload("res://scripts/aim_hub.gd")
+const DM=preload("res://scripts/cybershoke.gd")
+const Dialogue=preload("res://scripts/social_dialogue.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -51,6 +54,56 @@ func _run() -> void:
 	assert(refused["ru"] in Special.VOICE["DECLINE"][0])
 	print("PASS: character dialogue ",Special.VOICE.size()*6," unique lines per language, trust and consent aware")
 	assert(Accounts.aliases_for(c,Special.ID).is_empty())
+	var ordinary: Dictionary=p.duplicate(true)
+	ordinary["id"]="qa_same_skills"
+	for mode in Aim.MODES:
+		assert(is_equal_approx(Aim.power(p,mode)-Aim.power(ordinary,mode),Special.AIM_POWER_BONUS))
+	var special_wins:=0
+	var equal_wins:=0
+	for seed in range(160):
+		special_wins+=int(Aim.simulate(p,ordinary,"RIFLE",seed*7919)["won"])
+		equal_wins+=int(Aim.simulate(ordinary,ordinary.duplicate(true),"RIFLE",seed*7919)["won"])
+	assert(special_wins>equal_wins and special_wins<160)
+	var dm_days:=0
+	var cup_days:=0
+	for day in range(1,1001):
+		dm_days+=int(DM.daily_dm_intent(p,day,"STREAMER"))
+		cup_days+=int(Special.wants_cup(day))
+	assert(dm_days>0 and dm_days<60 and cup_days>700 and cup_days<900)
+	var chosen:=0
+	var preferred_days:=0
+	var rng:=RandomNumberGenerator.new()
+	for day in range(1,11):
+		c["day"]=day
+		if not Special.wants_cup(day): continue
+		preferred_days+=1
+		rng.seed=day*7919
+		var queue:=Aim._cup_candidates(c,rng,8,[],200,0,true)
+		chosen+=int(Special.ID in queue)
+		assert(not Special.ID in Aim._cup_candidates(c,rng,8,[],200,1250,true))
+		assert(not Special.ID in Aim._cup_candidates(c,rng,8,[Special.ID],200,0,true))
+	assert(chosen>0 and chosen<=preferred_days)
+	c["day"]=1
+	print("PASS: AIM power +2.5, equal/special wins ",equal_wins,"/",special_wins,"; rare DM days ",dm_days,"/1000; evening intent ",cup_days,"/1000; actual candidate priority ",chosen,"/",preferred_days)
+	var actual: Dictionary={"won":false,"our_score":8,"enemy_score":13,"rounds":[],"lobby":{"ours":[{"id":"you"}],"theirs":[p]}}
+	actual["rounds"].resize(21)
+	var inbox:=Rules.social(c)
+	var sent:=false
+	for seed in range(60):
+		rng.seed=seed*7919
+		if Rules.maybe_special_match_message(c,actual,{"impact":0.0},rng).is_empty(): continue
+		sent=true
+		break
+	assert(sent)
+	var messages:=Dialogue.thread_messages(inbox,Special.ID)
+	assert(not messages.is_empty() and messages[0]["reply"]["ru"] in Special.MATCH_VOICE["ENEMY_WIN"][0])
+	assert(Rules.maybe_special_match_message(c,actual,{"impact":0.0},rng).is_empty())
+	inbox["muted"].append(Special.ID)
+	c["day"]=10
+	assert(Rules.maybe_special_match_message(c,actual,{"impact":0.0},rng).is_empty())
+	inbox["muted"].erase(Special.ID)
+	c["day"]=1
+	print("PASS: actual post-match inbox, cooldown and mute")
 	var before:Dictionary=p.duplicate(true)
 	var old:=c.duplicate(true)
 	old["faceit_players"].pop_back()

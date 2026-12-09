@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 
 const Activity = preload("res://scripts/npc_activity.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -432,6 +433,8 @@ static func pro_dm_chance(p: Dictionary,category: String) -> int:
 # Personal daily training intentions; not a fill-to-target population rule.
 # The same career/day/player always makes the same decisions.
 static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
+	if Special.is_identity(str(p.get("id",""))):
+		return _personal_choice(p,"dm-rare-special/%d"%day,100)<Special.DM_DAY_CHANCE
 	if category in Activity.PRO_KINDS:
 		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<pro_dm_chance(p,category)
 	var chance := int({"GRINDER":91,"TALENT":92,"STUDENT":72,"CASUAL":60,"STREAMER":78,"VETERAN":46,"SEMI_PRO":86}.get(category,60))

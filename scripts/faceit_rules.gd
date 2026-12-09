@@ -1002,7 +1002,8 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var prior_invites: Array = s["invites"].duplicate()
 	var prior_requests: Dictionary = s["friend_requests"].duplicate(true)
 	var impression := match_impression(career,result)
-	var opponent_offer := maybe_opponent_reaction(career,result,impression,rng)
+	var opponent_offer := maybe_special_match_message(career,result,impression,rng)
+	if opponent_offer.is_empty(): opponent_offer=maybe_opponent_reaction(career,result,impression,rng)
 	for p in lobby["ours"]:
 		var id: String = p["id"]
 		if id == "you":
@@ -1241,6 +1242,50 @@ static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 
 # A standout opponent can become a teammate, a sparring rival, or simply
 # send praise. One reaction per match and the existing daily social budget.
+# A rare actual inbox message after a completed game, respecting account limits.
+static func maybe_special_match_message(c: Dictionary,result: Dictionary,impression: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
+	if not Accounts.signed_in(c) or result.get("rounds",[]).size()<12: return {}
+	var s := social(c)
+	var id := Special.ID
+	var day := int(c.get("day",1))
+	if _blocked(s,id) or id in s["muted"] or int(s["social_offer_count"])>=2 or day<int(s["opponent_contact_until"].get(id,0)): return {}
+	var lobby: Dictionary=result.get("lobby",{})
+	var enemy := false
+	var met := false
+	for p in lobby.get("theirs",[]):
+		if str(p.get("id",""))==id:
+			enemy=true
+			met=true
+			break
+	if not met:
+		for p in lobby.get("ours",[]):
+			if str(p.get("id",""))==id:
+				met=true
+				break
+	if not met: return {}
+	var won := bool(result.get("won",false))
+	var strong := float(impression.get("impact",0.0))>=0.65
+	var chance := (0.32 if not won else 0.18) if enemy else 0.10
+	if strong and enemy: chance=maxf(chance,0.38)
+	if rng.randf()>=chance: return {}
+	var topic: String
+	if enemy:
+		topic="RESPECT" if strong else ("ENEMY_LOSS" if won else "ENEMY_WIN")
+	else:
+		topic="ALLY_WIN" if won else "ALLY_LOSS"
+	var message := Dialogue.emit(c,s,id,"PRAISE" if strong else ("WIN" if (won != enemy) else "LOSS"),"SPECIAL_MATCH")
+	if message.is_empty(): return {}
+	message["reply"]=Special.match_voice(topic,rng.randi())
+	message["reaction_kind"]="MESSAGE"
+	var thread: Array=s["dm_threads"].get(id,[])
+	thread.push_front(message.duplicate(true))
+	while thread.size()>60: thread.pop_back()
+	s["dm_threads"][id]=thread
+	s["opponent_contact_until"][id]=day+Special.MATCH_MESSAGE_COOLDOWN
+	s["social_offer_count"]=int(s["social_offer_count"])+1
+	s["last_invite_day"]=day
+	return {"id":id,"type":"MESSAGE","reason":"MATCH REACTION"}
+
 static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	if not Accounts.signed_in(c): return {}
 	var stats := OpponentReactions.standout(result)
@@ -1257,7 +1302,7 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 		var traits := Dialogue.traits(id)
 		var duels := int(impression.get("duel_wins",{}).get(id,0))
 		var interest := clampf(0.035+maxf(0.0,float(impression.get("impact",0.0)))*0.065+minf(0.12,duels*0.022)+float(traits["sociability"])*0.0007+(0.055 if stats["exceptional"] else 0.0)-float(b["tension"])*0.0015,0.0,0.32)
-		if Special.is_identity(Accounts.owner_id(id)): interest*=0.12
+		if Special.is_identity(Accounts.owner_id(id)): interest*=0.70
 		if interest<=0.0: continue
 		candidates.append({"id":id,"weight":interest,"duels":duels})
 	if candidates.is_empty(): return {}
@@ -1277,10 +1322,14 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 	var party_ok: bool = compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
 	var duel_ok: bool = Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=20 and float(stats["kpr"])>=0.95 and int(b["tension"])<75
 	var duel_chance := 0.22+0.12*tone+minf(0.15,float(target["duels"])*0.025)
+	if Special.is_identity(id):
+		duel_chance=0.68
+		party_ok=party_ok and float(b["trust"])>=85.0
 	var roll := rng.randf()
 	var kind := "DUEL" if duel_ok and roll<duel_chance else ("PARTY" if party_ok and roll<0.88 else "MESSAGE")
 	var variant := tone*512+rng.randi_range(0,511)
 	var reply := {"ru":OpponentReactions.render(kind,variant,"ru"),"en":OpponentReactions.render(kind,variant,"en")}
+	if Special.is_identity(id) and kind!="PARTY": reply=Special.match_voice("DUEL" if kind=="DUEL" else "RESPECT",variant)
 	var message := Dialogue.emit(c,s,id,"PRAISE","OPPONENT_MATCH")
 	if message.is_empty(): return {}
 	message["reply"]=reply

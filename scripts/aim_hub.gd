@@ -1,6 +1,7 @@
 extends RefCounted
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -158,7 +159,7 @@ static func _own_result(result: Dictionary, a: Dictionary, a_id: String, b_id: S
 	return own
 
 static func power(p: Dictionary, mode: String) -> float:
-	return _weighted(Attributes.ensure(p)["attributes"], mode)
+	return Special.duel_power(str(p.get("id","you")),_weighted(Attributes.ensure(p)["attributes"],mode))
 
 static func _weighted(a: Dictionary, mode: String) -> float:
 	var weights: Dictionary = WEIGHTS.get(mode, WEIGHTS["RIFLE"])
@@ -236,7 +237,7 @@ static func cup_rating(c: Dictionary,p: Dictionary) -> int:
 	var baseline := roundi(1000.0+(average-35.0)*24.0)
 	return maxi(baseline,rating(c,p))
 
-static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0) -> Array:
+static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false) -> Array:
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
@@ -245,7 +246,11 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		var weight := activity_weight(c,p,true,-1,first_prize)
 		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
 			continue
-		candidates.append({"id":id,"priority":-log(maxf(0.0000001,rng.randf()))/weight})
+		var priority := -log(maxf(0.0000001,rng.randf()))/weight
+		if prefer_special and Special.is_identity(id) and Special.wants_cup(int(c.get("day",1))):
+			if not id in World.live_ids(c) and not Activity.dm_busy(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))):
+				priority=-1.0
+		candidates.append({"id":id,"priority":priority})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["priority"])<float(b["priority"]))
 	var result: Array = []
 	for i in range(mini(count,candidates.size())):
@@ -551,7 +556,7 @@ static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary
 	var opens := day_start+(480 if index==0 else 840)
 	var closes := day_start+(720 if index==0 else 1140)
 	var max_elo := int([1350,1250,0][posmod(day,3)]) if index==0 else 0
-	var queue := _cup_candidates(c,rng,capacity,[],first,max_elo)
+	var queue := _cup_candidates(c,rng,capacity,[],first,max_elo,index==1)
 	var slots: Array = []
 	# A varying signup rush can fill the bracket well before the cutoff.
 	var span := rng.randi_range(90,closes-opens-1)
@@ -821,7 +826,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			if id=="you":
 				continue
 			var entrant := World.profile(c,str(id))
-			if entrant.is_empty() or Moderation.banned(c,str(id)) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0:
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,int(c.get("day",1))) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or (Special.is_identity(str(id)) and (str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480)))):
 				_refund_entry(c,reg,str(id))
 				roster.erase(id)
 		if roster.size()<capacity:
