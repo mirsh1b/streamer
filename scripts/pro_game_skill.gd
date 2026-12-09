@@ -8,7 +8,8 @@ const KEY := "pro_game_xp"
 const BASE := 10.0
 const CAP := 99.0
 const TARGETS := {"T3":55.0,"T2":70.0,"T1":85.0}
-const PRESSURE := {"T3":0.30,"T2":0.35,"T1":0.40}
+# Calibrated against equal-OVR and exceptional rookie lobbies.
+const PRESSURE := {"T3":0.23,"T2":0.28,"T1":0.32}
 const EXPERIENCE := {"T3":0.85,"T2":1.0,"T1":1.15}
 
 static func _number(value: Variant) -> float:

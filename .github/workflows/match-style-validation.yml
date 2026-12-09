@@ -12,6 +12,7 @@ on:
       - 'tests/match_style_test.gd'
       - 'scripts/pro_game_skill.gd'
       - 'tests/pro_game_skill_test.gd'
+      - 'tests/pro_career_test.gd'
       - 'scripts/pro_career.gd'
       - 'scripts/tournaments.gd'
       - 'scripts/living_world.gd'
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test]
+        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
