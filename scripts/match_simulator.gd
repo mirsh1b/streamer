@@ -101,6 +101,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			comm += float(players[i]["development"]["attributes"]["communication"]) / 5.0
 		cohesion[team_index] = clampf(0.5 + comm / 200.0 - spread / 650.0, 0.2, 0.9)
 	if profiles.size() == 10:
+		cohesion[0] = clampf(cohesion[0] + float(lobby.get("friend_cohesion", 0.0)), 0.05, 1.0)
 		var party: Array = lobby.get("party_ids", [])
 		for i in range(1, 5):
 			if party.has(profiles[i].get("id", "")):

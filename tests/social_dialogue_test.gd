@@ -1,0 +1,49 @@
+extends SceneTree
+
+const Data = preload("res://scripts/game_data.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const D = preload("res://scripts/social_dialogue.gd")
+
+func _initialize() -> void:
+	for lang in ["en", "ru"]:
+		var seen := {}
+		for intent in D.INTENTS:
+			for variant in range(512):
+				var line := D.render(intent, variant, lang)
+				assert(not seen.has(line), "Duplicate dialogue: " + line)
+				seen[line] = true
+		assert(seen.size() == 6144)
+	var c := Data.fresh_career()
+	var s := Rules.social(c)
+	var id := "npc_0000"
+	var value := D.bond(s, id)
+	assert(D.contact(c, s, id, "PRAISE"))
+	assert(int(value["trust"]) == 42)
+	assert(not D.contact(c, s, id, "PRAISE"))
+	c["calendar"] = {"minute": 600}
+	assert(D.contact(c, s, id, "TACTICS"))
+	assert(int(value["chemistry"]) == 2)
+	D.on_match(c, s, id, {"won": false, "player_rating": 0.6}, {"role_conflict": true, "stress": 5.0}, {})
+	assert(int(value["tension"]) >= 10)
+	c["calendar"]["minute"] = 720
+	assert(D.contact(c, s, id, "APOLOGY"))
+	assert(int(value["tension"]) == 0)
+	var previous := s["dialogue_feed"].size()
+	Rules.set_restriction(c, id, "muted", true)
+	assert(D.emit(c, s, id, "WIN", "MATCH").is_empty())
+	assert(s["dialogue_feed"].size() == previous)
+	Rules.set_restriction(c, id, "blocked", true)
+	assert(not D.can_contact(c, s, id))
+	for entry in s["dialogue_feed"]:
+		assert(entry["id"] != id)
+	var other := "npc_0001"
+	assert(not D.party_reply(c, s, other, false, false))
+	c["calendar"]["minute"] = 750
+	assert(D.party_reply(c, s, other, true, false))
+	for i in range(200):
+		D.emit(c, s, other, "WIN", "MATCH")
+	assert(s["dialogue_feed"].size() == 160)
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
+	assert(Rules.social(restored)["dialogue_feed"].size() == 160)
+	print("PASS: 6144 distinct lines per language, bond evolution, cooldown, invite decisions, mute/block and persistence")
+	quit()

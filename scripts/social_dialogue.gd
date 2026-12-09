@@ -1,0 +1,152 @@
+extends RefCounted
+
+# Every intent has eight distinct bodies and eight openings/closings per language.
+# 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
+const LINES = {"WIN":[["That win felt earned.","We closed it out properly.","Great to get the W.","Our teamwork paid off.","We handled the pressure.","We found the right tempo.","The result speaks for itself.","We deserved those points."],["Эту победу мы заслужили.","Хорошо закрыли игру.","Отлично, что победили.","Командная игра сработала.","Справились с давлением.","Поймали правильный темп.","Результат говорит сам за себя.","Заслужили эти очки."]],"LOSS":[["That loss hurts a bit.","We let that one slip.","We never found our rhythm.","Not our best showing.","We needed better trades.","The last few rounds were rough.","We can learn from that loss.","We had chances and missed them."],["Это поражение неприятное.","Упустили игру.","Так и не поймали ритм.","Не лучшая наша игра.","Надо было лучше разменивать.","Последние раунды вышли тяжёлыми.","Можно многому научиться на этом поражении.","Были шансы, но упустили их."]],"CARRY":[["You made a real difference.","Your impact was huge.","Those entries opened the game up.","You kept us in the match.","Your individual performance stood out.","You delivered under pressure.","You were a big reason we stayed competitive.","Your plays gave us room to work."],["Ты реально повлиял на игру.","У тебя огромный импакт.","Твои выходы открывали раунды.","Ты держал нас в игре.","Твоя индивидуальная игра выделялась.","Ты не растерялся под давлением.","Во многом благодаря тебе мы держались.","Твои действия давали нам пространство."]],"STRUGGLE":[["Your aim looked off today.","You seemed uncomfortable in that game.","A few decisions cost you rounds.","Your timing was a bit late.","You had a difficult match.","Some fights looked forced.","You could use a reset before the next game.","I think your usual level is higher."],["Сегодня стрельба у тебя не шла.","Видно, что тебе было некомфортно.","Несколько решений стоили тебе раундов.","Ты немного опаздывал по таймингам.","У тебя был тяжёлый матч.","Некоторые дуэли были лишними.","Перед следующей игрой лучше перезагрузиться.","Мне кажется, обычно ты играешь сильнее."]],"CONFLICT":[["That role discussion got tense.","We did not agree on the setup.","I felt ignored during the role talk.","We should settle positions earlier.","That disagreement affected our coordination.","I was not happy with how we handled roles.","We needed a clearer compromise.","The argument made it harder to focus."],["Обсуждение ролей вышло напряжённым.","Мы не договорились по расстановке.","В обсуждении ролей меня будто не слышали.","Надо раньше распределять позиции.","Этот спор повлиял на координацию.","Мне не понравилось, как решили вопрос ролей.","Нужен был более чёткий компромисс.","Из-за спора было сложнее сосредоточиться."]],"ADD":[["Thanks for adding me.","Good to have a new contact.","Nice to meet another player.","I am fine with staying in touch.","We can keep each other on the list.","Glad you reached out.","Let's see how our games go.","Happy to stay connected."],["Спасибо, что добавил.","Рад новому контакту.","Приятно познакомиться с ещё одним игроком.","Не против оставаться на связи.","Будем друг у друга в списке.","Рад, что ты написал.","Посмотрим, как пойдут совместные игры.","Рад оставаться на связи."]],"PRAISE":[["I appreciate the kind words.","That means something to me.","Thanks for noticing.","Good to know you value my play.","I needed that encouragement.","I am glad you thought so.","Nice of you to say that.","I'll try to keep that level up."],["Ценю добрые слова.","Для меня это что-то значит.","Спасибо, что заметил.","Приятно, что ты ценишь мою игру.","Мне нужна была эта поддержка.","Рад, что ты так считаешь.","Приятно это слышать.","Постараюсь держать этот уровень."]],"APOLOGY":[["I appreciate the apology.","We can move past it.","Thanks for acknowledging that.","No need to keep arguing.","I would rather reset the mood.","We can try a cleaner start.","It helps that you brought it up.","I'll give it another chance."],["Ценю извинение.","Можем оставить это в прошлом.","Спасибо, что признал это.","Нет смысла продолжать спор.","Лучше перезагрузить настроение.","Можем попробовать начать заново.","Хорошо, что ты поднял эту тему.","Дам этому ещё один шанс."]],"TACTICS":[["We should trade closer together.","Let's make the calls simpler.","I prefer clear positions before the round.","We could coordinate utility better.","I want to work on our timings.","Let's avoid taking isolated fights.","We should agree on a fallback plan.","I think better communication will help."],["Надо держаться ближе для размена.","Давай делать коллы проще.","Я предпочитаю заранее знать позиции.","Можем лучше координировать гранаты.","Хочу поработать над таймингами.","Давай не брать одиночные дуэли.","Надо договориться о запасном плане.","Думаю, поможет общение."]],"ACCEPT":[["I can join your party.","I'm ready for another game.","Count me in for the queue.","I've got time for a match.","Let's play together.","I'm up for a stack.","I can fill a slot.","Sure, invite me in."],["Могу зайти в твоё лобби.","Готов ещё на игру.","Я в деле, запускай поиск.","Есть время на матч.","Давай сыграем вместе.","Готов играть стаком.","Могу занять слот.","Да, приглашай."]],"BUSY":[["I can't join right now.","I need to sit this one out.","Now isn't a good time to queue.","I'm unavailable for the next game.","I'll have to pass on that invite.","I'm not ready to play yet.","I can't commit to another match now.","Better find someone else this time."],["Сейчас не могу присоединиться.","Эту игру пропущу.","Сейчас не время для поиска.","На следующую игру я недоступен.","Пока отклоню приглашение.","Пока не готов играть.","Сейчас не могу обещать ещё матч.","В этот раз лучше найди другого."]],"CHECKIN":[["Things have been going all right lately.","I'm working on my consistency.","I've been trying to improve my game.","I'm taking the career one match at a time.","I have been thinking about my recent games.","I'm focusing on the next step.","I'm still figuring out my best form.","I'm keeping an eye on the ladder."],["В последнее время всё нормально.","Работаю над стабильностью.","Стараюсь улучшить свою игру.","Двигаюсь по карьере от матча к матчу.","Думал о последних играх.","Сосредоточен на следующем шаге.","Пока ищу свою лучшую форму.","Слежу за ладдером."]]}
+const OPEN = [["Hey.","Right.","Look.","Well.","Okay.","Honestly,","Listen.","You know,"],["Привет.","Так.","Слушай.","Ну.","Ладно.","Честно,","Смотри.","Знаешь,"]]
+const CLOSE = [["That's how I see it.","Just my take.","I wanted to tell you.","Keep that in mind.","That's all from me.","Anyway, that's my view.","We can talk more later.","Thought you should know."],["Я так это вижу.","Это моё мнение.","Хотел тебе сказать.","Имей это в виду.","На этом всё.","В общем, так думаю.","Можем поговорить позже.","Решил, что тебе стоит знать."]]
+const INTENTS = ["WIN", "LOSS", "CARRY", "STRUGGLE", "CONFLICT", "ADD", "PRAISE", "APOLOGY", "TACTICS", "ACCEPT", "BUSY", "CHECKIN"]
+const STYLES = ["CALM", "COMPETITIVE", "WARM", "RESERVED", "ANALYTICAL", "IMPULSIVE", "LOYAL", "AMBITIOUS"]
+const ACTIONS = ["CHECKIN", "PRAISE", "TACTICS", "APOLOGY"]
+
+static func render(intent: String, variant: int, language: String = "en") -> String:
+	var lang := 1 if language == "ru" else 0
+	var key := intent if LINES.has(intent) else "CHECKIN"
+	var n := posmod(variant, 512)
+	var a := n % 8
+	var mid := floori(float(n) / 8.0) % 8
+	var z := floori(float(n) / 64.0) % 8
+	return "%s %s %s" % [OPEN[lang][a], LINES[key][lang][mid], CLOSE[lang][z]]
+
+static func style(id: String) -> String:
+	return STYLES[absi((id + ":style").hash()) % STYLES.size()]
+
+static func traits(id: String) -> Dictionary:
+	return {"patience": 25 + absi((id + ":patience").hash()) % 76, "sociability": 25 + absi((id + ":social").hash()) % 76, "ambition": 25 + absi((id + ":ambition").hash()) % 76}
+
+static func minute(c: Dictionary) -> int:
+	return (maxi(1, int(c.get("day", 1))) - 1) * 1440 + int(c.get("calendar", {}).get("minute", 480))
+
+static func bond(s: Dictionary, id: String) -> Dictionary:
+	var all: Dictionary = s["bonds"]
+	var value: Dictionary = all.get(id, {})
+	var defaults := {"trust": 40, "chemistry": 0, "last_contact": -1, "last_action": -10000, "last_intent": "", "last_variant": -1, "favorite": false, "messages": 0, "apologies": 0, "tension": 0}
+	for key in defaults:
+		if not value.has(key):
+			value[key] = defaults[key]
+	all[id] = value
+	return value
+
+static func relationship(s: Dictionary, id: String) -> String:
+	var value := bond(s, id)
+	var trust := int(value["trust"])
+	if int(value["tension"]) >= 60 or trust <= 20:
+		return "STRAINED"
+	if trust >= 85 and int(value["chemistry"]) >= 40:
+		return "CLOSE FRIEND"
+	if trust >= 65:
+		return "TRUSTED"
+	if trust >= 45:
+		return "FAMILIAR"
+	return "ACQUAINTANCE"
+
+static func adjust(s: Dictionary, id: String, trust: int, chemistry: int, tension: int) -> void:
+	var value := bond(s, id)
+	value["trust"] = clampi(int(value["trust"]) + trust, 0, 100)
+	value["chemistry"] = clampi(int(value["chemistry"]) + chemistry, 0, 100)
+	value["tension"] = clampi(int(value["tension"]) + tension, 0, 100)
+
+static func emit(c: Dictionary, s: Dictionary, id: String, intent: String, source: String) -> Dictionary:
+	if id in s["blocked"] or id in s["muted"]:
+		return {}
+	var value := bond(s, id)
+	var serial := int(s["dialogue_serial"]) + 1
+	s["dialogue_serial"] = serial
+	var variant := absi(("%s:%d:%s:%s" % [id, serial, intent, style(id)]).hash()) % 512
+	# Stable temperament influences the opening; all variants remain available across NPCs.
+	var tone := STYLES.find(style(id))
+	variant = (variant - variant % 8) + posmod(variant + tone, 8)
+	if value["last_intent"] == intent and int(value["last_variant"]) == variant:
+		variant = (variant + 1) % 512
+	value["last_intent"] = intent
+	value["last_variant"] = variant
+	value["last_contact"] = minute(c)
+	value["messages"] = int(value["messages"]) + 1
+	var msg := {"id": id, "intent": intent, "variant": variant, "source": source, "minute": minute(c), "serial": serial}
+	var feed: Array = s["dialogue_feed"]
+	feed.push_front(msg)
+	while feed.size() > 160:
+		feed.pop_back()
+	return msg
+
+static func can_contact(c: Dictionary, s: Dictionary, id: String) -> bool:
+	return id in s["friends"] and not id in s["blocked"] and not id in s["muted"] and minute(c) - int(bond(s, id)["last_action"]) >= 60
+
+static func contact(c: Dictionary, s: Dictionary, id: String, action: String) -> bool:
+	if not action in ACTIONS or not can_contact(c, s, id):
+		return false
+	var value := bond(s, id)
+	value["last_action"] = minute(c)
+	match action:
+		"PRAISE":
+			adjust(s, id, 2, 0, -1)
+		"APOLOGY":
+			if int(value["tension"]) > 0:
+				adjust(s, id, 4, 0, -12)
+				value["apologies"] = int(value["apologies"]) + 1
+		"TACTICS":
+			adjust(s, id, 1, 2, -2)
+		"CHECKIN":
+			adjust(s, id, 1, 0, 0)
+	emit(c, s, id, action, "DIRECT")
+	return true
+
+static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionary, reaction: Dictionary, teammate: Dictionary) -> Dictionary:
+	var won := bool(result.get("won", false))
+	var rating := float(result.get("player_rating", 1.0))
+	var stress := float(reaction.get("stress", 0.0))
+	var conflict := bool(reaction.get("role_conflict", false)) and stress > 2.0
+	var trust_delta := (3 if won else 0) + (2 if rating >= 1.2 else (-2 if rating < 0.75 else 0))
+	var tolerance := int(traits(id)["patience"])
+	if conflict:
+		trust_delta -= 3 if tolerance >= 65 else 7
+	adjust(s, id, trust_delta, 2 if not conflict else -3, 10 if conflict else -3)
+	var intent := "CONFLICT" if conflict else ("CARRY" if rating >= 1.25 else ("STRUGGLE" if rating < 0.75 else ("WIN" if won else "LOSS")))
+	if id not in s["friends"] and style(id) == "RESERVED" and not conflict:
+		return {}
+	return emit(c, s, id, intent, "MATCH")
+
+static func tick(c: Dictionary, s: Dictionary) -> bool:
+	var now := minute(c)
+	if now - int(s["last_social_tick"]) < 60:
+		return false
+	s["last_social_tick"] = now
+	if now - int(s["last_unsolicited"]) < 360:
+		return false
+	# At most one unsolicited message per six game hours, only from an existing friend.
+	for id in s["friends"]:
+		if id in s["blocked"] or id in s["muted"]:
+			continue
+		var value := bond(s, str(id))
+		if now - int(value["last_contact"]) < 1440 or absi(("%s:%d" % [id, floori(float(now) / 60.0)]).hash()) % 100 >= 4:
+			continue
+		s["last_unsolicited"] = now
+		emit(c, s, str(id), "CHECKIN", "FRIEND")
+		return true
+	return false
+
+static func party_reply(c: Dictionary, s: Dictionary, id: String, online: bool, busy: bool) -> bool:
+	var value := bond(s, id)
+	if minute(c) - int(value["last_action"]) < 15:
+		return false
+	value["last_action"] = minute(c)
+	var accepted := online and not busy and int(value["trust"]) > 20 and int(value["tension"]) < 80
+	emit(c, s, id, "ACCEPT" if accepted else "BUSY", "PARTY")
+	return accepted
+
+static func cohesion(s: Dictionary, ids: Array) -> float:
+	var bonus := 0.0
+	for id in ids:
+		var value := bond(s, str(id))
+		bonus += (float(value["chemistry"]) / 100.0 * 0.035) - (float(value["tension"]) / 100.0 * 0.05)
+	return clampf(bonus, -0.15, 0.14)

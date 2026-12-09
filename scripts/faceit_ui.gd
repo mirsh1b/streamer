@@ -4,6 +4,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Dialogue = preload("res://scripts/social_dialogue.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -27,7 +28,7 @@ static func party(ui, card: Control) -> void:
 		if not p.is_empty():
 			names.append(str(p["name"]))
 	card.add_child(ui._label("  /  ".join(names), 12, WHITE, false))
-	var friends: Array = state["friends"]
+	var friends: Array = sorted_friends(state)
 	var row := HFlowContainer.new()
 	card.add_child(row)
 	for i in range(mini(4, friends.size())):
@@ -42,6 +43,8 @@ static func party(ui, card: Control) -> void:
 		toggle.toggled.connect(ui._toggle_party.bind(id))
 		row.add_child(toggle)
 	card.add_child(ui._button("FRIENDS & INVITATIONS (%d)" % state["invites"].size(), Callable(ui, "_show_page").bind("SOCIAL"), false))
+	if not ui.social_notice.is_empty():
+		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
 static func season_summary(ui, card: Control) -> void:
 	var s := Rules.sync_season(ui.career)
@@ -60,6 +63,19 @@ static func social(ui) -> void:
 	ui.page_container.add_child(actions)
 	actions.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
 	actions.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), true))
+	if not ui.social_notice.is_empty():
+		ui.page_container.add_child(ui._label(ui.social_notice, 12, GREEN, true))
+	conversation(ui, ui.page_container)
+	var search_row := HBoxContainer.new()
+	ui.page_container.add_child(search_row)
+	var search := LineEdit.new()
+	search.placeholder_text = ui._t("SEARCH FRIENDS")
+	search.text = ui.social_filter
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.text_changed.connect(Callable(ui, "_social_filter_changed"))
+	search.text_submitted.connect(Callable(ui, "_apply_social_filter"))
+	search_row.add_child(search)
+	search_row.add_child(ui._button("SEARCH FRIENDS", Callable(ui, "_apply_social_filter"), false))
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	if state["invites"].is_empty():
 		inbox.add_child(ui._label("No invitations. Friendly teammates may invite you after a match.", 12, MUTED, false))
@@ -81,15 +97,18 @@ static func social(ui) -> void:
 	var friends: VBoxContainer = ui._card(ui.page_container, "FRIENDS", "%d FRIENDS  /  %d PARTY MEMBERS" % [state["friends"].size(), ui.party_ids.size()+1], 0)
 	if state["friends"].is_empty():
 		friends.add_child(ui._label("Open a player profile to add a friend.", 12, MUTED, false))
-	for id in state["friends"]:
+	for id in sorted_friends(state):
 		var p := World.profile(ui.career, str(id))
-		if p.is_empty():
+		if p.is_empty() or (not ui.social_filter.is_empty() and not str(p["name"]).to_lower().contains(ui.social_filter.to_lower())):
 			continue
 		var row := HBoxContainer.new()
 		friends.add_child(row)
 		var nickname: Button = ui._profile_button(str(id), "%s  ·  %s  ·  %d ELO" % [p["name"], Rules.label(int(p["elo"])), int(p["elo"])], 32)
 		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nickname)
+		var status: String = "IN MATCH" if World.live_ids(ui.career).has(id) else ("ONLINE" if Rules.online_at(str(id), int(ui.career["day"]), Rules.queue_hour(ui.career)) or id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"] else "OFFLINE")
+		row.add_child(ui._label(ui._t(status), 11, GREEN if status == "ONLINE" else MUTED, true))
+		row.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(str(id)), false))
 		var joined: bool = ui.party_ids.has(id)
 		var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui, "_toggle_party").bind(not joined, str(id)), not joined)
 		invite.disabled = ui.match_busy or (not joined and ui.party_ids.size() >= World.PARTY_LIMIT)
@@ -191,6 +210,9 @@ static func profile(ui) -> void:
 		action.disabled = ui.match_busy
 		action.disabled = ui.match_busy or Rules.is_blocked(ui.career, id)
 		info.add_child(action)
+		if friend:
+			info.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
+			bond_panel(ui, info, id)
 		info.add_child(ui._label("TEAMMATE REPUTATION: %d / 100" % Rules.reputation(ui.career, id), 13, GREEN, true))
 		for kind in ["muted", "blocked"]:
 			var enabled: bool = id in Rules.social(ui.career)[kind]
@@ -331,6 +353,70 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			line.add_child(label)
 			line.add_child(ui._label("%.1f" % float(values[key]), 12, GREEN, true))
 			panel.add_child(ui._progress(float(values[key]), GREEN))
+
+
+static func sorted_friends(s: Dictionary) -> Array:
+	var ids: Array = s["friends"].duplicate()
+	ids.sort_custom(func(a, b) -> bool:
+		var x := Dialogue.bond(s, str(a))
+		var y := Dialogue.bond(s, str(b))
+		if bool(x["favorite"]) != bool(y["favorite"]):
+			return bool(x["favorite"])
+		return int(x["trust"]) > int(y["trust"]))
+	return ids
+
+
+static func bond_panel(ui, card: Control, id: String) -> void:
+	var s := Rules.social(ui.career)
+	var value := Dialogue.bond(s, id)
+	card.add_child(ui._label("%s · %s" % [ui._t(Dialogue.relationship(s, id)), ui._t(Dialogue.style(id))], 14, GREEN, true))
+	for item in [["TRUST", "trust"], ["CHEMISTRY", "chemistry"], ["TENSION", "tension"]]:
+		card.add_child(ui._label("%s: %d / 100" % [ui._t(item[0]), int(value[item[1]])], 12, WHITE, true))
+		card.add_child(ui._progress(float(value[item[1]]), RED if item[1] == "tension" else GREEN))
+	var traits := Dialogue.traits(id)
+	card.add_child(ui._label("%s: %d · %s: %d · %s: %d" % [ui._t("PATIENCE"), int(traits["patience"]), ui._t("SOCIABILITY"), int(traits["sociability"]), ui._t("AMBITION"), int(traits["ambition"])], 11, MUTED, false))
+	card.add_child(ui._button("UNPIN FRIEND" if bool(value["favorite"]) else "PIN FRIEND", Callable(ui, "_favorite_friend").bind(id), false))
+
+
+static func conversation(ui, parent: Control) -> void:
+	var s := Rules.social(ui.career)
+	var id: String = ui.social_contact_id
+	if not Rules.is_friend(ui.career, id):
+		id = ""
+	var card: VBoxContainer = ui._card(parent, "SOCIAL MESSAGES", "PRIVATE REACTIONS / FRIEND MEMORY", 0)
+	if not id.is_empty():
+		var p := World.profile(ui.career, id)
+		if not p.is_empty():
+			card.add_child(ui._label(str(p["name"]), 22, WHITE, true))
+			bond_panel(ui, card, id)
+			var buttons := HFlowContainer.new()
+			card.add_child(buttons)
+			for action in Dialogue.ACTIONS:
+				var button: Button = ui._button(action, Callable(ui, "_social_action").bind(id, action), action == "CHECKIN")
+				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id)
+				buttons.add_child(button)
+			card.add_child(ui._label("One conversation action per in-game hour.", 11, MUTED, false))
+	var count := 0
+	for msg in s["dialogue_feed"]:
+		if not id.is_empty() and msg["id"] != id:
+			continue
+		if msg["id"] in s["blocked"] or msg["id"] in s["muted"]:
+			continue
+		var p := World.profile(ui.career, str(msg["id"]))
+		if p.is_empty():
+			continue
+		var row := VBoxContainer.new()
+		card.add_child(row)
+		var heading := "%s · %s · D%d %02d:%02d" % [p["name"], ui._t(str(msg["source"])), floori(float(msg["minute"]) / 1440.0) + 1, floori(float(int(msg["minute"]) % 1440) / 60.0), int(msg["minute"]) % 60]
+		row.add_child(ui._label(heading, 12, GREEN, true))
+		var body: Label = ui._label(Dialogue.render(str(msg["intent"]), int(msg["variant"]), ui.ui_language), 14, WHITE, false)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(body)
+		count += 1
+		if count >= 12:
+			break
+	if count == 0:
+		card.add_child(ui._label("No messages yet. Choose a friend and start a conversation.", 12, MUTED, false))
 
 static func condition_card(ui, parent: Control, profile: Dictionary, editable: bool) -> void:
 	var state := Form.ensure(profile)

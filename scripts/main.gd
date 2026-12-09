@@ -17,6 +17,7 @@ const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
+const SocialDialogue = preload("res://scripts/social_dialogue.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Tournaments = preload("res://scripts/tournaments.gd")
@@ -73,6 +74,9 @@ var calendar_start_stamp := ""
 var room_quick_sim := false
 var match_status := ""
 var party_ids: Array = []
+var social_contact_id := ""
+var social_notice := ""
+var social_filter := ""
 var pending_lobby: Dictionary = {}
 var room_result: Dictionary = {}
 var room_open := false
@@ -817,10 +821,17 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	if match_busy or activity_busy:
 		return
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
-		party_ids.append(id)
+		var starter := id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
+		var online := starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
+		var busy := FaceitWorld.live_ids(career).has(id)
+		if SocialDialogue.party_reply(career, FaceitRules.social(career), id, online, busy):
+			party_ids.append(id)
+			social_notice = "PARTY INVITATION ACCEPTED"
+		else:
+			social_notice = "PLAYER UNAVAILABLE OR COOLDOWN"
 	elif not enabled:
 		party_ids.erase(id)
-	_show_page(active_page)
+	_save_faceit_social()
 
 
 func _run_match() -> void:
@@ -1060,6 +1071,7 @@ func _confirm_roles() -> void:
 	scoreboard_sort = "RATING"
 	scoreboard_ascending = false
 	pending_lobby["party_ids"] = party_ids.duplicate()
+	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), party_ids)
 	room_simulator = MatchSimulator.new()
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	_show_page("FACEIT")
@@ -1239,8 +1251,7 @@ func _set_friend(id: String, enabled: bool) -> void:
 	FaceitRules.set_friend(career, id, enabled)
 	if not enabled:
 		party_ids.erase(id)
-	SaveManager.save_career(career)
-	_show_page(active_page)
+	_save_faceit_social()
 
 
 func _respond_invite(id: String, accept: bool) -> void:
@@ -1945,6 +1956,7 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 	Calendar.advance(career, minutes, occupied, excluded)
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	live_world.advance(career, start, finish - start, excluded + party_ids)
+	SocialDialogue.tick(career, FaceitRules.social(career))
 	_refresh_clock()
 	if active_page == "LIVE" and not activity_busy:
 		_show_page("LIVE")
@@ -1972,7 +1984,7 @@ func _process(delta: float) -> void:
 		SaveManager.save_career(career)
 		clock_save_minutes = 0
 	if floori(float(now) / 60.0) != floori(float(minute) / 60.0):
-		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW"]:
+		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX"]:
 			_show_page(active_page)
 
 
@@ -2238,3 +2250,34 @@ func _back_teammate(id: String) -> void:
 func _rate_teammate(id: String, positive: bool) -> void:
 	if not match_busy and not activity_busy and FaceitRules.rate_teammate(career, id, positive):
 		_save_faceit_social()
+
+
+func _open_social_contact(id: String) -> void:
+	if not FaceitRules.is_friend(career, id):
+		return
+	social_contact_id = id
+	_show_page("SOCIAL")
+
+
+func _social_action(id: String, action: String) -> void:
+	if match_busy or activity_busy:
+		return
+	if SocialDialogue.contact(career, FaceitRules.social(career), id, action):
+		_save_faceit_social()
+
+
+func _favorite_friend(id: String) -> void:
+	if not FaceitRules.is_friend(career, id):
+		return
+	var value := SocialDialogue.bond(FaceitRules.social(career), id)
+	value["favorite"] = not bool(value["favorite"])
+	_save_faceit_social()
+
+
+func _social_filter_changed(value: String) -> void:
+	social_filter = value
+	# Apply only when submitted; avoids rebuilding the focused text field.
+
+
+func _apply_social_filter(_value: String = "") -> void:
+	_show_page("SOCIAL")

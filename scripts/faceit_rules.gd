@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Dialogue = preload("res://scripts/social_dialogue.gd")
+
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
 const SEASON_DAYS := 90
@@ -28,7 +30,7 @@ static func personality(id: String) -> String:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {})
-	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}}
+	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000}
 	for key in defaults:
 		if not s.has(key):
 			s[key] = defaults[key]
@@ -52,6 +54,7 @@ static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 	var friends: Array = social(career)["friends"]
 	if enabled and not friends.has(id):
 		friends.append(id)
+		Dialogue.emit(career, social(career), id, "ADD", "FRIEND")
 	elif not enabled:
 		friends.erase(id)
 
@@ -162,12 +165,11 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		relations[id] = clampi(affinity+change, -10, 10)
 		if not is_blocked(career, id):
 			maybe_invite(career, id, bool(result["won"]), rng)
-		if is_muted(career, id) or is_blocked(career, id):
+		if is_blocked(career, id):
 			continue
-		if kind == "TOXIC":
-			chat.append("%s: %s" % [p["name"], "We got away with that." if result["won"] else "That was rough. Play together next time."])
-		elif kind == "FRIENDLY":
-			chat.append("%s: %s" % [p["name"], "GG! Nice teamwork." if result["won"] else "Unlucky, we can run it back."])
+		var msg := Dialogue.on_match(career, s, id, result, reaction, p)
+		if not msg.is_empty():
+			chat.append("%s: %s" % [p["name"], Dialogue.render(str(msg["intent"]), int(msg["variant"]))])
 	for p in lobby.get("theirs", []):
 		var id := str(p["id"])
 		var rivals: Dictionary = s["rivals"]
@@ -209,6 +211,10 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 		s["friends"].erase(id)
 		s["invites"].erase(id)
 		s["invite_expiry"].erase(id)
+		var feed: Array = s["dialogue_feed"]
+		for msg in feed.duplicate():
+			if msg["id"] == id:
+				feed.erase(msg)
 
 static func reputation(career: Dictionary, id: String) -> int:
 	var base := 38 if personality(id) == "TOXIC" else (80 if personality(id) == "FRIENDLY" else 60)
