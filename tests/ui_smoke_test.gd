@@ -31,6 +31,27 @@ func _run() -> void:
 			assert(scroll.size.x > 0.0 and scroll.size.y > 0.0, "Scroll viewport collapsed.")
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
+	game.call("_set_ui_preferences", "ru", 1.0, false, false)
+	for size in sizes:
+		root.size = size
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE"]:
+			game.call("_show_page", page)
+			await process_frame
+			await process_frame
+			await process_frame
+			var ru_scroll := game.get("page_scroll") as ScrollContainer
+			var ru_page := game.get("page_container") as Control
+			assert(ru_page.size.x <= ru_scroll.size.x + 1.0, "Russian layout overflow: %s at %s" % [page, size])
+			assert(not ru_scroll.get_h_scroll_bar().visible)
+	root.size = Vector2i(1920, 1080)
+	game.call("_show_page", "FACEIT")
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/release-faceit-ru.png") == OK)
+	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	root.size = Vector2i(1920, 1080)
 	game.call("_show_page", "TOURNAMENTS")
 	await create_timer(0.25).timeout

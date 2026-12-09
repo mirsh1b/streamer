@@ -1,0 +1,49 @@
+name: Release endurance
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: release-endurance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  match-shards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - run: godot --headless --editor --path . --quit
+      - run: timeout 1200s godot --headless --path . --script res://tests/release_matches.gd -- ${{ matrix.shard }}
+  career-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - run: godot --headless --editor --path . --quit
+      - run: timeout 6900s godot --headless --path . --script res://tests/release_career.gd
+  save-slots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - run: godot --headless --editor --path . --quit
+      - run: timeout 120s godot --headless --path . --script res://tests/release_slots.gd

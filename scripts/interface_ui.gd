@@ -15,6 +15,98 @@ const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
 const RU := {
+	"12   TOURNAMENTS": "12   ТУРНИРЫ",
+	"TOURNAMENT CENTRE": "ТУРНИРНЫЙ ЦЕНТР",
+	"CLUB RANKINGS": "РЕЙТИНГ КЛУБОВ",
+	"PRO CAREER SIMULATOR": "СИМУЛЯТОР КАРЬЕРЫ",
+	"COMPETITIVE / FACEIT": "СОРЕВНОВАНИЯ / FACEIT",
+	"FACEIT / PRE-MATCH": "FACEIT / ПЕРЕД МАТЧЕМ",
+	"Who goes where?": "Кто куда идёт?",
+	"YOUR REQUEST": "ВАШЕ ПРЕДЛОЖЕНИЕ",
+	"CHOOSE A ROLE AND CT POSITION": "ВЫБЕРИТЕ РОЛЬ И ПОЗИЦИЮ CT",
+	"NEGOTIATION APPROACH": "СТИЛЬ ПЕРЕГОВОРОВ",
+	"NO SPECIFIC ALLY": "БЕЗ ПОДДЕРЖКИ ИГРОКА",
+	"LOCK ROLES & START WARMUP": "ПОДТВЕРДИТЬ РОЛИ",
+	"TEAM PLAN": "ПЛАН КОМАНДЫ",
+	"PREFERENCE / ASSIGNMENT / CT POSITION": "ПРЕДПОЧТЕНИЕ / РОЛЬ / ПОЗИЦИЯ CT",
+	"TEAM VOICE / TEXT": "ОБЩЕНИЕ КОМАНДЫ",
+	"NPC RESPONSES TO YOUR PROPOSAL": "РЕАКЦИИ НА ВАШЕ ПРЕДЛОЖЕНИЕ",
+	"BALANCED": "БАЛАНС",
+	"SHOW SKILL": "ДОКАЗАТЬ НАВЫК",
+	"TEAM FIRST": "КОМАНДА ПРЕЖДЕ ВСЕГО",
+	"FIRM": "НАСТОЯТЬ НА СВОЁМ",
+	"ROLE MASTERY": "МАСТЕРСТВО РОЛЕЙ",
+	"SET ROLE": "ВЫБРАТЬ РОЛЬ",
+	"PREFERRED": "ОСНОВНАЯ",
+	"TRAIN +2.4": "ТРЕНИРОВКА +2.4",
+	"MUTE": "ЗАМЬЮТИТЬ",
+	"UNMUTE": "СНЯТЬ МУТ",
+	"BLOCK": "ЗАБЛОКИРОВАТЬ",
+	"UNBLOCK": "РАЗБЛОКИРОВАТЬ",
+	"COMMUNICATION FILTERS": "ФИЛЬТРЫ ОБЩЕНИЯ",
+	"MANAGE MUTED AND BLOCKED PLAYERS": "МУТ И БЛОКИРОВКИ",
+	"PLAYED TOGETHER": "СОВМЕСТНЫЕ МАТЧИ",
+	"COMMEND TEAMWORK": "ПОХВАЛИТЬ",
+	"POOR TEAMWORK": "ПЛОХАЯ СЫГРАННОСТЬ",
+	"AMATEUR COMMUNITIES": "ЛЮБИТЕЛЬСКИЕ СООБЩЕСТВА",
+	"JOIN A COMMUNITY AND FIND TEAMMATES": "ВСТУПИТЕ И НАЙДИТЕ ТИММЕЙТОВ",
+	"LEAVE COMMUNITY": "ПОКИНУТЬ СООБЩЕСТВО",
+	"PROSPECT QUALIFIER": "КВАЛИФИКАЦИЯ ТАЛАНТОВ",
+	"ENTER QUALIFIER": "НАЧАТЬ КВАЛИФИКАЦИЮ",
+	"1400 ELO · 15 MATCHES · COMMUNITY MEMBERSHIP": "1400 ELO · 15 МАТЧЕЙ · СООБЩЕСТВО",
+	"Win 3 of your next 5 FACEIT matches. One attempt per season.": "Выиграйте 3 из 5 следующих матчей. Одна попытка за сезон.",
+	"TEAM CHAT / VOTING RESULTS": "ЧАТ И ГОЛОСОВАНИЕ",
+	"PLAYER IDENTITY": "ДАННЫЕ ИГРОКА",
+	"MALE COMPETITOR / FACEIT": "ИГРОК FACEIT",
+	"LAST 20 TRACKED RESULTS": "ПОСЛЕДНИЕ 20 РЕЗУЛЬТАТОВ",
+	"CURRENT SEASON GAIN": "ПРИРОСТ ЗА СЕЗОН",
+	"90 CAREER DAYS PER SEASON": "90 ДНЕЙ В СЕЗОНЕ",
+	"TOURNAMENT CALENDAR": "КАЛЕНДАРЬ ТУРНИРОВ",
+	"YOUR TOURNAMENT CAREER": "ВАШИ ТУРНИРЫ",
+	"VIEW TOURNAMENTS": "К ТУРНИРАМ",
+	"PAST CHAMPIONS": "ПРОШЛЫЕ ЧЕМПИОНЫ",
+	"LAST 30 COMPLETED CUPS": "ПОСЛЕДНИЕ 30 КУБКОВ",
+	"No completed events yet.": "Завершённых турниров пока нет.",
+	"AMATEUR TEAM": "ЛЮБИТЕЛЬСКАЯ КОМАНДА",
+	"FORM A FIVE / OPEN CUP": "СОБЕРИТЕ ПЯТЁРКУ / КУБОК",
+	"FOUND TEAM WITH FOUR FRIENDS": "СОЗДАТЬ КОМАНДУ",
+	"PLAY AMATEUR CUP MAP": "ИГРАТЬ КУБОК",
+	"COMPARE SIMULTANEOUS OFFERS": "СРАВНИТЕ ПРЕДЛОЖЕНИЯ",
+	"REQUEST +15% SALARY": "ЗАПРОСИТЬ +15% К ЗАРПЛАТЕ",
+	"REQUEST +25% WIN BONUS": "ЗАПРОСИТЬ +25% К БОНУСУ",
+	"DECLINE ALL OPPORTUNITIES": "ОТКЛОНИТЬ ВСЕ ПРЕДЛОЖЕНИЯ",
+	"SCOUT REPORT": "ОТЧЁТ СКАУТА",
+	"ELO IS ONLY ONE OF EIGHT FACTORS": "ELO — ОДИН ИЗ ВОСЬМИ ФАКТОРОВ",
+	"DISCUSS DEVELOPMENT WITH COACH": "ОБСУДИТЬ РАЗВИТИЕ",
+	"CHALLENGE COACH DECISION": "ОСПОРИТЬ РЕШЕНИЕ ТРЕНЕРА",
+	"LIVE SCOREBOARD": "ТАБЛИЦА ТЕКУЩЕГО МАТЧА",
+	"ROUND JOURNAL": "ЖУРНАЛ РАУНДОВ",
+	"PAUSE": "ПАУЗА",
+	"RESUME": "ПРОДОЛЖИТЬ",
+	"No valid backup found.": "Нет исправной резервной копии.",
+	"2–20 characters. Your career starts at 650 Elo.": "2–20 символов. Карьера начнётся с 650 Elo.",
+	"Defaults selected. Press Apply & Save.": "Выбраны настройки по умолчанию. Нажмите «Применить».",
+	"Display, frame rate and master volume. Settings are shared by all three careers.": "Экран, FPS и громкость. Настройки общие для трёх карьер.",
+	"Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.": "Разрешение действует в оконном режиме. VSync может ограничивать FPS частотой экрана.",
+	"Develop your skills, climb the simulated FACEIT leaderboard, earn trials and join professional teams.": "Развивайте навыки, поднимайтесь в рейтинге и получайте контракты.",
+	"All opponents and teams are simulated. No live FACEIT account, server or internet connection is required.": "Все игроки и команды симулируются. Аккаунт FACEIT и интернет не нужны.",
+	"Your saves are stored locally in the Godot user data folder.": "Сохранения находятся в локальной папке данных игры.",
+	"NEXT ROUND     //     THE ROAD TO PRO STARTS HERE": "NEXT ROUND // ПУТЬ В ПРОФИ НАЧИНАЕТСЯ ЗДЕСЬ",
+	"Master volume": "Общая громкость",
+	"Insist on my requested role": "Настоять на выбранной роли",
+	"ENTRY": "ЭНТРИ",
+	"AWP": "СНАЙПЕР",
+	"SUPPORT": "ПОДДЕРЖКА",
+	"RIFLER": "РИФЛЕР",
+	"IGL": "КАПИТАН",
+	"FREE AGENT": "СВОБОДНЫЙ АГЕНТ",
+	"UNKNOWN PLAYER": "НЕИЗВЕСТНЫЙ ИГРОК",
+	"FACEIT PROSPECT": "ТАЛАНТ FACEIT",
+	"SEMI-PRO": "ПОЛУПРОФИ",
+	"T3 PROFESSIONAL": "ПРОФИ T3",
+	"T2 PROFESSIONAL": "ПРОФИ T2",
+	"T1 STAR": "ЗВЕЗДА T1",
+	"SCENE LEGEND": "ЛЕГЕНДА СЦЕНЫ",
 	"SOCIAL MESSAGES": "ЛИЧНЫЕ СООБЩЕНИЯ",
 	"PRIVATE REACTIONS / FRIEND MEMORY": "РЕАКЦИИ И ПАМЯТЬ ДРУЗЕЙ",
 	"MESSAGE": "НАПИСАТЬ",
@@ -403,9 +495,9 @@ static func translate(value: String, language: String) -> String:
 static func load_preferences(path: String = PREFS_PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
-	var language := str(config.get_value("interface", "language", "en"))
+	var language := str(config.get_value("interface", "language", "ru"))
 	var scale := float(config.get_value("interface", "scale", 1.0))
-	return {"language": language if language in ["en", "ru"] else "en", "scale": clampf(scale, 0.9, 1.1), "animations": bool(config.get_value("interface", "animations", true))}
+	return {"language": language if language in ["en", "ru"] else "ru", "scale": clampf(scale, 0.9, 1.1), "animations": bool(config.get_value("interface", "animations", true))}
 
 static func save_preferences(language: String, scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
 	var config := ConfigFile.new()
@@ -426,8 +518,16 @@ static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFla
 	style.content_margin_bottom = 4
 	return style
 
+static var _shared_theme: Theme
+
 static func make_theme() -> Theme:
+	if _shared_theme != null:
+		return _shared_theme
 	var theme := Theme.new()
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Segoe UI", "Noto Sans", "DejaVu Sans"])
+	if font.has_char(0x0416) and font.has_char(0x0449):
+		theme.default_font = font
 	theme.default_font_size = 15
 	for type in ["Button", "OptionButton", "LineEdit", "CheckButton", "Label", "PopupMenu"]:
 		theme.set_color("font_color", type, TEXT)
@@ -446,4 +546,5 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("focus", "LineEdit", surface(BG, ACCENT))
 	theme.set_stylebox("panel", "PopupMenu", surface(PANEL, LINE))
 	theme.set_stylebox("hover", "PopupMenu", surface(ACCENT_DARK, LINE))
+	_shared_theme = theme
 	return theme

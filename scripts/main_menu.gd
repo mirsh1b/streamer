@@ -18,7 +18,7 @@ var nav: Dictionary = {}
 var settings_values: Dictionary = {}
 var settings_path := Settings.PATH
 var preferences_path := InterfaceUI.PREFS_PATH
-var ui_language := "en"
+var ui_language := "ru"
 var ui_scale := 1.0
 var animate_pages := true
 var language_option: OptionButton
@@ -83,7 +83,7 @@ func _label(value: String, font_size: int, color: Color = TEXT, wrap: bool = fal
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if wrap:
+	if wrap or label.text.length() > 36:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
@@ -94,7 +94,8 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 48
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", 15 if button.text.length() > 24 else 17)
+	button.tooltip_text = button.text
 	button.add_theme_color_override("font_color", BG if primary else TEXT)
 	button.add_theme_color_override("font_hover_color", BG if primary else LIME)
 	button.add_theme_color_override("font_pressed_color", BG if primary else TEXT)
@@ -548,7 +549,7 @@ func _restore_defaults() -> void:
 	settings_values = Settings.defaults()
 	status = "Defaults selected. Press Apply & Save."
 	_show_view("SETTINGS")
-	language_option.select(0)
+	language_option.select(1)
 	scale_option.select(1)
 	animation_toggle.set_pressed_no_signal(true)
 

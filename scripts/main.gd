@@ -94,7 +94,7 @@ var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
 var stats_page := 0
-var ui_language := "en"
+var ui_language := "ru"
 var ui_scale := 1.0
 var animate_pages := true
 var preferences_path := InterfaceUI.PREFS_PATH
@@ -1007,14 +1007,14 @@ func _build_role_negotiation() -> void:
 	picker.item_selected.connect(func(i: int): _choose_match_role(Roles.ROLES[i]))
 	choices.add_child(picker)
 	var insist := CheckButton.new()
-	insist.text = "Insist on my requested role"
+	insist.text = _t("Insist on my requested role")
 	insist.button_pressed = insist_role
 	insist.toggled.connect(_set_insist)
 	choices.add_child(insist)
 	choices.add_child(_label("NEGOTIATION APPROACH", 12, MUTED, true))
 	var style_picker := OptionButton.new()
 	for style in Negotiation.STYLES:
-		style_picker.add_item(style)
+		style_picker.add_item(_t(style))
 	style_picker.select(maxi(0, Negotiation.STYLES.find(negotiation_context.get("style", "BALANCED"))))
 	style_picker.item_selected.connect(_choose_negotiation_style)
 	choices.add_child(style_picker)
@@ -1510,9 +1510,13 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 	if not heading.is_empty():
-		column.add_child(_label(heading, 11, TEXT, true))
+		var heading_label := _label(heading, 11, TEXT, true)
+		heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(heading_label)
 	if not subheading.is_empty():
-		column.add_child(_label(subheading, 9, FAINT, true))
+		var subheading_label := _label(subheading, 9, FAINT, true)
+		subheading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(subheading_label)
 	return column
 
 
@@ -1535,7 +1539,8 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	button.text = _t(text_value)
 	button.custom_minimum_size = Vector2(0, 43)
 	button.focus_mode = Control.FOCUS_ALL
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 13 if button.text.length() > 24 else 14)
+	button.tooltip_text = button.text
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("disabled", _make_style(PANEL_ALT, LINE, 8))
 	button.add_theme_color_override("font_color", BG if accent else TEXT)
@@ -1554,7 +1559,7 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	label.add_theme_font_size_override("font_size", size + 2 if size <= 14 else size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not strong and label.text.length() > 45 else TextServer.AUTOWRAP_OFF
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if label.text.length() > 32 else TextServer.AUTOWRAP_OFF
 	if strong:
 		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.15))
 	return label
@@ -1880,7 +1885,7 @@ func _build_menu() -> void:
 
 func _set_ui_preferences(language: String, scale: float, animations: bool, persist: bool = true) -> void:
 	var old_page := active_page
-	ui_language = language if language in ["en", "ru"] else "en"
+	ui_language = language if language in ["en", "ru"] else "ru"
 	ui_scale = clampf(scale, 0.9, 1.1)
 	animate_pages = animations
 	if persist and InterfaceUI.save_preferences(ui_language, ui_scale, animate_pages, preferences_path) != OK:

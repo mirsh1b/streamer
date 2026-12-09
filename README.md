@@ -105,3 +105,7 @@ New careers begin at age 16 (birthday January 5, 2010). Player and NPC ages adva
 ## Autonomous club market
 
 All nine clubs use six initially contracted persistent FACEIT NPC IDs, with one assigned role each, no duplicate club membership, and up to seven roster members. Daily sponsor revenue, operations and salaries, prize shares, bonuses, transfer fees and outstanding cash deficits share one per-career ledger. Every seven days clubs review contract expiry, renew, release and recruit free agents or buy role upgrades from other clubs. Human signing and negotiations require a 14-day payroll reserve. Role competition compares actual NPC role skill and professional form against the user's role skill, recent official performances and coach trust. Tournament strength uses the actual roster. Open Club Market & Finances from Pro Scene or Transfers.
+
+## Release checks
+
+Russian defaults for new UI preferences, English remains selectable. Shared Cyrillic font with Segoe UI on Windows and fallbacks. Release endurance checks 10,000 seeded matches in ten shards, 3,653 days of career calendar progression, annual reloads, three-slot recovery and both languages in UI smoke. Target-PC FPS and memory still require measurement.
