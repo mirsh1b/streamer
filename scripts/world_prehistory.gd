@@ -10,6 +10,7 @@ const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAIN_WAVES := 20
 const ALIAS_WAVES := 10
 const VERSION := 1
+const BUNDLED_TEMPLATE := "res://generated/world_template.bin"
 static var _cached_key := ""
 static var _cached: Dictionary = {}
 
@@ -101,27 +102,20 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		archive["rounds"] = int(archive["rounds"]) + rounds
 	return true
 
+static func _input_key(players: Array, aliases: Dictionary) -> String:
+	return ("%d:%s:%s:%s" % [VERSION,str(Engine.get_version_info().get("hex",0)),JSON.stringify(players),JSON.stringify(aliases)]).sha256_text()
+
 static func _cache_key(players: Array, aliases: Dictionary) -> String:
-	# The entire initial NPC state is included, never the player's career.
-	var source := "%d:%s:%s" % [VERSION, JSON.stringify(players), JSON.stringify(aliases)]
-	for path in ["match_simulator", "match_performance", "role_system", "npc_match_batch", "elo_balance", "player_form", "player_attributes", "world_prehistory"]:
-		source += FileAccess.get_sha256("res://scripts/%s.gd" % path) if FileAccess.file_exists("res://scripts/%s.gd" % path) else ""
+	var source := _input_key(players,aliases)
+	for path in ["match_simulator", "match_performance", "match_rating", "role_system", "role_negotiation", "npc_match_batch", "elo_balance", "player_form", "player_attributes", "living_world", "faceit_accounts", "world_prehistory"]:
+		for extension in ["gd","gdc","gd.remap"]:
+			var file := "res://scripts/%s.%s" % [path,extension]
+			if FileAccess.file_exists(file): source += FileAccess.get_sha256(file)
 	return source.sha256_text()
 
-static func _read_cache(key: String) -> Dictionary:
-	if key == _cached_key and not _cached.is_empty():
-		return _cached.duplicate(true)
-	var path := "user://world_prehistory_%s.bin" % key
-	if not FileAccess.file_exists(path):
+static func _valid_payload(data: Variant, key: String = "") -> Dictionary:
+	if not data is Dictionary or (not key.is_empty() and str(data.get("key", "")) != key):
 		return {}
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
-		return {}
-	var data = file.get_var(false)
-	file.close()
-	if not data is Dictionary or str(data.get("key", "")) != key:
-		return {}
-	# No fallback containers here: a missing key must be rejected before indexing.
 	var players: Variant = data.get("players")
 	var aliases: Variant = data.get("aliases")
 	var archive: Variant = data.get("archive")
@@ -134,6 +128,38 @@ static func _read_cache(key: String) -> Dictionary:
 	if not complete(archive, players, aliases):
 		return {}
 	return data
+
+static func _read_cache(key: String) -> Dictionary:
+	if key == _cached_key and not _cached.is_empty():
+		return _cached.duplicate(true)
+	return _read_payload("user://world_prehistory_%s.bin" % key,key)
+
+static func _read_payload(path: String, key: String = "") -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null: return {}
+	var data = file.get_var(false)
+	file.close()
+	return _valid_payload(data,key)
+
+static func _read_bundled(input_key: String, source_key: String) -> Dictionary:
+	# The packaged asset belongs to this exact export; a source checkout
+	# additionally verifies its script fingerprint to reject a stale bake.
+	var key := source_key if FileAccess.file_exists("res://scripts/world_prehistory.gd") else ""
+	var data := _read_payload(BUNDLED_TEMPLATE,key)
+	if str(data.get("input_key","")) != input_key: return {}
+	return data
+
+static func write_bundled_template() -> bool:
+	if _valid_payload(_cached,_cached_key).is_empty() or str(_cached.get("input_key","")).is_empty(): return false
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BUNDLED_TEMPLATE.get_base_dir()))!=OK: return false
+	var file := FileAccess.open_compressed(BUNDLED_TEMPLATE,FileAccess.WRITE,FileAccess.COMPRESSION_ZSTD)
+	if file==null: return false
+	file.store_var(_cached,false)
+	file.flush()
+	var ok := file.get_error()==OK
+	file.close()
+	return ok and not _read_bundled(str(_cached["input_key"]),_cached_key).is_empty()
 
 # Reject incomplete generation and invalid cached templates before saving a slot.
 static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
@@ -184,8 +210,14 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	var total := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
 	if progress.is_valid():
 		progress.call("cache", 0, total, 0)
+	var started := Time.get_ticks_msec()
+	var input_key := _input_key(players,aliases)
 	var key := _cache_key(players, aliases)
-	var cached := _read_cache(key)
+	var cached := _read_bundled(input_key,key)
+	if not cached.is_empty():
+		print("WORLD PREHISTORY TEMPLATE: ",cached["archive"]["match_count"]," maps in ",Time.get_ticks_msec()-started," ms.")
+	else:
+		cached = _read_cache(key)
 	if not cached.is_empty():
 		c["faceit_players"] = cached["players"]
 		state["npc"] = cached["aliases"]
@@ -193,7 +225,6 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 		if progress.is_valid():
 			progress.call("cached", int(cached["archive"]["match_count"]), total, int(cached["archive"]["rounds"]))
 		return
-	var started := Time.get_ticks_msec()
 	var people := {}
 	var records := {}
 	var seed_ratings := {}
@@ -262,5 +293,5 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	c["world_prehistory"] = archive
 	if progress.is_valid():
 		progress.call("cache_write", archive["maps"].size(), total, int(archive["rounds"]))
-	_write_cache(key, {"key": key, "players": players, "aliases": aliases, "archive": archive})
+	_write_cache(key, {"key": key, "input_key": input_key, "players": players, "aliases": aliases, "archive": archive})
 	print("WORLD PREHISTORY: ", archive["match_count"], " real maps / ", archive["rounds"], " rounds in ", Time.get_ticks_msec() - started, " ms.")

@@ -127,26 +127,34 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		init_profile(team[i])
 		if team[i]["id"] == "you":
 			own_index = i
+	# Cache additive terms once, preserving addition and permutation order.
+	var scores: Array[Dictionary] = []
+	for i in range(5):
+		var p: Dictionary = team[i]
+		var by_role := {}
+		for role in ROLES:
+			var terms := PackedFloat64Array([float(p["role_skills"].get(role,p.get("skill",34.0)))])
+			if role == p["preferred_role"]:
+				terms.append(7.0 + 8.0*_temperament(str(p["id"])))
+				if not context.is_empty() and i != own_index:
+					terms.append(float(p.get("respect",0.0))*0.26)
+				if i != own_index:
+					terms.append(Negotiation.preference_weight(str(p["id"]),maxi(0,i-int(own_index>=0 and i>own_index)),context))
+					if str(context.get("backed_id","")) == str(p["id"]):
+						terms.append(18.0)
+			if i==own_index and role==requested:
+				terms.append(28.0 if context.get("style", "")=="FIRM" else (8.0 if context.get("style", "")=="TEAM FIRST" else 18.0))
+				if not context.is_empty():
+					terms.append(float(p.get("respect",0.0))*0.30)
+			by_role[role] = terms
+		scores.append(by_role)
 	for option in permutations:
 		if insist and own_index >= 0 and requested in ROLES and option[own_index] != requested:
 			continue
 		var score := 0.0
 		for i in range(5):
-			var p: Dictionary = team[i]
-			var role: String = option[i]
-			score += float(p["role_skills"].get(role, p.get("skill", 34.0)))
-			if role == p["preferred_role"]:
-				score += 7.0 + 8.0*_temperament(str(p["id"]))
-				if not context.is_empty() and i != own_index:
-					score += float(p.get("respect",0.0))*0.26
-				if i != own_index:
-					score += Negotiation.preference_weight(str(p["id"]), maxi(0, i - int(own_index >= 0 and i > own_index)), context)
-					if str(context.get("backed_id", "")) == str(p["id"]):
-						score += 18.0
-			if i == own_index and role == requested:
-				score += (28.0 if context.get("style", "") == "FIRM" else (8.0 if context.get("style", "") == "TEAM FIRST" else 18.0))
-				if not context.is_empty():
-					score += float(p.get("respect",0.0))*0.30
+			for term in scores[i][option[i]]:
+				score += float(term)
 		if score > best_score:
 			best_score = score
 			best = option

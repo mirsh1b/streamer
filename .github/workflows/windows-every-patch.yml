@@ -48,6 +48,9 @@ jobs:
           set -euo pipefail
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/world-bake.log"
+          grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-logs/world-bake.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/nr-logs/world-bake.log"; then exit 1; fi
           godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-patch/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-logs/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/nr-logs/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/nr-patch/NextRound.exe"

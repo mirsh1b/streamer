@@ -72,11 +72,13 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	if profiles.size() == 10:
 		opponent = "team_" + str(profiles[5]["name"])
 	var names: Array = [str(career.get("player_name", "ROOKIE")), "f0x", "mellow", "rune", "vex", "enemy-1", "enemy-2", "enemy-3", "enemy-4", "enemy-5"]
-	for level in GameData.scene_rosters():
-		for team in level["teams"]:
-			if team["name"] == opponent:
-				for j in range(5):
-					names[5 + j] = team["players"][j]
+	# Complete named lobbies do not need the fallback roster lookup.
+	if profiles.size()!=10 or profiles.any(func(p): return not p.has("name")):
+		for level in GameData.scene_rosters():
+			for team in level["teams"]:
+				if team["name"] == opponent:
+					for j in range(5):
+						names[5 + j] = team["players"][j]
 	var player_development := Attributes.ensure(career, "you")
 	var fallback_roles: Array = ROLES.duplicate()
 	var personal_roles := RoleSystem.player_data(career)
