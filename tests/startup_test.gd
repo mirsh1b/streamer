@@ -17,7 +17,8 @@ func _run() -> void:
 		var dependency := load("res://scripts/" + path + ".gd") as Script
 		assert(dependency != null and dependency.can_instantiate(), "Cannot compile " + path)
 	print("STARTUP REGRESSION: ", BuildInfo.diagnostic())
-	assert(Pro.can_instantiate(), "Professional operations script failed to compile.")
+	var professional_script: Script = ResourceLoader.load("res://scripts/pro_career.gd", "Script") as Script
+	assert(professional_script != null and professional_script.can_instantiate(), "Professional operations script failed to compile.")
 	var contract_probe := {"day": 7, "pro_career": {"balance": 777, "contract": {"tag": "POL"}}}
 	assert(int(Pro.state(contract_probe)["balance"]) == 777)
 	assert(ContractData.status(contract_probe) == "POL / STARTER")

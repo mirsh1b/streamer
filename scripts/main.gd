@@ -198,7 +198,8 @@ func _initialize_career_market() -> void:
 		push_warning("Club market is incomplete; career remains open. Market data will be retried on access.")
 		return
 	print("Restoring scouting offers")
-	if not ProCareer.can_instantiate():
+	var pro_script: Script = ResourceLoader.load("res://scripts/pro_career.gd", "Script") as Script
+	if pro_script == null or not pro_script.can_instantiate():
 		push_error("pro_career.gd failed to compile; contract data retained. Inspect the first parse error.")
 		return
 	ProCareer.scout(career)
