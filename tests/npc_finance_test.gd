@@ -19,6 +19,9 @@ func _initialize() -> void:
 		styles[str(f["style"])]=true
 	assert(wish_ids.size()>15 and styles.size()==3)
 	var before_stock: Dictionary = s["stock"].duplicate()
+	var initial_owned := {}
+	for f in s["npc"].values():
+		for key in f["ids"]: initial_owned[key]=int(initial_owned.get(key,0))+1
 	var before_treasury := int(s["treasury"])
 	var selected := str(Catalog.ITEMS[0]["id"])
 	assert(Market.buy(c,selected))
@@ -43,11 +46,20 @@ func _initialize() -> void:
 		var f := Market.finance(c,p)
 		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])
 		assert(int(f["balance"])==expected and expected>=0)
-		assert(int(f["value"])==Market.value(f["ids"]))
+		assert(int(f["value"])==Market.value(f["ids"],c))
 		assert(f["ids"].size()<=100)
 		total_cash += int(f["balance"])
 		total_value += int(f["value"])
 	assert(int(s["transactions"])>initial)
+	for row in Catalog.ITEMS:
+		var key := str(row["id"])
+		assert(Market.price(c,key)>=maxi(1,roundi(float(row["price"])*0.5)))
+		assert(Market.price(c,key)<=int(row["price"])*3)
+	var owned_counts := {}
+	for f in s["npc"].values():
+		for key in f["ids"]: owned_counts[key]=int(owned_counts.get(key,0))+1
+	for key in before_stock:
+		assert(int(s["stock"][key])+int(owned_counts.get(key,0))==int(before_stock[key])+int(initial_owned.get(key,0)))
 	assert(s["recent"].size()<=40)
 	assert(int(s["treasury"])>=0)
 	for n in s["stock"].values(): assert(int(n)>=0)
