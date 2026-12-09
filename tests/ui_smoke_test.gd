@@ -106,6 +106,25 @@ func _run() -> void:
 	game.call("_show_page", "CAREER")
 	await process_frame
 	await process_frame
+	var career_page := game.get("page_container") as Control
+	var career_tabs := career_page.find_child("CyberCareerTabs",true,false) as HFlowContainer
+	assert(career_tabs!=null and career_tabs.get_child_count()==4)
+	var tab_groups := {"DYNAMICS":"CareerDynamicsGroup","PROGRESS":"CareerProgressGroup","HONORS":"CareerHonorsGroup","HISTORY":"CareerHistoryGroup"}
+	for key in tab_groups:
+		var tab := career_tabs.find_child("CareerTab"+str(key),true,false) as Button
+		assert(tab!=null)
+		tab.pressed.emit()
+		await process_frame
+		assert((career_page.find_child(tab_groups[key],true,false) as Control).visible)
+		assert(game.get_meta("cyber_career_tab")==key)
+	(career_tabs.find_child("CareerTabDYNAMICS",true,false) as Button).pressed.emit()
+	var offer_filters := career_page.find_child("CareerOfferFilters",true,false)
+	assert(offer_filters!=null and offer_filters.get_child_count()==3)
+	(offer_filters.find_child("CareerFilterTRIALS",true,false) as Button).pressed.emit()
+	assert(not (career_page.find_child("CareerContractOffers",true,false) as Control).visible)
+	assert((career_page.find_child("CareerTrialOffers",true,false) as Control).visible)
+	(offer_filters.find_child("CareerFilterALL",true,false) as Button).pressed.emit()
+	await process_frame
 	if DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw

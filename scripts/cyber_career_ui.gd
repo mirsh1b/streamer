@@ -7,7 +7,6 @@ const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
-const Strings = preload("res://scripts/interface_ui.gd")
 const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY"]
 
 static func loc(ui, en: String, ru: String) -> String:
@@ -36,7 +35,7 @@ static func tabs(ui) -> HFlowContainer:
 static func frame(body: Control) -> Control:
 	return body.get_parent().get_parent() as Control
 
-static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summary: Control, amateur: Control, history: Control, results: Control, timeline: Control) -> void:
+static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summary: Control, amateur: Control, history: Control, results: Control, timeline: Control, rows: Array) -> void:
 	top.name = "CareerDynamicsGroup"
 	market.name = "CareerTransfersGroup"
 	summary.name = "CareerProgressGroup"
@@ -58,8 +57,6 @@ static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summa
 	honors.add_child(ui._button(loc(ui,"OPEN AWARDS","ОТКРЫТЬ НАГРАДЫ"),Callable(ui,"_show_page").bind("AWARDS"),true))
 	var transfers := Design.accent_card(ui,ui.page_container,loc(ui,"TRANSFER HISTORY","ИСТОРИЯ ТРАНСФЕРОВ"),"",Design.VIOLET)
 	frame(transfers).name = "CareerTransferHistoryGroup"
-	# The canonical ledger is passed by the caller through metadata, not reconstructed.
-	var rows: Array = ui.get_meta("career_transfer_rows",[])
 	if rows.is_empty():
 		transfers.add_child(ui._label(loc(ui,"No completed transfers yet.","Завершённых трансферов пока нет."),13,Design.MUTED,false))
 	for e in rows:
@@ -111,6 +108,8 @@ static func _value(ui,parent: Control,title: String,value: String,tint: Color = 
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(heading)
 	var number: Label = ui._label(value,12,tint,true)
+	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(number)
 
@@ -153,3 +152,47 @@ static func result_row(ui,parent: Control,entry: Dictionary) -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(detail)
 	Design.separator(parent)
+
+
+static func offer_filters(ui,parent: Control, contracts: int, trials: int) -> Array:
+	var bar := HFlowContainer.new()
+	bar.name = "CareerOfferFilters"
+	parent.add_child(bar)
+	var contract_list := VBoxContainer.new()
+	contract_list.name = "CareerContractOffers"
+	var trial_list := VBoxContainer.new()
+	trial_list.name = "CareerTrialOffers"
+	contract_list.add_theme_constant_override("separation",5)
+	trial_list.add_theme_constant_override("separation",5)
+	var keys := ["ALL","CONTRACTS","TRIALS"]
+	var captions := [loc(ui,"All","Все")+" (%d)" % (contracts+trials),loc(ui,"Contracts","Контракты")+" (%d)" % contracts,loc(ui,"Trials","Просмотры")+" (%d)" % trials]
+	for i in range(keys.size()):
+		var key: String = keys[i]
+		var button := Button.new()
+		button.name = "CareerFilter"+key
+		button.text = captions[i]
+		button.toggle_mode = true
+		button.set_meta("offer_filter",key)
+		button.custom_minimum_size.y = 28
+		button.pressed.connect(func(): _filter(ui,bar,contract_list,trial_list,key))
+		bar.add_child(button)
+	parent.add_child(contract_list)
+	parent.add_child(trial_list)
+	if contracts==0:
+		contract_list.add_child(ui._label(loc(ui,"No contract offers.","Нет предложений контрактов."),12,Design.MUTED,false))
+	if trials==0:
+		trial_list.add_child(ui._label(loc(ui,"No trial invitations.","Нет приглашений на просмотр."),12,Design.MUTED,false))
+	_filter(ui,bar,contract_list,trial_list,str(ui.get_meta("career_offer_filter","ALL")))
+	return [contract_list,trial_list]
+
+static func _filter(ui,bar: Control,contracts: Control,trials: Control,key: String) -> void:
+	if not key in ["ALL","CONTRACTS","TRIALS"]:
+		key = "ALL"
+	ui.set_meta("career_offer_filter",key)
+	contracts.visible = key!="TRIALS"
+	trials.visible = key!="CONTRACTS"
+	for child in bar.get_children():
+		if child is Button:
+			var selected: bool = child.get_meta("offer_filter","")==key
+			child.set_pressed_no_signal(selected)
+			Design.action(child,selected,Design.CYAN)

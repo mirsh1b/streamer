@@ -2165,14 +2165,23 @@ func _build_career() -> void:
 			_career_button(details, "RENEW CONTRACT", "renew")
 	var market := CyberDesign.accent_card(self,market_col,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
 	market.name = "CyberTransferInbox"
-	for offer in ProCareer.offers(career):
-		CyberCareer.offer(self,market,offer,s)
+	var offers := ProCareer.offers(career)
+	var trial_count: int = s["invitations"].size() if trial.is_empty() else int(not bool(trial.get("offer",false)))
+	var lists := CyberCareer.offer_filters(self,market,offers.size(),trial_count)
+	var contract_list: VBoxContainer = lists[0]
+	var trial_list: VBoxContainer = lists[1]
+	for offer in offers:
+		CyberCareer.offer(self,contract_list,offer,s)
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
-		_career_line(market,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
-		_career_button(market,"PLAY TRIAL MAP","trial_match","",true)
+		_career_line(trial_list,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
+		_career_button(trial_list,"PLAY TRIAL MAP","trial_match","",true)
 	elif trial.is_empty():
 		for invite in s["invitations"]:
-			_career_button(market,"ACCEPT TRIAL — "+str(invite["tag"]),"trial",str(invite["tag"]))
+			var invitation := CyberDesign.row(trial_list,true,5)
+			invitation.add_child(VisualAssets.view(VisualAssets.logo(str(invite["tag"])),Vector2(30,30)))
+			var action_box := CyberDesign.column(invitation)
+			_career_line(action_box,CyberCareer.loc(self,"Trial until day %d","Просмотр до дня %d") % int(invite.get("expires",day)))
+			_career_button(action_box,_t("ACCEPT TRIAL — ")+str(invite["tag"]),"trial",str(invite["tag"]))
 	if not s["offers"].is_empty() or not s["invitations"].is_empty() or not trial.is_empty():
 		_career_button(market,"DECLINE ALL OPPORTUNITIES","decline")
 	else:
@@ -2201,8 +2210,7 @@ func _build_career() -> void:
 	if s["events"].is_empty():
 		_career_line(inbox, "No messages yet.")
 	page_container.move_child(summary.get_parent().get_parent(),page_container.get_child_count()-1)
-	set_meta("career_transfer_rows",s.get("transfer_history",[]))
-	CyberCareer.groups(self,tabs,career_top,career_market_row,CyberCareer.frame(summary),CyberCareer.frame(amateur),history_row,CyberCareer.frame(results),CyberCareer.frame(inbox))
+	CyberCareer.groups(self,tabs,career_top,career_market_row,CyberCareer.frame(summary),CyberCareer.frame(amateur),history_row,CyberCareer.frame(results),CyberCareer.frame(inbox),s.get("transfer_history",[]))
 
 func _set_preferred_role(role: String) -> void:
 	if match_busy or activity_busy or not role in Roles.ROLES:
@@ -2977,7 +2985,7 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 	var timeline := card
 	for index in range(mini(4,d["events"].size())):
 		var entry: Dictionary = d["events"][index]
-		_career_line(timeline,"%s %d · %s · %s" % [_t("DAY"),entry["day"],_t(str(entry["kind"])),str(entry.get("detail",""))])
+		_career_line(timeline,"%s %d · %s · %s" % [_t("DAY"),entry["day"],_t(str(entry["kind"])),InterfaceUI.event_text(str(entry.get("detail","")),ui_language)])
 	if d["events"].is_empty():
 		_career_line(timeline,"No messages yet.")
 	var goals := CyberDesign.accent_card(self,goal_parent,"PERSONAL GOAL","",CyberDesign.VIOLET)
@@ -2985,9 +2993,14 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 	var goal: Dictionary = d["goal"]
 	if goal.get("status","")=="ACTIVE":
 		_career_line(goals,_t(str(DynamicCareer.GOAL_DESCRIPTIONS.get(str(goal["kind"]), ""))),true)
-		_career_line(goals,"%d/%d · %s %d" % [goal["progress"],goal["target"],_t("DAY"),goal["deadline"]])
-		goals.add_child(_progress(100.0*float(goal["progress"])/maxf(1.0,float(goal["target"])),CyberDesign.CYAN))
-		_career_line(goals,"+9 / -5 · "+_t("MOTIVATION"))
+		var remaining_days := maxi(0,int(goal["deadline"])-int(career["day"]))
+		var percent := clampf(100.0*float(goal["progress"])/maxf(1.0,float(goal["target"])),0.0,100.0)
+		goals.add_child(_badge(CyberCareer.loc(self,"%d days left","Осталось %d дн.") % remaining_days,CyberDesign.ALT,CyberDesign.PINK))
+		_career_line(goals,"%d / %d · %d%%" % [goal["progress"],goal["target"],roundi(percent)],true)
+		goals.add_child(_progress(percent,CyberDesign.CYAN))
+		_career_line(goals,CyberCareer.loc(self,"Deadline: day %d","Дедлайн: день %d") % int(goal["deadline"]))
+		goals.add_child(_label(CyberCareer.loc(self,"Success: +9 motivation","Награда: +9 мотивации"),12,CyberDesign.GREEN,true))
+		goals.add_child(_label(CyberCareer.loc(self,"Failure: −5 motivation","Штраф: −5 мотивации"),12,CyberDesign.RED,true))
 	else:
 		if not goal.is_empty():
 			_career_line(goals,"%s · %s" % [_t(str(goal.get("kind",""))),_t(str(goal.get("status","")))])
@@ -3009,7 +3022,12 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 		if request.get("status","")=="PENDING":
 			_career_line(transfer,"%s %d" % [_t("DECISION DAY"),request["decision_day"]])
 		elif request.get("status","")=="APPROVED":
-			_career_line(transfer,"%s $%d · %s %d" % [_t("REDUCED BUYOUT"),DynamicCareer.transfer_fee(career),_t("DAY"),request["expires"]])
+			var reduced := DynamicCareer.transfer_fee(career)
+			var original := int(ps["contract"].get("buyout",0))
+			_career_line(transfer,CyberCareer.loc(self,"Club is accepting offers.","Клуб готов рассматривать предложения."),true)
+			_career_line(transfer,"%s $%d · %s %d" % [_t("REDUCED BUYOUT"),reduced,_t("DAY"),request["expires"]])
+			if original>0:
+				transfer.add_child(_label("$%d → $%d · −%d%%" % [original,reduced,roundi(100.0*(1.0-float(reduced)/float(original)))],15,CyberDesign.GREEN,true))
 		if request.get("status","") in ["PENDING","APPROVED"]:
 			_career_button(transfer,"WITHDRAW TRANSFER REQUEST","transfer_withdraw")
 	else:
