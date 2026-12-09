@@ -11,6 +11,8 @@ var slot_directory := "user://careers"
 var legacy_path := SAVE_PATH
 var active_slot := 0
 var _slot_summary_cache: Dictionary = {}
+var _autosave_thread := Thread.new()
+var _autosave_path := ""
 
 
 func _read(path: String) -> Dictionary:
@@ -64,6 +66,7 @@ func _new_career() -> Dictionary:
 	return fresh if fresh is Dictionary and _readable(fresh) else {}
 
 func load_career() -> Dictionary:
+	_finish_autosave(true)
 	var parsed := _read_recoverable(save_path)
 	if parsed.is_empty() and (active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp")):
 		push_warning("Selected career is unreadable: " + save_path)
@@ -72,14 +75,22 @@ func load_career() -> Dictionary:
 
 
 func _write(path: String, career: Dictionary) -> bool:
+	_finish_autosave(true)
 	_slot_summary_cache.erase(path)
-	var absolute := ProjectSettings.globalize_path(path)
+	return _write_disk(ProjectSettings.globalize_path(path),career)
+
+
+# Worker receives an owned snapshot and absolute path. No scene-tree access,
+# cache mutations or access to the live career from this function.
+func _write_disk(absolute: String, career: Dictionary) -> bool:
 	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir()) != OK:
 		return false
 	var temp := absolute + ".tmp"
 	var backup := absolute + ".bak"
 	# Preserve an interrupted write if it is the only recoverable copy.
-	if _read(absolute).is_empty() and _read(backup).is_empty() and not _read(temp).is_empty():
+	var primary_exists := FileAccess.file_exists(absolute)
+	var primary_valid := primary_exists and not _read(absolute).is_empty()
+	if not primary_valid and _read(backup).is_empty() and not _read(temp).is_empty():
 		if DirAccess.rename_absolute(temp, backup) != OK:
 			return false
 	var file := FileAccess.open(temp, FileAccess.WRITE)
@@ -93,12 +104,12 @@ func _write(path: String, career: Dictionary) -> bool:
 		DirAccess.remove_absolute(temp)
 		return false
 	# Keep the last valid save even if the primary was corrupted.
-	if FileAccess.file_exists(absolute):
-		if not _read(absolute).is_empty():
+	if primary_exists:
+		if primary_valid:
 			if DirAccess.copy_absolute(absolute, backup) != OK:
 				DirAccess.remove_absolute(temp)
 				return false
-		if _read(absolute).is_empty():
+		if not primary_valid:
 			var quarantine: String = absolute + ".corrupt." + str(Time.get_ticks_usec())
 			if DirAccess.copy_absolute(absolute,quarantine) != OK:
 				return false
@@ -111,6 +122,43 @@ func _write(path: String, career: Dictionary) -> bool:
 		return false
 	return true
 
+
+# Nonblocking periodic save; explicit saves and slot changes still join first.
+# There is at most one writer and a busy writer never queues stale snapshots.
+func queue_autosave(career: Dictionary) -> bool:
+	if not _readable(career):
+		return false
+	if _autosave_thread.is_started():
+		if _autosave_thread.is_alive():
+			return false
+		_finish_autosave(false)
+	_autosave_path = save_path
+	_slot_summary_cache.erase(_autosave_path)
+	var snapshot: Dictionary = career.duplicate(true)
+	var absolute := ProjectSettings.globalize_path(_autosave_path)
+	var error := _autosave_thread.start(Callable(self,"_write_disk").bind(absolute,snapshot),Thread.PRIORITY_LOW)
+	if error!=OK:
+		_autosave_path = ""
+		return false
+	return true
+
+func _finish_autosave(wait: bool) -> bool:
+	if not _autosave_thread.is_started():
+		return true
+	if not wait and _autosave_thread.is_alive():
+		return false
+	var saved := bool(_autosave_thread.wait_to_finish())
+	_slot_summary_cache.erase(_autosave_path)
+	if not saved:
+		push_warning("Background career save failed: "+_autosave_path)
+	_autosave_path = ""
+	return saved
+
+func _process(_delta: float) -> void:
+	_finish_autosave(false)
+
+func _exit_tree() -> void:
+	_finish_autosave(true)
 
 func save_career(career: Dictionary) -> bool:
 	if not _readable(career):
@@ -145,6 +193,7 @@ func valid_name(nickname: String) -> bool:
 
 
 func migrate_legacy() -> void:
+	_finish_autosave(true)
 	var marker := slot_directory.path_join(".legacy_imported")
 	if FileAccess.file_exists(marker):
 		return
@@ -177,6 +226,7 @@ func _slot_signature(path: String) -> String:
 	return "|".join(parts)
 
 func slot_info(slot: int) -> Dictionary:
+	_finish_autosave(true)
 	var path := slot_path(slot)
 	if path.is_empty():
 		return {}
@@ -259,6 +309,7 @@ func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
 
 
 func delete_slot(slot: int) -> bool:
+	_finish_autosave(true)
 	var path := slot_path(slot)
 	if path.is_empty() or active_slot == slot:
 		return false
@@ -280,12 +331,14 @@ func delete_slot(slot: int) -> bool:
 
 
 func leave_slot() -> void:
+	_finish_autosave(true)
 	active_slot = 0
 	save_path = SAVE_PATH
 
 
 # Restore only a verified backup. Keep the damaged original and the source.
 func repair_slot(slot: int) -> bool:
+	_finish_autosave(true)
 	var path: String = slot_path(slot)
 	if path.is_empty():
 		return false

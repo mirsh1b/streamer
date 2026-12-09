@@ -148,7 +148,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = []) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null) -> void:
 	var s := state(c)
 	var remaining := maxi(0, minutes)
 	Aim.sync_cups(c)
@@ -198,6 +198,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var season := Rules.sync_season(c)
 			if int(season["number"]) != previous_season:
 				record(c, "SEASON RESET", stamp(c), "%d · -%d ELO" % [int(season["number"]), int(season.get("last_reset", 0))])
-			World.advance_world(c, excluded)
+			if tree!=null:
+				await World.advance_world(c,excluded,-1,tree)
+			else:
+				World.advance_world(c,excluded)
 			Pro.tick(c)
 		Aim.sync_cups(c)

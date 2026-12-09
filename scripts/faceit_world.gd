@@ -616,7 +616,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
-static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1) -> void:
+static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1, tree: SceneTree = null) -> void:
 	ensure_world(career)
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
@@ -624,10 +624,13 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		Life.daily(career, day, live_ids(career) + (excluded if day == today else []))
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
-		_background_day(career, excluded if day == today else [], day)
+		if tree!=null:
+			await _background_day(career,excluded if day==today else [],day,tree)
+		else:
+			_background_day(career,excluded if day==today else [],day)
 		Respect.refresh_ladder(career)
 
-static func _background_day(career: Dictionary, excluded: Array, day: int) -> void:
+static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
@@ -663,7 +666,13 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
-	var results: Array = Batch.new().run(jobs)
+	var batch := Batch.new()
+	var results: Array = []
+	if tree!=null:
+		results = await batch.run_cooperative(jobs,tree)
+	else:
+		results = batch.run(jobs)
+	var budget_start := Time.get_ticks_usec()
 	var round_total := 0
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
@@ -699,6 +708,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 			if int(record["matches"]) % 20 == 0:
 				Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
 		Moderation.observe(career, group, report_rows, day, rng, false)
+		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
+			await tree.process_frame
+			budget_start = Time.get_ticks_usec()
 	var totals: Dictionary = career.get("background_simulation", {})
 	totals["maps"] = int(totals.get("maps", 0)) + results.size()
 	totals["rounds"] = int(totals.get("rounds", 0)) + round_total

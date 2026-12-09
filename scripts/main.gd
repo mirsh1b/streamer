@@ -113,6 +113,9 @@ var clock_speed_buttons: Array[Button] = []
 var clock_sleep_buttons: Array[Button] = []
 var clock_accumulator := 0.0
 var clock_save_minutes := 0
+var clock_refresh_due := false
+var clock_refresh_not_before := 0
+var last_live_refresh := 0
 var clock_label: Label
 var cyber_energy_label: Label
 var cyber_motivation_label: Label
@@ -533,6 +536,7 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
 func _show_page(page_id: String) -> void:
+	clock_refresh_due = false
 	if planner_running and page_id!="CALENDAR":
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
@@ -2812,7 +2816,7 @@ func _prune_guest_party() -> void:
 			party_ids.erase(id)
 
 
-func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = []) -> void:
+func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	if match_busy:
@@ -2820,16 +2824,34 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
 	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
-	Calendar.advance(career, minutes, occupied, excluded)
+	if smooth:
+		await Calendar.advance(career,minutes,occupied,excluded,get_tree())
+	else:
+		Calendar.advance(career,minutes,occupied,excluded)
 	Aim.expire(career)
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
-	live_world.advance(career, start, finish - start, excluded + party_ids)
+	if smooth:
+		var cursor := start
+		var budget_start := Time.get_ticks_usec()
+		while cursor<finish:
+			var step := mini(3,finish-cursor)
+			live_world.advance(career,cursor,step,excluded+party_ids)
+			cursor += step
+			if Time.get_ticks_usec()-budget_start>=4000:
+				await get_tree().process_frame
+				budget_start = Time.get_ticks_usec()
+	else:
+		live_world.advance(career,start,finish-start,excluded+party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career))
 	if not match_busy:
 		_prune_guest_party()
 	_refresh_clock()
-	if active_page == "LIVE" and not activity_busy and _can_refresh_page():
-		_show_page("LIVE")
+	if active_page=="LIVE" and not activity_busy:
+		if clock_running:
+			clock_refresh_due = true
+			clock_refresh_not_before = maxi(clock_refresh_not_before,last_live_refresh+250)
+		elif _can_refresh_page():
+			_show_page("LIVE")
 
 
 # Cooperative planner-only advancement. Do not yield halfway through the
@@ -2956,12 +2978,16 @@ func _process(delta: float) -> void:
 	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
 		_pause_clock()
 		return
-	# Same game-time rate on all screens. LIVE advances a single round-sized
-	# step; the other pages batch five of those steps through live_world.advance.
-	var quantum := 3 if active_page == "LIVE" else 15
+	# All screens advance one full round-sized step. Same game-time rate,
+	# no five-round bursts on ordinary career pages.
+	var quantum := 3
 	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND
 	clock_accumulator = minf(clock_accumulator + delta * clock_speed, interval * 2.0)
 	if clock_accumulator < interval:
+		if clock_refresh_due and Time.get_ticks_msec()>=clock_refresh_not_before and _can_refresh_page():
+			clock_refresh_due = false
+			last_live_refresh = Time.get_ticks_msec()
+			_show_page(active_page)
 		return
 	clock_accumulator -= interval
 	var step := mini(quantum, Calendar.NIGHT - minute)
@@ -2973,13 +2999,14 @@ func _process(delta: float) -> void:
 	if now >= Calendar.NIGHT or now < Calendar.MORNING:
 		_pause_clock()
 	elif clock_save_minutes >= 60:
-		SaveManager.save_career(career)
-		clock_save_minutes = 0
+		if SaveManager.queue_autosave(career):
+			clock_save_minutes = 0
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM"]:
-			# Do not replace editable input fields while the player is typing.
-			if _can_refresh_page():
-				_show_page(active_page)
+			# Do not rebuild controls in the simulation/save frame. Deferred
+			# refresh also waits until editable input loses focus.
+			clock_refresh_due = true
+			clock_refresh_not_before = Time.get_ticks_msec()+20
 
 
 func _toggle_clock() -> void:
@@ -3015,7 +3042,7 @@ func _timed_activity(kind: String, minutes: int) -> void:
 	while remaining > 0:
 		await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale)).timeout
 		var step := mini(30, remaining)
-		_advance_clock(step, true)
+		await _advance_clock(step,true,[],true)
 		remaining -= step
 		activity_progress = roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes))
 		_refresh_clock()
@@ -3068,7 +3095,7 @@ func _calendar_sleep() -> void:
 		if not sleeping:
 			step = mini(step, Calendar.NIGHT - minute)
 		var before := int(career["day"]) * 1440 + minute
-		_advance_clock(step, sleeping)
+		await _advance_clock(step,sleeping,[],true)
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
 		var elapsed := maxi(1, after - before)
 		if sleeping:

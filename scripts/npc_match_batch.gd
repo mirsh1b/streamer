@@ -49,27 +49,27 @@ func _execute(index: int) -> void:
 
 # Run on the main thread. Tasks are independent; join before applying results
 # to the world. The ordered result array makes scheduling irrelevant to seeds.
-func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
-	if jobs.is_empty():
-		return []
+func _prepare(jobs: Array, detailed: bool) -> bool:
 	_engine = load("res://scripts/match_simulator.gd") as Script
 	if _engine == null or not _engine.can_instantiate():
 		push_error("NPC simulation engine could not compile; batch aborted.")
-		return []
+		return false
 	Roles.warm_cache()
 	_jobs = jobs
 	_detailed = detailed
 	_results = []
 	_results.resize(jobs.size())
-	var workers := mini(MAX_WORKERS, maxi(1, OS.get_processor_count() - 1))
-	if parallel and workers > 1 and jobs.size() > 1:
-		var task := WorkerThreadPool.add_group_task(Callable(self, "_execute"), jobs.size(), mini(workers, jobs.size()), false, "Full NPC match simulation")
-		WorkerThreadPool.wait_for_group_task_completion(task)
-	else:
-		for i in range(jobs.size()):
-			_execute(i)
-	# If a worker did not produce output, retry the same engine and seed on
-	# the calling thread, never replace it with a randomly generated result.
+	return true
+
+func _workers() -> int:
+	# Leave spare CPU capacity for UI and the save worker.
+	return mini(MAX_WORKERS,maxi(1,OS.get_processor_count()-2))
+
+func _launch() -> int:
+	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),mini(_workers(),_jobs.size()),false,"Full NPC match simulation")
+
+func _collect() -> Array:
+	# Same full engine and seed for a missing worker result.
 	for i in range(_results.size()):
 		if not _results[i] is Dictionary:
 			_execute(i)
@@ -78,6 +78,33 @@ func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 			push_error("NPC match failed after deterministic retry; batch aborted at job %d." % i)
 			return []
 	return _results
+
+func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
+	if jobs.is_empty() or not _prepare(jobs,detailed):
+		return []
+	if parallel and _workers()>1 and jobs.size()>1:
+		var task := _launch()
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for i in range(jobs.size()):
+			_execute(i)
+	return _collect()
+
+# Used by an already locked gameplay activity. The caller yields while workers
+# calculate the exact same jobs; all settlement remains ordered on main thread.
+func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Array:
+	if jobs.is_empty() or not _prepare(jobs,detailed):
+		return []
+	if _workers()>1 and jobs.size()>1:
+		var task := _launch()
+		while not WorkerThreadPool.is_group_task_completed(task):
+			await tree.process_frame
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for i in range(jobs.size()):
+			_execute(i)
+			await tree.process_frame
+	return _collect()
 
 static func _valid_result(result: Dictionary) -> bool:
 	for key in ["won","map","our_score","enemy_score","elo_delta","scoreboard","rounds","engine_version","mvp"]:
