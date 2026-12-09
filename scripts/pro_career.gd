@@ -117,13 +117,16 @@ static func stage(c: Dictionary) -> int:
 static func scout(c: Dictionary) -> void:
 	var s := state(c)
 	var day := int(c["day"])
-	if day < int(s["next_scout"]):
+	var qualification: Dictionary = c.get("faceit_social", {}).get("qualification", {})
+	var fast_track := qualification.get("status", "") == "QUALIFIED" and day <= int(qualification.get("scouting_until", 0))
+	if day < int(s["next_scout"]) and not fast_track:
 		return
 	var current: Dictionary = s["contract"]
 	var current_tier := -1 if current.is_empty() else TIERS.find(current["tier"])
 	for i in range(2, -1, -1):
 		if i < current_tier or not eligible(c, i):
 			continue
+		var count_before := s["invitations"].size() + s["offers"].size()
 		var teams: Array = GameData.scene_rosters()[i]["teams"]
 		var index := (day + int(c["matches"])) % teams.size()
 		for offset in range(teams.size()):
@@ -145,6 +148,8 @@ static func scout(c: Dictionary) -> void:
 			if s["invitations"].size() + s["offers"].size() >= 3:
 				break
 		s["next_scout"] = day + 14
+		if fast_track and s["invitations"].size() + s["offers"].size() > count_before:
+			qualification["scouting_until"] = 0
 		return
 
 static func _offer(c: Dictionary, tag: String) -> Dictionary:

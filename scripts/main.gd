@@ -100,6 +100,8 @@ var requested_role := "ENTRY"
 var requested_ct := ""
 var insist_role := false
 var role_preview: Dictionary = {}
+var negotiation_context: Dictionary = {}
+const Negotiation = preload("res://scripts/role_negotiation.gd")
 var room_note_label: Label
 var room_simulator: MatchSimulator
 var room_paused := false
@@ -896,12 +898,14 @@ func _accept_match() -> void:
 	requested_role = str(career["preferred_role"])
 	requested_ct = ""
 	insist_role = false
+	var relationships: Dictionary = FaceitRules.social(career)["relationships"].duplicate(true)
+	negotiation_context = {"seed": Negotiation.roll_seed(pending_lobby["ours"], relationships, rng), "style": "BALANCED", "relationships": relationships, "backed_id": ""}
 	_refresh_role_preview()
 	_show_page("FACEIT")
 
 
 func _refresh_role_preview() -> void:
-	role_preview = Roles.assign(pending_lobby["ours"], requested_role, insist_role, requested_ct, str(pending_lobby["map"]))
+	role_preview = Roles.assign(pending_lobby["ours"], requested_role, insist_role, requested_ct, str(pending_lobby["map"]), negotiation_context)
 
 
 func _choose_match_role(role: String) -> void:
@@ -947,6 +951,24 @@ func _build_role_negotiation() -> void:
 	insist.button_pressed = insist_role
 	insist.toggled.connect(_set_insist)
 	choices.add_child(insist)
+	choices.add_child(_label("NEGOTIATION APPROACH", 12, MUTED, true))
+	var style_picker := OptionButton.new()
+	for style in Negotiation.STYLES:
+		style_picker.add_item(style)
+	style_picker.select(maxi(0, Negotiation.STYLES.find(negotiation_context.get("style", "BALANCED"))))
+	style_picker.item_selected.connect(_choose_negotiation_style)
+	choices.add_child(style_picker)
+	var support_picker := OptionButton.new()
+	var support_ids: Array = [""]
+	support_picker.add_item("NO SPECIFIC ALLY")
+	for p in pending_lobby["ours"]:
+		if p["id"] == "you":
+			continue
+		support_ids.append(str(p["id"]))
+		support_picker.add_item("BACK " + str(p["name"]))
+	support_picker.select(maxi(0, support_ids.find(negotiation_context.get("backed_id", ""))))
+	support_picker.item_selected.connect(func(i: int): _back_teammate(str(support_ids[i])))
+	choices.add_child(support_picker)
 	var pos := OptionButton.new()
 	var options: Array = ["AUTO"] + Roles.positions(map_name)
 	for option in options:
@@ -956,6 +978,7 @@ func _build_role_negotiation() -> void:
 	choices.add_child(pos)
 	choices.add_child(_label("Assigned: %s / %s" % [role_preview["roles"]["you"],role_preview["ct"]["you"]], 16, ACCENT, true))
 	choices.add_child(_label("Friction: %.1f · disputes reduce team coordination." % float(role_preview["friction"]), 12, MUTED, false))
+	choices.add_child(_label("Team commitment: %+.2f" % float(role_preview.get("commitment", 0.0)), 12, ACCENT, true))
 	choices.add_child(_button("LOCK ROLES & START WARMUP", Callable(self,"_confirm_roles"), true))
 	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
 	for p in pending_lobby["ours"]:
@@ -964,6 +987,9 @@ func _build_role_negotiation() -> void:
 		var line := _label("%s · %s → %s (%.1f) / %s" % [p["name"],p["preferred_role"],role,Roles.skill(p,role),role_preview["ct"][id]], 12, ACCENT if id=="you" else TEXT, false)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lineup.add_child(line)
+		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
+		if not reaction.is_empty() and not FaceitRules.is_muted(career, id):
+			lineup.add_child(_label("%s · commitment %+.2f" % [reaction["state"], float(reaction["commitment"])], 11, MUTED, false))
 	var chat := _card(page_container,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
 	for line in role_preview["chat"]:
 		if FaceitRules.visible_chat(career, pending_lobby["ours"], str(line)):
@@ -979,7 +1005,7 @@ func _confirm_roles() -> void:
 	room_quick_sim = false
 	_advance_clock(10, true)
 	role_selecting = false
-	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]))
+	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]),negotiation_context)
 	room_stage = "WARMUP"
 	room_paused = false
 	room_speed = 1.0
@@ -1174,7 +1200,8 @@ func _set_friend(id: String, enabled: bool) -> void:
 func _respond_invite(id: String, accept: bool) -> void:
 	if match_busy or activity_busy:
 		return
-	FaceitRules.social(career)["invites"].erase(id)
+	if not FaceitRules.consume_invite(career, id, accept, party_ids.size() < FaceitWorld.PARTY_LIMIT or party_ids.has(id)):
+		return
 	if accept and not FaceitRules.is_blocked(career, id):
 		FaceitRules.set_friend(career, id, true)
 		if party_ids.size() < FaceitWorld.PARTY_LIMIT and not party_ids.has(id):
@@ -1820,11 +1847,11 @@ func _set_npc_restriction(id: String, kind: String, enabled: bool) -> void:
 	_save_faceit_social()
 
 func _join_community(name: String) -> void:
-	if not match_busy and FaceitRules.join_community(career, name):
+	if not match_busy and not activity_busy and FaceitRules.join_community(career, name):
 		_save_faceit_social()
 
 func _enter_qualification() -> void:
-	if not match_busy and FaceitRules.start_qualification(career):
+	if not match_busy and not activity_busy and FaceitRules.start_qualification(career):
 		_save_faceit_social()
 
 func _save_faceit_social() -> void:
@@ -1866,6 +1893,7 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
+	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	Calendar.advance(career, minutes, occupied, excluded)
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	live_world.advance(career, start, finish - start, excluded + party_ids)
@@ -2138,3 +2166,22 @@ func _build_live_matches() -> void:
 		var card := _card(page_container, "%s  ·  %.0f AVG ELO" % [lobby["map"], (float(lobby["our_avg"]) + float(lobby["enemy_avg"])) / 2.0], "LIVE", 0)
 		card.add_child(_label("%s  %d : %d  %s" % [lobby["ours"][0]["name"], int(result["our_score"]), int(result["enemy_score"]), lobby["theirs"][0]["name"]], 22, ACCENT, true))
 		card.add_child(_button("WATCH", Callable(self, "_watch_live").bind(str(game["id"])), true))
+
+
+func _choose_negotiation_style(index: int) -> void:
+	if not role_selecting or index < 0 or index >= Negotiation.STYLES.size():
+		return
+	negotiation_context["style"] = Negotiation.STYLES[index]
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+func _back_teammate(id: String) -> void:
+	if not role_selecting:
+		return
+	negotiation_context["backed_id"] = id
+	_refresh_role_preview()
+	_show_page("FACEIT")
+
+func _rate_teammate(id: String, positive: bool) -> void:
+	if not match_busy and not activity_busy and FaceitRules.rate_teammate(career, id, positive):
+		_save_faceit_social()

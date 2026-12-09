@@ -28,11 +28,18 @@ static func personality(id: String) -> String:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {})
-	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0}
+	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}}
 	for key in defaults:
 		if not s.has(key):
 			s[key] = defaults[key]
 	s["country"] = "EU"
+	var day := int(career.get("day", 1))
+	for id in s["invites"].duplicate():
+		if not s["invite_expiry"].has(id):
+			s["invite_expiry"][id] = day + 3
+		if day >= int(s["invite_expiry"][id]) or id in s["blocked"]:
+			s["invites"].erase(id)
+			s["invite_expiry"].erase(id)
 	career["faceit_social"] = s
 	return s
 
@@ -67,6 +74,10 @@ static func sync_season(career: Dictionary) -> Dictionary:
 				rank += 1
 		var played := int(career["matches"])-int(s.get("matches_start", career["matches"]))
 		var prize := season_reward(played, rank, int(career["elo"]))
+		if prize != "NO REWARD":
+			var titles: Dictionary = social(career)["season_titles"]
+			var season_key := str(s["number"])
+			titles[season_key] = prize
 		archive.append({"number": s["number"], "elo": int(career["elo"]), "delta": own_delta, "matches": played, "rank": rank, "reward": prize})
 		while archive.size() > 12:
 			archive.pop_front()
@@ -134,7 +145,12 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		record["played"] = int(record["played"]) + 1
 		record["wins"] = int(record["wins"]) + int(bool(result["won"]))
 		var recent: Array = record["recent"]
-		recent.append({"day": int(career["day"]), "map": str(result.get("map", "")), "won": bool(result["won"])})
+		var reaction: Dictionary = lobby.get("role_plan_ours", {}).get("reactions", {}).get(id, {})
+		var player_stats: Dictionary = result.get("player_stats", {}).get(id, {})
+		record["conflicts"] = int(record.get("conflicts", 0)) + int(bool(reaction.get("role_conflict", false)) and float(reaction.get("stress", 0.0)) > 2.0)
+		record["rating_sum"] = float(record.get("rating_sum", 0.0)) + float(player_stats.get("rating", 0.0))
+		record["rated"] = int(record.get("rated", 0)) + int(player_stats.has("rating"))
+		recent.append({"day": int(career["day"]), "map": str(result.get("map", "")), "won": bool(result["won"]), "score": "%d:%d" % [int(result.get("our_score", 0)), int(result.get("enemy_score", 0))], "role": str(p.get("role", p.get("preferred_role", ""))), "reaction": str(reaction.get("state", "")), "rating": float(player_stats.get("rating", -1.0))})
 		if recent.size() > 20:
 			recent.pop_front()
 		records[id] = record
@@ -142,16 +158,34 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		var change := 2 if kind == "FRIENDLY" else (-2 if kind == "TOXIC" else 1)
 		if bool(result["won"]):
 			change += 1
+		change += int(reaction.get("relationship_delta", 0))
 		relations[id] = clampi(affinity+change, -10, 10)
+		if not is_blocked(career, id):
+			maybe_invite(career, id, bool(result["won"]), rng)
 		if is_muted(career, id) or is_blocked(career, id):
 			continue
 		if kind == "TOXIC":
 			chat.append("%s: %s" % [p["name"], "We got away with that." if result["won"] else "That was rough. Play together next time."])
 		elif kind == "FRIENDLY":
 			chat.append("%s: %s" % [p["name"], "GG! Nice teamwork." if result["won"] else "Unlucky, we can run it back."])
-		if kind == "FRIENDLY" and not is_friend(career, id) and rng.randf() < 0.35 and s["invites"].size() < 4 and not s["invites"].has(id) and int(career["day"]) > int(s["last_invite_day"]):
-			s["invites"].append(id)
-			s["last_invite_day"] = int(career["day"])
+	for p in lobby.get("theirs", []):
+		var id := str(p["id"])
+		var rivals: Dictionary = s["rivals"]
+		var record: Dictionary = rivals.get(id, {"played": 0, "wins": 0})
+		record["played"] = int(record["played"]) + 1
+		record["wins"] = int(record["wins"]) + int(bool(result["won"]))
+		rivals[id] = record
+	var club := str(s["community"])
+	if not club.is_empty():
+		var progress: Dictionary = s["community_stats"].get(club, {"played": 0, "wins": 0, "points": 0})
+		progress["played"] = int(progress["played"]) + 1
+		progress["wins"] = int(progress["wins"]) + int(bool(result["won"]))
+		var allies := 0
+		for p in lobby["ours"]:
+			if p["id"] != "you" and community_for(str(p["id"])) == club:
+				allies += 1
+		progress["points"] = int(progress["points"]) + (3 if result["won"] else 1) + allies
+		s["community_stats"][club] = progress
 	result["team_chat"] = chat
 	advance_qualification(career, bool(result["won"]))
 
@@ -174,10 +208,14 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 	if kind == "blocked" and enabled:
 		s["friends"].erase(id)
 		s["invites"].erase(id)
+		s["invite_expiry"].erase(id)
 
 static func reputation(career: Dictionary, id: String) -> int:
 	var base := 38 if personality(id) == "TOXIC" else (80 if personality(id) == "FRIENDLY" else 60)
-	return clampi(base + int(social(career)["relationships"].get(id, 0))*2, 0, 100)
+	var s := social(career)
+	var votes: Dictionary = s["commendations"].get(id, {})
+	var history: Dictionary = s["shared_matches"].get(id, {})
+	return clampi(base + int(s["relationships"].get(id, 0))*2 + clampi(int(votes.get("positive", 0))-int(votes.get("negative", 0)), -10, 10)*2 - mini(10, int(history.get("conflicts", 0))), 0, 100)
 
 # This is simulated queue time, not the computer's clock.
 static func online_at(id: String, day: int, hour: int) -> bool:
@@ -207,8 +245,10 @@ static func role_coverage(team: Array) -> int:
 static func season_reward(matches: int, rank: int, elo: int) -> String:
 	if matches < 10:
 		return "NO REWARD"
-	if rank <= 10:
+	if rank == 1:
 		return "SEASON CHAMPION"
+	if rank <= 10:
+		return "TOP 10"
 	if rank <= 100:
 		return "TOP 100"
 	if elo >= ELITE_ELO:
@@ -220,6 +260,8 @@ static func community_for(id: String) -> String:
 
 static func join_community(career: Dictionary, name: String) -> bool:
 	if not name.is_empty() and not name in COMMUNITIES:
+		return false
+	if social(career)["qualification"].get("status", "") == "ACTIVE" and name != social(career)["community"]:
 		return false
 	social(career)["community"] = name
 	return true
@@ -245,6 +287,7 @@ static func advance_qualification(career: Dictionary, won: bool) -> void:
 		q["status"] = "QUALIFIED" if int(q["wins"]) >= 3 else "FAILED"
 		if q["status"] == "QUALIFIED":
 			s["qualification_titles"] = int(s["qualification_titles"]) + 1
+			q["scouting_until"] = int(career["day"]) + 30
 
 static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 	for p in team:
@@ -252,3 +295,47 @@ static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 		if id != "you" and line.begins_with(str(p["name"]) + ":"):
 			return not is_muted(career, id) and not is_blocked(career, id) and personality(id) != "SILENT"
 	return true
+
+
+static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomNumberGenerator) -> void:
+	var s := social(career)
+	var day := int(career["day"])
+	if id in s["friends"] or id in s["blocked"] or id in s["invites"] or s["invites"].size() >= 4 or day <= int(s["last_invite_day"]) or day < int(s["invite_cooldown"].get(id, 0)):
+		return
+	var affinity := int(s["relationships"].get(id, 0))
+	var chance := 0.18 if personality(id) == "FRIENDLY" else (0.07 if personality(id) == "SILENT" else 0.02)
+	chance += maxf(0.0, affinity * 0.015) + (0.08 if won else 0.0)
+	if s["community"] == community_for(id):
+		chance += 0.10
+	if rng.randf() < chance:
+		s["invites"].append(id)
+		s["invite_expiry"][id] = day + 3
+		s["last_invite_day"] = day
+
+static func consume_invite(career: Dictionary, id: String, accept: bool, room_available: bool) -> bool:
+	var s := social(career)
+	if not id in s["invites"] or (accept and (not room_available or id in s["blocked"])):
+		return false
+	s["invites"].erase(id)
+	s["invite_expiry"].erase(id)
+	s["invite_cooldown"][id] = int(career["day"]) + (3 if accept else 7)
+	return true
+
+static func can_rate(career: Dictionary, id: String) -> bool:
+	var s := social(career)
+	var record: Dictionary = s["shared_matches"].get(id, {})
+	return int(record.get("played", 0)) > int(s["commendations"].get(id, {}).get("last_played", 0))
+
+static func rate_teammate(career: Dictionary, id: String, positive: bool) -> bool:
+	if not can_rate(career, id):
+		return false
+	var s := social(career)
+	var votes: Dictionary = s["commendations"].get(id, {})
+	var key := "positive" if positive else "negative"
+	votes[key] = int(votes.get(key, 0)) + 1
+	votes["last_played"] = int(s["shared_matches"][id]["played"])
+	s["commendations"][id] = votes
+	return true
+
+static func community_rank(points: int) -> String:
+	return "CORE MEMBER" if points >= 100 else ("REGULAR" if points >= 30 else "NEW MEMBER")

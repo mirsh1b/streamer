@@ -68,11 +68,11 @@ static func social(ui) -> void:
 			continue
 		var row := HBoxContainer.new()
 		inbox.add_child(row)
-		var name_label: Label = ui._label("%s wants to play again" % p["name"], 13, WHITE, true)
+		var name_label: Label = ui._label("%s · expires day %d" % [p["name"], int(state["invite_expiry"].get(id, 0))], 13, WHITE, true)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
-		accept.disabled = ui.match_busy
+		accept.disabled = ui.match_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id))
 		row.add_child(accept)
 		var decline: Button = ui._button("DECLINE", Callable(ui, "_respond_invite").bind(str(id), false), false)
 		decline.disabled = ui.match_busy
@@ -101,6 +101,15 @@ static func social(ui) -> void:
 	var s := Rules.sync_season(ui.career)
 	for item in s["archive"]:
 		seasons.add_child(ui._label("Season %d · %+d ELO · #%d · %d matches · %s" % [int(item["number"]), int(item["delta"]), int(item["rank"]), int(item["matches"]), str(item.get("reward", Rules.season_reward(int(item["matches"]), int(item["rank"]), int(item["elo"]))))], 13, WHITE, false))
+	var restrictions: VBoxContainer = ui._card(ui.page_container, "COMMUNICATION FILTERS", "MANAGE MUTED AND BLOCKED PLAYERS", 0)
+	for kind in ["muted", "blocked"]:
+		for id in state[kind]:
+			var p := World.profile(ui.career, str(id))
+			if p.is_empty():
+				continue
+			var button: Button = ui._button("%s · %s" % [p["name"], "UNMUTE" if kind == "muted" else "UNBLOCK"], Callable(ui, "_set_npc_restriction").bind(str(id), kind, false), false)
+			button.disabled = ui.match_busy and kind == "blocked"
+			restrictions.add_child(button)
 	community(ui)
 
 static func profile(ui) -> void:
@@ -159,8 +168,20 @@ static func profile(ui) -> void:
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
 		var shared_card: VBoxContainer = ui._card(ui.page_container, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
-		for entry in shared.get("recent", []):
-			shared_card.add_child(ui._label("Day %d · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS"], 12, MUTED, false))
+		var rival: Dictionary = Rules.social(ui.career)["rivals"].get(id, {})
+		shared_card.add_child(ui._label("Against: %d games · %d wins | Disputes: %d" % [int(rival.get("played", 0)), int(rival.get("wins", 0)), int(shared.get("conflicts", 0))], 12, WHITE, true))
+		if int(shared.get("rated", 0)) > 0:
+			shared_card.add_child(ui._label("Average teammate rating: %.2f" % (float(shared.get("rating_sum", 0.0)) / int(shared["rated"])), 12, WHITE, true))
+		var feedback := HBoxContainer.new()
+		shared_card.add_child(feedback)
+		for positive in [true, false]:
+			var vote: Button = ui._button("COMMEND TEAMWORK" if positive else "POOR TEAMWORK", Callable(ui, "_rate_teammate").bind(id, positive), positive)
+			vote.disabled = ui.match_busy or not Rules.can_rate(ui.career, id)
+			feedback.add_child(vote)
+		var entries: Array = shared.get("recent", []).duplicate()
+		entries.reverse()
+		for entry in entries:
+			shared_card.add_child(ui._label("Day %d · %s · %s %s · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS", entry.get("score", ""), entry.get("role", ""), entry.get("reaction", "")], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
 	var history: Array = p.get("history", [])
@@ -171,8 +192,12 @@ static func profile(ui) -> void:
 
 static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	var card: VBoxContainer = ui._card(parent, "POST MATCH", "TEAM CHAT / VOTING RESULTS", 0)
+	var plan: Dictionary = result.get("lobby", {}).get("role_plan_ours", {})
+	if plan.has("signature"):
+		card.add_child(ui._label("Negotiation: %s · commitment %+.2f · tension %.1f" % [plan.get("style", "BALANCED"), float(plan.get("commitment", 0.0)), float(plan["friction"])], 12, GREEN, true))
 	for line in result.get("team_chat", []):
-		card.add_child(ui._label(str(line), 13, MUTED, false))
+		if Rules.visible_chat(ui.career, result.get("lobby", {}).get("ours", []), str(line)):
+			card.add_child(ui._label(str(line), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
@@ -218,11 +243,13 @@ static func community(ui) -> void:
 		for p in ui.career.get("faceit_players", []):
 			count += int(Rules.community_for(str(p["id"])) == name)
 		var button: Button = ui._button("%s · %d MEMBERS%s" % [name, count, " · JOINED" if s["community"] == name else ""], Callable(ui, "_join_community").bind(name), s["community"] == name)
-		button.disabled = ui.match_busy or s["community"] == name
+		button.disabled = ui.match_busy or s["community"] == name or s["qualification"].get("status", "") == "ACTIVE"
 		row.add_child(button)
 	if not str(s["community"]).is_empty():
+		var progress: Dictionary = s["community_stats"].get(s["community"], {})
+		card.add_child(ui._label("%s · %d points · %d wins / %d matches" % [Rules.community_rank(int(progress.get("points", 0))), int(progress.get("points", 0)), int(progress.get("wins", 0)), int(progress.get("played", 0))], 13, GREEN, true))
 		var leave: Button = ui._button("LEAVE COMMUNITY", Callable(ui, "_join_community").bind(""), false)
-		leave.disabled = ui.match_busy
+		leave.disabled = ui.match_busy or s["qualification"].get("status", "") == "ACTIVE"
 		card.add_child(leave)
 		var shown := 0
 		for p in World.ladder(ui.career):
@@ -240,6 +267,8 @@ static func community(ui) -> void:
 	var enter: Button = ui._button("ENTER QUALIFIER", Callable(ui, "_enter_qualification"), true)
 	enter.disabled = ui.match_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
 	qualifier.add_child(enter)
+	if q.get("status", "") == "QUALIFIED":
+		qualifier.add_child(ui._label("Scout priority until day %d (normal professional eligibility still applies)." % int(q.get("scouting_until", 0)), 12, GREEN, true))
 
 static func attribute_panel(ui, parent: Control, development: Dictionary) -> void:
 	var identity: VBoxContainer = ui._card(parent, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)

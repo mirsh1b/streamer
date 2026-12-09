@@ -73,11 +73,19 @@ func _initialize() -> void:
 	Rules.after_match(career, {"lobby": lobby, "won": true, "map": "MIRAGE"})
 	assert(int(s["shared_matches"][teammate]["played"]) == 1)
 	assert(int(s["shared_matches"][teammate]["wins"]) == 1)
-	assert(Rules.season_reward(10, 5, 2000) == "SEASON CHAMPION")
+	assert(Rules.rate_teammate(career, teammate, true))
+	assert(not Rules.rate_teammate(career, teammate, false))
+	s["invites"].append(teammate)
+	s["invite_expiry"][teammate] = int(career["day"]) + 3
+	assert(not Rules.consume_invite(career, teammate, true, false))
+	assert(teammate in s["invites"])
+	assert(Rules.consume_invite(career, teammate, true, true))
+	assert(Rules.season_reward(10, 5, 2000) == "TOP 10" and Rules.season_reward(10, 1, 2000) == "SEASON CHAMPION")
 	career["elo"] = 1400
 	career["matches"] = 15
 	assert(Rules.join_community(career, "OPEN MIX"))
 	assert(Rules.start_qualification(career))
+	assert(not Rules.join_community(career, "NIGHT OWLS"))
 	for won in [true, false, true, false, true]:
 		Rules.advance_qualification(career, won)
 	assert(s["qualification"]["status"] == "QUALIFIED")

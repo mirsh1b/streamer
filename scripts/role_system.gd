@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Negotiation = preload("res://scripts/role_negotiation.gd")
 const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
 const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
 const POSITIONS = {"MIRAGE":["A ANCHOR","CONNECTOR","WINDOW","SHORT","B ANCHOR"], "INFERNO":["A PIT","A SITE","ARCH","BANANA","B SITE"], "ANCIENT":["A SITE","MID","DONUT","CAVE","B SITE"], "NUKE":["A SITE","RAMP","OUTSIDE","SECRET","B SITE"], "ANUBIS":["A SITE","MID","CANAL","CONNECTOR","B SITE"]}
@@ -80,7 +81,7 @@ static func _temperament(id: String) -> float:
 	var bucket := absi(id.hash()) % 100
 	return 1.0 if bucket < 14 else (0.25 if bucket < 48 else 0.5)
 
-static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE") -> Dictionary:
+static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> Dictionary:
 	if team.size() != 5:
 		return {}
 	var permutations: Array = []
@@ -102,8 +103,12 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 			score += skill(p,role)
 			if role == p["preferred_role"]:
 				score += 7.0 + 8.0*_temperament(str(p["id"]))
+				if i != own_index:
+					score += Negotiation.preference_weight(str(p["id"]), maxi(0, i - int(own_index >= 0 and i > own_index)), context)
+					if str(context.get("backed_id", "")) == str(p["id"]):
+						score += 18.0
 			if i == own_index and role == requested:
-				score += 18.0
+				score += 28.0 if context.get("style", "") == "FIRM" else (8.0 if context.get("style", "") == "TEAM FIRST" else 18.0)
 		if score > best_score:
 			best_score = score
 			best = option
@@ -141,12 +146,23 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 				chat.append("%s: CT, I take %s." % [p["name"], ct[id]])
 	if own_index >= 0:
 		chat.append("YOU: %s / CT %s" % [assignments["you"],ct["you"]])
-	return {"roles":assignments,"ct":ct,"friction":friction,"chat":chat,"map":map_name}
+	var plan := {"roles":assignments,"ct":ct,"friction":friction,"chat":chat,"map":map_name}
+	if not context.is_empty():
+		var preferences := {}
+		for p in team:
+			var id := str(p["id"])
+			preferences[id] = preferred_ct(map_name, str(assignments[id]))
+		var outcome := Negotiation.evaluate(team, assignments, ct, preferences, context)
+		plan.merge(outcome, true)
+		plan["style"] = context.get("style", "BALANCED")
+		if own_index >= 0:
+			plan["chat"].append("YOU: %s / CT %s" % [assignments["you"], ct["you"]])
+	return plan
 
-static func prepare(lobby: Dictionary, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE") -> void:
+static func prepare(lobby: Dictionary, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> void:
 	if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5:
 		return
-	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name)
+	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,context)
 	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name)
 	for side in ["ours","theirs"]:
 		var plan: Dictionary = lobby["role_plan_"+side]

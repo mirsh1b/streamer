@@ -3,6 +3,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const Negotiation = preload("res://scripts/role_negotiation.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -45,5 +46,28 @@ func _initialize() -> void:
 	Roles.experience(profile,"AWP",0.5)
 	assert(Roles.skill(Roles.player_data(c),"AWP")>previous)
 	assert(int(c["role_matches"]["AWP"])==1)
-	print("PASS: role coverage, CT positions, choice, impact, persistence. Wins %d vs %d." % [better,worse])
+	var team: Array = lobby["ours"]
+	var plan: Dictionary = lobby["role_plan_ours"]
+	var preferred := {}
+	for p in team:
+		preferred[p["id"]] = Roles.preferred_ct("MIRAGE", str(plan["roles"][p["id"]]))
+	var signatures := {}
+	var effects := {}
+	for seed_value in range(4096):
+		var outcome := Negotiation.evaluate(team, plan["roles"], plan["ct"], preferred, {"seed": seed_value, "style": "BALANCED"})
+		signatures[outcome["signature"]] = true
+		var vector := PackedStringArray()
+		for p in team:
+			if p["id"] != "you":
+				var reaction: Dictionary = outcome["reactions"][p["id"]]
+				vector.append("%.3f/%.3f/%d" % [reaction["stress"], reaction["commitment"], reaction["relationship_delta"]])
+		effects[";".join(vector)] = true
+	assert(signatures.size() == 4096 and effects.size() > 2000, "Response vectors must have distinct mechanical consequences.")
+	var calm := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "TEAM FIRST"})
+	var firm := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "FIRM"})
+	assert(calm["roles"]["you"] == "AWP" and firm["roles"]["you"] == "AWP")
+	assert(float(calm["friction"]) < float(firm["friction"]))
+	var replay := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "TEAM FIRST"})
+	assert(calm == replay, "Rebuilding the screen must not reroll the negotiation.")
+	print("PASS: %d response vectors; %d mechanical vectors; role coverage and impact. Wins %d vs %d." % [signatures.size(), effects.size(), better,worse])
 	quit()

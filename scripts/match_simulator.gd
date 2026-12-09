@@ -105,7 +105,11 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	if lobby.has("role_plan_ours"):
 		for side in range(2):
 			var plan: Dictionary = lobby["role_plan_ours" if side==0 else "role_plan_theirs"]
-			cohesion[side] = clampf(cohesion[side]-float(plan["friction"])*0.035,0.05,1.0)
+			cohesion[side] = clampf(cohesion[side]-float(plan["friction"])*0.035+float(plan.get("commitment", 0.0))*0.10,0.05,1.0)
+			morale[side] = clampf(float(plan.get("commitment", 0.0))*2.0, -3.0, 3.0)
+			for i in range(side * 5, side * 5 + 5):
+				var reaction: Dictionary = plan.get("reactions", {}).get(board[i]["id"], {})
+				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	if lobby.has("role_plan_ours"):
