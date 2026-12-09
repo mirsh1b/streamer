@@ -2452,7 +2452,9 @@ func _refresh_clock() -> void:
 			for entry in requests.values():
 				if entry is Dictionary and entry.get("status","")=="INCOMING":
 					pending += 1
-		cyber_notices.text = _t("NOTIFICATIONS") + (" %d" % pending if pending>0 else "")
+		cyber_notices.text = str(pending) if pending>0 else ""
+		cyber_notices.tooltip_text = _t("NOTIFICATIONS") + (" · %d" % pending if pending>0 else "")
+		cyber_notices.custom_minimum_size.x = 54 if pending>0 else 38
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
