@@ -77,6 +77,24 @@ jobs:
           manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
           PY
+      - name: Verify match balance and saved profile archive for requested release
+        if: contains(github.event.head_commit.message || '', '[pin-match-check]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 300s godot --headless --path . --script res://tests/match_balance_archive_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/match-balance.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/match-balance.log"; then exit 1; fi
+          grep -F 'PASS: real round balance' "$RUNNER_TEMP/nr-logs/match-balance.log"
+      - name: Verify clickable profile history in the graphical game
+        if: contains(github.event.head_commit.message || '', '[pin-match-check]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 300s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/npc_career_history_ui_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/profile-history.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/profile-history.log"; then exit 1; fi
+          grep -F 'PASS: clickable NPC profile match' "$RUNNER_TEMP/nr-logs/profile-history.log"
+          cp -f test-output/*.png "$RUNNER_TEMP/nr-logs/" || true
       - name: Upload EXE immediately
         uses: actions/upload-artifact@v4
         with:

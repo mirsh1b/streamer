@@ -33,6 +33,8 @@ jobs:
           done
           jq -s --arg repo "$GH_REPO" '
             map(select(.head_repository.full_name == $repo and .head_branch == "main" and .event == "push" and .run_attempt == 1 and
+              ((.head_commit.message? | type) == "string") and
+              (.head_commit.message | contains("[pin-build]") | not) and
               (.path == ".github/workflows/windows-every-patch.yml" or .path == ".github/workflows/startup-diagnostic.yml")))
             | unique_by(.id)
             | group_by(.path) | .[] | sort_by(.run_number) | reverse | .[1:][] | .id
@@ -46,6 +48,8 @@ jobs:
             if ! jq -e --arg repo "$GH_REPO" '
               .head_repository.full_name == $repo and .head_branch == "main" and .event == "push" and .run_attempt == 1 and
               (.status == "queued" or .status == "pending") and
+              ((.head_commit.message? | type) == "string") and
+              (.head_commit.message | contains("[pin-build]") | not) and
               (.path == ".github/workflows/windows-every-patch.yml" or .path == ".github/workflows/startup-diagnostic.yml")
             ' <<< "$current" >/dev/null; then continue; fi
             if gh api -X POST "repos/$GH_REPO/actions/runs/$id/cancel" --silent; then
@@ -56,4 +60,4 @@ jobs:
             fi
           done < "$RUNNER_TEMP/nr-obsolete-ids"
           echo "Obsolete queued automatic runs submitted for cancellation: $cancelled" >> "$GITHUB_STEP_SUMMARY"
-          echo "Newest queued run per workflow and all manual/rerun jobs retained. Launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
+          echo "Newest ordinary queued run per workflow and all pinned/manual/rerun jobs retained. Launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
