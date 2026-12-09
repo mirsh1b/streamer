@@ -221,6 +221,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value
 			lobby["match_start"] = absolute
+		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
 		Chemistry.freeze(career,lobby,day)
 		CSMeta.freeze(lobby,day)
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
@@ -240,7 +241,10 @@ func engine(game: Dictionary) -> Simulator:
 	var id := str(game["id"])
 	if not simulators.has(id):
 		var match_engine := Simulator.new()
-		match_engine.start_match({}, str(game["lobby"]["map"]), int(game["seed"]), game["lobby"].duplicate(true))
+		var frozen: Dictionary = game["lobby"].duplicate(true)
+		# Older saved rooms must replay with the rules in effect at creation.
+		if not frozen.has("round_balance_model"): frozen["round_balance_model"] = 1
+		match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
 		for i in range(int(game["rounds"])):
 			if match_engine.finished:
 				break

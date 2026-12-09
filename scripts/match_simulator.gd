@@ -36,6 +36,8 @@ var enemy_elo := 650
 var finished := false
 # Diagnostic switch; production matches always use the exact power cache.
 var power_cache_enabled := true
+const ROUND_BALANCE_VERSION := 2
+var round_balance_model := ROUND_BALANCE_VERSION
 var pair_scores: Array = []
 var pair_opportunities: Array[int] = []
 var pair_trades: Array[int] = []
@@ -58,6 +60,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	else:
 		rng.randomize()
 	lobby = lobby.duplicate(true)
+	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
 	if not lobby.is_empty() and int(meta_snapshot["serial"])>0:
 		lobby["cs_meta"]=meta_snapshot.duplicate(true)
@@ -173,6 +176,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
+	result["round_balance_model"] = round_balance_model
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
 		result["role_advantage_ct"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],true)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],false)
@@ -312,6 +316,14 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	# Professional opposition punishes a lack of stage adaptation. Mechanical
 	# superiority can compensate; FACEIT and amateur matches retain factor 1.
 	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.bonus(str(p.get("ac_mode",""))))
+
+# Keep gear, aim, utility, team numbers and roles relevant, while reducing
+# the double amplification of a single opening kill and round momentum.
+# This changes actual duel probabilities, never the final score.
+func _duel_chance(first: float,second: float,numbers: float) -> float:
+	if round_balance_model==1:
+		return MatchPerformanceModel.duel_chance(first,second,numbers)
+	return clampf(1.0/(1.0+exp(-clampf((first-second)/39.0+numbers*0.065,-8.0,8.0))),0.04,0.96)
 
 func _pick(alive: Array, powers: Array[float]) -> int:
 	var total := 0.0
@@ -487,14 +499,14 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		var first: int = _pick(alive[0], contacts)
 		var second: int = _pick(alive[1], contacts)
 		var numbers := float(alive[0].size() - alive[1].size())
-		var chance: float = MatchPerformanceModel.duel_chance(powers[first],powers[second],numbers)
+		var chance: float = _duel_chance(powers[first],powers[second],numbers)
 		var killer := first if rng.randf() < chance else second
 		var victim := second if killer == first else first
 		var trade := false
 		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()) * _trade_factor(last_victim,alive[last_loser]):
 			var trader := _trade_pick(alive[last_loser], contacts,last_victim)
 			var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
-			var retaliation := MatchPerformanceModel.duel_chance(powers[trader],powers[last_killer],trade_numbers)
+			var retaliation := _duel_chance(powers[trader],powers[last_killer],trade_numbers)
 			if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"])),0.03,0.97):
 				killer = trader
 				victim = last_killer
@@ -571,10 +583,10 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	for side in range(2):
 		if side == winner:
 			loss_streak[side] = maxi(0, loss_streak[side] - 1)
-			morale[side] = clampf(morale[side]*0.75 + 0.85, -4.0, 4.0)
+			morale[side] = clampf(morale[side]*0.75 + (0.85 if round_balance_model==1 else 0.50), -4.0, 4.0)
 		else:
 			loss_streak[side] = mini(5, loss_streak[side] + 1)
-			morale[side] = clampf(morale[side]*0.75 - 0.85, -4.0, 4.0)
+			morale[side] = clampf(morale[side]*0.75 - (0.85 if round_balance_model==1 else 0.50), -4.0, 4.0)
 		var reward := (3500 if reason in ["DEFUSE", "BOMB EXPLODED"] else 3250) if side == winner else 1400 + 500 * maxi(0, loss_streak[side] - 1)
 		if side == t_team and side != winner and planted:
 			reward += 800
@@ -591,7 +603,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			p["saved"] = alive[side].has(i)
 			var payout: int = 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
 			p["money"] = mini(16000, int(p["money"]) + payout)
-			p["form"] = clampf(float(p["form"]) * 0.86 + float(int(d["kills"]) - int(d["deaths"])) * 0.7, -8.0, 8.0)
+			p["form"] = clampf(float(p["form"]) * 0.86 + float(int(d["kills"]) - int(d["deaths"])) * (0.7 if round_balance_model==1 else 0.48), -8.0, 8.0)
 			buys[i]["reward"] = payout
 			buys[i]["saved"] = p["saved"]
 			buys[i]["cash_end"] = p["money"]

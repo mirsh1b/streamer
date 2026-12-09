@@ -765,12 +765,15 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		history.pop_front()
 
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
+const MatchArchive = preload("res://scripts/profile_match_archive.gd")
 
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var details := {}
 	var board: Array = result.get("scoreboard", [])
+	var match_id := MatchArchive.record(career,result,int(career.get("day",1)))
+	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
 	if board.size() == 10:
 		for p in board:
@@ -779,6 +782,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			entry["rounds"] = result["rounds"].size()
 			entry["day"] = int(career.get("day",1))
 			entry["map"] = str(result.get("map",""))
+			entry["profile_match_id"] = match_id
 			entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if int(p["team"])==0 else "%d:%d" % [result["enemy_score"],result["our_score"]]
 			if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 			details[p["id"]] = entry
@@ -939,6 +943,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var report_rows := {}
 		var rounds := int(result["round_count"])
 		round_total += rounds
+		var match_id := MatchArchive.record(career,result,day)
 		var news_card := NewsSnapshot.match_card(result) if day>0 and result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 		for row in result["scoreboard"]:
 			var entry: Dictionary = row.duplicate()
@@ -948,6 +953,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			entry["rounds"] = rounds
 			entry["map"] = result["map"]
 			entry["score"] = "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])]
+			entry["profile_match_id"] = match_id
 			entry["engine_version"] = result["engine_version"]
 			entry["cs_meta_version"] = int(result.get("cs_meta_version",0))
 			entry["day"] = day
@@ -1101,6 +1107,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	if teams[0].size()!=5 or teams[1].size()!=5: return false
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
+	var match_id := MatchArchive.record(career,result,day)
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
@@ -1115,6 +1122,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["rounds"] = result["rounds"].size()
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
 		entry["elo_delta"] = int(deltas.get(id,0))
+		entry["profile_match_id"] = match_id
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		_append(record, entry, int(deltas.get(id, 0)))
 		Activity.record(person,day,minute)
