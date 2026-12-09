@@ -98,6 +98,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
+		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
 		return
@@ -123,19 +124,6 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		names.append(Nicknames.for_index(i))
 	var generated: Array = []
 	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
-	# Put five signature stars in the existing highest Elo slots, preserving total Elo.
-	var elite_indices: Array = range(BASE_POPULATION)
-	elite_indices.sort_custom(func(x: int,y: int) -> bool: return int(ratings[x])>int(ratings[y]))
-	var star_indices := [30,31,35,39,40]
-	var best_values: Array = []
-	for i in range(5):
-		best_values.append(ratings[elite_indices[i]])
-	for i in range(5):
-		var target: int = star_indices[i]
-		var source := ratings.find(best_values[i])
-		var held = ratings[target]
-		ratings[target] = ratings[source]
-		ratings[source] = held
 	for i in range(BASE_POPULATION):
 		var elo := int(ratings[i])
 		var raw_skill := Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0)
@@ -159,6 +147,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		Attributes.ensure(player)
 		Roles.init_profile(player)
 		Form.ensure(player)
+		if old.is_empty() and i>=4:
+			Balance.seed_profile(player)
 		generated.append(player)
 	# Publish the base first so nickname collision checks see every existing player.
 	career["faceit_players"] = generated
@@ -190,6 +180,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
 	if progress.is_valid():
 		progress.call("accounts", 0, 0, 0)
+	if fresh_world:
+		career["elo_balance_v2"] = true
+	else:
+		_rebalance_existing(career)
 	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
 	if fresh_world:
@@ -212,8 +206,58 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	Roles.init_profile(p)
 	Form.ensure(p)
 	Life._init_player(p,day)
+	Balance.seed_profile(p)
+	if Rules.season_period(day)>1:
+		p["elo"] = Rules.reset_elo(int(p["elo"]))
+		p["career_life"]["peak_elo"] = p["elo"]
 	p.erase("day")
 	return p
+
+# One-time NPC recalibration. An administrative adjustment is not a match
+# result and must not count towards seasonal gains. Active rooms are frozen.
+static func _rebalance_existing(c: Dictionary) -> void:
+	if bool(c.get("elo_balance_v2",false)):
+		return
+	var busy := live_ids(c)
+	var accounts := Accounts.state(c)
+	var own: Array = [c]
+	for id in accounts["own"]:
+		if str(id)!=str(accounts["active"]):
+			own.append(accounts["own"][id]["data"])
+	var pending := false
+	var reset := Rules.season_period(int(c.get("day",1)))>1
+	var net := 0
+	var changed := 0
+	for p in c.get("faceit_players",[]):
+		if bool(p.get("elo_calibrated_v2",false)):
+			continue
+		var id := str(p["id"])
+		if busy.has(id):
+			pending = true
+			continue
+		var old := int(p["elo"])
+		var next := Balance.legacy_rating(p,reset)
+		var delta := next-old
+		p["elo_calibrated_v2"] = true
+		if delta==0:
+			continue
+		p["elo"] = next
+		p["elo_calibration"] = {"day":int(c.get("day",1)),"before":old,"after":next}
+		var life: Dictionary = p.get("career_life",{})
+		if not life.is_empty():
+			life["peak_elo"] = maxi(int(life.get("peak_elo",old)),next)
+		for account in own:
+			var season: Dictionary = account.get("faceit_season",{})
+			var baseline: Dictionary = season.get("npc_start",{})
+			if baseline.has(id):
+				baseline[id] = int(baseline[id])+delta
+		net += delta
+		changed += 1
+	var report: Dictionary = c.get("elo_calibration_v2",{})
+	report["net"] = int(report.get("net",0))+net
+	report["changed"] = int(report.get("changed",0))+changed
+	c["elo_calibration_v2"] = report
+	c["elo_balance_v2"] = not pending
 
 # Seed once per save. Never rewrite historical match records in a migrated career.
 static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
@@ -228,12 +272,12 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 	var candidates: Array = []
 	for p in career["faceit_players"]:
 		var life: Dictionary = p.get("career_life", {})
-		if bool(p.get("streamer_pack",false)) or protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
+		if p.has("public_handle") or bool(p.get("streamer_pack",false)) or protected.has(p["id"]) or not str(life.get("club", "")).is_empty() or not str(life.get("mix", "")).is_empty() or not life.get("offer", {}).is_empty():
 			continue
 		# A bought account already occupies a high-Elo slot. Do not inflate
 		# the population or rewrite the rating of an existing save.
 		if fresh:
-			if int(p["elo"]) >= 2500:
+			if int(p["elo"]) >= 1800:
 				candidates.append(p)
 		elif int(p["elo"]) >= ACCOUNT_BUYER_MIN_ELO and float(p["skill"]) <= 49.0:
 			var recent := stats(p)
@@ -247,8 +291,8 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 		var p: Dictionary = candidates[i]
 		p["account_buyer"] = true
 		if fresh:
-			# Preserve the seven initial Elo-band counts. The owner's actual
-			# skills, rather than the bought account's rating, are low.
+			# Intentional rare fictional account-buyer exception. Only the
+			# account rating is high; actual attributes are low.
 			if int(p["elo"]) < 2800:
 				p["elo"] = 2800 + rng.randi_range(0, 199)
 			p["career_life"]["peak_elo"] = int(p["elo"])

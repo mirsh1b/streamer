@@ -7,6 +7,18 @@ const Balance = preload("res://scripts/elo_balance.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 
 func _initialize() -> void:
+	# Pure calibration checks do not require a generated world.
+	for elo in range(400,4601,10):
+		assert(absi(Balance.skill_elo(Balance.baseline_skill(elo))-elo)<=1)
+	assert(Balance.skill_elo(32.0)==650)
+	assert(Balance.skill_elo(76.0)==3000)
+	var low := {"id":"fixture_low","skill":32.0,"elo":3000}
+	assert(Balance.legacy_rating(low,false)==2100)
+	var strong := {"id":"fixture_high","skill":90.0,"elo":2500}
+	assert(Balance.legacy_rating(strong,true)<=3000)
+	assert(Balance.legacy_rating({"id":"fixture","skill":32.0,"elo":650},false)==650)
+	low["account_buyer"] = true
+	assert(Balance.legacy_rating(low,false)==3000)
 	var career := Data.fresh_career()
 	World.ensure_world(career)
 	assert(career["world_prehistory"]["match_count"] >= 2000)
@@ -36,6 +48,19 @@ func _initialize() -> void:
 	assert(Rules.level(750)==2 and Rules.level(751)==3)
 	assert(Rules.level(2000)==9 and Rules.level(2001)==10)
 	assert(Rules.label(3000)=="ELITE")
+	assert(bool(career["elo_balance_v2"]))
+	var migration := career.duplicate(true)
+	migration["elo_balance_v2"] = false
+	var victim: Dictionary = migration["faceit_players"][0]
+	victim["elo"] = 3900
+	var previous_history: Array = victim["history"].duplicate(true)
+	var own_elo := int(migration["elo"])
+	var expected_elo := Balance.legacy_rating(victim,false)
+	World._rebalance_existing(migration)
+	assert(int(victim["elo"])==expected_elo and victim["history"]==previous_history)
+	assert(int(migration["elo"])==own_elo)
+	World._rebalance_existing(migration)
+	assert(int(victim["elo"])==expected_elo)
 	var friends: Array = Rules.social(career)["friends"]
 	assert(friends.size()==4)
 	Rules.set_friend(career, "npc_0040", true)

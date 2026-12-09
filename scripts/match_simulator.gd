@@ -237,7 +237,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var mechanics: float = MatchPerformanceModel.mechanical(a,str(p["weapon"]))
 	var mental: float = MatchPerformanceModel.decision(a,step,ct)
 	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
-	var value: float = 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + clampf(float(int(p.get("combat_elo", p["elo"])) - 650) * 0.004,-4.0,12.0) + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var value: float = 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
 	var mastery := float(p["role_skill"])

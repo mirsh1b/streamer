@@ -26,6 +26,9 @@ func _initialize() -> void:
 	var sim := S.new()
 	sim.start_match(c,"MIRAGE",123)
 	var baseline := sim._power(0,0,false,"BALANCED")
+	sim.players[0]["elo"] = 4500
+	sim.players[0]["combat_elo"] = 4500
+	assert(sim._power(0,0,false,"BALANCED")==baseline)
 	data["attributes"]["aim"] = 99.0
 	assert(sim._power(0,0,false,"BALANCED")==baseline)
 	var repaired := A.ensure({"skill":42.0,"development":{"attributes":{"aim":80.0},"maps":{}}})
