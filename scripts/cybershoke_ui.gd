@@ -1,4 +1,5 @@
 extends RefCounted
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -511,11 +512,13 @@ static func refresh(ui) -> void:
 		var own: bool = p["id"]=="you"
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
 		var tag := " · PRO" if bool(p.get("pro",false)) else (" · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else ""))
-		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag),str(int(p["elo"])),str(Rules.level(int(p["elo"])))]
+		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag),str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),tint)
+		item.set_icon(0,LevelBadge.texture(int(p["elo"])))
+		item.set_icon_max_width(0,20)
 		item.set_metadata(0,str(p["id"]))
 		item.set_selectable(0,true)
 		var hint := localize(ui,"Открыть профиль","Open profile")

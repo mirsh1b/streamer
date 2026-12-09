@@ -1,4 +1,5 @@
 extends Control
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const CTPositions = preload("res://scripts/ct_positions.gd")
 const PersonalNews = preload("res://scripts/personal_news.gd")
@@ -2090,10 +2091,10 @@ func _build_live_board(parent: Control) -> void:
 				identity_stack.custom_minimum_size.x = 115
 				identity_stack.add_theme_constant_override("separation",0)
 				row.add_child(identity_stack)
-				identity_stack.add_child(player)
+				LevelBadge.attach(identity_stack,player,int(snapshot.get("elo",-1)),ui_language=="ru",115.0,20.0,int(snapshot.get("rank",0)))
 				_add_prospect_badge(identity_stack,prospect)
 			else:
-				row.add_child(player)
+				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",115.0,20.0,int(snapshot.get("rank",0)))
 			var cells: Array[Control] = [player]
 			for j in range(widths.size()):
 				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)

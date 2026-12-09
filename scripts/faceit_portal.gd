@@ -1,4 +1,5 @@
 extends RefCounted
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 
@@ -70,9 +71,16 @@ static func header(ui) -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	line(ui,text,"FACEIT  /  CS2",12,ORANGE,true)
-	line(ui,text,Accounts.nickname(c) if Accounts.signed_in(c) else words(ui,"SIGN IN","ВОЙТИ В АККАУНТ"),25,WHITE,true)
 	if Accounts.signed_in(c):
-		line(ui,text,"%s · %d ELO · EU CENTRAL" % [Rules.label(int(profile["elo"])),int(profile["elo"])],14,ORANGE,true)
+		var name_row:=HBoxContainer.new()
+		name_row.add_theme_constant_override("separation",5)
+		text.add_child(name_row)
+		name_row.add_child(LevelBadge.make(int(profile["elo"]),ui.ui_language=="ru",26.0))
+		line(ui,name_row,Accounts.nickname(c),25,WHITE,true)
+	else:
+		line(ui,text,words(ui,"SIGN IN","ВОЙТИ В АККАУНТ"),25,WHITE,true)
+	if Accounts.signed_in(c):
+		line(ui,text,"%s · %d ELO · EU CENTRAL" % ["LVL %d"%LevelBadge.level(int(profile["elo"])),int(profile["elo"])],14,ORANGE,true)
 		line(ui,text,words(ui,"LOCAL PLATFORM SESSION","ЛОКАЛЬНАЯ СЕССИЯ ПЛАТФОРМЫ"),10,MUTED)
 	else:
 		line(ui,text,words(ui,"Your career and account data stay saved.","Данные карьеры и аккаунтов сохраняются."),12,MUTED)
@@ -202,7 +210,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	text.add_theme_constant_override("separation",3)
 	if not compact: line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
 	ProfileName.add(ui,text,profile,str(profile["name"]),26 if compact else 30,WHITE,240.0)
-	line(ui,text,"%d ELO · %s · EU %s" % [int(profile["elo"]),Rules.label(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
+	line(ui,text,"%d ELO · %s · EU %s" % [int(profile["elo"]),"LVL %d"%LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	var buttons := HFlowContainer.new()
 	text.add_child(buttons)
 	if str(profile["id"])=="you" and Accounts.signed_in(ui.career):
@@ -274,9 +282,9 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			nick.custom_minimum_size.y = 24
 			nick.clip_text = true
 			nick.disabled = live or id.is_empty()
-			info.add_child(nick)
+			LevelBadge.attach(info,nick,int(player.get("elo",-1)),ui.ui_language=="ru",0.0,24.0,int(player.get("rank",0)))
 			ui._add_prospect_badge(info,preload("res://scripts/player_attributes.gd").prospect_kind(player))
-			line(ui,info,"%d ELO · %s · #%d" % [int(player.get("elo",0)),Rules.label(int(player.get("elo",650))),int(player.get("rank",0))],11,ORANGE,true)
+			line(ui,info,"%d ELO · %s · #%d" % [int(player.get("elo",0)),"LVL %d"%LevelBadge.level(int(player.get("elo",650))),int(player.get("rank",0))],11,ORANGE,true)
 			var stats: Dictionary = player.get("stats",{})
 			line(ui,entry,"%d %s · %s" % [int(player.get("matches",0)),words(ui,"MATCHES","МАТЧЕЙ"),str(player.get("role",player.get("preferred_role","")))],11,MUTED)
 			if int(stats.get("count",0))>0:
@@ -571,9 +579,15 @@ static func dashboard(ui) -> void:
 	season_card.add_child(season_link)
 	var rank_card := panel(ui,strip,words(ui,"SKILL LEVEL","УРОВЕНЬ НАВЫКА"))
 	var elo := int(c["elo"])
-	line(ui,rank_card,"LVL %d   ·   %d ELO" % [Rules.level(elo),elo],25,ORANGE,true)
-	rank_card.add_child(ui._progress(ui._tier_progress(),ORANGE))
-	var next_elo := Rules.next_elo(elo)
+	var rank_line:=HBoxContainer.new()
+	rank_card.add_child(rank_line)
+	rank_line.add_child(LevelBadge.make(elo,ui.ui_language=="ru",30.0,rank))
+	line(ui,rank_line,"LVL %d · %d ELO" % [LevelBadge.level(elo),elo],25,ORANGE,true)
+	var current:=LevelBadge.level(elo)
+	var lower:=100 if current==1 else (int(Rules.LEVEL_MAX[current-2])+1 if current<=10 else int(LevelBadge.EXTENDED_MAX[current-11])+1)
+	var next_elo:=int(Rules.LEVEL_MAX[current-1])+1 if current<10 else (int(LevelBadge.EXTENDED_MAX[current-10])+1 if current<20 else elo)
+	var progress:=100.0 if current==20 else 100.0*float(elo-lower)/maxf(1.0,float(next_elo-lower))
+	rank_card.add_child(ui._progress(clampf(progress,0.0,100.0),ORANGE))
 	line(ui,rank_card,words(ui,"Next level","До следующего уровня")+": "+str(next_elo-elo)+" ELO" if next_elo>elo else words(ui,"Highest level","Максимальный уровень"),12,MUTED)
 	var rank_link := orange_button(ui,"EU #%d   ·   "%rank+words(ui,"RANKING","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER"),false)
 	rank_link.disabled = ui.match_busy or ui.activity_busy
@@ -629,7 +643,7 @@ static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dic
 	row.add_child(Art.view(Art.map_art("MIRAGE"),Vector2(88,64)))
 	var text := _column(row,130)
 	line(ui,text,"CS2 5V5",19,WHITE,true)
-	line(ui,text,"%d ELO · LVL %d · EU %s" % [int(profile["elo"]),Rules.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],16,ORANGE,true)
+	line(ui,text,"%d ELO · LVL %d · EU %s" % [int(profile["elo"]),LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],16,ORANGE,true)
 	line(ui,text,words(ui,"Matches","Матчи")+": "+str(profile["matches"]),12,MUTED)
 	_metric_row(ui,card,profile,stats)
 	_results(ui,card,profile)

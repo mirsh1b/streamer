@@ -1,4 +1,5 @@
 extends RefCounted
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 
@@ -21,6 +22,8 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	nick.mouse_filter=Control.MOUSE_FILTER_PASS
 	nick.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	if int(profile.get("elo",-1))>=100:
+		row.add_child(LevelBadge.make(int(profile["elo"]),str(ui.ui_language)=="ru",24.0))
 	row.add_child(nick)
 	if kind.is_empty():
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL

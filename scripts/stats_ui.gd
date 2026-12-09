@@ -1,4 +1,5 @@
 extends RefCounted
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const Stats = preload("res://scripts/career_stats.gd")
@@ -46,16 +47,16 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 		parent.add_child(grid)
 	return grid
 
-static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "") -> void:
+static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0) -> void:
 	if not flagged and not smurf and prospect.is_empty():
-		table.add_child(profile)
+		LevelBadge.attach(table,profile,elo,ui.ui_language=="ru",width,20.0,rank)
 		return
 	var stack := VBoxContainer.new()
 	stack.custom_minimum_size.x = width
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 2)
 	table.add_child(stack)
-	stack.add_child(profile)
+	LevelBadge.attach(stack,profile,elo,ui.ui_language=="ru",width,20.0,rank)
 	if not prospect.is_empty():
 		var badge: Label = ui._label(Attributes.prospect_label(prospect,ui.ui_language),11,Attributes.prospect_color(prospect),true)
 		badge.name = "TalentBadge"
@@ -71,12 +72,12 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 	warning.mouse_filter = Control.MOUSE_FILTER_PASS
 	stack.add_child(warning)
 
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "") -> void:
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0) -> void:
 	for i in range(values.size()):
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_player_cell(ui, table, profile, flagged, 138.0, smurf, prospect)
+			_player_cell(ui, table, profile, flagged, 138.0, smurf, prospect, elo, rank)
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -201,8 +202,8 @@ static func build_ladder(ui) -> void:
 		player_button.custom_minimum_size = Vector2(120, 26)
 		player_button.clip_text = true
 		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
-		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)))
-		_cells(ui, table, [entry["level"], str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
+		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
+		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
 	var footer := _row(card)
@@ -373,6 +374,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		table.add_theme_constant_override("h_separation", 8)
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
+			var snapshot := LevelBadge.snapshot(result.get("lobby",{}),str(p["id"]))
 			var display_name := NPCParties.label(result.get("lobby",{}),str(p["id"])) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])))
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])), int(snapshot.get("elo",-1)), int(snapshot.get("rank",0)))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
