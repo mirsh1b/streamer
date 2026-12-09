@@ -17,8 +17,22 @@ func create_app() -> void:
 	await process_frame
 
 func click(id: String) -> void:
+	# A failed launch opens a real modal. Dismiss it before clicking another control.
+	var dialog := app.get_node_or_null("LaunchDiagnostics") as AcceptDialog
+	if is_instance_valid(dialog):
+		assert(dialog.visible)
+		dialog.hide()
+		dialog.confirmed.emit()
+		await process_frame
+		await process_frame
+		assert(not is_instance_valid(dialog),"Launch diagnostics must release modal input")
+	await process_frame
+	await process_frame
 	var b := app.find_child(id,true,false) as BaseButton
 	assert(b!=null and b.is_visible_in_tree() and not b.disabled,"Button unavailable: "+id)
+	var fired := [false]
+	var observe := func(): fired[0]=true
+	b.pressed.connect(observe,CONNECT_ONE_SHOT)
 	var pos := b.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position=pos
@@ -32,6 +46,7 @@ func click(id: String) -> void:
 	ev.pressed=false
 	root.push_input(ev,true)
 	await process_frame
+	assert(fired[0],"Pointer click did not activate "+id+" · status="+app.status.text)
 	if id=="Play":
 		for i in range(600):
 			if not app.launching: break
