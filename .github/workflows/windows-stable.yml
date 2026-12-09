@@ -101,6 +101,7 @@ jobs:
           (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
           print("PASS: verified exact Windows-tested EXE and extracted matching PCK", sha)
           PY
+          python launcher/patch_index.py "$RUNNER_TEMP/nr-publish"
       - name: Publish immutable game release and advance launcher pointer
         env:
           SOURCE_SHA: ${{ steps.candidate.outputs.sha }}

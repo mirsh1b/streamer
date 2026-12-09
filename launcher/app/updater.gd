@@ -2,6 +2,7 @@ extends RefCounted
 const BASE := "https://github.com/mirsh1b/streamer/releases/"
 const ROOT := "user://versions"
 const FILES := ["NextRound.exe", "NextRound.pck"]
+const PatchData = preload("res://patch_data.gd")
 
 static func hex(value: String, length: int) -> bool:
 	if value.length() != length: return false
@@ -19,6 +20,7 @@ static func valid(m: Variant) -> bool:
 		if not hex(str(f.get("sha256", "")),64): return false
 		var size = f.get("size")
 		if not (size is int or size is float) or not is_finite(float(size)) or float(size) <= 0 or float(size) > 4000000000 or float(size) != floor(float(size)): return false
+	if m.has("patch_chunks") and (str(m.get("channel",""))!="windows-smoke-tested" or not PatchData.valid(m["patch_chunks"],int(m["files"]["NextRound.exe"]["size"]))): return false
 	return true
 
 static func directory(m: Dictionary) -> String:

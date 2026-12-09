@@ -2,6 +2,7 @@ extends Control
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
 const Build = preload("res://build_version.gd")
+const PatchData = preload("res://patch_data.gd")
 const ORANGE := Color("ff5700")
 const WHITE := Color("f6f6f7")
 const MUTED := Color("a5a6ad")
@@ -865,6 +866,8 @@ func install(m: Dictionary) -> bool:
 	percent.text = "0%"
 	download_total = 0
 	download_done = 0
+	if U.valid(local) and local["commit"]!=m["commit"] and m.has("patch_chunks"):
+		return await install_incremental(m,folder)
 	# Reuse identical verified files from the active or previous installation.
 	var pending_files: Array[String] = []
 	var candidates := [local,U.read("user://current.bak")]
@@ -918,6 +921,9 @@ func install(m: Dictionary) -> bool:
 			refresh()
 			return false
 		download_done += size
+	return finish_install(m)
+
+func finish_install(m: Dictionary) -> bool:
 	if not U.activate(m):
 		busy = false
 		status.text = "Не удалось активировать сборку"
@@ -934,6 +940,104 @@ func install(m: Dictionary) -> bool:
 	log_download("Активирована сборка " + str(m["commit"]))
 	refresh()
 	return true
+
+# A single click locks the chosen release. New releases cannot change these
+# URLs or invalidate progress. No full-download fallback on a failed delta.
+func install_incremental(m: Dictionary, folder: String) -> bool:
+	var target := folder.path_join("NextRound.exe")
+	var stage := target+".part"
+	var size := int(m["files"]["NextRound.exe"]["size"])
+	var hash := str(m["files"]["NextRound.exe"]["sha256"])
+	if not file_matches(target,size,hash):
+		status.text = "Подготовка патча…"
+		details.text = "Сравнение с установленными файлами"
+		var old := U.directory(local).path_join("NextRound.exe")
+		var worker := Thread.new()
+		var err := worker.start(Callable(PatchData,"prepare").bind(old,local.get("patch_chunks",[]),stage,m["patch_chunks"],size))
+		if err!=OK: return patch_failed("Не удалось запустить подготовку патча")
+		while worker.is_alive(): await get_tree().process_frame
+		var plan: Dictionary = worker.wait_to_finish()
+		if plan.has("error"): return patch_failed(str(plan["error"]))
+		download_total=int(plan["bytes"])
+		download_done=0
+		log_download("Патч: %d байт из старой версии, %d сохранено, %d требуется скачать" % [plan["reused"],plan["resumed"],download_total])
+		status.text = "Загрузка только изменений"
+		details.text = "Нужно скачать %.1f МБ из %.1f МБ" % [float(download_total)/1048576.0,float(size)/1048576.0]
+		speed_sample_ms=0
+		var missing: Array = plan["missing"]
+		for offset in range(0,missing.size(),6):
+			range_jobs.clear()
+			for i in range(offset,mini(offset+6,missing.size())):
+				var job: Dictionary=missing[i]
+				job["path"]=stage+".delta-%d"%i
+				job["ok"]=false
+				job["request"]=null
+				range_jobs.append(job)
+			downloading=true
+			for attempt in range(2):
+				for job in range_jobs:
+					if not job["ok"]: start_range(job,_asset_url(m,"NextRound.exe"),size)
+				while true:
+					var pending := false
+					for job in range_jobs:
+						if job["done"]: continue
+						var request: HTTPRequest=job["request"]
+						var received := request.get_downloaded_bytes()
+						if received>int(job["last_bytes"]):
+							job["last_bytes"]=received
+							job["last_progress"]=Time.get_ticks_msec()
+						elif Time.get_ticks_msec()-int(job["last_progress"])>=stall_limit_ms():
+							request.cancel_request()
+							job["done"]=true
+							job["ok"]=false
+							continue
+						pending=true
+					if not pending: break
+					await get_tree().process_frame
+				var failed := false
+				for job in range_jobs:
+					var request: HTTPRequest=job["request"]
+					if is_instance_valid(request): request.queue_free()
+					job["request"]=null
+					if job.get("applied",false): continue
+					if job["ok"] and PatchData.apply_range(stage,str(job["path"]),job):
+						job["applied"]=true
+					else:
+						job["ok"]=false
+						failed=true
+					DirAccess.remove_absolute(str(job["path"]))
+				if not failed: break
+				if attempt==0: await get_tree().create_timer(0.5).timeout
+			downloading=false
+			var failed := false
+			for job in range_jobs:
+				if job.get("applied",false): download_done+=int(job["size"])
+				else: failed=true
+			range_jobs.clear()
+			if failed: return patch_failed("Не все части получены. Нажми «Обновить» для продолжения.")
+			await get_tree().process_frame
+		status.text = "Проверка собранного EXE…"
+		await get_tree().process_frame
+		if not file_matches(stage,size,hash): return patch_failed("Контрольная сумма патча не совпала. Старая версия сохранена.")
+		if DirAccess.rename_absolute(stage,target)!=OK: return patch_failed("Не удалось завершить запись EXE")
+	var pack := folder.path_join("NextRound.pck")
+	var pack_size := int(m["files"]["NextRound.pck"]["size"])
+	var pack_hash := str(m["files"]["NextRound.pck"]["sha256"])
+	if not file_matches(pack,pack_size,pack_hash):
+		status.text = "Извлечение игрового пакета…"
+		details.text = "Без повторного скачивания PCK"
+		await get_tree().process_frame
+		if not U.extract_pack(target,pack+".part",pack_size,pack_hash) or DirAccess.rename_absolute(pack+".part",pack)!=OK:
+			return patch_failed("Не удалось проверить игровой пакет. Старая версия сохранена.")
+	return finish_install(m)
+
+func patch_failed(message: String) -> bool:
+	downloading=false
+	busy=false
+	status.text="Обновление приостановлено"
+	report_download_error(message)
+	refresh()
+	return false
 
 func rollback() -> void:
 	if busy or _game_running():
