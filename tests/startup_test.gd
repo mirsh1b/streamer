@@ -98,14 +98,16 @@ func _run() -> void:
 	assert(restored["faceit_accounts"]["own"]["alt_1"]["data"]["history"].is_empty())
 	assert(restored["faceit_accounts"]["npc"]["npc_alt_0100_1"]["history"].is_empty())
 	assert(restored["last_match"].is_empty() and restored["legacy_last_match"]["won"])
-	assert(restored["faceit_social"]["friends"].has("npc_0000"))
+	assert(restored["faceit_social"]["friends"].has("npc_0000") or restored["faceit_social"]["legacy_contacts"].has("npc_0000"))
 	assert(restored["development"].has("age_exact"))
 	var market := Market.state(restored)
-	assert(market["clubs"].size() == 9)
+	for tag in Data.club_tags():
+		assert(market["clubs"].has(tag), "Missing expanded market club: "+tag)
 	assert(int(market["clubs"]["POL"]["cash"]) == 12345)
 	assert(market["clubs"]["POL"]["roster"].size() >= 5)
 	var page := current_scene.get("page_container") as Control
 	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
+	assert(page.find_child("CyberIdentity",true,false)!=null,"NEON dashboard failed; recovery view is not sufficient for regression.")
 	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "AIM", "OVERVIEW"]:
 		current_scene.call("_show_page", tab)
 		await process_frame

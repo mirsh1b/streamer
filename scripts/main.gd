@@ -1,7 +1,8 @@
 extends Control
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
-const CyberDashboard = preload("res://scripts/cyber_dashboard.gd")
+var cyber_dashboard_script
+var cyber_dashboard_checked := false
 const CyberCareer = preload("res://scripts/cyber_career_ui.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
@@ -231,9 +232,10 @@ func _initialize_career_market() -> void:
 		return
 	print("Restoring club market")
 	var clubs := ClubMarket.state(career)
-	if clubs.get("clubs", {}).size() != GameData.scene_rosters().size() * 3:
-		push_warning("Club market is incomplete; career remains open. Market data will be retried on access.")
-		return
+	for tag in GameData.club_tags():
+		if not clubs.get("clubs",{}).has(tag):
+			push_warning("Club market is incomplete: "+tag+". Career remains open.")
+			return
 	print("Restoring scouting offers")
 	var pro_script: Script = ResourceLoader.load("res://scripts/pro_career.gd", "Script") as Script
 	if pro_script == null or not pro_script.can_instantiate():
@@ -534,7 +536,9 @@ func _show_page(page_id: String) -> void:
 		"SOCIAL":
 			top_title.text = "FRIENDS"
 			FaceitUI.social(self)
-			CyberDashboard.social_extras(self)
+			var dashboard = _cyber_dashboard()
+			if dashboard != null:
+				dashboard.social_extras(self)
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
 			StatsUI.build_ladder(self)
@@ -680,10 +684,37 @@ func _return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 
+func _cyber_dashboard():
+	if not cyber_dashboard_checked:
+		cyber_dashboard_checked = true
+		var candidate: Script = ResourceLoader.load("res://scripts/cyber_dashboard.gd","Script") as Script
+		if candidate != null and candidate.can_instantiate():
+			cyber_dashboard_script = candidate
+		else:
+			push_warning("Optional NEON dashboard could not compile; using the recovery overview.")
+	return cyber_dashboard_script
+
 func _build_overview() -> void:
 	overview_complete = false
-	CyberDashboard.overview(self)
-	overview_complete = true
+	var dashboard = _cyber_dashboard()
+	if dashboard != null:
+		dashboard.overview(self)
+	var complete := true
+	for panel_name in ["CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
+		if page_container.find_child(panel_name,true,false) == null:
+			complete = false
+			break
+	if not complete:
+		for child in page_container.get_children():
+			page_container.remove_child(child)
+			child.queue_free()
+		_add_page_header("NEXT ROUND","OVERVIEW","Dashboard recovery mode. Career data is retained.")
+		var summary := _card(page_container,"PLAYER STATUS",ContractData.status(career),0)
+		summary.add_child(_label(str(career.get("player_name","ROOKIE")),24,TEXT,true))
+		summary.add_child(_label("%d ELO · %s %d" % [int(career.get("elo",650)),_t("DAY"),int(career.get("day",1))],16,ACCENT,true))
+		for target in ["FACEIT","CAREER","CALENDAR","TRAINING","SOCIAL","LIVE"]:
+			summary.add_child(_button(target,Callable(self,"_show_page").bind(target),false))
+	overview_complete = page_container.get_child_count()>0
 
 
 func _build_faceit() -> void:
@@ -2712,8 +2743,17 @@ func _build_live_matches() -> void:
 			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
 		return
 	var workspace := CyberDesign.row(page_container, CyberDesign.width(self)>=850.0)
-	CyberDashboard.live_list(self, workspace, true)
-	CyberDashboard.friends(self, workspace)
+	var dashboard = _cyber_dashboard()
+	if dashboard != null:
+		dashboard.live_list(self,workspace,true)
+		dashboard.friends(self,workspace)
+	else:
+		for game in live_world.top_games(career):
+			var lobby: Dictionary = game["lobby"]
+			var result: Dictionary = live_world.match_result(game)
+			var card := _card(workspace,str(lobby["map"]),"LIVE",0)
+			card.add_child(_label("%d : %d" % [int(result["our_score"]),int(result["enemy_score"])],20,ACCENT,true))
+			card.add_child(_button("WATCH",Callable(self,"_watch_live").bind(str(game["id"])),true))
 
 
 func _choose_negotiation_style(index: int) -> void:

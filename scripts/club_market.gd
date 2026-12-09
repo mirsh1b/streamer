@@ -37,7 +37,13 @@ static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration
 static func state(c: Dictionary) -> Dictionary:
 	var current: Dictionary = c.get("club_market", {}) if c.get("club_market", {}) is Dictionary else {}
 	if bool(current.get("startup_schema_v2", false)) and current.get("clubs", {}) is Dictionary:
-		return current
+		var complete := true
+		for tag in Data.club_tags():
+			if not current["clubs"].has(tag):
+				complete = false
+				break
+		if complete:
+			return current
 	var index := _profile_index(c)
 	var by_name := {}
 	for p in index.values():

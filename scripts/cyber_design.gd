@@ -129,7 +129,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	frame.add_theme_stylebox_override("panel", panel(CYAN, true))
 	parent.add_child(frame)
 	var art := TextureRect.new()
-	art.texture = preload("res://assets/cyber_header.svg")
+	art.texture = header_texture()
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,3 +190,21 @@ static func profile_icon() -> Texture2D:
 		if image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="#d6e8f6" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21V18Q4 13 12 13T20 18V21Z"/></g></svg>') == OK:
 			_profile_icon = ImageTexture.create_from_image(image)
 	return _profile_icon
+
+
+static var _header_texture: Texture2D
+static var _header_checked := false
+
+static func header_texture() -> Texture2D:
+	if _header_checked:
+		return _header_texture
+	_header_checked = true
+	var path := "res://assets/cyber_header.svg"
+	if ResourceLoader.exists(path,"Texture2D"):
+		_header_texture = ResourceLoader.load(path,"Texture2D") as Texture2D
+	elif FileAccess.file_exists(path):
+		var source := FileAccess.get_file_as_string(path)
+		var image := Image.new()
+		if not source.is_empty() and image.load_svg_from_string(source) == OK:
+			_header_texture = ImageTexture.create_from_image(image)
+	return _header_texture

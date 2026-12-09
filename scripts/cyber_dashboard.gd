@@ -33,6 +33,7 @@ static func overview(ui) -> void:
 	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
 	trend.name = "CyberElo"
 	var graph := Graph.new()
+	graph.language = str(ui.ui_language)
 	trend.add_child(graph)
 	graph.set_values(c.get("match_archive", []))
 	today(ui, analytics)

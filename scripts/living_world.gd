@@ -48,7 +48,13 @@ static func ensure(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("living_world", {}) if c.get("living_world", {}) is Dictionary else {}
 	var day := int(c.get("day", 1))
 	if not s.is_empty():
-		if not bool(s.get("startup_schema_v3", false)):
+		var repair := not bool(s.get("startup_schema_v3", false))
+		if not repair:
+			for tag in Data.club_tags():
+				if not s.get("clubs",{}).has(tag):
+					repair = true
+					break
+		if repair:
 			var defaults := {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0}
 			for key in defaults:
 				if not s.has(key) or not Schema.compatible(s[key], defaults[key]):

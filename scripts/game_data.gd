@@ -804,3 +804,11 @@ static func scene_rosters() -> Array[Dictionary]:
 			]
 		}
 	]
+
+
+static func club_tags() -> Array[String]:
+	var tags: Array[String] = []
+	for division in scene_rosters():
+		for club in division["teams"]:
+			tags.append(str(club["tag"]))
+	return tags
