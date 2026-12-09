@@ -1,0 +1,98 @@
+extends RefCounted
+
+# Persistent mail is a presentation of real career events, never an independent offer generator.
+const LIMIT := 180
+
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c.get("player_mail",{}) if c.get("player_mail",{}) is Dictionary else {}
+	if not s.get("messages") is Array: s["messages"]=[]
+	if not s.get("seen") is Dictionary: s["seen"]={}
+	if not s.has("serial"): s["serial"]=0
+	c["player_mail"]=s
+	return s
+
+static func send(c: Dictionary,key: String,kind: String,sender: String,subject: String,detail: String = "",tag: String = "",expires: int = 0,day: int = -1,terms: Dictionary = {}) -> void:
+	var s := state(c)
+	if s["seen"].has(key): return
+	s["seen"][key]=int(c.get("day",1))
+	s["serial"]=int(s["serial"])+1
+	var m := {"id":int(s["serial"]),"kind":kind,"sender":sender,"subject":subject,"detail":detail,"tag":tag,"expires":expires,"day":int(c.get("day",1)) if day<0 else day,"read":false,"terms":terms.duplicate(true),"archived":false,"status":""}
+	s["messages"].push_front(m)
+	while s["messages"].size()>LIMIT: s["messages"].pop_back()
+	# Keep deduplication longer than an offer can be valid, without growing saves forever.
+	if s["seen"].size()>LIMIT*4:
+		var cutoff := int(c.get("day",1))-120
+		for k in s["seen"].keys():
+			if int(s["seen"][k])<cutoff: s["seen"].erase(k)
+		while s["seen"].size()>LIMIT*4: s["seen"].erase(s["seen"].keys()[0])
+
+static func opportunity_key(kind: String,tag: String,expires: int) -> String:
+	return "%s:%s:%d" % [kind,tag,expires]
+
+static func sync(c: Dictionary) -> void:
+	var s := state(c)
+	var p: Dictionary = c.get("pro_career",{}) if c.get("pro_career",{}) is Dictionary else {}
+	var day := int(c.get("day",1))
+	if not bool(s.get("introduced",false)):
+		s["introduced"]=true
+		send(c,"welcome","INFO","NEXT ROUND","WELCOME_MAIL")
+		# Existing saves keep their current invitations; past log entries are imported once.
+		var old: Array = p.get("events",[]).duplicate()
+		old.reverse()
+		for event in old:
+			var line := str(event)
+			if not line.contains("invitation from") and not line.contains("contract offer from"):
+				send(c,"legacy:"+line,"CAREER","Career office","CAREER_UPDATE",line)
+	for spec in [["TRIAL","invitations","TRIAL_INVITE"],["OFFER","offers","CONTRACT_OFFER"]]:
+		var kind: String = spec[0]
+		for entry in p.get(spec[1],[]):
+			if not entry is Dictionary: continue
+			var tag := str(entry.get("tag",""))
+			var expires := int(entry.get("expires",0))
+			if tag.is_empty() or expires<=day: continue
+			var key := opportunity_key(kind,tag,expires)
+			send(c,key,kind,tag,str(spec[2]),"",tag,expires,-1,entry)
+			if expires-day==1:
+				send(c,"reminder:"+key,"INFO",tag,"EXPIRY_REMINDER","",tag,expires)
+	# Reconcile status with authoritative career state, including choices made in Transfers.
+	for m in s["messages"]:
+		if not m is Dictionary or str(m.get("kind","")) not in ["TRIAL","OFFER"] or not str(m.get("status","")).is_empty(): continue
+		var active := opportunity(c,m)
+		if not active.is_empty(): continue
+		if int(m.get("expires",0))<=day: m["status"]="EXPIRED"
+		else: m["status"]="CLOSED"
+
+static func opportunity(c: Dictionary,m: Dictionary) -> Dictionary:
+	if str(m.get("kind","")) not in ["TRIAL","OFFER"] or not str(m.get("status","")).is_empty(): return {}
+	var p: Dictionary = c.get("pro_career",{})
+	var key := "invitations" if m["kind"]=="TRIAL" else "offers"
+	for entry in p.get(key,[]):
+		if entry is Dictionary and str(entry.get("tag",""))==str(m.get("tag","")) and int(entry.get("expires",0))==int(m.get("expires",-1)) and int(entry["expires"])>int(c.get("day",1)):
+			return entry
+	return {}
+
+static func find(c: Dictionary,id: int) -> Dictionary:
+	for m in state(c)["messages"]:
+		if m is Dictionary and int(m.get("id",0))==id: return m
+	return {}
+
+static func unread(c: Dictionary) -> int:
+	var count := 0
+	for m in state(c)["messages"]:
+		if m is Dictionary and not bool(m.get("read",false)) and not bool(m.get("archived",false)): count+=1
+	return count
+
+static func read_all(c: Dictionary) -> void:
+	for m in state(c)["messages"]:
+		if m is Dictionary and not bool(m.get("archived",false)): m["read"]=true
+
+static func note(c: Dictionary,message: String) -> void:
+	if message.begins_with("Direct contract offer from") or message.begins_with("Trial invitation from") or message.begins_with("Amateur cup map"): return
+	if not bool(state(c).get("introduced",false)): sync(c)
+	var legacy_key := "legacy:DAY %d  ·  %s"%[int(c.get("day",1)),message]
+	if state(c)["seen"].has(legacy_key): return
+	send(c,"note:%d:%s"%[int(c.get("day",1)),message],"CAREER","Career office","CAREER_UPDATE",message)
+
+static func dynamic_note(c: Dictionary,kind: String,detail: String) -> void:
+	if kind not in ["TRANSFER APPROVED","TRANSFER REJECTED","TRANSFER REQUEST APPROVED","TRANSFER REQUEST REJECTED","BREAKTHROUGH","GOAL COMPLETED","GOAL MISSED","TRANSFER REQUEST EXPIRED","CAREER CRISIS"]: return
+	send(c,"dynamic:%d:%s:%s"%[int(c.get("day",1)),kind,detail],"CAREER","Career office",kind,detail)

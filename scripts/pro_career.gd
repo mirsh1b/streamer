@@ -1,4 +1,5 @@
 extends RefCounted
+const Mail = preload("res://scripts/player_mail.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStats = preload("res://scripts/pro_stats.gd")
@@ -65,6 +66,7 @@ static func note(c: Dictionary, message: String) -> void:
 	events.push_front("DAY %d  ·  %s" % [int(c["day"]), message])
 	while events.size() > 30:
 		events.pop_back()
+	Mail.note(c,message)
 
 static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	var s := state(c)
@@ -173,6 +175,7 @@ static func scout(c: Dictionary) -> void:
 			else:
 				s["invitations"].append({"tag":tag,"expires":day+10})
 				note(c, "Trial invitation from %s." % tag)
+			Mail.sync(c)
 			if s["invitations"].size() + s["offers"].size() >= 3:
 				break
 		s["next_scout"] = day + maxi(6,14-roundi(Respect.score(c)/12.5))
@@ -204,6 +207,7 @@ static func offers(c: Dictionary) -> Array:
 			var item := _offer(c,str(trial["tag"]))
 			item["expires"] = trial["expires"]
 			s["offers"].append(item)
+			Mail.sync(c)
 	return s["offers"]
 
 static func negotiate(c: Dictionary, tag: String, salary_percent: int, bonus_percent: int) -> bool:
@@ -359,6 +363,16 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		s["earned"] = int(s["earned"]) + amount
 		_market_script().post(c,str(contract["tag"]),"wages",-amount)
 		s["paid_through"] = maxi(int(s["paid_through"]), until)
+		if amount>0:
+			var mail_state := Mail.state(c)
+			var pending: Dictionary=mail_state.get("salary_by_club",{})
+			var club_tag := str(contract["tag"])
+			pending[club_tag]=int(pending.get(club_tag,0))+amount
+			if day%7==0 or day>=int(contract["end"]):
+				for employer in pending:
+					Mail.send(c,"salary:%s:%d"%[employer,day],"INFO",str(employer),"SALARY",str(pending[employer]))
+				pending.clear()
+			mail_state["salary_by_club"]=pending
 		if day >= int(contract["end"]):
 			if not s["loan"].is_empty():
 				var parent: Dictionary = s["loan"]["parent"]
@@ -396,6 +410,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 		note(c, "Trial / offer expired: %s." % trial["tag"])
 		s["trial"] = {}
 	scout(c)
+	Mail.sync(c)
 
 static func _update_selection(c: Dictionary) -> void:
 	var s := state(c)
@@ -439,6 +454,21 @@ static func start_trial(c: Dictionary, tag: String) -> bool:
 			s["invitations"].erase(invitation)
 			note(c, "Started a three-map trial at %s." % tag)
 			return true
+	return false
+
+static func decline_one(c: Dictionary,kind: String,tag: String,expires: int) -> bool:
+	var s := state(c)
+	if kind not in ["TRIAL","OFFER"] or expires<=int(c["day"]): return false
+	var list: Array = s["invitations"] if kind=="TRIAL" else offers(c)
+	for i in range(list.size()):
+		var entry: Dictionary=list[i]
+		if str(entry.get("tag",""))!=tag or int(entry.get("expires",0))!=expires: continue
+		list.remove_at(i)
+		if kind=="OFFER" and bool(s["trial"].get("offer",false)) and str(s["trial"].get("tag",""))==tag:
+			s["trial"]={}
+		note(c,"Declined offer from %s."%tag)
+		s["next_scout"]=maxi(int(s["next_scout"]),int(c["day"])+7)
+		return true
 	return false
 
 static func decline(c: Dictionary) -> void:
@@ -599,6 +629,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 				deal["expires"] = int(c["day"]) + 7
 				DynamicCareer.event(c, "TRIAL PASSED", str(deal["tag"]))
 				note(c, "%s offered you a contract." % deal["tag"])
+				offers(c)
 			else:
 				DynamicCareer.event(c, "TRIAL FAILED", str(deal["tag"]))
 				note(c, "%s declined after the trial." % deal["tag"])

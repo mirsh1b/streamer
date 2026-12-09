@@ -19,7 +19,7 @@ const ACCENT := Color("#c4f447")
 const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
-const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["PRO_STATS","PRO STATS","ПРО-СТАТИСТИКА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","NOTIFICATIONS","УВЕДОМЛЕНИЯ"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
+const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["PRO_STATS","PRO STATS","ПРО-СТАТИСТИКА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","MAIL","ПОЧТА"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
 	"PRO STATS": "ПРО-СТАТИСТИКА",

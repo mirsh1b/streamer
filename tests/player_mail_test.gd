@@ -1,0 +1,110 @@
+extends SceneTree
+const Mail = preload("res://scripts/player_mail.gd")
+const Pro = preload("res://scripts/pro_career.gd")
+var game: Control
+var body: Control
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func press(id: String) -> void:
+	var button := body.find_child(id,true,false) as Button
+	assert(is_instance_valid(button) and not button.disabled and button.is_visible_in_tree(),"Unavailable "+id)
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+
+func letter(c: Dictionary,kind: String,tag: String) -> Dictionary:
+	for m in Mail.state(c)["messages"]:
+		if m["kind"]==kind and m["tag"]==tag: return m
+	return {}
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var folder := "user://mail_test_%d" % Time.get_ticks_usec()
+	saves.set("slot_directory",folder)
+	saves.set("legacy_path",folder.path_join("no_legacy.json"))
+	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))==OK)
+	var file := FileAccess.open(str(saves.call("slot_path",1)),FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"MailProbe","elo":1550,"day":100}))
+	file.close()
+	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
+	menu.set("settings_path",folder.path_join("settings.cfg"))
+	menu.set("preferences_path",folder.path_join("ui.cfg"))
+	root.add_child(menu)
+	current_scene=menu
+	var deadline := Time.get_ticks_msec()+30000
+	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline: await process_frame
+	assert(bool(menu.get("menu_boot_complete")))
+	menu.call("_open_slot",1)
+	deadline=Time.get_ticks_msec()+120000
+	while current_scene==menu and Time.get_ticks_msec()<deadline: await process_frame
+	assert(current_scene!=menu and current_scene!=null)
+	game=current_scene as Control
+	assert(bool(game.get("startup_complete")))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1280,720)
+	var c: Dictionary=game.get("career")
+	var p := Pro.state(c)
+	p["invitations"]=[{"tag":"POL","expires":110},{"tag":"NAVI","expires":110}]
+	p["offers"]=[{"tag":"NTH","tier":"T3","expires":101,"daily":20,"duration":56,"win_bonus":10}]
+	p["trial"]={}
+	Mail.sync(c)
+	var before := Mail.state(c)["messages"].size()
+	Mail.sync(c)
+	assert(Mail.state(c)["messages"].size()==before,"Duplicate mail")
+	var a := letter(c,"TRIAL","POL")
+	var b := letter(c,"TRIAL","NAVI")
+	var offer := letter(c,"OFFER","NTH")
+	assert(not a.is_empty() and not b.is_empty() and not offer.is_empty())
+	game.call("_show_page","INBOX")
+	await process_frame
+	await process_frame
+	body=game.get("page_container")
+	assert(body.find_child("PlayerMailbox",true,false)!=null)
+	await press("MailFilter_OFFERS")
+	await press("MailOpen_"+str(b["id"]))
+	assert(b["read"])
+	await press("MailDecline")
+	assert(b["status"]=="DECLINED" and p["invitations"].size()==1)
+	await press("MailOpen_"+str(a["id"]))
+	await press("MailAccept")
+	assert(a["status"]=="ACCEPTED" and p["trial"]["tag"]=="POL")
+	await press("MailOpen_"+str(offer["id"]))
+	assert(body.find_child("MailAccept",true,false)!=null)
+	if DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/mail-contract-1280.png")==OK)
+	c["day"]=101
+	Mail.sync(c)
+	assert(offer["status"]=="EXPIRED")
+	game.call("_show_page","INBOX")
+	await process_frame
+	await process_frame
+	assert(body.find_child("MailAccept",true,false)==null)
+	await press("MailArchive")
+	assert(offer["archived"])
+	await press("MailFilter_ARCHIVE")
+	await press("MailOpen_"+str(offer["id"]))
+	await press("MailArchive")
+	assert(not offer["archived"])
+	await press("MailFilter_ALL")
+	await press("MailReadAll")
+	assert(Mail.unread(c)==0)
+	assert(saves.call("save_career",c))
+	var loaded: Dictionary=saves.call("load_career")
+	assert(Mail.find(loaded,int(a["id"]))["status"]=="ACCEPTED")
+	assert(Mail.unread(loaded)==0)
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/mail-inbox-1280.png")==OK)
+	game.queue_free()
+	await process_frame
+	saves.call("leave_slot")
+	assert(saves.call("delete_slot",1))
+	print("PASS: real career mailbox, deduplication, independent decline, trial acceptance, expiry, archive, read counts and save round trip")
+	quit()

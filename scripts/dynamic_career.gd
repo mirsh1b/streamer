@@ -1,4 +1,5 @@
 extends RefCounted
+const Mail = preload("res://scripts/player_mail.gd")
 
 const Ledger = preload("res://scripts/career_contract_data.gd")
 const ConditionModel = preload("res://scripts/player_form.gd")
@@ -55,6 +56,7 @@ static func event(c: Dictionary, kind: String, detail: String = "") -> void:
 	log.push_front({"day":int(c.get("day",1)),"kind":kind,"detail":detail})
 	while log.size() > 60:
 		log.pop_back()
+	Mail.dynamic_note(c,kind,detail)
 
 static func _motivate(s: Dictionary, delta: float) -> void:
 	s["motivation"] = snappedf(clampf(float(s["motivation"])+delta,0.0,100.0),0.1)

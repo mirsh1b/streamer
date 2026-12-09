@@ -1,4 +1,5 @@
 extends RefCounted
+const Mail = preload("res://scripts/player_mail.gd")
 
 const ContractData = preload("res://scripts/career_contract_data.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -200,6 +201,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var age := int(Attributes.ensure(c)["age"])
 			if age > previous_age:
 				record(c, "BIRTHDAY", stamp(c), "%d" % age)
+				Mail.send(c,"birthday:%d"%age,"INFO","NEXT ROUND","BIRTHDAY",str(age))
 			s["training"] = 0
 			s["matches"] = 0
 			s["aim"] = 0

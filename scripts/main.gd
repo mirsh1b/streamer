@@ -1,4 +1,10 @@
 extends Control
+const PlayerMail = preload("res://scripts/player_mail.gd")
+const MailUI = preload("res://scripts/player_mail_ui.gd")
+var mail_filter := "ALL"
+var mail_selected := 0
+var mail_page := 0
+var mail_notice := ""
 const NPCActivity = preload("res://scripts/npc_activity.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
@@ -264,6 +270,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Restoring professional contract data"
 	ContractData.state(career)
+	PlayerMail.sync(career)
 	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)
 	Awards.close_before(career, int(career["day"]))
@@ -682,7 +689,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "CALENDAR"
 			_build_calendar()
 		"INBOX":
-			top_title.text = "NOTIFICATIONS"
+			top_title.text = "ПОЧТА" if ui_language=="ru" else "MAIL"
 			_build_inbox()
 		"MENU":
 			top_title.text = "INTERFACE SETTINGS"
@@ -2734,8 +2741,81 @@ func _t(value: String) -> String:
 	return InterfaceUI.translate(value, ui_language)
 
 
+func _mail_refresh() -> void:
+	if active_page!="INBOX": return
+	_show_page("INBOX")
+	page_scroll.set_deferred("scroll_vertical",0)
+
+func _mail_save() -> void:
+	if not SaveManager.queue_autosave(career):
+		mail_notice = "Не удалось поставить сохранение в очередь." if ui_language=="ru" else "Could not queue save."
+
+func _mail_open(id: int) -> void:
+	if match_busy or activity_busy or planner_running: return
+	mail_selected=id
+	mail_notice=""
+	var m := PlayerMail.find(career,id)
+	if not m.is_empty() and not bool(m.get("read",false)):
+		m["read"]=true
+		_mail_save()
+	_mail_refresh()
+
+func _mail_filter(value: String) -> void:
+	mail_filter=value
+	mail_page=0
+	mail_selected=0
+	mail_notice=""
+	_mail_refresh()
+
+func _mail_page(delta: int) -> void:
+	mail_page=maxi(0,mail_page+delta)
+	mail_selected=0
+	_mail_refresh()
+
+func _mail_read_all() -> void:
+	if match_busy or activity_busy or planner_running: return
+	PlayerMail.read_all(career)
+	_mail_save()
+	_mail_refresh()
+
+func _mail_action(action: String,id: int) -> void:
+	if match_busy or activity_busy or planner_running: return
+	var m := PlayerMail.find(career,id)
+	if m.is_empty(): return
+	var active := PlayerMail.opportunity(career,m)
+	mail_notice=""
+	if action=="archive":
+		if not active.is_empty(): return
+		m["archived"]=not bool(m.get("archived",false))
+		m["read"]=true
+		mail_selected=0
+		_mail_save()
+	else:
+		var ok := false
+		if not active.is_empty():
+			if action=="accept":
+				ok=ProCareer.start_trial(career,str(m["tag"])) if m["kind"]=="TRIAL" else ProCareer.sign(career,str(m["tag"]))
+			elif action=="decline":
+				ok=ProCareer.decline_one(career,str(m["kind"]),str(m["tag"]),int(m["expires"]))
+		if ok:
+			m["status"]="ACCEPTED" if action=="accept" else "DECLINED"
+			m["read"]=true
+			mail_notice="Решение сохранено." if ui_language=="ru" else "Decision recorded."
+			PlayerMail.sync(career)
+			if not SaveManager.save_career(career):
+				mail_notice="Ошибка сохранения — решение только в памяти." if ui_language=="ru" else "Save failed — decision only in memory."
+		else:
+			mail_notice="Предложение недоступно или условия не выполнены." if ui_language=="ru" else "Offer unavailable or requirements not met."
+	_mail_refresh()
+
 func _build_inbox() -> void:
-	_add_page_header("NOTIFICATIONS", "Career inbox", "Recent match results and club messages.")
+	ProCareer.offers(career)
+	_add_page_header("ПОЧТА" if ui_language=="ru" else "MAIL", "Почта игрока" if ui_language=="ru" else "Player mailbox", "Приглашения, контракты и личные сообщения." if ui_language=="ru" else "Invitations, contracts and personal messages.")
+	if not mail_notice.is_empty():
+		page_container.add_child(_label(mail_notice,14,ACCENT,true))
+	MailUI.build(self,page_container)
+	var other := _label("Другие уведомления" if ui_language=="ru" else "Other notifications",18,TEXT,true)
+	page_container.add_child(other)
 	var club := _card(page_container, "CLUB INBOX", "", 0)
 	var dynamic_news: Array = DynamicCareer.state(career)["events"]
 	for index in range(mini(5, dynamic_news.size())):
@@ -2916,16 +2996,20 @@ func _refresh_clock() -> void:
 		cyber_balance_label.text = "$%d" % int(ContractData.state(career)["balance"])
 	if is_instance_valid(cyber_notices):
 		var social: Dictionary = career.get("faceit_social",{})
-		var pending := 0
+		var unread := PlayerMail.unread(career)
+		var pending := unread
 		if FaceitAccounts.signed_in(career):
-			pending = social.get("invites",[]).size()
+			pending += social.get("invites",[]).size()
 			var requests: Dictionary = social.get("friend_requests",{})
 			for entry in requests.values():
 				if entry is Dictionary and entry.get("status","")=="INCOMING":
 					pending += 1
 		cyber_notices.text = str(pending) if pending>0 else ""
-		cyber_notices.tooltip_text = _t("NOTIFICATIONS") + (" · %d" % pending if pending>0 else "")
+		cyber_notices.tooltip_text = ("Почта и уведомления" if ui_language=="ru" else "Mail and notifications") + (" · %d" % pending if pending>0 else "")
 		cyber_notices.custom_minimum_size.x = 54 if pending>0 else 38
+		var mail_nav := nav_buttons.get("INBOX") as Button
+		if is_instance_valid(mail_nav):
+			mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
