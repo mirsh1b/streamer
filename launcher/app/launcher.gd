@@ -44,6 +44,10 @@ var self_remote: Dictionary = {}
 var auto_self := false
 var self_toggle: CheckButton
 var self_status := ""
+const DOWNLOAD_LOG := "user://downloads.log"
+var last_download_error := ""
+var curl_download_path := ""
+var curl_pid := -1
 
 
 func _ready() -> void:
@@ -235,7 +239,12 @@ func build() -> void:
 	progress.add_theme_stylebox_override("fill",style(ORANGE,ORANGE,8))
 	add_child(progress)
 	percent = label("0%",Rect2(1034,604,70,37),22,WHITE,true)
-	details = label("Сборки загружаются из GitHub Releases",Rect2(526,641,550,30),16,MUTED)
+	details = label("Сборки загружаются из GitHub Releases",Rect2(526,641,465,30),16,MUTED)
+	details.mouse_filter = Control.MOUSE_FILTER_PASS
+	var logs := button("Логи",Rect2(1002,646,92,30),show_download_log)
+	logs.name = "DownloadLogs"
+	logs.add_theme_font_size_override("font_size",14)
+	logs.tooltip_text = "Причины ошибок загрузки и копирование диагностики"
 	panel(Rect2(40,693,1065,78),"111917","294337")
 	label("▣  Сервис обновлений",Rect2(64,702,310,30),20,WHITE,true)
 	connection = label("● Не проверен",Rect2(117,732,280,26),17,MUTED,true)
@@ -464,6 +473,7 @@ func install_self() -> bool:
 		DirAccess.remove_absolute(part)
 		busy = false
 		status.text = "Обновление лаунчера не прошло проверку"
+		if not last_download_error.is_empty(): details.text = last_download_error
 		refresh()
 		return false
 	progress.value = 100
@@ -477,6 +487,87 @@ func install_self() -> bool:
 		refresh()
 		return false
 	return true
+
+func log_download(message: String) -> void:
+	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(DOWNLOAD_LOG) else FileAccess.WRITE
+	var f := FileAccess.open(DOWNLOAD_LOG,mode)
+	if f==null: return
+	if f.get_length()>131072:
+		f.close()
+		f = FileAccess.open(DOWNLOAD_LOG,FileAccess.WRITE)
+		if f==null: return
+	f.seek_end()
+	f.store_line(Time.get_datetime_string_from_system() + " | " + message)
+	f.close()
+
+func show_download_log() -> void:
+	var all := FileAccess.get_file_as_string(DOWNLOAD_LOG) if FileAccess.file_exists(DOWNLOAD_LOG) else "Загрузок пока не было"
+	var lines := all.strip_edges().split("\n")
+	var recent := PackedStringArray()
+	for i in range(maxi(0,lines.size()-12),lines.size()):
+		recent.append(lines[i])
+	var dialog := AcceptDialog.new()
+	dialog.title = "Диагностика загрузки"
+	dialog.dialog_text = "\n".join(recent)
+	dialog.add_button("Копировать все",true,"copy")
+	dialog.custom_action.connect(func(action: StringName):
+		if action==&"copy": DisplayServer.clipboard_set(all))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(850,420))
+
+func transfer_error(result: int, code: int) -> String:
+	if code>=400: return "HTTP %d" % code
+	match result:
+		HTTPRequest.RESULT_CANT_CONNECT: return "Нет соединения"
+		HTTPRequest.RESULT_CANT_RESOLVE: return "Ошибка DNS"
+		HTTPRequest.RESULT_CONNECTION_ERROR: return "Обрыв соединения"
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: return "Ошибка TLS"
+		HTTPRequest.RESULT_TIMEOUT: return "Тайм-аут"
+		HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN: return "Не открыть файл"
+		HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR: return "Ошибка записи на диск"
+		HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED: return "Неверный размер ответа"
+		_: return "Сбой HTTPRequest %d / HTTP %d" % [result,code]
+
+func disk_bytes(path: String) -> int:
+	var f := FileAccess.open(path,FileAccess.READ)
+	if f==null: return 0
+	var n := f.get_length()
+	f.close()
+	return n
+
+func report_download_error(message: String) -> void:
+	last_download_error = message
+	details.text = message
+	details.tooltip_text = message + " · Подробности: Логи"
+	log_download(message)
+
+func curl_fallback(url: String, path: String, size: int, digest: String) -> bool:
+	# Use only the Windows system curl; retain TLS verification and verify the asset.
+	if OS.get_name()!="Windows": return false
+	var curl := OS.get_environment("SystemRoot").path_join("System32/curl.exe")
+	if not FileAccess.file_exists(curl):
+		log_download("Резервная загрузка: системный curl отсутствует")
+		return false
+	DirAccess.remove_absolute(path)
+	curl_download_path = path
+	log_download("Резервная загрузка curl: " + path.get_file())
+	curl_pid = OS.create_process(curl,PackedStringArray(["--fail","--location","--silent","--show-error","--retry","1","--connect-timeout","20","--max-time","900","--output",ProjectSettings.globalize_path(path),"--url",url]))
+	if curl_pid<=0:
+		curl_download_path = ""
+		log_download("Не удалось запустить curl")
+		return false
+	while OS.is_process_running(curl_pid):
+		await get_tree().create_timer(0.25).timeout
+	curl_pid = -1
+	curl_download_path = ""
+	var good := file_matches(path,size,digest)
+	log_download("curl: %d / %d байт; SHA-256 %s" % [disk_bytes(path),size,"OK" if good else "FAIL"])
+	return good
+
+func _exit_tree() -> void:
+	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
 func file_matches(path: String, size: int, digest: String) -> bool:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -498,7 +589,9 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 	http.body_size_limit = 1
 	if http.request(url,PackedStringArray(["Range: bytes=0-0","Accept-Encoding: identity"]))!=OK: return false
 	var probe: Array = await http.request_completed
-	if probe[0]!=HTTPRequest.RESULT_SUCCESS or probe[1]!=206 or not range_header_ok(probe[2],0,0,size): return false
+	if probe[0]!=HTTPRequest.RESULT_SUCCESS or probe[1]!=206 or not range_header_ok(probe[2],0,0,size):
+		log_download("Range недоступен: HTTP %d, result %d; обычная загрузка" % [probe[1],probe[0]])
+		return false
 	var count := 4
 	for i in range(count):
 		var first := int(float(size)*i/count)
@@ -514,7 +607,8 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 		range_jobs.append(job)
 		request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
 			job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size)
-			job["done"] = true,CONNECT_ONE_SHOT)
+			job["done"] = true
+			if not job["ok"]: log_download("Range %d-%d: HTTP %d, result %d" % [first,last,code,result]),CONNECT_ONE_SHOT)
 		if request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity"]))!=OK:
 			job["done"] = true
 	while true:
@@ -555,30 +649,59 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 	return good
 
 func download_self_asset(url: String, path: String, size: int, digest: String) -> bool:
+	last_download_error = ""
+	details.tooltip_text = ""
+	log_download("Начало: %s (%d байт)" % [path.get_file(),size])
+	var folder := DirAccess.open(path.get_base_dir())
+	var free := folder.get_space_left() if folder!=null else 0
+	if free>0 and free<size:
+		report_download_error("Недостаточно места на диске")
+		return false
 	downloading = true
-	if size>=8388608:
+	if size>=8388608 and (free==0 or free>=size*2):
 		if await download_ranges(url,path,size):
 			if file_matches(path,size,digest):
 				range_successes += 1
+				log_download("Range: SHA-256 OK")
 				return true
+		log_download("Range не завершён или не прошёл проверку; обычная загрузка")
 		DirAccess.remove_absolute(path)
-	# Retry transient transport failures once; never accept an invalid checksum.
+	# Retry temporary failures. Missing assets and bad checksums remain failures.
+	var allow_fallback := true
 	for attempt in range(2):
 		DirAccess.remove_absolute(path)
 		http.download_file = path
 		http.timeout = 1800.0
 		http.body_size_limit = size
-		if http.request(url,PackedStringArray(["Accept-Encoding: identity"]))!=OK: return false
+		var start_error := http.request(url,PackedStringArray(["Accept-Encoding: identity"]))
+		if start_error!=OK:
+			report_download_error("Не начать загрузку · код %d" % start_error)
+			break
 		var response: Array = await http.request_completed
+		var result := int(response[0])
 		var code := int(response[1])
-		if response[0]==HTTPRequest.RESULT_SUCCESS and code==200:
-			return file_matches(path,size,digest)
+		var received := disk_bytes(path)
+		log_download("Попытка %d: HTTP %d, result %d, %d/%d байт" % [attempt+1,code,result,received,size])
+		if result==HTTPRequest.RESULT_SUCCESS and code==200:
+			if file_matches(path,size,digest):
+				log_download("SHA-256 OK: "+path.get_file())
+				return true
+			report_download_error("Размер файла неверный" if received!=size else "Ошибка SHA-256")
+		else:
+			report_download_error(transfer_error(result,code))
+		if code==404 or result==HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN or result==HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR:
+			allow_fallback = false
+			break
 		var transient := code==0 or code==408 or code==429 or (code>=500 and code<=599) or code==200
-		if not transient or attempt==1: return false
+		if not transient or attempt==1: break
 		downloading = false
-		details.text = "Сбой сети · повторная попытка"
+		details.text = "Сбой загрузки · повторная попытка"
 		await get_tree().create_timer(1.0).timeout
 		downloading = true
+	if allow_fallback and await curl_fallback(url,path,size,digest):
+		last_download_error = ""
+		details.tooltip_text = ""
+		return true
 	return false
 
 func check_remote() -> bool:
@@ -592,14 +715,22 @@ func check_remote() -> bool:
 	var err := http.request(_release_base() + "latest/download/manifest.json",PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
 	var ok := false
 	var missing := false
+	var reason := "Не начать проверку · код %d" % err
 	if err == OK:
 		var result: Array = await http.request_completed
 		missing = result[1]==404
+		reason = transfer_error(int(result[0]),int(result[1]))
+		log_download("manifest.json: HTTP %d, result %d" % [result[1],result[0]])
 		if result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200:
 			var parsed = JSON.parse_string(result[3].get_string_from_utf8())
 			if U.valid(parsed):
 				remote = parsed
 				ok = true
+			else: reason = "Некорректный manifest.json"
+	if not ok: report_download_error(reason)
+	else:
+		details.text = "Проверка релиза выполнена"
+		details.tooltip_text = ""
 	online = ok
 	if not ok: remote = {}
 	busy = false
@@ -643,9 +774,11 @@ func install(m: Dictionary) -> bool:
 	busy = true
 	refresh()
 	var folder := U.directory(m)
-	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+	var folder_error := DirAccess.make_dir_recursive_absolute(folder)
+	if folder_error!=OK:
 		busy = false
 		status.text = "Нет доступа к папке установки"
+		report_download_error("Создание папки · код %d" % folder_error)
 		refresh()
 		return false
 	progress.value = 0
@@ -682,17 +815,20 @@ func install(m: Dictionary) -> bool:
 		status.text = "Загрузка " + n
 		var good := await download_self_asset(_asset_url(m,n),part,size,str(m["files"][n]["sha256"]))
 		downloading = false
-		if not good or DirAccess.rename_absolute(part,target)!=OK:
+		var rename_error := DirAccess.rename_absolute(part,target) if good else OK
+		if not good or rename_error!=OK:
+			if rename_error!=OK: report_download_error("Не заменить файл · код %d" % rename_error)
 			DirAccess.remove_absolute(part)
 			busy = false
-			status.text = "Загрузка не удалась · файлы не активированы"
-			details.text = "Можно повторить или запустить установленную версию"
+			status.text = "Не удалось загрузить " + n
+			details.text = last_download_error if not last_download_error.is_empty() else "Подробности: Логи"
 			refresh()
 			return false
 		download_done += size
 	if not U.activate(m):
 		busy = false
 		status.text = "Не удалось активировать сборку"
+		report_download_error("Проверка файлов или запись current.json не удалась")
 		refresh()
 		return false
 	local = m.duplicate(true)
@@ -701,6 +837,8 @@ func install(m: Dictionary) -> bool:
 	percent.text = "100%"
 	status.text = "Обновление установлено"
 	details.text = "Целостность файлов подтверждена"
+	details.tooltip_text = ""
+	log_download("Активирована сборка " + str(m["commit"]))
 	refresh()
 	return true
 
@@ -728,7 +866,7 @@ func resume_updates() -> void:
 
 func _process(_delta: float) -> void:
 	if downloading:
-		var received := http.get_downloaded_bytes()
+		var received := disk_bytes(curl_download_path) if not curl_download_path.is_empty() else http.get_downloaded_bytes()
 		if not range_jobs.is_empty():
 			received = 0
 			for job in range_jobs:
