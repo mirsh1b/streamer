@@ -255,7 +255,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
 	var status := str(contact["status"])
-	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),p["elo"],ui._t(status)],12,GREEN if status in ["ONLINE","PARTY"] else MUTED,true)
+	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),ui._t(status)],12,GREEN if status in ["ONLINE","PARTY"] else MUTED,true)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(subtitle)
 	var actions := HFlowContainer.new()
@@ -279,23 +279,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		menu.add_item(ui._t("ACCOUNT INVESTIGATION"),2)
 	menu.add_separator()
 	menu.add_item(ui._t("UNFRIEND"),3)
-	menu.id_pressed.connect(func(action: int):
-		match action:
-			0:
-				ui._favorite_friend(id)
-			1:
-				ui._set_npc_restriction(id,"muted",not id in s["muted"])
-			2:
-				ui.social_show_inquiry = not ui.social_show_inquiry
-				_social_detail(ui,panel,s,contacts)
-			3:
-				var confirm := ConfirmationDialog.new()
-				confirm.title = ui._t("UNFRIEND")
-				confirm.dialog_text = ui._t("Remove this friend?") + " " + str(p["name"])
-				panel.add_child(confirm)
-				confirm.confirmed.connect(Callable(ui,"_set_friend").bind(id,false))
-				confirm.canceled.connect(confirm.queue_free)
-				confirm.popup_centered())
+	menu.id_pressed.connect(_social_menu_action.bind(ui,panel,s,contacts,id,str(p["name"])))
 	var relation := HFlowContainer.new()
 	panel.add_child(relation)
 	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
@@ -317,6 +301,31 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	panel.add_child(ui._label("One conversation action per in-game hour.",11,MUTED,false))
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,panel,id,true)
+
+# A named signal handler avoids GDScript's multiline lambda/match parser ambiguity.
+static func _social_menu_action(action: int, ui, panel: Control, s: Dictionary, contacts: Array, id: String, nickname: String) -> void:
+	if not is_instance_valid(ui) or not is_instance_valid(panel):
+		return
+	if ui.match_busy or ui.activity_busy:
+		return
+	if action == 0:
+		ui._favorite_friend(id)
+	elif action == 1:
+		ui._set_npc_restriction(id,"muted",not (id in s["muted"]))
+	elif action == 2:
+		if Accounts.encountered(ui.career,id):
+			ui.social_show_inquiry = not ui.social_show_inquiry
+			# Do not destroy/rebuild the emitting popup during its own signal.
+			Callable(_social_detail).call_deferred(ui,panel,s,contacts)
+	elif action == 3:
+		var confirm := ConfirmationDialog.new()
+		confirm.title = ui._t("UNFRIEND")
+		confirm.dialog_text = ui._t("Remove this friend?") + " " + nickname
+		panel.add_child(confirm)
+		confirm.confirmed.connect(Callable(ui,"_set_friend").bind(id,false))
+		confirm.canceled.connect(confirm.queue_free)
+		confirm.popup_centered()
+
 
 static func _social_messages(ui, parent: Control, s: Dictionary, id: String, limit: int) -> void:
 	var messages: Array = []

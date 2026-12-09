@@ -16,7 +16,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	# Explicitly load the four scripts implicated in the R4 startup report.
-	for path in ["role_system", "match_simulator", "aim_hub_ui", "main"]:
+	for path in ["role_system", "match_simulator", "aim_hub_ui", "profile_layout", "profile_charts", "faceit_ui", "main"]:
 		var dependency := load("res://scripts/" + path + ".gd") as Script
 		assert(dependency != null and dependency.can_instantiate(), "Cannot compile " + path)
 	print("STARTUP REGRESSION: ", BuildInfo.diagnostic())
