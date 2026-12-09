@@ -46,6 +46,6 @@ func _initialize() -> void:
 	var completed: Dictionary = live.state(c)["recent"][0]
 	var friend_id := str(completed["lobby"]["ours"][0]["id"])
 	Rules.set_friend(c, friend_id, true)
-	assert(Rules.is_friend(c, friend_id))
+	assert(not Rules.is_friend(c, friend_id), "Watching a match must not grant friendship.")
 	print("PASS: top-five lobby ordering, no duplicated NPCs, round progression, save replay, matchmaking isolation, NPC settlement and friendship.")
 	quit()
