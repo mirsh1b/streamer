@@ -992,7 +992,7 @@ static func profile(ui) -> void:
 			ProfileLayout.role_radar(ui,extra,p)
 			ProfileLayout.attributes(ui,right,development,p)
 			ProfileLayout.history(ui,analysis,p)
-			ProfileLayout.compare(ui,analysis,p,ladder,rank)
+			ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
 				profile_side.custom_minimum_size.x = 225
