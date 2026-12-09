@@ -77,6 +77,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/performance_model_test.gd
       - name: Validate full pre-career match history
         run: timeout 300s godot --headless --path . --script res://tests/world_prehistory_test.gd
+      - name: Validate smooth simulation and ordered background saves
+        run: timeout 120s godot --headless --path . --script res://tests/smooth_simulation_test.gd
       - name: Validate Match Engine 2.0 event ledger
         run: timeout 90s godot --headless --path . --script res://tests/match_engine_test.gd
       - name: Validate unified training and match progression
