@@ -13,7 +13,11 @@ static func load_settings(path: String = PATH) -> Dictionary:
 	if config.load(path) != OK:
 		return values
 	for key in values:
-		values[key] = config.get_value("settings", key, values[key])
+		# A parseable config can still contain invalid Variant types. Keep the
+		# default for that field rather than aborting menu initialization.
+		var stored: Variant = config.get_value("settings", key, values[key])
+		if typeof(stored) == typeof(values[key]):
+			values[key] = stored
 	values["mode"] = clampi(int(values["mode"]), 0, 2)
 	values["resolution"] = clampi(int(values["resolution"]), 0, RESOLUTIONS.size() - 1)
 	values["fps"] = clampi(int(values["fps"]), 0, FPS_LIMITS.size() - 1)

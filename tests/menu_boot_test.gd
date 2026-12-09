@@ -20,14 +20,31 @@ func _run() -> void:
 	var packed := load(MENU_PATH) as PackedScene
 	assert(packed!=null)
 	var menu := packed.instantiate() as Control
-	menu.set("settings_path",folder.path_join("settings.cfg"))
+	var settings_path := folder.path_join("settings.cfg")
+	var damaged_settings := ConfigFile.new()
+	damaged_settings.set_value("settings", "mode", {"invalid": true})
+	damaged_settings.set_value("settings", "fps", [1, 2])
+	damaged_settings.set_value("settings", "vsync", "false")
+	damaged_settings.set_value("settings", "resolution", 1)
+	damaged_settings.set_value("settings", "volume", 35)
+	assert(damaged_settings.save(settings_path) == OK)
+	menu.set("settings_path",settings_path)
 	menu.set("preferences_path",folder.path_join("ui.cfg"))
 	root.add_child(menu)
 	assert(menu.find_child("MenuBootNotice",true,false)!=null)
 	var deadline := Time.get_ticks_msec()+15000
 	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline:
 		await process_frame
-	assert(bool(menu.get("menu_boot_complete")),str(menu.get("menu_boot_stage")))
+	if not bool(menu.get("menu_boot_complete")):
+		push_error("Menu failed to recover malformed settings at: " + str(menu.get("menu_boot_stage")))
+		quit(1)
+		return
+	var settings: Dictionary = menu.get("settings_values")
+	if settings != {"mode": 1, "resolution": 1, "vsync": true, "fps": 1, "volume": 35}:
+		push_error("Malformed settings were not recovered: " + str(settings))
+		quit(1)
+		return
+	print("PASS: malformed settings recovered; valid resolution and volume preserved.")
 	await process_frame
 	var shell := menu.find_child("MainMenuShell",true,false) as Control
 	var action := menu.find_child("PrimaryCareerAction",true,false) as Button
@@ -43,6 +60,7 @@ func _run() -> void:
 	assert(FileAccess.file_exists(path),"Menu boot must not remove saves.")
 	menu.queue_free()
 	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("PASS: main menu boot, visible shell, career action and all menu pages without world simulation.")
