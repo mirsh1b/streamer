@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/personal_news.gd'
+      - 'tests/personal_news_test.gd'
       - 'scripts/save_manager.gd'
       - 'scripts/player_mail.gd'
       - 'scripts/player_mail_ui.gd'
@@ -19,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

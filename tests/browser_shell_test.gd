@@ -24,7 +24,7 @@ func _run() -> void:
 	assert(browser!=null)
 	var mem: Dictionary = game.get("browser_state")
 	assert(mem["active"]=="home")
-	_assert_local_nav(game,["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
+	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
 	for site in ["team","scene","messages","market","settings"]:
@@ -37,7 +37,7 @@ func _run() -> void:
 		if site in ["messages","market","settings"]:
 			assert(not game.get("shell_sidebar").visible)
 	browser.call("open_site","home")
-	_assert_local_nav(game,["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
+	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
 	var day := int(game.get("career")["day"])
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_workspace"))

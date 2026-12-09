@@ -13,7 +13,7 @@ const GOLD := Color("#ffd073")
 const WHITE := Color("#eef5ff")
 const MUTED := Color("#a5b8ce")
 const LINE := Color("#2b3c4d")
-const NAV := ["OVERVIEW","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","CAREER","ROSTER","SCENE","TOURNAMENTS","PRO_STATS","AWARDS","INBOX","MENU"]
+const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","CAREER","ROSTER","SCENE","TOURNAMENTS","PRO_STATS","AWARDS","INBOX","MENU"]
 const EXTERNAL_PAGES := ["FACEIT","AIM"]
 
 static func enabled(page: String) -> bool:

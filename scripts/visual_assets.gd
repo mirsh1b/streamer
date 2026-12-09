@@ -320,6 +320,7 @@ const NAV_GLYPHS := {
 	"TOURNAMENTS": '<path d="M7 3H17V11Q17 16 12 16T7 11ZM7 5H3V9Q3 12 7 12M17 5H21V9Q21 12 17 12M12 16V21M7 21H17"/><path d="M10 8H14"/>',
 	"SOCIAL": '<circle cx="9" cy="7" r="4"/><path d="M2 21V17Q2 12 9 12T16 17V21M16 3Q22 4 20 10M18 13Q23 14 23 21"/>',
 	"LIVE": '<path d="M8 5 19 12 8 19Z"/><circle cx="12" cy="12" r="10"/>',
+	"NEWS": '<path d="M4 4H20V20H4Z M7 8H17 M7 12H17 M7 16H13"/>',
 	"INBOX": '<path d="M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM9 20Q12 23 15 20"/>',
 	"MENU": '<circle cx="12" cy="12" r="4"/><path d="M9 2H15L16 5 19 6 22 10 20 12 22 14 19 18 16 19 15 22H9L8 19 5 18 2 14 4 12 2 10 5 6 8 5Z"/>',
 	"CALENDAR": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10H21M7 2V7M17 2V7M8 14H11M14 14H17M8 17H11"/>',

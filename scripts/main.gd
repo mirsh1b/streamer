@@ -1,4 +1,5 @@
 extends Control
+const PersonalNews = preload("res://scripts/personal_news.gd")
 const MatchAnalysis = preload("res://scripts/match_analysis.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const PlayerMail = preload("res://scripts/player_mail.gd")
@@ -395,7 +396,9 @@ func _build_shell() -> void:
 			if item[0] == page_id:
 				caption = str(item[2] if ui_language == "ru" else item[1])
 				break
-		if page_id == "CAREER":
+		if page_id == "NEWS":
+			caption = "НОВОСТИ" if ui_language=="ru" else "NEWS"
+		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
 		elif page_id == "SCENE":
 			caption = "ОБЗОР ПРО-СЦЕНЫ" if ui_language=="ru" else "SCENE OVERVIEW"
@@ -674,6 +677,9 @@ func _show_page(page_id: String) -> void:
 		"CALENDAR":
 			top_title.text = "CALENDAR"
 			_build_calendar()
+		"NEWS":
+			top_title.text = "НОВОСТИ" if ui_language=="ru" else "NEWS"
+			PersonalNews.build(self,page_container)
 		"INBOX":
 			top_title.text = "ПОЧТА" if ui_language=="ru" else "MAIL"
 			_build_inbox()
@@ -3402,7 +3408,7 @@ func _process(delta: float) -> void:
 	elif clock_save_minutes >= 60 and (not SaveManager.has_save_failure() or SaveManager.retry_due()):
 		_queue_clock_save()
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
-		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM"]:
+		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM", "NEWS"]:
 			# Do not rebuild controls in the simulation/save frame. Deferred
 			# refresh also waits until editable input loses focus.
 			clock_refresh_due = true
@@ -4355,7 +4361,7 @@ func _cyber_band() -> int:
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
 		return
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4367,7 +4373,7 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX","NEWS"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return

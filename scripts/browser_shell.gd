@@ -15,7 +15,7 @@ const SITES := {
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
 const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_mode":"RIFLE","aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0}
 const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"]}
 const VIEW_ENUMS := {"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
@@ -163,7 +163,7 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 # Site tabs own global navigation; the sidebar contains only local pages.
 static func local_pages(page: String) -> Array:
 	match str(ROUTES.get(page,"home")):
-		"home": return ["OVERVIEW","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"]
+		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"]
 		"team": return ["CAREER","ROSTER"]
 		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON"]
