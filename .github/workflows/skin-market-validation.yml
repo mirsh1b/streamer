@@ -6,6 +6,7 @@ on:
       - 'scripts/skin_*.gd'
       - 'scripts/player_respect.gd'
       - 'scripts/faceit_ui.gd'
+      - 'scripts/faceit_rules.gd'
       - 'tests/skin_market_test.gd'
       - 'tests/npc_finance_test.gd'
       - 'tests/skin_peer_test.gd'
