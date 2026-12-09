@@ -3,6 +3,7 @@ extends Control
 const Settings = preload("res://scripts/game_settings.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
+const WorldTask = preload("res://scripts/world_generation_task.gd")
 const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const BG := Color("#070c15")
@@ -31,6 +32,16 @@ var status := ""
 var name_input: LineEdit
 var selected_slot := 0
 var transitioning := false
+var generation_task: WorldTask
+var loading_overlay: Control
+var loading_bar: ProgressBar
+var loading_stage: Label
+var loading_percent: Label
+var loading_counts: Label
+var loading_elapsed: Label
+var loading_steps: Array[Label] = []
+var loading_started := 0
+var loading_last: Dictionary = {}
 var startup_capture: Logger
 var display_options: OptionButton
 var resolution_options: OptionButton
@@ -367,19 +378,193 @@ func _build_create() -> void:
 	name_input.call_deferred("grab_focus")
 
 
+func _loading_text(ru: String, en: String) -> String:
+	return ru if ui_language == "ru" else en
+
+
+func _show_loading(nickname: String, new_world: bool) -> void:
+	if is_instance_valid(loading_overlay):
+		loading_overlay.queue_free()
+	loading_started = Time.get_ticks_msec()
+	loading_last = {}
+	loading_steps.clear()
+	var overlay := ColorRect.new()
+	overlay.name = "WorldLoadingOverlay"
+	overlay.color = BG
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 100
+	add_child(overlay)
+	loading_overlay = overlay
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay.add_child(scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22)
+	center.add_child(margin)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = minf(680.0, maxf(260.0, size.x - 72.0))
+	column.add_theme_constant_override("separation", 14)
+	margin.add_child(column)
+	column.add_child(_label("NEXT ROUND  /  WORLD ENGINE", 16, LIME))
+	column.add_child(_label(_loading_text("СОЗДАНИЕ МИРА", "CREATING WORLD") if new_world else _loading_text("ЗАГРУЗКА КАРЬЕРЫ", "LOADING CAREER"), 36, TEXT, true))
+	if not nickname.is_empty():
+		column.add_child(_label(_loading_text("Карьера", "Career") + " / " + nickname, 17, MUTED, true))
+	var panel := _panel(column)
+	panel.add_theme_constant_override("separation", 12)
+	loading_stage = _label("", 19, TEXT, true)
+	loading_stage.name = "GenerationStage"
+	panel.add_child(loading_stage)
+	loading_percent = _label("0%", 32, LIME)
+	loading_percent.name = "GenerationPercent"
+	panel.add_child(loading_percent)
+	loading_bar = ProgressBar.new()
+	loading_bar.name = "GenerationProgress"
+	loading_bar.min_value = 0
+	loading_bar.max_value = 100
+	loading_bar.show_percentage = false
+	loading_bar.custom_minimum_size.y = 14
+	loading_bar.add_theme_stylebox_override("background", _style(Color("#142337"), LINE, 5))
+	loading_bar.add_theme_stylebox_override("fill", _style(LIME, LIME, 5))
+	panel.add_child(loading_bar)
+	loading_counts = _label("", 15, MUTED, true)
+	loading_counts.name = "GenerationCounts"
+	panel.add_child(loading_counts)
+	loading_elapsed = _label("", 14, MUTED)
+	panel.add_child(loading_elapsed)
+	if new_world:
+		var step_panel := _panel(column)
+		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Реальные матчи FACEIT", "02  Full FACEIT matches"), _loading_text("03  Дополнительные аккаунты", "03  Alternate accounts"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
+			var step := _label(line, 15, MUTED, true)
+			step_panel.add_child(step)
+			loading_steps.append(step)
+		column.add_child(_label(_loading_text("Каждый матч рассчитывается движком. Новый сейв будет записан после проверки истории.", "Every match runs the full engine. The save is written after history verification."), 14, MUTED, true))
+	else:
+		loading_percent.hide()
+		loading_bar.indeterminate = true
+	_update_loading({"stage": "population" if new_world else "enter"})
+
+
+func _update_loading(data: Dictionary) -> void:
+	if not is_instance_valid(loading_overlay):
+		return
+	var stage := str(data.get("stage", "population"))
+	var done := int(data.get("done", loading_last.get("done", 0)))
+	var total := int(data.get("total", loading_last.get("total", 0)))
+	var rounds := int(data.get("rounds", loading_last.get("rounds", 0)))
+	loading_last = {"stage": stage, "done": done, "total": total, "rounds": rounds}
+	var fraction := clampf(float(done) / maxf(1.0, total), 0.0, 1.0)
+	var progress := 2
+	var active := 0
+	var text := _loading_text("Создание персонажей и рейтингов", "Creating players and ratings")
+	match stage:
+		"accounts":
+			progress = 5
+			text = _loading_text("Создание команд и аккаунтов", "Creating teams and accounts")
+		"cache":
+			progress = 8
+			text = _loading_text("Проверка кэша готового мира", "Checking world template cache")
+		"main_matches", "aliases":
+			progress = 10 + floori(78.0 * fraction)
+			active = 1 if stage == "main_matches" else 2
+			text = _loading_text("Симуляция основных матчей FACEIT", "Simulating main FACEIT matches") if active == 1 else _loading_text("Симуляция дополнительных аккаунтов", "Simulating alternate accounts")
+		"cached":
+			progress = 90
+			active = 3
+			text = _loading_text("Готовая история загружена из кэша", "Simulated history loaded from cache")
+		"validate":
+			progress = 90
+			active = 3
+			text = _loading_text("Проверка Elo и истории матчей", "Verifying Elo and match history")
+		"cache_write":
+			progress = 93
+			active = 3
+			text = _loading_text("Сохранение шаблона мира", "Caching the generated world")
+		"save":
+			progress = 96
+			active = 3
+			text = _loading_text("Запись нового сохранения", "Writing new career save")
+		"enter":
+			progress = 98
+			active = 4
+			text = _loading_text("Загрузка интерфейса карьеры", "Loading career interface")
+		"ready":
+			progress = 100
+			active = 5
+			text = _loading_text("Мир готов", "World ready")
+		"failed":
+			text = _loading_text("Не удалось создать мир", "World generation failed")
+	loading_stage.text = text
+	loading_bar.value = maxi(int(loading_bar.value), progress)
+	loading_percent.text = "%d%%" % int(loading_bar.value)
+	loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")
+	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
+	loading_elapsed.text = _loading_text("Прошло: %02d:%02d", "Elapsed: %02d:%02d") % [floori(float(seconds) / 60.0), seconds % 60]
+	for i in range(loading_steps.size()):
+		loading_steps[i].add_theme_color_override("font_color", LIME if i <= active else MUTED)
+
+
+func _hide_loading() -> void:
+	if is_instance_valid(loading_overlay):
+		loading_overlay.queue_free()
+	loading_overlay = null
+	loading_steps.clear()
+
+
+func _exit_tree() -> void:
+	# Do not free a live Thread or its private career if the application closes.
+	if generation_task != null:
+		generation_task.join()
+		generation_task = null
+
+
 func _create_from_input() -> void:
 	if transitioning or not is_instance_valid(name_input):
 		return
-	var nickname := name_input.text
+	var nickname := name_input.text.strip_edges()
+	var slot := selected_slot
+	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname)
+	if fresh.is_empty():
+		status = _loading_text("Не удалось создать карьеру. Проверьте имя и слот.", "Could not create career. Check nickname and slot.")
+		_show_view("CREATE")
+		return
 	transitioning = true
-	var loading := _label("СИМУЛЯЦИЯ ИСТОРИИ МИРА... / GENERATING MATCH HISTORY...", 17, LIME, true)
-	content.add_child(loading)
+	_show_loading(nickname, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var created := SaveManager.create_slot(selected_slot, nickname)
+	var world := load("res://scripts/faceit_world.gd") as Script
+	if world == null or not world.can_instantiate():
+		_load_failed("World script could not be loaded." + _career_compile_diagnostic())
+		return
+	generation_task = WorldTask.new()
+	if generation_task.start(world, fresh) != OK:
+		generation_task = null
+		_load_failed("Unable to start world generation.")
+		return
+	# Poll only the immutable progress snapshot. No shared career reads here.
+	while generation_task.running():
+		_update_loading(generation_task.progress())
+		await get_tree().process_frame
+	_update_loading(generation_task.progress())
+	var generated := generation_task.join()
+	generation_task = null
+	if generated.is_empty():
+		_load_failed("Initial match history could not be generated.")
+		return
+	_update_loading({"stage": "save", "done": int(generated["world_prehistory"]["match_count"]), "total": int(generated["world_prehistory"]["match_count"]), "rounds": int(generated["world_prehistory"]["rounds"])})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var created := SaveManager.commit_new_slot(slot, generated)
 	transitioning = false
 	if not created:
-		status = "Could not create career. Check nickname and available disk space."
+		_hide_loading()
+		status = _loading_text("Не удалось записать сохранение. Проверьте свободное место.", "Could not write career save. Check disk space.")
 		_show_view("CREATE")
 		return
 	status = ""
@@ -403,9 +588,9 @@ func _enter_game() -> void:
 	transitioning = true
 	startup_capture = StartupErrorCapture.new()
 	OS.add_logger(startup_capture)
-	var loading := _label("LOADING CAREER... / ЗАГРУЗКА КАРЬЕРЫ...", 17, LIME, true)
-	content.add_child(loading)
-	content.move_child(loading, 0)
+	if not is_instance_valid(loading_overlay):
+		_show_loading("", false)
+	_update_loading({"stage": "enter"})
 	# Keep the menu visible until the new scene proves that it initialized.
 	_finish_enter_game.call_deferred()
 
@@ -444,6 +629,8 @@ func _finish_enter_game() -> void:
 		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
 		return
 	_stop_startup_capture()
+	_update_loading({"stage": "ready"})
+	await tree.process_frame
 	candidate.show()
 	tree.current_scene = candidate
 	hide()
@@ -511,6 +698,7 @@ func _load_failed(reason: String) -> void:
 	if not original_error.is_empty():
 		reason += "\n" + original_error.left(1400)
 	transitioning = false
+	_hide_loading()
 	SaveManager.leave_slot()
 	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + "\nCareer files retained.\n" + BuildInfo.diagnostic()
 	push_error(status)
