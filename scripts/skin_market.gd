@@ -19,12 +19,15 @@ static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("skin_market",{}) if c.get("skin_market",{}) is Dictionary else {}
 	if not s.get("own") is Array: s["own"] = []
 	if not s.get("npc") is Dictionary: s["npc"] = {}
-	if not s.get("stock") is Dictionary:
-		var supply := {}
+	if not s.get("stock") is Dictionary: s["stock"] = {}
+	var supply: Dictionary = s["stock"]
+	# Add new catalog entries to existing saves without replenishing sold-out items.
+	if int(s.get("catalog_size", -1)) != Catalog.ITEMS.size() or supply.size() < Catalog.ITEMS.size():
 		for row in Catalog.ITEMS:
+			if supply.has(row["id"]): continue
 			var price := int(row["price"])
 			supply[row["id"]] = 120 if price<2500 else (36 if price<15000 else (16 if price<60000 else 8))
-		s["stock"] = supply
+		s["catalog_size"] = Catalog.ITEMS.size()
 	if not s.get("treasury") is float and not s.get("treasury") is int: s["treasury"] = 100000000
 	if not s.get("recent") is Array: s["recent"] = []
 	if not s.get("volume") is float and not s.get("volume") is int: s["volume"] = 0
