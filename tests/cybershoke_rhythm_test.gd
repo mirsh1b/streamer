@@ -79,7 +79,7 @@ func _run() -> void:
 	assert(DM.join(empty,0,"AK-47","SPRAY"))
 	assert(DM.train_step(empty))
 	DM._simulate(empty,0,3,DM.stamp(empty)+3)
-	var idle := DM.state(empty)["session"]
+	var idle: Dictionary = DM.state(empty)["session"]
 	assert(idle["rhythm"]["phase"]=="IDLE" and idle["timeline"][0]["k"]==0 and idle["timeline"][0]["combat_minutes"]==0)
 	print("PASS: real session rhythm, actual event totals, individual traits, reconnect, empty servers and save recovery")
 	quit()

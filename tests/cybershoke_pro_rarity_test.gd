@@ -70,7 +70,7 @@ func _run() -> void:
 	var peak_samples := 0
 	# Actual roster and combat progression during three evenings, with no
 	# subscription-dependent admission of professional NPCs.
-	for day in range(2,5):
+	for day in range(3,6):
 		c["day"] = day
 		for p in c["faceit_players"]:
 			Form.npc_sleep(p,day)
