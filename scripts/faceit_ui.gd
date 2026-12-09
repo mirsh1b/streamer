@@ -822,7 +822,7 @@ static func _chemistry_dialog(ui,p: Dictionary) -> void:
 		info.add_child(nick)
 		info.add_child(ui._label(("%d карт · %d разменов · %d ассистов" if ru else "%d maps · %d trades · %d assists")%[int(record[0]),int(record[2]),int(record[3])],12,ui.MUTED,false))
 		var value := float(partner["score"])
-		var tint := Color("#79cf98") if value>=60.0 else (Color("#eb7878") if value<45.0 else ui.TEXT)
+		var tint: Color = Color("#79cf98") if value>=60.0 else (Color("#eb7878") if value<45.0 else ui.TEXT)
 		var metric: Label=ui._label("%.1f/100"%value,16,tint,true)
 		metric.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(metric)
