@@ -118,6 +118,9 @@ func run() -> void:
 	await click("Play")
 	await idle()
 	assert(app.local["commit"]=="b".repeat(40) and U.verify(app.local))
+	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
+	if OS.has_environment("NR_TEST_RANGES"):
+		assert(app.range_successes==1,"Parallel range transfer was not used")
 	choose_release("c")
 	await click("CheckUpdates")
 	await idle()
