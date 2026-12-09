@@ -40,7 +40,7 @@ static func _case_key(target: String, reason: String) -> String:
 	return target + "|" + reason
 
 static func can_report(c: Dictionary, target: String, reason: String) -> bool:
-	if target == "you" or not reason in REASONS or banned(c, "you") or not Accounts.encountered(c, target):
+	if target == "you" or not reason in REASONS or banned(c, "you"):
 		return false
 	var recent: Dictionary = c.get("faceit_social", {}).get("moderation_encounters", {})
 	if int(c.get("day", 1)) - int(recent.get(target, -100)) > 7:
