@@ -223,6 +223,17 @@ func _run() -> void:
 	assert(game.get("aim_cup_id")==str(daily[1]["id"]))
 	assert(game.get("page_container").find_child("AimCupBracket",true,false)!=null)
 	_press_named(game.get("page_container"),"AimCupSelect_"+first_id)
+	var cup_bracket := game.get("page_container").find_child("AimCupBracket",true,false) as Control
+	var clicked := ""
+	for link in cup_bracket.find_children("NicknameLink*","Button",true,false):
+		if not link.disabled and str(link.get_meta("profile_id",""))!="you":
+			clicked = str(link.get_meta("profile_id"))
+			link.pressed.emit()
+			break
+	assert(not clicked.is_empty(),"AIM bracket must expose a real player's profile link")
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==clicked)
+	_press_named(game.get("fixed_page_bar"),"ProfileBack")
+	assert(game.get("active_page")=="AIM" and game.get("aim_tab")=="CUPS" and game.get("aim_cup_id")==first_id)
 	_press_named(game.get("page_container"),"AimCupEnter")
 	assert(AimModel.sync_cups(aim_probe,first_id)["roster"].has("you"))
 	_press_named(game.get("page_container"),"AimCupWithdraw")

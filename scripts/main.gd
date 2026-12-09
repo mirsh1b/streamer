@@ -208,6 +208,7 @@ var shell_background: ColorRect
 var shell_sidebar: PanelContainer
 var shell_topbar: PanelContainer
 var profile_return := "LADDER"
+var profile_return_scroll := 0
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
@@ -2249,8 +2250,14 @@ func _set_profile_tab(tab: String) -> void:
 
 
 func _open_profile(id: String, requested_tab: String = "") -> void:
-	if match_busy or activity_busy:
+	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
 		return
+	# Viewing information must not destroy a live room or interrupt training.
+	if match_busy or activity_busy or planner_running or dm_waiting:
+		_preview_profile(id)
+		return
+	if active_page!="PROFILE":
+		profile_return_scroll = page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
 	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
 	if requested_tab in ["FACEIT","SOCIAL","CAREER"]:
 		profile_tab = requested_tab
@@ -2260,6 +2267,73 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")
+
+
+func _back_from_profile() -> void:
+	if match_busy or activity_busy or planner_running or active_page!="PROFILE":
+		return
+	var destination := profile_return
+	var scroll := profile_return_scroll
+	_show_page(destination)
+	if active_page==destination and is_instance_valid(page_scroll):
+		page_scroll.set_deferred("scroll_vertical",scroll)
+
+# Compact, keyboard-accessible link for tables which already have an avatar.
+# Empty slots remain plain non-interactive text.
+func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Color = TEXT) -> Button:
+	var button := Button.new()
+	button.name = "NicknameLink"
+	button.set_meta("profile_id",id)
+	button.text = caption
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_theme_font_size_override("font_size",font_size)
+	button.custom_minimum_size = Vector2(0,font_size+4)
+	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover",_make_style(PANEL_ALT,ACCENT,0))
+	button.add_theme_stylebox_override("pressed",_make_style(PANEL_ALT,ACCENT,0))
+	button.add_theme_color_override("font_color",tint)
+	button.add_theme_color_override("font_disabled_color",tint)
+	button.add_theme_color_override("font_hover_color",ACCENT)
+	button.add_theme_color_override("font_pressed_color",ACCENT)
+	button.disabled = id.is_empty() or FaceitWorld.profile(career,id).is_empty()
+	button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
+	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль" if ui_language=="ru" else "Open profile")
+	button.pressed.connect(Callable(self,"_open_profile").bind(id))
+	return button
+
+# Read-only player card; no navigation, saves, or changes to the current match.
+func _preview_profile(id: String) -> void:
+	if career.is_empty() or id.is_empty():
+		return
+	var source := FaceitWorld.profile(career,id)
+	if source.is_empty():
+		return
+	var existing := get_node_or_null("QuickPlayerProfile")
+	if is_instance_valid(existing):
+		return
+	var person := source.duplicate(true)
+	var stats := FaceitWorld.stats(person)
+	var dialog := AcceptDialog.new()
+	dialog.name = "QuickPlayerProfile"
+	dialog.title = str(person.get("name",id))
+	dialog.dialog_text = ("%s\n%d ELO · %.1f OVR\n%s: %s\n%s: %s\n%s: %s" % [str(person.get("name",id)),int(person.get("elo",0)),float(person.get("skill",0.0)),("Роль" if ui_language=="ru" else "Role"),_t(str(person.get("preferred_role","RIFLER"))),("Матчей" if ui_language=="ru" else "Matches"),str(person.get("matches",0)),"K/D (20)",("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"])
+	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	if not match_busy and not activity_busy and not planner_running and not dm_waiting:
+		dialog.add_button("Полный профиль" if ui_language=="ru" else "Full profile",true,"profile")
+		dialog.custom_action.connect(func(action: String):
+			if action=="profile":
+				dialog.queue_free()
+				_open_profile(id))
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(420,230))
 
 
 # A matchroom action is bound to the displayed account ID, never a nickname.
@@ -2708,7 +2782,9 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.tooltip_text = _t("Open profile: ") + title
-	button.disabled = identity.is_empty() or match_busy or activity_busy
+	button.set_meta("profile_id",identity)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.disabled = identity.is_empty() or FaceitWorld.profile(career,identity).is_empty()
 	return button
 
 

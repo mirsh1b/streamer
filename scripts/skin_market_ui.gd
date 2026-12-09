@@ -502,8 +502,9 @@ func _refresh_peer() -> void:
 		name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		name.add_theme_color_override("font_color",Color(str(row.get("color","#ffffff"))))
 		detail.add_child(name)
+		detail.add_child(ui._nickname_button(owner,str(q["name"]),14))
 		var info := Label.new()
-		info.text=loc("%s · Запрос $%d · Рынок $%d · ещё %d дн.","%s · Ask $%d · Market $%d · %d days left") % [q["name"],q["ask"],Market.price(ui.career,key),maxi(0,int(q["expires"])-int(ui.career.get("day",1)))]
+		info.text=loc("Запрос $%d · Рынок $%d · ещё %d дн.","Ask $%d · Market $%d · %d days left") % [q["ask"],Market.price(ui.career,key),maxi(0,int(q["expires"])-int(ui.career.get("day",1)))]
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(info)
 		if Peer.friend(ui.career,owner):

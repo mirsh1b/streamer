@@ -75,11 +75,8 @@ static func party(ui, card: Control) -> void:
 			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)
 		var nick := Accounts.nickname(ui.career) if id=="you" else str(profile.get("name","")) if occupied else Portal.words(ui,"Open","Место")
-		var title: Label = ui._label(nick,14,WHITE if occupied else MUTED,true)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.clip_text = true
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title.tooltip_text = nick
+		var title: Button = ui._nickname_button(id if occupied else "",nick,14,WHITE if occupied else MUTED)
+		title.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(title)
 		var rating := int(ui.career["elo"]) if id=="you" else int(profile.get("elo",0))
 		var elo: Label = ui._label("LVL %d · %d"%( [Rules.level(rating),rating]) if occupied else "—",12,Portal.ORANGE if occupied else MUTED,true)
@@ -667,7 +664,7 @@ static func _social_invites(ui, state: Dictionary) -> void:
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 8)
 		inbox.add_child(row)
-		var name_label: Label = ui._label(ui._t("%s · expires day %d") % [p["name"], int(state["invite_expiry"].get(id, 0))], 13, WHITE, true)
+		var name_label: Button = ui._nickname_button(str(id),ui._t("%s · expires day %d") % [p["name"], int(state["invite_expiry"].get(id, 0))],13,WHITE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		if state["requeue_offers"].has(id):

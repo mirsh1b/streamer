@@ -151,6 +151,18 @@ static func name_for(ui, id: String) -> String:
 	var p := World.profile(ui.career, id)
 	return str(p.get("name", id))
 
+static func profile_link(ui,parent: Control,id: String,caption: String,font_size: int = 13,tint: Color = WHITE) -> Button:
+	var link: Button = ui._nickname_button(id,caption,font_size,tint)
+	parent.add_child(link)
+	return link
+
+static func profile_line(ui,parent: Control,title: String,id: String,tint: Color = WHITE) -> void:
+	var r := row(parent,5)
+	var key := label(title,13,MUTED,true)
+	key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(key)
+	profile_link(ui,r,id,name_for(ui,id),13,tint)
+
 static func winrate(wins: int, count: int) -> String:
 	return "%.1f%%" % (100.0 * float(wins) / count) if count > 0 else "—"
 
@@ -321,7 +333,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 			var r := row(controls)
 			avatar(r, ui, str(p["id"]), 42)
 			var info := column(r, 2)
-			info.add_child(label(str(p["name"]), 19))
+			profile_link(ui,info,str(p["id"]),str(p["name"]),19)
 			info.add_child(label("%d AIM Elo" % Aim.rating(ui.career,p), 14, ORANGE))
 			var play := action(controls,_localized(ui,"▶ PLAY DUEL","▶ ИГРАТЬ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false),true,false,43)
 			play.name = "AimPlay"
@@ -341,9 +353,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		if not duel is Dictionary:
 			continue
 		var r := row(feed,6)
-		var names := label("%s   %d : %d   %s" % [str(duel.get("a_name","—")),int(duel.get("our_score",0)),int(duel.get("enemy_score",0)),str(duel.get("name","—"))],14,WHITE,true)
-		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(names)
+		profile_link(ui,r,str(duel.get("a","")),str(duel.get("a_name","—")),14)
+		r.add_child(label("%d : %d"%[int(duel.get("our_score",0)),int(duel.get("enemy_score",0))],14,WHITE))
+		profile_link(ui,r,str(duel.get("b","")),str(duel.get("name","—")),14)
 		r.add_child(label("%s · %+d / %+d" % [str(duel.get("mode","")),int(duel.get("a_delta",0)),int(duel.get("b_delta",0))],12,MUTED,true))
 
 static func cup_pairs(cup: Dictionary) -> Array:
@@ -436,10 +448,9 @@ static func _bracket_pair(ui,parent: Control,pair: Dictionary,cup: Dictionary) -
 			avatar(r,ui,id,14 if compact else 16)
 		var projected: bool = id in cup.get("projected",[])
 		var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
-		var n := label(name_for(ui,id)+(" *" if projected else ""),12,tint)
-		n.tooltip_text = name_for(ui,id)+(" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован") if projected else "")
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(n)
+		var n := profile_link(ui,r,id,name_for(ui,id)+(" *" if projected else ""),12,tint)
+		if projected:
+			n.tooltip_text += " · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован")
 		var score := label(scores[i] if scores.size()==2 else "—",12 if compact else 14,tint)
 		score.custom_minimum_size.x = 24
 		r.add_child(score)
@@ -511,7 +522,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 			line(conditions,_localized(ui,"Series score","Счёт серии"),"%d:%d"%own_score,ORANGE)
 			line(conditions,_localized(ui,"Next map","Следующая карта"),"%d / 3"%(series["maps"].size()+1))
 			line(conditions,_localized(ui,"Per map","За карту"),"%d %s · %d %s"%[Calendar.AIM_MINUTES,_localized(ui,"min","мин"),Calendar.AIM_ENERGY,_localized(ui,"energy","энергии")])
-		line(conditions,_localized(ui,"Opponent","Соперник"),name_for(ui,Aim.next_opponent(cup)))
+		profile_line(ui,conditions,_localized(ui,"Opponent","Соперник"),Aim.next_opponent(cup))
 		line(conditions,_localized(ui,"Play before","Сыграть до"),_cup_stamp(Aim.deadline_stamp(cup)))
 		var next := action(conditions,_localized(ui,"PLAY NEXT MAP","ИГРАТЬ СЛЕДУЮЩУЮ КАРТУ") if final else _localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
@@ -537,7 +548,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	if preview:
 		bracket_view.add_child(label(_localized(ui,"* Expected player, not yet registered.","* Ожидаемый игрок, ещё не зарегистрирован."),12,MUTED,true))
 	elif bracket.has("champion"):
-		line(bracket_view,_localized(ui,"Champion","Чемпион"),name_for(ui,str(bracket["champion"])),GREEN)
+		profile_line(ui,bracket_view,_localized(ui,"Champion","Чемпион"),str(bracket["champion"]),GREEN)
 	var entrants := panel(roster_view,_localized(ui,"REGISTERED PLAYERS","ЗАПИСАВШИЕСЯ ИГРОКИ"),LINE,PANEL,6)
 	entrants.name = "AimCupEntrants"
 	roster_view.move_child(entrants.get_parent(),0)
@@ -553,22 +564,20 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		var id := str(roster[i]) if i<roster.size() else ""
 		if not id.is_empty():
 			avatar(r,ui,id,18)
-		var nick := label("%02d  %s" % [i+1,name_for(ui,id) if not id.is_empty() else _localized(ui,"Free slot","Свободное место")],12,ORANGE if id=="you" else (MUTED if id.is_empty() else WHITE))
-		nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(nick)
+		var nick := profile_link(ui,r,id,"%02d  %s" % [i+1,name_for(ui,id) if not id.is_empty() else _localized(ui,"Free slot","Свободное место")],12,ORANGE if id=="you" else (MUTED if id.is_empty() else WHITE))
 		if not id.is_empty():
 			var profile: Dictionary = ui.career if id=="you" else World.profile(ui.career,id)
 			if not profile.is_empty():
 				if id!="you":
 					var group := Aim.activity_group(ui.career,profile)
 					var group_name := _localized(ui,"FACEIT grinder","FACEIT-гриндер") if group=="GRINDER" else (_localized(ui,"Free agent","Свободный агент") if group=="FREE" else group+" PRO")
-					nick.tooltip_text = group_name+" · "+_localized(ui,"AIM prize earnings","Призовые AIM")+": $%d" % int(s["npc_stats"].get(id,{}).get("cup_prize",0))
+					nick.tooltip_text += " · "+group_name+" · "+_localized(ui,"AIM prize earnings","Призовые AIM")+": $%d" % int(s["npc_stats"].get(id,{}).get("cup_prize",0))
 					if ui.get_viewport_rect().size.y>=820.0:
 						r.add_child(label(group_name,11,MUTED))
 				r.add_child(label("%d Elo" % Aim.rating(ui.career,profile),13,MUTED))
 	if not active and preview and not cup.is_empty() and cup.has("champion"):
 		var previous := panel(roster_view,_localized(ui,"YOUR LAST CUP","ТВОЙ ПОСЛЕДНИЙ КУБОК"),LINE,PANEL,6)
-		line(previous,_localized(ui,"Champion","Чемпион"),name_for(ui,str(cup["champion"])),GREEN)
+		profile_line(ui,previous,_localized(ui,"Champion","Чемпион"),str(cup["champion"]),GREEN)
 		line(previous,_localized(ui,"Prize","Приз"),"$%d" % int(cup.get("prize",0)))
 
 static func cell(parent: Control, value: String, width: float, tint: Color = WHITE, expand: bool = false) -> Label:
@@ -627,10 +636,14 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 		var linebox := panel(history,"",ORANGE if selected else LINE,Color("#302319") if selected else ALT,3)
 		var rrow := row(linebox,4)
 		cell(rrow,str(int(r.get("day",1))),37,MUTED)
-		var opponent := action(rrow,str(r.get("name","—")),Callable(ui,"_aim_pick_history").bind(int(idx)),false,selected,28)
+		var opponent := profile_link(ui,rrow,str(r.get("b","")),str(r.get("name","—")),13)
 		opponent.custom_minimum_size.x = 60
 		cell(rrow,str(r.get("mode","—")),52)
-		cell(rrow,"%d:%d" % [int(r.get("our_score",0)),int(r.get("enemy_score",0))],45,tint)
+		var report := action(rrow,"%d:%d" % [int(r.get("our_score",0)),int(r.get("enemy_score",0))],Callable(ui,"_aim_pick_history").bind(int(idx)),false,selected,28)
+		report.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		report.custom_minimum_size.x = 55
+		report.tooltip_text = _localized(ui,"Open duel report","Открыть разбор дуэли")
+		report.add_theme_color_override("font_color",tint)
 		cell(rrow,"%+d" % int(r.get("elo_delta",0)) if bool(r.get("ranked",false)) else "—",41,tint)
 	if visible.is_empty():
 		history.add_child(label(_localized(ui,"No duels yet.","Дуэлей пока нет."),16,MUTED,true))
@@ -653,14 +666,14 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	var duel := row(detail)
 	var a := column(duel,4)
 	avatar(a,ui,"you",42)
-	a.add_child(label(name_for(ui,"you"),16))
+	profile_link(ui,a,"you",name_for(ui,"you"),16)
 	var score := label("%d : %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))],29,tint)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	duel.add_child(score)
 	var b := column(duel,4)
 	avatar(b,ui,str(last.get("b","")),42)
-	b.add_child(label(str(last.get("name","—")),16))
+	profile_link(ui,b,str(last.get("b","")),str(last.get("name","—")),16)
 	detail.add_child(label(_localized(ui,"Victory","Победа") if bool(last.get("won",false)) else _localized(ui,"Defeat","Поражение"),17,tint))
 	if int(last.get("best_of",1))==3:
 		line(detail,_localized(ui,"Final · BO3","Финал · BO3"),_localized(ui,"Map %d · series %s","Карта %d · серия %s") % [int(last.get("series_map",1)),str(last.get("series_score",""))],ORANGE)
@@ -735,12 +748,10 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),24)
-	var nick := label(str(p["name"]),14,ORANGE if own else WHITE)
-	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nick := profile_link(ui,person,str(p["id"]),str(p["name"]),14,ORANGE if own else WHITE)
 	var npc_stat: Dictionary = s["npc_stats"].get(p["id"],{})
 	if not own:
-		nick.tooltip_text = _localized(ui,"AIM cup titles / prize earnings","Титулы AIM / призовые")+": %d / $%d" % [int(npc_stat.get("cup_titles",0)),int(npc_stat.get("cup_prize",0))]
-	person.add_child(nick)
+		nick.tooltip_text += " · "+_localized(ui,"AIM cup titles / prize earnings","Титулы AIM / призовые")+": %d / $%d" % [int(npc_stat.get("cup_titles",0)),int(npc_stat.get("cup_prize",0))]
 	cell(r,str(int(p["elo"])),72,ORANGE if own else WHITE)
 	var stats: Dictionary = s if own else s["npc_stats"].get(p["id"],{})
 	cell(r,str(int(stats.get("peak",0))) if not stats.is_empty() else "—",54)

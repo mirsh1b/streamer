@@ -204,6 +204,14 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	tree.custom_minimum_size.y = DM.CAPACITY*(line_height+2)+32
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.set_column_expand(0,true)
+	tree.item_mouse_selected.connect(func(_position: Vector2, mouse_button: int):
+		if mouse_button!=MOUSE_BUTTON_LEFT: return
+		var selected := tree.get_selected()
+		if selected!=null:
+			ui.call_deferred("_open_profile",str(selected.get_metadata(0))))
+	tree.item_activated.connect(func():
+		var selected := tree.get_selected()
+		if selected!=null: ui.call_deferred("_open_profile",str(selected.get_metadata(0))))
 	tree.column_title_clicked.connect(func(column: int, mouse_button: int):
 		if mouse_button!=MOUSE_BUTTON_LEFT: return
 		if column==1:
@@ -375,8 +383,22 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		var record: Dictionary = best[rank_index]
 		item.set_selectable(0,str(record.get("id",""))!="you")
 		item.set_metadata(0,record)
+		item.set_tooltip_text(0,localize(ui,"Нажми: профиль и сравнение рекордов","Click: player card and record comparison"))
 	if not tree.has_meta("dm_compare_connected"):
 		tree.set_meta("dm_compare_connected",true)
+		# Keep comparison available on selection; clicking the name opens a
+		# read-only card with a full-profile action without losing the filters.
+		tree.item_mouse_selected.connect(func(_position: Vector2,mouse_button: int):
+			if mouse_button!=MOUSE_BUTTON_LEFT: return
+			var selected := tree.get_selected()
+			if selected!=null:
+				var record: Dictionary = selected.get_metadata(0)
+				ui.call_deferred("_preview_profile",str(record.get("id",""))))
+		tree.item_activated.connect(func():
+			var selected := tree.get_selected()
+			if selected!=null:
+				var record: Dictionary = selected.get_metadata(0)
+				ui.call_deferred("_open_profile",str(record.get("id",""))))
 		tree.item_selected.connect(func():
 			var selected := tree.get_selected()
 			if selected==null or not is_instance_valid(comparison): return
@@ -494,9 +516,11 @@ static func refresh(ui) -> void:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),tint)
-		var hint := ""
+		item.set_metadata(0,str(p["id"]))
+		item.set_selectable(0,true)
+		var hint := localize(ui,"Открыть профиль","Open profile")
 		if connected and not own and p.has("joined_at"):
-			hint=localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
+			hint+="\n"+localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
 		if connected and not own and p.get("rhythm") is Dictionary:
 			if not hint.is_empty(): hint+="\n"
 			hint+=_rhythm_text(ui,p["rhythm"])
@@ -667,7 +691,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			if profile.is_empty():
 				continue
 			var line := row(people)
-			var person := label(str(profile.get("name",id))+" · "+localize(ui,"%d дней встреч","%d days encountered")%int(contact["days"]),14,GREEN)
+			var person: Button = ui._nickname_button(id,str(profile.get("name",id))+" · "+localize(ui,"%d дней встреч","%d days encountered")%int(contact["days"]),14,GREEN)
 			if bool(profile.get("retired",false))==false:
 				var habit := DM.pro_window(ui.career,profile,int(ui.career.get("day",1)))
 				if not str(profile.get("career_life",{}).get("club","")).is_empty():
@@ -768,6 +792,6 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 		var id := str(ids[i])
 		var r: Dictionary = legends[id]
 		var line := row(box)
-		line.add_child(label("%s · %.2f K/D · %d×15 min"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
+		line.add_child(ui._nickname_button(id,"%s · %.2f K/D · %d×15 min"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
 		if not Rules.contact_profile(ui.career,id).is_empty():
 			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_open_profile").bind(id,"SOCIAL"),"DMLegend%d"%i)
