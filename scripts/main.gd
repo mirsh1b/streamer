@@ -879,18 +879,23 @@ func _toggle_party(enabled: bool, id: String) -> void:
 		return
 	if match_busy or activity_busy:
 		return
-	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
+	if enabled and not party_ids.has(id):
+		var candidate := party_ids.duplicate()
+		candidate.append(id)
+		var reason := FaceitRules.validate_party(career,candidate)
+		if not reason.is_empty():
+			social_notice = reason
+			_save_faceit_social()
+			return
 		var starter: bool = id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
 		var online: bool = starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
 		var busy: bool = FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or Moderation.banned(career, id)
 		for member in party_ids:
 			if FaceitAccounts.owner_id(str(member)) == FaceitAccounts.owner_id(id):
 				busy = true
-		if SocialDialogue.party_reply(career, FaceitRules.social(career), id, online, busy):
+		social_notice = FaceitRules.request_party(career,id,online,busy)
+		if social_notice == "PARTY INVITATION ACCEPTED":
 			party_ids.append(id)
-			social_notice = "PARTY INVITATION ACCEPTED"
-		else:
-			social_notice = "PLAYER UNAVAILABLE OR COOLDOWN"
 	elif not enabled:
 		party_ids.erase(id)
 	_save_faceit_social()
@@ -902,6 +907,11 @@ func _run_match() -> void:
 		_show_page("FACEIT")
 		return
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
+		return
+	var party_error := FaceitRules.validate_party(career,party_ids)
+	if not party_error.is_empty():
+		match_status = _t(party_error) + " · " + _t("Remove incompatible party members.")
+		_show_page("FACEIT")
 		return
 	for id in party_ids:
 		if Moderation.banned(career, str(id)):
@@ -1127,6 +1137,13 @@ func _build_role_negotiation() -> void:
 func _confirm_roles() -> void:
 	if not role_selecting or not match_busy or pending_lobby.is_empty():
 		return
+	var queued_party: Array = pending_lobby.get("party_ids",party_ids)
+	var party_error := FaceitRules.validate_party(career,queued_party)
+	if not party_error.is_empty():
+		_cancel_search()
+		match_status = _t(party_error)
+		_show_page("FACEIT")
+		return
 	if not Calendar.begin(career, "FACEIT"):
 		return
 	calendar_start_stamp = Calendar.stamp(career)
@@ -1141,8 +1158,8 @@ func _confirm_roles() -> void:
 	room_buy = "AUTO"
 	scoreboard_sort = "RATING"
 	scoreboard_ascending = false
-	pending_lobby["party_ids"] = party_ids.duplicate()
-	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), party_ids)
+	pending_lobby["party_ids"] = queued_party.duplicate()
+	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
 	room_simulator = MatchSimulator.new()
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	_show_page("FACEIT")
@@ -1412,7 +1429,7 @@ func _request_rematch() -> void:
 	var previous: Dictionary = room_result.get("lobby", {})
 	var next := FaceitWorld.rematch(career, previous)
 	if next.is_empty():
-		page_container.add_child(_label("REMATCH UNAVAILABLE — player blocked or roster changed.", 13, RED, true))
+		page_container.add_child(_label("REMATCH UNAVAILABLE — roster changed or party incompatible.", 13, RED, true))
 		return
 	room_open = false
 	match_busy = true
@@ -1442,23 +1459,53 @@ func _set_friend(id: String, enabled: bool) -> void:
 		return
 	if match_busy or activity_busy or id == "you" or FaceitWorld.profile(career, id).is_empty():
 		return
-	FaceitRules.set_friend(career, id, enabled)
-	if not enabled:
+	if enabled:
+		social_notice = FaceitRules.request_friend(career,id)
+	else:
+		FaceitRules.set_friend(career,id,false)
 		party_ids.erase(id)
+		social_notice = "FRIEND REMOVED"
 	_save_faceit_social()
+
+
+func _respond_friend_request(id: String, accept: bool) -> void:
+	if match_busy or activity_busy:
+		return
+	if FaceitRules.respond_friend(career,id,accept):
+		social_notice = "FRIEND REQUEST ACCEPTED" if accept else "FRIEND REQUEST DECLINED"
+	else:
+		social_notice = "FRIEND REQUEST UNAVAILABLE"
+	_save_faceit_social()
+
+
+func _cancel_friend_request(id: String) -> void:
+	if match_busy or activity_busy:
+		return
+	if FaceitRules.cancel_friend(career,id):
+		social_notice = "FRIEND REQUEST CANCELLED"
+		_save_faceit_social()
 
 
 func _respond_invite(id: String, accept: bool) -> void:
 	if match_busy or activity_busy:
 		return
-	if not FaceitRules.consume_invite(career, id, accept, party_ids.size() < FaceitWorld.PARTY_LIMIT or party_ids.has(id)):
+	if accept:
+		var candidate := party_ids.duplicate()
+		if not candidate.has(id):
+			candidate.append(id)
+		var reason := FaceitRules.validate_party(career,candidate)
+		if reason.is_empty() and (Moderation.banned(career,id) or FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or (not id in FaceitRules.STARTER_FRIENDS and not FaceitRules.online_at(id,int(career["day"]),FaceitRules.queue_hour(career)))):
+			reason = "PLAYER UNAVAILABLE"
+		if not reason.is_empty():
+			social_notice = reason
+			_save_faceit_social()
+			return
+	if not FaceitRules.consume_invite(career,id,accept,party_ids.size() < FaceitWorld.PARTY_LIMIT or party_ids.has(id)):
 		return
-	if accept and not FaceitRules.is_blocked(career, id):
-		FaceitRules.set_friend(career, id, true)
-		if party_ids.size() < FaceitWorld.PARTY_LIMIT and not party_ids.has(id):
-			party_ids.append(id)
-	SaveManager.save_career(career)
-	_show_page(active_page)
+	if accept and not party_ids.has(id):
+		party_ids.append(id)
+	social_notice = "PARTY INVITATION ACCEPTED" if accept else "PARTY INVITATION DECLINED"
+	_save_faceit_social()
 
 
 func _finish_match(result: Dictionary) -> void:
@@ -2195,7 +2242,9 @@ func _set_npc_restriction(id: String, kind: String, enabled: bool) -> void:
 		return
 	FaceitRules.set_restriction(career, id, kind, enabled)
 	if kind == "blocked" and enabled:
-		party_ids.erase(id)
+		for member in party_ids.duplicate():
+			if str(member) == id or FaceitAccounts.owner_id(str(member)) == id:
+				party_ids.erase(member)
 	_save_faceit_social()
 
 func _join_community(name: String) -> void:
@@ -2522,8 +2571,9 @@ func _build_live_matches() -> void:
 				row.add_child(name_button)
 				row.add_child(_label("%s · %d K / %d D / %d A · %.2f" % [p["role"], int(p["kills"]), int(p["deaths"]), int(p["assists"]), float(p["rating"])], 12, TEXT, false))
 				var friend := FaceitRules.is_friend(career, str(p["id"]))
-				var add := _button("REMOVE FRIEND" if friend else "ADD FRIEND", Callable(self, "_set_friend").bind(str(p["id"]), not friend), not friend)
-				add.disabled = match_busy or activity_busy or FaceitRules.is_blocked(career, str(p["id"]))
+				var add := _button("REMOVE FRIEND" if friend else "SEND REQUEST", Callable(self, "_set_friend").bind(str(p["id"]), not friend), not friend)
+				add.disabled = match_busy or activity_busy or FaceitRules.is_blocked(career, str(p["id"])) or (not friend and not FaceitRules.friend_request_reason(career,str(p["id"])).is_empty())
+				add.tooltip_text = FaceitRules.friend_request_reason(career,str(p["id"])) if not friend else "REMOVE FRIEND"
 				row.add_child(add)
 		var log := _card(page_container, "ROUND LOG", "LATEST ROUNDS", 0)
 		var rounds: Array = result["rounds"]
@@ -2720,7 +2770,7 @@ func _clear_social_contact() -> void:
 func _social_action(id: String, action: String) -> void:
 	if match_busy or activity_busy:
 		return
-	if SocialDialogue.contact(career, FaceitRules.social(career), id, action):
+	if FaceitRules.is_friend(career,id) and SocialDialogue.contact(career, FaceitRules.social(career), id, action):
 		_save_faceit_social()
 
 
