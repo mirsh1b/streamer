@@ -262,6 +262,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var stats := label("",17,WHITE,true)
 	stats.name = "DMSessionStats"
 	control.add_child(stats)
+	var rhythm := label("",12,PURPLE,true)
+	rhythm.name = "DMRhythm"
+	control.add_child(rhythm)
 	var readiness := label("",12,GREEN,true)
 	readiness.name = "DMWarmup"
 	control.add_child(readiness)
@@ -494,6 +497,9 @@ static func refresh(ui) -> void:
 		var hint := ""
 		if connected and not own and p.has("joined_at"):
 			hint=localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
+		if connected and not own and p.get("rhythm") is Dictionary:
+			if not hint.is_empty(): hint+="\n"
+			hint+=_rhythm_text(ui,p["rhythm"])
 		if bool(p.get("pro",false)) and not own:
 			var profile := Rules.contact_profile(c,str(p["id"]))
 			if not profile.is_empty():
@@ -513,6 +519,13 @@ static func refresh(ui) -> void:
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
 	stat.text = localize(ui,"Новая сессия","New session") if summary.is_empty() else (localize(ui,"Сессия","Session") if connected else localize(ui,"Последняя сессия","Last session"))+"  ·  %d min\n%d K  /  %d D  ·  %.2f K/D"%[int(summary["minutes"]),int(summary["k"]),int(summary["d"]),float(summary["k"])/maxf(1.0,float(summary["d"]))]
+	var rhythm_label := root.find_child("DMRhythm",true,false) as Label
+	if is_instance_valid(rhythm_label):
+		var rhythm: Dictionary = summary.get("rhythm",{}) if summary.get("rhythm",{}) is Dictionary else {}
+		rhythm_label.visible = connected or not rhythm.is_empty()
+		rhythm_label.text = localize(ui,"Форма: ожидание первой перестрелки","Rhythm: waiting for first encounter") if rhythm.is_empty() else _rhythm_text(ui,rhythm)
+		if not rhythm.is_empty():
+			rhythm_label.modulate = Color(1.0,0.78,0.50) if rhythm.get("phase")=="FADING" else Color.WHITE
 	var warmup := root.find_child("DMWarmup",true,false) as Label
 	if is_instance_valid(warmup):
 		var bonus := Form.dm_warmup_bonus(c)
@@ -530,6 +543,55 @@ static func refresh(ui) -> void:
 	if is_instance_valid(join):
 		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
 		join.disabled = not DM.reason(c).is_empty() or ui.match_busy
+
+static func _rhythm_text(ui,rhythm: Dictionary) -> String:
+	var phase := str(rhythm.get("phase","IDLE"))
+	var ru: String = {"COLD":"Холодный старт","WARMING":"Разогрев","PEAK":"Пик","FADING":"Спад концентрации","IDLE":"Нет соперников"}.get(phase,"—")
+	var en: String = {"COLD":"Cold start","WARMING":"Warming up","PEAK":"Peak","FADING":"Focus fading","IDLE":"No opponents"}.get(phase,"—")
+	return localize(ui,ru,en)+" · "+localize(ui,"Фокус %.0f%%","Focus %.0f%%")%float(rhythm.get("focus",0.0))+" · %+.1f"%float(rhythm.get("modifier",0.0))
+
+static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
+	var last: Dictionary = s["last_session"]
+	var timeline: Array = last.get("timeline",[]) if last.get("timeline",[]) is Array else []
+	if timeline.is_empty():
+		return
+	var box := panel(root,localize(ui,"Динамика последней тренировки","Last session rhythm"))
+	box.add_child(label(localize(ui,"Фактические 6-минутные отрезки · K/D зависит и от состава сервера","Measured 6-minute intervals · K/D also depends on opponents"),12,MUTED,true))
+	var table := _table(box,[localize(ui,"Мин.","Min"),"K / D","K/D","HS%",localize(ui,"Фокус","Focus"),localize(ui,"Соп.","Opp."),localize(ui,"Фаза","Phase")],"DMRhythmHistory",mini(220,48+timeline.size()*24))
+	var head := table.create_item()
+	for part in timeline:
+		if not part is Dictionary or int(part.get("minutes",0))<=0:
+			continue
+		var duration := int(part["minutes"])
+		var k := int(part["k"])
+		var d := int(part["d"])
+		var hs := int(part["hs"])
+		var item := table.create_item(head)
+		var phase := _rhythm_text(ui,{"phase":part.get("phase","IDLE"),"focus":float(part["focus_sum"])/duration,"modifier":float(part["modifier_sum"])/duration}).split(" · ")[0]
+		var data := ["%d–%d"%[int(part["start"]),int(part["start"])+duration],"%d / %d"%[k,d],"%.2f"%(float(k)/d) if d>0 else ("∞" if k>0 else "—"),"%d%%"%roundi(100.0*float(hs)/k) if k>0 else "—","%.0f%%"%(float(part["focus_sum"])/duration),"%.1f"%(float(part["opponents_sum"])/duration),phase]
+		for j in range(data.size()):
+			_cell(item,j,str(data[j]),PURPLE if j==4 else WHITE)
+	# Show a compact actual kills/min chart, including empty intervals.
+	var bars := row(box,4)
+	var max_rate := 1.0
+	var start := maxi(0,timeline.size()-12)
+	for i in range(start,timeline.size()):
+		var part: Dictionary = timeline[i]
+		max_rate = maxf(max_rate,float(part.get("k",0))/maxf(1.0,float(part.get("minutes",0))))
+	for i in range(start,timeline.size()):
+		var part: Dictionary = timeline[i]
+		var rate := float(part.get("k",0))/maxf(1.0,float(part.get("minutes",0)))
+		var col := stack(bars,2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(label("%.1f"%rate,11,PURPLE))
+		var bar := ProgressBar.new()
+		bar.max_value = max_rate
+		bar.value = rate
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = 7
+		col.add_child(bar)
+		col.add_child(label(str(int(part.get("start",0))+int(part.get("minutes",0))),11,MUTED))
+	box.add_child(label(localize(ui,"Убийств в минуту · последние 12 отрезков","Kills/min · last 12 intervals"),11,MUTED,true))
 
 static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 	var box := panel(root,localize(ui,"Моя статистика Deathmatch","My Deathmatch stats"))
@@ -578,6 +640,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			_cell(item,j,str(data[j]))
 	if s["history"].is_empty():
 		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
+	_session_rhythm(ui,root,s)
 	if DM.tier(ui.career)!="FREE":
 		var breakdown := panel(root,localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
 		var totals := DM.weapon_history(ui.career)

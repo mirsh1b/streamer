@@ -8,6 +8,7 @@ on:
       - 'tests/cybershoke_endurance_test.gd'
       - 'tests/cybershoke_recovery_test.gd'
       - 'tests/cybershoke_kd_test.gd'
+      - 'tests/cybershoke_rhythm_test.gd'
       - '.github/workflows/cybershoke-balance.yml'
   workflow_dispatch:
 jobs:
@@ -38,6 +39,13 @@ jobs:
           timeout 150s godot --headless --path . --script res://tests/cybershoke_kd_test.gd 2>&1 | tee test-output/dm-kd.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-kd.log; then exit 1; fi
           grep -F 'PASS: sparse and full-server K/D' test-output/dm-kd.log
+      - name: Validate individual session rhythm
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_rhythm_test.gd 2>&1 | tee test-output/dm-rhythm.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-rhythm.log; then exit 1; fi
+          grep -F 'PASS: real session rhythm' test-output/dm-rhythm.log
       - name: Validate 365-day practice and alerts
         shell: bash
         run: |

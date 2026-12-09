@@ -133,6 +133,8 @@ static func recover(c: Dictionary) -> void:
 			var clean := row(p,weapon,style)
 			if old.has("departure_bucket"):
 				clean["departure_bucket"] = clampi(int(old["departure_bucket"]),valid_bucket,valid_bucket+6)
+			if old.get("rhythm") is Dictionary:
+				clean["rhythm"] = old["rhythm"].duplicate(true)
 			if old.has("joined_at"):
 				clean["joined_at"] = clampi(int(old["joined_at"]),maxi(0,now-NPC_DM_LIMIT),now)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
@@ -676,7 +678,7 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 	if int(server["last"])>=0:
 		_simulate(c,index,clampi(now-int(server["last"]),0,WINDOW),now)
 	server["last"] = now
-	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"day":int(c.get("day",1))}
+	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"timeline":[],"timeline_minutes":0,"day":int(c.get("day",1))}
 	server["rows"].append(row(World.player_profile(c),weapon,style))
 	cancel_queue(c)
 	return true
@@ -820,13 +822,83 @@ static func records(c: Dictionary,map_filter: String = "",weapon_filter: String 
 	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return _better(a,b) if int(a.get("k",0))!=int(b.get("k",0)) or int(a.get("d",0))!=int(b.get("d",0)) else str(a.get("id",""))<str(b.get("id","")))
 	return rows
 
+# A deterministic individual rhythm. Only actual combat advances warm-up;
+# short reconnects retain exposure and breaks gradually cool it down.
+const RHYTHM_WINDOW := 6
+const RHYTHM_MAX := 180.0
+
+static func rhythm_traits(p: Dictionary) -> Dictionary:
+	var identity := {"id":str(p.get("id",p.get("player_name","you")))}
+	var stable := consistency(p)/100.0
+	var warm := 6.0+float(Activity.life_roll(identity,0,"dm-warmup",11))+3.0*(1.0-stable)
+	var sustain := 18.0+float(Activity.life_roll(identity,0,"dm-sustain",17))+20.0*stable
+	return {"warm":warm,"peak_end":warm+sustain,"stability":stable}
+
+static func rhythm_preview(p: Dictionary,exposure: float) -> Dictionary:
+	var traits := rhythm_traits(p)
+	var warm := float(traits["warm"])
+	var peak_end := float(traits["peak_end"])
+	var stable := float(traits["stability"])
+	var fatigue := float(Form.ensure(p)["fatigue"])
+	var heat := clampf(exposure/warm,0.0,1.0)
+	var decline := clampf((exposure-peak_end)/(32.0+20.0*stable),0.0,1.0)
+	var focus := clampf(76.0+heat*20.0-decline*(35.0-12.0*stable)-fatigue*0.26,30.0,100.0)
+	var phase := "COLD" if heat<0.35 else ("WARMING" if heat<1.0 else ("PEAK" if exposure<=peak_end else "FADING"))
+	# Bounded additive modifier, no forced streaks or changes to scoreboard.
+	# Global fatigue is already in power(); do not charge it twice.
+	var modifier := lerpf(-5.0,3.8,smoothstep(0.0,1.0,heat))-decline*(10.0-2.0*stable)
+	return {"phase":phase,"focus":focus,"modifier":modifier,"exposure":exposure,"warm":warm,"peak_end":peak_end}
+
+static func _rhythm_step(p: Dictionary,minutes: int,end: int,combat: bool) -> Dictionary:
+	var saved: Dictionary = p.get("dm_rhythm",{}) if p.get("dm_rhythm",{}) is Dictionary else {}
+	var start := end-minutes
+	var last := int(saved.get("at",-1))
+	var prior := 0.0
+	if last>=0 and last<=start:
+		prior = clampf(float(saved.get("exposure",0.0))-float(start-last)*0.55,0.0,RHYTHM_MAX)
+	var after := clampf(prior+(float(minutes) if combat else -float(minutes)*0.55),0.0,RHYTHM_MAX)
+	var snapshot := rhythm_preview(p,(prior+after)*0.5)
+	p["dm_rhythm"] = {"at":end,"exposure":after}
+	if not combat:
+		snapshot["phase"] = "IDLE"
+		snapshot["modifier"] = 0.0
+	return snapshot
+
+# Store measured kills/deaths and the model actually applied during the same
+# interval. No retroactive reconstruction of old session statistics.
+static func _track_rhythm(active: Dictionary,snapshot: Dictionary,count: Array,minutes: int,opponents: int) -> void:
+	var timeline: Array = active.get("timeline",[]) if active.get("timeline",[]) is Array else []
+	var elapsed := int(active.get("timeline_minutes",0))
+	var index := floori(float(elapsed)/RHYTHM_WINDOW)
+	# A normal session cannot exceed 300 min (energy). Keep a hard save bound.
+	index = mini(index,59)
+	while timeline.size()<=index:
+		timeline.append({"start":timeline.size()*RHYTHM_WINDOW,"minutes":0,"k":0,"d":0,"hs":0,"focus_sum":0.0,"modifier_sum":0.0,"opponents_sum":0,"combat_minutes":0})
+	var entry: Dictionary = timeline[index]
+	entry["minutes"] = int(entry["minutes"])+minutes
+	entry["k"] = int(entry["k"])+int(count[0])
+	entry["d"] = int(entry["d"])+int(count[1])
+	entry["hs"] = int(entry["hs"])+int(count[2])
+	entry["focus_sum"] = float(entry["focus_sum"])+float(snapshot["focus"])*minutes
+	entry["modifier_sum"] = float(entry["modifier_sum"])+float(snapshot["modifier"])*minutes
+	entry["opponents_sum"] = int(entry["opponents_sum"])+opponents*minutes
+	entry["combat_minutes"] = int(entry["combat_minutes"])+(minutes if opponents>0 else 0)
+	entry["phase"] = snapshot["phase"]
+	active["timeline"] = timeline
+	active["timeline_minutes"] = elapsed+minutes
+	active["rhythm"] = snapshot.duplicate(true)
+
 static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
 	# Joining halfway into a roster window can leave different sample offsets.
 	# Split at the next completed 15-minute sample rather than dropping it.
 	var cursor := end-minutes
 	while cursor<end:
 		var step := end-cursor
-		var rows: Array = state(c)["servers"][index]["rows"]
+		var s := state(c)
+		var rows: Array = s["servers"][index]["rows"]
+		var active: Dictionary = s["session"]
+		if not active.is_empty() and int(active.get("server",-1))==index:
+			step = mini(step,RHYTHM_WINDOW-posmod(int(active.get("timeline_minutes",0)),RHYTHM_WINDOW))
 		if rows.size()>=6:
 			for participant in rows:
 				step = mini(step,WINDOW-clampi(int(participant.get("sample_minutes",0)),0,WINDOW-1))
@@ -842,6 +914,12 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	if n<2:
 		for p in rows:
 			_reset_sample(p)
+			var profile := _row_profile(c,p)
+			if not profile.is_empty():
+				var snapshot := _rhythm_step(profile,minutes,end,false)
+				p["rhythm"] = snapshot
+				if p["id"]=="you" and not s["session"].is_empty():
+					_track_rhythm(s["session"],snapshot,[0,0,0],minutes,0)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-score/%d/%d/%d"%[index,end,minutes]).hash()
@@ -856,6 +934,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		if not profile.is_empty():
 			profiles[p["id"]] = profile
 			_refresh_power(profile,p)
+			p["rhythm"] = _rhythm_step(profile,minutes,end,true)
 	var total_base_power := 0.0
 	for member in rows:
 		total_base_power += float(member["power"])
@@ -865,8 +944,11 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	var total_weight := 0.0
 	for p in rows:
 		var shock := _window_variation(str(p["id"]),float(p.get("consistency",60.0)),end)
-		fluctuating[p["id"]] = float(p["power"])+shock
-		var weight := clampf(float(p.get("tempo",1.0))*clampf(1.0+shock*0.012,0.78,1.22),0.50,1.75)
+		var rhythm: Dictionary = p.get("rhythm",{})
+		var modifier := float(rhythm.get("modifier",0.0))
+		fluctuating[p["id"]] = float(p["power"])+shock+modifier
+		var focus_factor := lerpf(0.88,1.04,clampf(float(rhythm.get("focus",80.0))/100.0,0.0,1.0))
+		var weight := clampf(float(p.get("tempo",1.0))*clampf(1.0+shock*0.012,0.78,1.22)*focus_factor,0.50,1.75)
 		weights.append(weight)
 		total_weight += weight
 		prefix.append(total_weight)
@@ -895,7 +977,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		var loser: Dictionary = two if winner==one else one
 		counts[winner["id"]][0] += 1
 		counts[loser["id"]][1] += 1
-		counts[winner["id"]][2] += int(rng.randf()<float(winner["hs_rate"]))
+		var rhythm: Dictionary = winner.get("rhythm",{})
+		var hs := clampf(float(winner["hs_rate"])+float(rhythm.get("modifier",0.0))*0.002,0.03,0.90)
+		counts[winner["id"]][2] += int(rng.randf()<hs)
 		if connected and (winner["id"]=="you" or loser["id"]=="you"):
 			var other: Dictionary = loser if winner["id"]=="you" else winner
 			var contact := str(other["id"])
@@ -934,6 +1018,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			active["k"] = p["k"]
 			active["d"] = p["d"]
 			active["hs"] = p["hs"]
+			if p.get("rhythm") is Dictionary:
+				_track_rhythm(active,p["rhythm"],count,minutes,n-1)
 		elif profiles.has(p["id"]):
 			var profile: Dictionary = profiles[p["id"]]
 			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)

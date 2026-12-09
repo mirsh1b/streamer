@@ -112,6 +112,8 @@ func _run() -> void:
 		await process_frame
 	assert(int(DM.state(c)["session"].get("minutes",0))>=15)
 	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==7)
+	var rhythm := body.find_child("DMRhythm",true,false) as Label
+	assert(rhythm!=null and rhythm.text.contains("Фокус"))
 	await _snap("dm-connected")
 	game.call("_dm_leave")
 	deadline = Time.get_ticks_msec()+90000
@@ -122,6 +124,7 @@ func _run() -> void:
 	game.call("_dm_tab","PERSONAL")
 	await process_frame
 	assert(body.find_child("DMHistory",true,false)!=null)
+	assert(body.find_child("DMRhythmHistory",true,false) is Tree)
 	await _snap("dm-personal")
 	print("PASS: actual CYBERSHOKE tabs, filters and training session")
 	game.queue_free()
