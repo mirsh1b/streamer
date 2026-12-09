@@ -520,7 +520,10 @@ static func profile(ui) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.2
 	columns.add_child(right)
-	ProfileLayout.hero(ui,left,p,recent,development,rank)
+	if ui.faceit_workspace:
+		Portal.profile_metrics(ui,left,p,recent,rank)
+	else:
+		ProfileLayout.hero(ui,left,p,recent,development,rank)
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
 		var retirement: VBoxContainer = ui._card(right,"CAREER ARCHIVE","Retired players retain their historical records.",0)
@@ -571,6 +574,12 @@ static func profile(ui) -> void:
 			ProfileLayout.attributes(ui,right,development,p)
 			ProfileLayout.history(ui,right,p)
 			ProfileLayout.compare(ui,right,p,ladder,rank)
+			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
+				var profile_side := VBoxContainer.new()
+				profile_side.custom_minimum_size.x = 225
+				profile_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				columns.add_child(profile_side)
+				Portal.profile_sidebar(ui,profile_side)
 			ProfileLayout.map_knowledge(ui,ui.page_container,development)
 			# Keep the existing role training and rest actions available to the controlled player.
 			if id=="you":

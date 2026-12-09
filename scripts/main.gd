@@ -129,6 +129,14 @@ var vote_map: OptionButton
 var profile_id := "you"
 var profile_tab := "ATTRIBUTES"
 var faceit_tab := "PLAY"
+var faceit_workspace := false
+var faceit_sidebar: ScrollContainer
+var faceit_top: HBoxContainer
+var career_sidebar: ScrollContainer
+var career_top: HBoxContainer
+var shell_background: ColorRect
+var shell_sidebar: PanelContainer
+var shell_topbar: PanelContainer
 var profile_return := "LADDER"
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
@@ -237,6 +245,7 @@ func _initialize_career_market() -> void:
 
 func _build_shell() -> void:
 	var background := ColorRect.new()
+	shell_background = background
 	background.color = CyberDesign.BG
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -248,6 +257,7 @@ func _build_shell() -> void:
 	add_child(shell)
 
 	var sidebar := PanelContainer.new()
+	shell_sidebar = sidebar
 	sidebar.custom_minimum_size = Vector2(184, 0)
 	sidebar.add_theme_stylebox_override("panel", _make_style(CyberDesign.PANEL, CyberDesign.LINE, 0))
 	shell.add_child(sidebar)
@@ -258,6 +268,7 @@ func _build_shell() -> void:
 	side_margin.add_theme_constant_override("margin_top", 12)
 	side_margin.add_theme_constant_override("margin_bottom", 10)
 	var side_scroll := ScrollContainer.new()
+	career_sidebar = side_scroll
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sidebar.add_child(side_scroll)
@@ -335,6 +346,12 @@ func _build_shell() -> void:
 	menu_button.custom_minimum_size.y = 29
 	side_column.add_child(menu_button)
 
+	faceit_sidebar = ScrollContainer.new()
+	faceit_sidebar.name = "FaceitSidebar"
+	faceit_sidebar.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	faceit_sidebar.hide()
+	sidebar.add_child(faceit_sidebar)
+
 	var main_column := VBoxContainer.new()
 	main_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -342,6 +359,7 @@ func _build_shell() -> void:
 	shell.add_child(main_column)
 
 	var topbar := PanelContainer.new()
+	shell_topbar = topbar
 	topbar.custom_minimum_size = Vector2(0, 47)
 	topbar.add_theme_stylebox_override("panel", _make_style(CyberDesign.PANEL, CyberDesign.CYAN.darkened(0.55), 0))
 	main_column.add_child(topbar)
@@ -354,6 +372,7 @@ func _build_shell() -> void:
 	topbar.add_child(top_margin)
 
 	var top_row := HBoxContainer.new()
+	career_top = top_row
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
@@ -397,6 +416,11 @@ func _build_shell() -> void:
 	notices.clip_text = true
 	notices.custom_minimum_size.x = 38
 	top_title.clip_text = true
+	faceit_top = HBoxContainer.new()
+	faceit_top.name = "FaceitTopbar"
+	faceit_top.add_theme_constant_override("separation",8)
+	faceit_top.hide()
+	top_margin.add_child(faceit_top)
 
 	var scroll := ScrollContainer.new()
 	page_scroll = scroll
@@ -443,14 +467,16 @@ func _show_page(page_id: String) -> void:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
+	faceit_workspace = page_id=="FACEIT" or (faceit_workspace and page_id in ["PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","AIM","TOURNAMENTS","INBOX"])
+	_sync_faceit_shell()
 	if changed_page and active_page == "LIVE":
 		clock_running = false
 		clock_accumulator = 0.0
 	active_page = page_id
 	if page_container == null:
 		return
-	page_container.theme = CyberDesign.page_theme() if CyberDesign.enabled(page_id) else null
-	if page_id in ["FACEIT","PROFILE"]:
+	page_container.theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else null)
+	if faceit_workspace or page_id=="PROFILE":
 		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
 	else:
 		page_scroll.remove_theme_stylebox_override("panel")
@@ -554,12 +580,68 @@ func _show_page(page_id: String) -> void:
 			_build_overview()
 
 	top_title.text = _t(top_title.text)
+	if faceit_workspace:
+		FaceitPortal.chrome(self,faceit_sidebar,faceit_top)
 	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
 	if changed_page and animate_pages:
 		page_container.modulate.a = 0.35
 		page_fade = create_tween()
 		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _sync_faceit_shell() -> void:
+	if not is_instance_valid(faceit_sidebar) or not is_instance_valid(faceit_top):
+		return
+	career_sidebar.visible = not faceit_workspace
+	career_top.visible = not faceit_workspace
+	faceit_sidebar.visible = faceit_workspace
+	faceit_top.visible = faceit_workspace
+	if faceit_workspace:
+		faceit_sidebar.theme = FaceitPortal.platform_theme()
+		faceit_top.theme = FaceitPortal.platform_theme()
+	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
+	shell_background.color = Color("#101012") if faceit_workspace else CyberDesign.BG
+	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.LINE,0))
+	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.CYAN.darkened(0.55),0))
+
+
+func _exit_faceit_workspace() -> void:
+	if match_busy or activity_busy:
+		return
+	room_open = false
+	faceit_workspace = false
+	_show_page("OVERVIEW")
+
+
+func _faceit_search_player(entry: LineEdit) -> void:
+	if not is_instance_valid(entry) or match_busy or activity_busy:
+		return
+	ladder_search = entry.text.strip_edges()
+	ladder_page = 0
+	_show_page("LADDER")
+
+
+func _faceit_profile() -> void:
+	if match_busy or activity_busy:
+		return
+	if room_open:
+		room_open = false
+	_open_profile("you")
+
+
+func _faceit_open_play() -> void:
+	if match_busy or activity_busy:
+		return
+	room_open = false
+	faceit_tab = "PLAY"
+	_show_page("FACEIT")
+
+
+func _faceit_jump_to(anchor: String) -> void:
+	var target := page_container.find_child(anchor,true,false) as Control
+	if is_instance_valid(target):
+		page_scroll.ensure_control_visible(target)
 
 
 func _refresh_topbar() -> void:
@@ -604,140 +686,57 @@ func _build_overview() -> void:
 func _build_faceit() -> void:
 	if role_selecting:
 		_build_role_negotiation()
+		FaceitPortal.room_overview(self,pending_lobby,true)
 		return
 	if room_open:
 		_build_match_room()
 		return
-	FaceitPortal.header(self)
 	if not FaceitAccounts.signed_in(career) or faceit_tab=="ACCOUNTS":
+		FaceitPortal.header(self)
 		FaceitPortal.accounts(self)
 		return
 	if faceit_tab=="AVATARS":
+		FaceitPortal.header(self)
 		FaceitPortal.avatars(self)
 		return
 	if faceit_tab=="REPORTS":
+		FaceitPortal.header(self)
 		FaceitUI.moderation_center(self,page_container)
 		return
+	FaceitPortal.dashboard(self)
 
-	var top_row := HFlowContainer.new()
-	top_row.add_theme_constant_override("h_separation",10)
-	top_row.add_theme_constant_override("v_separation",10)
-	page_container.add_child(top_row)
 
-	var queue_card := FaceitPortal.panel(self,top_row,"MATCHMAKING · STANDARD 5V5",340)
-	queue_card.add_child(_label(FaceitAccounts.nickname(career) + " · " + _t("ACTIVE"), 14, ACCENT, true))
-	queue_card.add_child(_label("FIRST TO 13", 25, TEXT, true))
-	queue_card.add_child(_label("MR12 regulation · side switch · overtime at 12:12", 12, MUTED, false))
-	queue_card.add_child(_label("PREFERRED MAP / VOTED BEFORE ACCEPTANCE", 10, FAINT, true))
+func _build_faceit_party(parent: Control) -> void:
+	FaceitUI.party(self,parent)
 
-	var map_row := HBoxContainer.new()
-	map_row.add_theme_constant_override("separation", 10)
-	queue_card.add_child(map_row)
+
+func _build_faceit_queue(parent: Control) -> void:
+	var map_row := HFlowContainer.new()
+	map_row.add_theme_constant_override("h_separation",8)
+	parent.add_child(map_row)
 	var map_picker := OptionButton.new()
 	map_picker_ref = map_picker
-	map_picker.custom_minimum_size = Vector2(145, 30)
-	map_picker.add_theme_stylebox_override("normal", _make_style(PANEL_ALT, LINE, 8))
-	map_picker.add_theme_color_override("font_color", TEXT)
-	map_picker.add_theme_font_size_override("font_size", 12)
-	map_picker.focus_mode = Control.FOCUS_ALL
+	map_picker.custom_minimum_size = Vector2(130,32)
 	map_picker.disabled = match_busy
-	for map_name in ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]:
+	for map_name in VisualAssets.MAPS:
 		map_picker.add_item(map_name)
-	map_picker.select(maxi(0, ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"].find(selected_map)))
+	map_picker.select(maxi(0,VisualAssets.MAPS.find(selected_map)))
 	map_picker.item_selected.connect(_on_map_selected)
 	map_row.add_child(map_picker)
-	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
-
-	queue_card.add_child(_label(_t("PREFERRED ROLE: %s") % career["preferred_role"], 12, ACCENT, true))
-	queue_card.add_child(_button("CHANGE ROLE / TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
-	FaceitUI.party(self, queue_card)
+	map_row.add_child(_label("EU CENTRAL · MR12 · 5V5",12,MUTED,true))
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
-	find_match_button.custom_minimum_size.y = 46
 	find_match_button.name = "FindMatch"
-	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career, "FACEIT").is_empty())
-	queue_card.add_child(find_match_button)
-	var time_note := Calendar.reason(career, "FACEIT")
-	if not time_note.is_empty() and not match_busy:
-		queue_card.add_child(_label(time_note, 12, RED, false))
-		queue_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), false))
-	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue · 1,000 simulated competitors.", 12, MUTED, false)
+	find_match_button.custom_minimum_size.y = 46
+	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career,"FACEIT").is_empty())
+	parent.add_child(find_match_button)
+	var reason := Calendar.reason(career,"FACEIT")
+	if not reason.is_empty() and not match_busy:
+		parent.add_child(_label(reason,12,RED,false))
+		parent.add_child(_button("OPEN CALENDAR",Callable(self,"_show_page").bind("CALENDAR"),false))
+	match_status_label = _label(match_status if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча"),12,MUTED,false)
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	queue_card.add_child(match_status_label)
-
-	var rank_card := FaceitPortal.panel(self,top_row,"YOUR LADDER · EU",300)
-	rank_card.add_child(_label(str(int(career.get("elo", 650)))+" ELO", 39, FACEIT_ORANGE, true))
-	var active_profile := FaceitWorld.player_profile(career)
-	var stats := FaceitWorld.stats(active_profile)
-	var position := 0
-	var table := FaceitWorld.account_ladder(career)
-	for i in range(table.size()):
-		if table[i]["id"]=="you":
-			position = i+1
-			break
-	rank_card.add_child(_label("EU #%d · %d MATCHES" % [position,int(active_profile["matches"])],14,TEXT,true))
-	rank_card.add_child(_label("WR %.0f%% · K/D %.2f · RATING %s" % [float(stats["winrate"]),float(stats["kd"]),"%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],12,MUTED,true))
-	rank_card.add_child(_label(FaceitRules.label(int(career["elo"])) + "  /  " + GameData.tier_for_elo(int(career["elo"])), 15, FACEIT_ORANGE, true))
-	rank_card.add_child(_progress(_tier_progress(), ACCENT))
-	var target: Dictionary = GameData.next_target(int(career.get("elo", 650)))
-	if int(career.get("elo", 650)) >= 2100:
-		rank_card.add_child(_label("TOP TIER  ·  T1", 10, ACCENT, true))
-		rank_card.add_child(_label("INTERNATIONAL STAGE UNLOCKED", 11, TEXT, true))
-	else:
-		rank_card.add_child(_label(_t("NEXT GATE  ·  %s") % str(target["tier"]), 10, MUTED, true))
-		rank_card.add_child(_label(_t("%d ELO REQUIRED") % int(target["elo"]), 11, TEXT, true))
-	rank_card.add_child(_label("ELO gain/loss is based on both five-player team averages.", 10, FAINT, false))
-
-	rank_card.add_child(_button("VIEW LIVE LADDER", Callable(self, "_show_page").bind("LADDER"), false))
-	rank_card.add_child(_button("MATCH HISTORY", Callable(self, "_show_page").bind("STATS"), false))
-	FaceitUI.season_summary(self, rank_card)
-	rank_card.add_child(_button("MY PROFILE", Callable(self, "_open_profile").bind("you"), false))
-	_build_map_cards()
-	var last_match: Dictionary = career.get("last_match", {})
-	var report := FaceitPortal.panel(self,page_container,"MATCH REPORT · LATEST RESULT")
-	if last_match.is_empty():
-		report.add_child(_label("No matches played yet.", 16, TEXT, true))
-		report.add_child(_label("Start your first 5v5 to generate a live scoreline, round timeline and match rating.", 12, MUTED, false))
-	else:
-		if not last_match.get("lobby", {}).is_empty():
-			report.add_child(_button("OPEN MATCH ROOM", Callable(self, "_open_previous_room"), false))
-		var score_row := HBoxContainer.new()
-		score_row.add_theme_constant_override("separation", 15)
-		report.add_child(score_row)
-		var result_text := "VICTORY" if bool(last_match.get("won", false)) else "DEFEAT"
-		score_row.add_child(_badge(result_text, ACCENT_DARK if bool(last_match.get("won", false)) else Color(0.28, 0.11, 0.13, 1.0), ACCENT if bool(last_match.get("won", false)) else RED))
-		score_row.add_child(_label("%d  —  %d" % [int(last_match.get("our_score", 0)), int(last_match.get("enemy_score", 0))], 30, TEXT, true))
-		score_row.add_child(_label(str(last_match.get("opponent", "OPPONENT")), 12, MUTED, true))
-		var delta: int = int(last_match.get("elo_delta", 0))
-		report.add_child(_label("%s ELO   ·   %s   ·   MVP: %s   ·   %s" % [_signed(delta), str(last_match.get("map", "MIRAGE")), str(last_match.get("mvp", "—")), str(last_match.get("player_rating", 1.0))], 11, ACCENT if delta >= 0 else RED, true))
-		report.add_child(_label("ROUND TIMELINE", 10, FAINT, true))
-		var rounds: Array = last_match.get("rounds", [])
-		var timeline := GridContainer.new()
-		timeline.columns = 12
-		timeline.add_theme_constant_override("h_separation", 4)
-		timeline.add_theme_constant_override("v_separation", 4)
-		report.add_child(timeline)
-		for round_data in rounds:
-			var our_round: bool = str(round_data.get("winner", "")) == "YOU"
-			var chip := PanelContainer.new()
-			chip.custom_minimum_size = Vector2(28, 28)
-			chip.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.28, 0.17, 1.0) if our_round else Color(0.30, 0.12, 0.14, 1.0), Color(0.12, 0.28, 0.17, 1.0) if our_round else Color(0.30, 0.12, 0.14, 1.0), 4))
-			var chip_label := _label("%d %s" % [int(round_data.get("number", 0)), "W" if our_round else "L"], 10, ACCENT if our_round else RED, true)
-			chip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			chip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			chip.add_child(chip_label)
-			timeline.add_child(chip)
-		var recent_log := _label(" ", 11, MUTED, false)
-		recent_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if not rounds.is_empty():
-			var log_lines := PackedStringArray()
-			var first_index := maxi(0, rounds.size() - 5)
-			for index in range(first_index, rounds.size()):
-				var round_data: Dictionary = rounds[index]
-				log_lines.append("R%02d  %s  ·  %s" % [int(round_data.get("number", index + 1)), str(round_data.get("winner", "")), str(round_data.get("note", ""))])
-			recent_log.text = "\n".join(log_lines)
-		report.add_child(recent_log)
-		StatsUI.build_scoreboard(self, page_container, last_match)
+	parent.add_child(match_status_label)
 
 
 func _build_roster() -> void:
@@ -1328,7 +1327,7 @@ func _refresh_economy_preview() -> void:
 func _match_panel(parent: Control, heading: String = "") -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", _make_style(Color("#202124"), Color("#343539"), 6))
+	panel.add_theme_stylebox_override("panel", _make_style(Color("#171719"), Color("#303032"), 4))
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
@@ -1362,8 +1361,11 @@ func _build_live_board() -> void:
 	var lobby: Dictionary = room_result.get("lobby", {})
 	var widths := [62.0, 30.0, 30.0, 30.0, 45.0, 52.0, 116.0]
 	var headings := ["ROLE","K","D","A","ADR","RTG","GEAR / CASH"]
+	var boards := VBoxContainer.new()
+	boards.name = "FaceitLiveBoard"
+	page_container.add_child(boards)
 	for side in range(2):
-		var box := _match_panel(page_container)
+		var box := _match_panel(boards)
 		var heading := HBoxContainer.new()
 		box.add_child(heading)
 		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
@@ -1446,8 +1448,8 @@ func _refresh_round_timeline() -> void:
 	room_timeline_round = room_round
 
 
-func _build_round_journal() -> void:
-	var box := _match_panel(page_container, "MATCH EVENTS")
+func _build_round_journal(parent: Control = null) -> void:
+	var box := _match_panel(page_container if parent==null else parent, "MATCH EVENTS")
 	room_journal = TextEdit.new()
 	room_journal.editable = false
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -1522,6 +1524,8 @@ func _set_profile_tab(tab: String) -> void:
 
 
 func _open_profile(id: String) -> void:
+	if match_busy or activity_busy:
+		return
 	profile_tab = "ATTRIBUTES"
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
@@ -1630,9 +1634,13 @@ func _build_match_room() -> void:
 		return
 	var nav := HBoxContainer.new()
 	page_container.add_child(nav)
-	var title := _label("FACEIT  /  MATCHROOM", 14, FACEIT_ORANGE, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := _label("EU 5V5  /  MATCHROOM", 14, FACEIT_ORANGE, true)
 	nav.add_child(title)
+	nav.add_child(FaceitPortal.orange_button(self,FaceitPortal.words(self,"OVERVIEW","ОБЗОР"),Callable(self,"_faceit_jump_to").bind("FaceitRoomOverview"),true))
+	nav.add_child(FaceitPortal.orange_button(self,FaceitPortal.words(self,"SCOREBOARD","ТАБЛИЦА СЧЁТА"),Callable(self,"_faceit_jump_to").bind("FaceitLiveBoard"),false))
+	var nav_space := Control.new()
+	nav_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(nav_space)
 	if not match_busy:
 		nav.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), false))
 	var header := _match_panel(page_container)
@@ -1682,9 +1690,10 @@ func _build_match_room() -> void:
 		stakes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		header.add_child(stakes)
 	_build_round_timeline(page_container)
+	var match_side: VBoxContainer = FaceitPortal.room_overview(self,lobby,match_busy)
+	_build_round_journal(match_side)
 	if match_busy:
 		_build_match_controls()
-	FaceitPortal.room_overview(self,lobby,match_busy)
 	_build_live_board()
 	if not match_busy:
 		var action := HBoxContainer.new()
@@ -1696,7 +1705,6 @@ func _build_match_room() -> void:
 			if lobby.has("role_plan_ours"):
 				var plan := _match_panel(page_container, "ROLE REVIEW")
 				plan.add_child(_label(_t("CT fit %.1f · T fit %.1f · team friction %.1f") % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
-	_build_round_journal()
 	if not match_busy:
 		FaceitUI.post_match(self, page_container, room_result)
 	_update_room_score()
@@ -1787,16 +1795,17 @@ func _refresh_map_cards() -> void:
 		button.disabled = match_busy
 
 
-func _build_map_cards() -> void:
-	var card := FaceitPortal.panel(self,page_container,"MAP POOL · FINAL MAP DECIDED BY VOTE")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
+func _build_map_cards(parent: Control = null) -> void:
+	var card := FaceitPortal.panel(self,page_container if parent==null else parent,FaceitPortal.words(self,"MAP POOL · VOTE BEFORE MATCH","ПУЛ КАРТ · ГОЛОСОВАНИЕ ПЕРЕД МАТЧЕМ"))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",6)
+	row.add_theme_constant_override("v_separation",6)
 	card.add_child(row)
 	for i in range(VisualAssets.MAPS.size()):
 		var map_name: String = VisualAssets.MAPS[i]
 		var button := _button(map_name, Callable(self, "_on_map_selected").bind(i), false)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(76, 76)
+		button.custom_minimum_size = Vector2(84, 64)
 		button.icon = VisualAssets.map_art(map_name)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1864,7 +1873,7 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	panel.add_theme_stylebox_override("panel", CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
+	panel.add_theme_stylebox_override("panel", _make_style(Color("#1a1a1c"),Color("#303032"),5) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style()))
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -1918,7 +1927,9 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	button.add_theme_stylebox_override("normal", _make_style(ACCENT if accent else PANEL_ALT, ACCENT if accent else LINE, 8))
 	button.add_theme_stylebox_override("hover", _make_style(Color(0.84, 1.0, 0.40, 1.0) if accent else Color(0.10, 0.13, 0.16, 1.0), ACCENT if accent else LINE, 8))
 	button.add_theme_stylebox_override("pressed", _make_style(ACCENT if accent else PANEL, ACCENT if accent else LINE, 8))
-	if CyberDesign.enabled(active_page):
+	if faceit_workspace:
+		FaceitPortal.decorate_button(self,button,accent)
+	elif CyberDesign.enabled(active_page):
 		CyberDesign.action(button, accent)
 	button.pressed.connect(callback)
 	return button
@@ -2774,7 +2785,7 @@ func _faceit_set_avatar(choice: int) -> void:
 	if FaceitAccounts.set_avatar(career,choice):
 		if not SaveManager.save_career(career):
 			social_notice = "SAVE FAILED — progress is only in memory."
-		_show_page("FACEIT")
+		_show_page("PROFILE" if active_page=="PROFILE" else "FACEIT")
 
 
 func _faceit_account_changed(notice: String) -> void:

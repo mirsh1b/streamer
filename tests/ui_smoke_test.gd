@@ -122,6 +122,16 @@ func _run() -> void:
 	assert(button.size.x > 100.0 and button.size.y >= 43.0)
 	assert(game.get("map_cards").size() == 5)
 	assert((game.get("page_container") as Control).find_child("FaceitPortalBanner",true,false)!=null)
+	assert(game.get("faceit_workspace"))
+	assert((game.get("faceit_sidebar") as Control).visible and not (game.get("career_sidebar") as Control).visible)
+	assert((game.get("faceit_top") as Control).visible and not (game.get("career_top") as Control).visible)
+	game.call("_exit_faceit_workspace")
+	await process_frame
+	assert(game.get("active_page")=="OVERVIEW" and not game.get("faceit_workspace"))
+	assert((game.get("career_sidebar") as Control).visible)
+	game.call("_show_page","FACEIT")
+	await process_frame
+	assert(game.get("faceit_workspace"))
 	game.call("_set_faceit_tab","ACCOUNTS")
 	await process_frame
 	assert((game.get("page_container") as Control).find_child("FaceitAccountPicker",true,false)!=null)
@@ -302,6 +312,8 @@ func _run() -> void:
 	assert((game.get("page_container") as Control).find_child("FaceitRoomOverview",true,false)!=null)
 	assert((game.get("page_container") as Control).find_child("FaceitTeam0",true,false)!=null)
 	assert((game.get("page_container") as Control).find_child("FaceitTeam1",true,false)!=null)
+	assert((game.get("page_container") as Control).find_child("FaceitLiveBoard",true,false)!=null)
+	assert(game.get("faceit_workspace"))
 	assert((game.get("room_timeline") as GridContainer).get_child_count() >= 24)
 	assert(int(game.get("room_timeline_round")) == int(game.get("room_round")))
 	assert(game.get("room_cells")[0][0] is Button, "Player identity must use avatar profile button.")
