@@ -485,7 +485,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 		var info := column(event_row,3)
 		info.size_flags_stretch_ratio = 2.0
 		info.add_child(label("%s · %s · %d" % [Calendar.clock_text(int(event["close"])%1440),str(event["mode"]),int(event.get("capacity",8))],16,WHITE,true))
-		info.add_child(label("$%d · %d/%d · %s" % [Aim.prize_for(event,true)+Aim.prize_for(event,false),event["roster"].size(),int(event.get("capacity",8)),str(statuses.get(status,status))],13,ORANGE,true))
+		info.add_child(label("$%d · %d/%d · %s" % [Aim.prize_for(event,true)+Aim.prize_for(event,false)+(200 if Aim.prize_for(event,true)>=500 else 0),event["roster"].size(),int(event.get("capacity",8)),str(statuses.get(status,status))],13,ORANGE,true))
 		info.add_child(label((_localized(ui,"Up to","До")+" %d AIM Elo"%int(event["max_elo"])) if int(event.get("max_elo",0))>0 else _localized(ui,"Open rating","Без ограничения рейтинга"),12,MUTED,true))
 		var pick := action(event_row,_localized(ui,"VIEW BRACKET","СМОТРЕТЬ СЕТКУ"),Callable(ui,"_aim_pick_cup").bind(id),false,id==str(reg["id"]),30)
 		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -508,9 +508,13 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	line(conditions,_localized(ui,"Deadline / start","Закрытие / старт"),_cup_stamp(int(reg["close"])))
 	line(conditions,_localized(ui,"AIM rating limit","Лимит рейтинга AIM"),str(int(reg["max_elo"])) if int(reg.get("max_elo",0))>0 else _localized(ui,"Open","Открытый"))
 	line(conditions,_localized(ui,"Winner prize","Приз чемпиона"),"$%d" % Aim.prize_for(reg,true))
+	line(conditions,_localized(ui,"Runner-up","2-е место"),"$%d"%Aim.prize_for(reg,false))
+	if Aim.entry_fee(reg)>0:
+		line(conditions,_localized(ui,"Semifinalists","3–4-е места"),"$100")
+		line(conditions,_localized(ui,"Entry fee","Вступительный взнос"),"$%d"%Aim.entry_fee(reg),ORANGE)
 	line(conditions,_localized(ui,"Play five duels","Сыграть 5 дуэлей"),"%d / 5" % mini(5,int(s["played"])),GREEN if int(s["played"])>=5 else MUTED)
 	var reason := Aim.entry_reason(ui.career,str(reg["id"]))
-	var statuses := {"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок"),"RATING_LIMIT":_localized(ui,"Above rating limit — choose an open cup","Рейтинг выше лимита — выбери открытый кубок")}
+	var statuses := {"NO_MONEY":_localized(ui,"Insufficient funds for entry","Недостаточно денег для участия"),"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок"),"RATING_LIMIT":_localized(ui,"Above rating limit — choose an open cup","Рейтинг выше лимита — выбери открытый кубок")}
 	if active:
 		var names := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final","Финал")]
 		var final := Aim.is_final(cup)
