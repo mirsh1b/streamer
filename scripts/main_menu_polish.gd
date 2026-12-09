@@ -236,6 +236,18 @@ func _build_create() -> void:
 	form.add_child(name_input)
 	var hint := _label(_local("2–20 символов • Стартовый рейтинг 650 Elo","2–20 characters • Starting rating 650 Elo"),16,FAINT,true)
 	form.add_child(hint)
+	var ru := ui_language == "ru"
+	form.add_child(_label(_local("ИГРОВАЯ РОЛЬ","PLAYING ROLE"),15,HOT,true))
+	creation_role_picker = RoleChoice.picker(creation_role,ru)
+	creation_role_picker.name = "MenuRolePicker"
+	form.add_child(creation_role_picker)
+	var role_description := _label(RoleChoice.description(creation_role,ru),14,FAINT,true)
+	role_description.name = "MenuRoleDescription"
+	role_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(role_description)
+	creation_role_picker.item_selected.connect(func(index: int):
+		creation_role = str(RoleChoice.ROLES[index])
+		role_description.text = RoleChoice.description(creation_role,ru))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	form.add_child(row)
