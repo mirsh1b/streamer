@@ -56,10 +56,29 @@ try {
     if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }
     $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
     if (!$child) { throw 'Game process not running from portable path' }
+    # The launcher must track the actual lifecycle, not merely have produced a PID.
+    $diagnostic = Join-Path $data 'downloads.log'
+    $tracked = $false
+    for ($i=0; $i -lt 40; $i++) {
+        if ((Test-Path $diagnostic) -and (Select-String -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)) { $tracked=$true; break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (!$tracked) { throw 'Launcher did not recognize MENU READY; process tracking is broken' }
+    if (!(Select-String -Path $diagnostic -Pattern 'Windows создала игру PID' -Quiet)) { throw 'No native game PID acknowledgement' }
     if (!(Test-Path (Join-Path $portableRoot 'current.json'))) { throw 'Portable manifest absent' }
     if (!(Test-Path (Join-Path $version 'NextRound.exe'))) { throw 'Legacy install unexpectedly deleted' }
     if ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.files.'NextRound.exe'.sha256) { throw 'Portable EXE hash mismatch' }
+    # Close only this disposable test game and verify that the supervisor reports exit.
+    $child | Stop-Process -Force
+    $ended = $false
+    for ($i=0; $i -lt 40; $i++) {
+        if (Select-String -Path $diagnostic -Pattern 'Windows завершила игру' -Quiet) { $ended=$true; break }
+        Start-Sleep -Milliseconds 500
+    }
+    Get-Content $diagnostic -Tail 30
+    if (!$ended) { throw 'Launcher failed to observe actual game exit' }
     Write-Host "PASS: real exported launcher started installed Windows game to MENU READY without external PCK or game download"
+    Write-Host "PASS: registered native supervisor tracked startup and actual game exit"
 } finally {
     if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe } | Stop-Process -Force -ErrorAction SilentlyContinue

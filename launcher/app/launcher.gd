@@ -3,6 +3,7 @@ const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
 const Build = preload("res://build_version.gd")
 const PatchData = preload("res://patch_data.gd")
+const WindowsGameProcess = preload("res://windows_game_process.gd")
 const ORANGE := Color("ff5700")
 const WHITE := Color("f6f6f7")
 const MUTED := Color("a5a6ad")
@@ -22,7 +23,8 @@ var launch_cancelled := false
 var recovery_button: Button
 const LAUNCH_SLOW_MS := 15000
 var launch_worker: Thread
-var spawn_worker: Thread
+var launch_session := ""
+var native_game_pid := -1
 var migration_worker: Thread
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
@@ -180,43 +182,40 @@ func _open_external(path: String) -> int:
 # PowerShell Start-Process uses the same native launch route as our successful
 # direct Windows export test. In particular it sets the game's working directory
 # and explicitly shows the GUI instead of inheriting the launcher's hidden state.
-static func _ps_literal(value: String) -> String:
-	return "'"+value.replace("'","''")+"'"
-
-static func _native_spawn(path: String, log_path: String, standalone: bool, headless: bool) -> Dictionary:
-	var shell := OS.get_environment("SystemRoot").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
-	if not FileAccess.file_exists(shell):
-		return {"pid":-1,"error":"Windows PowerShell not found"}
-	var args := '--log-file "'+log_path+'"'
-	if not standalone:
-		args+=' --main-pack "'+path.get_base_dir().path_join("NextRound.pck")+'"'
-	if headless: args+=" --headless --max-fps 60"
-	var command := "$ErrorActionPreference='Stop'; try { $p=Start-Process -FilePath "+_ps_literal(path)+" -WorkingDirectory "+_ps_literal(path.get_base_dir())+" -ArgumentList "+_ps_literal(args)+" -WindowStyle Normal -PassThru; [Console]::WriteLine('NR_GAME_PID='+$p.Id); exit 0 } catch { [Console]::WriteLine($_.Exception.Message); exit 1 }"
-	# EncodedCommand is UTF-16LE. No interpolated user path is interpreted as shell
-	# syntax: every path is a PowerShell single-quoted literal.
-	var encoded := Marshalls.raw_to_base64(command.to_utf16_buffer())
-	var output: Array = []
-	var result := OS.execute(shell,PackedStringArray(["-NoLogo","-NoProfile","-NonInteractive","-EncodedCommand",encoded]),output,true,false)
-	var message := ""
-	for item in output: message+=str(item)
-	if result==0:
-		for line in message.split("\n"):
-			var clean := line.strip_edges()
-			if clean.begins_with("NR_GAME_PID="):
-				var pid := clean.trim_prefix("NR_GAME_PID=").to_int()
-				if pid>0: return {"pid":pid,"error":""}
-	return {"pid":-1,"error":"Start-Process code %d: %s"%[result,message.strip_edges().left(1000)]}
-
+# The tracked PID belongs to the supervisor; the game PID is diagnostic only.
 func _start_game(path: String) -> int:
 	if OS.get_name()!="Windows": return -1
-	spawn_worker=Thread.new()
-	var result := {"pid":-1,"error":"Cannot start native launch worker"}
-	if spawn_worker.start(Callable(self,"_native_spawn").bind(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless"))==OK:
-		while spawn_worker.is_alive(): await get_tree().process_frame
-		result=spawn_worker.wait_to_finish()
-	spawn_worker=null
-	log_download("Windows Start-Process: "+JSON.stringify(result))
-	return int(result["pid"])
+	launch_session=ProjectSettings.globalize_path("user://launch_sessions/"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec()))
+	native_game_pid=-1
+	var pid := WindowsGameProcess.start(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless",launch_session)
+	if pid<=0:
+		WindowsGameProcess.cleanup(launch_session)
+		launch_session=""
+		log_download("Запуск: не удалось создать Windows-посредник")
+	return pid
+
+func _read_native_start() -> void:
+	if launch_session.is_empty(): return
+	if native_game_pid<=0:
+		var record := WindowsGameProcess.read(launch_session+".started")
+		if int(record.get("pid",-1))>0:
+			native_game_pid=int(record["pid"])
+			log_download("Запуск: Windows создала игру PID %d (посредник %d)"%[native_game_pid,game_pid])
+			if not game_ready and not launch_cancelled and not _slow_launch():
+				details.text="Ожидание меню · PID %d"%native_game_pid
+	if launch_cancelled:
+		var reply := WindowsGameProcess.read(launch_session+".reply")
+		if not reply.is_empty():
+			launch_cancelled=false
+			if bool(reply.get("ready",false)):
+				game_ready=true
+				status.text="Игра запущена · главное меню готово"
+				details.text="Отмена не нужна · меню уже готово"
+			else:
+				status.text="Не удалось остановить запуск"
+				details.text=str(reply.get("error","Неизвестная ошибка"))
+			log_download("Запуск: ответ посредника на отмену "+JSON.stringify(reply))
+			refresh()
 
 func _game_running() -> bool:
 	return launching or (game_pid>0 and OS.is_process_running(game_pid))
@@ -680,7 +679,6 @@ func curl_fallback(url: String, path: String, size: int, digest: String) -> bool
 
 func _exit_tree() -> void:
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
-	if spawn_worker!=null and spawn_worker.is_started(): spawn_worker.wait_to_finish()
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
 	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
@@ -988,8 +986,9 @@ func _cancel_launch(target: int) -> void:
 		refresh()
 		return
 	if not OS.is_process_running(target): return
-	var err := OS.kill(target)
-	log_download("Запуск: ручная остановка PID %d · код %d"%[target,err])
+	# Native supervisor owns the actual process handle and performs the stop.
+	var err := OS.kill(target) if launch_session.is_empty() else WindowsGameProcess.cancel(launch_session)
+	log_download("Запуск: запрос ручной остановки PID %d · код %d"%[target,err])
 	if err==OK:
 		launch_cancelled=true
 		status.text="Остановка запуска…"
@@ -1041,8 +1040,8 @@ func launch_installed() -> void:
 	launch_poll_ms=0
 	if game_pid>0:
 		status.text="Игра запускается…"
-		details.text="Ожидание главного меню · PID %d"%game_pid
-		log_download("Запуск: PID %d · %s"%[game_pid,path])
+		details.text="Ожидание главного меню"
+		log_download("Запуск: отслеживаемый процесс %d · %s"%[game_pid,path])
 	else:
 		status.text="Не удалось запустить EXE"
 		details.text="Открой папку игры или нажми «Логи»"
@@ -1302,10 +1301,11 @@ func _process(_delta: float) -> void:
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
 	if game_pid>0:
 		var now := Time.get_ticks_msec()
-		if not game_ready and not launch_cancelled and now-launch_poll_ms>=500:
+		if now-launch_poll_ms>=500 and (not game_ready or launch_cancelled):
 			launch_poll_ms=now
+			_read_native_start()
 			var startup := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
-			if startup.contains("MENU READY:"):
+			if not game_ready and startup.contains("MENU READY:"):
 				game_ready=true
 				status.text="Игра запущена · главное меню готово"
 				details.text="Установленная версия · без обновления"
@@ -1319,10 +1319,20 @@ func _process(_delta: float) -> void:
 		if not OS.is_process_running(game_pid):
 			var was_ready := game_ready
 			var was_cancelled := launch_cancelled
-			log_download("Запуск: процесс %d завершился · MENU READY=%s · отменён=%s"%[game_pid,str(was_ready),str(was_cancelled)])
+			var end_record := WindowsGameProcess.read(launch_session+".ended") if not launch_session.is_empty() else {}
+			if not launch_session.is_empty():
+				was_cancelled=bool(end_record.get("cancelled",false))
+				log_download("Запуск: Windows завершила игру "+JSON.stringify(end_record))
+				WindowsGameProcess.cleanup(launch_session)
+				launch_session=""
+			var code := int(end_record.get("code",OS.get_process_exit_code(game_pid)))
+			var failure := str(end_record.get("error",""))
+			log_download("Запуск: процесс %d завершился · код=%d · MENU READY=%s · отменён=%s"%[game_pid,code,str(was_ready),str(was_cancelled)])
 			game_pid=-1
+			native_game_pid=-1
 			game_ready=false
 			launch_cancelled=false
-			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready else "Игра закрылась до главного меню")
-			details.text="Можно играть без обновления" if was_ready or was_cancelled else "Нажми «Логи» для причины ошибки"
+			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready and code==0 else "Игра завершилась с ошибкой" if was_ready else "Игра закрылась до главного меню")
+			details.text="Можно играть без обновления" if was_cancelled or (was_ready and code==0) else (failure if not failure.is_empty() else "Код %d · нажми «Логи»"%code)
+			details.tooltip_text=details.text
 			refresh()
