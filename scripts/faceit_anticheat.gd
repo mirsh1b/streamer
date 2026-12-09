@@ -1,12 +1,22 @@
 extends RefCounted
 
 # Private, fictional simulation state. Never derive evidence from K/D or rating.
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const MODES := ["LEGIT","WH","AIM","RAGE"]
 const BONUS := {"LEGIT":10.0,"WH":24.0,"AIM":38.0,"RAGE":65.0}
 const THRESHOLD := {"LEGIT":18,"WH":10,"AIM":6,"RAGE":3}
 const MAX_ACTIVE := 10
 
+static func protected_identity(p: Dictionary) -> bool:
+	return Nicknames.REAL_PROFILES.has(str(p.get("id",""))) or not str(p.get("public_handle","")).is_empty() or not p.get("reference_stats",{}).is_empty() or str(p.get("npc_category","")) in ["PRO","COMPETITIVE","VETERAN","STREAMER"]
+
+static func protected_account(c: Dictionary, id: String) -> bool:
+	var accounts = load("res://scripts/faceit_accounts.gd")
+	var owner_id: String = accounts.owner_id(id)
+	return Nicknames.REAL_PROFILES.has(owner_id) or protected_identity(accounts.owner(c,id))
+
 static func mode(p: Dictionary) -> String:
+	if protected_identity(p): return ""
 	var value := str(p.get("_ac_mode",""))
 	return value if MODES.has(value) else ""
 
@@ -18,7 +28,7 @@ static func eligible(p: Dictionary) -> bool:
 	var name := str(p.get("name","")).to_lower()
 	var id := str(p.get("id",""))
 	var slot := int(p.get("population_slot",int(id.trim_prefix("npc_")) if id.trim_prefix("npc_").is_valid_int() else -1))
-	return slot>=350 and slot<1000 and (name.ends_with(".exe") or name.begins_with("not") or name.contains("ecohero") or id.begins_with("npc_gen_")) and not p.has("retired_day")
+	return not protected_identity(p) and not p.has("retired_day") and (p.has("debut_day") or (slot>=350 and slot<1000 and (name.ends_with(".exe") or name.begins_with("not") or name.contains("ecohero"))))
 
 static func _rng(c: Dictionary, salt: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
@@ -29,11 +39,14 @@ static func _pro(p: Dictionary) -> bool:
 	return not str(p.get("career_life",{}).get("club","")).is_empty()
 
 static func _start(p: Dictionary, rng: RandomNumberGenerator, day: int) -> void:
+	if not eligible(p): return
 	var roll := rng.randf()
 	p["_ac_mode"] = "LEGIT" if roll<0.48 else ("WH" if roll<0.78 else ("AIM" if roll<0.96 else "RAGE"))
 	p["_ac_since"] = day
 
 static func initialize(c: Dictionary) -> void:
+	for p in c.get("faceit_players",[]):
+		if protected_identity(p): p.erase("_ac_mode")
 	if bool(c.get("anticheat_seeded_v1",false)): return
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
@@ -79,6 +92,7 @@ static func collect(c: Dictionary, rows: Dictionary, day: int, token: String) ->
 	c["anticheat_evidence"]=ledger
 	var ready: Array = []
 	for id in rows:
+		if protected_account(c,str(id)): continue
 		var record: Dictionary = rows[id]
 		var kind := str(record.get("mode",""))
 		var assisted := int(record.get("assisted",0))
@@ -98,12 +112,14 @@ static func collect(c: Dictionary, rows: Dictionary, day: int, token: String) ->
 	return ready
 
 static func confirmed(c: Dictionary, id: String, day: int) -> bool:
+	if protected_account(c,id): return false
 	var e: Dictionary = c.get("anticheat_evidence",{}).get(id,{})
 	if e.is_empty() or bool(e.get("processed",false)): return false
 	var kind := str(e.get("mode",""))
 	return MODES.has(kind) and int(e.get("matches",0))>=2 and int(e.get("points",0))>=int(THRESHOLD[kind]) and day>int(e.get("first",day))
 
 static func convict(c: Dictionary, p: Dictionary, id: String, day: int) -> int:
+	if protected_identity(p) or protected_account(c,id): return 0
 	var entry: Dictionary = c.get("anticheat_evidence",{}).get(id,{})
 	if entry.is_empty() or bool(entry.get("processed",false)): return 0
 	entry["processed"]=true
