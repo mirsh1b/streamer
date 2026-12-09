@@ -339,7 +339,7 @@ static func review(c: Dictionary, day: int) -> void:
 			s["bans"][identity(target)] = day + duration
 			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
-		var involved := not item.get("refunds",{}).is_empty() or str(item["target"]).begins_with("you:") or item["reports"].any(func(report): return str(report.get("reporter","")).begins_with("you:"))
+		var involved: bool = not item.get("refunds",{}).is_empty() or str(item["target"]).begins_with("you:") or item["reports"].any(func(report): return str(report.get("reporter","")).begins_with("you:"))
 		if involved:
 			s["personal_log"].push_front(item.duplicate(true))
 			while s["personal_log"].size()>256: s["personal_log"].pop_back()
