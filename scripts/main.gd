@@ -1032,12 +1032,38 @@ func _living_day() -> void:
 
 
 func _build_training() -> void:
-	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Turn practice into progress.", "Practice improves individual attributes; OVR is their average.")
+	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
 
-	var overview := _card(page_container, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 125)
-	overview.add_child(_label("%.1f / 99" % float(career.get("skill", 34.0)), 31, ACCENT, true))
-	overview.add_child(_progress(float(career.get("skill", 34.0)), ACCENT))
-	overview.add_child(_label("Training does not directly award ELO. It improves your performance in future matches.", 10, MUTED, false))
+	var development := Attributes.ensure(career)
+	var ledger := Attributes.progress_state(development)
+	var overview := _card(page_container, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
+	overview.add_child(_label("%.1f / 99" % Attributes.overall(development), 31, ACCENT, true))
+	overview.add_child(_progress(Attributes.overall(development), ACCENT))
+	var forecast := _label("%s %d · %s %d · %s %.1f" % [_t("AGE"), int(development["age"]), _t("PROJECTED PEAK AGE"), int(development["peak_age"]), _t("AGE CEILING"), Attributes.age_ceiling(development)], 13, MUTED, true)
+	forecast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overview.add_child(forecast)
+	var load_label := _label("%s %.2f / %.1f · %s %.0f%%" % [_t("DAILY PRACTICE LOAD"), float(ledger["used"]), Attributes.DAILY_PRACTICE_LIMIT, _t("LEARNING EFFICIENCY"), Attributes.practice_quality(career)*100.0], 12, ACCENT, true)
+	load_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overview.add_child(load_label)
+	overview.add_child(_progress(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0, ACCENT))
+	var last: Dictionary = ledger["last"]
+	if not last.is_empty():
+		var recent := _label("%s: %s · +%.3f OVR" % [_t("LAST DEVELOPMENT"), _t(str(last["source"])), float(last["gain"])], 12, MUTED, false)
+		recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		overview.add_child(recent)
+	var source_row := HFlowContainer.new()
+	overview.add_child(source_row)
+	for source in ["FOCUS","ROLE","FACEIT","TEAM","TOURNAMENT","TRIAL","AMATEUR","AIM_DUEL"]:
+		if ledger["sources"].has(source):
+			source_row.add_child(_label("%s %.1f XP" % [_t(source), float(ledger["sources"][source])], 11, MUTED, false))
+	var recovery := HFlowContainer.new()
+	overview.add_child(recovery)
+	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
+	rest.disabled = match_busy or activity_busy or not Calendar.reason(career, "REST").is_empty()
+	recovery.add_child(rest)
+	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
+	sleep.disabled = match_busy or activity_busy
+	recovery.add_child(sleep)
 
 	var training_row := GridContainer.new()
 	training_row.columns = 2 if CyberDesign.width(self)>=740.0 else 1
@@ -1048,6 +1074,8 @@ func _build_training() -> void:
 	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
 	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
 	_add_training_card(training_row, "MOVEMENT LAB", "MOVEMENT", "Movement, crosshair placement and reaction.", 0.0)
+	_add_training_card(training_row, "CLUTCH LAB", "CLUTCH", "Retakes, duels and late-round decisions.", 0.0)
+	_add_training_card(training_row, "TEAM PLAY LAB", "TEAM PLAY", "Trading, communication, spacing and coordinated utility.", 0.0)
 	FaceitUI.condition_card(self,page_container,career,true)
 	FaceitUI.attribute_panel(self, page_container, Attributes.ensure(career))
 	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
@@ -1055,13 +1083,22 @@ func _build_training() -> void:
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
 	var card := _card(parent, title, "FOCUS SESSION", 0)
-	card.add_child(_label("TARGETED TRAINING", 15, ACCENT, true))
+	var keys := PackedStringArray()
+	for key in Attributes.FOCUS[category]:
+		keys.append(_t(str(Attributes.LABELS[key])))
+	var target := _label(", ".join(keys), 13, ACCENT, true)
+	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(target)
 	var description_label := _label(description, 11, MUTED, false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
-	button.disabled = match_busy or activity_busy or not Calendar.reason(career, "TRAINING").is_empty()
+	var forecast := Attributes.preview_training(career, category, DynamicCareer.training_factor(career))
+	button.disabled = match_busy or activity_busy or not Calendar.reason(career, "TRAINING").is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
 	card.add_child(_label("90 min  ·  28 energy", 12, MUTED, true))
+	var estimate := _label("%s +%.3f OVR · %.2f XP" % [_t("ESTIMATED GAIN"), float(forecast.get("gain",0.0)), float(forecast.get("units",0.0))], 12, ACCENT, true)
+	estimate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(estimate)
 	card.add_child(button)
 
 
@@ -1070,7 +1107,7 @@ func _tournament_day() -> void:
 
 
 func _train(category: String) -> void:
-	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or not Calendar.begin(career, "TRAINING"):
+	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
@@ -2362,12 +2399,12 @@ func _set_preferred_role(role: String) -> void:
 
 
 func _train_role(role: String) -> void:
-	if match_busy or activity_busy or not role in Roles.ROLES or not Calendar.begin(career, "TRAINING"):
+	if match_busy or activity_busy or not role in Roles.ROLES or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal: Dictionary = Roles.player_data(career)
-	Roles.train(personal,role,2.4 * DynamicCareer.training_factor(career))
+	Roles.train(personal,role,0.9 * Attributes.practice_quality(career) * DynamicCareer.training_factor(career))
 	Attributes.train_role(career, role, DynamicCareer.training_factor(career))
 	Form.update(career,"TRAIN",int(career["day"]))
 	ProCareer.tick(career, 6)

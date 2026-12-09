@@ -58,8 +58,8 @@ static func apply_training(career: Dictionary, category: String) -> void:
 	Attributes.train(career,category,factor)
 	Form.update(career,"TRAIN",int(career["day"]))
 	var role_data := Roles.player_data(career)
-	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
+	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"],"CLUTCH":["RIFLER","AWP"],"TEAM PLAY":["SUPPORT","IGL"]}.get(category,[])
 	for role in trained:
-		Roles.train(role_data,role,factor)
+		Roles.train(role_data,role,0.45 * Attributes.practice_quality(career) * factor)
 	ProCareer.tick(career,6)
 	DynamicCareer.activity(career,"TRAINING")

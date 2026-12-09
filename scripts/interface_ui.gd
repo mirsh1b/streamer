@@ -542,7 +542,7 @@ const RU := {
 	"FAILED": "ПРОВАЛЕНО",
 	"AIM HUB": "АИМ · 1 НА 1",
 	"AIM HUB / 1V1": "АИМ / 1 НА 1",
-	"AIM_DUEL": "ДУЭЛЬ 1 НА 1",
+	"AIM_DUEL": "ДУЭЛЬ",
 	"Daily aim duel limit reached.": "Достигнут дневной лимит дуэлей.",
 	"Shared known contacts": "Общие знакомые",
 	"EVIDENCE STRENGTH": "СИЛА ДОКАЗАТЕЛЬСТВ",
@@ -1146,7 +1146,24 @@ const RU := {
 	"LAST SLEEP": "ПОСЛЕДНИЙ СОН",
 	"Too tired to play or train. Rest or sleep.": "Слишком высокая усталость. Отдохните или поспите.",
 	"Three matches without a break. Rest for 60 minutes.": "Три матча без перерыва. Отдохните 60 минут.",
-	"Matches and training build fatigue. Rest removes 8 points; eight hours of sleep removes 48. At 60 fatigue, play and training are blocked.": "Матчи и тренировки повышают усталость. Отдых снижает её на 8, восемь часов сна — на 48. При усталости 60 матчи и тренировки недоступны."
+	"Matches and training build fatigue. Rest removes 8 points; eight hours of sleep removes 48. At 60 fatigue, play and training are blocked.": "Матчи и тренировки повышают усталость. Отдых снижает её на 8, восемь часов сна — на 48. При усталости 60 матчи и тренировки недоступны.",
+	"Training & development": "Тренировки и развитие",
+	"Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.": "Каждый сыгранный матч развивает навыки. Тренировки развивают отдельные характеристики, отдых повышает эффективность.",
+	"DAILY PRACTICE LOAD": "НАГРУЗКА ЗА ДЕНЬ",
+	"LEARNING EFFICIENCY": "ЭФФЕКТИВНОСТЬ ОБУЧЕНИЯ",
+	"LAST DEVELOPMENT": "ПОСЛЕДНИЙ ПРИРОСТ",
+	"ESTIMATED GAIN": "ОЖИДАЕМЫЙ ПРИРОСТ",
+	"PRACTICE XP PER DAY": "ОПЫТ В ДЕНЬ",
+	"CLUTCH LAB": "ТРЕНИРОВКА КЛАТЧЕЙ",
+	"TEAM PLAY LAB": "КОМАНДНАЯ ТРЕНИРОВКА",
+	"TEAM PLAY": "КОМАНДНАЯ ИГРА",
+	"Retakes, duels and late-round decisions.": "Ретейки, дуэли и решения в концовке раунда.",
+	"Trading, communication, spacing and coordinated utility.": "Размены, коммуникация, дистанция и совместная раскидка.",
+	"FOCUS": "ТРЕНИРОВКИ",
+	"TEAM": "КОМАНДА",
+	"TOURNAMENT": "ТУРНИР",
+	"AMATEUR": "ЛЮБИТЕЛИ",
+	"TRAIN ROLE": "ТРЕНИРОВАТЬ РОЛЬ"
 }
 
 static func translate(value: String, language: String) -> String:

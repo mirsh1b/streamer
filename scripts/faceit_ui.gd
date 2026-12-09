@@ -715,8 +715,8 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> voi
 			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
 			choose.disabled = ui.match_busy or p["preferred_role"]==role
 			actions.add_child(choose)
-			var train: Button = ui._button("TRAIN +2.4",Callable(ui,"_train_role").bind(role),false)
-			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=100.0
+			var train: Button = ui._button("TRAIN ROLE",Callable(ui,"_train_role").bind(role),false)
+			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=99.0 or float(Attributes.progress_state(Attributes.ensure(ui.career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001
 			actions.add_child(train)
 
 
@@ -770,7 +770,7 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	growth.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(growth)
 	if bool(development["is_player"]):
-		var workload: Label = ui._label("%s %d  ·  %s %.2f" % [ui._t("TRAINING SESSIONS"), int(development["training_sessions"]), ui._t("SESSIONS PER DAY"), Attributes.training_pace(development)], 12, MUTED, false)
+		var workload: Label = ui._label("%s %d  ·  %s %.2f" % [ui._t("TRAINING SESSIONS"), int(development["training_sessions"]), ui._t("PRACTICE XP PER DAY"), Attributes.training_pace(development)], 12, MUTED, false)
 		workload.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		identity.add_child(workload)
 	var grid := GridContainer.new()
