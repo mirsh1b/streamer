@@ -1,4 +1,5 @@
 extends Control
+const CTPositions = preload("res://scripts/ct_positions.gd")
 const PersonalNews = preload("res://scripts/personal_news.gd")
 const MatchAnalysis = preload("res://scripts/match_analysis.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -1730,6 +1731,10 @@ func _build_role_negotiation(parent: Control) -> void:
 	var assigned := _label(("Тебе назначено: %s / %s" if ru else "Assigned to you: %s / %s") % [_t(str(role_preview["roles"]["you"])), _t(str(role_preview["ct"]["you"]))], 19, ACCENT, true)
 	assigned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero.add_child(assigned)
+	var position_hint := _label("CT · "+CTPositions.hint(map_name,str(role_preview["ct"]["you"]),ru),12,MUTED,false)
+	position_hint.name = "AssignedPositionHint"
+	position_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero.add_child(position_hint)
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 8)
@@ -1747,18 +1752,27 @@ func _build_role_negotiation(parent: Control) -> void:
 		button.name = "RoleChoice_" + str(role)
 		button.custom_minimum_size = Vector2(100, 54)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = _t(role) + " · " + ("Навык роли" if ru else "Role skill")
+		button.tooltip_text = _t(role) + " · " + CTPositions.role_hint(role,ru)
 		buttons.add_child(button)
 	choices.add_child(_label("CT · Позиция" if ru else "CT · Position", 13, MUTED, true))
 	var pos := OptionButton.new()
 	pos.name = "RoleCTPosition"
 	pos.custom_minimum_size.y = 34
 	var options: Array = ["AUTO"] + Roles.positions(map_name)
+	pos.fit_to_longest_item = false
+	pos.clip_text = true
+	pos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for option in options:
-		pos.add_item(_t(option))
+		var hint := CTPositions.short_hint(map_name,str(option),ru)
+		pos.add_item(_t(option) + (" · "+hint if not hint.is_empty() else ""))
+		pos.get_popup().set_item_tooltip(pos.item_count-1,CTPositions.hint(map_name,str(option),ru))
 	pos.select(maxi(0, options.find(requested_ct)))
 	pos.item_selected.connect(func(i: int): _choose_ct("" if i == 0 else str(options[i])))
 	choices.add_child(pos)
+	var selection_hint := _label(CTPositions.role_hint(requested_role,ru)+(" · "+CTPositions.hint(map_name,requested_ct,ru) if requested_ct in Roles.positions(map_name) else ""),12,MUTED,false)
+	selection_hint.name = "RequestedPositionHint"
+	selection_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	choices.add_child(selection_hint)
 	var insist := CheckButton.new()
 	insist.name = "RoleInsist"
 	insist.text = _t("Insist on my requested role")
@@ -1823,7 +1837,7 @@ func _build_role_negotiation(parent: Control) -> void:
 		var role_name := _t(role)
 		var assignment := _label("%s  ·  CT %s  ·  %.1f" % [role_name if p["preferred_role"] == role else preference + " → " + role_name, _t(str(role_preview["ct"][id])), Roles.skill(p, role)], 12, MUTED, false)
 		assignment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		assignment.tooltip_text = ("Уважение %.0f" if ru else "Respect %.0f") % float(p.get("respect", 0.0))
+		assignment.tooltip_text = (("Уважение %.0f" if ru else "Respect %.0f") % float(p.get("respect", 0.0)))+" · "+CTPositions.hint(map_name,str(role_preview["ct"][id]),ru)
 		assignment.mouse_filter = Control.MOUSE_FILTER_PASS
 		info.add_child(assignment)
 		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
@@ -2170,6 +2184,11 @@ func _refresh_live_details() -> void:
 			var cell: Control = room_cells[i][j]
 			if is_instance_valid(cell):
 				cell.set("text", values[j])
+				if j == 1 and int(room_result.get("position_model",0))==CTPositions.VERSION:
+					var map_name := str(room_result.get("map",""))
+					var pos := str(p.get("ct_position",""))
+					cell.tooltip_text = "CT "+_t(pos)+" · "+CTPositions.hint(map_name,pos,ui_language=="ru")+"\nT · "+CTPositions.role_hint(str(p.get("role","")),ui_language=="ru")
+					cell.mouse_filter = Control.MOUSE_FILTER_PASS
 				if j == 6 and cell is Label:
 					cell.add_theme_color_override("font_color", Color("#79cf98") if float(p.get("rating",0)) >= 1.15 else (Color("#eb7878") if room_round > 0 and float(p.get("rating",0)) < 0.85 else TEXT))
 	_sort_live_board(board)
@@ -2550,16 +2569,37 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 			card.add_child(_label(_t("THIS MATCH  ·  %d K / %d D  ·  %d HS") % [int(detail["kills"]), int(detail["deaths"]), int(detail["headshots"])], 10, TEXT, false))
 
 
+# Old saved results predate position bonuses; do not imply they used this model.
+func _room_position_hint(round_side: String) -> String:
+	if int(room_result.get("position_model",0))!=CTPositions.VERSION: return ""
+	var ru := ui_language=="ru"
+	for p in room_result.get("scoreboard",[]):
+		if str(p.get("id",""))!="you": continue
+		var map_name := str(room_result.get("map",""))
+		var pos := str(p.get("ct_position",""))
+		var role := str(p.get("role",""))
+		var ct_hint := CTPositions.short_hint(map_name,pos,ru)
+		if round_side=="CT" and not ct_hint.is_empty():
+			return ("Твоя позиция: " if ru else "Your position: ")+_t(pos)+" · "+ct_hint
+		if round_side=="T":
+			return ("Твоя роль: " if ru else "Your role: ")+_t(role)+" · "+CTPositions.role_hint(role,ru)
+		if not ct_hint.is_empty():
+			return "CT "+_t(pos)+" · "+ct_hint+" | T "+_t(role)
+	return ""
+
 func _update_room_score() -> void:
 	if not is_instance_valid(room_score_label) or not is_instance_valid(room_phase_label):
 		return
 	var rounds: Array = room_result.get("rounds", [])
+	if is_instance_valid(room_note_label):
+		room_note_label.text = _room_position_hint("")
 	if room_round > 0 and room_round <= rounds.size():
 		var entry: Dictionary = rounds[room_round - 1]
 		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
 		room_phase_label.text = _t("ROUND %d / %s") % [room_round, entry["side"]]
 		if is_instance_valid(room_note_label):
-			room_note_label.text = InterfaceUI.event_text(str(entry["note"]),ui_language)
+			var position_note := _room_position_hint(str(entry.get("side","")))
+			room_note_label.text = (position_note+"  |  " if not position_note.is_empty() else "")+InterfaceUI.event_text(str(entry["note"]),ui_language)
 			var remaining: Array = entry.get("alive_counts", [])
 			if remaining.size() == 2:
 				room_note_label.text += " · %d v %d alive" % [int(remaining[0]), int(remaining[1])]

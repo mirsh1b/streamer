@@ -6,6 +6,8 @@ on:
       - 'scripts/match_analysis.gd'
       - 'scripts/match_simulator.gd'
       - 'scripts/match_performance.gd'
+      - 'scripts/ct_positions.gd'
+      - 'tests/ct_positions_test.gd'
       - 'scripts/player_attributes.gd'
       - 'scripts/main.gd'
       - 'scripts/stats_ui.gd'
@@ -33,6 +35,13 @@ jobs:
           mkdir -p test-output
           timeout 90s godot --headless --path . --import 2>&1 | tee test-output/analysis-import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/analysis-import.log; then exit 1; fi
+      - name: Verify CT positions, T neutrality and power cache parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/ct_positions_test.gd 2>&1 | tee test-output/analysis-ct-positions.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-ct-positions.log; then exit 1; fi
+          grep -F 'PASS: 25 CT positions' test-output/analysis-ct-positions.log
       - name: Verify evidence and 100 real simulations
         shell: bash
         run: |

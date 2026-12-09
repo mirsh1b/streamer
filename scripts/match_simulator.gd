@@ -10,6 +10,7 @@ const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const RoleSystem = preload("res://scripts/role_system.gd")
+const CTPositions = preload("res://scripts/ct_positions.gd")
 const ROLES = RoleSystem.ROLES
 const MAP_BONUS = {"MIRAGE": 2.0, "INFERNO": 1.0, "ANCIENT": 3.0, "NUKE": 4.0, "ANUBIS": -1.0}
 const TACTICS = ["BALANCED", "FAST", "DEFAULT"]
@@ -113,7 +114,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -138,7 +139,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				var reaction: Dictionary = plan.get("reactions", {}).get(board[i]["id"], {})
 				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
-	result = {"engine_version": 2, "performance_model": 5, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
+	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	if lobby.has("role_plan_ours"):
 		result["role_advantage_ct"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],true)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],false)
 		result["role_advantage_t"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],false)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],true)
@@ -260,7 +261,10 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	value += leader_bonus
 	var ct_pos := str(result["scoreboard"][i].get("ct_position",""))
 	if ct and not ct_pos.is_empty():
-		value += 4.0 if ct_pos == RoleSystem.preferred_ct(str(result["map"]),role) else -2.0
+		# Keep a modest familiarity bonus; weapon and round phase decide the
+		# situational advantage. T-side roles keep their existing mechanics.
+		value += 2.0 if ct_pos == RoleSystem.preferred_ct(str(result["map"]),role) else -1.0
+		value += CTPositions.power(str(p["ct_type"]),step,str(p["weapon"]),true)
 	value += float(MAP_BONUS.get(str(result["map"]).to_upper(), 0.0)) if ct else 0.0
 	if tactic == "FAST":
 		value += 5.0 if step < 3 else -4.0
@@ -414,7 +418,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 				if not power_cache_enabled or power_keys[i] != key:
 					power_keys[i] = key
 					cached_powers[i] = _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
-					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"]))
+					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
 				var power := cached_powers[i]
 				if alive[side].size() == 1:
 					power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
