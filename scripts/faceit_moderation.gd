@@ -13,7 +13,7 @@ const MAX_LOG := 120
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("faceit_moderation", {}) if c.get("faceit_moderation", {}) is Dictionary else {}
-	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0, "loss_ledger": {}, "total_refunded_elo": 0}
+	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0, "loss_ledger": {}, "total_refunded_elo": 0, "personal_log": []}
 	for key in defaults:
 		if not s.has(key) or not Schema.compatible(s[key], defaults[key]):
 			s[key] = defaults[key]
@@ -168,13 +168,31 @@ static func _submit(c: Dictionary, reporter: String, target: String, reason: Str
 	s["total_reports"] = int(s["total_reports"]) + 1
 	return true
 
-static func submit_player(c: Dictionary, id: String, reason: String) -> bool:
+static func submit_player(c: Dictionary, id: String, reason: String, description: String = "", match_number: int = -1) -> bool:
 	if not can_report(c, id, reason):
 		return false
 	# User evidence is a discovered account link, not the hidden ground truth.
 	var info := Accounts.investigation(c, id)
 	var evidence := reason == "SMURFING" and not str(info["revealed"]).is_empty()
-	return _submit(c, account_key(c, "you"), id, reason, int(c.get("day", 1)), evidence)
+	if match_number>=0:
+		var found := false
+		for row in recent_matches(c):
+			if int(row["number"])==match_number and row["players"].has(id): found=true
+		if not found: return false
+	if not _submit(c,account_key(c,"you"),id,reason,int(c.get("day",1)),evidence): return false
+	var item: Dictionary = state(c)["cases"][_case_key(id,reason)]
+	var report: Dictionary = item["reports"].back()
+	report["description"]=description.strip_edges().left(500)
+	report["match"]=match_number
+	return true
+
+static func recent_matches(c: Dictionary) -> Array:
+	var result: Array=[]
+	var day := int(c.get("day",1))
+	for row in c.get("faceit_social",{}).get("report_matches",[]):
+		if row is Dictionary and day-int(row.get("day",0))<=7 and row.get("players",{}) is Dictionary:
+			result.append(row)
+	return result
 
 static func _verified(c: Dictionary, target: String, reason: String) -> bool:
 	if reason == "SMURFING":
@@ -243,6 +261,17 @@ static func observe_result(c: Dictionary, result: Dictionary, human_match: bool 
 	observe_anticheat(c,result,day,token)
 	observe(c, group, rows, day, rng, human_match)
 	if human_match:
+		var social: Dictionary=c.get("faceit_social",{})
+		var recent: Array=recent_matches(c)
+		var number:=int(c.get("matches",0))
+		var names: Dictionary={}
+		for p in group:
+			if p["id"]!="you": names[str(p["id"])]=str(p.get("name",p["id"]))
+		if not names.is_empty() and not recent.any(func(row): return int(row["number"])==number):
+			recent.push_front({"number":number,"day":day,"map":str(result.get("map","")),"players":names})
+			social["report_matches"]=recent.slice(0,40)
+			c["faceit_social"]=social
+	if human_match:
 		# Role conflict can provoke reports; it is not proof of actual toxicity.
 		var reactions: Dictionary = lobby.get("role_plan_ours", {}).get("reactions", {})
 		for p in lobby.get("ours", []):
@@ -307,6 +336,10 @@ static func review(c: Dictionary, day: int) -> void:
 			s["bans"][identity(target)] = day + duration
 			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
+		var involved := not item.get("refunds",{}).is_empty() or str(item["target"]).begins_with("you:") or item["reports"].any(func(report): return str(report.get("reporter","")).begins_with("you:"))
+		if involved:
+			s["personal_log"].push_front(item.duplicate(true))
+			while s["personal_log"].size()>256: s["personal_log"].pop_back()
 		var log: Array = s["log"]
 		log.push_front(item.duplicate(true))
 		while log.size() > MAX_LOG:
@@ -315,7 +348,7 @@ static func review(c: Dictionary, day: int) -> void:
 	# generous margin for delayed review; records cannot be reused afterward.
 	var ledger: Dictionary = s["loss_ledger"]
 	for key in ledger.keys():
-		if day-int(ledger[key].get("day", day))>21:
+		if day-int(ledger[key].get("day", day))>(90 if not ledger[key].get("cheating_opponents",[]).is_empty() else 21):
 			ledger.erase(key)
 	for id in s["bans"].keys():
 		if int(s["bans"][id]) <= day:
@@ -326,18 +359,20 @@ static func personal_cases(c: Dictionary) -> Array:
 	var id := account_key(c, "you")
 	var result: Array = []
 	var seen := {}
-	var items: Array = s["cases"].values() + s["log"]
+	var items: Array = s["cases"].values() + s["personal_log"] + s["log"]
 	for item in items:
 		var number := str(item["number"])
 		if seen.has(number):
 			continue
 		seen[number] = true
 		var outgoing := false
+		var personal: Dictionary={}
 		for report in item["reports"]:
 			if report["reporter"] == id:
 				outgoing = true
+				personal=report
 		var refund := int(item.get("refunds",{}).get(Accounts.active_id(c),0))
 		if outgoing or item["target"]==id or refund>0:
-			result.append({"number":item["number"],"target":item["target"],"reason":item["reason"],"status":item["status"],"due":item["due"],"opened":item.get("opened",0),"closed":item.get("closed",0),"ban_days":item.get("ban_days",0),"outgoing":outgoing,"elo_refund":refund,"automatic":bool(item.get("automatic",false))})
+			result.append({"number":item["number"],"target":item["target"],"reason":item["reason"],"status":item["status"],"due":item["due"],"opened":item.get("opened",0),"closed":item.get("closed",0),"ban_days":item.get("ban_days",0),"outgoing":outgoing,"elo_refund":refund,"automatic":bool(item.get("automatic",false)),"description":str(personal.get("description","")),"match":int(personal.get("match",-1))})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["number"]) > int(b["number"]))
 	return result.slice(0, 120)
