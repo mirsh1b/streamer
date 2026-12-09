@@ -817,6 +817,276 @@ const VERIFIED = {
     "ru": "Евгений Карьят выступал в академии NAVI Junior вместе с m0NESY и fEAR. В декабре 2021 года организация выставила этих троих игроков на трансфер, начав новый цикл развития академии.",
     "en": "Eugene Karyat played in NAVI Junior alongside m0NESY and fEAR. In December 2021 the organization transfer-listed the three players as it began a new academy cycle.",
     "source": "https://www.hltv.org/news/32931/m0nesy-aunkere-fear-transfer-listed-in-navi-junior"
+  },
+  "npc_0084": {
+    "name": "Alkaren",
+    "ru": "Алимжан Битимбай присоединился к Spirit Academy в мае 2024 года. Выиграл два турнира LanDaLan, а в августе 2025-го получил шанс на высшем уровне, перейдя в HEROIC на правах аренды.",
+    "en": "Alimzhan Bitimbay joined Spirit Academy in May 2024. After winning two LanDaLan events, he earned a chance at the highest level on loan to HEROIC in August 2025.",
+    "source": "https://www.hltv.org/news/42403/heroic-bench-gr1ks-loan-alkaren-from-spirit"
+  },
+  "npc_0085": {
+    "name": "LNZ",
+    "ru": "Линус Хольтанг перешёл из Sangal в HEROIC в начале 2025 года вместе с двумя партнёрами. В новом международном составе выполнял обязанности капитана; в ноябре уступил эту роль Chr1zN.",
+    "en": "Linus Holtäng moved from Sangal to HEROIC in early 2025 with two teammates. He captained the new international roster before Chr1zN took over in November.",
+    "source": "https://www.hltv.org/news/43580/heroic-bench-yxngstxr"
+  },
+  "npc_0086": {
+    "name": "nilo",
+    "ru": "Линус Бергман получил место в активном составе HEROIC летом 2025 года. Шведский игрок вернулся из запаса в период перестройки команды после ухода SunPayus.",
+    "en": "Linus Bergman earned an active spot in HEROIC in summer 2025. The Swedish player returned from the bench during the rebuild that followed SunPayus's departure.",
+    "source": "https://www.hltv.org/news/42080/nilo-returns-to-complete-heroic-roster"
+  },
+  "npc_0087": {
+    "name": "xfl0ud",
+    "ru": "Ясин Коч перешёл из Sangal в HEROIC в начале 2025 года. В первой половине сезона помог выиграть CCT Global Finals и MESA Nomadic Masters Spring, активно вступая в первые дуэли.",
+    "en": "Yasin Koç moved from Sangal to HEROIC in early 2025. He helped win CCT Global Finals and MESA Nomadic Masters Spring in the first half of the season while taking many opening duels.",
+    "source": "https://www.hltv.org/news/41987/heroic-bench-xfl0ud"
+  },
+  "npc_0088": {
+    "name": "yxngstxr",
+    "ru": "Симон Бойе вместе с ядром Sangal перешёл в HEROIC в январе 2025 года. Провёл сезон в международном составе на позиции опорника, после чего в начале 2026-го клуб пригласил susp на его место.",
+    "en": "Simon Boije transferred from Sangal to HEROIC with the team's core in January 2025. He played as an anchor in the international roster before the club brought in susp in early 2026.",
+    "source": "https://www.hltv.org/news/43583/heroic-sign-susp"
+  },
+  "npc_0168": {
+    "name": "gr1ks",
+    "ru": "Глеб Газин получил шанс в основном составе HEROIC летом 2025 года. Молодой снайпер провёл в активной пятёрке чуть больше месяца, прежде чем клуб арендовал Alkaren у Spirit Academy.",
+    "en": "Gleb Gazin received an opportunity in HEROIC's main roster in summer 2025. The young AWPer spent just over a month in the lineup before the club loaned in Alkaren from Spirit Academy.",
+    "source": "https://www.hltv.org/news/42403/heroic-bench-gr1ks-loan-alkaren-from-spirit"
+  },
+  "npc_0237": {
+    "name": "Chr1zN",
+    "ru": "Кристоффер Сторгорд стал капитаном HEROIC в конце 2025 года. Датский игрок пришёл на смену LNZ в ходе перестройки международного состава клуба.",
+    "en": "Christoffer Storgaard became HEROIC's in-game leader in late 2025. The Danish player replaced LNZ during a rebuild of the club's international roster.",
+    "source": "https://www.hltv.org/news/43580/heroic-bench-yxngstxr"
+  },
+  "npc_0099": {
+    "name": "sjuush",
+    "ru": "Расмус Бек выступал в датской пятёрке HEROIC в 2023 году. В финале BLAST Premier Spring Final помог победить Vitality, завершив серию с положительной разницей убийств и смертей.",
+    "en": "Rasmus Beck represented HEROIC's Danish roster in 2023. He helped defeat Vitality in the BLAST Premier Spring Final, finishing the series with a positive kill-to-death differential.",
+    "source": "https://www.hltv.org/news/36470/heroic-secure-blast-spring-final-trophy-over-vitality"
+  },
+  "npc_0705": {
+    "name": "TeSeS",
+    "ru": "Рене Мадсен был частью датского состава HEROIC, дошедшего до финала BLAST Premier Spring Final 2023. После напряжённого полуфинала с Imperial команда выиграла титул в серии против Vitality.",
+    "en": "René Madsen was part of HEROIC's Danish roster at the BLAST Premier Spring Final 2023. After a tight semifinal against Imperial, the team took the title against Vitality.",
+    "source": "https://www.hltv.org/news/36470/heroic-secure-blast-spring-final-trophy-over-vitality"
+  },
+  "npc_0963": {
+    "name": "jabbi",
+    "ru": "Якоб Нюгор проявил себя в HEROIC в 2023 году. Победа над Vitality в финале BLAST Premier Spring Final принесла ему индивидуальную медаль MVP за результативность и стабильность на протяжении турнира.",
+    "en": "Jakob Nygaard made his mark with HEROIC in 2023. Victory over Vitality at the BLAST Premier Spring Final earned him the event MVP for his impact and consistency.",
+    "source": "https://www.hltv.org/news/36471/jabbi-named-mvp-of-blast-premier-spring-final"
+  },
+  "npc_0102": {
+    "name": "Grim",
+    "ru": "Майкл Уинс подписал контракт с Complexity в начале 2022 года. В 2024-м помог клубу прервать многолетнее ожидание LAN-трофея, выиграв ESL Challenger Jönköping.",
+    "en": "Michael Wince joined Complexity in early 2022. In 2024 he helped the club end its long LAN trophy drought by winning ESL Challenger Jönköping.",
+    "source": "https://www.hltv.org/news/39270/complexity-end-14-year-lan-trophy-drought-with-esl-challenger-jnkping-title"
+  },
+  "npc_0103": {
+    "name": "hallzerk",
+    "ru": "Хокон Фьэрли перешёл из Dignitas в североамериканскую Complexity летом 2022 года. Норвежскому снайперу пришлось адаптироваться к новой коммуникации; уже на BLAST Fall Groups состав показал заметный прогресс.",
+    "en": "Håkon Fjærli moved from Dignitas to North America's Complexity in summer 2022. The Norwegian AWPer adapted to a new style of communication as the roster showed progress at BLAST Fall Groups.",
+    "source": "https://www.hltv.org/news/34437/hallzerk-when-i-heard-complexity-was-looking-at-me-there-was-no-doubt-in-my-mind"
+  },
+  "npc_0104": {
+    "name": "JT",
+    "ru": "Джонни Теодосиу — южноафриканский капитан, выступавший за Complexity с начала 2022 года. В начале 2024-го продлил контракт вместе с Grim, floppy и тренером T.c, сохранив ядро состава.",
+    "en": "Johnny Theodosiou is a South African in-game leader who joined Complexity in early 2022. He renewed his contract in early 2024 alongside Grim, floppy and coach T.c, preserving the roster's core.",
+    "source": "https://www.hltv.org/news/37893/complexity-quartet-extends-contracts"
+  },
+  "npc_0409": {
+    "name": "junior",
+    "ru": "Пэйтин Джонсон перешёл в Complexity вместе с ядром Extra Salt в начале 2022 года. В 2025-м вновь получил возможность сыграть за клуб, заменив hallzerk на Austin Major.",
+    "en": "Paytyn Johnson joined Complexity with the Extra Salt core in early 2022. In 2025 he had another opportunity to represent the club, standing in for hallzerk at the Austin Major.",
+    "source": "https://www.hltv.org/news/41824/junior-confirmed-as-stand-in-for-hallzerk-at-blasttv-austin-major"
+  },
+  "npc_0114": {
+    "name": "oSee",
+    "ru": "Джош Ом перешёл из Extra Salt в Team Liquid в декабре 2021 года. После почти двух сезонов в Liquid в ноябре 2023-го стал снайпером нового состава NRG, вернувшегося в Counter-Strike.",
+    "en": "Josh Ohm moved from Extra Salt to Team Liquid in December 2021. After nearly two seasons with Liquid, he joined NRG's returning Counter-Strike roster as its AWPer in November 2023.",
+    "source": "https://www.hltv.org/news/42129/official-nrg-bench-osee"
+  },
+  "npc_0151": {
+    "name": "INS",
+    "ru": "Джошуа Поттер принял капитанские обязанности во FlyQuest весной 2025 года. На первом LAN после перестройки, IEM Melbourne, обновлённый океанийский состав выбил Virtus.pro.",
+    "en": "Joshua Potter took over FlyQuest's in-game leadership duties in spring 2025. At the rebuilt Oceanic roster's first LAN, IEM Melbourne, the team eliminated Virtus.pro.",
+    "source": "https://www.hltv.org/news/41505/regali-stars-as-flyquest-send-vp-home"
+  },
+  "npc_0153": {
+    "name": "nettik",
+    "ru": "Кори Браун присоединился к FlyQuest в марте 2025 года. Новозеландский игрок помог команде пройти Fluxo на Budapest Major, отличившись важными раундами на Inferno.",
+    "en": "Corey Browne joined FlyQuest in March 2025. The New Zealand player helped the team defeat Fluxo at the Budapest Major with important rounds on Inferno.",
+    "source": "https://www.hltv.org/news/43272/flyquest-cruise-past-fluxo-into-stage-2"
+  },
+  "npc_0154": {
+    "name": "regali",
+    "ru": "Юлиан Хэржэу — румынский снайпер, выступавший в международном составе FlyQuest в 2025 году. На IEM Melbourne стал одним из главных героев победы команды над Virtus.pro.",
+    "en": "Iulian Harjău is a Romanian AWPer who represented FlyQuest's international roster in 2025. At IEM Melbourne he was a leading performer in the team's win against Virtus.pro.",
+    "source": "https://www.hltv.org/news/41505/regali-stars-as-flyquest-send-vp-home"
+  },
+  "npc_0155": {
+    "name": "Vexite",
+    "ru": "Деклан Портелли представлял австралийскую сцену в составе FlyQuest. На Budapest Major 2025 помог команде пройти во вторую стадию, сыграв ключевую роль в победе над Fluxo на Inferno.",
+    "en": "Declan Portelli represented Australian Counter-Strike with FlyQuest. At the Budapest Major 2025 he helped the team reach Stage 2, playing a key role in the win over Fluxo on Inferno.",
+    "source": "https://www.hltv.org/news/43272/flyquest-cruise-past-fluxo-into-stage-2"
+  },
+  "npc_0263": {
+    "name": "Attacker",
+    "ru": "Шэн Юаньчжан — опытный игрок китайской сцены, выступавший за TYLOO. В 2025 году помог составу выиграть FISSURE Playground 1, в финале против Astralis отметившись важными клатчами.",
+    "en": "YuanZhang Sheng is an experienced Chinese player who represented TYLOO. In 2025 he helped win FISSURE Playground 1 and contributed important clutches in the final against Astralis.",
+    "source": "https://www.hltv.org/news/42243/jamyoung-powers-tyloo-to-fissure-playground-1-victory"
+  },
+  "npc_0264": {
+    "name": "JamYoung",
+    "ru": "Ян И стал первым китайским игроком, получившим медаль MVP HLTV. Этого добился в июле 2025 года, когда TYLOO выиграла FISSURE Playground 1, победив Astralis в финале.",
+    "en": "Yi Yang became the first Chinese player to earn an HLTV MVP medal. He achieved this in July 2025 as TYLOO won FISSURE Playground 1 against Astralis.",
+    "source": "https://www.hltv.org/news/42245/jamyoung-secures-fissure-playground-1-mvp"
+  },
+  "npc_0265": {
+    "name": "Jee",
+    "ru": "Цзи Дункай выступал за TYLOO в 2025 году. Пропустил начало FISSURE Playground 1 из-за задержки с визой, затем вернулся к решающим матчам и помог команде завоевать титул.",
+    "en": "Dongkai Ji represented TYLOO in 2025. A visa delay kept him out of the opening matches of FISSURE Playground 1, but he returned for the decisive games and helped secure the title.",
+    "source": "https://www.hltv.org/news/42243/jamyoung-powers-tyloo-to-fissure-playground-1-victory"
+  },
+  "npc_0266": {
+    "name": "Mercury",
+    "ru": "Ван Цзинсян играл в составе TYLOO, вышедшем во вторую стадию Austin Major 2025. В решающей серии против FlyQuest помог создать преимущество на Mirage результативными первыми дуэлями.",
+    "en": "Jingxiang Wang played for TYLOO when it reached Stage 2 of the Austin Major 2025. In the deciding series against FlyQuest his opening duels helped establish a lead on Mirage.",
+    "source": "https://www.hltv.org/news/41880/jamyoung-gets-highlight-of-the-year-contender-as-tyloo-storm-past-flyquest-for-final-stage-2-spot"
+  },
+  "npc_0267": {
+    "name": "Moseyuh",
+    "ru": "Чэнь Цяньхао оказался в TYLOO после подписания состава 5yclone в ноябре 2023 года. В 2025-м помог китайской команде выиграть FISSURE Playground 1, а в ноябре 2026-го был переведён в запас.",
+    "en": "Qianhao Chen joined TYLOO when it signed the 5yclone roster in November 2023. He helped the Chinese team win FISSURE Playground 1 in 2025 and was moved to the bench in November 2026.",
+    "source": "https://www.hltv.org/news/46047/tyloo-bench-moseyuh"
+  },
+  "npc_0215": {
+    "name": "C4LLM3SU3",
+    "ru": "Су Цихао представлял Lynn Vision на Austin Major 2025. В матче против B8 помог закрыть первую карту, сорвав попытку клатча соперника, и вместе с командой прошёл в третью стадию.",
+    "en": "Qihao Su represented Lynn Vision at the Austin Major 2025. Against B8 he helped close out the first map by denying an opposing clutch attempt, and his team advanced to Stage 3.",
+    "source": "https://www.hltv.org/matches/2382586/b8-vs-lynn-vision-blasttv-austin-major-2025-stage-2"
+  },
+  "npc_0216": {
+    "name": "EmiliaQAQ",
+    "ru": "Тан Цзюньцзе выступал в китайской пятёрке Lynn Vision на Austin Major 2025. Вместе с командой преодолел вторую стадию, победив B8 в решающей серии.",
+    "en": "Junjie Tang played for the Chinese Lynn Vision roster at the Austin Major 2025. His team cleared Stage 2 by defeating B8 in the deciding series.",
+    "source": "https://www.hltv.org/news/41922/lynn-vision-to-austin-major-stage-3-over-b8"
+  },
+  "npc_0217": {
+    "name": "Starry",
+    "ru": "Е Личжи проявил себя в Lynn Vision в 2021–2024 годах, набрав средний рейтинг 1.14 за этот период. В декабре 2024-го вернулся в клуб, с которым ранее достиг 23-го места мирового рейтинга.",
+    "en": "Lizhi Ye made his mark with Lynn Vision from 2021 to 2024, averaging a 1.14 rating during that spell. He returned in December 2024 after previously helping the club reach 23rd in the world ranking.",
+    "source": "https://www.hltv.org/news/40615/starry-returns-to-lynn-vision"
+  },
+  "npc_0218": {
+    "name": "Westmelon",
+    "ru": "Ню Чжэ выступал за Lynn Vision в 2025 году. Китайский состав вышел в третью стадию Austin Major, а следующим летом продолжил международные выступления, пробившись в плей-офф FISSURE Playground 1.",
+    "en": "Zhe Niu represented Lynn Vision in 2025. The Chinese roster reached Stage 3 of the Austin Major and continued its international campaign by qualifying for the FISSURE Playground 1 playoffs that July.",
+    "source": "https://www.hltv.org/news/42204/z4kr-1v5s-pain-as-lynn-vision-secure-fpg-playoffs"
+  },
+  "npc_0219": {
+    "name": "z4kr",
+    "ru": "Чжан Сыкэ помог Lynn Vision отобраться на Austin Major 2025, показав рейтинг 1.21 в серии против TYLOO. В июле выиграл яркий клатч один против пятерых в матче с paiN, обеспечившем выход в плей-офф FISSURE Playground.",
+    "en": "Sike Zhang helped Lynn Vision qualify for the Austin Major 2025 with a 1.21 rating against TYLOO. In July he won a remarkable one-versus-five clutch against paiN as his team secured a FISSURE Playground playoff spot.",
+    "source": "https://www.hltv.org/news/42204/z4kr-1v5s-pain-as-lynn-vision-secure-fpg-playoffs"
+  },
+  "npc_0243": {
+    "name": "brnz4n",
+    "ru": "Брено Полетто вырос в академии MIBR и в мае 2022 года был переведён в основной состав. После периода в запасе вернулся в активную пятёрку в феврале 2025-го.",
+    "en": "Breno Poletto came through MIBR Academy and was promoted to the main roster in May 2022. After a spell on the bench, he returned to the starting five in February 2025.",
+    "source": "https://www.hltv.org/news/41045/brnz4n-returns-to-mibrs-starting-lineup"
+  },
+  "npc_0244": {
+    "name": "exit",
+    "ru": "Рафаэл Ласерда выполнял обязанности капитана MIBR с января 2023-го по август 2024 года. После перестановок в составе в 2025-м вновь взял на себя руководство командой.",
+    "en": "Raphael Lacerda captained MIBR from January 2023 to August 2024. Following roster changes in 2025 he took over the team's in-game leadership again.",
+    "source": "https://www.hltv.org/news/41045/brnz4n-returns-to-mibrs-starting-lineup"
+  },
+  "npc_0245": {
+    "name": "insani",
+    "ru": "Фелипе Юдзи стал одним из наиболее заметных игроков MIBR. Весной 2024 года помог команде пройти южноамериканскую квалификацию BetBoom Dacha Belgrade, отличившись в серии против RED Canids.",
+    "en": "Felipe Yuji became one of MIBR's standout players. In spring 2024 he helped the team qualify for BetBoom Dacha Belgrade from South America, shining in the series against RED Canids.",
+    "source": "https://www.hltv.org/news/38756/mibr-qualify-for-betboom-dacha-belgrade"
+  },
+  "npc_0184": {
+    "name": "Lucaozy",
+    "ru": "Лукас Невес перешёл в MIBR в сентябре 2024 года, заменив brnz4n. Подписание стало частью перестройки бразильской команды под руководством нового капитана drop.",
+    "en": "Lucas Neves joined MIBR in September 2024, replacing brnz4n. The signing was part of the Brazilian team's rebuild under its new in-game leader, drop.",
+    "source": "https://www.hltv.org/news/39918/lucaozy-replaces-brnz4n-on-mibr"
+  },
+  "npc_0116": {
+    "name": "hypex",
+    "ru": "Получил место в международном составе GamerLegion в сентябре 2025 года. Его подписание стало частью перестановки на позиции снайпера, после которой Kursy должен был перейти в запас.",
+    "en": "He earned a place in GamerLegion's international roster in September 2025. His signing was part of an AWP role change that moved Kursy toward the bench.",
+    "source": "https://www.hltv.org/news/42671/gamerlegion-sign-hypex-kursy-to-be-benched-after-fissure-playground-2"
+  },
+  "npc_0117": {
+    "name": "Tauson",
+    "ru": "Себастьян Таусон Линделоф присоединился к GamerLegion в сентябре 2024 года. Уже в ноябре помог команде отобраться на Shanghai Major после неудачного старта европейского RMR.",
+    "en": "Sebastian Tauson Lindelof joined GamerLegion in September 2024. In November he helped the team qualify for the Shanghai Major after a difficult start to its European RMR campaign.",
+    "source": "https://www.hltv.org/player/20301/tauson"
+  },
+  "npc_0118": {
+    "name": "ztr",
+    "ru": "Эрик Густафссон перешёл из Metizport в GamerLegion летом 2024 года, чтобы заменить Snax на позиции капитана. В июне 2025-го под его руководством команда поднялась до девятого места рейтинга HLTV.",
+    "en": "Erik Gustafsson joined GamerLegion from Metizport in summer 2024 to replace Snax as captain. Under his leadership the team reached ninth in HLTV's ranking in June 2025.",
+    "source": "https://www.hltv.org/news/43431/gamerlegion-bench-ztr"
+  },
+  "npc_0120": {
+    "name": "noway",
+    "ru": "Кайки Сантос получил шанс в молодом составе Imperial. В 2024 году помог бразильской команде пройти отбор на Major в Копенгагене без поражений, заслужив похвалу капитана VINI.",
+    "en": "Kaiky Santos earned his opportunity with Imperial's young roster. In 2024 he helped the Brazilian team qualify for the Copenhagen Major undefeated and earned praise from captain VINI.",
+    "source": "https://www.hltv.org/news/38410/vini-we-made-the-right-call-picking-up-noway-and-decenty-they-are-incredible"
+  },
+  "npc_0181": {
+    "name": "decenty",
+    "ru": "Лукас Баселар стал частью обновлённого состава Imperial вместе с noway. В начале 2024 года молодая бразильская пятёрка завершила отбор на Copenhagen Major со счётом 3:0.",
+    "en": "Lucas Bacelar joined the rebuilt Imperial roster alongside noway. In early 2024 the young Brazilian lineup completed its Copenhagen Major qualifier with a 3–0 record.",
+    "source": "https://www.hltv.org/news/38410/vini-we-made-the-right-call-picking-up-noway-and-decenty-they-are-incredible"
+  },
+  "npc_0123": {
+    "name": "VINI",
+    "ru": "Винисиус Фигейреду прежде выступал за FURIA, затем взял на себя капитанскую роль в Imperial. В 2024 году привёл состав с молодыми noway и decenty к безупречной квалификации на Copenhagen Major.",
+    "en": "Vinicius Figueiredo formerly played for FURIA before taking on leadership duties with Imperial. In 2024 he led a roster featuring young players noway and decenty through a flawless Copenhagen Major qualifier.",
+    "source": "https://www.hltv.org/news/38410/vini-we-made-the-right-call-picking-up-noway-and-decenty-they-are-incredible"
+  },
+  "npc_0169": {
+    "name": "JDC",
+    "ru": "Йон де Кастро выступал за международный состав 00NATION, а в феврале 2024 года перешёл в BIG. Вместе с syrsoN помог клубу вернуться к полностью немецкоязычной пятёрке.",
+    "en": "Jon de Castro played for 00NATION's international roster before joining BIG in February 2024. Alongside syrsoN he helped the club return to a German-speaking lineup.",
+    "source": "https://www.hltv.org/news/38193/big-return-to-german-lineup-with-jdc-and-syrson-signings"
+  },
+  "npc_0170": {
+    "name": "prosus",
+    "ru": "Давид Хессе выступал за BIG в первой половине 2024 года, включая период возвращения клуба к немецкоязычному составу. Летом был переведён в запас в ходе очередного обновления пятёрки.",
+    "en": "David Hesse played for BIG in the first half of 2024, including the club's return to a German-speaking roster. He was benched in summer during another lineup overhaul.",
+    "source": "https://www.hltv.org/player/19284/prosus"
+  },
+  "npc_0666": {
+    "name": "tabseN",
+    "ru": "Йоханнес Водарц был одним из ключевых игроков BIG на протяжении многих сезонов. В феврале 2024 года вошёл в обновлённую немецкоязычную пятёрку вместе с JDC, syrsoN, Krimbo и prosus.",
+    "en": "Johannes Wodarz was a central player for BIG across multiple seasons. In February 2024 he formed part of its rebuilt German-speaking lineup alongside JDC, syrsoN, Krimbo and prosus.",
+    "source": "https://www.hltv.org/news/38193/big-return-to-german-lineup-with-jdc-and-syrson-signings"
+  },
+  "npc_0180": {
+    "name": "arT",
+    "ru": "Андрей Пиовезан был одним из создателей узнаваемого агрессивного стиля FURIA. Вместе с KSCERATO и yuurih представлял клуб на серии Major, включая домашний турнир в Рио в 2022 году.",
+    "en": "Andrei Piovezan was one of the architects of FURIA's recognizable aggressive style. Alongside KSCERATO and yuurih he represented the club at multiple Majors, including its home event in Rio in 2022.",
+    "source": "https://www.hltv.org/news/34865/iem-rio-major-profile-furia"
+  },
+  "npc_0999": {
+    "name": "yuurih",
+    "ru": "Юри Сантос стал одной из опор FURIA. В 2022 году получил три упоминания EVP за глубокие проходы на ESL Pro League, IEM Dallas и Rio Major, а по итогам года занял 19-е место в рейтинге HLTV.",
+    "en": "Yuri Santos became one of FURIA's mainstays. In 2022 he earned EVP mentions for deep runs at ESL Pro League, IEM Dallas and the Rio Major, finishing nineteenth in HLTV's annual ranking.",
+    "source": "https://www.hltv.org/news/35316/top-20-players-of-2022-yuurih"
+  },
+  "npc_0119": {
+    "name": "chelo",
+    "ru": "Марсело Сеспедес стал частью нового проекта FURIA летом 2023 года. Вместе с FalleN пришёл в состав, который перестраивал систему вокруг опытного ядра KSCERATO и yuurih.",
+    "en": "Marcelo Cespedes joined FURIA's new project in summer 2023. Alongside FalleN he entered a roster rebuilding its system around the established core of KSCERATO and yuurih.",
+    "source": "https://www.hltv.org/news/36586/stat-check-fallens-furia-project"
   }
 }
 const CUSTOM_FICTION = {
