@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ProStats = preload("res://scripts/pro_stats.gd")
+
 const ContractData = preload("res://scripts/career_contract_data.gd")
 
 const Data = preload("res://scripts/game_data.gd")
@@ -128,6 +130,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var a_score := int(result["our_score"])
 		var b_score := int(result["enemy_score"])
 		var board: Array = result["scoreboard"]
+		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]))
 		if not player_tag.is_empty():
 			result["opponent"] = second["name"]
 			Pro.record(c, false, result)
