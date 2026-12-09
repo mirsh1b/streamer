@@ -27,7 +27,7 @@ static func clean_plan(value: Variant) -> Dictionary:
 				training.append(str(focus))
 	var count = p.get("matches",0)
 	var map_name := str(p.get("map","AUTO"))
-	return {"training":training,"matches":clampi(int(count),0,Calendar.MAX_MATCHES) if count is int or count is float else 0,"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO"}
+	return {"training":training,"matches":int(clampf(float(count),0.0,float(Calendar.MAX_MATCHES))) if (count is int or count is float) and is_finite(float(count)) else 0,"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO"}
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("career_planner",{}) if c.get("career_planner",{}) is Dictionary else {}

@@ -52,5 +52,13 @@ func _initialize() -> void:
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
 	assert(int(D.state(restored)["comebacks"])==1)
 	assert(D.state(restored)["goal"]["status"]=="FAILED")
+	var damaged := {"day":30,"dynamic_career":{"motivation":INF,"phase":"BAD","events":[null,{"day":30,"kind":"NEW CONTRACT"},{"kind":"broken"}],"recent":[{"rating":"bad"},{"rating":1.2}],"goal":{"status":"ACTIVE","kind":"DEVELOPMENT","target":0,"progress":99,"deadline":40},"request":{"status":"PENDING","club":"POL","expires":"bad","decision_day":31}}}
+	assert(is_zero_approx(D.modifier(damaged)))
+	var repaired := D.state(damaged)
+	assert(repaired["motivation"]==70.0 and repaired["phase"]=="STEADY CAREER")
+	assert(repaired["events"].size()==1 and repaired["recent"].size()==1)
+	assert(repaired["goal"]["target"]==5 and repaired["goal"]["progress"]==5 and repaired["request"].is_empty())
+	D.match_result(damaged,"FACEIT",NAN,false)
+	assert(repaired["recent"].size()==1)
 	print("PASS: dynamic career goals, crisis, recovery, transfers, persistence")
 	quit()

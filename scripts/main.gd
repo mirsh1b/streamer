@@ -128,6 +128,7 @@ var calendar_energy_bar: ProgressBar
 var calendar_week_offset := 0
 var planner_day := 1
 var planner_days := 7
+var planner_drafts: Dictionary = {}
 var planner_running := false
 var planner_cancel := false
 var calendar_start_stamp := ""
@@ -2785,6 +2786,11 @@ func _calendar_sleep() -> void:
 	_finish_activity()
 
 
+func _remember_planner_draft(day: int, plan: Dictionary) -> void:
+	if not match_busy and not activity_busy:
+		planner_drafts[str(day)] = Planner.clean_plan(plan)
+		_pause_clock(false)
+
 func _select_planner_day(day: int) -> void:
 	if match_busy or activity_busy:
 		return
@@ -2799,8 +2805,11 @@ func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
 		return
 	_pause_clock(false)
 	Planner.set_plan(career,day,plan,weekly)
-	SaveManager.save_career(career)
+	planner_drafts.erase(str(day))
+	var saved := SaveManager.save_career(career)
 	_show_page("CALENDAR")
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
 
 
 func _clear_planner_day(day: int) -> void:
@@ -2808,8 +2817,11 @@ func _clear_planner_day(day: int) -> void:
 		return
 	_pause_clock(false)
 	Planner.clear_date(career,day)
-	SaveManager.save_career(career)
+	planner_drafts.erase(str(day))
+	var saved := SaveManager.save_career(career)
 	_show_page("CALENDAR")
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
 
 
 func _cancel_calendar_simulation() -> void:
@@ -2850,6 +2862,9 @@ func _simulate_calendar_days() -> void:
 	Planner.report(career,before,days,planner_cancel)
 	planner_running = false
 	planner_day = int(career["day"])
+	for key in planner_drafts.keys():
+		if int(key)<planner_day:
+			planner_drafts.erase(key)
 	calendar_week_offset = 0
 	_finish_activity()
 
@@ -3415,7 +3430,7 @@ func _cyber_reflow() -> void:
 	cyber_resize_queued = false
 	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON"]:
 		return
-	if active_page in ["SOCIAL","LADDER"] and get_viewport().gui_get_focus_owner() is LineEdit:
+	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return
 	if _cyber_band() != cyber_layout_band:
 		_show_page(active_page)

@@ -13,21 +13,23 @@ static func _option(parent: Control, items: Array, selected: String, ui) -> Opti
 	parent.add_child(picker)
 	return picker
 
-static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton, weekly: bool) -> void:
-	if ui.activity_busy or ui.match_busy:
-		return
+static func _read_plan(picks: Array, matches: SpinBox, map_picker: OptionButton) -> Dictionary:
 	var training: Array = []
 	for picker in picks:
 		if picker.selected > 0:
 			training.append(Planner.FOCUSES[picker.selected-1])
 	var maps: Array = ["AUTO"]+Attributes.MAPS
-	ui._save_planner_plan(day,{"training":training,"matches":int(matches.value),"map":maps[map_picker.selected]},weekly)
+	return {"training":training,"matches":int(matches.value),"map":maps[clampi(map_picker.selected,0,maps.size()-1)]}
+
+static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton, weekly: bool) -> void:
+	if not ui.activity_busy and not ui.match_busy:
+		ui._save_planner_plan(day,_read_plan(picks,matches,map_picker),weekly)
 
 static func build(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var busy: bool = ui.activity_busy or ui.match_busy
 	var day: int = maxi(int(c["day"]),int(ui.planner_day))
-	var p := Planner.plan(c,day)
+	var p := Planner.clean_plan(ui.planner_drafts.get(str(day),Planner.plan(c,day)))
 	var card: VBoxContainer = ui._card(parent,"CAREER PLANNER","CHOOSE A DAY IN THE CALENDAR BELOW",0)
 	card.name = "CareerPlanner"
 	var date_row := HFlowContainer.new()
@@ -69,6 +71,17 @@ static func build(ui, parent: Control) -> void:
 	map_column.add_child(ui._label(ui._t("MAP"),12,ui.MUTED,true))
 	var map_picker := _option(map_column,["AUTO"]+Attributes.MAPS,str(p["map"]),ui)
 	map_picker.disabled = busy
+	var draft_notice: Label = ui._label("Несохранённые изменения расписания. Сохрани перед симуляцией." if ui.ui_language=="ru" else "Unsaved schedule changes. Save before simulating.",12,ui.MUTED,true)
+	draft_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	draft_notice.visible = ui.planner_drafts.has(str(day))
+	card.add_child(draft_notice)
+	var remember := func(_value):
+		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker))
+		draft_notice.show()
+	for choice in picks:
+		choice.item_selected.connect(remember)
+	count.value_changed.connect(remember)
+	map_picker.item_selected.connect(remember)
 	var actions := HFlowContainer.new()
 	card.add_child(actions)
 	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,false),true)

@@ -6,6 +6,9 @@ const GOALS = ["DEVELOPMENT", "FACEIT FORM", "PRO FORM", "COMEBACK"]
 const TARGETS = {"DEVELOPMENT": 5, "FACEIT FORM": 4, "PRO FORM": 3, "COMEBACK": 4}
 const GOAL_DESCRIPTIONS = {"DEVELOPMENT": "Complete 5 training sessions", "FACEIT FORM": "4 FACEIT matches with rating 1.05+", "PRO FORM": "3 trial or official maps with rating 1.00+", "COMEBACK": "4 competitive maps with rating 1.05+"}
 
+static func _finite_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("dynamic_career", {}) if c.get("dynamic_career", {}) is Dictionary else {}
 	var day := int(c.get("day", 1))
@@ -13,13 +16,36 @@ static func state(c: Dictionary) -> Dictionary:
 	for key in defaults:
 		var old = s.get(key)
 		var fallback = defaults[key]
-		if not s.has(key) or (not (old is int or old is float) if fallback is int or fallback is float else typeof(old) != typeof(fallback)):
+		if not s.has(key) or (not _finite_number(old) if fallback is int or fallback is float else typeof(old) != typeof(fallback)):
 			s[key] = fallback
+	s["motivation"] = clampf(float(s["motivation"]),0.0,100.0)
+	if not s["phase"] in ["STEADY CAREER","CAREER CRISIS","BREAKTHROUGH","RECOVERING"]:
+		s["phase"] = "STEADY CAREER"
+	for key in ["completed","failed","comebacks","breakthroughs","crises","recovery_count"]:
+		s[key] = maxi(0,int(s[key]))
+	var events: Array = s["events"]
+	for i in range(events.size()-1,-1,-1):
+		var entry: Variant = events[i]
+		if not entry is Dictionary or not _finite_number(entry.get("day")) or not entry.get("kind") is String:
+			events.remove_at(i)
+	while events.size()>60:
+		events.pop_back()
+	var recent: Array = s["recent"]
+	for i in range(recent.size()-1,-1,-1):
+		var entry: Variant = recent[i]
+		if not entry is Dictionary or not _finite_number(entry.get("rating")):
+			recent.remove_at(i)
+	while recent.size()>5:
+		recent.pop_back()
 	var goal: Dictionary = s["goal"]
-	if goal.get("status", "") == "ACTIVE" and (not str(goal.get("kind", "")) in GOALS or not (goal.get("target") is int or goal.get("target") is float) or not (goal.get("progress") is int or goal.get("progress") is float) or not (goal.get("deadline") is int or goal.get("deadline") is float)):
-		s["goal"] = {}
+	if goal.get("status", "") == "ACTIVE":
+		if not str(goal.get("kind","")) in GOALS or not _finite_number(goal.get("target")) or not _finite_number(goal.get("progress")) or not _finite_number(goal.get("deadline")):
+			s["goal"] = {}
+		else:
+			goal["target"] = int(TARGETS[str(goal["kind"])])
+			goal["progress"] = clampi(int(goal["progress"]),0,int(goal["target"]))
 	var request: Dictionary = s["request"]
-	if request.get("status", "") in ["PENDING", "APPROVED"] and (not request.has("club") or not request.has("expires") or not request.has("decision_day")):
+	if request.get("status","") in ["PENDING","APPROVED"] and (not request.get("club") is String or not _finite_number(request.get("expires")) or not _finite_number(request.get("decision_day"))):
 		s["request"] = {}
 	c["dynamic_career"] = s
 	return s
@@ -51,7 +77,7 @@ static func modifier(c: Dictionary) -> float:
 	# Simulation is a read-only consumer, including spectator replay.
 	var raw = c.get("dynamic_career", {})
 	var motivation: float = 70.0
-	if raw is Dictionary and (raw.get("motivation") is int or raw.get("motivation") is float):
+	if raw is Dictionary and _finite_number(raw.get("motivation")):
 		motivation = float(raw["motivation"])
 	return clampf((motivation-70.0)*0.10,-7.0,3.0)
 
@@ -145,6 +171,8 @@ static func _goal_step(c: Dictionary, kind: String) -> void:
 		event(c,"GOAL COMPLETED",kind)
 
 static func match_result(c: Dictionary, source: String, rating: float, won: bool) -> void:
+	if not is_finite(rating):
+		return
 	var s := state(c)
 	var day := int(c.get("day",1))
 	s["last_action"]=day
