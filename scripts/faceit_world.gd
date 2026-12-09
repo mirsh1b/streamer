@@ -24,6 +24,7 @@ const Life = preload("res://scripts/living_world.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const BASE_POPULATION := Streamers.BASE_POPULATION
@@ -120,6 +121,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
+		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
 			for p in players: Chronicle.observe(p,int(career.get("day",1)),true)
@@ -218,6 +220,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	_migrate_npc_sleep(career)
 	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
+	AntiCheat.initialize(career)
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.
@@ -695,7 +698,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.append({"_ac_mode":AntiCheat.mode(p),"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -834,6 +837,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			Life.daily(career,day,reserved)
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
+		AntiCheat.daily(career,day)
 		if tree!=null:
 			await _background_day(career,excluded if day==today else [],day,tree)
 		else:
@@ -945,6 +949,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			if int(record["matches"]) % 20 == 0:
 				Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
 		Followers.observe(career,result,follower_ranks,day)
+		Moderation.observe_anticheat(career,result,day,"background:%d:%s" % [day,result["seed"]])
 		Moderation.observe(career, group, report_rows, day, rng, false)
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
