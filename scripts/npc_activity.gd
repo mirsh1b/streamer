@@ -275,13 +275,15 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	return "ONLINE"
 
 static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> bool:
-	return routine_status(c,p,day,minute,background)=="ONLINE"
+	return not dm_busy(c,str(p.get("id","")),day,minute) and routine_status(c,p,day,minute,background)=="ONLINE"
 
 static func can_account(c: Dictionary, id: String, day: int, minute: int) -> bool:
 	return can_play(c,Accounts.owner(c,id),day,minute)
 
 static func public_status(c: Dictionary, id: String, day: int, minute: int) -> String:
 	var result := routine_status(c,Accounts.owner(c,id),day,minute)
+	if result in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] and dm_busy(c,Accounts.owner_id(id),day,minute):
+		return "DEATHMATCH"
 	return "PLAYER BUSY" if Accounts.owner_id(id)!=id and result in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE"] else result
 
 # Short breaks restore some fatigue once, based on actual elapsed clock time.
@@ -326,3 +328,12 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 	for old in s["weeks"].keys():
 		if int(old)<week(day)-2:
 			s["weeks"].erase(old)
+
+
+# Read the shared DM registry without creating a circular script dependency.
+static func dm_busy(c: Dictionary, id: String, day: int, minute: int) -> bool:
+	var dm: Dictionary = c.get("cybershoke",{}) if c.get("cybershoke",{}) is Dictionary else {}
+	var at := (day-1)*1440+minute
+	var until := int(dm.get("roster_until",-1))
+	var ids = dm.get("ids",{})
+	return ids is Dictionary and at>=until-15 and at<until and ids.has(id)

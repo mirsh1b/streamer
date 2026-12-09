@@ -14,6 +14,7 @@ static func fresh_career() -> Dictionary:
 		"live_faceit": {},
 		"faceit_accounts": {},
 		"aim_hub": {},
+		"cybershoke": {},
 		"faceit_moderation": {},
 		"account_buyers_initialized": false,
 		"living_world": {},

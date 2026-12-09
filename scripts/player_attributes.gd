@@ -15,7 +15,7 @@ const LATE_SESSION_FACTOR := 0.65
 const MATCH_OVERFLOW_LIMIT := 5.0
 const MATCH_OVERFLOW_RATES := [0.30,0.18,0.10,0.07,0.04,0.03,0.02]
 const MATCH_SOURCES := ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"]
-const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18}
+const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18,"DEATHMATCH":0.045}
 const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
@@ -658,3 +658,10 @@ static func practice_aim(profile: Dictionary, mode: String) -> void:
 	else:
 		_improve(data, keys, 0.08 * Injuries.practice_factor(Injuries.condition(profile)))
 	profile["skill"] = overall(data)
+
+
+# DM consumes the same bounded learning ledger as all other activities.
+static func practice_dm(profile: Dictionary, keys: Array, quality: float) -> Dictionary:
+	var data := ensure(profile)
+	_player_growth(profile,data,"DEATHMATCH",keys,0.0,quality)
+	return progress_state(data)["last"].get("attributes",{}).duplicate(true)

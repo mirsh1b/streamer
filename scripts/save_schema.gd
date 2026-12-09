@@ -58,7 +58,7 @@ static func normalize(data: Dictionary) -> Dictionary:
 	if not last.is_empty() and not valid_match(last):
 		c["legacy_last_match"] = last
 		c["last_match"] = {}
-	for key in ["development", "calendar", "club_market", "faceit_season_clock", "aim_hub"]:
+	for key in ["development", "calendar", "club_market", "faceit_season_clock", "aim_hub", "cybershoke"]:
 		if not c.get(key, {}) is Dictionary:
 			c[key] = {}
 	c["live_faceit"] = normalize_live(c.get("live_faceit", {}))

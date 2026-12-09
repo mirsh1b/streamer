@@ -1175,6 +1175,7 @@ const RU := {
 	"Too tired to play or train. Rest or sleep.": "Слишком высокая усталость. Отдохните или поспите.",
 	"Three matches without a break. Rest for 60 minutes.": "Три матча без перерыва. Отдохните 60 минут.",
 	"WEEKLY FACEIT LIMIT": "НЕДЕЛЬНЫЙ ЛИМИТ FACEIT",
+	"DEATHMATCH": "ДЕЗМАТЧ",
 	"BUSY FRIENDS": "ЗАНЯТЫЕ ДРУЗЬЯ",
 	"SEMI_PRO": "ПОЛУПРОФЕССИОНАЛ",
 	"STUDENT": "УЧАЩИЙСЯ",

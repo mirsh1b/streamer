@@ -7,6 +7,7 @@ const SITES := {
 	"home": ["OVERVIEW", "Карьера", "Career"],
 	"faceit": ["FACEIT", "FACEIT", "FACEIT"],
 	"aim": ["AIM", "AIM Hub", "AIM Hub"],
+	"cybershoke": ["CYBERSHOKE", "CYBERSHOKE", "CYBERSHOKE"],
 	"messages": ["SOCIAL", "Сообщения", "Messages"],
 	"mail": ["INBOX", "Почта", "Mail"],
 	"team": ["CAREER", "Команды", "Teams"],
@@ -14,7 +15,7 @@ const SITES := {
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
 const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_mode":"RIFLE","aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0}
 const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"]}
 const VIEW_ENUMS := {"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
@@ -65,9 +66,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		# Always enter a loaded career on its overview, but keep the other sites.
 		state["active"] = "home"
 		if loaded.is_empty():
-			for site in ["home","faceit","aim","team","messages","market"]:
+			for site in ["home","faceit","aim","cybershoke","team","messages","market"]:
 				_ensure(site)
 		_ensure("home")
+	_ensure("cybershoke")
 	_persist_timer = Timer.new()
 	_persist_timer.one_shot = true
 	_persist_timer.wait_time = 0.35
@@ -465,7 +467,7 @@ func _update(force: bool = false) -> void:
 			button.icon = Art.nav_icon(str(SITES[id][0]))
 			button.add_theme_constant_override("icon_max_width",16)
 			if site==id:
-				var accent := Color("#ff782f") if id=="faceit" else (Color("#ba96ff") if id=="aim" else Color("#65d9e3"))
+				var accent := Color("#ff782f") if id=="faceit" else (Color("#ba96ff") if id in ["aim","cybershoke"] else Color("#65d9e3"))
 				var selected_style := SharedUI.surface(PANEL,accent,6)
 				selected_style.border_width_bottom = 3
 				button.add_theme_stylebox_override("normal",selected_style)

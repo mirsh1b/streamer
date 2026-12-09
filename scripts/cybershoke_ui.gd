@@ -1,0 +1,348 @@
+extends RefCounted
+const DM = preload("res://scripts/cybershoke.gd")
+const SharedSkin = preload("res://scripts/interface_ui.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
+const Contracts = preload("res://scripts/career_contract_data.gd")
+const BG := Color("#111015")
+const PANEL := Color("#191920")
+const ALT := Color("#23232d")
+const EDGE := Color("#34313e")
+const PURPLE := Color("#a17af8")
+const WHITE := Color("#f1eff7")
+const MUTED := Color("#a4a0b0")
+const GREEN := Color("#77dc9c")
+static var cached_theme: Theme
+
+static func localize(ui, ru: String, en: String) -> String:
+	return ru if ui.ui_language=="ru" else en
+
+static func style(fill: Color, edge: Color = EDGE, pad: int = 8) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill
+	s.border_color = edge
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(7)
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = pad
+	s.content_margin_bottom = pad
+	return s
+
+static func platform_theme() -> Theme:
+	if cached_theme!=null:
+		return cached_theme
+	var t := Theme.new()
+	t.default_font_size = 14
+	SharedSkin.apply_control_skin(t,BG,ALT,EDGE,PURPLE,WHITE,MUTED)
+	for kind in ["Button","OptionButton"]:
+		t.set_stylebox("normal",kind,style(ALT))
+		t.set_stylebox("hover",kind,style(Color("#31283f"),PURPLE))
+		t.set_stylebox("pressed",kind,style(Color("#392c55"),PURPLE))
+		t.set_stylebox("disabled",kind,style(PANEL))
+		t.set_color("font_color",kind,WHITE)
+		t.set_color("font_disabled_color",kind,MUTED)
+	t.set_color("font_color","Label",WHITE)
+	t.set_stylebox("panel","PanelContainer",style(PANEL))
+	t.set_stylebox("panel","Tree",style(BG,EDGE,3))
+	t.set_constant("v_separation","Tree",2)
+	t.set_stylebox("background","ProgressBar",style(ALT,ALT,0))
+	t.set_stylebox("fill","ProgressBar",style(PURPLE,PURPLE,0))
+	cached_theme = t
+	return t
+
+static func label(value: String, size: int = 14, color: Color = WHITE, wrap: bool = false) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+	return l
+
+static func stack(parent: Control, gap: int = 6) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation",gap)
+	parent.add_child(v)
+	return v
+
+static func row(parent: Control, gap: int = 8) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation",gap)
+	parent.add_child(h)
+	return h
+
+static func panel(parent: Control, title: String = "", edge: Color = EDGE) -> VBoxContainer:
+	var box := PanelContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_stylebox_override("panel",style(PANEL,edge,10))
+	parent.add_child(box)
+	var v := stack(box)
+	if not title.is_empty():
+		v.add_child(label(title,17))
+	return v
+
+static func action(parent: Control, title: String, callback: Callable, key: String = "", primary: bool = false) -> Button:
+	var b := Button.new()
+	b.name = key if not key.is_empty() else "Action"
+	b.text = title
+	b.custom_minimum_size.y = 34
+	b.clip_text = true
+	b.tooltip_text = title
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if primary:
+		b.add_theme_stylebox_override("normal",style(Color("#6544b0"),PURPLE))
+		b.add_theme_stylebox_override("hover",style(Color("#7955d0"),PURPLE))
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+static func style_name(ui, style_id: String) -> String:
+	return str({"BALANCED":localize(ui,"Смешанный","Balanced"),"TAP":localize(ui,"Тапы / HS","Taps / HS"),"SPRAY":localize(ui,"Контроль спрея","Spray control"),"FLICK":localize(ui,"Флики / реакция","Flicks / reaction"),"MOVEMENT":localize(ui,"Стрейф / стоп","Strafe / stop")}.get(style_id,style_id))
+
+static func skill_name(ui, key: String) -> String:
+	return str({"aim":localize(ui,"Аим","Aim"),"reaction":localize(ui,"Реакция","Reaction"),"spray":localize(ui,"Спрей","Spray"),"movement":localize(ui,"Движение","Movement"),"crosshair":localize(ui,"Прицел","Crosshair")}.get(key,key))
+
+static func _why(ui, reason: String) -> String:
+	return str({"ENERGY":localize(ui,"Нет энергии. Нужен отдых.","No energy. Rest first."),"FATIGUE":localize(ui,"Слишком высокая усталость.","Too fatigued. Rest first."),"CLUB":localize(ui,"Скоро матч клуба.","Club match soon."),"INJURED":localize(ui,"Травма. Нужен отдых.","Injured. Rest first.")}.get(reason,""))
+
+static func build(ui) -> void:
+	var c: Dictionary = ui.career
+	var s := DM.state(c)
+	DM.sync(c,DM.stamp(c),ui.party_ids)
+	var root: VBoxContainer = ui.page_container
+	root.theme = platform_theme()
+	var top := row(root)
+	var title := stack(top,1)
+	title.add_child(label("CYBERSHOKE",31,PURPLE))
+	title.add_child(label(localize(ui,"DEATHMATCH / FFA  ·  3 сервера · 24/7","DEATHMATCH / FFA  ·  3 servers · 24/7"),13,MUTED))
+	var plan := label("",16,PURPLE)
+	plan.name = "DMPlan"
+	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	plan.custom_minimum_size.x = 230
+	top.add_child(plan)
+	var tabs := row(root)
+	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
+		var b := action(tabs,str(info[1]),Callable(ui,"_dm_tab").bind(str(info[0])),"DMTab_"+str(info[0]),ui.dm_tab==info[0])
+		b.disabled = ui.activity_busy
+	if ui.dm_tab=="RECORDS":
+		_build_records(ui,root)
+	elif ui.dm_tab=="SUBSCRIPTIONS":
+		_build_subscriptions(ui,root)
+	else:
+		_build_servers(ui,root,s)
+	refresh(ui)
+
+static func _build_servers(ui,root: Control,s: Dictionary) -> void:
+	var active: Dictionary = s["session"]
+	var connected := not active.is_empty()
+	var server_row := row(root)
+	for i in range(DM.MAPS.size()):
+		var selected: bool = ui.dm_server==i
+		var card := panel(server_row,"DM #%02d  ·  %s"%[i+1,DM.MAPS[i]],PURPLE if selected else EDGE)
+		var art := Art.view(Art.map_art(str(DM.MAPS[i])),Vector2(0,84))
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_child(art)
+		var count := label("",13,GREEN)
+		count.name = "DMCount%d"%i
+		card.add_child(count)
+		var b := action(card,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		b.disabled = ui.activity_busy or selected
+	var columns := row(root,10)
+	var roster := panel(columns,localize(ui,"Таблица игроков","Scoreboard") if connected else localize(ui,"Игроки на сервере","Players on server"))
+	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.65
+	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else []),"DMScoreboard",300)
+	tree.set_column_expand(0,true)
+	for i in range(1,tree.columns):
+		tree.set_column_expand(i,false)
+		tree.set_column_custom_minimum_width(i,60 if i==1 else 45)
+	var info := label("",12,MUTED,true)
+	info.name = "DMRosterInfo"
+	roster.add_child(info)
+	var control := panel(columns,localize(ui,"Тренировка","Training"),PURPLE)
+	(control.get_parent() as Control).size_flags_stretch_ratio = 1.0
+	var status := label("",14,GREEN,true)
+	status.name = "DMStatus"
+	control.add_child(status)
+	var selectors := row(control,5)
+	var weapon := OptionButton.new()
+	weapon.name = "DMWeapon"
+	weapon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for w in DM.WEAPONS:
+		weapon.add_item(str(w))
+	weapon.select(DM.WEAPONS.find(ui.dm_weapon))
+	weapon.item_selected.connect(Callable(ui,"_dm_weapon_changed"))
+	selectors.add_child(weapon)
+	var style_picker := OptionButton.new()
+	style_picker.name = "DMStyle"
+	style_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var choices := DM.styles(ui.dm_weapon)
+	for x in choices:
+		style_picker.add_item(style_name(ui,str(x)))
+	style_picker.select(maxi(0,choices.find(ui.dm_style)))
+	style_picker.item_selected.connect(Callable(ui,"_dm_style_changed"))
+	selectors.add_child(style_picker)
+	weapon.disabled = ui.dm_waiting
+	style_picker.disabled = ui.dm_waiting
+	var energy := label("",15,WHITE)
+	energy.name = "DMEnergy"
+	control.add_child(energy)
+	var bar := ProgressBar.new()
+	bar.name = "DMEnergyBar"
+	bar.max_value = 100
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 8
+	control.add_child(bar)
+	var stats := label("",22,WHITE,true)
+	stats.name = "DMSessionStats"
+	control.add_child(stats)
+	var gains := label("",13,GREEN,true)
+	gains.name = "DMGains"
+	gains.custom_minimum_size.y = 48
+	control.add_child(gains)
+	var notice := label(str(ui.dm_notice),12,MUTED,true)
+	notice.name = "DMNotice"
+	control.add_child(notice)
+	if connected or ui.dm_waiting:
+		action(control,localize(ui,"Покинуть сервер","Leave server") if connected else localize(ui,"Отменить очередь","Cancel queue"),Callable(ui,"_dm_leave"),"DMLeave",true)
+	else:
+		var play := action(control,localize(ui,"Подключиться","Connect"),Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
+		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
+		var pro := action(control,localize(ui,"К про-игроку · PREMIUM","Join a pro · PREMIUM"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
+		pro.disabled = DM.tier(ui.career)!="PREMIUM" or not DM.reason(ui.career).is_empty() or ui.match_busy
+
+static func _table(parent: Control,headers: Array,key: String,height: int) -> Tree:
+	var tree := Tree.new()
+	tree.name = key
+	tree.columns = headers.size()
+	tree.column_titles_visible = true
+	tree.hide_root = true
+	tree.custom_minimum_size.y = height
+	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in range(headers.size()):
+		tree.set_column_title(i,str(headers[i]))
+		tree.set_column_title_alignment(i,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_CENTER)
+	parent.add_child(tree)
+	return tree
+
+static func _cell(item: TreeItem,col: int,value: String,tint: Color = WHITE) -> void:
+	item.set_text(col,value)
+	item.set_custom_color(col,tint)
+	if col>0:
+		item.set_text_alignment(col,HORIZONTAL_ALIGNMENT_CENTER)
+	item.set_selectable(col,false)
+
+static func _build_records(ui,root: Control) -> void:
+	var box := panel(root,localize(ui,"Рекорды Deathmatch · все карты","Deathmatch records · all maps"))
+	box.add_child(label(localize(ui,"Лучшие 15 минут каждого игрока. Минимум 6 участников. Сортировка по убийствам, затем смертям.","Best 15-minute window per player. Minimum 6 participants. Ranked by kills, then deaths."),13,MUTED,true))
+	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",380)
+	var head := tree.create_item()
+	var best := DM.records(ui.career)
+	for i in range(mini(100,best.size())):
+		var p: Dictionary = best[i]
+		var item := tree.create_item(head)
+		var own: bool = p.get("id","")=="you"
+		var data := ["%02d  %s"%[i+1,str(p.get("name",""))],str(int(p.get("elo",0))),str(p.get("map","")),str(p.get("weapon","")),str(int(p.get("k",0))),str(int(p.get("d",0))),"%.2f"%(float(p.get("k",0))/maxf(1.0,float(p.get("d",0)))),"%d%%"%roundi(100.0*float(p.get("hs",0))/maxf(1.0,float(p.get("k",0)))),str(int(p.get("day",0)))]
+		for j in range(data.size()):
+			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
+	if best.is_empty():
+		box.add_child(label(localize(ui,"Рекорды появятся после первых полных 15-минутных отрезков.","Records appear after the first complete 15-minute windows."),14,MUTED,true))
+	elif DM.state(ui.career)["records"].has("you"):
+		for i in range(best.size()):
+			if best[i].get("id","")=="you":
+				box.add_child(label(localize(ui,"Ваша позиция: #","Your rank: #")+str(i+1),15,PURPLE))
+				break
+
+static func _build_subscriptions(ui,root: Control) -> void:
+	var box := panel(root,localize(ui,"Подписки CYBERSHOKE","CYBERSHOKE subscriptions"))
+	box.add_child(label(localize(ui,"Только игровая валюта • 30 игровых дней • Без автопродления","In-game currency only • 30 career days • No automatic renewal"),14,MUTED,true))
+	var plans := row(box)
+	for plan in ["FREE","LITE","PREMIUM"]:
+		var selected: bool = DM.tier(ui.career)==plan
+		var card := panel(plans,plan,PURPLE if selected else EDGE)
+		card.add_child(label("$%d / 30d"%int(DM.PRICES.get(plan,0)),25,PURPLE))
+		card.add_child(label(localize(ui,"Обычные слоты, очередь при заполнении","Public slots, queue when busy") if plan=="FREE" else localize(ui,"Два резервных слота. При 20/20 — ожидание.","Two reserved slots. At 20/20, wait for a seat."),14,WHITE,true))
+		if plan=="PREMIUM":
+			card.add_child(label(localize(ui,"Быстрое подключение к серверу с действующим про-игроком. Доступ к резервным слотам.","Quick connect to a server with an active pro. Reserved slots."),14,GREEN,true))
+		if plan!="FREE":
+			var b := action(card,localize(ui,"Продлить","Renew") if selected else localize(ui,"Купить / улучшить","Buy / upgrade"),Callable(ui,"_dm_buy").bind(plan),"DMPlan_"+plan,selected)
+			b.disabled = DM.tier(ui.career)=="PREMIUM" and plan=="LITE"
+		elif selected:
+			card.add_child(label(localize(ui,"Ваш тариф","Your plan"),13,GREEN))
+	box.add_child(label(localize(ui,"Баланс: $","Balance: $")+str(int(Contracts.state(ui.career)["balance"])),18,GREEN))
+	box.add_child(label(localize(ui,"Подписки не влияют на скилл, ELO, усталость или скорость обучения. Никого не выкидываем из полного сервера.","Subscriptions never affect skill, ELO, fatigue or learning. No players are kicked from full servers."),13,MUTED,true))
+	box.add_child(label(str(ui.dm_notice),14,PURPLE,true))
+
+static func refresh(ui) -> void:
+	if ui.active_page!="CYBERSHOKE":
+		return
+	var c: Dictionary = ui.career
+	var s := DM.state(c)
+	var root: Control = ui.page_container
+	var plan := root.find_child("DMPlan",true,false) as Label
+	if is_instance_valid(plan):
+		plan.text = DM.tier(c)+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if DM.tier(c)!="FREE" else "")
+	if ui.dm_tab!="SERVERS":
+		return
+	for i in range(DM.MAPS.size()):
+		var count := root.find_child("DMCount%d"%i,true,false) as Label
+		if is_instance_valid(count):
+			count.text = "●  %d / %d  ·  24/7"%[s["servers"][i]["rows"].size(),DM.CAPACITY]
+	var active: Dictionary = s["session"]
+	var connected := not active.is_empty()
+	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()
+	var tree := root.find_child("DMScoreboard",true,false) as Tree
+	if not is_instance_valid(tree):
+		return
+	var scrollbar: VScrollBar
+	for child in tree.get_children(true):
+		if child is VScrollBar:
+			scrollbar = child
+			break
+	var scroll := scrollbar.value if is_instance_valid(scrollbar) else 0.0
+	tree.clear()
+	var head := tree.create_item()
+	if connected:
+		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["k"])>int(b["k"]) if a["k"]!=b["k"] else int(a["d"])<int(b["d"]))
+	for p in rows:
+		var item := tree.create_item(head)
+		var own: bool = p["id"]=="you"
+		var tint := PURPLE if own else WHITE
+		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else ""),str(int(p["elo"])),str(Rules.level(int(p["elo"])))]
+		if connected:
+			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
+		for j in range(data.size()):
+			_cell(item,j,str(data[j]),tint)
+	if is_instance_valid(scrollbar):
+		scrollbar.set_deferred("value",scroll)
+	var info := root.find_child("DMRosterInfo",true,false) as Label
+	info.text = localize(ui,"Убийства, смерти и HS% доступны после подключения.","Kills, deaths and HS% appear after connecting.") if not connected else localize(ui,"LIVE · статистика обновляется каждые 3 игровые минуты.","LIVE · scoreboard updates every 3 career minutes.")
+	var status := root.find_child("DMStatus",true,false) as Label
+	status.text = localize(ui,"● В ИГРЕ","● CONNECTED") if connected else (localize(ui,"● ОЖИДАНИЕ СЛОТА","● WAITING FOR SLOT") if ui.dm_waiting else localize(ui,"Без ограничений ELO · FFA","Any ELO · FFA"))
+	var energy := root.find_child("DMEnergy",true,false) as Label
+	energy.text = localize(ui,"Энергия %d/100 · Усталость %.0f","Energy %d/100 · Fatigue %.0f")%[int(Calendar.state(c)["energy"]),float(Form.ensure(c)["fatigue"])]
+	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
+	var stat := root.find_child("DMSessionStats",true,false) as Label
+	var summary: Dictionary = active if connected else s["last_session"]
+	stat.text = localize(ui,"Новая сессия","New session") if summary.is_empty() else (localize(ui,"Сессия","Session") if connected else localize(ui,"Последняя сессия","Last session"))+"  ·  %d min\n%d K  /  %d D  ·  %.2f K/D"%[int(summary["minutes"]),int(summary["k"]),int(summary["d"]),float(summary["k"])/maxf(1.0,float(summary["d"]))]
+	var gains := root.find_child("DMGains",true,false) as Label
+	var keys := DM.focus(ui.dm_weapon,ui.dm_style)
+	var lines: Array[String] = []
+	for key in keys:
+		var value := float(active.get("gain",{}).get(key,0.0)) if connected else 0.0
+		lines.append(skill_name(ui,str(key))+(" +%.3f"%value if connected else ""))
+	gains.text = localize(ui,"Развиваем: ","Training: ")+" · ".join(lines)+"\n"+localize(ui,"Лимит обучения: %.2f ед. осталось","Learning budget: %.2f left")%Attributes.remaining_practice(c)
+	var notice := root.find_child("DMNotice",true,false) as Label
+	notice.text = str(ui.dm_notice) if not str(ui.dm_notice).is_empty() else (_why(ui,DM.reason(c)) if not DM.reason(c).is_empty() else localize(ui,"−1 энергия / 3 мин. Чем меньше игроков, тем ниже отдача.","−1 energy / 3 min. Sparse servers yield less practice."))
+	var join := root.find_child("DMJoin",true,false) as Button
+	if is_instance_valid(join):
+		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
+		join.disabled = not DM.reason(c).is_empty() or ui.match_busy

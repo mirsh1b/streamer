@@ -54,6 +54,16 @@ const Planner = preload("res://scripts/career_planner.gd")
 const PlannerUI = preload("res://scripts/career_planner_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
+const DM = preload("res://scripts/cybershoke.gd")
+const DMUI = preload("res://scripts/cybershoke_ui.gd")
+var dm_tab := "SERVERS"
+var dm_server := 0
+var dm_weapon := "AK-47"
+var dm_style := "BALANCED"
+var dm_notice := ""
+var dm_waiting := false
+var dm_stop := false
+
 var aim_mode := "RIFLE"
 var aim_tab := "DUELS"
 var aim_cup_id := ""
@@ -260,6 +270,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Restoring live rooms"
 	live_world.reconcile_restored_rooms(career)
+	DM.recover(career)
 	startup_stage = "Restoring social and season data"
 	var social_state: Dictionary = FaceitRules.social(career)
 	if social_state.is_empty():
@@ -571,6 +582,8 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 
 func _show_page(page_id: String) -> void:
 	clock_refresh_due = false
+	if activity_busy and activity_name=="DEATHMATCH" and page_id!="CYBERSHOKE":
+		return
 	if planner_running and page_id!="CALENDAR":
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
@@ -599,12 +612,18 @@ func _show_page(page_id: String) -> void:
 	# Standalone sites do not need an empty or unrelated career sidebar.
 	var local_pages: Array = BrowserShell.local_pages(page_id)
 	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
-	shell_topbar.visible = page_id != "AIM"
+	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE"]
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
 		page_container.theme = AimUI.platform_theme()
 		page_scroll.theme = AimUI.platform_theme()
 		page_scroll.add_theme_stylebox_override("panel",_make_style(AimUI.BG,AimUI.BG,0))
+
+	if page_id == "CYBERSHOKE":
+		shell_background.color = DMUI.BG
+		page_container.theme = DMUI.platform_theme()
+		page_scroll.theme = DMUI.platform_theme()
+		page_scroll.add_theme_stylebox_override("panel",_make_style(DMUI.BG,DMUI.BG,0))
 
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
@@ -648,6 +667,9 @@ func _show_page(page_id: String) -> void:
 		"FACEIT":
 			top_title.text = "FACEIT MATCHMAKING"
 			_build_faceit()
+		"CYBERSHOKE":
+			top_title.text = "CYBERSHOKE"
+			DMUI.build(self)
 		"AIM":
 			top_title.text = "AIM HUB"
 			AimUI.build(self)
@@ -3151,7 +3173,7 @@ func _prune_guest_party() -> void:
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var status := FaceitRules.presence(career,id)
-		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE"]:
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE","DEATHMATCH"]:
 			party_ids.erase(id)
 			FaceitRules.social(career)["requeue_until"].erase(id)
 			var person := FaceitWorld.profile(career,id)
@@ -3178,6 +3200,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not match_busy:
 		_prune_guest_party()
 	_refresh_clock()
+	if active_page=="CYBERSHOKE":
+		DMUI.refresh(self)
 	if not activity_busy and not match_busy and active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
 		var signature := FaceitUI.presence_signature(self)
 		if signature!=social_presence_signature:
@@ -3211,7 +3235,10 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 
 
 func _advance_live_segment(start: int, minutes: int, excluded: Array) -> void:
-	live_world.advance(career,start,minutes,excluded)
+	var dm_occupied := DM.advance(career,start,minutes,excluded)
+	var reserved := excluded.duplicate()
+	reserved.append_array(dm_occupied)
+	live_world.advance(career,start,minutes,reserved)
 
 
 func _build_clock_controls(parent: Control, global: bool = false) -> void:
@@ -4298,7 +4325,7 @@ func _cyber_resize() -> void:
 		cyber_balance_label.visible = available >= 1120.0
 	if is_instance_valid(cyber_motivation_group):
 		cyber_motivation_group.visible = available >= 1030.0
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4310,9 +4337,133 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","CYBERSHOKE","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return
 	if _cyber_band() != cyber_layout_band:
 		_show_page(active_page)
+
+
+func _dm_tab(tab: String) -> void:
+	if activity_busy or match_busy or not tab in ["SERVERS","RECORDS","SUBSCRIPTIONS"]:
+		return
+	dm_tab = tab
+	dm_notice = ""
+	_show_page("CYBERSHOKE")
+
+func _dm_select(index: int) -> void:
+	if activity_busy or match_busy or index<0 or index>=DM.MAPS.size():
+		return
+	dm_server = index
+	dm_notice = ""
+	_show_page("CYBERSHOKE")
+
+func _dm_weapon_changed(index: int) -> void:
+	if dm_waiting or index<0 or index>=DM.WEAPONS.size():
+		return
+	dm_weapon = str(DM.WEAPONS[index])
+	if not dm_style in DM.styles(dm_weapon):
+		dm_style = "BALANCED"
+	DM.change_loadout(career,dm_weapon,dm_style)
+	var picker := page_container.find_child("DMStyle",true,false) as OptionButton
+	if is_instance_valid(picker):
+		picker.clear()
+		var styles := DM.styles(dm_weapon)
+		for option in styles:
+			picker.add_item(DMUI.style_name(self,str(option)))
+		picker.select(styles.find(dm_style))
+	DMUI.refresh(self)
+
+func _dm_style_changed(index: int) -> void:
+	var styles := DM.styles(dm_weapon)
+	if dm_waiting or index<0 or index>=styles.size():
+		return
+	dm_style = str(styles[index])
+	DM.change_loadout(career,dm_weapon,dm_style)
+	DMUI.refresh(self)
+
+func _dm_buy(plan: String) -> void:
+	if match_busy or activity_busy or planner_running:
+		return
+	if DM.buy(career,plan):
+		dm_notice = "Подписка активирована" if ui_language=="ru" else "Subscription activated"
+		if not SaveManager.save_career(career):
+			dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+	else:
+		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or unavailable plan"
+	_show_page("CYBERSHOKE")
+
+func _dm_leave() -> void:
+	dm_stop = true
+
+func _dm_enter(pro: bool = false) -> void:
+	if not startup_complete or match_busy or activity_busy or planner_running or not DM.reason(career).is_empty():
+		return
+	DM.sync(career,DM.stamp(career),party_ids)
+	if pro:
+		if DM.tier(career)!="PREMIUM":
+			return
+		var candidate := -1
+		for i in range(DM.MAPS.size()):
+			if DM.has_pro(career,i) and (candidate<0 or DM.can_join(career,i)):
+				candidate = i
+				if DM.can_join(career,i):
+					break
+		if candidate<0:
+			dm_notice = "Про-игроков сейчас нет онлайн" if ui_language=="ru" else "No pros online right now"
+			DMUI.refresh(self)
+			return
+		dm_server = candidate
+	clock_running = false
+	clock_accumulator = 0.0
+	activity_busy = true
+	activity_name = "DEATHMATCH"
+	activity_progress = 0
+	dm_stop = false
+	dm_notice = ""
+	dm_waiting = not DM.can_join(career,dm_server)
+	DM.state(career)["queue_server"] = dm_server if dm_waiting else -1
+	_show_page("CYBERSHOKE")
+	var wait_minutes := 0
+	while dm_waiting and not dm_stop:
+		if (pro and not DM.has_pro(career,dm_server)) or not DM.reason(career).is_empty() or wait_minutes>=60:
+			break
+		await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
+		if dm_stop:
+			break
+		await _advance_clock(DM.STEP,false,[],true)
+		wait_minutes += DM.STEP
+		dm_notice = ("В очереди %d мин. · %s" if ui_language=="ru" else "Queued %d min · %s")%[wait_minutes,DM.tier(career)]
+		DMUI.refresh(self)
+		if DM.can_join(career,dm_server):
+			dm_waiting = false
+	DM.state(career)["queue_server"] = -1
+	var joined := not dm_stop and (not pro or (DM.tier(career)=="PREMIUM" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
+	dm_waiting = false
+	if joined:
+		dm_notice = ""
+		_show_page("CYBERSHOKE")
+		var last_save := 0
+		while not dm_stop and DM.reason(career).is_empty():
+			await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
+			if dm_stop or not DM.train_step(career):
+				break
+			await _advance_clock(DM.STEP,true,[],true)
+			var minutes := int(DM.state(career)["session"]["minutes"])
+			if minutes-last_save>=15:
+				if SaveManager.queue_autosave(career):
+					last_save = minutes
+			DMUI.refresh(self)
+		var why := DM.reason(career)
+		DM.finish(career)
+		dm_notice = DMUI._why(self,why) if not why.is_empty() else ("Сессия завершена" if ui_language=="ru" else "Session complete")
+	else:
+		dm_notice = "Подключение отменено или нет места" if ui_language=="ru" else "Connection cancelled or no available slot"
+	dm_stop = false
+	activity_busy = false
+	activity_name = ""
+	activity_progress = 0
+	if not SaveManager.save_career(career):
+		dm_notice += " · " + ("Ошибка сохранения" if ui_language=="ru" else "Save failed")
+	_show_page("CYBERSHOKE")
