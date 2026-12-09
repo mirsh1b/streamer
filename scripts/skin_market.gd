@@ -32,6 +32,8 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("recent") is Array: s["recent"] = []
 	if not s.get("volume") is float and not s.get("volume") is int: s["volume"] = 0
 	if not s.get("transactions") is float and not s.get("transactions") is int: s["transactions"] = 0
+	if not s.get("prices") is Dictionary: s["prices"] = {}
+	if not s.get("flow") is Dictionary: s["flow"] = {}
 	c["skin_market"] = s
 	return s
 
@@ -44,10 +46,16 @@ static func clean(raw: Variant) -> Array:
 				if result.size() >= MAX_ITEMS: break
 	return result
 
-static func value(ids: Array) -> int:
+static func price_in(s: Dictionary,id: String) -> int:
+	return int(s.get("prices",{}).get(id,item(id).get("price",0)))
+
+static func price(c: Dictionary,id: String) -> int:
+	return price_in(c.get("skin_market",{}),id)
+
+static func value(ids: Array, c: Dictionary = {}) -> int:
 	var total := 0
 	for id in ids:
-		total += int(item(str(id)).get("price",0))
+		total += price(c,str(id))
 	return total
 
 static func respect_value(total: int) -> float:
@@ -60,10 +68,11 @@ static func wallet(c: Dictionary) -> int:
 static func stock(c: Dictionary,id: String) -> int:
 	return maxi(0,int(c.get("skin_market",{}).get("stock",{}).get(id,0)))
 
-static func sell_price(id: String) -> int:
-	return floori(float(item(id).get("price",0))*0.95)
+static func sell_price(id: String, c: Dictionary = {}) -> int:
+	return floori(float(price(c,id))*0.95)
 
 static func _record(s: Dictionary,day: int,owner: String,id: String,amount: int,bought: bool) -> void:
+	s["flow"][id] = int(s["flow"].get(id,0))+(1 if bought else -1)
 	s["volume"] = int(s["volume"])+amount
 	s["transactions"] = int(s["transactions"])+1
 	s["recent"].push_front({"day":day,"owner":owner,"id":id,"amount":amount,"buy":bought})
@@ -85,7 +94,7 @@ static func buy(c: Dictionary, id: String) -> bool:
 	var row := item(id)
 	var s := state(c)
 	var ids := clean(s["own"])
-	var price := int(row.get("price",0))
+	var price := price_in(s,id)
 	if price<=0 or ids.has(id) or ids.size()>=MAX_ITEMS or wallet(c)<price: return false
 	if not _take(s,id,price): return false
 	var pro: Dictionary = c["pro_career"]
@@ -98,7 +107,7 @@ static func buy(c: Dictionary, id: String) -> bool:
 static func sell(c: Dictionary, id: String) -> bool:
 	var s := state(c)
 	var ids := clean(s["own"])
-	var price := sell_price(id)
+	var price := floori(float(price_in(s,id))*0.95)
 	if not ids.has(id) or not _return(s,id,price): return false
 	if not c.get("pro_career") is Dictionary: c["pro_career"] = {}
 	var pro: Dictionary = c["pro_career"]
@@ -161,7 +170,7 @@ static func _rng(id: String,day: int = 0) -> RandomNumberGenerator:
 	return rng
 
 static func _npc_buy(s: Dictionary,f: Dictionary,id: String,day: int,owner: String) -> bool:
-	var price := int(item(id).get("price",0))
+	var price := price_in(s,id)
 	var ids: Array = f["ids"]
 	if price<=0 or ids.has(id) or ids.size()>=MAX_ITEMS or int(f["balance"])<price: return false
 	if not _take(s,id,price): return false
@@ -179,7 +188,7 @@ static func _npc_sell(s: Dictionary,f: Dictionary,id: String,day: int,owner: Str
 	ids.erase(id)
 	f["balance"] = int(f["balance"])+price
 	f["sold_skin"] = int(f["sold_skin"])+price
-	f["value"] = maxi(0,int(f["value"])-int(item(id).get("price",0)))
+	f["value"] = maxi(0,int(f["value"])-price_in(s,id))
 	_record(s,day,owner,id,price,false)
 	return true
 
@@ -192,7 +201,7 @@ static func _choose(s: Dictionary,p: Dictionary,f: Dictionary,rng: RandomNumberG
 	for i in range(14):
 		var row: Dictionary = Catalog.ITEMS[rng.randi_range(0,Catalog.ITEMS.size()-1)]
 		var id := str(row["id"])
-		var price := int(row["price"])
+		var price := price_in(s,id)
 		if ids.has(id) or price>cap or (available_only and int(s["stock"].get(id,0))<=0): continue
 		var score := rng.randf_range(0.35,1.0)
 		if str(row["kind"])==str(f["favorite"]): score *= 2.2
@@ -216,7 +225,7 @@ static func _seed(c: Dictionary,s: Dictionary,p: Dictionary,day: int) -> Diction
 	if int(old.get("finance_version",0))==FINANCE_VERSION: return old
 	var rng := _rng(owner)
 	var ids := clean(old.get("ids",[]))
-	var prior_value := value(ids)
+	var prior_value := value(ids,c)
 	var opening := maxi(0, int(old.get("balance", 0)))
 	var personality := rng.randf()
 	var style := "SAVER" if personality<0.36 else ("COLLECTOR" if personality<0.59 else "BALANCED")
@@ -271,7 +280,7 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 		var lowest := str(f["ids"][0])
 		for raw in f["ids"]:
 			var key := str(raw)
-			if sell_price(key)<sell_price(lowest): lowest=key
+			if sell_price(key,c)<sell_price(lowest,c): lowest=key
 		_npc_sell(s,f,lowest,day,owner)
 		return
 	if day>=int(f["goal_day"]):
@@ -288,11 +297,27 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 		wish = str(f["wish"])
 	var probability := 0.16 if f["style"]=="SAVER" else (0.70 if f["style"]=="COLLECTOR" else 0.38)
 	var free_cash := maxi(0,int(f["balance"])-reserve)
-	if not wish.is_empty() and free_cash>=int(item(wish).get("price",0)) and rng.randf()<probability:
+	if not wish.is_empty() and free_cash>=price_in(s,wish) and rng.randf()<probability:
 		if _npc_buy(s,f,wish,day,owner): _wish(s,p,f,rng,day)
 	elif f["ids"].size()>1 and rng.randf()<0.035:
 		# Rare collection rotation returns real stock to the exchange.
 		_npc_sell(s,f,str(f["ids"][rng.randi_range(0,f["ids"].size()-1)]),day,owner)
+
+# Daily clearing: actual net trades and available stock drive bounded prices.
+static func _reprice(s: Dictionary,day: int) -> void:
+	if day<=int(s.get("price_day",0)): return
+	for row in Catalog.ITEMS:
+		var id := str(row["id"])
+		var base := int(row["price"])
+		var initial := 120 if base<2500 else (36 if base<15000 else (16 if base<60000 else 8))
+		var current := price_in(s,id)
+		var scarcity := clampf(1.0-float(s["stock"].get(id,initial))/float(initial),-1.0,1.0)
+		var flow := float(s["flow"].get(id,0))/float(initial)
+		var target := float(base)*clampf(1.0+scarcity*0.8,0.5,2.0)
+		var change := clampf((target/float(maxi(1,current))-1.0)*0.035+flow*0.12,-0.02,0.02)
+		s["prices"][id] = clampi(roundi(float(current)*(1.0+change)),maxi(1,roundi(base*0.5)),base*3)
+	s["flow"].clear()
+	s["price_day"] = day
 
 static func advance(c: Dictionary,day: int) -> void:
 	var s := state(c)
@@ -300,6 +325,9 @@ static func advance(c: Dictionary,day: int) -> void:
 		if not p is Dictionary or str(p.get("id","")).is_empty() or p.has("retired_day"): continue
 		var f := _seed(c,s,p,day-1)
 		_tick(c,s,p,f,day)
+	_reprice(s,day)
+	for f in s["npc"].values():
+		if f is Dictionary: f["value"] = value(f.get("ids",[]),c)
 
 # Public views never generate items, change balances or reveal alt identities.
 static func finance(c: Dictionary,p: Dictionary) -> Dictionary:
@@ -317,8 +345,8 @@ static func inventory(c: Dictionary,p: Dictionary, public_view: bool = true) -> 
 	return ids.duplicate() if ids is Array else []
 
 static func bonus(c: Dictionary,p: Dictionary,public_view: bool = true) -> float:
-	if str(p.get("id","you"))=="you": return respect_value(value(inventory(c,p,public_view)))
+	if str(p.get("id","you"))=="you": return respect_value(value(inventory(c,p,public_view),c))
 	var record := finance(c,p)
 	if record.has("value"): return respect_value(int(record["value"]))
 	var ids: Variant = record.get("ids",[])
-	return respect_value(value(ids)) if ids is Array else 0.0
+	return respect_value(value(ids,c)) if ids is Array else 0.0
