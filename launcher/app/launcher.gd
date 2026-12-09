@@ -58,6 +58,8 @@ func _ready() -> void:
 	auto_self = bool(settings.get("auto_self",false))
 	pinned_commit = str(settings.get("pinned_commit",""))
 	http = HTTPRequest.new()
+	http.use_threads = true
+	http.download_chunk_size = 262144
 	http.timeout = 20.0
 	add_child(http)
 	build()
@@ -429,15 +431,23 @@ func install_self() -> bool:
 	download_done = 0
 	start_ms = Time.get_ticks_msec()
 	status.text = "Загрузка новой версии лаунчера…"
-	http.download_file = part
-	http.timeout = 1800.0
-	http.body_size_limit = download_total
-	downloading = true
-	var err := http.request(SelfUpdate.asset(_release_base(),m))
 	var good := false
-	if err==OK:
-		var response: Array = await http.request_completed
-		good = response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200 and SelfUpdate.verified(part,m)
+	if SelfUpdate.has_compressed(m):
+		var packed := part + ".gz"
+		download_total = int(m["compressed_size"])
+		good = await download_self_asset(SelfUpdate.asset(_release_base(),m)+".gz",packed,download_total)
+		if good:
+			downloading = false
+			status.text = "Распаковка и проверка лаунчера…"
+			await get_tree().process_frame
+			good = SelfUpdate.unpack(packed,part,m)
+		DirAccess.remove_absolute(packed)
+	if not good:
+		download_total = int(m["size"])
+		start_ms = Time.get_ticks_msec()
+		status.text = "Загрузка новой версии лаунчера…"
+		good = await download_self_asset(SelfUpdate.asset(_release_base(),m),part,download_total)
+		good = good and SelfUpdate.verified(part,m)
 	downloading = false
 	if not good:
 		DirAccess.remove_absolute(part)
@@ -456,6 +466,15 @@ func install_self() -> bool:
 		refresh()
 		return false
 	return true
+
+func download_self_asset(url: String, path: String, size: int) -> bool:
+	http.download_file = path
+	http.timeout = 1800.0
+	http.body_size_limit = size
+	downloading = true
+	if http.request(url)!=OK: return false
+	var response: Array = await http.request_completed
+	return response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200
 
 func check_remote() -> bool:
 	if busy or _game_running(): return false
