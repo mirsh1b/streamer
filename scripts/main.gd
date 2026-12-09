@@ -689,10 +689,12 @@ func _build_training() -> void:
 	FaceitUI.role_card(self, page_container, Roles.player_data(career), true)
 
 
-func _add_training_card(parent: Control, title: String, category: String, description: String, gain: float) -> void:
-	var card := _card(parent, title, "FOCUS SESSION", 235)
+func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
+	var card := _card(parent, title, "FOCUS SESSION", 0)
 	card.add_child(_label("TARGETED TRAINING", 15, ACCENT, true))
-	card.add_child(_label(description, 11, MUTED, false))
+	var description_label := _label(description, 11, MUTED, false)
+	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
 	button.disabled = match_busy
 	card.add_child(button)
@@ -718,7 +720,7 @@ func _train(category: String) -> void:
 	if not Attributes.train(career, category):
 		return
 	var role_data := Roles.player_data(career)
-	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"]}.get(category,[])
+	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
 		Roles.train(role_data,role,1.0)
 	career["day"] = int(career.get("day", 1)) + 1

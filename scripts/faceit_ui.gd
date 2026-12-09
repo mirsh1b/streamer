@@ -130,6 +130,10 @@ static func profile(ui) -> void:
 	info_column.add_child(ui._label(str(p["name"]), 28, WHITE, true))
 	info_column.add_child(ui._label("%d ELO  ·  EU #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
 	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
+	var development := Attributes.ensure(p)
+	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))
+	attribute_panel(ui, ui.page_container, development)
+	role_card(ui, ui.page_container, p, id=="you")
 	var cards := GridContainer.new()
 	cards.columns = 4
 	ui.page_container.add_child(cards)
@@ -161,8 +165,6 @@ static func profile(ui) -> void:
 			shared_card.add_child(ui._label("Day %d · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS"], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
-	attribute_panel(ui, ui.page_container, Attributes.ensure(p))
-	role_card(ui, ui.page_container, p, id=="you")
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):
