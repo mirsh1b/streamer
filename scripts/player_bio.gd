@@ -22,27 +22,27 @@ const VERIFIED = {
   },
   "npc_0039": {
     "name": "NiKo",
-    "ru": "Никола Ковач — боснийский рифлер, выигравший IEM Cologne 2023 вместе с G2. Получил MVP турнира, а год завершил вторым в рейтинге HLTV.",
-    "en": "Nikola Kovač is a Bosnian rifler who won IEM Cologne 2023 with G2. He received the event MVP and finished the year second in HLTV's ranking.",
-    "source": "https://www.hltv.org/news/37952/top-20-players-of-2023-niko-2"
+    "ru": "Никола Ковач заявил о себе в MOUZ, впервые попав в топ-20 HLTV в 2016 году. После перехода в FaZe продолжил карьеру на высшем уровне, а в 2023-м выиграл MVP IEM Cologne с G2. В 2025-м занял 18-е место в годовом рейтинге.",
+    "en": "Nikola Kovač made his breakthrough with MOUZ and first appeared in HLTV's top 20 in 2016. After joining FaZe he remained at the elite level and won the IEM Cologne 2023 MVP with G2. He placed eighteenth in the 2025 ranking.",
+    "source": "https://www.hltv.org/news/43505/top-20-players-of-2025-niko-18"
   },
   "npc_0043": {
     "name": "s1mple",
-    "ru": "Александр Костылев — украинский профессиональный игрок в Counter-Strike. Возглавлял рейтинг HLTV в 2018, 2021 и 2022 годах.",
-    "en": "Oleksandr Kostyliev is a Ukrainian professional Counter-Strike player. He topped HLTV's ranking in 2018, 2021 and 2022.",
-    "source": "https://www.hltv.org/players/top20"
+    "ru": "Александр Костылев — украинский снайпер, трижды возглавлявший годовой рейтинг HLTV. В 2021 году вместе с NAVI выиграл PGL Major Stockholm без единой проигранной карты и получил MVP турнира.",
+    "en": "Oleksandr Kostyliev is a Ukrainian AWPer who topped HLTV's annual player ranking three times. In 2021 he won PGL Major Stockholm with NAVI without dropping a map and received the tournament MVP award.",
+    "source": "https://www.hltv.org/news/32762/s1mple-adds-major-mvp-to-collection"
   },
   "npc_0017": {
     "name": "sh1ro",
-    "ru": "Дмитрий Соколов — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 5-е место.",
-    "en": "Dmitry Sokolov is a professional Counter-Strike player. He placed 5th in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Дмитрий Соколов — снайпер, ставший одним из лидеров Team Spirit. В 2025 году пятый раз подряд вошёл в годовой топ-20 HLTV: занял пятое место с рейтингом 1.20 и шестью наградами EVP.",
+    "en": "Dmitry Sokolov became one of Team Spirit's leading AWPers. In 2025 he made HLTV's annual top 20 for the fifth consecutive year, placing fifth with a 1.20 rating and six EVP awards.",
+    "source": "https://www.hltv.org/news/43588/top-20-players-of-2025-sh1ro-5"
   },
   "npc_0032": {
     "name": "flameZ",
-    "ru": "Шахар Шушан — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 7-е место.",
-    "en": "Shahar Shushan is a professional Counter-Strike player. He placed 7th in the 2025 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Шахар Шушан — израильский рифлер Vitality, ориентированный на первые контакты. Вместе с командой выиграл два Major и девять турниров в 2025 году; второй год подряд занял седьмое место в рейтинге HLTV.",
+    "en": "Shahar Shushan is an Israeli Vitality rifler focused on opening engagements. He won two Majors and nine events with the team in 2025 and finished seventh in HLTV's ranking for the second consecutive year.",
+    "source": "https://www.hltv.org/news/43573/top-20-players-of-2025-flamez-7"
   },
   "npc_0040": {
     "name": "ropz",
@@ -58,33 +58,33 @@ const VERIFIED = {
   },
   "npc_0033": {
     "name": "frozen",
-    "ru": "Давид Чернянский — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 8-е место.",
-    "en": "David Čerňanský is a professional Counter-Strike player. He placed 8th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Давид Чернянский — словацкий рифлер, который стал одним из лидеров FaZe. В 2025 году в четвёртый раз подряд попал в годовой топ-20 HLTV и занял восьмое место — на тот момент лучший результат его карьеры.",
+    "en": "David Čerňanský is a Slovak rifler who emerged as a leading performer for FaZe. In 2025 he made HLTV's annual top 20 for the fourth consecutive time, achieving a career-best eighth place at that point.",
+    "source": "https://www.hltv.org/news/43558/top-20-players-of-2025-frozen-8"
   },
   "npc_0025": {
     "name": "KSCERATO",
-    "ru": "Кайке Серато — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 9-е место.",
-    "en": "Kaike Cerato is a professional Counter-Strike player. He placed 9th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Кайке Серато впервые попал в топ-20 HLTV в 2020 году благодаря выступлениям за FURIA. В 2025-м стал одним из ключевых игроков в каждой из четырёх турнирных побед команды, завершив сезон с рейтингом 1.20 и девятым местом.",
+    "en": "Kaike Cerato first entered HLTV's annual top 20 in 2020 with FURIA. He was among the team's leading performers in all four title wins of 2025, finishing ninth in the annual ranking with a 1.20 rating.",
+    "source": "https://www.hltv.org/news/43559/top-20-players-of-2025-kscerato-9"
   },
   "npc_0034": {
     "name": "Spinx",
-    "ru": "Лотан Гилади — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 10-е место.",
-    "en": "Lotan Giladi is a professional Counter-Strike player. He placed 10th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Лотан Гилади выиграл Paris Major 2023 с Vitality и в том же году занял пятое место в рейтинге HLTV. В начале 2025 года перешёл в MOUZ, продолжив карьеру после периода, за который завоевал семь крупных трофеев с французским клубом.",
+    "en": "Lotan Giladi won the Paris Major 2023 with Vitality and finished fifth in HLTV's annual ranking that year. He joined MOUZ at the start of 2025 after collecting seven notable trophies with the French organization.",
+    "source": "https://www.hltv.org/news/40821/mouz-confirm-spinx-signing"
   },
   "npc_0038": {
     "name": "Twistzz",
-    "ru": "Рассел Ван Далкен — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 11-е место.",
-    "en": "Russel Van Dulken is a professional Counter-Strike player. He placed 11th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Рассел Ван Далкен — канадский рифлер, который дважды выигрывал Intel Grand Slam. После почти трёх лет в FaZe вернулся в Liquid в конце 2023 года, а в 2025-м шестой раз вошёл в годовой топ-20 HLTV.",
+    "en": "Russel Van Dulken is a Canadian rifler and two-time Intel Grand Slam winner. After almost three years with FaZe he returned to Liquid in late 2023 and made his sixth annual HLTV top-20 appearance in 2025.",
+    "source": "https://www.hltv.org/news/43533/top-20-players-of-2025-twistzz-11"
   },
   "npc_0028": {
     "name": "mezii",
-    "ru": "Уильям Мерриман — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 12-е место.",
-    "en": "William Merriman is a professional Counter-Strike player. He placed 12th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Уильям Мерриман стал одним из ключевых игроков обороны Vitality в исторически успешном сезоне 2025 года. Получил награду Anchor of the Year и впервые вошёл в годовой топ-20 HLTV, заняв двенадцатое место.",
+    "en": "William Merriman became a key defensive player in Vitality's historic 2025 season. He was named Anchor of the Year and made his debut in HLTV's annual top 20 at twelfth place.",
+    "source": "https://www.hltv.org/news/43604/hltv-reveals-all-star-team-of-the-year"
   },
   "npc_0297": {
     "name": "Senzu",
@@ -100,9 +100,9 @@ const VERIFIED = {
   },
   "npc_0026": {
     "name": "YEKINDAR",
-    "ru": "Марекс Галинскис — профессиональный игрок в Counter-Strike. В годовом рейтинге HLTV за 2025 год занял 15-е место.",
-    "en": "Mareks Gaļinskis is a professional Counter-Strike player. He placed 15th in HLTV's 2025 ranking.",
-    "source": "https://www.hltv.org/players/top20/2025"
+    "ru": "Марекс Галинскис вернулся в топ-20 HLTV в 2025 году после двух сезонов вне списка. В составе FURIA выиграл первые трофеи на высшем уровне и помог команде подняться на первое место мирового рейтинга к концу сезона.",
+    "en": "Mareks Gaļinskis returned to HLTV's top 20 in 2025 after two seasons outside the list. With FURIA he won his first elite trophies and helped the team rise to first in the world ranking late in the season.",
+    "source": "https://www.hltv.org/news/43518/top-20-players-of-2025-yekindar-15"
   },
   "npc_0027": {
     "name": "xertioN",
@@ -142,15 +142,15 @@ const VERIFIED = {
   },
   "npc_0041": {
     "name": "device",
-    "ru": "Николай Ридтц — датский снайпер, ставший четырёхкратным чемпионом Major в составе Astralis. Его достижения отмечены в профиле HLTV.",
-    "en": "Nicolai Reedtz is a Danish AWPer who won four Majors with Astralis. His achievements are documented on HLTV.",
-    "source": "https://www.hltv.org/player/7592/device"
+    "ru": "Николай Ридтц — четырёхкратный чемпион Major в составе Astralis. После периода в NiP вернулся в датский клуб в конце 2022 года, а в 2023-м вновь вошёл в годовой топ-20 HLTV, заняв одиннадцатое место.",
+    "en": "Nicolai Reedtz won four Majors with Astralis. Following a spell with NiP he returned to the Danish organization in late 2022 and re-entered HLTV's annual top 20 in eleventh place in 2023.",
+    "source": "https://www.hltv.org/news/37900/top-20-players-of-2023-device-11"
   },
   "npc_0023": {
     "name": "broky",
-    "ru": "Хелвийс Саукантс — профессиональный игрок в Counter-Strike. Занял 8-е место в рейтинге HLTV за 2024 год.",
-    "en": "Helvijs Saukants is a professional Counter-Strike player. He placed 8th in the 2024 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Хелвийс Саукантс — латвийский снайпер FaZe. В 2022 году получил MVP IEM Katowice и BLAST Fall Final, а в 2024-м завоевал третью индивидуальную медаль, приведя команду к победе на IEM Chengdu.",
+    "en": "Helvijs Saukants is a Latvian FaZe AWPer. He earned MVP awards at IEM Katowice and BLAST Fall Final in 2022, then collected his third medal at IEM Chengdu in 2024 as FaZe won the event.",
+    "source": "https://www.hltv.org/news/38774/broky-named-iem-chengdu-mvp"
   },
   "npc_0020": {
     "name": "w0nderful",
@@ -160,9 +160,9 @@ const VERIFIED = {
   },
   "npc_0029": {
     "name": "malbsMd",
-    "ru": "Марио Самайоа — профессиональный игрок в Counter-Strike. Занял 12-е место в рейтинге HLTV за 2024 год.",
-    "en": "Mario Samayoa is a professional Counter-Strike player. He placed 12th in the 2024 HLTV ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Марио Самайоа из Гватемалы начал международный путь через TeamOne и M80. После перехода на CS2 держал рейтинг 1.26 в M80, а летом 2024 года получил контракт с европейским составом G2.",
+    "en": "Mario Samayoa from Guatemala built his international career through TeamOne and M80. After the switch to CS2 he averaged a 1.26 rating with M80 before signing for G2's European roster in summer 2024.",
+    "source": "https://www.hltv.org/news/39318/official-malbsmd-joins-g2"
   },
   "npc_0022": {
     "name": "Jimpphat",
@@ -178,9 +178,9 @@ const VERIFIED = {
   },
   "npc_0037": {
     "name": "Magisk",
-    "ru": "Эмиль Рейф — датский профессиональный игрок в Counter-Strike. Выступал за Astralis и Team Vitality.",
-    "en": "Emil Reif is a Danish professional Counter-Strike player. He has represented Astralis and Team Vitality.",
-    "source": "https://commons.wikimedia.org/wiki/Category:Magisk_(gamer)"
+    "ru": "Эмиль Рейф выиграл три Major с Astralis в 2018–2019 годах и четвёртый с Vitality в 2023-м. После периода в Falcons и возвращения в Astralis летом 2026 года стал капитаном BC.Game.",
+    "en": "Emil Reif won three Majors with Astralis in 2018–2019 and a fourth with Vitality in 2023. After a spell with Falcons and a return to Astralis, he joined BC.Game as in-game leader in summer 2026.",
+    "source": "https://www.hltv.org/news/45031/bcgame-sign-magisk-as-in-game-leader"
   },
   "npc_0011": {
     "name": "neo",
@@ -202,8 +202,8 @@ const VERIFIED = {
   },
   "npc_0012": {
     "name": "TaZ",
-    "ru": "Виктор Войтас — польский ветеран Counter-Strike. В 2014 году выиграл Major в Катовице вместе с Virtus.pro.",
-    "en": "Wiktor Wojtas is a Polish Counter-Strike veteran. In 2014 he won the Katowice Major with Virtus.pro.",
+    "ru": "Виктор Войтас начал профессиональный путь в начале 2000-х и добился успеха в CS 1.6 и CS:GO. Выиграл домашний Major в Катовице с Virtus.pro в 2014 году; в марте 2023-го объявил о завершении игровой карьеры.",
+    "en": "Wiktor Wojtas began competing in the early 2000s and achieved success in both CS 1.6 and CS:GO. He won his home Major in Katowice with Virtus.pro in 2014 and announced his retirement from playing in March 2023.",
     "source": "https://www.hltv.org/news/35890/taz-announces-retirement-from-competitive-counter-strike"
   },
   "npc_0331": {
@@ -1798,15 +1798,15 @@ const VERIFIED = {
   },
   "npc_0346": {
     "name": "felps",
-    "ru": "В ноябре 2025 года felps выступал за Gaimin Gladiators вместе с NEKIZ и JOTA. Команда занимала 65-е место HLTV.",
-    "en": "In November 2025 felps represented Gaimin Gladiators alongside NEKIZ and JOTA, ranked 65th on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Жуан Васконселос перешёл из Immortals в SK Gaming в феврале 2017 года. С апреля по июль помог бразильской пятёрке выиграть пять международных турниров, включая ESL One Cologne, и подняться на первое место мирового рейтинга.",
+    "en": "João Vasconcellos moved from Immortals to SK Gaming in February 2017. From April to July he helped the Brazilian roster win five international events, including ESL One Cologne, and reach first in the world ranking.",
+    "source": "https://www.hltv.org/news/21793/boltz-set-to-replace-felps-on-sk"
   },
   "npc_0445": {
     "name": "phzy",
-    "ru": "В ноябре 2025 года phzy представлял Wildcard вместе со stanislaw и JBa. Команда занимала 67-е место HLTV.",
-    "en": "In November 2025 phzy represented Wildcard alongside stanislaw and JBa, ranked 67th on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+    "ru": "Лове Смидебрант получил международный опыт в составе китайского Rare Atom. После полугода выступлений в этом проекте весной 2024 года покинул клуб, заявив о намерении продолжить карьеру на европейской сцене.",
+    "en": "Love Smidebrant gained international experience with China's Rare Atom. After six months with the project he left in spring 2024, stating his intention to continue competing on the European scene.",
+    "source": "https://www.hltv.org/news/38649/rare-atom-down-to-two-as-european-contingent-leaves"
   },
   "npc_0322": {
     "name": "Lobanjica",
@@ -2002,9 +2002,9 @@ const VERIFIED = {
   },
   "npc_0273": {
     "name": "HUASOPEEK",
-    "ru": "HUASOPEEK выступал за 9z вместе с max. На 8 сентября 2025 года состав занимал 59-е место мирового рейтинга HLTV.",
-    "en": "HUASOPEEK represented 9z alongside max. On September 8, 2025, the lineup ranked 59 globally on HLTV.",
-    "source": "https://www.hltv.org/ranking/teams/2025/september/8/12857"
+    "ru": "Матиас Ибаньес Эрнандес стал одним из лидеров 9z на XSE Pro League Guangzhou 2026. Команда завоевала первый международный LAN-трофей, а чилийский игрок получил свою первую медаль MVP HLTV.",
+    "en": "Matias Ibañez Hernandez was a leading performer for 9z at XSE Pro League Guangzhou 2026. The team secured its first international LAN trophy and the Chilean player earned his first HLTV MVP medal.",
+    "source": "https://www.hltv.org/news/45121/huasopeek-earns-career-first-mvp-award-at-xse-pro-league"
   },
   "npc_0274": {
     "name": "levi",
@@ -2242,15 +2242,15 @@ const VERIFIED = {
   },
   "npc_0182": {
     "name": "kye",
-    "ru": "В августе 2024 года выступал за Fluxo вместе с arT и Lucaozy.",
-    "en": "In August 2024 he played for Fluxo alongside arT and Lucaozy.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2024/august/27?teamId=7175"
+    "ru": "Кайке Бертолуччи прошёл академии paiN и FURIA. Весной 2024 года получил шанс в основном составе FURIA после ухода arT и выступал в качестве замены до летнего подписания skullz.",
+    "en": "Kayke Bertolucci developed in the paiN and FURIA academies. In spring 2024 he earned an opportunity with FURIA's main roster after arT's departure and stood in until skullz joined that summer.",
+    "source": "https://www.hltv.org/news/39353/official-furia-sign-skullz"
   },
   "npc_0185": {
     "name": "zevy",
-    "ru": "Выступал за Fluxo в августе 2024 года с arT, а в сентябре 2026 года — с exit и dav1deuS.",
-    "en": "He represented Fluxo in August 2024 alongside arT and in September 2026 alongside exit and dav1deuS.",
-    "source": "https://www.hltv.org/valve-ranking/teams/2026/september/5?teamId=11795"
+    "ru": "Ромеу Рокко перешёл в paiN в августе 2022 года, заняв место снайпера. За почти год в составе держал рейтинг 1.14, а летом 2023-го покинул команду и продолжил карьеру в Fluxo.",
+    "en": "Romeu Rocco joined paiN as its AWPer in August 2022. He averaged a 1.14 rating across nearly a year with the team, then left in summer 2023 to continue his career with Fluxo.",
+    "source": "https://www.hltv.org/news/36616/fluxo-complete-roster-overhaul-with-zevy-pkl-t9rnay-additions"
   },
   "npc_0167": {
     "name": "FreeZe",
@@ -2381,20 +2381,20 @@ const VERIFIED = {
 }
 const CUSTOM_FICTION = {
   "npc_0000": {
-    "ru": "s0n1c начинал с вечерних миксов и долгих разборов демо. В игре он ищет постоянный состав, где сможет раскрыть свой потенциал, а не просто гоняться за Elo.",
-    "en": "s0n1c started in evening mixes and spent hours reviewing demos. In the game he hopes to find a steady roster where he can develop instead of just chasing Elo."
+    "ru": "s0n1c начинал с вечерних миксов и долгих разборов демо. В игре он ищет постоянный состав, где сможет раскрыть свой потенциал, а не просто гоняться за Elo. На тренировках пробует новые позиции, чтобы лучше понимать партнёров.",
+    "en": "s0n1c started in evening mixes and spent hours reviewing demos. In the game he hopes to find a steady roster where he can develop instead of just chasing Elo. In practice he tries unfamiliar positions to understand his teammates better."
   },
   "npc_0001": {
-    "ru": "skyito привык учиться на ошибках сильных соперников. Мечтает однажды пройти открытые квалификации вместе с друзьями, с которыми начинал играть.",
-    "en": "skyito learns from mistakes against strong opponents. He hopes to qualify for an open tournament with the friends he started playing with."
+    "ru": "skyito привык учиться на ошибках сильных соперников. Мечтает однажды пройти открытые квалификации вместе с друзьями, с которыми начинал играть. Особенно ценит партнёров, которые спокойно обсуждают проигранные раунды.",
+    "en": "skyito learns from mistakes against strong opponents. He hopes to qualify for an open tournament with the friends he started playing with. He particularly values teammates who calmly discuss lost rounds."
   },
   "npc_0002": {
-    "ru": "kiwi2004 начинал на домашнем компьютере и постепенно освоил командную игру в любительских лигах. Собирает собственную библиотеку раскидок и хочет попасть на первый LAN.",
-    "en": "kiwi2004 started on a home computer and learned teamwork in amateur leagues. He collects utility lineups and hopes to reach his first LAN."
+    "ru": "kiwi2004 начинал на домашнем компьютере и постепенно освоил командную игру в любительских лигах. Собирает собственную библиотеку раскидок и хочет попасть на первый LAN. Старается оценивать прогресс по качеству решений, а не только по счёту.",
+    "en": "kiwi2004 started on a home computer and learned teamwork in amateur leagues. He collects utility lineups and hopes to reach his first LAN. He tries to judge progress by decisions rather than the scoreboard alone."
   },
   "npc_0003": {
-    "ru": "apex_snow пришёл в соревновательный CS через небольшие онлайн-турниры. Его цель — стать надёжным тиммейтом, которому доверяют в решающих раундах.",
-    "en": "apex_snow entered competitive CS through small online tournaments. His goal is to become a reliable teammate trusted in decisive rounds."
+    "ru": "apex_snow пришёл в соревновательный CS через небольшие онлайн-турниры. Его цель — стать надёжным тиммейтом, которому доверяют в решающих раундах. Пока ищет баланс между риском в дуэлях и терпеливой игрой.",
+    "en": "apex_snow entered competitive CS through small online tournaments. His goal is to become a reliable teammate trusted in decisive rounds. He is still finding a balance between taking duels and playing patiently."
   }
 }
 
