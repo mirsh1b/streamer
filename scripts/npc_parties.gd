@@ -7,6 +7,32 @@ const PARTY_INITIATIVE := 60
 const CLUB_INITIATIVE_BONUS := 10
 const CLUB_PARTNER_PREFERENCE := 12.0
 
+static func reputation(p: Dictionary) -> float:
+	return clampf(float(p.get("community_reputation",50.0)),0.0,100.0)
+
+static func record_ranked(p: Dictionary, delta: int, day: int) -> void:
+	var state: Dictionary = p.get("ranked_psychology",{})
+	var streak := int(state.get("losses",0)) if day-int(state.get("last_day",day))<=3 else 0
+	streak = mini(8,streak+1) if delta<0 else 0
+	state["losses"]=streak
+	state["last_day"]=day
+	if streak>=3 and day>int(state.get("until",0)):
+		var style := posmod((str(p["id"])+"/ranked-personality").hash(),100)
+		state["reaction"]="TRAIN" if style<40 else ("REST" if style<75 else "CHASE")
+		state["until"]=day+1
+	p["ranked_psychology"]=state
+	# Reliability improves slowly through participation, not through wins alone.
+	p["community_reputation"]=minf(75.0,reputation(p)+0.04) if reputation(p)<75.0 else reputation(p)
+
+static func sanction(c: Dictionary,p: Dictionary,day: int,cheating: bool) -> void:
+	if p.is_empty(): return
+	p["community_reputation"]=maxf(0.0,reputation(p)-(40.0 if cheating else 8.0))
+	if not cheating: return
+	for other in c.get("faceit_players",[]):
+		if other["id"]==p["id"] or not friends(p,other): continue
+		var severity := 3+posmod((str(other["id"])+"/integrity").hash(),10)
+		interact(p,other,day,-severity)
+
 static func club_id(p: Dictionary) -> String:
 	# Hidden alternate accounts must not advertise their owner's club.
 	if bool(p.get("is_alias",false)) or str(p.get("id","")).begins_with("npc_alt_"): return ""
@@ -182,7 +208,9 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person) and int(row["cooldown"])<=day
 			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
 			if not Chemistry.willing(c,id,member,day,session): continue
+			if reputation(person)<30.0 and posmod((key+member+"/reputation").hash(),100)<65: continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
+			score+=(reputation(person)-50.0)*0.6
 			if teammate: score+=CLUB_PARTNER_PREFERENCE
 			ranked.append({"id":member,"score":score})
 		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
