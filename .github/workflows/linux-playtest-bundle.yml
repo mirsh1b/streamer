@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/linux-playtest-bundle.yml'
+      - 'scripts/skin_*.gd'
+      - 'tools/fetch_skin_art.py'
 
 permissions:
   contents: read
@@ -29,6 +31,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$dest"
           chmod +x "$dest/Godot_v4.7.2-stable_linux.x86_64"
           "$dest/Godot_v4.7.2-stable_linux.x86_64" --version
+      - name: Cache optional original skin artwork before import
+        run: python3 tools/fetch_skin_art.py
       - name: Export and smoke-test standalone PCK
         shell: bash
         run: |

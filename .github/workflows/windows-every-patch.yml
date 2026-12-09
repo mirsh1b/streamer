@@ -40,6 +40,8 @@ jobs:
           assert count == 1, "Expected exactly one Windows export preset"
           preset.write_text(text, encoding="utf-8")
           PY
+      - name: Cache optional original skin artwork before import
+        run: python3 tools/fetch_skin_art.py
       - name: Import and export Windows x64 EXE
         shell: bash
         run: |

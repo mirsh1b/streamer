@@ -1,6 +1,7 @@
 extends RefCounted
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
+const SkinUI = preload("res://scripts/skin_market_ui.gd")
 const NPCRelationships = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const RuntimeUI = preload("res://scripts/interface_ui.gd")
@@ -823,6 +824,10 @@ static func profile(ui) -> void:
 		follow.disabled = ui.match_busy or ui.activity_busy
 		follower_row.add_child(follow)
 	ProfileLayout.tab_bar(ui)
+	var inventory_button: Button = ui._button("ИНВЕНТАРЬ" if ui.ui_language=="ru" else "INVENTORY",func(): SkinUI.open_profile(ui,p),false)
+	inventory_button.name = "ProfileInventory"
+	inventory_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
+	follower_row.add_child(inventory_button)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	var profile_content: Control = ui.page_container
 	var overview: Control=profile_content
@@ -885,6 +890,7 @@ static func profile(ui) -> void:
 	respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	respect_card.add_child(respect_detail)
 	respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
+	respect_card.add_child(ui._label(("Скины: +%.1f уважения" if ui.ui_language=="ru" else "Skins: +%.1f respect") % float(respect.get("skins",0.0)),12,MUTED,false))
 	var followers: Dictionary = Rules.Followers.graph(ui.career).get(follower_id,{})
 	if not followers.is_empty():
 		var fan_card: VBoxContainer = ui._card(left if compact_history else about,"Последние подписчики" if ui.ui_language=="ru" else "Recent followers","",0)

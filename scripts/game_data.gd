@@ -27,6 +27,7 @@ static func fresh_career() -> Dictionary:
 		"match_archive": [],
 		"peak_elo": 650,
 		"pro_career": {},
+		"skin_market": {},
 		"faceit_social": {},
 		"faceit_season": {},
 		"tournaments": {},

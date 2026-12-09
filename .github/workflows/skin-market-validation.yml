@@ -1,0 +1,31 @@
+name: Skin market validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/skin_*.gd'
+      - 'scripts/player_respect.gd'
+      - 'scripts/faceit_ui.gd'
+      - 'tests/skin_market_test.gd'
+      - '.github/workflows/skin-market-validation.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --editor --import --quit 2>&1 | tee import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' import.log; then exit 1; fi
+          timeout 90s godot --headless --path . --script res://tests/skin_market_test.gd 2>&1 | tee skin.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' skin.log; then exit 1; fi
+          grep -F 'PASS: skin market unique catalogue' skin.log
+          timeout 90s godot --headless --path . --script res://tests/player_respect_test.gd

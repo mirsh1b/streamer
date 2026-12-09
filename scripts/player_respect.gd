@@ -5,6 +5,7 @@ extends RefCounted
 # NPC identities, never to a user-selected nickname or a replacement player.
 const Names = preload("res://scripts/npc_nicknames.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
+const SkinMarket = preload("res://scripts/skin_market.gd")
 const LEGENDS := {"s1mple":94.0,"device":91.0,"fallen":90.0,"neo":89.0,"taz":88.0,"karrigan":88.0,"zywoo":87.0,"niko":86.0,"apex":84.0,"ropz":80.0,"snax":78.0,"krimz":77.0,"jw":76.0,"donk":75.0,"m0nesy":70.0,"sh1ro":69.0,"twistzz":71.0,"elige":73.0,"xantares":68.0,"jame":66.0,"b1t":67.0}
 const FACEIT_CAP := 42.0
 
@@ -146,8 +147,9 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 	var raw := ladder+professional+trophies+annual+amateur+conduct+followers
 	if pro_maps==0 and trophies==0.0 and annual==0.0 and legacy==0.0:
 		raw = minf(raw,FACEIT_CAP+followers)
-	var total := clampf(maxf(raw,legacy)-penalty,0.0,100.0)
-	return {"score":total,"faceit":ladder,"followers":followers,"professional":professional,"trophies":trophies,"annual":annual,"amateur":amateur,"legacy":legacy,"conduct":conduct,"penalty":penalty,"rank":rank,"best_rank":best}
+	var skins := 0.0 if anonymous else SkinMarket.bonus(c,person,public_view)
+	var total := clampf(maxf(raw,legacy)+skins-penalty,0.0,100.0)
+	return {"score":total,"skins":skins,"faceit":ladder,"followers":followers,"professional":professional,"trophies":trophies,"annual":annual,"amateur":amateur,"legacy":legacy,"conduct":conduct,"penalty":penalty,"rank":rank,"best_rank":best}
 
 static func score(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_view: bool = false) -> float:
 	return float(breakdown(c,p,rank,public_view)["score"])

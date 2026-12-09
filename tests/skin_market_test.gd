@@ -1,0 +1,39 @@
+extends SceneTree
+const Market = preload("res://scripts/skin_market.gd")
+const Catalog = preload("res://scripts/skin_catalog.gd")
+const Respect = preload("res://scripts/player_respect.gd")
+
+func _initialize() -> void:
+	assert(Catalog.ITEMS.size()==100)
+	var keys := {}
+	for row in Catalog.ITEMS:
+		assert(not keys.has(row["id"]) and int(row["price"])>=150)
+		keys[row["id"]] = true
+	var id := str(Catalog.ITEMS[0]["id"])
+	var price := int(Market.item(id)["price"])
+	var c := {"day":1,"elo":650,"matches":0,"faceit_players":[],"pro_career":{"balance":price-1}}
+	assert(not Market.buy(c,id))
+	c["pro_career"]["balance"] = price
+	assert(Market.buy(c,id) and Market.wallet(c)==0)
+	assert(not Market.buy(c,id))
+	assert(Respect.breakdown(c)["skins"]>0.0 and Respect.breakdown(c)["skins"]<=2.5)
+	var copy: Dictionary = c.duplicate(true)
+	assert(Market.inventory(copy,{"id":"you"})==[id])
+	assert(Market.sell(copy,id) and Market.wallet(copy)==Market.sell_price(id))
+	assert(not Market.sell(copy,id) and Respect.breakdown(copy)["skins"]==0.0)
+	var rookie := {"id":"npc_test_a","elo":650}
+	var pro := {"id":"npc_test_a","elo":2800,"career_life":{"club":"TEST"},"career_chronicle":{"wages":100000,"prizes":20000}}
+	c["club_market"] = {"clubs":{"TEST":{"tier":2,"cash":700000,"roster":[{"id":"npc_test_a","daily":300}]}}}
+	assert(Market.budget(c,pro)>Market.budget(c,rookie))
+	var first := Market.inventory(c,pro)
+	assert(Market.value(first)<=Market.budget(c,pro))
+	assert(Market.inventory(c.duplicate(true),pro)==first)
+	c["day"]=32
+	pro["career_life"]["club"]=""
+	for key in first: assert(Market.inventory(c,pro).has(key))
+	assert(Market.inventory(c,{"id":"npc_alt_1_1","is_alias":true}).is_empty())
+	c["faceit_accounts"]={"active":"alt"}
+	assert(Market.inventory(c,{"id":"you"}).is_empty())
+	assert(Market.respect_value(10000000)<=2.5)
+	print("PASS: skin market unique catalogue, balance, ownership, respect, NPC wealth and persistence")
+	quit()
