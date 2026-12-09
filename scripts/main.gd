@@ -1942,6 +1942,7 @@ func _confirm_roles() -> void:
 	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
 	room_simulator = MatchSimulator.new()
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
+	room_simulator.interactive_incidents = true
 	_show_page("FACEIT")
 	for remaining in range(int(WARMUP_SECONDS), 0, -1):
 		room_stage = "WARMUP · %ds" % remaining
@@ -2011,13 +2012,14 @@ func _show_incident_dialog() -> void:
 	shade.color = Color(0.025,0.030,0.042,0.90)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.z_index = 100
 	incident_window = shade
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(700,0)
+	frame.custom_minimum_size = Vector2(620,0)
 	frame.add_theme_stylebox_override("panel",_make_style(Color("#161b26"),Color("#e47143"),14))
 	center.add_child(frame)
 	var pad := MarginContainer.new()
@@ -2057,6 +2059,8 @@ func _show_incident_dialog() -> void:
 	body.add_child(quote)
 	body.add_child(_label("Твой ответ" if ru else "Your response",12,FACEIT_ORANGE,true))
 	var actions: Array = MatchIncidents.choices(incident_event,int(room_result.get("our_score",0))*353+int(room_result.get("enemy_score",0))*17)
+	for needed in ["FOCUS","RUDE","DUEL","GRIEF","CALM"]:
+		if not actions.has(needed): actions.append(needed)
 	var descriptors := {
 		"FOCUS":["Собраться","Временный бонус к форме"],
 		"RUDE":["Ответить грубо","Падает сыгранность и доверие"],
@@ -2075,9 +2079,9 @@ func _show_incident_dialog() -> void:
 		var key := str(actions[i])
 		var details: Array = descriptors[key] if ru else english[key]
 		var choice := Button.new()
-		choice.custom_minimum_size = Vector2(640,64)
+		choice.custom_minimum_size = Vector2(560,64)
 		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		choice.clip_text = true
+		choice.clip_text = false
 		choice.text = "%d   %s\n%s" % [i+1,MatchIncidents.answer(key,int(incident_event["variant"])+i*31,ui_language),str(details[1])]
 		choice.tooltip_text = str(details[0])+" · "+str(details[1])
 		choice.add_theme_font_size_override("font_size",13)
@@ -3630,6 +3634,7 @@ func _calendar_reason(kind: String) -> String:
 
 
 func _simulate_remaining() -> void:
+	if incident_waiting: return
 	if match_busy and room_open and is_instance_valid(room_pause_button):
 		room_quick_sim = true
 		room_paused = false
