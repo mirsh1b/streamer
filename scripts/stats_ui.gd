@@ -33,8 +33,13 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 	parent.add_child(grid)
 	return grid
 
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false) -> void:
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "") -> void:
 	for i in range(values.size()):
+		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
+			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
+			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			table.add_child(profile)
+			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 25
@@ -150,7 +155,7 @@ static func build_ladder(ui) -> void:
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else (entry["rank"] if ui.ladder_region == "ALL" else entry["region_rank"]))], color)
-		var player_button: Button = ui._button(str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), Callable(ui, "_open_profile").bind(str(entry["id"])), entry["id"] == "you")
+		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 31)
 		player_button.clip_text = true
 		player_button.tooltip_text = str(entry["name"])
@@ -309,5 +314,4 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var display_name := str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE)
-	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]))(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))

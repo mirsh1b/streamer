@@ -20,6 +20,7 @@ var status := ""
 var name_input: LineEdit
 var selected_slot := 0
 var transitioning := false
+var menu_fade: Tween
 var display_options: OptionButton
 var resolution_options: OptionButton
 var fps_options: OptionButton
@@ -181,6 +182,11 @@ func _show_view(view: String) -> void:
 			_build_home()
 	if not status.is_empty():
 		content.add_child(_label(status, 15, ORANGE, true))
+	if menu_fade != null and menu_fade.is_valid():
+		menu_fade.kill()
+	content.modulate.a = 0.4
+	menu_fade = create_tween()
+	menu_fade.tween_property(content, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _header(kicker: String, heading: String, description: String) -> void:

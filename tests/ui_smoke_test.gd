@@ -30,6 +30,12 @@ func _run() -> void:
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
 	root.size = Vector2i(1920, 1080)
+	game.call("_show_page", "SCENE")
+	await create_timer(0.25).timeout
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/pro-scene-1920x1080.png") == OK)
 	game.call("_show_page", "CAREER")
 	await process_frame
 	await process_frame
@@ -47,7 +53,20 @@ func _run() -> void:
 	var button := game.get("find_match_button") as Button
 	assert(button != null and not button.disabled)
 	assert(button.size.x > 100.0 and button.size.y >= 43.0)
-	game.call("_on_map_selected", 2)
+	assert(game.get("map_cards").size() == 5)
+	var map_buttons: Array = game.get("map_cards")
+	map_buttons[2].pressed.emit()
+	assert(game.get("selected_map") == "ANCIENT" and map_buttons[2].button_pressed)
+	game.call("_open_profile", "npc_0000")
+	await create_timer(0.25).timeout
+	assert(game.get("active_page") == "PROFILE" and game.get("profile_id") == "npc_0000")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/player-profile-1920x1080.png") == OK)
+	game.call("_show_page", "FACEIT")
+	await process_frame
+	await process_frame
+	button = game.get("find_match_button") as Button
 	var click_pos := button.get_global_rect().get_center()
 	for down in [true, false]:
 		var click := InputEventMouseButton.new()

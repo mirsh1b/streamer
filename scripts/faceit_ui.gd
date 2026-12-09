@@ -2,6 +2,7 @@ extends RefCounted
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Art = preload("res://scripts/visual_assets.gd")
 const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
@@ -84,10 +85,9 @@ static func social(ui) -> void:
 			continue
 		var row := HBoxContainer.new()
 		friends.add_child(row)
-		var nickname: Label = ui._label("%s  ·  %s  ·  %d ELO" % [p["name"], Rules.label(int(p["elo"])), int(p["elo"])], 13, WHITE, true)
+		var nickname: Button = ui._profile_button(str(id), "%s  ·  %s  ·  %d ELO" % [p["name"], Rules.label(int(p["elo"])), int(p["elo"])], 32)
 		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nickname)
-		row.add_child(ui._button("PROFILE", Callable(ui, "_open_profile").bind(str(id)), false))
 		var joined: bool = ui.party_ids.has(id)
 		var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui, "_toggle_party").bind(not joined, str(id)), not joined)
 		invite.disabled = ui.match_busy or (not joined and ui.party_ids.size() >= World.PARTY_LIMIT)
@@ -119,6 +119,16 @@ static func profile(ui) -> void:
 		if entry["id"] == id:
 			break
 	ui._add_page_header("FACEIT / PLAYER PROFILE", str(p["name"]), "%s  ·  %s  ·  Global #%d  ·  %s #%d" % [p["country"], Rules.label(elo), rank, p["country"], regional_rank])
+	var portrait: VBoxContainer = ui._card(ui.page_container, "PLAYER IDENTITY", "MALE COMPETITOR / FACEIT", 0)
+	var identity := HBoxContainer.new()
+	portrait.add_child(identity)
+	identity.add_child(Art.view(Art.avatar(id), Vector2(112, 112)))
+	var info_column := VBoxContainer.new()
+	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(info_column)
+	info_column.add_child(ui._label(str(p["name"]), 28, WHITE, true))
+	info_column.add_child(ui._label("%d ELO  ·  GLOBAL #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
+	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
 	var cards := GridContainer.new()
 	cards.columns = 4
 	ui.page_container.add_child(cards)

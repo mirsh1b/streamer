@@ -6,6 +6,8 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
+const VisualAssets = preload("res://scripts/visual_assets.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
@@ -24,6 +26,9 @@ const RED := Color(0.96, 0.31, 0.34, 1.0)
 const BLUE := Color(0.30, 0.70, 0.96, 1.0)
 
 var career: Dictionary = {}
+var page_fade: Tween
+var map_cards: Array[Button] = []
+var map_picker_ref: OptionButton
 var active_page := "OVERVIEW"
 var selected_map := "MIRAGE"
 var page_container: VBoxContainer
@@ -224,6 +229,11 @@ func _show_page(page_id: String) -> void:
 	if page_container == null:
 		return
 
+	if page_fade != null and page_fade.is_valid():
+		page_fade.kill()
+	page_container.modulate.a = 1.0
+	map_cards.clear()
+	map_picker_ref = null
 	find_match_button = null
 	match_status_label = null
 	room_score_label = null
@@ -278,6 +288,10 @@ func _show_page(page_id: String) -> void:
 			_build_overview()
 
 	_refresh_topbar()
+	if changed_page:
+		page_container.modulate.a = 0.35
+		page_fade = create_tween()
+		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _refresh_topbar() -> void:
@@ -397,6 +411,7 @@ func _build_faceit() -> void:
 	map_row.add_theme_constant_override("separation", 10)
 	queue_card.add_child(map_row)
 	var map_picker := OptionButton.new()
+	map_picker_ref = map_picker
 	map_picker.custom_minimum_size = Vector2(180, 42)
 	map_picker.add_theme_stylebox_override("normal", _make_style(PANEL_ALT, LINE, 8))
 	map_picker.add_theme_color_override("font_color", TEXT)
@@ -436,6 +451,8 @@ func _build_faceit() -> void:
 	rank_card.add_child(_button("VIEW LIVE LADDER", Callable(self, "_show_page").bind("LADDER"), false))
 	rank_card.add_child(_button("MATCH HISTORY", Callable(self, "_show_page").bind("STATS"), false))
 	FaceitUI.season_summary(self, rank_card)
+	rank_card.add_child(_button("MY PROFILE", Callable(self, "_open_profile").bind("you"), false))
+	_build_map_cards()
 	var last_match: Dictionary = career.get("last_match", {})
 	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
 	if last_match.is_empty():
@@ -494,18 +511,19 @@ func _build_roster() -> void:
 	page_container.add_child(row)
 
 	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 310)
-	var players: Array = [{"name": "YOU / " + str(career["player_name"]), "role": "ENTRY / FLEX", "rating": roundi(float(career["skill"])), "you": true}]
+	squad.add_child(VisualAssets.view(VisualAssets.logo("MIX"), Vector2(48, 48)))
+	var players: Array = [{"id": "you", "name": "YOU / " + str(career["player_name"]), "role": "ENTRY / FLEX", "rating": roundi(float(career["skill"])), "you": true}]
 	var roles := ["RIFLER", "SUPPORT", "AWPer", "IGL"]
 	var squadmates: Array = FaceitWorld.squad(career)
 	for i in range(squadmates.size()):
 		var p: Dictionary = squadmates[i]
-		players.append({"name": p["name"], "role": "%s · %d ELO" % [roles[i], int(p["elo"])], "rating": roundi(float(p["skill"])), "you": false})
+		players.append({"id": p["id"], "name": p["name"], "role": "%s · %d ELO" % [roles[i], int(p["elo"])], "rating": roundi(float(p["skill"])), "you": false})
 	for player in players:
 		var player_row := HBoxContainer.new()
 		player_row.add_theme_constant_override("separation", 12)
 		var name_column := VBoxContainer.new()
 		name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_column.add_child(_label(str(player["name"]), 13, ACCENT if bool(player["you"]) else TEXT, true))
+		name_column.add_child(_profile_button(str(player["id"]), str(player["name"]), 40))
 		name_column.add_child(_label(str(player["role"]), 9, MUTED, true))
 		player_row.add_child(name_column)
 		player_row.add_child(_badge("%d SKILL" % int(player["rating"]), ACCENT_DARK if bool(player["you"]) else PANEL_ALT, ACCENT if bool(player["you"]) else MUTED))
@@ -539,19 +557,21 @@ func _build_pro_scene() -> void:
 		tier_card.add_child(_badge("ACCESS GRANTED" if unlocked else "LOCKED", ACCENT_DARK if unlocked else PANEL_ALT, ACCENT if unlocked else FAINT))
 		for team in tier_data["teams"]:
 			var team_row := HBoxContainer.new()
+			team_row.add_child(VisualAssets.view(VisualAssets.logo(str(team["tag"])), Vector2(36, 36)))
 			team_row.add_child(_label(str(team["tag"]), 11, ACCENT if unlocked else MUTED, true))
 			var team_spacer := Control.new()
 			team_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			team_row.add_child(team_spacer)
-			team_row.add_child(_label(str(team["name"]), 10, TEXT, true))
+			var team_name := _label(str(team["name"]), 10, TEXT, true)
+			team_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			team_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			team_row.add_child(team_name)
 			tier_card.add_child(team_row)
 			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
-			var roster_names := PackedStringArray()
+			var roster_flow := HFlowContainer.new()
+			tier_card.add_child(roster_flow)
 			for player_name in team["players"]:
-				roster_names.append(str(player_name))
-			var roster_label := _label("PLAYERS  /  " + ", ".join(roster_names), 10, MUTED, false)
-			roster_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tier_card.add_child(roster_label)
+				roster_flow.add_child(_profile_button("", str(player_name), 24, 0))
 			_add_rule(tier_card)
 
 	var note := _card(page_container, "SCENE NOTE", "FICTIONAL TEAMS · ORIGINAL PLAYER NAMES", 88)
@@ -848,6 +868,7 @@ func _build_match_room() -> void:
 	var summary := HBoxContainer.new()
 	header.add_child(summary)
 	var a := _card(summary, "TEAM " + str(lobby["ours"][0]["name"]).to_upper(), "", 0)
+	a.add_child(VisualAssets.view(VisualAssets.logo(str(lobby["ours"][0]["id"])), Vector2(40, 40)))
 	a.add_child(_label("AVG ELO %.0f" % float(lobby["our_avg"]), 17, TEXT, true))
 	a.add_child(_label("WIN %s  /  LOSS %s" % [_signed(int(lobby["gain"])), _signed(int(lobby["loss"]))], 12, FACEIT_ORANGE, true))
 	var mid := VBoxContainer.new()
@@ -863,7 +884,9 @@ func _build_match_room() -> void:
 	room_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mid.add_child(room_note_label)
+	mid.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])), Vector2(100, 52)))
 	var b := _card(summary, "TEAM " + str(lobby["theirs"][0]["name"]).to_upper(), "", 0)
+	b.add_child(VisualAssets.view(VisualAssets.logo(str(lobby["theirs"][0]["id"])), Vector2(40, 40)))
 	b.add_child(_label("AVG ELO %.0f" % float(lobby["enemy_avg"]), 17, TEXT, true))
 	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
 	if not match_busy:
@@ -893,19 +916,9 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	card.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
 	card.add_child(row)
-	var avatar := PanelContainer.new()
-	avatar.custom_minimum_size = Vector2(30, 30)
-	avatar.add_theme_stylebox_override("panel", _make_style(PANEL_ALT, FACEIT_ORANGE, 6))
-	var initials := _label(str(p["name"]).substr(0, 2).to_upper(), 12, FACEIT_ORANGE, true)
-	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	avatar.add_child(initials)
-	row.add_child(avatar)
-	var nickname := _label("%s  %s%s" % [p["country"], p["name"], " · YOU" if p["id"] == "you" else ""], 13, ACCENT if p["id"] == "you" else TEXT, true)
+	var nickname := _profile_button(str(p["id"]), "%s  %s%s" % [p["country"], p["name"], " · YOU" if p["id"] == "you" else ""], 36)
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(nickname)
-	row.add_child(_button("PROFILE", Callable(self, "_open_profile").bind(str(p["id"])), false))
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
 	var s: Dictionary = p["stats"]
 	var line := "%d matches  ·  Last %d:  %.0f%% WR  |  %.1f K  |  %.2f K/D  |  %.0f%% HS" % [int(p["matches"]), int(s["count"]), float(s["winrate"]), float(s["avg_kills"]), float(s["kd"]), float(s["hs"])]
@@ -938,9 +951,65 @@ func _update_room_score() -> void:
 
 
 func _on_map_selected(index: int) -> void:
-	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-	if index >= 0 and index < maps.size():
-		selected_map = maps[index]
+	if match_busy or index < 0 or index >= VisualAssets.MAPS.size():
+		return
+	selected_map = VisualAssets.MAPS[index]
+	if is_instance_valid(map_picker_ref):
+		map_picker_ref.select(index)
+	_refresh_map_cards()
+
+
+func _refresh_map_cards() -> void:
+	for i in range(map_cards.size()):
+		var button := map_cards[i]
+		var chosen: bool = VisualAssets.MAPS[i] == selected_map
+		button.set_pressed_no_signal(chosen)
+		button.add_theme_stylebox_override("normal", _make_style(PANEL_ALT if chosen else PANEL, ACCENT if chosen else LINE, 8))
+		button.add_theme_stylebox_override("pressed", _make_style(ACCENT_DARK, ACCENT, 8))
+		button.add_theme_color_override("font_pressed_color", ACCENT)
+		button.disabled = match_busy
+
+
+func _build_map_cards() -> void:
+	var card := _card(page_container, "MAP POOL", "PREFERRED MAP / FINAL MAP DECIDED BY VOTE", 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	card.add_child(row)
+	for i in range(VisualAssets.MAPS.size()):
+		var map_name: String = VisualAssets.MAPS[i]
+		var button := _button(map_name, Callable(self, "_on_map_selected").bind(i), false)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(92, 102)
+		button.icon = VisualAssets.map_art(map_name)
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.add_theme_constant_override("icon_max_width", 112)
+		button.toggle_mode = true
+		row.add_child(button)
+		map_cards.append(button)
+	_refresh_map_cards()
+
+
+func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120) -> Button:
+	var identity := id
+	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
+		var found := PlayerProfile.find(career, id, title)
+		if not found.is_empty():
+			identity = str(found["player"]["id"])
+	var button := _button(title, Callable(self, "_open_profile").bind(identity), false)
+	button.icon = VisualAssets.avatar(identity if not identity.is_empty() else title)
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", icon_size)
+	var width := min_width if min_width > 0 else maxi(76, icon_size + 15 + title.length() * 8)
+	button.custom_minimum_size = Vector2(width, icon_size + 6)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.tooltip_text = "Open profile: " + title
+	button.disabled = identity.is_empty()
+	return button
+
 
 
 func _add_page_header(kicker: String, title: String, description: String) -> void:
@@ -1135,13 +1204,15 @@ func _build_career() -> void:
 		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
 	else:
 		var team := ProCareer.team(str(deal["tag"]))
+		club.add_child(VisualAssets.view(VisualAssets.logo(str(deal["tag"])), Vector2(60, 60)))
 		_career_line(club, "%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING" % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
 		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
 		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
-		var names := PackedStringArray()
+		club.add_child(_label("STARTING FIVE", 12, MUTED, true))
+		var lineup_flow := HFlowContainer.new()
+		club.add_child(lineup_flow)
 		for p in ProCareer.lineup(career, team, int(s["bench_since"]) == 0):
-			names.append(str(p["name"]))
-		_career_line(club, "STARTING FIVE: " + ", ".join(names))
+			lineup_flow.add_child(_profile_button(str(p["id"]), str(p["name"]), 32, 0))
 		if int(s["bench_since"]) > 0:
 			_career_line(club, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
 			club.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))

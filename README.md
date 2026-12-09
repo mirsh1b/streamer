@@ -54,3 +54,9 @@ Match search takes 4–8 seconds and can be cancelled. The acceptance window exp
 ## FACEIT 2.0
 
 The offline hub includes levels 1–10 and Elite at 3000 ELO, expanding queue ranges, cancellation, a 15-second acceptance timer, five-member parties (player + four friends), ten-player map/server voting, profiles, friendships, NPC invitations and post-match chat, same-ten-player rematches, country leaderboards, and 90-career-day seasons ranked by ELO gain. New careers use a middle-weighted NPC Elo distribution; existing populations retain their ratings and histories. Season records begin when the new system is initialized. All votes and NPC activity are local simulations.
+
+## Visual identity and player profiles
+
+- Stable original illustrated male portraits for all simulated competitors; original team emblems and five stylized map illustrations, not official assets or screenshots.
+- Click a player name on the ladder, scoreboard, squad, pro scene or match room to inspect the existing FACEIT profile with current Elo, global rank, skill and last-20 statistics. Select the preferred map directly via its card; the final map is still decided by voting.
+- Short non-blocking page fades and a bounded texture cache.
