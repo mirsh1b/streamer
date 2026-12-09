@@ -7,6 +7,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
+const Layout = preload("res://scripts/interface_ui.gd")
 const GREEN := Color("#b9f447")
 const CYAN := Color("#44d4de")
 const GOLD := Color("#eeb65b")
@@ -38,8 +39,9 @@ static func color(value: float) -> Color:
 
 static func label(ui, parent: Control, value: String, size: int = 13, tint: Color = WHITE, strong: bool = false) -> Label:
 	var item: Label = ui._label(value,size,tint,strong)
-	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(item)
+	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if value.length()>24 else TextServer.AUTOWRAP_OFF
+	Layout.readable_label(item)
 	return item
 
 static func tab_bar(ui) -> void:
@@ -52,6 +54,7 @@ static func tab_bar(ui) -> void:
 	for key in tabs:
 		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
 		button.custom_minimum_size.x = 94
+		Layout.fit_flow_button(button)
 		button.set_meta("profile_tab",key)
 		row.add_child(button)
 
@@ -93,9 +96,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),26,Color("#ff8b38"),true)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 112
 	rating_row.add_child(right)
-	label(ui,right,"%s · EU %s" % [Rules.label(int(p["elo"])),"#%d" % rank if rank>0 else "—"],14,WHITE,true)
-	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED)
+	var rank_label := label(ui,right,"%s · EU %s" % [Rules.label(int(p["elo"])),"#%d" % rank if rank>0 else "—"],14,WHITE,true)
+	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stats := HFlowContainer.new()
 	stats.add_theme_constant_override("h_separation",12)
 	panel.add_child(stats)
@@ -132,7 +138,10 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 			var value := float(development["attributes"][key])
 			var skill_names_ru := {"aim":"Аим","reaction":"Реакция","spray":"Контроль спрея","movement":"Передвижение","crosshair":"Положение прицела","game_sense":"Чувство игры","positioning":"Позиционирование","utility":"Гранаты","communication":"Коммуникация","clutch":"Клатчи"}
 			label(ui,row,localized_text(ui,str(Attributes.LABELS.get(key,key)),str(skill_names_ru.get(key,key))),12,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label(ui,row,"%.1f" % value,14,color(value),true)
+			var number := label(ui,row,"%.1f" % value,14,color(value),true)
+			number.autowrap_mode = TextServer.AUTOWRAP_OFF
+			number.custom_minimum_size.x = 52
+			number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var potential := float(development["potential"])
 	label(ui,panel,"%s %.1f  ·  %s %.1f" % [localized_text(ui,"POTENTIAL","ПОТЕНЦИАЛ"),potential,localized_text(ui,"CONSISTENCY","СТАБИЛЬНОСТЬ"),float(development["consistency"])],13,WHITE,true)
 	var bar: ProgressBar = ui._progress(potential,GOLD)
@@ -209,7 +218,9 @@ static func compare(ui, parent: Control, p: Dictionary, ladder: Array, rank: int
 		bar.custom_minimum_size = Vector2(45,12)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(bar)
-		label(ui,row,"%.1f" % value,12,GREEN if selected else WHITE,true)
+		var number := label(ui,row,"%.1f" % value,12,GREEN if selected else WHITE,true)
+		number.custom_minimum_size.x = 44
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 static func career(ui, parent: Control, p: Dictionary) -> void:
 	var id := str(p["id"])
@@ -251,5 +262,5 @@ static func map_knowledge(ui, parent: Control, development: Dictionary) -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
 		var value := float(development["maps"][map_name])
-		label(ui,col,"%s · %.1f" % [map_name,value],12,color(value),true)
+		label(ui,col,"%s · %.1f" % [map_name,value],12,color(value),true).autowrap_mode = TextServer.AUTOWRAP_OFF
 		col.add_child(ui._progress(value,color(value)))

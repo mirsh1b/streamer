@@ -511,12 +511,12 @@ static func profile(ui) -> void:
 	columns.add_theme_constant_override("v_separation",10)
 	ui.page_container.add_child(columns)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 320
+	left.custom_minimum_size.x = 340
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 0.9
 	columns.add_child(left)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 410
+	right.custom_minimum_size.x = 430
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.2
 	columns.add_child(right)
@@ -546,6 +546,7 @@ static func profile(ui) -> void:
 		"FACEIT":
 			var cards := GridContainer.new()
 			cards.columns = 2
+			cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			right.add_child(cards)
 			ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
 			ui._add_stat_card(cards,"SEASON ELO","%+d" % Rules.season_gain(ui.career,p),"Current season gain")

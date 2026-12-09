@@ -58,6 +58,8 @@ func _run() -> void:
 			assert(scroll.size.x > 0.0 and scroll.size.y > 0.0, "Scroll viewport collapsed.")
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
+			var defects := UIStrings.layout_defects(page_box)
+			assert(defects.is_empty(),"Collapsed labels on %s at %s: %s" % [page,size,"; ".join(defects)])
 	game.call("_set_ui_preferences", "ru", 1.0, false, false)
 	var russian_nav: Dictionary = game.get("nav_buttons")
 	assert(russian_nav["AIM"].text == "АИМ 1 НА 1")
@@ -74,6 +76,8 @@ func _run() -> void:
 			var ru_page := game.get("page_container") as Control
 			assert(ru_page.size.x <= ru_scroll.size.x + 1.0, "Russian layout overflow: %s at %s" % [page, size])
 			assert(not ru_scroll.get_h_scroll_bar().visible)
+			var defects := UIStrings.layout_defects(ru_page)
+			assert(defects.is_empty(),"Collapsed Russian labels on %s at %s: %s" % [page,size,"; ".join(defects)])
 	root.size = Vector2i(1920, 1080)
 	game.call("_show_page", "FACEIT")
 	await process_frame
@@ -185,6 +189,7 @@ func _run() -> void:
 	assert(profile_box.find_child("ProfileComparison",true,false)!=null)
 	assert(profile_box.find_child("ProfileColumns",true,false) is HFlowContainer)
 	assert(profile_box.find_child("RatingTrend",true,false)!=null)
+	assert(UIStrings.layout_defects(profile_box).is_empty(),"NPC profile has collapsed labels.")
 	for tab in ["FACEIT","CAREER","SOCIAL","ATTRIBUTES"]:
 		game.call("_set_profile_tab",tab)
 		await process_frame
@@ -192,6 +197,7 @@ func _run() -> void:
 		assert(game.get("profile_tab")==tab)
 		assert(profile_box.find_child("ProfileIdentity",true,false)!=null)
 		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+		assert(UIStrings.layout_defects(profile_box).is_empty(),"NPC profile tab has collapsed labels: "+tab)
 	await process_frame
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw

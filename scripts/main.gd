@@ -600,6 +600,7 @@ func _show_page(page_id: String) -> void:
 	top_title.text = _t(top_title.text)
 	if faceit_workspace:
 		FaceitPortal.chrome(self,faceit_sidebar,faceit_top)
+	InterfaceUI.stabilize_layout(page_container)
 	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
 	if changed_page and animate_pages:
@@ -3114,7 +3115,7 @@ func _cyber_resize() -> void:
 		cyber_balance_label.visible = available >= 1120.0
 	if is_instance_valid(cyber_motivation_group):
 		cyber_motivation_group.visible = available >= 1030.0
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true

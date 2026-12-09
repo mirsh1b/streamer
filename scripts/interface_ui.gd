@@ -1286,3 +1286,56 @@ static func career_status(value: String, language: String) -> String:
 		if suffix in ["STARTER","BENCHED"]:
 			return value.substr(0,divider+3)+("ОСНОВА" if suffix=="STARTER" else "ЗАПАС")
 	return translate(value,language)
+
+
+# Small labels must retain their natural width. Wrapping a number or a
+# short title gives Label a near-zero minimum width in Godot containers.
+# Measure in the actual inherited font, including Cyrillic and UI scaling.
+static func readable_label(label: Label) -> void:
+	if label.text.is_empty() or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+		return
+	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return
+	var font: Font = label.get_theme_font("font")
+	var font_size: int = label.get_theme_font_size("font_size")
+	var natural: float = font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	if not label.text.contains("\n") and natural <= 136.0:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		return
+	# Long descriptions still wrap, but never into a one-letter column.
+	var floor_width: float = minf(116.0,natural)
+	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x,ceilf(floor_width))
+
+static func fit_flow_button(button: Button) -> void:
+	if button.text.is_empty() or button.icon != null or button.clip_text:
+		return
+	var font: Font = button.get_theme_font("font")
+	var font_size: int = button.get_theme_font_size("font_size")
+	var width: float = font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	var padding: float = button.get_theme_stylebox("normal").get_minimum_size().x
+	button.custom_minimum_size.x = maxf(button.custom_minimum_size.x,ceilf(minf(260.0,width+padding+8.0)))
+
+static func stabilize_layout(node: Node) -> void:
+	if node is Label:
+		readable_label(node)
+	elif node is Button and node.get_parent() is FlowContainer:
+		fit_flow_button(node)
+	for child in node.get_children():
+		stabilize_layout(child)
+
+# Regression check detects the actual symptom, not just horizontal scrollbar.
+static func layout_defects(node: Node) -> PackedStringArray:
+	var defects := PackedStringArray()
+	if node is Control and not node.is_visible_in_tree():
+		return defects
+	if node is Label:
+		var label: Label = node
+		if not label.text.is_empty() and label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
+			var font: Font = label.get_theme_font("font")
+			var font_size: int = label.get_theme_font_size("font_size")
+			var natural: float = font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+			if label.size.x+1.0 < minf(natural,44.0):
+				defects.append("%s: %.1f px for %s" % [str(label.get_path()),label.size.x,label.text.left(60)])
+	for child in node.get_children():
+		defects.append_array(layout_defects(child))
+	return defects

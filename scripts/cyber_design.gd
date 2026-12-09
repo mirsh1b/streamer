@@ -120,8 +120,10 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 	col.add_child(caption)
 	var number: Label = ui._label(value, 20, color, true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	number.autowrap_mode = TextServer.AUTOWRAP_OFF if value.length()<=14 else TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(number)
+	BaseUI.readable_label(number)
+	BaseUI.readable_label(caption)
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var frame := PanelContainer.new()
