@@ -1,5 +1,6 @@
 extends RefCounted
 const Chemistry = preload("res://scripts/team_chemistry.gd")
+const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
@@ -38,6 +39,7 @@ var pair_opportunities: Array[int] = []
 var pair_trades: Array[int] = []
 var pair_assists: Array[int] = []
 var chemistry_active := false
+var private_ac_events: Dictionary = {}
 
 # The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
@@ -73,6 +75,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	finished = false
 	decider_team = -1
 	players = []
+	private_ac_events = {}
 	our_elo = int(career.get("elo", 650))
 	enemy_elo = clampi(our_elo + rng.randi_range(-90, 90), 450, 2800)
 	var profiles: Array = []
@@ -136,7 +139,10 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		var ac_mode := "" if human else AntiCheat.mode(profile)
+		# Official maps are rarely compromised even by habitual FACEIT offenders.
+		if not pro_tier.is_empty() and absi(("%s/%d/pro-ac" % [profile.get("id",""),seed]).hash())%1000!=0: ac_mode=""
+		players.append({"ac_mode":ac_mode,"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -294,7 +300,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 		value += -2.0 if step < 3 else 4.0
 	# Professional opposition punishes a lack of stage adaptation. Mechanical
 	# superiority can compensate; FACEIT and amateur matches retain factor 1.
-	return maxf(8.0, value*float(p.get("pro_game_factor",1.0)))
+	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.bonus(str(p.get("ac_mode",""))))
 
 func _pick(alive: Array, powers: Array[float]) -> int:
 	var total := 0.0
@@ -521,6 +527,12 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			deltas[helper]["assists"] += 1
 			deltas[helper]["damage"] += assist_damage
 			_event(events, "flash" if flash else ("grenade" if utility else "assist"), helper, victim, "%s · %s on %s" % [_name(helper), "flash assist" if flash else ("utility damage" if utility else "damage assist"), _name(victim)], {"damage": assist_damage})
+		var ac_mode := str(players[killer].get("ac_mode",""))
+		if not ac_mode.is_empty():
+			var account := str(result["scoreboard"][killer]["id"])
+			var signal_row: Dictionary = private_ac_events.get(account,{"mode":ac_mode,"assisted":0})
+			signal_row["assisted"]=int(signal_row["assisted"])+1
+			private_ac_events[account]=signal_row
 		deltas[killer]["kills"] += 1
 		deltas[killer]["damage"] += 100 - assist_damage
 		deltas[victim]["deaths"] += 1
@@ -595,6 +607,7 @@ func _rating(p: Dictionary, count: int) -> float:
 	return RatingModel.calculate(float(p["kills"]),float(p["deaths"]),float(p["assists"]),float(p["kas"])/maxf(1.0,count),count)
 
 func _finish() -> void:
+	if not private_ac_events.is_empty(): result["anticheat_evidence"]=private_ac_events.duplicate(true)
 	var evidence: Array=[]
 	for side in range(2):
 		for i in range(side*5,side*5+5):
