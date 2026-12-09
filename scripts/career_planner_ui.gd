@@ -103,38 +103,60 @@ static func build(ui, parent: Control) -> void:
 	reset.disabled = busy
 	actions.add_child(reset)
 	card.add_child(ui._label(ui._t("Training runs first, then solo FACEIT. Rest and club fixtures take priority when required."),12,ui.MUTED,false))
-	var skip: VBoxContainer = ui._card(parent,"SIMULATE DAYS","REAL MATCHES AND TRAINING · CANCEL ANY TIME BETWEEN ACTIVITIES",0)
+
+static func build_simulation(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var busy: bool = ui.activity_busy or ui.match_busy or ui.planner_running
+	var ru: bool = ui.ui_language == "ru"
+	var skip: VBoxContainer = ui._card(parent,"SIMULATE DAYS","",0)
 	skip.name = "CalendarSimulation"
+	var hint: Label = ui._label("Выбери срок, затем нажми «Начать симуляцию». Тренировки и матчи выполняются по сохранённому расписанию." if ru else "Choose a duration, then press Start simulation. Saved training and matches will be played.",13,ui.MUTED,false)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skip.add_child(hint)
 	var line := HFlowContainer.new()
 	skip.add_child(line)
 	line.add_child(ui._label("DAYS TO SIMULATE",13,ui.TEXT,true))
 	var days := SpinBox.new()
 	days.name = "CalendarSkipDays"
-	days.min_value=1
-	days.max_value=Planner.MAX_DAYS
-	days.step=1
-	days.value=clampi(int(ui.planner_days),1,Planner.MAX_DAYS)
-	days.editable=not busy
-	days.value_changed.connect(func(value: float): ui.planner_days=int(value))
+	days.min_value = 0
+	days.max_value = Planner.MAX_DAYS
+	days.step = 1
+	days.value = clampi(int(ui.planner_days),0,Planner.MAX_DAYS)
+	days.editable = not busy
+	days.custom_minimum_size.x = 100
 	line.add_child(days)
+	days.value_changed.connect(func(value: float): ui._set_planner_days(int(value)))
 	for value in [1,7,30,90,365]:
-		var preset: Button = ui._button("+%d" % value,func(): days.value=value,false)
+		var preset: Button = ui._button("%d" % value,func(): days.value=value,false)
 		preset.name = "PlannerPreset" + str(value)
 		preset.disabled = busy
 		line.add_child(preset)
+	var status: Label = ui._label("",14,ui.ACCENT,true)
+	status.name = "CalendarSimulationStatus"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skip.add_child(status)
+	var bar := ProgressBar.new()
+	bar.name = "CalendarSimulationProgress"
+	bar.custom_minimum_size.y = 22
+	bar.max_value = 100.0
+	bar.visible = ui.planner_running
+	skip.add_child(bar)
+	var actions := HFlowContainer.new()
+	skip.add_child(actions)
 	var start: Button = ui._button("START SIMULATION",Callable(ui,"_simulate_calendar_days"),true)
 	start.name = "CalendarStartSimulation"
-	start.disabled = busy
-	line.add_child(start)
+	start.disabled = busy or int(ui.planner_days)<=0
+	actions.add_child(start)
 	var stop: Button = ui._button("STOP SIMULATION",Callable(ui,"_cancel_calendar_simulation"),false)
 	stop.name = "CalendarStopSimulation"
 	stop.disabled = not ui.planner_running
-	line.add_child(stop)
-	if ui.planner_running:
-		skip.add_child(ui._label("TIME SIMULATION IN PROGRESS",14,ui.ACCENT,true))
+	actions.add_child(stop)
+	ui._refresh_planner_controls()
 	var last: Dictionary = Planner.state(c)["last_run"]
-	if not last.is_empty():
-		var summary := "%s %d · %s %d · FACEIT %d · %s %d · OVR %+.1f · ELO %+d · %s %d" % [ui._t("DAYS"),int(last.get("days",0)),ui._t("TRAINING"),int(last.get("training",0)),int(last.get("matches",0)),ui._t("WINS"),int(last.get("wins",0)),float(last.get("ovr",0)),int(last.get("elo",0)),ui._t("OFFICIAL MAPS"),int(last.get("official",0))]
-		skip.add_child(ui._label(summary,13,ui.TEXT,true))
+	if not last.is_empty() and not ui.planner_running:
+		var summary := "%s %d / %d · %s %d · FACEIT %d · %s %d · OVR %+.1f · ELO %+d · %s %d" % [ui._t("DAYS"),int(last.get("days",0)),int(last.get("target",0)),ui._t("TRAINING"),int(last.get("training",0)),int(last.get("matches",0)),ui._t("WINS"),int(last.get("wins",0)),float(last.get("ovr",0)),int(last.get("elo",0)),ui._t("OFFICIAL MAPS"),int(last.get("official",0))]
+		var result: Label = ui._label(summary,13,ui.TEXT,true)
+		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		skip.add_child(result)
 		if bool(last.get("stopped",false)):
 			skip.add_child(ui._label("SIMULATION STOPPED",12,ui.MUTED,false))

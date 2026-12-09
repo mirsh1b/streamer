@@ -133,7 +133,10 @@ var calendar_recovery_label: Label
 var calendar_counts_label: Label
 var calendar_week_offset := 0
 var planner_day := 1
-var planner_days := 7
+var planner_days := 0
+var planner_start_day := 0
+var planner_target_day := 0
+var planner_step_name := ""
 var planner_drafts: Dictionary = {}
 var planner_running := false
 var planner_cancel := false
@@ -545,6 +548,10 @@ func _show_page(page_id: String) -> void:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
+	# Opening a schedule is a planning action, not consent to advance time.
+	if page_id == "CALENDAR" and changed_page and not activity_busy and not match_busy:
+		clock_running = false
+		clock_accumulator = 0.0
 	if page_id == "AIM" and changed_page:
 		aim_return_page = active_page if not active_page.is_empty() else "OVERVIEW"
 	active_page = page_id
@@ -2786,6 +2793,7 @@ func _refresh_clock() -> void:
 	if is_instance_valid(calendar_counts_label):
 		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
 	_refresh_time_controls()
+	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
 
 	if active_page == "AIM" and is_instance_valid(page_container):
@@ -2822,6 +2830,29 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	_refresh_clock()
 	if active_page == "LIVE" and not activity_busy and _can_refresh_page():
 		_show_page("LIVE")
+
+
+# Cooperative planner-only advancement. Do not yield halfway through the
+# calendar mutation itself; finish all LIVE rounds before settling the activity.
+func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded: Array = []) -> void:
+	var excluded: Array = aim_busy_ids.duplicate()
+	excluded.append_array(extra_excluded)
+	var start := (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
+	Calendar.advance(career,minutes,occupied,excluded)
+	Aim.expire(career)
+	var finish := (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
+	var cursor := start
+	var frame_started := Time.get_ticks_usec()
+	var live_excluded: Array = excluded + party_ids
+	while cursor < finish:
+		var chunk := mini(15,finish-cursor)
+		live_world.advance(career,cursor,chunk,live_excluded)
+		cursor += chunk
+		if Time.get_ticks_usec()-frame_started >= 8000 and cursor < finish:
+			await get_tree().process_frame
+			frame_started = Time.get_ticks_usec()
+	SocialDialogue.tick(career,FaceitRules.social(career))
+	_prune_guest_party()
 
 
 func _build_clock_controls(parent: Control, global: bool = false) -> void:
@@ -3094,13 +3125,53 @@ func _clear_planner_day(day: int) -> void:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
 
 
+func _set_planner_days(value: int) -> void:
+	if match_busy or activity_busy or planner_running:
+		return
+	planner_days = clampi(value,0,Planner.MAX_DAYS)
+	clock_running = false
+	clock_accumulator = 0.0
+	_refresh_clock()
+
+
+func _refresh_planner_controls() -> void:
+	if active_page != "CALENDAR" or not is_instance_valid(page_container):
+		return
+	var status := page_container.find_child("CalendarSimulationStatus",true,false) as Label
+	var bar := page_container.find_child("CalendarSimulationProgress",true,false) as ProgressBar
+	var start := page_container.find_child("CalendarStartSimulation",true,false) as Button
+	var stop := page_container.find_child("CalendarStopSimulation",true,false) as Button
+	var day := int(career.get("day",1))
+	var ru := ui_language == "ru"
+	if is_instance_valid(status):
+		if planner_running:
+			var done := clampi(day-planner_start_day,0,planner_target_day-planner_start_day)
+			status.text = ("%d / %d дней · %s" if ru else "%d / %d days · %s") % [done,planner_target_day-planner_start_day,Calendar.stamp(career)]
+			if planner_cancel:
+				status.text += " · " + ("Остановка после текущей активности" if ru else "Stopping after current activity")
+			elif not planner_step_name.is_empty():
+				status.text += " · " + _t(planner_step_name)
+		elif planner_days > 0:
+			status.text = ("%s → %s · Ожидание запуска" if ru else "%s → %s · Waiting to start") % [Calendar.date_text(day),Calendar.date_text(day+planner_days)]
+		else:
+			status.text = "Выбери количество дней. Время на паузе." if ru and not clock_running else ("Choose days. Time is paused." if not ru and not clock_running else ("Выбери дни или поставь часы на паузу." if ru else "Choose days or pause the clock."))
+	if is_instance_valid(bar):
+		bar.visible = planner_running
+		bar.value = activity_progress if planner_running else 0
+	if is_instance_valid(start):
+		start.disabled = not startup_complete or activity_busy or match_busy or planner_running or planner_days<=0
+	if is_instance_valid(stop):
+		stop.disabled = not planner_running or planner_cancel
+
+
 func _cancel_calendar_simulation() -> void:
 	if planner_running:
 		planner_cancel = true
+		_refresh_planner_controls()
 
 
 func _simulate_calendar_days() -> void:
-	if not startup_complete or match_busy or activity_busy or room_open:
+	if active_page != "CALENDAR" or not startup_complete or match_busy or activity_busy or room_open or planner_running or planner_days<=0:
 		return
 	_pause_clock(false)
 	for key in planner_drafts.keys():
@@ -3123,12 +3194,15 @@ func _simulate_calendar_days() -> void:
 	var days := clampi(planner_days,1,Planner.MAX_DAYS)
 	var before := Planner.snapshot(career)
 	var target := int(career["day"])+days
+	planner_start_day = int(career["day"])
+	planner_target_day = target
+	planner_step_name = ""
 	var saved_day := int(career["day"])
 	_show_page("CALENDAR")
 	await get_tree().process_frame
 	while int(career["day"])<target and not planner_cancel:
 		var old_stamp := Calendar.stamp(career)
-		Planner.step(career,Callable(self,"_advance_clock"))
+		planner_step_name = await Planner.step(career,Callable(self,"_advance_planner_clock"))
 		if Calendar.stamp(career)==old_stamp:
 			planner_cancel = true
 			break
@@ -3136,12 +3210,17 @@ func _simulate_calendar_days() -> void:
 		if int(career["day"])!=saved_day:
 			saved_day = int(career["day"])
 			Planner.report(career,before,days,true)
+			# Let the progress indicator paint before serializing a large career.
+			_refresh_clock()
+			await get_tree().process_frame
 			if not SaveManager.save_career(career):
 				planner_cancel = true
 		_refresh_clock()
 		await get_tree().process_frame
-	Planner.report(career,before,days,planner_cancel)
+	Planner.report(career,before,days,int(career["day"])<target)
 	planner_running = false
+	planner_days = 0
+	planner_step_name = ""
 	planner_day = int(career["day"])
 	for key in planner_drafts.keys():
 		if int(key)<planner_day:
@@ -3161,6 +3240,7 @@ func _calendar_change_week(direction: int) -> void:
 
 func _build_calendar() -> void:
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
+	PlannerUI.build_simulation(self,page_container)
 	var s := Calendar.state(career)
 	var summary := _card(page_container, "TODAY", "", 0)
 	calendar_status_label = _label("", 21, ACCENT, true)
@@ -3185,7 +3265,6 @@ func _build_calendar() -> void:
 	_refresh_clock()
 	var controls := HFlowContainer.new()
 	summary.add_child(controls)
-	_build_clock_controls(controls)
 	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
 	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
 	controls.add_child(rest)

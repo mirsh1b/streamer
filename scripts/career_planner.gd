@@ -74,7 +74,7 @@ static func _faceit_today(c: Dictionary) -> int:
 
 static func _rest(c: Dictionary, advance: Callable) -> void:
 	var start := Calendar.stamp(c)
-	advance.call(Calendar.REST_MINUTES,true,[])
+	await advance.call(Calendar.REST_MINUTES,true,[])
 	Calendar.complete_rest(c)
 	Dynamic.activity(c,"REST")
 	Calendar.record(c,"REST",start)
@@ -88,7 +88,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 	if minute < Calendar.MORNING or minute >= Calendar.NIGHT:
 		var start := Calendar.stamp(c)
 		var slept := Calendar.minutes_to_morning(c)
-		advance.call(slept,true,[])
+		await advance.call(slept,true,[])
 		Calendar.complete_sleep(c,slept)
 		Dynamic.activity(c,"SLEEP")
 		Calendar.record(c,"SLEEP",start)
@@ -115,7 +115,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 		if reason.is_empty() and enough and protects_fixture:
 			var start := Calendar.stamp(c)
 			if kind=="TRAINING" and Calendar.begin(c,kind):
-				advance.call(duration,true,[])
+				await advance.call(duration,true,[])
 				Progress.apply_training(c,str(p["training"][training_index]))
 				Calendar.record(c,"TRAINING",start,str(p["training"][training_index]))
 				return "TRAINING"
@@ -145,23 +145,23 @@ static func step(c: Dictionary, advance: Callable) -> String:
 								excluded.append(str(member["id"]))
 					# Same game-time reservation used by the manual calendar. Long
 					# overtime is compressed into its reserved 90-minute slot.
-					advance.call(mini(duration,10+2*result["rounds"].size()),true,excluded)
+					await advance.call(mini(duration,10+2*result["rounds"].size()),true,excluded)
 					Progress.apply_faceit_result(c,lobby,result)
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
 				# No viable lobby: don't charge energy or invent a result.
-				advance.call(mini(30,Calendar.NIGHT-minute),false,[])
+				await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 				return "WAIT"
 		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0) and int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES)):
-			_rest(c,advance)
+			await _rest(c,advance)
 			return "REST"
 		# A scheduled club fixture wins over an optional activity.
 		if reserve>0 and minute<Calendar.CUP_TIME:
-			advance.call(Calendar.CUP_TIME-minute,false,[])
+			await advance.call(Calendar.CUP_TIME-minute,false,[])
 			return "WAIT"
 	# Empty plan, unavailable account, suspension or exhausted day: idle until
 	# bedtime. The ordinary calendar still settles professional fixtures.
-	advance.call(Calendar.NIGHT-minute if kind.is_empty() else mini(60,Calendar.NIGHT-minute),false,[])
+	await advance.call(Calendar.NIGHT-minute if kind.is_empty() else mini(60,Calendar.NIGHT-minute),false,[])
 	return "WAIT"
 
 static func snapshot(c: Dictionary) -> Dictionary:

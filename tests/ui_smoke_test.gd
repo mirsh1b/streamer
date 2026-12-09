@@ -734,6 +734,16 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var calendar_body := game.get("page_container") as Control
+	var selected_day := int(career["day"])
+	var selected_minute := int(career["calendar"]["minute"])
+	game.set("clock_running",true)
+	game.call("_show_page","TRAINING")
+	_career_navigation(game,"CALENDAR")
+	assert(not game.get("clock_running"),"Opening calendar must pause running time")
+	game.call("_set_planner_days",0)
+	assert((calendar_body.find_child("CalendarStartSimulation",true,false) as Button).disabled)
+	game.call("_simulate_calendar_days")
+	assert(not game.get("planner_running"),"No duration must not start a simulation")
 	_press_named(calendar_body,"CalendarWeekNext")
 	assert(int(game.get("calendar_week_offset"))==1)
 	_press_named(calendar_body,"CalendarWeekToday")
@@ -744,6 +754,10 @@ func _run() -> void:
 	assert(int(game.get("planner_day"))==int(career["day"]))
 	_press_named(calendar_body,"PlannerPreset7")
 	assert(int(game.get("planner_days"))==7)
+	game.call("_process",100.0)
+	assert(int(career["day"])==selected_day and int(career["calendar"]["minute"])==selected_minute)
+	assert(not game.get("planner_running") and not game.get("activity_busy"))
+	assert(not (calendar_body.find_child("CalendarStartSimulation",true,false) as Button).disabled)
 	_press_named(calendar_body,"PlannerPreset1")
 	var plan_count := calendar_body.find_child("PlannerMatchCount",true,false) as SpinBox
 	assert(is_instance_valid(plan_count))
@@ -752,6 +766,14 @@ func _run() -> void:
 	assert(not game.get("planner_drafts").is_empty())
 	plan_count.value = initial_matches
 	assert(game.get("planner_drafts").is_empty(),"Reverting schedule must clear its draft")
+	_press_named(calendar_body,"CalendarStartSimulation")
+	assert(game.get("planner_running"))
+	_press_named(calendar_body,"CalendarStopSimulation")
+	await process_frame
+	await process_frame
+	assert(not game.get("planner_running") and not game.get("clock_running"))
+	assert(int(career["day"])==selected_day and int(career["calendar"]["minute"])==selected_minute,"Cancel before first activity must not advance")
+	assert(int(game.get("planner_days"))==0)
 	game.set("activity_busy",true)
 	game.set("planner_running",true)
 	game.call("_show_page","CALENDAR")

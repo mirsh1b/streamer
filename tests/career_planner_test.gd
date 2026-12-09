@@ -29,13 +29,13 @@ func _initialize() -> void:
 	var before := Planner.snapshot(c)
 	var previous_hour := int(Rules.social(c)["queue_hour"])
 	var old_aim := float(Attributes.ensure(c)["attributes"]["aim"])
-	assert(Planner.step(c,advance)=="TRAINING")
-	assert(Planner.step(c,advance)=="TRAINING")
+	assert((await Planner.step(c,advance))=="TRAINING")
+	assert((await Planner.step(c,advance))=="TRAINING")
 	assert(float(c["development"]["attributes"]["aim"])>old_aim)
 	var loops := 0
 	while int(c["day"])==1 and loops<50:
 		var old := Calendar.stamp(c)
-		Planner.step(c,advance)
+		await Planner.step(c,advance)
 		assert(Calendar.stamp(c)!=old)
 		loops+=1
 	assert(c["day"]==2 and Calendar.state(c)["minute"]==Calendar.MORNING)
@@ -50,9 +50,9 @@ func _initialize() -> void:
 	assert(Planner.state(restored)["last_run"]==result)
 	Planner.set_plan(restored,2,{"training":[],"matches":0},false)
 	var idle_advance := func(minutes: int, occupied: bool, excluded: Array): _advance(restored,minutes,occupied,excluded)
-	assert(Planner.step(restored,idle_advance)=="WAIT")
+	assert((await Planner.step(restored,idle_advance))=="WAIT")
 	assert(Calendar.state(restored)["minute"]==Calendar.NIGHT)
-	assert(Planner.step(restored,idle_advance)=="SLEEP")
+	assert((await Planner.step(restored,idle_advance))=="SLEEP")
 	assert(int(restored["day"])==3 and Calendar.state(restored)["minute"]==Calendar.MORNING)
 	print("PASS: recurring plans, overrides, bounds, real match settlement, training, daily rollover and save persistence.")
 	quit()
