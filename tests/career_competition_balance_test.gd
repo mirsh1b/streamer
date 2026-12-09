@@ -10,6 +10,7 @@ const Attr=preload("res://scripts/player_attributes.gd")
 const Stats=preload("res://scripts/pro_stats.gd")
 const Network=preload("res://scripts/career_network.gd")
 const Planner=preload("res://scripts/career_planner.gd")
+const Generations=preload("res://scripts/npc_generations.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -74,7 +75,20 @@ func _run()->void:
 	var count:=0
 	for day in range(1,57):
 		if not Activity.regular_fixture(career,day).is_empty(): count+=1
-	assert(count>=10 and count<=16,"Expected regular non-cup match windows")
+	assert(count>=10 and count<=18,"Expected regular non-cup match windows")
+	assert(not Activity.regular_fixture(career,21).is_empty(),"Third Sunday should add a fixture")
+	assert(Activity.regular_fixture(career,14).is_empty(),"Ordinary Sunday must remain free")
+	var reserve_career: Dictionary = {}
+	var reserve := Generations.state(reserve_career)
+	reserve["elo_removed"]=100
+	reserve["elo_added"]=98
+	var winners := [{"id":"npc_0001"},{"id":"npc_0002"},{"id":"npc_0003"}]
+	var deltas := {"npc_0001":25,"npc_0002":25,"npc_0003":25}
+	Generations.recycle_win(reserve_career,deltas,winners)
+	assert(deltas["npc_0001"]==26 and deltas["npc_0002"]==26 and deltas["npc_0003"]==25)
+	assert(Generations.ledger_adjustment(reserve_career)==0)
+	Generations.recycle_win(reserve_career,deltas,winners)
+	assert(deltas["npc_0001"]==26 and int(reserve["elo_recycled"])==2)
 	# Day 8 is a Monday after the first cup. Real calendar settlement.
 	career["day"]=8
 	cups["last_day"]=7
