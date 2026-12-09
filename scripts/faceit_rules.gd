@@ -866,7 +866,7 @@ static func online_count(career: Dictionary) -> int:
 	var live := live_owners(career)
 	for p in career.get("faceit_players", []):
 		var id := str(p["id"])
-		if not live.has(id) and not Moderation.banned(career,id,day) and (online_at(id,day,hour) or (day==1 and id in STARTER_FRIENDS)) and Activity.can_play(career,p,day,minute):
+		if not live.has(id) and not Moderation.banned(career,id,day) and Activity.can_play(career,p,day,minute):
 			count += 1
 	return count
 

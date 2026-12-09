@@ -131,11 +131,8 @@ func _initialize() -> void:
 			compatible_day = true
 			break
 	assert(compatible_day,"No common free evening in one year")
-	var lobby: Dictionary = {}
-	for radius in Rules.SEARCH_RANGES:
-		lobby = World.make_lobby(career, friends, "MIRAGE", 22, radius)
-		if not lobby.is_empty():
-			break
+	# Roster/vote regression is separate from the time-aware queue regression below.
+	var lobby: Dictionary = World.make_lobby(career,friends,"MIRAGE",22)
 	assert(lobby["ours"].size()==5 and lobby["theirs"].size()==5)
 	for i in range(4):
 		assert(lobby["ours"][i+1]["id"]==friends[i])
@@ -171,6 +168,7 @@ func _initialize() -> void:
 	assert(World.rematch(career, lobby).is_empty())
 	assert(World.make_lobby(career,[teammate],"MIRAGE",22,999999).is_empty())
 	var new_lobby := World.make_lobby(career, [], "MIRAGE", 22, 999999)
+	assert(not new_lobby.is_empty())
 	for p in new_lobby["ours"] + new_lobby["theirs"]:
 		assert(p["id"] != teammate)
 		assert(p["id"] == "you" or Rules.available(career,str(p["id"]),int(career["day"]),19*60))
@@ -189,6 +187,18 @@ func _initialize() -> void:
 	assert(not Rules.consume_invite(career, teammate, true, true))
 	assert(Rules.consume_invite(career, teammate, false, true))
 	var accepted_friend := str(friends[1])
+	# Find a genuinely available moment rather than forcing an invitation through.
+	var found_slot := false
+	for candidate_day in range(int(career["day"]),int(career["day"])+28):
+		career["day"] = candidate_day
+		for hour in range(24):
+			career["calendar"]["minute"] = hour*60
+			if Rules.available(career,accepted_friend,candidate_day,hour*60):
+				found_slot = true
+				break
+		if found_slot:
+			break
+	assert(found_slot)
 	s["invites"].append(accepted_friend)
 	s["invite_expiry"][accepted_friend] = int(career["day"])+1
 	assert(Rules.consume_invite(career,accepted_friend,true,true))

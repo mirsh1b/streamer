@@ -276,7 +276,10 @@ static func public_status(c: Dictionary, id: String, day: int, minute: int) -> S
 # Read-only presence queries never repeatedly grant recovery.
 static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
 	var s := ledger(p)
-	var ended := int(s.get("last_end",-1))
+	var raw_end = s.get("last_end",-1)
+	if not (raw_end is int or raw_end is float) or not is_finite(float(raw_end)):
+		return 0.0
+	var ended := int(raw_end)
 	var now := (day-1)*1440+minute
 	if ended<0 or now<=ended:
 		return 0.0

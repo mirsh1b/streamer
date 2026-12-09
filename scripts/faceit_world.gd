@@ -653,6 +653,8 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			continue
 		if not Activity.commitment(career,p,day,0,true).is_empty():
 			continue
+		if Activity.day_type(p,day) in ["LATE NIGHT","DAY LEAVE","MARATHON"]:
+			continue
 		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)
 		else:
@@ -769,6 +771,10 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 			teams[side].append(by_id[id])
 	if teams[0].size() != 5 or teams[1].size() != 5 or not used.has("you"):
 		return {}
+	if respect_schedule:
+		for player in teams[0]+teams[1]:
+			if str(player["id"])!="you":
+				Activity.recover_break(Accounts.owner(career,str(player["id"])),int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))
 	var a := average(teams[0])
 	var b := average(teams[1])
 	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}

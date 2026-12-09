@@ -74,9 +74,15 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var anchor := rng.randi_range(0,candidates.size()-1)
 		if int(s["serial"]) % 4 == 0:
 			anchor = rng.randi_range(0,mini(60,candidates.size()-1))
-		var center := float(candidates[anchor]["elo"])
+		var urgent: Array = candidates.filter(func(p: Dictionary) -> bool: return Activity.marathon(p,day) or Activity.day_type(p,day)=="LATE NIGHT")
+		var chosen: Dictionary = candidates[anchor]
+		if not urgent.is_empty() and rng.randf()<0.45:
+			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
+		var center := float(chosen["elo"])
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
 		var pool: Array = candidates.slice(0,mini(30,candidates.size()))
+		if not chosen in pool:
+			pool[pool.size()-1] = chosen
 		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
 		var special: Dictionary = {}
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
@@ -85,7 +91,19 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var ours: Array = []
 		var theirs: Array = []
 		for i in range(10):
-			var selected: Dictionary = special if i == 9 and not special.is_empty() else pool.pop_at(rng.randi_range(0,pool.size()-1))
+			var selected: Dictionary
+			if i==0:
+				selected = chosen
+				pool.erase(chosen)
+			elif i==9 and not special.is_empty():
+				selected = special
+			else:
+				var eager: Array = pool.filter(func(p: Dictionary) -> bool: return Activity.marathon(p,day) or Activity.day_type(p,day)=="LATE NIGHT") if i<=2 else []
+				if not eager.is_empty() and rng.randf()<0.6:
+					selected = eager[rng.randi_range(0,eager.size()-1)]
+					pool.erase(selected)
+				else:
+					selected = pool.pop_at(rng.randi_range(0,pool.size()-1))
 			candidates.erase(selected)
 			Activity.recover_break(selected,day,at)
 			# Omit historical rows before copying the lobby snapshot.
