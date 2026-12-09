@@ -218,7 +218,7 @@ static func fictional(id: String, ru: bool) -> String:
 	var goal: String = GOALS[(code >> 8) % 16][lang]
 	return origin+" "+habit+(" и " if ru else " and ")+goal+"."
 
-static func reference(id: String, ru: bool) -> Dictionary:
+static func describe_reference(id: String, ru: bool) -> Dictionary:
 	if not REFERENCE.has(id):
 		return {}
 	var row: Array = REFERENCE[id]

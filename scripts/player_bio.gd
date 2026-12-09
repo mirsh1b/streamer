@@ -242,7 +242,7 @@ static func describe(p: Dictionary, language: String = "ru") -> Dictionary:
 	if VERIFIED.has(id):
 		var entry: Dictionary = VERIFIED[id]
 		return {"kind":"VERIFIED","text":entry["ru" if ru else "en"],"source":entry["source"]}
-	var reference := Lore.reference(id,ru)
+	var reference := Lore.describe_reference(id,ru)
 	if not reference.is_empty():
 		return reference
 	if CUSTOM_FICTION.has(id):
