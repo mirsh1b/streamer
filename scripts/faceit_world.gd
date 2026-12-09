@@ -195,7 +195,15 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var details := match_stats(lobby, result, rng)
+	var details := {}
+	var board: Array = result.get("scoreboard", [])
+	if board.size() == 10:
+		for p in board:
+			var entry: Dictionary = p.duplicate(true)
+			entry["won"] = bool(result["won"]) == (int(p["team"]) == 0)
+			details[p["id"]] = entry
+	else:
+		details = match_stats(lobby, result, rng)
 	result["player_stats"] = details
 	var history: Array = career.get("faceit_history", [])
 	history.append(details["you"])

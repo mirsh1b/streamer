@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const CareerStats = preload("res://scripts/career_stats.gd")
 
 const MAP_BONUS := {
 	"MIRAGE": 8.0,
@@ -149,7 +150,7 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby:
 		1.75
 	)
 
-	return {
+	var result := {
 		"won": won,
 		"lobby": lobby,
 		"our_score": score[0],
@@ -165,6 +166,16 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby:
 		"our_kills": our_kills,
 		"enemy_kills": enemy_kills
 	}
+	var board: Array[Dictionary] = CareerStats.build_scoreboard(career, result, rng)
+	var mvp_index := 0
+	for i in range(1, board.size()):
+		if float(board[i]["rating"]) > float(board[mvp_index]["rating"]):
+			mvp_index = i
+	result["scoreboard"] = board
+	result["player_rating"] = board[0]["rating"]
+	result["mvp_index"] = mvp_index
+	result["mvp"] = "YOU" if mvp_index == 0 else str(board[mvp_index]["name"])
+	return result
 
 
 func _overtime_complete(score: Array[int]) -> bool:

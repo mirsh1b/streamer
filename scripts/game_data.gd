@@ -14,7 +14,11 @@ static func fresh_career() -> Dictionary:
 		"history": [],
 		"faceit_players": [],
 		"faceit_history": [],
-		"last_match": {}
+		"last_match": {},
+		"stats_totals": {},
+		"map_stats": {},
+		"match_archive": [],
+		"peak_elo": 650
 	}
 
 

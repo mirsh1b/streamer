@@ -30,3 +30,7 @@ The smoke test simulates 500 matches and checks first-to-13 completion, halftime
 ## Current scope
 
 This is the single-player career loop with a persistent simulated competitive population. It does not connect to real FACEIT services, Counter-Strike game servers, or real professional player databases. All teams and players in the scene are fictional.
+
+## Career analytics
+
+Statistics includes 24 career metrics, map splits, a 50-match ELO graph and a rolling archive of 200 detailed matches. The match scoreboard allocates simulated round events across the same ten actual lobby members and feeds their FACEIT histories. The existing 1,000-NPC ladder supports tier filters, nickname/country search and six sort modes. Detailed personal statistics begin with this update; earlier results are retained. Run `godot --headless --path . --script res://tests/statistics_test.gd` to validate the statistics.

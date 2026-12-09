@@ -1,0 +1,85 @@
+extends SceneTree
+
+const Stats = preload("res://scripts/career_stats.gd")
+const GameData = preload("res://scripts/game_data.gd")
+const Simulator = preload("res://scripts/match_simulator.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const SaveScript = preload("res://scripts/save_manager.gd")
+
+func _initialize() -> void:
+	var career: Dictionary = GameData.fresh_career()
+	var simulator := Simulator.new()
+	var old_elo := int(career["elo"])
+	var expected_kills := 0
+	var expected_deaths := 0
+	var expected_rounds := 0
+	var expected_matches := 0
+	assert(Stats.rankings(career).size() == 1001)
+	for i in range(205):
+		var result: Dictionary = simulator.simulate_match(career, Stats.MAPS[i % Stats.MAPS.size()], i+1)
+		var board: Array = result["scoreboard"]
+		var rounds: Array = result["rounds"]
+		assert(board.size() == 10)
+		assert(result["player_rating"] == board[0]["rating"])
+		var team_kills: Array[int] = [0, 0]
+		var team_deaths: Array[int] = [0, 0]
+		for p in board:
+			var team := int(p["team"])
+			team_kills[team] += int(p["kills"])
+			team_deaths[team] += int(p["deaths"])
+			assert(int(p["deaths"]) <= rounds.size())
+			assert(int(p["headshots"]) <= int(p["kills"]))
+			assert(int(p["kas"]) <= rounds.size())
+			assert(int(p["multi"]) <= rounds.size())
+			assert(float(p["rating"]) <= float(board[int(result["mvp_index"])]["rating"]))
+		assert(team_kills[0] == int(result["our_kills"]))
+		assert(team_kills[1] == int(result["enemy_kills"]))
+		assert(team_kills[0] == team_deaths[1] and team_kills[1] == team_deaths[0])
+		career["matches"] += 1
+		career["wins"] += int(bool(result["won"]))
+		career["losses"] += int(not bool(result["won"]))
+		career["elo"] = maxi(400, int(career["elo"])+int(result["elo_delta"]))
+		Stats.record(career, result)
+		expected_kills += int(board[0]["kills"])
+		expected_deaths += int(board[0]["deaths"])
+		expected_rounds += rounds.size()
+		expected_matches += 1
+	var totals: Dictionary = career["stats_totals"]
+	assert(int(totals["matches"]) == expected_matches)
+	assert(int(totals["kills"]) == expected_kills)
+	assert(int(totals["deaths"]) == expected_deaths)
+	assert(int(totals["rounds"]) == expected_rounds)
+	assert(int(totals["ct_rounds"])+int(totals["t_rounds"]) == expected_rounds)
+	assert(career["match_archive"].size() == 200)
+	assert(int(career["match_archive"][0]["number"]) == 6)
+	var map_matches := 0
+	for d in career["map_stats"].values():
+		map_matches += int(d["matches"])
+	assert(map_matches == expected_matches)
+	assert(int(career["peak_elo"]) >= old_elo)
+	var rows: Array = Stats.rankings(career)
+	var ids := {}
+	var last_rating := 999999
+	for row in rows:
+		assert(not ids.has(row["id"]))
+		ids[row["id"]] = true
+		assert(int(row["elo"]) <= last_rating)
+		last_rating = int(row["elo"])
+	assert(rows.size() == 1001)
+	var lobby: Dictionary = FaceitWorld.make_lobby(career, [], "ANCIENT", 205)
+	var real_result: Dictionary = simulator.simulate_match(career, "ANCIENT", 205, lobby)
+	FaceitWorld.apply_match(career, lobby, real_result)
+	assert(real_result["player_stats"].size() == 10)
+	for p in real_result["scoreboard"]:
+		assert(real_result["player_stats"][p["id"]]["kills"] == p["kills"])
+	assert(career["faceit_history"][0]["kills"] == real_result["scoreboard"][0]["kills"])
+	var saves := SaveScript.new()
+	saves.save_path = "user://stats_test_%d.json" % Time.get_ticks_usec()
+	assert(saves.save_career(career))
+	var restored: Dictionary = saves.load_career()
+	assert(int(restored["stats_totals"]["kills"]) == expected_kills)
+	assert(Stats.rankings(restored).size() == 1001)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.save_path))
+	saves.free()
+	print("PASS: 205 scoreboards, team conservation, lifetime totals, 5 maps, 200 archive cap, ladder evolution, save/load.")
+	quit()

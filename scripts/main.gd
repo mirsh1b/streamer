@@ -3,6 +3,8 @@ extends Control
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const CareerStats = preload("res://scripts/career_stats.gd")
+const StatsUI = preload("res://scripts/stats_ui.gd")
 
 const BG := Color(0.027, 0.035, 0.051, 1.0)
 const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
@@ -39,6 +41,10 @@ var room_score_label: Label
 var room_phase_label: Label
 var accept_dialog: ConfirmationDialog
 var ladder_page := 0
+var ladder_filter := "ALL"
+var ladder_sort := "ELO"
+var ladder_search := ""
+var stats_page := 0
 const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 
@@ -47,6 +53,7 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 func _ready() -> void:
 	career = SaveManager.load_career()
 	FaceitWorld.ensure_world(career)
+	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	_build_shell()
 	_show_page("OVERVIEW")
 
@@ -76,7 +83,7 @@ func _build_shell() -> void:
 	sidebar.add_child(side_margin)
 
 	var side_column := VBoxContainer.new()
-	side_column.add_theme_constant_override("separation", 17)
+	side_column.add_theme_constant_override("separation", 11)
 	side_margin.add_child(side_column)
 
 	var brand_row := HBoxContainer.new()
@@ -106,7 +113,8 @@ func _build_shell() -> void:
 		{"id": "ROSTER", "label": "03   YOUR SQUAD"},
 		{"id": "SCENE", "label": "04   PRO SCENE"},
 		{"id": "TRAINING", "label": "05   TRAINING"},
-		{"id": "LADDER", "label": "06   FACEIT LADDER"}
+		{"id": "LADDER", "label": "06   FACEIT LADDER"},
+		{"id": "STATS", "label": "07   STATISTICS"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -210,7 +218,10 @@ func _show_page(page_id: String) -> void:
 			_build_faceit()
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
-			_build_ladder()
+			StatsUI.build_ladder(self)
+		"STATS":
+			top_title.text = "CAREER ANALYTICS"
+			StatsUI.build_stats(self)
 		"ROSTER":
 			top_title.text = "YOUR SQUAD"
 			_build_roster()
@@ -615,6 +626,7 @@ func _finish_match(result: Dictionary) -> void:
 		history.pop_front()
 	career["history"] = history
 	career["last_match"] = result
+	CareerStats.record(career, result)
 	room_result = result
 	pending_lobby = {}
 	room_round = result["rounds"].size()
@@ -682,6 +694,7 @@ func _build_match_room() -> void:
 		for p in lobby[side]:
 			_add_faceit_player(team, p)
 	if not match_busy:
+		StatsUI.build_scoreboard(self, page_container, room_result)
 		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	_update_room_score()
 
@@ -731,57 +744,6 @@ func _update_room_score() -> void:
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)
-
-
-func _build_ladder() -> void:
-	var table := FaceitWorld.ladder(career)
-	var rank := 0
-	for i in range(table.size()):
-		if table[i]["id"] == "you":
-			rank = i + 1
-			break
-	_add_page_header("FACEIT / CAREER RANKINGS", "Live ladder", "%d simulated competitors + you · Your rank #%d · Rankings update after matches and training." % [FaceitWorld.POPULATION, rank])
-	var page_count := ceili(float(table.size()) / 25.0)
-	ladder_page = clampi(ladder_page, 0, page_count - 1)
-	var controls := HBoxContainer.new()
-	page_container.add_child(controls)
-	var prev := _button("PREVIOUS", Callable(self, "_move_ladder").bind(-1), false)
-	prev.disabled = ladder_page == 0
-	controls.add_child(prev)
-	var title := _label("PAGE %d / %d" % [ladder_page + 1, page_count], 13, TEXT, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.add_child(title)
-	var next := _button("NEXT", Callable(self, "_move_ladder").bind(1), false)
-	next.disabled = ladder_page >= page_count - 1
-	controls.add_child(next)
-	controls.add_child(_button("MY RANK", Callable(self, "_jump_ladder").bind(rank), true))
-	var card := _card(page_container, "RANK  /  PLAYER  /  ELO  /  LAST 20", "", 0)
-	for i in range(ladder_page * 25, mini(table.size(), ladder_page * 25 + 25)):
-		var p: Dictionary = table[i]
-		var row := HBoxContainer.new()
-		card.add_child(row)
-		var place := _label("#%d" % (i + 1), 12, FACEIT_ORANGE, true)
-		place.custom_minimum_size.x = 64
-		row.add_child(place)
-		var nickname := _label("%s  %s" % [p["country"], p["name"]], 13, ACCENT if p["id"] == "you" else TEXT, true)
-		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nickname)
-		var s := FaceitWorld.stats(p)
-		row.add_child(_label("%d ELO  ·  %s" % [int(p["elo"]), "%.0f%% WR  ·  %.2f K/D" % [float(s["winrate"]), float(s["kd"])] if int(s["count"]) > 0 else "NO STATS"], 12, MUTED, true))
-		_add_rule(card)
-
-
-func _move_ladder(amount: int) -> void:
-	ladder_page += amount
-	_show_page("LADDER")
-	page_scroll.set_deferred("scroll_vertical", 0)
-
-
-func _jump_ladder(rank: int) -> void:
-	ladder_page = floori(float(rank - 1) / 25.0)
-	_show_page("LADDER")
-	page_scroll.set_deferred("scroll_vertical", 0)
 
 
 func _on_map_selected(index: int) -> void:

@@ -1,0 +1,130 @@
+extends RefCounted
+
+const GameData = preload("res://scripts/game_data.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
+const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
+const COUNTERS = ["matches", "wins", "rounds", "round_wins", "kills", "deaths", "assists", "damage", "headshots", "multi", "kas", "ct_rounds", "ct_wins", "t_rounds", "t_wins", "mvps", "overtimes"]
+
+static func empty_stats() -> Dictionary:
+	var data := {"rating_sum": 0.0, "best_kills": 0, "best_rating": 0.0}
+	for key in COUNTERS:
+		data[key] = 0
+	return data
+
+static func ratio(n: float, d: float) -> String:
+	return "%.2f" % (n / d) if d > 0 else "—"
+
+static func percent(n: float, d: float) -> String:
+	return "%.1f%%" % (100.0 * n / d) if d > 0 else "—"
+
+static func build_scoreboard(career: Dictionary, result: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var names: Array = [str(career.get("player_name", "ROOKIE")), "f0x", "mellow", "rune", "vex", "enemy-1", "enemy-2", "enemy-3", "enemy-4", "enemy-5"]
+	for tier in GameData.scene_rosters():
+		for team in tier["teams"]:
+			if team["name"] == result["opponent"]:
+				for j in range(5):
+					names[5+j] = team["players"][j]
+	var lobby: Dictionary = result.get("lobby", {})
+	var profiles: Array = []
+	if not lobby.is_empty():
+		profiles = lobby["ours"] + lobby["theirs"]
+	var players: Array[Dictionary] = []
+	for i in range(10):
+		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
+		players.append({"id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "role": ROLES[i % 5], "team": 0 if i < 5 else 1, "kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0})
+	var skill := clampf(float(career.get("skill", 34.0)), 0.0, 100.0)
+	var rounds: Array = result["rounds"]
+	for round_data in rounds:
+		var kills: Array[int] = [int(round_data["our_kills"]), int(round_data["enemy_kills"])]
+		var rk: Array[int] = []
+		var rd: Array[int] = []
+		var ra: Array[int] = []
+		rk.resize(10)
+		rd.resize(10)
+		ra.resize(10)
+		rk.fill(0)
+		rd.fill(0)
+		ra.fill(0)
+		for side in range(2):
+			var start := side * 5
+			var victims: Array[int] = [0, 1, 2, 3, 4]
+			for j in range(kills[side]):
+				var shooter := start + rng.randi_range(0, 4)
+				if profiles.size() == 10:
+					var candidates: Array[int] = []
+					for k in range(start, start+5):
+						for weight in range(maxi(1, roundi(float(profiles[k]["skill"])/12.0))):
+							candidates.append(k)
+					shooter = candidates[rng.randi_range(0, candidates.size()-1)]
+				elif side == 0 and rng.randf() < skill / 400.0:
+					shooter = 0
+				var victim_index := rng.randi_range(0, victims.size() - 1)
+				var victim: int = (1 - side) * 5 + victims[victim_index]
+				victims.remove_at(victim_index)
+				rk[shooter] += 1
+				rd[victim] = 1
+				players[shooter]["damage"] += rng.randi_range(70, 100)
+				if rng.randf() < (0.32 + skill * 0.003 if shooter == 0 else 0.44):
+					players[shooter]["headshots"] += 1
+				if rng.randf() < 0.38:
+					var helper := start + (shooter - start + rng.randi_range(1, 4)) % 5
+					ra[helper] += 1
+					players[helper]["damage"] += rng.randi_range(10, 30)
+		for i in range(10):
+			players[i]["kills"] += rk[i]
+			players[i]["deaths"] += rd[i]
+			players[i]["assists"] += ra[i]
+			if rk[i] >= 2:
+				players[i]["multi"] += 1
+			if rk[i] > 0 or ra[i] > 0 or rd[i] == 0:
+				players[i]["kas"] += 1
+	var count := maxf(1.0, float(rounds.size()))
+	for player in players:
+		player["rating"] = snappedf(clampf(0.55 + float(player["kills"]) / count * 0.75 - float(player["deaths"]) / count * 0.32 + float(player["assists"]) / count * 0.25 + float(player["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
+	return players
+
+static func record(career: Dictionary, result: Dictionary) -> void:
+	var personal: Dictionary = result["scoreboard"][0]
+	var totals: Dictionary = career.get("stats_totals", {})
+	if totals.is_empty():
+		totals = empty_stats()
+	var maps: Dictionary = career.get("map_stats", {})
+	var map_name := str(result["map"])
+	var map_data: Dictionary = maps.get(map_name, empty_stats())
+	for bucket in [totals, map_data]:
+		bucket["matches"] += 1
+		bucket["wins"] += int(bool(result["won"]))
+		bucket["rounds"] += result["rounds"].size()
+		bucket["round_wins"] += int(result["our_score"])
+		bucket["overtimes"] += int(result["rounds"].size() > 24)
+		bucket["mvps"] += int(int(result.get("mvp_index", -1)) == 0)
+		for key in ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]:
+			bucket[key] += int(personal[key])
+		bucket["rating_sum"] += float(personal["rating"])
+		bucket["best_kills"] = maxi(int(bucket["best_kills"]), int(personal["kills"]))
+		bucket["best_rating"] = maxf(float(bucket["best_rating"]), float(personal["rating"]))
+		for round_data in result["rounds"]:
+			var prefix := "ct" if round_data["side"] == "CT" else "t"
+			bucket[prefix + "_rounds"] += 1
+			bucket[prefix + "_wins"] += int(round_data["winner"] == "YOU")
+	maps[map_name] = map_data
+	career["stats_totals"] = totals
+	career["map_stats"] = maps
+	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career["elo"]))
+	var archive: Array = career.get("match_archive", [])
+	archive.append({"number": int(career["matches"]), "map": map_name, "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
+	while archive.size() > 200:
+		archive.pop_front()
+	career["match_archive"] = archive
+
+static func rankings(career: Dictionary) -> Array:
+	FaceitWorld.ensure_world(career)
+	var rows: Array = []
+	var table: Array = FaceitWorld.ladder(career)
+	for i in range(table.size()):
+		var p: Dictionary = table[i]
+		var recent: Dictionary = FaceitWorld.stats(p)
+		var count := int(recent["count"])
+		rows.append({"id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"]))})
+	return rows

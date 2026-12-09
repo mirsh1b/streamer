@@ -17,7 +17,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -97,6 +97,30 @@ func _run() -> void:
 	game.call("_close_room")
 	await process_frame
 	assert(not (game.get("find_match_button") as Button).disabled)
+	assert(int(career["stats_totals"]["matches"]) == 1)
+	assert(career["match_archive"].size() == 1)
+	assert(last_match["scoreboard"].size() == 10)
+	game.set("ladder_filter", "T1")
+	game.set("ladder_sort", "K/D")
+	game.call("_show_page", "LADDER")
+	await process_frame
+	await process_frame
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	game.set("ladder_filter", "ALL")
+	game.set("ladder_sort", "ELO")
+	game.call("_show_page", "LADDER")
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/leaderboard-1920x1080.png") == OK)
+	game.call("_show_page", "STATS")
+	await process_frame
+	await process_frame
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/statistics-1920x1080.png") == OK)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	print("PASS: navigation, responsive page widths, search, duplicate guard, selected map, result and save.")
 	quit()
