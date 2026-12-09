@@ -59,7 +59,11 @@ func _with_defaults(parsed: Dictionary) -> Dictionary:
 
 
 func load_career() -> Dictionary:
-	return _with_defaults(_read_recoverable(save_path))
+	var parsed := _read_recoverable(save_path)
+	if active_slot > 0 and parsed.is_empty():
+		push_warning("Selected career is unreadable: " + save_path)
+		return {}
+	return _with_defaults(parsed)
 
 
 func _write(path: String, career: Dictionary) -> bool:

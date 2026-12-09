@@ -24,6 +24,10 @@ jobs:
           include-templates: false
       - name: Import and parse project
         run: godot --headless --editor --path . --quit
+      - name: Check career script compilation
+        run: godot --headless --path . --check-only --script res://scripts/main.gd
+      - name: Verify actual startup from save slots
+        run: timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate Match Engine 2.0 event ledger

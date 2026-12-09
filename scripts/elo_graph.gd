@@ -5,7 +5,9 @@ var values: Array[float] = []
 func set_values(history: Array) -> void:
 	values.clear()
 	for i in range(maxi(0, history.size()-50), history.size()):
-		values.append(float(history[i]["elo"]))
+		var entry: Variant = history[i]
+		if entry is Dictionary and (entry.get("elo") is int or entry.get("elo") is float):
+			values.append(float(entry["elo"]))
 	queue_redraw()
 
 func _ready() -> void:

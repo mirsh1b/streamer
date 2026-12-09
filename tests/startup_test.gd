@@ -1,0 +1,76 @@
+extends SceneTree
+
+const MENU_PATH := "res://scenes/menu.tscn"
+const Data = preload("res://scripts/game_data.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var folder := "user://startup_regression_%d" % Time.get_ticks_usec()
+	saves.set("slot_directory", folder)
+	saves.set("legacy_path", folder.path_join("no_legacy.json"))
+	assert(saves.call("create_slot", 1, "StartupProbe"))
+	var existing: Dictionary = saves.call("load_career")
+	existing["elo"] = 1777
+	existing["day"] = 42
+	existing["matches"] = 3
+	existing["match_archive"] = [{"number": 1, "score": "13:10"}]
+	assert(saves.call("save_career", existing))
+	saves.call("leave_slot")
+	var menu_scene := load(MENU_PATH) as PackedScene
+	assert(menu_scene != null)
+	var menu := menu_scene.instantiate() as Control
+	menu.set("settings_path", folder.path_join("settings.cfg"))
+	menu.set("preferences_path", folder.path_join("ui.cfg"))
+	root.add_child(menu)
+	current_scene = menu
+	await process_frame
+	await process_frame
+	menu.call("_open_slot", 1)
+	for i in range(120):
+		await process_frame
+		if current_scene != menu:
+			break
+	assert(current_scene != menu, "Existing save did not enter the career scene.")
+	assert(bool(current_scene.get("startup_complete")), "Career startup did not finish.")
+	assert(current_scene.visible)
+	assert(current_scene.get("career")["player_name"] == "StartupProbe")
+	assert(int(current_scene.get("career")["elo"]) == 1777)
+	assert(int(current_scene.get("career")["day"]) == 42)
+	assert(current_scene.get("career")["faceit_players"].size() == 1000)
+	var page := current_scene.get("page_container") as Control
+	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/loaded-career.png") == OK)
+	current_scene.queue_free()
+	await process_frame
+	saves.call("leave_slot")
+	assert(saves.call("delete_slot", 1))
+	assert(saves.call("create_slot", 2, "NewProbe"))
+	saves.call("leave_slot")
+	var new_menu := menu_scene.instantiate() as Control
+	new_menu.set("settings_path", folder.path_join("settings.cfg"))
+	new_menu.set("preferences_path", folder.path_join("ui.cfg"))
+	root.add_child(new_menu)
+	current_scene = new_menu
+	await process_frame
+	new_menu.call("_open_slot", 2)
+	for i in range(120):
+		await process_frame
+		if current_scene != new_menu:
+			break
+	assert(current_scene != new_menu)
+	assert(bool(current_scene.get("startup_complete")))
+	assert(current_scene.get("career")["player_name"] == "NewProbe")
+	assert(int(current_scene.get("career")["elo"]) == 650)
+	current_scene.queue_free()
+	await process_frame
+	saves.call("leave_slot")
+	assert(saves.call("delete_slot", 2))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+	print("PASS: actual menu-to-career transition for existing and new saves.")
+	quit()

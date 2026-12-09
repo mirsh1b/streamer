@@ -76,7 +76,7 @@ static func _starter(c: Dictionary, a: String, b: String, day: int) -> String:
 		return tag
 	return ""
 
-static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day: int, final: bool) -> Dictionary:
+static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day: int, is_final: bool) -> Dictionary:
 	var player_tag := _starter(c, a, b, day)
 	# Orient the actual engine with the player's club on side A.
 	if player_tag == b:
@@ -91,7 +91,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 	var wins_b := 0
 	var round_diff := 0
 	var maps: Array = []
-	var target := 2 if final else 1
+	var target := 2 if is_final else 1
 	while wins_a < target and wins_b < target:
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
 		var a_score: int
@@ -118,7 +118,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		round_diff += a_score - b_score
 		maps.append({"map": map_name, "a": a_score, "b": b_score})
 	var winner := a if wins_a > wins_b else b
-	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": final, "player_tag": player_tag}
+	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag}
 
 static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
 	event["matches"].append(match_data)
@@ -137,9 +137,9 @@ static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) ->
 			row["losses"] = int(row["losses"]) + int(tag != winner)
 			row["round_diff"] = int(row["round_diff"]) + int(match_data["round_diff"] if tag == a else -int(match_data["round_diff"]))
 
-static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final: Dictionary) -> void:
-	var champion: String = final["winner"]
-	var runner: String = final["b"] if final["a"] == champion else final["a"]
+static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: Dictionary) -> void:
+	var champion: String = final_result["winner"]
+	var runner: String = final_result["b"] if final_result["a"] == champion else final_result["a"]
 	e["champion"] = champion
 	e["runner_up"] = runner
 	e["finished"] = true
@@ -177,7 +177,7 @@ static func advance(c: Dictionary) -> void:
 		for event in s["events"]:
 			if bool(event["finished"]):
 				continue
-			var stage := day - int(event["start"])
+			var stage: int = int(day) - int(event["start"])
 			if stage >= 0 and stage < PAIRS.size():
 				var pair: Array = PAIRS[stage]
 				_record(s, event, _series(c, event, event["teams"][pair[0]], event["teams"][pair[1]], day, false))

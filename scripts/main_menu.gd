@@ -330,12 +330,52 @@ func _open_slot(slot: int) -> void:
 
 
 func _enter_game() -> void:
+	if transitioning:
+		return
 	transitioning = true
-	if get_tree().change_scene_to_file(MainScene) != OK:
-		transitioning = false
-		SaveManager.leave_slot()
-		status = "Unable to open the career scene."
-		_show_view("SLOTS")
+	var loading := _label("LOADING CAREER... / ЗАГРУЗКА КАРЬЕРЫ...", 17, LIME, true)
+	content.add_child(loading)
+	# Keep the menu visible until the new scene proves that it initialized.
+	_finish_enter_game.call_deferred()
+
+
+func _finish_enter_game() -> void:
+	await get_tree().process_frame
+	var packed := ResourceLoader.load(MainScene) as PackedScene
+	if packed == null:
+		_load_failed("Career scene could not be loaded. Check Godot output.")
+		return
+	var candidate := packed.instantiate() as Control
+	if candidate == null:
+		_load_failed("Career scene could not be instantiated.")
+		return
+	var script: Script = candidate.get_script()
+	if script == null or not script.can_instantiate():
+		candidate.free()
+		_load_failed("Career script did not compile. Check Godot output.")
+		return
+	var tree := get_tree()
+	candidate.hide()
+	candidate.set("preferences_path", preferences_path)
+	tree.root.add_child(candidate)
+	await tree.process_frame
+	if not bool(candidate.get("startup_complete")):
+		var stage := str(candidate.get("startup_stage"))
+		candidate.queue_free()
+		_load_failed("Career initialization stopped: " + stage)
+		return
+	candidate.show()
+	tree.current_scene = candidate
+	hide()
+	queue_free()
+
+
+func _load_failed(reason: String) -> void:
+	transitioning = false
+	SaveManager.leave_slot()
+	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + " Save was not changed."
+	push_error(status)
+	_show_view("SLOTS")
 
 
 func _confirm(title: String, message: String, action: Callable) -> void:

@@ -37,7 +37,7 @@ static func ensure_world(career: Dictionary) -> void:
 		used[nickname] = true
 	var serial := 0
 	while names.size() < POPULATION:
-		var candidate: String = PREFIXES[serial % PREFIXES.size()] + SUFFIXES[floori(float(serial) / PREFIXES.size()) % SUFFIXES.size()]
+		var candidate: String = PREFIXES[serial % PREFIXES.size()] + SUFFIXES[floori(float(serial) / PREFIXES.size()) % SUFFIXES.size()] if serial < PREFIXES.size() * SUFFIXES.size() else "player_%05d" % serial
 		serial += 1
 		if not used.has(candidate):
 			used[candidate] = true

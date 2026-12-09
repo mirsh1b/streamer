@@ -31,6 +31,8 @@ const RED := Color(0.96, 0.31, 0.34, 1.0)
 const BLUE := Color(0.30, 0.70, 0.96, 1.0)
 
 var career: Dictionary = {}
+var startup_complete := false
+var startup_stage := "Reading career save"
 var page_fade: Tween
 var map_cards: Array[Button] = []
 var map_picker_ref: OptionButton
@@ -101,14 +103,22 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 func _ready() -> void:
 	career = SaveManager.load_career()
+	if career.is_empty():
+		startup_stage = "Save could not be read; original files retained"
+		return
+	startup_stage = "Restoring role data"
 	Roles.player_data(career)
+	startup_stage = "Loading FACEIT world"
 	FaceitWorld.ensure_world(career)
+	startup_stage = "Restoring social and season data"
 	FaceitRules.social(career)
 	FaceitRules.sync_season(career)
+	startup_stage = "Restoring contracts and tournaments"
 	ProCareer.state(career)
 	ProCareer.scout(career)
 	Tournaments.state(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
+	startup_stage = "Preparing interface"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = str(prefs["language"])
 	ui_scale = float(prefs["scale"])
@@ -116,7 +126,15 @@ func _ready() -> void:
 	get_window().content_scale_factor = ui_scale
 	theme = InterfaceUI.make_theme()
 	_build_shell()
+	if not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
+		return
+	startup_stage = "Building career overview"
 	_show_page("OVERVIEW")
+	if page_container.get_child_count() == 0:
+		return
+	startup_stage = "Ready"
+	startup_complete = true
+	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
 
 
 func _build_shell() -> void:
