@@ -1,0 +1,100 @@
+extends SceneTree
+
+const GameData = preload("res://scripts/game_data.gd")
+const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const FaceitWorld = preload("res://scripts/faceit_world.gd")
+
+func _initialize() -> void:
+	var career := GameData.fresh_career()
+	var simulator := MatchSimulator.new()
+	var rounds_checked := 0
+	var kinds := {}
+	var overtime := 0
+	for seed_value in range(1, 121):
+		var result := simulator.simulate_match(career, "MIRAGE", seed_value)
+		assert(result["engine_version"] == 2)
+		if result["rounds"].size() > 24:
+			overtime += 1
+		var board: Array = result["scoreboard"]
+		var totals: Array[Dictionary] = []
+		for i in range(10):
+			totals.append({"kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0})
+		var prior: Array[int] = [0, 0]
+		for entry in result["rounds"]:
+			var n := int(entry["number"])
+			var alive: Array[bool] = [true, true, true, true, true, true, true, true, true, true]
+			var planted := false
+			var kill_counts: Array[int] = [0, 0]
+			var damage: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+			for purchase in entry["purchases"]:
+				assert(int(purchase["cash_before"]) - int(purchase["spent"]) == int(purchase["cash_after_buy"]))
+				assert(int(purchase["cash_after_buy"]) >= 0 and int(purchase["cash_end"]) <= 16000)
+				assert(int(purchase["utility"]) <= 2)
+				if n == 1 or n == 13:
+					assert(int(purchase["cash_before"]) == 800 and purchase["weapon"] == "PISTOL")
+				if n >= 25 and (n - 25) % 3 == 0:
+					assert(int(purchase["cash_before"]) == 10000)
+			for event in entry["events"]:
+				var kind := str(event["type"])
+				kinds[kind] = int(kinds.get(kind, 0)) + 1
+				var actor := int(event["actor"])
+				var target := int(event["target"])
+				if actor >= 0:
+					assert(alive[actor], "A dead player cannot act.")
+				if kind == "plant":
+					assert(not planted)
+					planted = true
+				elif kind == "defuse" or kind == "explode":
+					assert(planted, "Objective event requires a prior plant.")
+				elif kind == "kill":
+					assert(alive[target] and (actor < 5) != (target < 5))
+					alive[target] = false
+					kill_counts[0 if actor < 5 else 1] += 1
+				if event.has("damage"):
+					damage[actor] += int(event["damage"])
+			assert(kill_counts[0] == entry["our_kills"] and kill_counts[1] == entry["enemy_kills"])
+			var side := 0 if entry["winner"] == "YOU" else 1
+			prior[side] += 1
+			assert(prior[0] == entry["our_score"] and prior[1] == entry["enemy_score"])
+			for i in range(10):
+				var delta: Dictionary = entry["player_rounds"][i]
+				assert(int(delta["deaths"]) == int(not alive[i]))
+				assert(int(delta["damage"]) == damage[i])
+				for key in totals[i]:
+					totals[i][key] += int(delta[key])
+			rounds_checked += 1
+		for i in range(10):
+			for key in totals[i]:
+				assert(totals[i][key] == int(board[i][key]), "Scoreboard must be the sum of round actions.")
+		assert(prior[0] == result["our_score"] and prior[1] == result["enemy_score"])
+		assert(simulator.play_round().is_empty(), "Finished match cannot advance.")
+	for kind in ["kill", "plant", "defuse", "explode", "flash", "grenade", "clutch"]:
+		assert(kinds.has(kind), "Missing event: " + kind)
+	assert(overtime > 0)
+	var a := MatchSimulator.new()
+	var b := MatchSimulator.new()
+	var first := a.start_match(career, "MIRAGE", 42)
+	var second := b.start_match(career, "MIRAGE", 42)
+	assert(first["rounds"].is_empty() and second["rounds"].is_empty(), "Live start must not precompute the result.")
+	var same_a := a.play_round()
+	var same_b := b.play_round()
+	assert(same_a == same_b, "Fixed seed must reproduce the same actions.")
+	var original := same_a.duplicate(true)
+	var next_a := a.play_round("FAST", "SAVE")
+	var next_b := b.play_round("DEFAULT", "FORCE")
+	assert(next_a["tactic"] == "FAST" and next_a["buy_mode"] == "SAVE")
+	assert(next_a["purchases"] != next_b["purchases"], "Buy decisions must affect actual equipment and cash.")
+	assert(first["rounds"][0] == original, "Later decisions cannot rewrite resolved rounds.")
+	while not a.finished:
+		a.play_round()
+	while not b.finished:
+		b.play_round()
+	var world := GameData.fresh_career()
+	FaceitWorld.ensure_world(world)
+	var lobby := FaceitWorld.make_lobby(world, [], "ANCIENT", 77)
+	var played := simulator.simulate_match(world, "ANCIENT", 77, lobby)
+	FaceitWorld.apply_match(world, lobby, played)
+	for p in played["scoreboard"]:
+		assert(played["player_stats"][p["id"]]["kills"] == p["kills"])
+	print("PASS: %d event-driven rounds, %d overtimes, event types %s, deterministic state, tactical purchases, scoreboard conservation and FACEIT settlement." % [rounds_checked, overtime, kinds.keys()])
+	quit()

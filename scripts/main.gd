@@ -67,6 +67,15 @@ var queue_generation := 0
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
 var room_stage := "WARMUP"
 var room_note_label: Label
+var room_simulator: MatchSimulator
+var room_paused := false
+var room_speed := 1.0
+var room_tactic := "BALANCED"
+var room_buy := "AUTO"
+var room_pause_button: Button
+var room_cells: Array = []
+var room_journal: TextEdit
+var room_journal_round := -1
 const SEARCH_MIN_SECONDS := 4
 const SEARCH_MAX_SECONDS := 8
 const ACCEPT_SECONDS := 15
@@ -239,6 +248,10 @@ func _show_page(page_id: String) -> void:
 	room_score_label = null
 	room_phase_label = null
 	room_note_label = null
+	room_pause_button = null
+	room_cells.clear()
+	room_journal = null
+	room_journal_round = -1
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
@@ -749,27 +762,137 @@ func _accept_match() -> void:
 	room_open = true
 	room_round = 0
 	room_stage = "WARMUP"
+	room_paused = false
+	room_speed = 1.0
+	room_tactic = "BALANCED"
+	room_buy = "AUTO"
 	scoreboard_sort = "RATING"
 	scoreboard_ascending = false
-	var simulator := MatchSimulator.new()
-	room_result = simulator.simulate_match(career, str(pending_lobby["map"]), -1, pending_lobby)
+	pending_lobby["party_ids"] = party_ids.duplicate()
+	room_simulator = MatchSimulator.new()
+	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	_show_page("FACEIT")
 	for remaining in range(int(WARMUP_SECONDS), 0, -1):
 		room_stage = "WARMUP · %ds" % remaining
 		_update_room_score()
-		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-	var rounds: Array = room_result["rounds"]
-	for i in range(rounds.size()):
-		if i == 12 or i == 24:
-			room_stage = "HALFTIME · SIDE SWITCH" if i == 12 else "OVERTIME · MR3"
+		await _wait_room(1.0)
+	while not room_simulator.finished:
+		if room_round == 12 or (room_round >= 24 and (room_round - 24) % 3 == 0):
+			room_stage = "HALFTIME · SIDE SWITCH" if room_round == 12 else ("OVERTIME · MR3" if room_round == 24 else "OVERTIME · SIDE SWITCH")
 			_update_room_score()
-			await get_tree().create_timer(BREAK_SECONDS * match_pacing_scale).timeout
+			await _wait_room(BREAK_SECONDS)
 		room_stage = "LIVE"
 		_update_room_score()
-		await get_tree().create_timer(ROUND_SECONDS * match_pacing_scale).timeout
-		room_round = i + 1
+		await _wait_room(ROUND_SECONDS)
+		room_simulator.play_round(room_tactic, room_buy)
+		room_round = room_result["rounds"].size()
 		_update_room_score()
 	_finish_match(room_result)
+	room_simulator = null
+
+
+func _wait_room(seconds: float) -> void:
+	var remaining := seconds * match_pacing_scale
+	while remaining > 0.0:
+		await get_tree().process_frame
+		if not room_paused:
+			remaining -= get_process_delta_time() * room_speed
+
+
+func _toggle_room_pause() -> void:
+	room_paused = not room_paused
+	if is_instance_valid(room_pause_button):
+		room_pause_button.text = "RESUME" if room_paused else "PAUSE"
+	_update_room_score()
+
+
+func _room_option(parent: Control, heading: String, choices: Array, current: int, callback: Callable) -> void:
+	var group := VBoxContainer.new()
+	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(group)
+	group.add_child(_label(heading, 10, MUTED, true))
+	var option := OptionButton.new()
+	option.custom_minimum_size.y = 36
+	for value in choices:
+		option.add_item(str(value))
+	option.select(maxi(0, current))
+	option.item_selected.connect(callback)
+	group.add_child(option)
+
+
+func _build_match_controls() -> void:
+	var box := _card(page_container, "MATCH CONTROL", "Changes affect the next unresolved round.", 0)
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 10)
+	box.add_child(controls)
+	var speeds := [0.5, 1.0, 2.0, 4.0]
+	_room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x"], speeds.find(room_speed), func(i: int) -> void: room_speed = float(speeds[i]))
+	_room_option(controls, "TACTIC", MatchSimulator.TACTICS, MatchSimulator.TACTICS.find(room_tactic), func(i: int) -> void: room_tactic = MatchSimulator.TACTICS[i])
+	_room_option(controls, "BUY PLAN", MatchSimulator.BUY_MODES, MatchSimulator.BUY_MODES.find(room_buy), func(i: int) -> void: room_buy = MatchSimulator.BUY_MODES[i])
+	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
+	controls.add_child(room_pause_button)
+
+
+func _build_live_board() -> void:
+	var box := _card(page_container, "LIVE SCOREBOARD", "K / D / A · average damage per round · simulated rating · current round loadout", 0)
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 3)
+	box.add_child(grid)
+	for heading in ["PLAYER", "ROLE", "K", "D", "A", "ADR", "RTG", "LOADOUT / CASH"]:
+		grid.add_child(_label(heading, 11, MUTED, true))
+	for player in room_result.get("scoreboard", []):
+		var cells: Array[Label] = []
+		for j in range(8):
+			var cell := _label("", 12, ACCENT if player["id"] == "you" else (TEXT if int(player["team"]) == 0 else BLUE), j == 0)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if j == 0:
+				cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			grid.add_child(cell)
+			cells.append(cell)
+		room_cells.append(cells)
+
+
+func _build_round_journal() -> void:
+	var box := _card(page_container, "ROUND JOURNAL", "All resolved rounds · buy, duels, utility and objectives", 0)
+	room_journal = TextEdit.new()
+	room_journal.editable = false
+	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	room_journal.custom_minimum_size.y = 205
+	room_journal.add_theme_font_size_override("font_size", 12)
+	box.add_child(room_journal)
+	room_journal_round = -1
+
+
+func _refresh_live_details() -> void:
+	var board: Array = room_result.get("scoreboard", [])
+	var rounds: Array = room_result.get("rounds", [])
+	var purchases: Array = []
+	if room_round > 0 and room_round <= rounds.size():
+		purchases = rounds[room_round - 1].get("purchases", [])
+	for i in range(mini(board.size(), room_cells.size())):
+		var p: Dictionary = board[i]
+		var gear := "—"
+		if i < purchases.size():
+			var buy: Dictionary = purchases[i]
+			gear = "%s · $%d" % [buy["weapon"], int(buy["cash_end"])]
+		var values := [str(p["name"]), str(p["role"]), str(p["kills"]), str(p["deaths"]), str(p["assists"]), "%.0f" % (float(p["damage"]) / maxf(1.0, float(room_round))), "%.2f" % float(p["rating"]), gear]
+		for j in range(values.size()):
+			var cell: Label = room_cells[i][j]
+			if is_instance_valid(cell):
+				cell.text = values[j]
+	if is_instance_valid(room_journal) and room_journal_round != room_round:
+		var lines := PackedStringArray()
+		for i in range(mini(room_round, rounds.size())):
+			var entry: Dictionary = rounds[i]
+			lines.append("R%02d · %s · %d:%d · %s" % [int(entry["number"]), entry["side"], int(entry["our_score"]), int(entry["enemy_score"]), entry["note"]])
+			for event in entry.get("events", []):
+				lines.append("  " + str(event["text"]))
+		room_journal.text = "\n".join(lines) if not lines.is_empty() else "Waiting for round one..."
+		room_journal.set_caret_line(maxi(0, room_journal.get_line_count() - 1))
+		room_journal_round = room_round
 
 
 func _request_rematch() -> void:
@@ -889,10 +1012,16 @@ func _build_match_room() -> void:
 	b.add_child(VisualAssets.view(VisualAssets.logo(str(lobby["theirs"][0]["id"])), Vector2(40, 40)))
 	b.add_child(_label("AVG ELO %.0f" % float(lobby["enemy_avg"]), 17, TEXT, true))
 	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
-	if not match_busy:
-		StatsUI.build_scoreboard(self, page_container, room_result)
-		FaceitUI.post_match(self, page_container, room_result)
-		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
+	if match_busy:
+		_build_match_controls()
+		_build_live_board()
+		_build_round_journal()
+		_update_room_score()
+		return
+	StatsUI.build_scoreboard(self, page_container, room_result)
+	FaceitUI.post_match(self, page_container, room_result)
+	_build_round_journal()
+	page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
 	page_container.add_child(columns)
@@ -945,6 +1074,9 @@ func _update_room_score() -> void:
 			room_note_label.text = str(entry["note"])
 	if match_busy and (room_stage != "LIVE" or room_round == 0):
 		room_phase_label.text = room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE"
+	if match_busy and room_paused:
+		room_phase_label.text = "PAUSED · " + room_phase_label.text.trim_prefix("PAUSED · ")
+	_refresh_live_details()
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)

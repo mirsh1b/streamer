@@ -115,6 +115,26 @@ func _run() -> void:
 	game.call("_accept_match")
 	game.call("_accept_match")
 	assert(int(game.get("room_round")) == 0, "Warmup must precede round one.")
+	assert(game.get("room_result")["rounds"].is_empty(), "Live match must not be pre-simulated.")
+	game.call("_toggle_room_pause")
+	await create_timer(0.35).timeout
+	assert(int(game.get("room_round")) == 0, "Paused match must not advance.")
+	game.set("room_speed", 2.0)
+	game.set("room_tactic", "FAST")
+	game.set("room_buy", "SAVE")
+	game.call("_toggle_room_pause")
+	for attempt in range(30):
+		if int(game.get("room_round")) > 0:
+			break
+		await create_timer(0.05).timeout
+	assert(int(game.get("room_round")) > 0, "Resumed match must advance.")
+	assert(game.get("room_result")["rounds"][0]["buy_mode"] == "SAVE")
+	assert(game.get("room_result")["rounds"][0]["tactic"] == "FAST")
+	assert(game.get("room_cells").size() == 10, "All players must have live scoreboard rows.")
+	assert((game.get("room_journal") as TextEdit).text.contains("R01"))
+	game.set("room_buy", "AUTO")
+	game.set("room_tactic", "BALANCED")
+	game.set("room_speed", 1.0)
 	await process_frame
 	await process_frame
 	var room_scroll := game.get("page_scroll") as ScrollContainer

@@ -2,198 +2,389 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
-const CareerStats = preload("res://scripts/career_stats.gd")
+const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
+const MAP_BONUS = {"MIRAGE": 2.0, "INFERNO": 1.0, "ANCIENT": 3.0, "NUKE": 4.0, "ANUBIS": -1.0}
+const TACTICS = ["BALANCED", "FAST", "DEFAULT"]
+const BUY_MODES = ["AUTO", "FORCE", "SAVE"]
+const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
+var rng := RandomNumberGenerator.new()
+var result: Dictionary = {}
+var players: Array[Dictionary] = []
+var score: Array[int] = [0, 0]
+var morale: Array[float] = [0.0, 0.0]
+var cohesion: Array[float] = [0.0, 0.0]
+var loss_streak: Array[int] = [0, 0]
+var starts_ct := false
+var our_elo := 650
+var enemy_elo := 650
+var finished := false
 
-const MAP_BONUS := {
-	"MIRAGE": 8.0,
-	"INFERNO": 3.0,
-	"ANCIENT": 6.0,
-	"NUKE": -2.0,
-	"ANUBIS": 1.0
-}
-
-const ROUND_NOTES := [
-	"FAST EXECUTE",
-	"CLUTCH CONVERSION",
-	"EARLY PICK",
-	"RETAKE SUCCESS",
-	"UTILITY DAMAGE",
-	"LAST-SECOND DEFUSE",
-	"ECONOMY BREAK"
-]
-
-
+# The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
+	start_match(career, map_name, seed, lobby)
+	while not finished:
+		play_round()
+	return result
+
+func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
 	if seed >= 0:
 		rng.seed = seed
 	else:
 		rng.randomize()
-
-	var our_elo := int(career.get("elo", 650))
-	var player_skill := clampf(float(career.get("skill", 34.0)), 0.0, 100.0)
-	var opponent_elo := clampi(our_elo + rng.randi_range(-90, 90), 450, 2800)
-	var opponent_tier := GameData.tier_for_elo(opponent_elo)
-	var opponent_name := _opponent_name(opponent_tier, rng)
-
-	var opponent_skill := clampf(30.0 + float(opponent_elo - 650) * 0.035, 30.0, 92.0)
-	var our_power := 800.0 + float(our_elo) * 0.35 + player_skill * 0.5
-	var enemy_power := 800.0 + float(opponent_elo) * 0.35 + opponent_skill * 0.5 + rng.randf_range(-18.0, 18.0)
+	score = [0, 0]
+	morale = [0.0, 0.0]
+	loss_streak = [0, 0]
+	cohesion = [0.0, 0.0]
+	finished = false
+	players = []
+	our_elo = int(career.get("elo", 650))
+	enemy_elo = clampi(our_elo + rng.randi_range(-90, 90), 450, 2800)
+	var profiles: Array = []
 	if not lobby.is_empty():
 		our_elo = roundi(float(lobby["our_avg"]))
-		opponent_elo = roundi(float(lobby["enemy_avg"]))
-		opponent_tier = GameData.tier_for_elo(opponent_elo)
-		opponent_name = "team_" + str(lobby["theirs"][0]["name"])
-		our_power = 800.0 + float(lobby["our_avg"]) * 0.35 + player_skill * 0.5
-		enemy_power = 800.0 + float(lobby["enemy_avg"]) * 0.35 + clampf(30.0 + float(opponent_elo - 650) * 0.035, 30.0, 92.0) * 0.5
-	var map_key := map_name.to_upper()
-	var map_bonus: float = MAP_BONUS.get(map_key, 0.0)
-	var starts_ct := rng.randf() >= 0.5
+		enemy_elo = roundi(float(lobby["enemy_avg"]))
+		profiles = lobby["ours"] + lobby["theirs"]
+	var tier := GameData.tier_for_elo(enemy_elo)
+	var opponent := _opponent_name(tier)
+	if profiles.size() == 10:
+		opponent = "team_" + str(profiles[5]["name"])
+	var names: Array = [str(career.get("player_name", "ROOKIE")), "f0x", "mellow", "rune", "vex", "enemy-1", "enemy-2", "enemy-3", "enemy-4", "enemy-5"]
+	for level in GameData.scene_rosters():
+		for team in level["teams"]:
+			if team["name"] == opponent:
+				for j in range(5):
+					names[5 + j] = team["players"][j]
+	var board: Array[Dictionary] = []
+	for i in range(10):
+		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
+		var team_index := 0 if i < 5 else 1
+		var elo := int(profile.get("elo", our_elo if team_index == 0 else enemy_elo))
+		var skill := float(profile.get("skill", clampf(30.0 + float(elo - 650) * 0.035, 18.0, 95.0)))
+		if i == 0:
+			skill = float(career.get("skill", skill))
+		var role := str(profile.get("role", ROLES[i % 5]))
+		if not ROLES.has(role):
+			role = ROLES[i % 5]
+		var row := {"id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		for key in COUNTERS:
+			row[key] = 0
+		board.append(row)
+		players.append({"skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": rng.randf_range(-6.0, 6.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+	for team_index in range(2):
+		var mean := float(our_elo if team_index == 0 else enemy_elo)
+		var spread := 0.0
+		for i in range(team_index * 5, team_index * 5 + 5):
+			spread += absf(float(players[i]["elo"]) - mean) / 5.0
+		cohesion[team_index] = clampf(0.75 - spread / 650.0, 0.2, 0.9)
+	if profiles.size() == 10:
+		var party: Array = lobby.get("party_ids", [])
+		for i in range(1, 5):
+			if party.has(profiles[i].get("id", "")):
+				cohesion[0] = minf(1.0, cohesion[0] + 0.10)
+	starts_ct = rng.randf() >= 0.5
+	result = {"engine_version": 2, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
+	return result
 
-	var score: Array[int] = [0, 0]
-	var rounds: Array[Dictionary] = []
+func _reset_economy(amount: int) -> void:
+	loss_streak = [0, 0]
+	for p in players:
+		p["money"] = amount
+		p["saved"] = false
+		p["weapon"] = "PISTOL"
+		p["armor"] = false
+		p["utility"] = 0
+		p["kit"] = false
 
-	for round_index in range(24):
-		if score[0] >= 13 or score[1] >= 13:
-			break
+func _spend(p: Dictionary, amount: int) -> bool:
+	if int(p["money"]) < amount:
+		return false
+	p["money"] -= amount
+	return true
 
-		var our_ct: bool = starts_ct if round_index < 12 else not starts_ct
-		var side_bonus := 10.0 if our_ct else -5.0
-		var difference := our_power - enemy_power + map_bonus + side_bonus + rng.randf_range(-125.0, 125.0)
-		var win_chance := clampf(0.5 + difference / 610.0, 0.13, 0.87)
-		var our_round := rng.randf() < win_chance
-		if our_round:
-			score[0] += 1
-		else:
-			score[1] += 1
+func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
+	var p: Dictionary = players[i]
+	var before := int(p["money"])
+	if not p["saved"]:
+		p["weapon"] = "PISTOL"
+		p["armor"] = false
+		p["kit"] = false
+	p["utility"] = 0
+	if pistol:
+		if mode != "SAVE":
+			p["armor"] = _spend(p, 650)
+	elif mode != "SAVE":
+		var role: String = result["scoreboard"][i]["role"]
+		var force := mode == "FORCE"
+		if p["weapon"] == "PISTOL" or p["weapon"] == "SMG":
+			if role == "AWP" and int(p["money"]) >= 5600 and _spend(p, 4750):
+				p["weapon"] = "AWP"
+			elif int(p["money"]) >= (2700 if force else 3700) and _spend(p, 2700):
+				p["weapon"] = "RIFLE"
+			elif (force or int(p["money"]) >= 2400) and _spend(p, 1250):
+				p["weapon"] = "SMG"
+		if p["weapon"] != "PISTOL" and not p["armor"]:
+			p["armor"] = _spend(p, 650)
+		if p["weapon"] != "PISTOL" or force:
+			for j in range(maxi(0, 2 - int(p["utility"]))):
+				if _spend(p, 300):
+					p["utility"] += 1
+			if ct and not p["kit"]:
+				p["kit"] = _spend(p, 400)
+	return {"player": i, "weapon": p["weapon"], "armor": p["armor"], "utility": p["utility"], "kit": p["kit"], "cash_before": before, "spent": before - int(p["money"]), "cash_after_buy": p["money"]}
 
-		var note := _round_note(rng, our_round)
-		if round_index == 11:
-			note = "HALFTIME · SIDE SWITCH"
-		rounds.append({
-			"number": rounds.size() + 1,
-			"winner": "YOU" if our_round else "OPPONENT",
-			"our_score": score[0],
-			"enemy_score": score[1],
-			"side": "CT" if our_ct else "T",
-			"note": note,
-			"our_kills": rng.randi_range(2, 5) if our_round else rng.randi_range(0, 4),
-			"enemy_kills": rng.randi_range(0, 4) if our_round else rng.randi_range(2, 5)
-		})
+func _power(i: int, step: int, ct: bool, tactic: String) -> float:
+	var p: Dictionary = players[i]
+	var side_index := 0 if i < 5 else 1
+	var role: String = result["scoreboard"][i]["role"]
+	var weapon_power: float = {"PISTOL": 0.0, "SMG": 9.0, "RIFLE": 19.0, "AWP": 23.0}.get(p["weapon"], 0.0)
+	var value := 18.0 + float(p["skill"]) * 0.85 + float(int(p["elo"]) - 650) * 0.012 + float(p["form"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	value += 5.0 if p["armor"] else 0.0
+	value += float(p["utility"]) * 2.0
+	value += 6.0 if role == "ENTRY" and step < 3 else 0.0
+	value += 4.0 if role == "AWP" and p["weapon"] == "AWP" else 0.0
+	value += float(MAP_BONUS.get(str(result["map"]).to_upper(), 0.0)) if ct else 0.0
+	if tactic == "FAST":
+		value += 5.0 if step < 3 else -4.0
+	elif tactic == "DEFAULT":
+		value += -2.0 if step < 3 else 4.0
+	return maxf(8.0, value)
 
-	if score[0] == 12 and score[1] == 12:
-		var overtime_score: Array[int] = [0, 0]
-		var overtime_start_ct := not starts_ct
-		for overtime_index in range(180):
-			if _overtime_complete(overtime_score):
-				break
+func _pick(alive: Array, powers: Array[float]) -> int:
+	var total := 0.0
+	for index in alive:
+		total += powers[int(index)]
+	var roll := rng.randf() * total
+	for index in alive:
+		roll -= powers[int(index)]
+		if roll <= 0.0:
+			return int(index)
+	return int(alive.back())
 
-			var our_ct: bool = overtime_start_ct if overtime_index % 6 < 3 else not overtime_start_ct
-			var side_bonus := 10.0 if our_ct else -5.0
-			var difference := our_power - enemy_power + map_bonus + side_bonus + rng.randf_range(-125.0, 125.0)
-			var win_chance := clampf(0.5 + difference / 610.0, 0.13, 0.87)
-			var our_round := rng.randf() < win_chance
-			if our_round:
-				overtime_score[0] += 1
-			else:
-				overtime_score[1] += 1
+func _name(i: int) -> String:
+	return str(result["scoreboard"][i]["name"])
 
-			rounds.append({
-				"number": rounds.size() + 1,
-				"winner": "YOU" if our_round else "OPPONENT",
-				"our_score": 12 + overtime_score[0],
-				"enemy_score": 12 + overtime_score[1],
-				"side": "CT" if our_ct else "T",
-				"note": "OVERTIME · " + _round_note(rng, our_round),
-				"our_kills": rng.randi_range(2, 5) if our_round else rng.randi_range(0, 4),
-				"enemy_kills": rng.randi_range(0, 4) if our_round else rng.randi_range(2, 5)
-			})
+func _event(events: Array, kind: String, actor: int, target: int, message: String, extra: Dictionary = {}) -> void:
+	var e := {"type": kind, "actor": actor, "target": target, "text": message}
+	e.merge(extra)
+	events.append(e)
 
-		if not _overtime_complete(overtime_score):
-			var forced_winner := 0 if our_power >= enemy_power else 1
-			while not _overtime_complete(overtime_score):
-				if forced_winner == 0:
-					overtime_score[0] += 1
+func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dictionary:
+	if finished or result.is_empty():
+		return {}
+	if not TACTICS.has(tactic):
+		tactic = "BALANCED"
+	if not BUY_MODES.has(buy_mode):
+		buy_mode = "AUTO"
+	var index: int = result["rounds"].size()
+	var our_ct := starts_ct if index < 12 else not starts_ct
+	if index >= 24:
+		our_ct = not starts_ct if (index - 24) % 6 < 3 else starts_ct
+	var ct_team := 0 if our_ct else 1
+	var t_team := 1 - ct_team
+	var pistol := index == 0 or index == 12
+	if pistol:
+		_reset_economy(800)
+	elif index >= 24 and (index - 24) % 3 == 0:
+		_reset_economy(10000)
+	var enemy_tactic: String = TACTICS[rng.randi_range(0, TACTICS.size() - 1)]
+	var buys: Array = []
+	var events: Array = []
+	var deltas: Array[Dictionary] = []
+	var alive: Array = [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+	var team_buy: Array[int] = [0, 0]
+	var team_rifles: Array[int] = [0, 0]
+	for i in range(10):
+		var team_index := 0 if i < 5 else 1
+		var buy := _buy(i, buy_mode if team_index == 0 else "AUTO", pistol, team_index == ct_team)
+		buys.append(buy)
+		team_buy[team_index] += int(buy["spent"])
+		team_rifles[team_index] += int(buy["weapon"] != "PISTOL")
+		deltas.append({"kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0, "traded": false})
+	var site := "A" if rng.randf() < 0.5 else "B"
+	_event(events, "buy", -1, -1, "BUY · $%d vs $%d · %s / %s" % [team_buy[0], team_buy[1], buy_mode, tactic])
+	var planted := false
+	var plant_step := -1
+	var winner := -1
+	var reason := ""
+	var last_killer := -1
+	var last_loser := -1
+	var last_victim := -1
+	var clutch: Array[int] = [-1, -1]
+	var step := 0
+	while winner == -1:
+		if alive[0].is_empty() or alive[1].is_empty():
+			if alive[ct_team].is_empty():
+				winner = t_team
+				reason = "ELIMINATION"
+			elif planted:
+				var defuser: int = alive[ct_team][0]
+				for member in alive[ct_team]:
+					if players[member]["kit"]:
+						defuser = member
+						break
+				if step - plant_step <= (4 if players[defuser]["kit"] else 3):
+					winner = ct_team
+					reason = "DEFUSE"
+					_event(events, "defuse", defuser, -1, "%s defused · %s site" % [_name(defuser), site])
 				else:
-					overtime_score[1] += 1
-				rounds.append({
-					"number": rounds.size() + 1,
-					"winner": "YOU" if forced_winner == 0 else "OPPONENT",
-					"our_score": 12 + overtime_score[0],
-					"enemy_score": 12 + overtime_score[1],
-					"side": "CT",
-					"note": "OVERTIME · DECIDER",
-					"our_kills": 4 if forced_winner == 0 else 1,
-					"enemy_kills": 1 if forced_winner == 0 else 4
-				})
+					winner = t_team
+					reason = "BOMB EXPLODED"
+					_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
+			else:
+				winner = ct_team
+				reason = "ELIMINATION"
+			break
+		# A plant is a real objective: subsequent eliminations alone may not win the round.
+		var t_tactic: String = tactic if t_team == 0 else enemy_tactic
+		if not planted and step >= 2 and rng.randf() < (0.50 if t_tactic == "FAST" else 0.34):
+			var planter: int = alive[t_team].back()
+			planted = true
+			plant_step = step
+			_event(events, "plant", planter, -1, "%s planted · %s site" % [_name(planter), site])
+			players[planter]["money"] = mini(16000, int(players[planter]["money"]) + 300)
+		if planted and step - plant_step >= 4:
+			winner = t_team
+			reason = "BOMB EXPLODED"
+			_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
+			break
+		if not planted and step >= 6 and rng.randf() < 0.25:
+			winner = ct_team
+			reason = "TIME EXPIRED"
+			_event(events, "time", -1, -1, "Round timer expired")
+			break
+		for side in range(2):
+			if alive[side].size() == 1 and alive[1 - side].size() >= 2:
+				clutch[side] = int(alive[side][0])
+		var powers: Array[float] = []
+		for i in range(10):
+			var side := 0 if i < 5 else 1
+			powers.append(_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic))
+		var first := _pick(alive[0], powers)
+		var second := _pick(alive[1], powers)
+		var chance := clampf(0.5 + (powers[first] - powers[second]) / 125.0, 0.08, 0.92)
+		var killer := first if rng.randf() < chance else second
+		var victim := second if killer == first else first
+		var trade := false
+		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < 0.17 + cohesion[last_loser] * 0.22:
+			killer = _pick(alive[last_loser], powers)
+			victim = last_killer
+			trade = true
+		# Extremely long overtime is bounded without fabricating scoreboard kills.
+		# The emergency decider uses the stronger roster's duel advantage.
+		if index >= 204:
+			var advantaged := 0 if our_elo >= enemy_elo else 1
+			killer = first if advantaged == 0 else second
+			victim = second if advantaged == 0 else first
+			trade = false
+		if trade and last_victim >= 0:
+			deltas[last_victim]["traded"] = true
+		var attacking := 0 if killer < 5 else 1
+		var defending := 1 - attacking
+		var helper := -1
+		var utility := false
+		var flash := false
+		for member in alive[attacking]:
+			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < 0.32:
+				helper = member
+				players[member]["utility"] -= 1
+				utility = true
+				flash = str(result["scoreboard"][member]["role"]) == "SUPPORT" or rng.randf() < 0.35
+				break
+		if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
+			for member in alive[attacking]:
+				if member != killer:
+					helper = member
+					break
+		var assist_damage := 0
+		if helper >= 0:
+			assist_damage = 0 if flash else rng.randi_range(22, 38)
+			deltas[helper]["assists"] += 1
+			deltas[helper]["damage"] += assist_damage
+			_event(events, "flash" if flash else ("grenade" if utility else "assist"), helper, victim, "%s · %s on %s" % [_name(helper), "flash assist" if flash else ("utility damage" if utility else "damage assist"), _name(victim)], {"damage": assist_damage})
+		deltas[killer]["kills"] += 1
+		deltas[killer]["damage"] += 100 - assist_damage
+		deltas[victim]["deaths"] += 1
+		var hs := rng.randf() < clampf(0.30 + float(players[killer]["skill"]) * 0.003, 0.30, 0.65)
+		deltas[killer]["headshots"] += int(hs)
+		alive[defending].erase(victim)
+		players[killer]["money"] = mini(16000, int(players[killer]["money"]) + (100 if players[killer]["weapon"] == "AWP" else (600 if players[killer]["weapon"] == "SMG" else 300)))
+		_event(events, "kill", killer, victim, "%s > %s · %s%s%s" % [_name(killer), _name(victim), players[killer]["weapon"], " · HS" if hs else "", " · TRADE" if trade else ""], {"damage": 100 - assist_damage, "headshot": hs, "trade": trade, "weapon": players[killer]["weapon"]})
+		last_killer = killer
+		last_loser = defending
+		last_victim = victim
+		step += 1
+	if winner == t_team and planted and reason == "ELIMINATION":
+		reason = "SITE SECURED"
+	if clutch[winner] >= 0 and alive[winner].has(clutch[winner]):
+		_event(events, "clutch", clutch[winner], -1, "%s converted a clutch" % _name(clutch[winner]))
+	_event(events, "round_end", -1, -1, "%s win · %s" % ["CT" if winner == ct_team else "T", reason])
+	var round_kills: Array[int] = [0, 0]
+	var board: Array = result["scoreboard"]
+	for side in range(2):
+		if side == winner:
+			loss_streak[side] = maxi(0, loss_streak[side] - 1)
+			morale[side] = clampf(morale[side] + 1.4, -8.0, 8.0)
+		else:
+			loss_streak[side] = mini(4, loss_streak[side] + 1)
+			morale[side] = clampf(morale[side] - 1.4, -8.0, 8.0)
+		var reward := 3250 if side == winner else 1400 + 500 * maxi(0, loss_streak[side] - 1)
+		if side == t_team and side != winner and planted:
+			reward += 800
+		for i in range(side * 5, side * 5 + 5):
+			var d: Dictionary = deltas[i]
+			d["multi"] = int(int(d["kills"]) >= 2)
+			d["kas"] = int(int(d["kills"]) > 0 or int(d["assists"]) > 0 or int(d["deaths"]) == 0 or bool(d["traded"]) or clutch[side] == i and winner == side)
+			round_kills[side] += int(d["kills"])
+			for key in COUNTERS:
+				board[i][key] += int(d[key])
+			board[i]["rounds"] = index + 1
+			board[i]["rating"] = _rating(board[i], index + 1)
+			var p: Dictionary = players[i]
+			p["saved"] = alive[side].has(i)
+			p["money"] = mini(16000, int(p["money"]) + reward)
+			buys[i]["cash_end"] = p["money"]
+	score[winner] += 1
+	var note := reason
+	if not pistol and team_rifles[winner] <= 1 and team_rifles[1 - winner] >= 3:
+		note = "ECO UPSET · " + note
+	if clutch[winner] >= 0 and alive[winner].has(clutch[winner]):
+		note = "CLUTCH · " + note
+	var entry := {"number": index + 1, "winner": "YOU" if winner == 0 else "OPPONENT", "our_score": score[0], "enemy_score": score[1], "side": "CT" if our_ct else "T", "note": note, "our_kills": round_kills[0], "enemy_kills": round_kills[1], "events": events, "purchases": buys, "player_rounds": deltas, "tactic": tactic, "buy_mode": buy_mode, "reason": reason, "morale": morale.duplicate(), "site": site}
+	result["rounds"].append(entry)
+	result["our_score"] = score[0]
+	result["enemy_score"] = score[1]
+	result["our_kills"] += round_kills[0]
+	result["enemy_kills"] += round_kills[1]
+	result["player_rating"] = board[0]["rating"]
+	if index < 24:
+		finished = maxi(score[0], score[1]) >= 13
+	else:
+		finished = maxi(score[0], score[1]) >= 16 and absi(score[0] - score[1]) >= 2
+	if finished:
+		_finish()
+	return entry
 
-		score[0] = 12 + overtime_score[0]
-		score[1] = 12 + overtime_score[1]
+func _rating(p: Dictionary, count: int) -> float:
+	return snappedf(clampf(0.55 + float(p["kills"]) / count * 0.75 - float(p["deaths"]) / count * 0.32 + float(p["assists"]) / count * 0.25 + float(p["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
 
-	var won: bool = score[0] > score[1]
-	var expected := 1.0 / (1.0 + pow(10.0, float(opponent_elo - our_elo) / 400.0))
-	var actual := 1.0 if won else 0.0
-	var elo_delta := clampi(roundi(32.0 * (actual - expected)), -32, 32)
-
+func _finish() -> void:
+	var won := score[0] > score[1]
+	var expected := 1.0 / (1.0 + pow(10.0, float(enemy_elo - our_elo) / 400.0))
+	var delta := clampi(roundi(32.0 * ((1.0 if won else 0.0) - expected)), -32, 32)
+	var lobby: Dictionary = result["lobby"]
 	if not lobby.is_empty():
-		elo_delta = FaceitWorld.reward(float(lobby["our_avg"]), float(lobby["enemy_avg"]), won)
-
-	var our_kills := 0
-	var enemy_kills := 0
-	for round_data in rounds:
-		our_kills += int(round_data.get("our_kills", 0))
-		enemy_kills += int(round_data.get("enemy_kills", 0))
-
-	var player_rating := clampf(
-		0.92 + float(our_kills - enemy_kills) / maxf(1.0, float(rounds.size()) * 5.0) * 0.7 + rng.randf_range(-0.08, 0.08),
-		0.55,
-		1.75
-	)
-
-	var result := {
-		"won": won,
-		"lobby": lobby,
-		"our_score": score[0],
-		"enemy_score": score[1],
-		"opponent": opponent_name,
-		"opponent_tier": opponent_tier,
-		"opponent_elo": opponent_elo,
-		"map": map_name,
-		"elo_delta": elo_delta,
-		"player_rating": snappedf(player_rating, 0.01),
-		"mvp": "YOU" if player_rating >= 1.08 else opponent_name,
-		"rounds": rounds,
-		"our_kills": our_kills,
-		"enemy_kills": enemy_kills
-	}
-	var board: Array[Dictionary] = CareerStats.build_scoreboard(career, result, rng)
+		delta = FaceitWorld.reward(float(lobby["our_avg"]), float(lobby["enemy_avg"]), won)
+	var board: Array = result["scoreboard"]
 	var mvp_index := 0
 	for i in range(1, board.size()):
 		if float(board[i]["rating"]) > float(board[mvp_index]["rating"]):
 			mvp_index = i
-	result["scoreboard"] = board
-	result["player_rating"] = board[0]["rating"]
+	result["won"] = won
+	result["elo_delta"] = delta
 	result["mvp_index"] = mvp_index
 	result["mvp"] = "YOU" if mvp_index == 0 else str(board[mvp_index]["name"])
-	return result
 
-
-func _overtime_complete(score: Array[int]) -> bool:
-	return (score[0] >= 4 and score[0] - score[1] >= 2) or (score[1] >= 4 and score[1] - score[0] >= 2)
-
-
-func _round_note(rng: RandomNumberGenerator, our_round: bool) -> String:
-	var note: String = ROUND_NOTES[rng.randi_range(0, ROUND_NOTES.size() - 1)]
-	return note if our_round else "OPPONENT " + note
-
-
-func _opponent_name(tier: String, rng: RandomNumberGenerator) -> String:
-	var pools := {
-		"ROOKIE": ["DUST RUNNERS", "NO SCOPE", "ECO WARRIORS", "LAST BULLET"],
-		"SEMI-PRO": ["STACK TRACE", "NIGHT SHIFT", "MID CONTROL", "PIXEL PEAK"],
-		"T3": ["POLAR CIRCUIT", "LOWBUY CLUB", "NORTHSTAR"],
-		"T2": ["VANTA", "COLDFRONT", "ZERO HOUR"],
-		"T1": ["NOVA PROTOCOL", "AURORA FIVE", "VERTEX"]
-	}
+func _opponent_name(tier: String) -> String:
+	var pools := {"ROOKIE": ["DUST RUNNERS", "NO SCOPE", "ECO WARRIORS", "LAST BULLET"], "SEMI-PRO": ["STACK TRACE", "NIGHT SHIFT", "MID CONTROL", "PIXEL PEAK"], "T3": ["POLAR CIRCUIT", "LOWBUY CLUB", "NORTHSTAR"], "T2": ["VANTA", "COLDFRONT", "ZERO HOUR"], "T1": ["NOVA PROTOCOL", "AURORA FIVE", "VERTEX"]}
 	var names: Array = pools.get(tier, pools["ROOKIE"])
 	return str(names[rng.randi_range(0, names.size() - 1)])

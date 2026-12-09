@@ -26,6 +26,8 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
+      - name: Validate Match Engine 2.0 event ledger
+        run: timeout 90s godot --headless --path . --script res://tests/match_engine_test.gd
       - name: Validate career statistics and leaderboard
         run: timeout 90s godot --headless --path . --script res://tests/statistics_test.gd
       - name: Validate FACEIT 2.0 rules
