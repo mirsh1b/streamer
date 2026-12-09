@@ -352,7 +352,7 @@ func _select_item(id: String,ids: Array) -> void:
 
 func _skin_texture(id: String) -> Texture2D:
 	for extension in ["png","jpg","webp"]:
-		var path := "res://assets/skins/"+id+"."+extension
+		var path: String = "res://assets/skins/"+id+"."+str(extension)
 		if ResourceLoader.exists(path): return load(path) as Texture2D
 	return null
 
