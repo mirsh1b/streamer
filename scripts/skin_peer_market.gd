@@ -10,6 +10,7 @@ static func init(s: Dictionary,day: int) -> void:
 	if not s.has("offer_next"): s["offer_next"]=day+14
 	if not s.has("direct_count"): s["direct_count"]=0
 	if not s.has("direct_volume"): s["direct_volume"]=0
+	if not s.has("liquidity_sales"): s["liquidity_sales"]=0
 
 static func _market():
 	return load("res://scripts/skin_market.gd")
@@ -118,6 +119,13 @@ static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: Rand
 				gain=ratio
 				key=id
 		if not urgent and not force and gain<1.035 and rng.randf()<0.8: return
+	# Prefer rotating non-favourite items, rather than liquidating the loadout.
+	if style!="TRADER" and not urgent and force:
+		for i in range(mini(4,f["ids"].size())):
+			var candidate := str(f["ids"][rng.randi_range(0,f["ids"].size()-1)])
+			if str(_market().item(candidate).get("kind",""))!=str(f["favorite"]):
+				key=candidate
+				break
 	var markup := rng.randi_range(103,114) if style=="TRADER" else rng.randi_range(100,109)
 	if urgent: markup=98
 	s["listings"][owner]={"owner":owner,"name":str(p.get("name",owner)),"id":key,"markup":markup,"created":day,"expires":day+rng.randi_range(10,21)}
@@ -128,7 +136,21 @@ static func index(s: Dictionary,active: Dictionary,day: int) -> Dictionary:
 	for raw in rows.keys():
 		var owner := str(raw)
 		var l: Dictionary = rows[owner] if rows[owner] is Dictionary else {}
-		if not active.has(owner) or not listing_valid(s,owner,l,day):
+		if not active.has(owner):
+			rows.erase(owner)
+			continue
+		if not listing_valid(s,owner,l,day):
+			# An expired voluntary sale can settle on the exchange at its usual
+			# 5% fee, particularly when that item is scarce. No items are minted.
+			var f: Dictionary = s["npc"].get(owner,{})
+			var key := str(l.get("id",""))
+			if not f.is_empty() and key in f.get("ids",[]) and day>=int(l.get("expires",0)):
+				var scarce := int(s["stock"].get(key,0))<=2
+				var surplus := f["ids"].size()>=int(f.get("collection_goal",10))
+				var urgent := int(f["balance"])<int(f.get("reserve",0))
+				var profitable := int(f.get("costs",{}).get(key,0))<=floori(float(quote(s,key))*0.95)
+				if (scarce or surplus or urgent) and (profitable or surplus or urgent or f["style"]!="TRADER"):
+					if _market()._npc_sell(s,f,key,day,owner): s["liquidity_sales"]=int(s["liquidity_sales"])+1
 			rows.erase(owner)
 			continue
 		var key := str(l["id"])

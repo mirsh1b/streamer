@@ -163,6 +163,8 @@ func refresh() -> void:
 		var goals := {"PC":loc("Обновить ПК","PC upgrade"),"HOME":loc("Дом / быт","Home"),"TRAVEL":loc("Путешествие","Travel"),"RESERVE":loc("Накопления","Savings")}
 		var wish := Market.item(str(f.get("wish","")))
 		finance_label.text = loc("Свободные деньги: $%d · %s · Цель: %s\nМечтает о: %s · Доходы: $%d · Расходы: $%d","Cash: $%d · %s · Goal: %s\nWants: %s · Income: $%d · Expenses: $%d") % [int(f["balance"]),styles.get(f["style"],""),goals.get(f["life_goal"],""),wish.get("name","—"),int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"]),int(f["living"])+int(f["goals_spent"])+int(f["spent_skin"])]
+		if f.has("collection_goal"):
+			finance_label.text += loc("\nЦель: $%d · Желанный размер коллекции: %d","\nGoal: $%d · Preferred collection size: %d") % [int(f["goal_cost"]),int(f["collection_goal"])]
 	elif owns() and market_view=="market":
 		var market: Dictionary = ui.career.get("skin_market",{})
 		finance_label.text = loc("Сделок за карьеру: %d · Оборот: $%d · Единый рынок NPC и игрока","Career trades: %d · Volume: $%d · Shared NPC/player market") % [int(market.get("transactions",0)),int(market.get("volume",0))]
@@ -316,6 +318,17 @@ func _refresh_peer() -> void:
 		var row := Market.item(key)
 		var line := HBoxContainer.new()
 		list.add_child(line)
+		var preview := TextureRect.new()
+		preview.custom_minimum_size=Vector2(96,60)
+		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		for extension in ["png","jpg","webp"]:
+			var path: String = "res://assets/skins/"+key+"."+str(extension)
+			if ResourceLoader.exists(path):
+				preview.texture=load(path) as Texture2D
+				break
+		if preview.texture!=null: line.add_child(preview)
+		else: preview.free()
 		var detail := VBoxContainer.new()
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(detail)

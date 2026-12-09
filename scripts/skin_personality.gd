@@ -1,6 +1,7 @@
 extends RefCounted
 # Small identity-local financial traits; migrations do not reset money or items.
-const VERSION := 1
+const VERSION := 2
+const COLLECTION := {"SAVER":Vector2i(3,7),"COLLECTOR":Vector2i(12,20),"TRADER":Vector2i(5,10),"SPENDER":Vector2i(6,12),"FAMILY":Vector2i(3,6),"GRINDER":Vector2i(4,8)}
 const STYLES := ["SAVER","COLLECTOR","TRADER","SPENDER","FAMILY","GRINDER"]
 const RESERVE := {"SAVER":60,"COLLECTOR":21,"TRADER":30,"SPENDER":10,"FAMILY":50,"GRINDER":35}
 const SPEND := {"SAVER":0.10,"COLLECTOR":0.66,"TRADER":0.48,"SPENDER":0.72,"FAMILY":0.14,"GRINDER":0.25}
@@ -22,10 +23,19 @@ static func new_goal(f: Dictionary,rng: RandomNumberGenerator) -> void:
 		"TRAVEL": f["goal_cost"]=rng.randi_range(600,4000)
 		_: f["goal_cost"]=rng.randi_range(2000,18000)
 
+static func collection_goal(f: Dictionary,rng: RandomNumberGenerator) -> void:
+	var bounds: Vector2i = COLLECTION.get(str(f.get("style","GRINDER")),Vector2i(4,8))
+	f["collection_goal"]=rng.randi_range(bounds.x,bounds.y)
+
 static func ensure(s: Dictionary,p: Dictionary,f: Dictionary,day: int) -> void:
-	if int(f.get("trait_version",0))==VERSION: return
+	var old := int(f.get("trait_version",0))
+	if old==VERSION: return
 	var rng := RandomNumberGenerator.new()
 	rng.seed=hash("skin-personality-v1:"+str(p["id"]))
+	if old==1:
+		collection_goal(f,rng)
+		f["trait_version"]=VERSION
+		return
 	var roll := rng.randf()
 	f["style"]="SAVER" if roll<0.20 else ("COLLECTOR" if roll<0.39 else ("TRADER" if roll<0.52 else ("SPENDER" if roll<0.65 else ("FAMILY" if roll<0.82 else "GRINDER"))))
 	f["trait_version"]=VERSION
@@ -37,6 +47,7 @@ static func ensure(s: Dictionary,p: Dictionary,f: Dictionary,day: int) -> void:
 	var market = load("res://scripts/skin_market.gd")
 	for key in f["ids"]: f["costs"][key]=market.price_in(s,str(key))
 	new_goal(f,rng)
+	collection_goal(f,rng)
 
 static func evolve(p: Dictionary,f: Dictionary,rng: RandomNumberGenerator,day: int) -> void:
 	if day<int(f["review_day"]): return
@@ -53,3 +64,4 @@ static func evolve(p: Dictionary,f: Dictionary,rng: RandomNumberGenerator,day: i
 		f["style"]=next
 		f["style_changes"]=int(f["style_changes"])+1
 		new_goal(f,rng)
+		collection_goal(f,rng)

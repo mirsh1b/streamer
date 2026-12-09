@@ -310,6 +310,13 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	if wish.is_empty() or day>=int(f["wish_until"]) or f["ids"].has(wish):
 		_wish(s,p,f,rng,day)
 		wish = str(f["wish"])
+	# A player wants a loadout, not every skin in existence. A full collection
+	# rotates through a listing before adding another item; legacy holdings stay.
+	var goal := int(f.get("collection_goal",10))
+	if f["ids"].size()>=goal:
+		if not s["listings"].has(owner) and (f["ids"].size()>goal or rng.randf()<0.22):
+			Peer.publish(s,p,f,day,rng,true)
+		return
 	var probability := float(Traits.SPEND.get(f["style"],0.38))
 	var free_cash := maxi(0,int(f["balance"])-reserve)
 	if not wish.is_empty() and free_cash>=floori(float(price_in(s,wish))*0.95) and rng.randf()<probability:
@@ -343,9 +350,11 @@ static func advance(c: Dictionary,day: int) -> void:
 		if p is Dictionary and not str(p.get("id","")).is_empty() and not p.has("retired_day"):
 			active[str(p["id"])] = p
 	var listing_index := Peer.index(s,active,day)
+	var finances: Array = []
 	for owner in active:
 		var p: Dictionary = active[owner]
 		var f := _seed(c,s,p,day-1)
+		finances.append(f)
 		_tick(c,s,p,f,day,listing_index)
 		if day>=int(f["listing_day"]):
 			var rng := _rng(str(owner),day+100000)
@@ -355,8 +364,7 @@ static func advance(c: Dictionary,day: int) -> void:
 	# All quotes exist after clearing. One lookup per active holding; retired
 	# inventories are repriced only when read, not on every future day.
 	var quotes: Dictionary = s["prices"]
-	for owner in active:
-		var f: Dictionary = s["npc"][owner]
+	for f in finances:
 		var total := 0
 		for key in f["ids"]: total += int(quotes.get(key,0))
 		f["value"] = total
