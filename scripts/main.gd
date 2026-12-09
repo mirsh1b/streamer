@@ -1044,7 +1044,7 @@ func _build_faceit_queue(parent: Control) -> void:
 		parent.add_child(warning)
 		var recovery := HFlowContainer.new()
 		parent.add_child(recovery)
-		var rest := _button("REST 60 MIN",Callable(self,"_calendar_rest"),false)
+		var rest := _button("REST",Callable(self,"_calendar_rest"),false)
 		rest.disabled = activity_busy or not Calendar.reason(career,"REST").is_empty()
 		recovery.add_child(rest)
 		var sleep := _button("END DAY / SLEEP",Callable(self,"_calendar_sleep"),false)
@@ -1293,7 +1293,7 @@ func _build_training() -> void:
 			source_row.add_child(_label("%s %.1f XP" % [_t(source), float(ledger["sources"][source])], 11, MUTED, false))
 	var recovery := HFlowContainer.new()
 	overview.add_child(recovery)
-	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
+	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
 	rest.disabled = match_busy or activity_busy or not Calendar.reason(career, "REST").is_empty()
 	recovery.add_child(rest)
 	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
@@ -3635,12 +3635,45 @@ func _finish_activity() -> void:
 
 
 func _calendar_rest() -> void:
-	if match_busy or activity_busy or not Calendar.begin(career, "REST"):
+	if match_busy or activity_busy or not Calendar.reason(career,"REST").is_empty():
+		return
+	var maximum := mini(4,floori(float(Calendar.NIGHT-int(Calendar.state(career)["minute"]))/60.0))
+	if maximum<1:
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Продолжительность отдыха" if ui_language=="ru" else "Rest duration"
+	dialog.ok_button_text = "Отдохнуть" if ui_language=="ru" else "Rest"
+	dialog.cancel_button_text = "Отмена" if ui_language=="ru" else "Cancel"
+	var layout := VBoxContainer.new()
+	var duration := _label("60 мин" if ui_language=="ru" else "60 min",20,ACCENT,true)
+	layout.add_child(duration)
+	var slider := HSlider.new()
+	slider.min_value = 60
+	slider.max_value = maximum*60
+	slider.step = 60
+	slider.value = 60
+	slider.custom_minimum_size = Vector2(300,32)
+	layout.add_child(slider)
+	slider.value_changed.connect(func(value: float):
+		duration.text = ("%d мин" if ui_language=="ru" else "%d min")%int(value))
+	dialog.add_child(layout)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		var minutes := int(slider.value)
+		dialog.queue_free()
+		_calendar_rest_for(minutes))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(380,180))
+
+
+func _calendar_rest_for(minutes: int) -> void:
+	if match_busy or activity_busy or minutes<60 or minutes>240 or minutes%60!=0 or int(Calendar.state(career)["minute"])+minutes>Calendar.NIGHT or not Calendar.begin(career, "REST"):
 		return
 	var start := Calendar.stamp(career)
-	await _timed_activity("REST", Calendar.REST_MINUTES)
-	Calendar.complete_rest(career)
-	DynamicCareer.activity(career, "REST")
+	await _timed_activity("REST", minutes)
+	for hour in range(floori(float(minutes)/60.0)):
+		Calendar.complete_rest(career)
+		DynamicCareer.activity(career, "REST")
 	Calendar.record(career, "REST", start)
 	_finish_activity()
 
@@ -3891,7 +3924,7 @@ func _build_calendar() -> void:
 	_refresh_clock()
 	var controls := HFlowContainer.new()
 	summary.add_child(controls)
-	var rest := _button("REST 60 MIN", Callable(self, "_calendar_rest"), false)
+	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
 	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
 	controls.add_child(rest)
 	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
