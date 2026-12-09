@@ -58,6 +58,16 @@ static func normalize(data: Dictionary) -> Dictionary:
 		if not c.get(key, {}) is Dictionary:
 			c[key] = {}
 	c["live_faceit"] = normalize_live(c.get("live_faceit", {}))
+	var calendar: Dictionary = c.get("calendar", {})
+	if calendar.has("history"):
+		var history: Array = []
+		for entry in dictionary_rows(calendar["history"]):
+			if compatible(entry.get("day"),0) and entry.get("activity") is String:
+				fill(entry,{"start":"","end":"","detail":""})
+				history.append(entry)
+			if history.size() >= 100:
+				break
+		calendar["history"] = history
 	# Revalidate after loading rather than trusting a flag written by an older build.
 	c.erase("population_schema_v3")
 	c.erase("world_fields_checked_v4")
@@ -80,10 +90,42 @@ static func valid_match(match_data: Dictionary) -> bool:
 	for p in lobby["ours"] + lobby["theirs"]:
 		if not p is Dictionary or not p.has("id") or not p.has("name") or not p.has("elo") or not p.get("stats") is Dictionary:
 			return false
-	for row in match_data["scoreboard"]:
-		if not row is Dictionary or not row.has("id") or not row.has("name") or not row.has("rating"):
+	for key in ["our_avg","enemy_avg","gain","loss"]:
+		if not compatible(lobby.get(key),0):
 			return false
+	if not compatible(match_data.get("elo_delta"),0):
+		return false
+	if lobby.has("role_plan_ours") and (not lobby["role_plan_ours"] is Dictionary or not compatible(lobby["role_plan_ours"].get("friction"),0)):
+		return false
+	for row in match_data["scoreboard"]:
+		if not valid_scoreboard_row(row):
+			return false
+	for p in lobby["ours"]+lobby["theirs"]:
+		if not compatible(p.get("rank"),0) or not compatible(p.get("matches"),0):
+			return false
+		for key in ["count","winrate","avg_kills","kd","hs"]:
+			if not compatible(p["stats"].get(key),0):
+				return false
+	for entry in match_data["rounds"]:
+		if not entry is Dictionary or not entry.get("side") is String or not entry.get("note") is String:
+			return false
+		for key in ["number","our_score","enemy_score"]:
+			if not compatible(entry.get(key),0):
+				return false
+		if not entry.get("events",[]) is Array:
+			return false
+		for event in entry.get("events",[]):
+			if not event is Dictionary or not event.get("text") is String:
+				return false
 	return true
+
+static func valid_scoreboard_row(row: Variant) -> bool:
+	if not row is Dictionary or not row.get("id") is String or not row.get("name") is String or not row.get("role") is String:
+		return false
+	for key in ["team","kills","deaths","assists","damage","headshots","multi","kas","rating"]:
+		if not compatible(row.get(key),0):
+			return false
+	return int(row["team"]) in [0,1]
 
 
 # Retain valid spectator matches independently; broken fixtures must not
@@ -101,6 +143,8 @@ static func normalize_live(value: Variant) -> Dictionary:
 			if id.is_empty() or seen.has(id) or not valid_live_game(game):
 				continue
 			if key == "active":
+				if bool(game.get("finished",false)):
+					continue
 				var conflict := false
 				for p in game["lobby"]["ours"] + game["lobby"]["theirs"]:
 					if active_players.has(str(p["id"])):
@@ -143,3 +187,18 @@ static func valid_live_game(game: Dictionary) -> bool:
 			if p.has(field) and not p[field] is Dictionary:
 				return false
 	return true
+
+
+static func detailed_archive(value: Variant) -> Array:
+	var rows: Array = []
+	for row in dictionary_rows(value):
+		var complete := true
+		for key in ["number","kills","deaths","assists","adr","rating","elo","delta"]:
+			if not compatible(row.get(key),0):
+				complete = false
+		for key in ["map","opponent","score"]:
+			if not row.get(key) is String:
+				complete = false
+		if complete and row.get("won") is bool:
+			rows.append(row)
+	return rows

@@ -273,6 +273,8 @@ static func profile(ui) -> void:
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):
 		var entry: Dictionary = history[i]
+		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths") or not entry.has("headshots"):
+			continue
 		log.add_child(ui._label("%s  ·  %d K / %d D  ·  %d HS" % ["WIN" if entry["won"] else "LOSS", int(entry["kills"]), int(entry["deaths"]), int(entry["headshots"])], 13, GREEN if entry["won"] else RED, true))
 
 static func post_match(ui, parent: Control, result: Dictionary) -> void:

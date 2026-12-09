@@ -1361,7 +1361,7 @@ func _finish_match(result: Dictionary) -> void:
 
 
 func _open_previous_room() -> void:
-	if match_busy:
+	if match_busy or activity_busy:
 		return
 	room_result = career.get("last_match", {})
 	if room_result.get("lobby", {}).is_empty():
@@ -2245,7 +2245,8 @@ func _build_calendar() -> void:
 			events.append(_t("SEASON END"))
 		var count := 0
 		for entry in s["history"]:
-			count += int(int(entry["day"]) == day)
+			if entry is Dictionary:
+				count += int(int(entry.get("day",0)) == day)
 		if count > 0:
 			events.append("%d %s" % [count, _t("ACTIVITIES")])
 		if events.is_empty():
@@ -2257,8 +2258,9 @@ func _build_calendar() -> void:
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
 	for i in range(mini(20, s["history"].size())):
-		var entry: Dictionary = s["history"][i]
-		_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(entry["activity"])), entry["start"], entry["end"], entry["detail"]])
+		var value = s["history"][i]
+		if value is Dictionary:
+			_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(value.get("activity",""))), value.get("start",""), value.get("end",""), value.get("detail","")])
 
 
 func _open_live_list() -> void:

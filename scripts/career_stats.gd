@@ -15,6 +15,11 @@ static func empty_stats() -> Dictionary:
 		data[key] = 0
 	return data
 
+static func safe_stats(value: Variant) -> Dictionary:
+	var bucket: Dictionary = value.duplicate() if value is Dictionary else {}
+	Schema.fill(bucket,empty_stats())
+	return bucket
+
 static func ratio(n: float, d: float) -> String:
 	return "%.2f" % (n / d) if d > 0 else "—"
 

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Stats = preload("res://scripts/career_stats.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const EloGraph = preload("res://scripts/elo_graph.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -194,9 +195,7 @@ static func build_ladder(ui) -> void:
 
 static func build_stats(ui) -> void:
 	var career: Dictionary = ui.career
-	var totals: Dictionary = career.get("stats_totals", {})
-	if totals.is_empty():
-		totals = Stats.empty_stats()
+	var totals := Stats.safe_stats(career.get("stats_totals", {}))
 	var n := int(totals["matches"])
 	var rounds := int(totals["rounds"])
 	var kills := int(totals["kills"])
@@ -239,9 +238,9 @@ static func build_stats(ui) -> void:
 	_cells(ui, map_table, ["MAP", "PLAYED", "W", "WIN %", "K/D", "ADR", "RATING", "CT %", "T %"], MUTED, true)
 	var maps: Dictionary = career.get("map_stats", {})
 	for map_name in Stats.MAPS:
-		var d: Dictionary = maps.get(map_name, Stats.empty_stats())
+		var d := Stats.safe_stats(maps.get(map_name, {}))
 		_cells(ui, map_table, [map_name, str(int(d["matches"])), str(int(d["wins"])), Stats.percent(d["wins"], d["matches"]), Stats.ratio(d["kills"], d["deaths"]), Stats.ratio(d["damage"], d["rounds"]), Stats.ratio(d["rating_sum"], d["matches"]), Stats.percent(d["ct_wins"], d["ct_rounds"]), Stats.percent(d["t_wins"], d["t_rounds"])])
-	var archive: Array = career.get("match_archive", [])
+	var archive := Schema.detailed_archive(career.get("match_archive", []))
 	var history_card: VBoxContainer = ui._card(ui.page_container, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
 	var history_table := _grid(history_card, 10)
 	_cells(ui, history_table, ["MATCH", "MAP", "OPPONENT", "RESULT", "SCORE", "K / D / A", "ADR", "RATING", "ELO", "CHANGE"], MUTED, true)
@@ -299,6 +298,9 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var players: Array = result.get("scoreboard", [])
 	if players.size() != 10:
 		return
+	for row in players:
+		if not Schema.valid_scoreboard_row(row):
+			return
 	var rounds: Array = result.get("rounds", [])
 	var mvp_index := int(result.get("mvp_index", -1))
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""

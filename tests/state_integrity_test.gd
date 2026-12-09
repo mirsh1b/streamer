@@ -35,5 +35,9 @@ func _initialize() -> void:
 		personal[key]=1
 	Stats.record(c,{"scoreboard":[personal],"map":"MIRAGE","won":true,"rounds":[{"side":"CT","winner":"YOU"}],"our_score":1,"enemy_score":0,"opponent":"test","elo_delta":0})
 	assert(int(c["stats_totals"]["kills"])==100 and int(c["map_stats"]["MIRAGE"]["matches"])==1)
-	print("PASS: malformed nested saves, duplicate live reservations, aim bracket repair and legacy stats migration.")
+	var old_stats := Stats.safe_stats({"kills":25,"deaths":null})
+	assert(int(old_stats["kills"])==25 and int(old_stats["deaths"])==0)
+	assert(Schema.detailed_archive([{"number":1,"score":"13:10"}]).is_empty())
+	assert(not Schema.valid_scoreboard_row({"id":"you","name":"Probe","rating":1.0}))
+	print("PASS: malformed nested saves, duplicate live reservations, aim bracket repair, legacy stats and incomplete replay protection.")
 	quit(0)
