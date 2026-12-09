@@ -413,6 +413,8 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		Activity.reserve_aim(b,day,duel_minute,15)
 		var result := simulate(a,b,mode,rng.randi())
 		var won := bool(result["won"])
+		if rng.randf()<0.08 and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
+			result["money_stake"] = 5
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
 		var delta := roundi(32.0*(float(int(won))-expected))
 		var b_rating := rating(c,b)
@@ -687,6 +689,56 @@ static func entry_fee(reg: Dictionary) -> int:
 static func _cup_wallet(c: Dictionary,id: String) -> Dictionary:
 	if id=="you": return Pro.state(c)
 	return load("res://scripts/skin_market.gd").finance(c,World.profile(c,id))
+
+# Cash duels are unranked and settle both wallets in one synchronous transaction.
+static func money_offer(c: Dictionary) -> Dictionary:
+	var s := state(c)
+	var day := int(c.get("day",1))
+	if int(s.get("money_offer_day",-1))==day: return s.get("money_offer",{})
+	s["money_offer_day"] = day
+	s["money_offer"] = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = day*7919+441
+	if rng.randf()>0.22: return {}
+	var pool := queue_pool(c,"RIFLE")
+	for p in pool:
+		var id := str(p["id"])
+		var cash := mini(int(_cup_wallet(c,id).get("balance",0)),int(Pro.state(c).get("balance",0)))
+		if cash<25 or absi(rating(c,p)-rating(c,c))>450: continue
+		var stake := 5 if cash<125 else (25 if cash<500 else 50)
+		var style := 1 if Rules.is_friend(c,id) else rng.randi_range(0,2)
+		s["money_offer"] = {"id":id,"stake":stake,"mode":"RIFLE","text":load("res://scripts/aim_money_dialogue.gd").offer(style,stake,rng.randi())}
+		break
+	return s["money_offer"]
+
+static func _money_settle(c: Dictionary,a: String,b: String,stake: int,won: bool) -> bool:
+	if a==b or stake<=0: return false
+	var wa := _cup_wallet(c,a)
+	var wb := _cup_wallet(c,b)
+	if int(wa.get("balance",0))<stake or int(wb.get("balance",0))<stake: return false
+	wa["balance"] = int(wa["balance"])-stake
+	wb["balance"] = int(wb["balance"])-stake
+	if a!="you": wa["goals_spent"] = int(wa.get("goals_spent",0))+stake
+	if b!="you": wb["goals_spent"] = int(wb.get("goals_spent",0))+stake
+	var winner := wa if won else wb
+	winner["balance"] = int(winner["balance"])+2*stake
+	if (a if won else b)!="you": winner["prizes"] = int(winner.get("prizes",0))+2*stake
+	return true
+
+static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
+	var offer := money_offer(c)
+	if offer.is_empty(): return {}
+	var id := str(offer["id"])
+	var p := World.profile(c,id)
+	if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id) or Rules.is_blocked(c,id) or id in World.live_ids(c) or not Activity.can_train_aim(c,p,int(c["day"]),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))): return {}
+	var result := simulate(c,p,str(offer["mode"]),seed_value)
+	if result.is_empty() or not _money_settle(c,"you",id,int(offer["stake"]),bool(result["won"])): return {}
+	result["money_stake"] = int(offer["stake"])
+	result["money_profit"] = int(offer["stake"])*(1 if result["won"] else -1)
+	result["friendly_challenge"] = true
+	state(c)["money_offer"] = {}
+	_remember(c,result,false)
+	return result
 
 static func _charge_entry(c: Dictionary,reg: Dictionary,id: String) -> bool:
 	var fee := entry_fee(reg)
