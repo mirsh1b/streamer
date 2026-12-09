@@ -104,11 +104,12 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
 		var condition_power: float = Form.modifier(condition) + (career_motivation if human else 0.0)
-		var row := {"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var match_variation := MatchPerformanceModel.match_variation(rng,float(development["consistency"]))
+		var row := {"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "form": clampf(rng.randfn(0.0, 7.5)*(1.4-float(development["consistency"])/100.0),-16.0,16.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -133,7 +134,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				var reaction: Dictionary = plan.get("reactions", {}).get(board[i]["id"], {})
 				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
-	result = {"engine_version": 2, "performance_model": 3, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
+	result = {"engine_version": 2, "performance_model": 4, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	if lobby.has("role_plan_ours"):
 		result["role_advantage_ct"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],true)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],false)
 		result["role_advantage_t"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],false)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],true)
@@ -238,7 +239,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var mechanics: float = MatchPerformanceModel.mechanical(a,str(p["weapon"]))
 	var mental: float = MatchPerformanceModel.decision(a,step,ct)
 	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
-	var value: float = 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var value: float = 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + float(p["form"]) + float(p["match_variation"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
 	var mastery := float(p["role_skill"])
@@ -408,7 +409,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 				if not power_cache_enabled or power_keys[i] != key:
 					power_keys[i] = key
 					cached_powers[i] = _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
-					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic)
+					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"]))
 				var power := cached_powers[i]
 				if alive[side].size() == 1:
 					power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12

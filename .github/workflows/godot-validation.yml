@@ -75,6 +75,14 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate performance model and snapshot isolation
         run: timeout 90s godot --headless --path . --script res://tests/performance_model_test.gd
+      - name: Validate map-to-map performance variance across all players
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 180s godot --headless --path . --script res://tests/match_variance_test.gd 2>&1 | tee test-output/match-variance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/match-variance.log; then exit 1; fi
+          grep -F 'PASS: match variance and conserved kill/death ledger' test-output/match-variance.log
       - name: Validate full pre-career match history
         run: timeout 300s godot --headless --path . --script res://tests/world_prehistory_test.gd
       - name: Validate smooth simulation and ordered background saves

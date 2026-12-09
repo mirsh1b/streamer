@@ -67,3 +67,17 @@ static func aggregate_headshots(profile: Dictionary, kills: int, rng: RandomNumb
 
 static func duel_chance(first: float, second: float, numbers: float) -> float:
 	return clampf(0.5+(first-second)/155.0+numbers*0.025,0.18,0.82)
+
+# A seeded, zero-centered map-day shock for every player. Most maps vary a
+# little; rare tails allow a genuine carry or off-day. Consistency dampens
+# the spread but never removes it, even for the world's best players.
+static func match_variation(rng: RandomNumberGenerator, consistency: float) -> float:
+	var roll := rng.randfn(0.0,1.0)
+	var tail := signf(roll)*pow(maxf(0.0,absf(roll)-1.0),1.6)*15.0
+	var stability := lerpf(1.25,0.85,clampf(consistency/100.0,0.0,1.0))
+	return clampf((roll*10.0+tail)*stability,-42.0,42.0)
+
+# Hot/cold players also take more/fewer fights, while their assigned role
+# retains its own contact weight. Never invent kills outside the round ledger.
+static func match_contact_multiplier(variation: float) -> float:
+	return clampf(1.0+variation*0.022+maxf(0.0,variation-25.0)*0.035,0.65,2.35)
