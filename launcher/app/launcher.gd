@@ -30,6 +30,8 @@ var start_ms := 0
 var download_done := 0
 var download_total := 0
 var downloading := false
+var range_jobs: Array[Dictionary] = []
+var range_successes := 0
 var settings: Dictionary = {}
 var pinned_commit := ""
 var selected_tab := 0
@@ -435,7 +437,7 @@ func install_self() -> bool:
 	if SelfUpdate.has_compressed(m):
 		var packed := part + ".gz"
 		download_total = int(m["compressed_size"])
-		good = await download_self_asset(SelfUpdate.asset(_release_base(),m)+".gz",packed,download_total)
+		good = await download_self_asset(SelfUpdate.asset(_release_base(),m)+".gz",packed,download_total,str(m["compressed_sha256"]))
 		if good:
 			downloading = false
 			status.text = "Распаковка и проверка лаунчера…"
@@ -446,7 +448,7 @@ func install_self() -> bool:
 		download_total = int(m["size"])
 		start_ms = Time.get_ticks_msec()
 		status.text = "Загрузка новой версии лаунчера…"
-		good = await download_self_asset(SelfUpdate.asset(_release_base(),m),part,download_total)
+		good = await download_self_asset(SelfUpdate.asset(_release_base(),m),part,download_total,str(m["sha256"]))
 		good = good and SelfUpdate.verified(part,m)
 	downloading = false
 	if not good:
@@ -467,14 +469,96 @@ func install_self() -> bool:
 		return false
 	return true
 
-func download_self_asset(url: String, path: String, size: int) -> bool:
+func file_matches(path: String, size: int, digest: String) -> bool:
+	var f := FileAccess.open(path,FileAccess.READ)
+	if f == null or f.get_length()!=size: return false
+	f.close()
+	return FileAccess.get_sha256(path)==digest
+
+func range_header_ok(headers: PackedStringArray, first: int, last: int, size: int) -> bool:
+	var expected := "bytes %d-%d/%d" % [first,last,size]
+	for header in headers:
+		if header.to_lower().begins_with("content-range:"):
+			return header.get_slice(":",1).strip_edges().to_lower()==expected
+	return false
+
+func download_ranges(url: String, path: String, size: int) -> bool:
+	# Check support first; servers that ignore Range use the ordinary transfer.
+	http.download_file = ""
+	http.timeout = 10.0
+	http.body_size_limit = 1
+	if http.request(url,PackedStringArray(["Range: bytes=0-0","Accept-Encoding: identity"]))!=OK: return false
+	var probe: Array = await http.request_completed
+	if probe[0]!=HTTPRequest.RESULT_SUCCESS or probe[1]!=206 or not range_header_ok(probe[2],0,0,size): return false
+	var count := 4
+	for i in range(count):
+		var first := int(float(size)*i/count)
+		var last := int(float(size)*(i+1)/count)-1
+		var request := HTTPRequest.new()
+		request.use_threads = true
+		request.download_chunk_size = 262144
+		request.timeout = 1800.0
+		request.body_size_limit = last-first+1
+		request.download_file = path+".range%d" % i
+		add_child(request)
+		var job := {"request":request,"path":request.download_file,"size":last-first+1,"done":false,"ok":false}
+		range_jobs.append(job)
+		request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
+			job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size)
+			job["done"] = true,CONNECT_ONE_SHOT)
+		if request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity"]))!=OK:
+			job["done"] = true
+	while true:
+		var pending := false
+		var failed := false
+		for job in range_jobs:
+			if not job["done"]: pending = true
+			elif not job["ok"]: failed = true
+		if failed or not pending: break
+		await get_tree().process_frame
+	var good := true
+	for job in range_jobs:
+		var request: HTTPRequest = job["request"]
+		if not job["done"]: request.cancel_request()
+		request.queue_free()
+		if not job["ok"]: good = false
+	if good:
+		var output := FileAccess.open(path,FileAccess.WRITE)
+		good = output!=null
+		if good:
+			for job in range_jobs:
+				var input := FileAccess.open(job["path"],FileAccess.READ)
+				if input==null or input.get_length()!=int(job["size"]):
+					good = false
+					break
+				while input.get_position()<input.get_length():
+					var data := input.get_buffer(mini(1048576,input.get_length()-input.get_position()))
+					if data.is_empty():
+						good = false
+						break
+					output.store_buffer(data)
+				input.close()
+				if not good: break
+			good = good and output.get_error()==OK
+			output.close()
+	for job in range_jobs: DirAccess.remove_absolute(job["path"])
+	range_jobs.clear()
+	return good
+
+func download_self_asset(url: String, path: String, size: int, digest: String) -> bool:
+	downloading = true
+	if size>=8388608:
+		if await download_ranges(url,path,size):
+			if file_matches(path,size,digest):
+				range_successes += 1
+				return true
+		DirAccess.remove_absolute(path)
 	http.download_file = path
 	http.timeout = 1800.0
 	http.body_size_limit = size
-	downloading = true
 	if http.request(url)!=OK: return false
 	var response: Array = await http.request_completed
-	return response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200
+	return response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200 and file_matches(path,size,digest)
 
 func check_remote() -> bool:
 	if busy or _game_running(): return false
@@ -547,36 +631,44 @@ func install(m: Dictionary) -> bool:
 	percent.text = "0%"
 	download_total = 0
 	download_done = 0
-	for n in U.FILES: download_total += int(m["files"][n]["size"])
-	start_ms = Time.get_ticks_msec()
+	# Reuse identical verified files from the active or previous installation.
+	var pending_files: Array[String] = []
+	var candidates := [local,U.read("user://current.bak")]
 	for n in U.FILES:
 		var target := folder.path_join(n)
+		var size := int(m["files"][n]["size"])
+		var digest := str(m["files"][n]["sha256"])
+		if file_matches(target,size,digest): continue
+		var reused := false
+		for candidate in candidates:
+			if not U.valid(candidate) or candidate["commit"]==m["commit"]: continue
+			if str(candidate["files"][n]["sha256"])!=digest: continue
+			var source := U.directory(candidate).path_join(n)
+			if not file_matches(source,size,digest): continue
+			var reuse_part := target+".reuse"
+			if DirAccess.copy_absolute(source,reuse_part)==OK and file_matches(reuse_part,size,digest) and DirAccess.rename_absolute(reuse_part,target)==OK:
+				reused = true
+				break
+			DirAccess.remove_absolute(reuse_part)
+		if not reused:
+			pending_files.append(n)
+			download_total += size
+	start_ms = Time.get_ticks_msec()
+	for n in pending_files:
+		var target := folder.path_join(n)
 		var part := target + ".part"
-		if FileAccess.file_exists(target) and FileAccess.get_sha256(target) == str(m["files"][n]["sha256"]):
-			download_done += int(m["files"][n]["size"])
-			continue
-		http.download_file = part
-		http.timeout = 1800.0
-		http.body_size_limit = int(m["files"][n]["size"])
-		downloading = true
+		var size := int(m["files"][n]["size"])
 		status.text = "Загрузка " + n
-		var err := http.request(_asset_url(m,n))
-		var good := false
-		if err == OK:
-			var response: Array = await http.request_completed
-			var f := FileAccess.open(part,FileAccess.READ)
-			good = response[0] == HTTPRequest.RESULT_SUCCESS and response[1] == 200 and f != null and f.get_length() == int(m["files"][n]["size"])
-			if f != null: f.close()
-			good = good and FileAccess.get_sha256(part) == str(m["files"][n]["sha256"])
+		var good := await download_self_asset(_asset_url(m,n),part,size,str(m["files"][n]["sha256"]))
 		downloading = false
-		if not good or DirAccess.rename_absolute(part,target) != OK:
+		if not good or DirAccess.rename_absolute(part,target)!=OK:
 			DirAccess.remove_absolute(part)
 			busy = false
 			status.text = "Загрузка не удалась · файлы не активированы"
 			details.text = "Можно повторить или запустить установленную версию"
 			refresh()
 			return false
-		download_done += int(m["files"][n]["size"])
+		download_done += size
 	if not U.activate(m):
 		busy = false
 		status.text = "Не удалось активировать сборку"
@@ -615,7 +707,13 @@ func resume_updates() -> void:
 
 func _process(_delta: float) -> void:
 	if downloading:
-		var amount := mini(download_total,download_done + http.get_downloaded_bytes())
+		var received := http.get_downloaded_bytes()
+		if not range_jobs.is_empty():
+			received = 0
+			for job in range_jobs:
+				var request: HTTPRequest = job["request"]
+				received += int(job["size"]) if job["ok"] else request.get_downloaded_bytes()
+		var amount := mini(download_total,download_done + received)
 		var ratio := float(amount)*100.0/maxi(1,download_total)
 		progress.value = ratio
 		percent.text = "%d%%" % ratio
