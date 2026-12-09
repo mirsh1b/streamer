@@ -13,7 +13,7 @@ func _initialize() -> void:
 	assert(Bio.describe(f,"ru")["kind"]=="FICTION")
 	assert(str(Bio.describe(f,"ru")["text"]).begins_with("s0n1c"))
 	assert(Bio.describe({"id":"npc_0030","is_alias":true},"ru")["kind"]=="PRIVATE")
-	assert(Bio.describe({"id":"npc_900000"},"ru")["kind"]=="REFERENCE")
+	assert(Bio.describe({"id":"npc_900000"},"ru")["kind"]=="VERIFIED")
 	assert(Art.facepack_texture("npc_alt_0030_1")==null)
 	assert(Art.facepack_texture("npc_../../outside")==null)
 	assert(Art.avatar("npc_0000")!=null)
@@ -55,7 +55,7 @@ func _initialize() -> void:
 			fictional_ru[ru["text"]] = true
 			fictional_en[en["text"]] = true
 	assert(factual_count+reference_count+fictional_ru.size()==Streamers.TOTAL)
-	assert(factual_count+reference_count==396 and fictional_ru.size()==634)
+	assert(factual_count==396 and reference_count==0 and fictional_ru.size()==634)
 	assert(Bio.describe({"id":"npc_9000999"},"ru")["kind"]=="FICTION")
 	assert(Bio.describe({"id":"npc_alt_0000_1"},"en")["kind"]=="PRIVATE")
 	print("LORE COVERAGE: ",factual_count," verified, ",reference_count," reference, ",fictional_ru.size()," distinct fictional")
