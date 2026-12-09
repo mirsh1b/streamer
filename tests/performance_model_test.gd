@@ -25,6 +25,15 @@ func _initialize() -> void:
 	var repaired := A.ensure({"skill":42.0,"development":{"attributes":{"aim":80.0},"maps":{}}})
 	assert(repaired["attributes"]["aim"]==80.0 and repaired["attributes"].size()==10)
 	assert(repaired["maps"].size()==5)
+	c["preferred_role"] = "AWP"
+	c["role_skills"] = {"ENTRY":20.0,"AWP":91.0,"RIFLER":40.0,"SUPPORT":35.0,"IGL":30.0}
+	var probe := S.new().start_match(c,"MIRAGE",42)
+	assert(probe["scoreboard"][0]["role"] == "AWP")
+	assert(float(probe["scoreboard"][0]["role_skill"]) == 91.0)
+	var unique := {}
+	for i in range(5):
+		unique[probe["scoreboard"][i]["role"]] = true
+	assert(unique.size() == 5)
 	var one := S.new().simulate_match(c,"MIRAGE",42)
 	var two := S.new().simulate_match(c,"MIRAGE",42)
 	assert(one["rounds"]==two["rounds"] and one["scoreboard"]==two["scoreboard"])

@@ -12,12 +12,22 @@ func _initialize() -> void:
 	World.ensure_world(c)
 	var sim := Sim.new()
 	var wins := 0
+	var total_rounds := 0
+	var conditions := [ {"form":90.0,"fatigue":0.0,"confidence":80.0}, {"form":20.0,"fatigue":85.0,"confidence":25.0}, {"form":55.0,"fatigue":0.0,"confidence":50.0}, {"form":55.0,"fatigue":100.0,"confidence":50.0} ]
+	var condition_wins := [0,0,0,0]
+	var condition_games := [0,0,0,0]
 	for n in range(1000):
 		var seed_value := shard * 1000 + n + 1
 		var map_name: String = Maps[n % Maps.size()]
 		var role: String = Roles.ROLES[floori(float(n) / Maps.size()) % Roles.ROLES.size()]
-		# Cycle through roles and maps, using the existing matchmaking and role engine.
+		var condition_index := floori(float(n)/25.0)%4
+		c["condition"].merge(conditions[condition_index],true)
+		# Cycle through roles, maps and condition, using the existing matchmaking and role engine.
 		var lobby := World.make_lobby(c, [], map_name, seed_value)
+		if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5:
+			push_error("Incomplete lobby at seed %d" % seed_value)
+			quit(1)
+			return
 		Roles.prepare(lobby, role, true, "", map_name)
 		var r := sim.simulate_match(c, map_name, seed_value, lobby)
 		var a := int(r["our_score"])
@@ -54,6 +64,25 @@ func _initialize() -> void:
 			push_error("Kill/death ledger mismatch")
 			quit(1)
 			return
+		var unique_ids := {}
+		for p in board:
+			if unique_ids.has(p["id"]) or int(p["deaths"])>rounds.size() or float(p["rating"])<0.0 or not is_finite(float(p["rating"])):
+				push_error("Invalid player statistics at seed %d" % seed_value)
+				quit(1)
+				return
+			unique_ids[p["id"]] = true
+		var sum_a := 0
+		var sum_b := 0
+		for row in rounds:
+			sum_a += int(row["our_kills"])
+			sum_b += int(row["enemy_kills"])
+		if sum_a!=kills[0] or sum_b!=kills[1]:
+			push_error("Round / scoreboard mismatch at seed %d" % seed_value)
+			quit(1)
+			return
 		wins += int(r["won"])
-	print("PASS: release shard %d; 1000 matches; %d wins" % [shard, wins])
+		total_rounds += rounds.size()
+		condition_wins[condition_index] += int(r["won"])
+		condition_games[condition_index] += 1
+	print("PASS: release shard %d; 1000 matches; %d wins; %d rounds; condition wins %s / games %s" % [shard,wins,total_rounds,condition_wins,condition_games])
 	quit(0)

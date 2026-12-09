@@ -147,3 +147,7 @@ The main menu footer displays the build ID (NR-2026.12.09-R4), Godot version, an
 ## Annual awards
 
 Awards use completed tracked official cups only. The Top 20 requires 12 maps across three cups; annual points combine tier-adjusted weighted map rating (T1 1.75, T2 1.35, T3 1), win rate, capped volume and capped title/MVP bonuses. Each event MVP uses map rating with a 25% extra weight for final maps and a small champion bonus, minimum two maps. NPC-only maps share one seeded lightweight performance board with club and NPC statistics; player maps use the actual match engine. Awards finalize at calendar-year rollover: player of the year, best eligible U21 player, team of the year. Hall of Fame induction is earned by sustained multi-year achievements. Historical rankings, MVPs and induction years persist per save; old untracked tournaments do not receive invented awards. Run `godot --headless --path . --script res://tests/annual_awards_test.gd`.
+
+## Local 10,000-match regression
+
+Run `powershell -NoProfile -File tools/verify_endurance.ps1` on Windows with Godot installed. The runner imports the project, executes targeted performance, role, form and event-ledger tests, then runs all ten 1,000-match shards. It exits on a failed assertion, script error or missing success marker. Results go to `test-output/endurance-local.log`. Shards cover five maps, five roles and four condition states; each validates scores, unique player IDs, kill/death and round totals. No real career slots are used.

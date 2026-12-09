@@ -72,6 +72,13 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				for j in range(5):
 					names[5 + j] = team["players"][j]
 	var player_development := Attributes.ensure(career, "you")
+	var fallback_roles: Array = ROLES.duplicate()
+	var personal_roles := RoleSystem.player_data(career)
+	var preferred: String = personal_roles["preferred_role"]
+	var preferred_index := fallback_roles.find(preferred)
+	if preferred_index > 0:
+		fallback_roles[preferred_index] = fallback_roles[0]
+		fallback_roles[0] = preferred
 	var board: Array[Dictionary] = []
 	for i in range(10):
 		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
@@ -81,10 +88,11 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var human := i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
 		if human:
 			skill = float(career.get("skill", skill))
-		var role := str(profile.get("role", ROLES[i % 5]))
+		var fallback_role: String = fallback_roles[i] if i<5 else ROLES[i%5]
+		var role := str(profile.get("role", fallback_role))
 		if not ROLES.has(role):
 			role = ROLES[i % 5]
-		var mastery := float(profile.get("role_skill",skill))
+		var mastery := float(profile.get("role_skill",RoleSystem.skill(personal_roles,role) if human else skill))
 		var attribute_profile: Dictionary = profile if not profile.is_empty() else {"id": "local_%d" % i, "skill": skill}
 		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
