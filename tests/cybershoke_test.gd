@@ -45,10 +45,19 @@ func _run() -> void:
 	assert(DM.buy(c,"ELITE") and DM.wallet_cents(c)==1501)
 	assert(not DM.buy(c,"PREMIUM"))
 	s["servers"][0]["rows"] = backup
-	assert(DM.can_join(c,0) or DM.can_join(c,1) or DM.can_join(c,2))
 	var index := 0
-	while not DM.can_join(c,index):
-		index += 1
+	# All three servers may naturally be full. Exercise a real queue rather
+	# than assuming that a paid plan guarantees entry even at 20/20.
+	if not DM.can_join(c,index):
+		assert(DM.queue(c,index))
+		for elapsed in range(3,61,3):
+			var now := DM.stamp(c)
+			DM.advance(c,now,3)
+			Calendar.state(c)["minute"] += 3
+			if DM.can_join(c,index):
+				break
+		assert(DM.can_join(c,index))
+		DM.cancel_queue(c)
 	var before := int(c["elo"])
 	var old_matches := int(c["matches"])
 	var initial := Attr.remaining_practice(c)

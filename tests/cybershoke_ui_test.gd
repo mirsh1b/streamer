@@ -42,6 +42,7 @@ func _run() -> void:
 	await process_frame
 	var body := game.get("page_container") as Control
 	assert(body.find_child("DMScoreboard",true,false)!=null)
+	assert(body.find_child("DMAccess0",true,false) is Label)
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
 	await _snap("dm-servers")
@@ -68,7 +69,9 @@ func _run() -> void:
 		if DM.can_join(c,i) and DM.state(c)["servers"][i]["rows"].size()>=2:
 			index = i
 			break
-	assert(index>=0)
+	# A crowded evening may require the public queue; use the actual UI.
+	if index<0:
+		index = 0
 	game.call("_dm_select",index)
 	game.set("match_pacing_scale",0.05)
 	game.call("_dm_enter",false)

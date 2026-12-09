@@ -381,7 +381,23 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bo
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
 	if Activity.category(p) not in Activity.PRO_KINDS:
-		return status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]
+		if status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]:
+			# DM is one kind of individual mechanical practice, not a second
+			# simultaneous FACEIT match. Team practice and real duties still win.
+			return true
+		if status=="DAY OFF":
+			# A day off ranked matches is not necessarily a day off all practice.
+			return Activity.category(p) in ["GRINDER","TALENT","SEMI_PRO","STREAMER"] and _personal_choice(p,"dm-light-day/%d"%day,100)<45
+		if status=="OFFLINE":
+			# Some warm up before their usual queue, or play a little DM after
+			# ranked hours. Routine_status already excluded work/school/sleep.
+			var window := Activity.schedule(p,day)
+			var before := posmod(window.x-minute,1440)
+			var after := posmod(minute-window.y,1440)
+			var early := 30+_personal_choice(p,"dm-early",61)
+			var late := 30+_personal_choice(p,"dm-late",61)
+			return before<=early or after<=late
+		return false
 	if not Activity.commitment(c,p,day,minute).is_empty() or Activity.available_fatigue(p,day,minute)>=60.0:
 		return false
 	if status in ["TEAM PRACTICE","TRAINING","ON BREAK","RETIRED","INJURED","DAY OFF"]:
@@ -399,7 +415,7 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 	return _personal_choice(p,"dm-day/%d"%day,100)<chance
 
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
-	if not dm_available(c,p,day,minute):
+	if bucket<int(p.get("dm_rest_until",-1)) or not dm_available(c,p,day,minute):
 		return false
 	var category := Activity.category(p)
 	if not daily_dm_intent(p,day,category):
@@ -413,7 +429,15 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	var hour := float(minute)/60.0
 	var evening := exp(-pow((hour-19.5)/5.0,2.0))
 	var daytime := exp(-pow((hour-13.0)/6.0,2.0))
-	var chance := float(baseline+affinity)*(0.48+0.42*daytime+0.55*evening)
+	var chance := float(baseline+affinity)*(0.52+0.54*daytime+0.68*evening)
+	if category not in Activity.PRO_KINDS:
+		# Distribute actual first sessions across waking hours instead of
+		# exhausting everybody's budget at the beginning of their FACEIT window.
+		var window := Activity.schedule(p,day)
+		var duration := posmod(window.y-window.x,1440)
+		var preferred := posmod(window.x+roundi(float(duration)*(0.16+0.80*float(_personal_choice(p,"dm-preferred-time/%d"%day,101))/100.0)),1440)
+		var distance := absf(float(posmod(minute-preferred+720,1440)-720))
+		chance *= 0.38+1.35*exp(-pow(distance/145.0,2.0))
 	if category in Activity.PRO_KINDS:
 		chance *= 1.15
 	if Activity.chronotype(p)=="NIGHT" and (hour>=23.0 or hour<6.0):
@@ -477,7 +501,12 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			if id=="you" or used.has(id) or not by_id.has(id) or rows.size()>=target:
 				continue
 			var p: Dictionary = by_id[id]
-			if bucket>=int(old.get("departure_bucket",bucket+1)) or not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
+			if bucket>=int(old.get("departure_bucket",bucket+1)):
+				# A completed session leads to a real break; do not immediately
+				# reset the same person's scoreboard by letting them rejoin.
+				p["dm_rest_until"] = bucket+1+_personal_choice(p,"dm-rest/%d"%bucket,3)
+				continue
+			if not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
 				continue
 			if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
 				continue
