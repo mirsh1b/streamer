@@ -85,7 +85,7 @@ const RU := {
 	"MALE COMPETITOR / FACEIT": "ИГРОК FACEIT",
 	"LAST 20 TRACKED RESULTS": "ПОСЛЕДНИЕ 20 РЕЗУЛЬТАТОВ",
 	"CURRENT SEASON GAIN": "ПРИРОСТ ЗА СЕЗОН",
-	"90 CAREER DAYS PER SEASON": "90 ДНЕЙ В СЕЗОНЕ",
+	"182 CAREER DAYS PER SEASON": "182 ДНЯ В СЕЗОНЕ",
 	"TOURNAMENT CALENDAR": "КАЛЕНДАРЬ ТУРНИРОВ",
 	"YOUR TOURNAMENT CAREER": "ВАШИ ТУРНИРЫ",
 	"VIEW TOURNAMENTS": "К ТУРНИРАМ",

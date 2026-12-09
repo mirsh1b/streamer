@@ -49,10 +49,14 @@ static func party(ui, card: Control) -> void:
 
 static func season_summary(ui, card: Control) -> void:
 	var s := Rules.sync_season(ui.career)
-	var days_left := int(s["number"])*Rules.SEASON_DAYS-int(ui.career["day"])+1
+	var days_left := Rules.season_days_left(ui.career)
 	var gain := int(ui.career["elo"])-int(s["own_start"])
 	card.add_child(ui._label("SEASON %02d  ·  %d DAYS LEFT" % [int(s["number"]), days_left], 12, GREEN, true))
 	card.add_child(ui._label("Season ELO change: %+d" % gain, 12, WHITE, true))
+	var elo := int(ui.career["elo"])
+	card.add_child(ui._label("Next soft reset at current ELO: %d → %d (%+d)" % [elo, Rules.reset_elo(elo), Rules.reset_elo(elo) - elo], 12, MUTED, false))
+	if int(s.get("last_reset", 0)) > 0:
+		card.add_child(ui._label("Previous season reset: -%d ELO" % int(s["last_reset"]), 12, MUTED, false))
 	var target := Rules.next_elo(int(ui.career["elo"]))
 	if target > int(ui.career["elo"]):
 		card.add_child(ui._label("%d ELO to %s" % [target-int(ui.career["elo"]), Rules.label(target)], 12, MUTED, false))
@@ -120,11 +124,13 @@ static func social(ui) -> void:
 		var remove: Button = ui._button("UNFRIEND", Callable(ui, "_set_friend").bind(str(id), false), false)
 		remove.disabled = ui.match_busy
 		row.add_child(remove)
-	var seasons: VBoxContainer = ui._card(ui.page_container, "SEASON ARCHIVE", "90 CAREER DAYS PER SEASON", 0)
+	var seasons: VBoxContainer = ui._card(ui.page_container, "SEASON ARCHIVE", "182 CAREER DAYS PER SEASON", 0)
 	season_summary(ui, seasons)
 	var s := Rules.sync_season(ui.career)
 	for item in s["archive"]:
 		seasons.add_child(ui._label("Season %d · %+d ELO · #%d · %d matches · %s" % [int(item["number"]), int(item["delta"]), int(item["rank"]), int(item["matches"]), str(item.get("reward", Rules.season_reward(int(item["matches"]), int(item["rank"]), int(item["elo"]))))], 13, WHITE, false))
+		if item.has("reset_elo"):
+			seasons.add_child(ui._label("Soft reset: %d → %d ELO" % [int(item["elo"]), int(item["reset_elo"])], 12, MUTED, false))
 	var restrictions: VBoxContainer = ui._card(ui.page_container, "COMMUNICATION FILTERS", "MANAGE MUTED AND BLOCKED PLAYERS", 0)
 	for kind in ["muted", "blocked"]:
 		for id in state[kind]:

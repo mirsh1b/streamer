@@ -472,7 +472,7 @@ func _return_to_menu() -> void:
 
 
 func _build_overview() -> void:
-	_add_page_header("CAREER / SEASON 01", _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
+	_add_page_header("CAREER / SEASON %02d" % FaceitRules.season_number(career), _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
 	page_container.add_child(hero_row)
@@ -2177,7 +2177,7 @@ func _build_calendar() -> void:
 			if day == int(invite["expires"]):
 				events.append(_t("INVITE DEADLINE"))
 				break
-		if day % 90 == 0:
+		if day % FaceitRules.SEASON_DAYS == 0:
 			events.append(_t("SEASON END"))
 		var count := 0
 		for entry in s["history"]:

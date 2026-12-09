@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 
 func _initialize() -> void:
 	var career := Data.fresh_career()
@@ -43,10 +44,36 @@ func _initialize() -> void:
 	assert(int(season["number"])==1)
 	career["elo"] = 700
 	assert(Rules.season_gain(career, World.player_profile(career))==50)
-	career["day"] = 91
+	career["day"] = 182
+	assert(int(Rules.sync_season(career)["number"]) == 1 and Rules.season_days_left(career) == 1)
+	assert(Rules.reset_elo(650) == 650 and Rules.reset_elo(2000) == 2000 and Rules.reset_elo(3000) == 2900 and Rules.reset_elo(4000) == 3850)
+	career["elo"] = 3000
+	var high: Dictionary = career["faceit_players"][8]
+	var high_before := int(high["elo"])
+	var before_reset := Balance.snapshot(career["faceit_players"])
+	assert(Accounts.create(career, "season_alt_test"))
+	Rules.sync_season(career)
+	career["elo"] = 2500
+	career["day"] = 183
 	var next := Rules.sync_season(career)
+	assert(int(career["elo"]) == 2450)
+	assert(int(Accounts.value(career, "main", "elo")) == 2900)
+	assert(int(high["elo"]) == Rules.reset_elo(high_before))
+	assert(int(career["faceit_season_clock"]["resets"]) == 1)
+	assert(Accounts.switch(career, "main"))
+	next = Rules.sync_season(career)
+	assert(int(career["elo"]) == 2900 and int(career["faceit_season_clock"]["resets"]) == 1)
+	assert(int(next["archive"][0]["elo"]) == 3000 and int(next["archive"][0]["reset_elo"]) == 2900)
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(career))
+	Rules.sync_season(restored)
+	assert(int(restored["elo"]) == 2900 and int(restored["faceit_season_clock"]["resets"]) == 1)
+	assert(int(Balance.snapshot(career["faceit_players"])["total_elo"]) <= int(before_reset["total_elo"]))
+	career["elo"] = 700
 	assert(int(next["number"])==2 and next["archive"].size()==1)
+	assert(Rules.season_gain(career, World.player_profile(career))==-2200)
+	career["elo"] = 2900
 	assert(Rules.season_gain(career, World.player_profile(career))==0)
+	career["elo"] = 700
 	var lobby: Dictionary = {}
 	for radius in Rules.SEARCH_RANGES:
 		lobby = World.make_lobby(career, friends, "MIRAGE", 22, radius)

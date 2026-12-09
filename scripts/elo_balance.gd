@@ -55,7 +55,7 @@ static func baseline_skill(elo: int) -> float:
 
 # In an NPC-only match, pay out only the Elo the losing side actually loses.
 # Individual losers at the floor may pay less; distribute the proceeds across winners.
-# Player-involved matches retain the advertised FACEIT K=50 rule.
+# K=50 remains the nominal rule; only floor-limited matches pay less.
 static func npc_deltas(ours: Array, theirs: Array, delta: int) -> Dictionary:
 	var winners: Array = ours if delta > 0 else theirs
 	var losers: Array = theirs if delta > 0 else ours
@@ -68,8 +68,11 @@ static func npc_deltas(ours: Array, theirs: Array, delta: int) -> Dictionary:
 		out[str(p["id"])] = -loss
 		paid += loss
 	var share := floori(float(paid) / float(winners.size()))
-	for i in range(winners.size()):
-		out[str(winners[i]["id"])] = share + int(i < paid % winners.size())
+	var ordered: Array = winners.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["elo"]) < int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
+	for i in range(ordered.size()):
+		out[str(ordered[i]["id"])] = share + int(i < paid % ordered.size())
 	return out
 
 static func snapshot(players: Array) -> Dictionary:

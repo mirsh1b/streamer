@@ -396,6 +396,22 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	for p in career["faceit_players"]:
 		by_id[p["id"]] = p
 	var delta := int(result["elo_delta"])
+	var teams := [[], []]
+	for side in range(2):
+		for p in lobby["ours" if side == 0 else "theirs"]:
+			var id := str(p["id"])
+			if id == "you":
+				teams[side].append({"id": "you", "elo": int(career["elo"])})
+			else:
+				var owner := Accounts.owner_id(id)
+				if by_id.has(owner):
+					var record: Dictionary = Accounts.alias_record(career, id) if id != owner else by_id[owner]
+					if not record.is_empty():
+						teams[side].append(record)
+	var deltas := {}
+	if teams[0].size() == 5 and teams[1].size() == 5:
+		deltas = Balance.npc_deltas(teams[0], teams[1], delta)
+		result["elo_delta"] = int(deltas.get("you", delta))
 	for is_ours in [true, false]:
 		for p in (lobby["ours"] if is_ours else lobby["theirs"]):
 			var id: String = p["id"]
@@ -405,7 +421,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				var record: Dictionary = Accounts.alias_record(career, id) if id != owner else person
 				if record.is_empty():
 					continue
-				_append(record, details[id], delta if is_ours else -delta)
+				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
