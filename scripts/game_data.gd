@@ -66,9 +66,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1400,
 			"subtitle": "CHALLENGER CIRCUIT",
 			"teams": [
-				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sable", "players": ["sable", "m1st", "kairo", "wisp", "nori"]},
-				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "m1st", "players": ["m1st", "sora", "daze", "orbit", "moss"]},
-				{"name": "NORTHSTAR", "tag": "NTH", "rating": 73, "star": "kairo", "players": ["kairo", "nexx", "luma", "juno", "rask"]}
+				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sdy", "players": ["sdy", "BIGUZERA", "Krimbo", "Jame", "FL1T"]},
+				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "BIGUZERA", "players": ["BIGUZERA", "n0rb3r7", "fame", "NEO", "TaZ"]},
+				{"name": "NORTHSTAR", "tag": "NTH", "rating": 73, "star": "Krimbo", "players": ["Krimbo", "markeloff", "Edward", "Zeus", "Dosia"]}
 			]
 		},
 		{
@@ -76,9 +76,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1750,
 			"subtitle": "ADVANCED LEAGUE",
 			"teams": [
-				{"name": "VANTA", "tag": "VNT", "rating": 86, "star": "shiro", "players": ["shiro", "riven", "nex", "frost", "kova"]},
-				{"name": "COLDFRONT", "tag": "CDF", "rating": 84, "star": "riven", "players": ["riven", "mori", "vexx", "taro", "lynx"]},
-				{"name": "ZERO HOUR", "tag": "ZHR", "rating": 82, "star": "nex", "players": ["nex", "drift", "saku", "volt", "onyx"]}
+				{"name": "VANTA", "tag": "VNT", "rating": 86, "star": "sh1ro", "players": ["sh1ro", "molodoy", "b1t", "w0nderful", "iM"]},
+				{"name": "COLDFRONT", "tag": "CDF", "rating": 84, "star": "molodoy", "players": ["molodoy", "jL", "broky", "XANTARES", "KSCERATO"]},
+				{"name": "ZERO HOUR", "tag": "ZHR", "rating": 82, "star": "b1t", "players": ["b1t", "YEKINDAR", "xertioN", "mezii", "malbsMd"]}
 			]
 		},
 		{
@@ -86,9 +86,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 2100,
 			"subtitle": "PREMIER STAGE",
 			"teams": [
-				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "kaizen", "players": ["kaizen", "vanta", "synn", "reign", "atlas"]},
-				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "vega", "players": ["vega", "fable", "kaze", "rune", "sol"]},
-				{"name": "VERTEX", "tag": "VRX", "rating": 92, "star": "zero", "players": ["zero", "mira", "kyro", "dusk", "ace"]}
+				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "donk", "players": ["donk", "m0NESY", "flameZ", "frozen", "Spinx"]},
+				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "ZywOo", "players": ["ZywOo", "apEX", "Magisk", "S1lent", "Twistzz"]},
+				{"name": "VERTEX", "tag": "VRX", "rating": 92, "star": "NiKo", "players": ["NiKo", "ropz", "device", "EliGE", "s1mple"]}
 			]
 		}
 	]

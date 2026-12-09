@@ -16,8 +16,8 @@ func _initialize() -> void:
 		assert(float(d["potential"]) + 0.1 >= A.overall(d))
 		high += int(A.overall(d) >= 90.0)
 		sum_ovr += A.overall(d)
-	assert(counts == {"ORDINARY":900,"PROMISING":78,"TALENT":20,"PRODIGY":2})
-	assert(high <= 22)
+	assert(counts == {"ORDINARY":900,"PROMISING":75,"TALENT":20,"PRODIGY":5})
+	assert(high <= 25)
 	var legacy := {"id":"npc_0000","skill":91.0}
 	var d := A.ensure(legacy)
 	d.erase("talent_version")
@@ -48,7 +48,7 @@ func _initialize() -> void:
 			profile["maps"][map_name] = 100.0
 		for role in R.ROLES:
 			p["role_skills"][role] = 100.0
-	c["talent_balance_v2"] = false
+	c["talent_balance_v3"] = false
 	W.ensure_world(c)
 	for p in c["faceit_players"]:
 		var profile := A.ensure(p)
@@ -63,7 +63,18 @@ func _initialize() -> void:
 			assert(float(p["role_skills"][role])<=A.role_limit(profile,role==p["preferred_role"]))
 		for map_name in A.MAPS:
 			assert(float(profile["maps"][map_name])<=A.map_limit(profile))
-	assert(perfect_slots==2 and exceptional<=22)
+	assert(perfect_slots==5 and exceptional<=25)
+	var unique_names := {}
+	var signatures := {}
+	for p in c["faceit_players"]:
+		var nick := str(p["name"]).to_lower()
+		assert(not unique_names.has(nick))
+		unique_names[nick] = true
+		var profile: Dictionary = p["development"]
+		if profile["talent_class"]=="PRODIGY":
+			assert(profile.has("signature_style"))
+			signatures[profile["signature_style"]] = true
+	assert(unique_names.size()==1000 and signatures.size()==5)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(c))
 	W.ensure_world(saved)
 	for i in range(1000):

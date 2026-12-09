@@ -2,6 +2,7 @@ extends RefCounted
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -20,7 +21,7 @@ const ACCOUNT_BUYER_COUNT := 12
 const ACCOUNT_BUYER_MIN_ELO := 2600
 const ACCOUNT_BUYER_MAX_GAP := 400
 const ACCOUNT_BUYER_LABEL := "Potential account buyer"
-const SQUAD_NAMES := ["f0x", "mellow", "rune", "vex"]
+const SQUAD_NAMES := ["f0x", "deadin5ide", "S1lent", "xX_KaPa_Xx"]
 const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
@@ -59,13 +60,14 @@ static func ensure_world(career: Dictionary) -> void:
 			for p in players:
 				Form.ensure(p)
 			career["condition_migrated"] = true
+		Nicknames.migrate(career)
 		Life.ensure(career)
-		if not bool(career.get("talent_balance_v2", false)):
+		if not bool(career.get("talent_balance_v3", false)):
 			for p in players:
 				var development := Attributes.ensure(p)
 				Roles.init_profile(p)
 				p["career_life"]["talent"] = Attributes.talent_rate(development)
-			career["talent_balance_v2"] = true
+			career["talent_balance_v3"] = true
 		if not bool(career.get("age_model_migrated", false)):
 			for p in players:
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
@@ -91,18 +93,23 @@ static func ensure_world(career: Dictionary) -> void:
 				if not names.has(str(nickname)):
 					names.append(str(nickname))
 					pro_tiers[str(nickname)] = str(division["tier"])
-	var used := {}
-	for nickname in names:
-		used[nickname] = true
-	var serial := 0
-	while names.size() < POPULATION:
-		var candidate: String = PREFIXES[serial % PREFIXES.size()] + SUFFIXES[floori(float(serial) / PREFIXES.size()) % SUFFIXES.size()] if serial < PREFIXES.size() * SUFFIXES.size() else "player_%05d" % serial
-		serial += 1
-		if not used.has(candidate):
-			used[candidate] = true
-			names.append(candidate)
+	while names.size()<POPULATION:
+		names.append(Nicknames.for_index(names.size()))
 	var generated: Array = []
 	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
+	# Put five signature stars in the existing highest Elo slots, preserving total Elo.
+	var elite_indices: Array = range(POPULATION)
+	elite_indices.sort_custom(func(x: int,y: int) -> bool: return int(ratings[x])>int(ratings[y]))
+	var star_indices := [30,31,35,39,40]
+	var best_values: Array = []
+	for i in range(5):
+		best_values.append(ratings[elite_indices[i]])
+	for i in range(5):
+		var target: int = star_indices[i]
+		var source := ratings.find(best_values[i])
+		var held = ratings[target]
+		ratings[target] = ratings[source]
+		ratings[source] = held
 	for i in range(POPULATION):
 		var elo := int(ratings[i])
 		var raw_skill := Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0)
@@ -141,9 +148,10 @@ static func ensure_world(career: Dictionary) -> void:
 			career.get("living_world", {}).erase("startup_schema_v3")
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
+	career["nickname_pack_v1"] = false
+	Nicknames.migrate(career)
 	Life.ensure(career)
-	career["talent_balance_v1"] = true
-	career["talent_balance_v2"] = true
+	career["talent_balance_v3"] = true
 	career["age_model_migrated"] = true
 	_seed_account_buyers(career, previous.is_empty())
 	Accounts.ensure_npcs(career)

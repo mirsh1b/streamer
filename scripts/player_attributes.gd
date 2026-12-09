@@ -8,10 +8,10 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
-const TALENT_VERSION := 2
+const TALENT_VERSION := 3
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
 
-# A permutation of the 1000 persistent owner IDs: exactly 2 prodigies,
-# 20 talents, 78 promising players, 900 ordinary players.
+# Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
 # Account aliases never receive their own talent lottery.
 static func talent_class(identity: String) -> String:
 	if identity == "you":
@@ -19,9 +19,15 @@ static func talent_class(identity: String) -> String:
 	var slot := absi(identity.hash()) % 1000
 	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
 		slot = (int(identity.trim_prefix("npc_")) * 613 + 397) % 1000
-	if slot < 2:
+	# Reserve five fixed roster slots without changing the total population.
+	var remap := {787:0,400:1,852:2,304:3,917:4,0:787,1:400,2:852,3:304,4:917}
+	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
+		slot = int(remap.get(slot,slot))
+	elif slot<5:
+		slot = 100
+	if slot < 5:
 		return "PRODIGY"
-	if slot < 22:
+	if slot < 25:
 		return "TALENT"
 	if slot < 100:
 		return "PROMISING"
@@ -68,22 +74,37 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		"TALENT": ceiling = rng.randf_range(89.0,94.0)
 		"PRODIGY": ceiling = rng.randf_range(96.0,98.0)
 	var caps := {}
+	var star: Dictionary = Nicknames.GENIUSES.get(id,{})
+	if not star.is_empty():
+		ceiling = 98.0
 	var keys: Array = MECHANICS+MENTAL
 	var shift := absi((id+"/specialty").hash())%10
 	for i in range(keys.size()):
 		var key: String = keys[i]
 		var offset: float = SPECIALTY_OFFSETS[(i+shift)%10]
 		var limit := MAX_OVR if kind=="PLAYER" else minf(float(NPC_LIMITS[kind]),ceiling+offset)
-		if kind=="PRODIGY" and (i+shift)%10==9:
-			limit = 100.0
+		if not star.is_empty():
+			limit = float(star["caps"][i])
 		caps[key] = snappedf(limit,0.1)
 		# Rebalance inflated legacy NPC stats, but leave the human's earned progress intact.
 		if kind!="PLAYER":
-			data["attributes"][key] = minf(float(data["attributes"][key]),float(caps[key]))
+			var current_value := float(data["attributes"][key])
+			if not star.is_empty() and not bool(data.get("signature_initialized_v3",false)):
+				var years := float(data.get("age",22))
+				var age_penalty := maxf(0.0,20.0-years)*2.0+maxf(0.0,years-29.0)*1.5
+				current_value = maxf(current_value,float(star["start"][i])-age_penalty)
+			data["attributes"][key] = minf(current_value,float(caps[key]))
 	data["potential"] = maxf(ceiling,overall(data)) if kind=="PLAYER" else ceiling
 	data["talent_class"] = kind
 	data["attribute_caps"] = caps
 	data["talent_version"] = TALENT_VERSION
+	if not star.is_empty():
+		data["signature_initialized_v3"] = true
+		data["signature_style"] = star["style"]
+		profile["preferred_role"] = star["role"]
+		var role_scores: Dictionary = profile.get("role_skills",{}) if profile.get("role_skills",{}) is Dictionary else {}
+		role_scores[star["role"]] = maxf(float(role_scores.get(star["role"],0.0)),minf(97.0,overall(data)+5.0))
+		profile["role_skills"] = role_scores
 	if kind!="PLAYER":
 		for map_name in MAPS:
 			data["maps"][map_name] = minf(float(data["maps"][map_name]),map_limit(data))
