@@ -165,6 +165,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var columns := row(root,10)
 	var roster := panel(columns,localize(ui,"Таблица игроков","Scoreboard") if connected else localize(ui,"Игроки на сервере","Players on server"))
 	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.65
+	var sorting := OptionButton.new()
+	sorting.add_item(localize(ui,"По умолчанию","Default"))
+	sorting.add_item(localize(ui,"ELO: по убыванию","ELO: highest first"))
+	sorting.add_item(localize(ui,"ELO: по возрастанию","ELO: lowest first"))
+	sorting.select(clampi(int(ui.get_meta("dm_roster_sort",0)),0,2))
+	roster.add_child(sorting)
+	sorting.item_selected.connect(func(index: int):
+		ui.set_meta("dm_roster_sort",index)
+		refresh(ui))
 	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else []),"DMScoreboard",300)
 	tree.set_column_expand(0,true)
 	for i in range(1,tree.columns):
@@ -417,7 +426,14 @@ static func refresh(ui) -> void:
 	var scroll := scrollbar.value if is_instance_valid(scrollbar) else 0.0
 	tree.clear()
 	var head := tree.create_item()
-	if connected:
+	var sort_mode := int(ui.get_meta("dm_roster_sort",0))
+	if sort_mode in [1,2]:
+		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var ea := int(a["elo"])
+			var eb := int(b["elo"])
+			if ea==eb: return str(a["id"])<str(b["id"])
+			return ea>eb if sort_mode==1 else ea<eb)
+	elif connected:
 		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["k"])>int(b["k"]) if a["k"]!=b["k"] else int(a["d"])<int(b["d"]))
 	for p in rows:
 		var item := tree.create_item(head)
