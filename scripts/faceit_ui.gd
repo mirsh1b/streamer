@@ -801,6 +801,8 @@ static func profile(ui) -> void:
 		follower_row.add_child(follow)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
+	if id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day")):
+		ChronicleUI.build(ui,ui.page_container,p)
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.
 	var columns := HFlowContainer.new()
@@ -858,7 +860,6 @@ static func profile(ui) -> void:
 		var life: Dictionary = p.get("career_life", {})
 		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
 		ProfileLayout.history(ui,right,p)
-		ChronicleUI.build(ui,ui.page_container,p)
 		var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
 		AwardsUI.profile(ui,honors,id)
 		FaceitSeasonUI.profile(ui,honors,id)
@@ -904,8 +905,6 @@ static func profile(ui) -> void:
 			FaceitSeasonUI.profile(ui,season,id)
 		"CAREER":
 			ProfileLayout.career(ui,right,p)
-			if id!="you" and not bool(p.get("is_alias",false)):
-				ChronicleUI.build(ui,ui.page_container,p)
 			if not bool(p.get("is_alias",false)):
 				_life_profile(ui,ui.page_container,p)
 			var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)

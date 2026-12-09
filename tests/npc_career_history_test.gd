@@ -33,6 +33,8 @@ func _run() -> void:
 	var old := H.report({"day":50,"world_prehistory":{"maps":[{"day":-2,"rows":[{"id":"old","day":-2,"elo_before":800,"elo_after":850,"rating":1.4,"kills":20}]}]}},legacy)
 	assert(old["samples"].size()==3 and old["samples"][0][2]==-1 and old["wages"]==0)
 	assert(old["best"].size()==2 and not legacy.has("career_chronicle"))
+	var old_teams := H.report({"day":50,"club_market":{"news":[{"day":20,"kind":"RELEASE","id":"old","to":"FREE"},{"day":10,"kind":"SIGN","id":"old","to":"ABC"}]}},legacy)
+	assert(old_teams["teams"].size()==2 and old_teams["teams"][0][1]=="ABC")
 	var c := Data.fresh_career()
 	c["day"]=12
 	W.ensure_world(c)

@@ -125,10 +125,20 @@ static func report(c: Dictionary,p: Dictionary) -> Dictionary:
 		if h.has("since") and row.has("day") and int(row["day"])>=int(h["since"]): continue
 		_insert(best,_record(row,int(row.get("day",-999999)),"FACEIT"))
 	var teams: Array = []
+	# Recover still-retained, structured market events without estimating missing dates.
+	var market_news: Array = c.get("club_market",{}).get("news",[])
+	for i in range(market_news.size()-1,-1,-1):
+		var event = market_news[i]
+		if not event is Dictionary or str(event.get("id",""))!=id or not str(event.get("kind","")) in ["SIGN","RELEASE","TRANSFER","RETIREMENT"]: continue
+		var event_day := int(event.get("day",day))
+		if not event.has("day") or event_day>=int(h.get("since",day)): continue
+		var destination := str(event.get("to",""))
+		if destination=="FREE": destination=""
+		if teams.is_empty() or str(teams[-1][1])!=destination: teams.append([event_day,destination])
 	for row in h.get("teams",[]):
-		if row is Array and row.size()==2: teams.append(row.duplicate())
+		if row is Array and row.size()==2 and (teams.is_empty() or str(teams[-1][1])!=str(row[1])): teams.append(row.duplicate())
 	var current := str(p.get("career_life",{}).get("club",""))
 	if current.is_empty() and not str(p.get("career_life",{}).get("mix","")).is_empty():
 		current = "MIX:"+str(p["career_life"]["mix"])
-	if teams.is_empty(): teams.append([day,current])
+	if teams.is_empty() or str(teams[-1][1])!=current: teams.append([day,current])
 	return {"samples":points,"teams":teams,"best":best,"phases":h.get("phases",[]),"wages":int(h.get("wages",0)),"prizes":int(h.get("prizes",0)),"since":int(h.get("since",day)),"day":day}

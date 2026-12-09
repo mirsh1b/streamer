@@ -26,9 +26,13 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	ui._add_stat_card(summary,"ELO",str(int(p.get("elo",0))),words(ui,"Current","Текущий"))
 	line(ui,root,words(ui,"Tracking since day %d. Earlier missing OVR, wages and teams are not estimated.","Учёт с игрового дня %d. Недостающие старые OVR, зарплаты и команды не выдумываются.") % int(report["since"]),MUTED)
 	var points: Array = report["samples"]
+	var charts := HFlowContainer.new()
+	charts.add_theme_constant_override("h_separation",8)
+	root.add_child(charts)
 	for column in [1,2]:
-		var card: VBoxContainer = ui._card(root,"ELO" if column==1 else "OVR",words(ui,"Career progression","Динамика за карьеру"),0)
+		var card: VBoxContainer = ui._card(charts,"ELO" if column==1 else "OVR",words(ui,"Career progression","Динамика за карьеру"),0)
 		var graph := Graph.new()
+		(card.get_parent().get_parent() as Control).custom_minimum_size.x = 280
 		graph.name = "CareerEloGraph" if column==1 else "CareerOvrGraph"
 		graph.setup(points,column,str(ui.ui_language))
 		card.add_child(graph)
@@ -44,6 +48,19 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 				worst=minf(worst,float(row[column])/divisor)
 			var delta := (float(known[-1][column])-float(known[0][column]))/divisor
 			line(ui,card,words(ui,"Recorded peak %.1f · low %.1f · change %+.1f","Пик %.1f · минимум %.1f · изменение %+.1f") % [best,worst,delta],GREEN if delta>=0 else RED)
+	var trend: VBoxContainer = ui._card(root,words(ui,"RECENT PROGRESSION","ДИНАМИКА ЗА ПОСЛЕДНИЕ 28 ДНЕЙ"),"",0)
+	var current: Array = points[-1]
+	var previous: Array = []
+	for sample in points:
+		if int(sample[0])>=int(current[0])-28 and float(sample[2])>=0.0:
+			previous=sample
+			break
+	if not previous.is_empty() and int(previous[0])<int(current[0]):
+		var ovr_delta := (float(current[2])-float(previous[2]))/10.0
+		var elo_delta := int(current[1])-int(previous[1])
+		line(ui,trend,words(ui,"Over %d recorded days: OVR %+.1f · ELO %+d","За %d записанных дней: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED)
+	else:
+		line(ui,trend,words(ui,"Not enough recorded days yet.","Пока недостаточно данных."),MUTED)
 	var teams: VBoxContainer = ui._card(root,words(ui,"TEAM HISTORY","ИСТОРИЯ КОМАНД"),"",0)
 	var rows: Array = report["teams"]
 	for i in range(rows.size()-1,-1,-1):
