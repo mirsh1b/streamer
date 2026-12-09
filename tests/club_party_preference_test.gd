@@ -2,27 +2,37 @@ extends SceneTree
 const Parties = preload("res://scripts/npc_parties.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 
-func pair(club: String) -> Array:
+func pair(club: String,sample: int = -1) -> Array:
 	var a := {"id":"club_qa_a","elo":1800,"career_life":{"club":club,"relations":{"club_qa_b":4}}}
 	var b := {"id":"club_qa_b","elo":1800,"career_life":{"club":club,"relations":{"club_qa_a":4}}}
+	if sample>=0:
+		a["id"]="club_qa_host_%d"%sample
+		b["id"]="club_qa_partner_%d"%(sample*7919+13)
+		a["career_life"]["relations"]={b["id"]:4}
+		b["career_life"]["relations"]={a["id"]:4}
 	# Identical saved friendships: isolate club preference from baseline trust.
-	Parties.interact(a,b,1,1)
+	var saved: Dictionary={"trust":70,"status":"FRIEND","tension":0,"cooldown":0}
+	Parties._store(a,b,saved)
+	Parties._store(b,a,saved)
 	return [a,b]
 
 func _initialize() -> void:
 	var teammates := pair("QA")
-	var friends := pair("")
 	var club_sessions := 0
 	var friend_sessions := 0
-	for day in range(1,181):
-		for minute in [480,720,960,1200]:
-			var groups := Parties.form(teammates,day,minute)
-			if not groups.is_empty(): club_sessions+=1
-			if not Parties.form(friends,day,minute).is_empty(): friend_sessions+=1
-			assert(groups.size()<=1)
+	# Multiple IDs avoid the correlated hash rolls of a single deterministic duo.
+	for sample in range(24):
+		var club_pair:=pair("QA",sample)
+		var friend_pair:=pair("",sample)
+		for day in range(1,61):
+			for minute in [480,720,960,1200]:
+				var groups := Parties.form(club_pair,day,minute)
+				if not groups.is_empty(): club_sessions+=1
+				if not Parties.form(friend_pair,day,minute).is_empty(): friend_sessions+=1
+				assert(groups.size()<=1)
 	assert(club_sessions>friend_sessions,"Same club should increase eligible party proposals")
 	assert(float(club_sessions)/maxf(1.0,friend_sessions)<1.30,"Keep the preference modest")
-	assert(club_sessions<720,"Do not guarantee club parties")
+	assert(club_sessions<5760,"Do not guarantee club parties")
 	# ELO, availability, conflicts and cooldowns remain hard constraints.
 	var far := pair("QA")
 	far[1]["elo"]=5000
@@ -65,5 +75,5 @@ func _initialize() -> void:
 		admitted+=1
 	assert(admitted>0)
 	assert(not Parties.same_club(teammates[0],{"id":"npc_alt_hidden","career_life":{"club":"QA"}}))
-	print("PASS: club party preference ",club_sessions," vs ",friend_sessions,"/720 eligible sessions; weak chemistry ",weak,"/120; admitted ",admitted,"/30; availability, ELO, feud, cooldown and alias guards")
+	print("PASS: club party preference ",club_sessions," vs ",friend_sessions,"/5760 eligible sessions; weak chemistry ",weak,"/120; admitted ",admitted,"/30; availability, ELO, feud, cooldown and alias guards")
 	quit()
