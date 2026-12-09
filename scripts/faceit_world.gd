@@ -59,11 +59,12 @@ static func ensure_world(career: Dictionary) -> void:
 				Form.ensure(p)
 			career["condition_migrated"] = true
 		Life.ensure(career)
-		if not bool(career.get("talent_balance_v1", false)):
+		if not bool(career.get("talent_balance_v2", false)):
 			for p in players:
 				var development := Attributes.ensure(p)
+				Roles.init_profile(p)
 				p["career_life"]["talent"] = Attributes.talent_rate(development)
-			career["talent_balance_v1"] = true
+			career["talent_balance_v2"] = true
 		if not bool(career.get("age_model_migrated", false)):
 			for p in players:
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
@@ -123,8 +124,8 @@ static func ensure_world(career: Dictionary) -> void:
 					continue
 				player[key] = old[key]
 		player["country"] = "EU"
-		Roles.init_profile(player)
 		Attributes.ensure(player)
+		Roles.init_profile(player)
 		Form.ensure(player)
 		generated.append(player)
 	career["faceit_players"] = generated
@@ -141,6 +142,7 @@ static func ensure_world(career: Dictionary) -> void:
 			career.get("club_market", {}).erase("startup_schema_v2")
 	Life.ensure(career)
 	career["talent_balance_v1"] = true
+	career["talent_balance_v2"] = true
 	career["age_model_migrated"] = true
 	_seed_account_buyers(career, previous.is_empty())
 	Accounts.ensure_npcs(career)

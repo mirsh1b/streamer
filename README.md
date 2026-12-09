@@ -167,3 +167,7 @@ The Transfers page tracks motivation, career crises, breakthroughs and recoverie
 ## Friends workspace
 
 Five exclusive views replace the overloaded social page: contacts, invitations, messages, communities and communication filters. Contacts have a bounded searchable list, availability and pinned filters, a selected contact with recent chat, contextual party/profile actions, More menu and compact message composer. Search and selection update locally. Personal season history moved to FACEIT Season Top 20. UI smoke coverage includes search, selection, tab isolation, and narrow Russian layout.
+
+## Rare skills balance v2
+
+NPCs have identity-specific ceilings for each attribute, role and map. Among 1000 NPC owners, 900 ordinary competitors have individual attributes capped below 90, 78 promising players below 94, 20 talents at most 97, and 2 prodigies can each reach 100 in one signature attribute only. Growth slows near individual ceilings; legacy inflated NPC stats are reduced on migration without changing Elo, identity, match records or the human player's earned attributes. The player retains the previously established 99 OVR age progression. The regression deliberately migrates 1000 artificially maxed NPCs to verify the rare-skill ceiling.

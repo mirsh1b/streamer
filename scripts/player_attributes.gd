@@ -8,7 +8,7 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
-const TALENT_VERSION := 1
+const TALENT_VERSION := 2
 
 # A permutation of the 1000 persistent owner IDs: exactly 2 prodigies,
 # 20 talents, 78 promising players, 900 ordinary players.
@@ -30,24 +30,63 @@ static func talent_class(identity: String) -> String:
 static func talent_rate(data: Dictionary) -> float:
 	return float({"PRODIGY":1.45,"TALENT":1.20,"PROMISING":1.05,"ORDINARY":0.80,"PLAYER":1.0}.get(data.get("talent_class","ORDINARY"),0.80))
 
+# Hard limits are independent of Elo. Each identity gets a fixed specialty order.
+const NPC_LIMITS = {"ORDINARY":89.0,"PROMISING":93.0,"TALENT":97.0,"PRODIGY":98.4}
+const SPECIALTY_OFFSETS = [-12.0,-9.0,-7.0,-5.0,-3.0,-1.0,0.0,2.0,4.0,6.0]
+
+static func attribute_limit(data: Dictionary, key: String) -> float:
+	return float(data.get("attribute_caps",{}).get(key,MAX_OVR))
+
+static func role_limit(data: Dictionary, preferred: bool) -> float:
+	if data.get("talent_class","PLAYER") == "PLAYER":
+		return MAX_OVR
+	var kind := str(data.get("talent_class","ORDINARY"))
+	var maximum: float = {"ORDINARY":89.0,"PROMISING":93.0,"TALENT":97.0,"PRODIGY":99.0}.get(kind,89.0)
+	return minf(maximum,float(data.get("potential",70.0)) + (6.0 if preferred else 0.0))
+
+static func map_limit(data: Dictionary) -> float:
+	if data.get("talent_class","PLAYER") == "PLAYER":
+		return MAX_OVR
+	return minf(float(NPC_LIMITS.get(data.get("talent_class","ORDINARY"),89.0)),float(data.get("potential",70.0))+5.0)
+
 static func _talent_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
-	if int(data.get("talent_version", 0)) == TALENT_VERSION:
+	if int(data.get("talent_version", 0)) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary and data.get("attribute_caps",{}).size()==10:
 		return
 	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()>=4:
+			id = "npc_"+parts[2]
 	var kind := talent_class(id)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (id + "/potential-v1").hash()
 	var current := overall(data)
 	var ceiling := 99.0
 	match kind:
-		"ORDINARY": ceiling = clampf(current + rng.randf_range(8.0, 24.0), 42.0, 84.0)
-		"PROMISING": ceiling = rng.randf_range(84.0, 89.0)
-		"TALENT": ceiling = rng.randf_range(90.0, 95.0)
-		"PRODIGY": ceiling = rng.randf_range(97.0, 99.0)
-	# Never erase attained ability or rewrite a career's historical peak.
-	data["potential"] = maxf(current, ceiling)
+		"ORDINARY": ceiling = clampf(current + rng.randf_range(8.0,24.0),42.0,82.0)
+		"PROMISING": ceiling = rng.randf_range(83.0,88.0)
+		"TALENT": ceiling = rng.randf_range(89.0,94.0)
+		"PRODIGY": ceiling = rng.randf_range(96.0,98.0)
+	var caps := {}
+	var keys: Array = MECHANICS+MENTAL
+	var shift := absi((id+"/specialty").hash())%10
+	for i in range(keys.size()):
+		var key: String = keys[i]
+		var offset: float = SPECIALTY_OFFSETS[(i+shift)%10]
+		var limit := MAX_OVR if kind=="PLAYER" else minf(float(NPC_LIMITS[kind]),ceiling+offset)
+		if kind=="PRODIGY" and (i+shift)%10==9:
+			limit = 100.0
+		caps[key] = snappedf(limit,0.1)
+		# Rebalance inflated legacy NPC stats, but leave the human's earned progress intact.
+		if kind!="PLAYER":
+			data["attributes"][key] = minf(float(data["attributes"][key]),float(caps[key]))
+	data["potential"] = maxf(ceiling,overall(data)) if kind=="PLAYER" else ceiling
 	data["talent_class"] = kind
+	data["attribute_caps"] = caps
 	data["talent_version"] = TALENT_VERSION
+	if kind!="PLAYER":
+		for map_name in MAPS:
+			data["maps"][map_name] = minf(float(data["maps"][map_name]),map_limit(data))
 
 const LABELS = {"aim": "Aim", "reaction": "Reaction", "spray": "Spray control", "movement": "Movement", "crosshair": "Crosshair placement", "game_sense": "Game sense", "positioning": "Positioning", "utility": "Utility", "communication": "Communication", "clutch": "Clutch"}
 const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"]}
@@ -116,7 +155,13 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 	var potential := age_ceiling(data)
 	for key in keys:
 		var old := float(a[key])
-		a[key] = snappedf(minf(maxf(old, potential), old + amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)), 0.001)
+		var ceiling := minf(attribute_limit(data,str(key)),potential)
+		var gain := amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)
+		if not bool(data["is_player"]):
+			# Individual ceilings may sit above overall potential, but age still matters.
+			ceiling = maxf(1.0,attribute_limit(data,str(key)) - maxf(0.0,float(data["potential"])-potential))
+			gain *= clampf((ceiling-old)/18.0,0.0,1.0)
+		a[key] = snappedf(minf(maxf(old,ceiling),old+gain),0.001)
 	_record_peak(data)
 
 static func train(profile: Dictionary, focus: String, intensity: float = 1.0) -> bool:
@@ -134,7 +179,9 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 	var map_rate := 0.25 if npc else 0.65
 	if map_name in MAPS:
 		var old_map := float(data["maps"][map_name])
-		data["maps"][map_name] = _bounded(old_map + gain * map_rate * clampf((100.0 - old_map) / 65.0, 0.10, 1.0))
+		var cap := map_limit(data)
+		var growth := gain * map_rate * clampf((cap-old_map)/40.0,0.0,1.0)
+		data["maps"][map_name] = snappedf(minf(maxf(old_map,cap),old_map+growth),0.001)
 	if not npc or int(profile.get("matches", 0)) % 20 == 0:
 		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
 	profile["skill"] = overall(data)

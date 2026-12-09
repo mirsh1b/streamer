@@ -31,6 +31,7 @@ static func init_profile(p: Dictionary) -> void:
 		if not (scores.get(role) is int or scores.get(role) is float):
 			complete = false
 	if complete:
+		_limit_existing(p,scores)
 		p["role_skills"] = scores
 		p["role_matches"] = counts
 		return
@@ -43,8 +44,16 @@ static func init_profile(p: Dictionary) -> void:
 		if not (scores.get(role) is int or scores.get(role) is float):
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
 			scores[role] = snappedf(clampf(base+offset, 1.0, 100.0), 0.1)
+	_limit_existing(p,scores)
 	p["role_skills"] = scores
 	p["role_matches"] = counts
+
+static func _limit_existing(p: Dictionary, scores: Dictionary) -> void:
+	var data: Dictionary = p.get("development",{})
+	if not data.has("talent_class") or data["talent_class"]=="PLAYER":
+		return
+	for role in ROLES:
+		scores[role] = minf(float(scores[role]),Attributes.role_limit(data,role==p["preferred_role"]))
 
 static func player_data(career: Dictionary) -> Dictionary:
 	var p := {"id":"you","development":career.get("development",{}),"skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}
@@ -70,7 +79,7 @@ static func train(p: Dictionary, role: String, amount: float) -> void:
 	var data: Dictionary = p.get("development", {})
 	var potential := float(data.get("potential", 99.0))
 	var base := float(p.get("skill",34.0))
-	var cap := minf(99.0, minf(potential + 8.0, base + (22.0 if role == p["preferred_role"] else 14.0)))
+	var cap := minf(Attributes.role_limit(data,role==p["preferred_role"]), minf(potential + 8.0, base + (22.0 if role == p["preferred_role"] else 14.0)))
 	var gain := amount * clampf((cap-old)/25.0, 0.0, 1.0)
 	scores[role] = snappedf(minf(maxf(old,cap),old+gain),0.001)
 
