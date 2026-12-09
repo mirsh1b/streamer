@@ -1,0 +1,117 @@
+extends RefCounted
+
+const Planner = preload("res://scripts/career_planner.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+
+static func _option(parent: Control, items: Array, selected: String, ui) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for item in items:
+		picker.add_item(ui._t(str(item)))
+	picker.select(maxi(0,items.find(selected)))
+	parent.add_child(picker)
+	return picker
+
+static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton, weekly: bool) -> void:
+	if ui.activity_busy or ui.match_busy:
+		return
+	var training: Array = []
+	for picker in picks:
+		if picker.selected > 0:
+			training.append(Planner.FOCUSES[picker.selected-1])
+	var maps: Array = ["AUTO"]+Attributes.MAPS
+	ui._save_planner_plan(day,{"training":training,"matches":int(matches.value),"map":maps[map_picker.selected]},weekly)
+
+static func build(ui, parent: Control) -> void:
+	var c: Dictionary = ui.career
+	var busy: bool = ui.activity_busy or ui.match_busy
+	var day: int = maxi(int(c["day"]),int(ui.planner_day))
+	var p := Planner.plan(c,day)
+	var card: VBoxContainer = ui._card(parent,"CAREER PLANNER","CHOOSE A DAY IN THE CALENDAR BELOW",0)
+	card.name = "CareerPlanner"
+	var date_row := HFlowContainer.new()
+	card.add_child(date_row)
+	date_row.add_child(ui._label(Calendar.date_text(day)+" · "+ui._t(["MON","TUE","WED","THU","FRI","SAT","SUN"][(day-1)%7]),17,ui.ACCENT,true))
+	var previous: Button = ui._button("PREVIOUS",Callable(ui,"_select_planner_day").bind(maxi(int(c["day"]),day-1)),false)
+	previous.disabled = busy or day<=int(c["day"])
+	date_row.add_child(previous)
+	var next: Button = ui._button("NEXT",Callable(ui,"_select_planner_day").bind(day+1),false)
+	next.disabled = busy
+	date_row.add_child(next)
+	var today: Button = ui._button("TODAY",Callable(ui,"_select_planner_day").bind(int(c["day"])),false)
+	today.disabled = busy
+	date_row.add_child(today)
+	var inputs := HFlowContainer.new()
+	card.add_child(inputs)
+	var picks: Array = []
+	for index in range(Calendar.MAX_TRAINING):
+		var column := VBoxContainer.new()
+		column.custom_minimum_size.x = 135
+		inputs.add_child(column)
+		column.add_child(ui._label(ui._t("TRAINING")+" %d" % (index+1),12,ui.MUTED,true))
+		var choice := _option(column,["NONE"]+Planner.FOCUSES,str(p["training"][index]) if index<p["training"].size() else "NONE",ui)
+		choice.disabled = busy
+		picks.append(choice)
+	var match_column := VBoxContainer.new()
+	inputs.add_child(match_column)
+	match_column.add_child(ui._label("FACEIT · "+ui._t("MATCHES"),12,ui.MUTED,true))
+	var count := SpinBox.new()
+	count.min_value=0
+	count.max_value=Calendar.MAX_MATCHES
+	count.step=1
+	count.value=int(p["matches"])
+	count.editable=not busy
+	match_column.add_child(count)
+	var map_column := VBoxContainer.new()
+	map_column.custom_minimum_size.x = 125
+	inputs.add_child(map_column)
+	map_column.add_child(ui._label(ui._t("MAP"),12,ui.MUTED,true))
+	var map_picker := _option(map_column,["AUTO"]+Attributes.MAPS,str(p["map"]),ui)
+	map_picker.disabled = busy
+	var actions := HFlowContainer.new()
+	card.add_child(actions)
+	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,false),true)
+	save_day.disabled = busy
+	actions.add_child(save_day)
+	var save_week: Button = ui._button("REPEAT EVERY WEEK",func(): _apply(ui,day,picks,count,map_picker,true),false)
+	save_week.disabled = busy
+	actions.add_child(save_week)
+	var reset: Button = ui._button("USE WEEKLY PLAN",Callable(ui,"_clear_planner_day").bind(day),false)
+	reset.disabled = busy
+	actions.add_child(reset)
+	card.add_child(ui._label(ui._t("Training runs first, then solo FACEIT. Rest and club fixtures take priority when required."),12,ui.MUTED,false))
+	var skip: VBoxContainer = ui._card(parent,"SIMULATE DAYS","REAL MATCHES AND TRAINING · CANCEL ANY TIME BETWEEN ACTIVITIES",0)
+	skip.name = "CalendarSimulation"
+	var line := HFlowContainer.new()
+	skip.add_child(line)
+	line.add_child(ui._label("DAYS TO SIMULATE",13,ui.TEXT,true))
+	var days := SpinBox.new()
+	days.name = "CalendarSkipDays"
+	days.min_value=1
+	days.max_value=Planner.MAX_DAYS
+	days.step=1
+	days.value=clampi(int(ui.planner_days),1,Planner.MAX_DAYS)
+	days.editable=not busy
+	days.value_changed.connect(func(value: float): ui.planner_days=int(value))
+	line.add_child(days)
+	for value in [1,7,30,90,365]:
+		var preset: Button = ui._button("+%d" % value,func(): days.value=value,false)
+		preset.disabled = busy
+		line.add_child(preset)
+	var start: Button = ui._button("START SIMULATION",Callable(ui,"_simulate_calendar_days"),true)
+	start.name = "CalendarStartSimulation"
+	start.disabled = busy
+	line.add_child(start)
+	var stop: Button = ui._button("STOP SIMULATION",Callable(ui,"_cancel_calendar_simulation"),false)
+	stop.name = "CalendarStopSimulation"
+	stop.disabled = not ui.planner_running
+	line.add_child(stop)
+	if ui.planner_running:
+		skip.add_child(ui._label("TIME SIMULATION IN PROGRESS",14,ui.ACCENT,true))
+	var last: Dictionary = Planner.state(c)["last_run"]
+	if not last.is_empty():
+		var summary := "%s %d · %s %d · FACEIT %d · %s %d · OVR %+.1f · ELO %+d · %s %d" % [ui._t("DAYS"),int(last.get("days",0)),ui._t("TRAINING"),int(last.get("training",0)),int(last.get("matches",0)),ui._t("WINS"),int(last.get("wins",0)),float(last.get("ovr",0)),int(last.get("elo",0)),ui._t("OFFICIAL MAPS"),int(last.get("official",0))]
+		skip.add_child(ui._label(summary,13,ui.TEXT,true))
+		if bool(last.get("stopped",false)):
+			skip.add_child(ui._label("SIMULATION STOPPED",12,ui.MUTED,false))

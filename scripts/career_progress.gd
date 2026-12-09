@@ -51,3 +51,15 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	DynamicCareer.match_result(career, "FACEIT", float(result["player_rating"]), bool(result["won"]))
 	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
 	FaceitRules.sync_season(career)
+
+# Shared permanent training settlement for manual and scheduled activities.
+static func apply_training(career: Dictionary, category: String) -> void:
+	var factor := DynamicCareer.training_factor(career)
+	Attributes.train(career,category,factor)
+	Form.update(career,"TRAIN",int(career["day"]))
+	var role_data := Roles.player_data(career)
+	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
+	for role in trained:
+		Roles.train(role_data,role,factor)
+	ProCareer.tick(career,6)
+	DynamicCareer.activity(career,"TRAINING")

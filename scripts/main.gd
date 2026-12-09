@@ -36,6 +36,8 @@ const VisualAssets = preload("res://scripts/visual_assets.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
+const Planner = preload("res://scripts/career_planner.gd")
+const PlannerUI = preload("res://scripts/career_planner_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 var aim_mode := "RIFLE"
@@ -124,6 +126,10 @@ var calendar_status_label: Label
 var calendar_progress_label: Label
 var calendar_energy_bar: ProgressBar
 var calendar_week_offset := 0
+var planner_day := 1
+var planner_days := 7
+var planner_running := false
+var planner_cancel := false
 var calendar_start_stamp := ""
 var room_quick_sim := false
 var match_status := ""
@@ -512,6 +518,8 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
 func _show_page(page_id: String) -> void:
+	if planner_running and page_id!="CALENDAR":
+		return
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
 	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
@@ -1064,14 +1072,7 @@ func _train(category: String) -> void:
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
-	Attributes.train(career, category, DynamicCareer.training_factor(career))
-	Form.update(career,"TRAIN",int(career["day"]))
-	var role_data: Dictionary = Roles.player_data(career)
-	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
-	for role in trained:
-		Roles.train(role_data,role,DynamicCareer.training_factor(career))
-	ProCareer.tick(career, 6)
-	DynamicCareer.activity(career, "TRAINING")
+	CareerProgress.apply_training(career,category)
 	Calendar.record(career, "TRAINING", start, category)
 	_finish_activity()
 
@@ -2565,8 +2566,9 @@ func _prune_guest_party() -> void:
 			party_ids.erase(id)
 
 
-func _advance_clock(minutes: int, occupied: bool = false) -> void:
+func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = []) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
+	excluded.append_array(extra_excluded)
 	if match_busy:
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
@@ -2782,6 +2784,75 @@ func _calendar_sleep() -> void:
 	_finish_activity()
 
 
+func _select_planner_day(day: int) -> void:
+	if match_busy or activity_busy:
+		return
+	_pause_clock(false)
+	planner_day = maxi(int(career["day"]),day)
+	calendar_week_offset = floori(float(planner_day-1)/7.0)-floori(float(int(career["day"])-1)/7.0)
+	_show_page("CALENDAR")
+
+
+func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
+	if match_busy or activity_busy:
+		return
+	_pause_clock(false)
+	Planner.set_plan(career,day,plan,weekly)
+	SaveManager.save_career(career)
+	_show_page("CALENDAR")
+
+
+func _clear_planner_day(day: int) -> void:
+	if match_busy or activity_busy:
+		return
+	_pause_clock(false)
+	Planner.clear_date(career,day)
+	SaveManager.save_career(career)
+	_show_page("CALENDAR")
+
+
+func _cancel_calendar_simulation() -> void:
+	if planner_running:
+		planner_cancel = true
+
+
+func _simulate_calendar_days() -> void:
+	if not startup_complete or match_busy or activity_busy or room_open:
+		return
+	_pause_clock(false)
+	planner_running = true
+	planner_cancel = false
+	activity_busy = true
+	activity_return_page = "CALENDAR"
+	activity_name = "SIMULATE DAYS"
+	activity_progress = 0
+	var days := clampi(planner_days,1,Planner.MAX_DAYS)
+	var before := Planner.snapshot(career)
+	var target := int(career["day"])+days
+	var saved_day := int(career["day"])
+	_show_page("CALENDAR")
+	await get_tree().process_frame
+	while int(career["day"])<target and not planner_cancel:
+		var old_stamp := Calendar.stamp(career)
+		Planner.step(career,Callable(self,"_advance_clock"))
+		if Calendar.stamp(career)==old_stamp:
+			planner_cancel = true
+			break
+		activity_progress = clampi(roundi(100.0*float(int(career["day"])-int(before["day"]))/float(days)),0,100)
+		if int(career["day"])!=saved_day:
+			saved_day = int(career["day"])
+			Planner.report(career,before,days,true)
+			if not SaveManager.save_career(career):
+				planner_cancel = true
+		_refresh_clock()
+		await get_tree().process_frame
+	Planner.report(career,before,days,planner_cancel)
+	planner_running = false
+	planner_day = int(career["day"])
+	calendar_week_offset = 0
+	_finish_activity()
+
+
 func _build_calendar() -> void:
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
 	var s := Calendar.state(career)
@@ -2812,12 +2883,13 @@ func _build_calendar() -> void:
 	controls.add_child(sleep)
 	controls.add_child(_button("TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 	controls.add_child(_button("FACEIT", Callable(self, "_show_page").bind("FACEIT"), false))
+	PlannerUI.build(self,page_container)
 	var week := _card(page_container, "WEEKLY CALENDAR", "", 0)
-	var nav := HBoxContainer.new()
+	var nav := HFlowContainer.new()
 	week.add_child(nav)
 	nav.add_child(_button("PREVIOUS", func(): calendar_week_offset = maxi(-floori(float(int(career["day"])-1)/7.0), calendar_week_offset-1); _show_page("CALENDAR"), false))
 	nav.add_child(_button("TODAY", func(): calendar_week_offset = 0; _show_page("CALENDAR"), false))
-	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(12, calendar_week_offset+1); _show_page("CALENDAR"), false))
+	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(522, calendar_week_offset+1); _show_page("CALENDAR"), false))
 	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
 	var grid := GridContainer.new()
 	grid.name = "CalendarWeekGrid"
@@ -2829,8 +2901,13 @@ func _build_calendar() -> void:
 	for i in range(7):
 		var day := week_start + i
 		var tile := _card(grid, ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], "", 110)
-		tile.add_child(_label(Calendar.date_text(day), 12, ACCENT if day == int(career["day"]) else TEXT, true))
+		var day_button := _button(Calendar.date_text(day),Callable(self,"_select_planner_day").bind(day),day==maxi(int(career["day"]),planner_day))
+		day_button.disabled = match_busy or activity_busy or day<int(career["day"])
+		tile.add_child(day_button)
 		var events := PackedStringArray()
+		if day>=int(career["day"]):
+			var scheduled := Planner.plan(career,day)
+			events.append("%s %d · FACEIT %d" % [_t("TRAINING"),scheduled["training"].size(),int(scheduled["matches"])])
 		if day == int(career["day"]):
 			events.append(_t("TODAY"))
 		if day > 1 and Attributes.is_birthday(Attributes.ensure(career), day):
