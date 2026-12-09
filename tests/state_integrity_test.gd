@@ -66,6 +66,9 @@ func _initialize() -> void:
 	assert(is_finite(float(repaired["birth_day"])))
 	assert(Attributes.attribute_limit(repaired,"aim")==Attributes.MAX_OVR)
 	assert(float(repaired["attributes"]["aim"])==preserved_aim)
+	repaired.erase("attribute_caps")
+	repaired = Attributes.ensure(injured)
+	assert(repaired["attribute_caps"].size()==10)
 	injured["role_matches"] = {"LURK":null,"ENTRY":INF,"RIFLER":3}
 	injured["role_skills"] = {"ENTRY":INF}
 	Roles.init_profile(injured)
@@ -82,6 +85,17 @@ func _initialize() -> void:
 	var alias_conflict := good.duplicate(true)
 	alias_conflict["lobby"]["ours"][1]["id"] = "npc_alt_0000_1"
 	assert(not Schema.valid_live_game(alias_conflict))
+	var room_career := Data.fresh_career()
+	room_career["faceit_players"] = teams[0]+teams[1]
+	room_career["live_faceit"] = {"active":[good.duplicate(true)],"daily_completed":{"1":{"maps":null,"rounds":"broken"}}}
+	var room_live := Live.new()
+	room_live.reconcile_restored_rooms(room_career)
+	assert(room_live.state(room_career)["active"].size()==1)
+	room_career["faceit_players"].pop_back()
+	room_live.reconcile_restored_rooms(room_career)
+	assert(room_live.state(room_career)["active"].is_empty())
+	assert(room_live.state(room_career)["recovery_rooms"].size()==1)
+	assert(room_live.daily_counts(room_career,1)["maps"]==0)
 	assert(not Schema.compatible(INF,0))
 	print("PASS: malformed nested saves, duplicate live reservations, aim bracket repair, legacy stats and incomplete replay protection.")
 	quit(0)

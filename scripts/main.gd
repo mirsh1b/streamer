@@ -240,6 +240,8 @@ func _ready() -> void:
 	if not career.get("faceit_players",[]) is Array or career["faceit_players"].size() != FaceitWorld.POPULATION:
 		startup_stage = "World population incomplete; original save retained"
 		return
+	startup_stage = "Restoring live rooms"
+	live_world.reconcile_restored_rooms(career)
 	startup_stage = "Restoring social and season data"
 	var social_state: Dictionary = FaceitRules.social(career)
 	if social_state.is_empty():

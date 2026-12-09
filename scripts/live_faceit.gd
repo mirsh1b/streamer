@@ -38,12 +38,47 @@ static func concurrency_target(hour: int) -> int:
 		return LIMIT
 	return 4
 
+# After population migration, abandon only unfinished rooms whose participants
+# no longer exist. Keep their snapshots for diagnostics; never award partial Elo.
+func reconcile_restored_rooms(career: Dictionary) -> void:
+	var s := state(career)
+	var ids := {}
+	for p in career.get("faceit_players",[]):
+		ids[str(p["id"])] = true
+	var valid: Array = []
+	var abandoned: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
+	for game in Schema.dictionary_rows(s["active"]):
+		var complete := Schema.valid_live_game(game)
+		if complete:
+			for p in game["lobby"]["ours"]+game["lobby"]["theirs"]:
+				if not ids.has(str(p["id"])):
+					complete = false
+					break
+		if complete:
+			valid.append(game)
+		else:
+			abandoned.append(game)
+			simulators.erase(str(game.get("id","")))
+	s["active"] = valid
+	s["recovery_rooms"] = abandoned.slice(maxi(0,abandoned.size()-20))
+	var daily: Dictionary = s["daily_completed"]
+	for key in daily.keys():
+		if not daily[key] is Dictionary:
+			daily.erase(key)
+			continue
+		var row: Dictionary = daily[key]
+		Schema.fill(row,{"maps":0,"rounds":0})
+		row["maps"] = maxi(0,int(row["maps"]))
+		row["rounds"] = maxi(0,int(row["rounds"]))
+
 func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1) -> void:
 	var s := state(career)
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
 	var target := concurrency_target(hour)
+	if int(s["last_spawn"])>absolute:
+		s["last_spawn"] = -1
 	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
 	s["last_spawn"] = absolute

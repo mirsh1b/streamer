@@ -74,7 +74,7 @@ static func map_limit(data: Dictionary) -> float:
 
 static func _talent_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
 	if _finite_number(data.get("talent_version")) and int(data["talent_version"]) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary:
-		var existing_caps: Dictionary = data["attribute_caps"]
+		var existing_caps: Dictionary = data.get("attribute_caps",{})
 		var valid_caps := str(data.get("talent_class","")) in ["PLAYER","ORDINARY","PROMISING","TALENT","PRODIGY"] and existing_caps.size()==10
 		for key in MECHANICS+MENTAL:
 			var cap: Variant = existing_caps.get(key)
