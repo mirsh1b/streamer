@@ -25,10 +25,10 @@ func _run() -> void:
 	var skin_tab := browser.find_child("BrowserTab_skins",true,false) as Button
 	assert(skin_tab!=null and skin_tab.text=="Торговая площадка")
 	var shortcut := browser.find_child("BrowserSkinShortcut",true,false) as Button
-	assert(shortcut!=null and shortcut.is_visible_in_tree())
+	assert(shortcut!=null and not shortcut.is_visible_in_tree(),"Do not duplicate a visible skin tab")
 	var order: Array = game.get("browser_state")["order"]
 	assert(order.find("skins")==order.find("cybershoke")+1)
-	shortcut.pressed.emit()
+	skin_tab.pressed.emit()
 	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))
 	var page := game.find_child("SkinMarketPage",true,false)
 	assert(page!=null and not page is Window and page.get("market_view")=="market")

@@ -25,6 +25,8 @@ const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FAC
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
 const MAX_VISIBLE_TABS := 5
+const MAX_PINNED_TABS := MAX_VISIBLE_TABS-1
+const MANAGE_TABS_ID := 1001
 const RESTORE_ALL_ID := 1000
 const CATALOG_VERSION := 1
 const SITE_GROUPS := [
@@ -52,6 +54,10 @@ var reload: Button
 var add: MenuButton
 var overflow: MenuButton
 var _overflow_sites: Array = []
+var _tab_context: PopupMenu
+var _context_site := ""
+var _manager: AcceptDialog
+var _manager_rows: VBoxContainer
 var hint: Label
 var _restoring := false
 var _signature := ""
@@ -71,6 +77,24 @@ var _hint_error := false
 class TabButton extends Button:
 	var browser: Control
 	var site_id: String
+	var _drop_edge := -1
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not disabled:
+			browser.call("_show_tab_context",site_id)
+			accept_event()
+	func _process(_delta: float) -> void:
+		var edge := -1
+		if get_viewport().gui_is_dragging():
+			var pos := get_local_mouse_position()
+			if Rect2(Vector2.ZERO,size).has_point(pos) and _can_drop_data(pos,get_viewport().gui_get_drag_data()):
+				edge = 0 if pos.x<size.x*0.5 else 1
+		if edge!=_drop_edge:
+			_drop_edge = edge
+			queue_redraw()
+	func _draw() -> void:
+		if _drop_edge>=0:
+			var x := 2.0 if _drop_edge==0 else size.x-2.0
+			draw_line(Vector2(x,2),Vector2(x,size.y-2),Color("#65d9e3"),3.0,true)
 	func _get_drag_data(_position: Vector2) -> Variant:
 		if disabled or not is_instance_valid(browser) or browser.call("_busy"):
 			return null
@@ -108,6 +132,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		for site in ["cybershoke","skins","cs-updates"]:
 			_ensure(site)
 		state["catalog_version"]=CATALOG_VERSION
+	state["pinned"] = _clean_pins(state.get("pinned",[]),state["tabs"])
 	_persist_timer = Timer.new()
 	_persist_timer.one_shot = true
 	_persist_timer.wait_time = 0.35
@@ -139,8 +164,14 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	overflow.tooltip_text = tr_ui("Остальные открытые вкладки","Other open tabs")
 	top.add_child(overflow)
 	overflow.get_popup().id_pressed.connect(func(i: int):
-		if i>=0 and i<_overflow_sites.size():
+		if i==MANAGE_TABS_ID:
+			_show_tab_manager()
+		elif i>=0 and i<_overflow_sites.size():
 			open_site(str(_overflow_sites[i])))
+	_tab_context = PopupMenu.new()
+	_tab_context.name = "BrowserTabContext"
+	add_child(_tab_context)
+	_tab_context.id_pressed.connect(func(i: int): _tab_action(i,_context_site))
 	add = MenuButton.new()
 	add.name = "BrowserNewTab"
 	add.text = tr_ui("+ Сайты","+ Sites")
@@ -263,7 +294,116 @@ func visible_sites() -> Array:
 	var order: Array = state["order"]
 	var active_index := order.find(state["active"])
 	var start := clampi(active_index-MAX_VISIBLE_TABS+1,0,maxi(0,order.size()-MAX_VISIBLE_TABS))
-	return order.slice(start,start+MAX_VISIBLE_TABS)
+	var selected: Array = state.get("pinned",[]).duplicate()
+	if not selected.has(state["active"]): selected.append(state["active"])
+	for id in order.slice(start,start+MAX_VISIBLE_TABS):
+		if selected.size()<MAX_VISIBLE_TABS and not selected.has(id): selected.append(id)
+	return order.filter(func(id): return selected.has(id))
+
+static func _clean_pins(raw: Variant, opened: Dictionary) -> Array:
+	var pins: Array = []
+	if raw is Array:
+		for id in raw:
+			if id is String and opened.has(id) and not pins.has(id) and pins.size()<MAX_PINNED_TABS:
+				pins.append(id)
+	return pins
+
+func toggle_pin(site: String) -> bool:
+	if _busy() or not state["tabs"].has(site): return false
+	var pins: Array = state["pinned"]
+	if pins.has(site): pins.erase(site)
+	elif pins.size()<MAX_PINNED_TABS: pins.append(site)
+	else: return false
+	_update()
+	_schedule_memory()
+	return true
+
+func move_tab_step(site: String, step: int) -> bool:
+	var order: Array = state["order"]
+	var index := order.find(site)
+	var target := index+step
+	if index<0 or target<0 or target>=order.size() or step==0: return false
+	return move_tab(site,str(order[target]),step>0)
+
+func _show_tab_context(site: String) -> void:
+	if _busy() or not state["tabs"].has(site): return
+	_context_site = site
+	_tab_context.clear()
+	var pinned: bool = state["pinned"].has(site)
+	_tab_context.add_item(tr_ui("Открепить","Unpin") if pinned else tr_ui("Закрепить","Pin"),0)
+	_tab_context.set_item_disabled(0,not pinned and state["pinned"].size()>=MAX_PINNED_TABS)
+	_tab_context.add_item(tr_ui("Переместить влево","Move left"),1)
+	_tab_context.add_item(tr_ui("Переместить вправо","Move right"),2)
+	_tab_context.set_item_disabled(1,state["order"].find(site)==0)
+	_tab_context.set_item_disabled(2,state["order"].find(site)==state["order"].size()-1)
+	_tab_context.add_item(tr_ui("Закрыть","Close"),3)
+	_tab_context.set_item_disabled(3,site=="home")
+	_tab_context.add_separator()
+	_tab_context.add_item(tr_ui("Все вкладки…","Manage tabs…"),4)
+	_tab_context.position = Vector2i(get_viewport().get_mouse_position())
+	_tab_context.popup()
+
+func _tab_action(action: int, site: String) -> void:
+	if _busy(): return
+	match action:
+		0: toggle_pin(site)
+		1: move_tab_step(site,-1)
+		2: move_tab_step(site,1)
+		3: close_site(site)
+		4: _show_tab_manager()
+	if is_instance_valid(_manager) and _manager.visible: _refresh_manager.call_deferred()
+
+func _show_tab_manager() -> void:
+	if _busy(): return
+	if not is_instance_valid(_manager):
+		_manager = AcceptDialog.new()
+		_manager.name = "BrowserTabManager"
+		_manager.title = tr_ui("Управление вкладками","Manage tabs")
+		_manager.ok_button_text = tr_ui("Готово","Done")
+		add_child(_manager)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(490,320)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_manager.add_child(scroll)
+		_manager_rows = VBoxContainer.new()
+		_manager_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(_manager_rows)
+	_refresh_manager()
+	_manager.popup_centered(Vector2i(540,480))
+
+func _refresh_manager() -> void:
+	if not is_instance_valid(_manager_rows): return
+	for child in _manager_rows.get_children():
+		_manager_rows.remove_child(child)
+		child.queue_free()
+	var help := Label.new()
+	help.text = tr_ui("Закреплено %d/%d · ↑ ↓ меняют общий порядок","Pinned %d/%d · ↑ ↓ change tab order") % [state["pinned"].size(),MAX_PINNED_TABS]
+	_manager_rows.add_child(help)
+	var order: Array = state["order"]
+	var visible := visible_sites()
+	for i in range(order.size()):
+		var id := str(order[i])
+		var pinned: bool = state["pinned"].has(id)
+		var row := HBoxContainer.new()
+		_manager_rows.add_child(row)
+		var label := Label.new()
+		label.text = _title(id)+( " · "+tr_ui("скрыта","hidden") if not visible.has(id) else "")
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var pin := _button("★" if pinned else "☆",tr_ui("Открепить","Unpin") if pinned else tr_ui("Закрепить","Pin"),_tab_action.bind(0,id))
+		pin.name = "BrowserManagerPin_"+id
+		pin.disabled = not pinned and state["pinned"].size()>=MAX_PINNED_TABS
+		row.add_child(pin)
+		var up := _button("↑",tr_ui("Выше","Move up"),_tab_action.bind(1,id))
+		up.name = "BrowserManagerUp_"+id
+		up.disabled = i==0
+		row.add_child(up)
+		var down := _button("↓",tr_ui("Ниже","Move down"),_tab_action.bind(2,id))
+		down.disabled = i==order.size()-1
+		row.add_child(down)
+		var close := _button("×",tr_ui("Закрыть","Close"),_tab_action.bind(3,id))
+		close.disabled = id=="home"
+		row.add_child(close)
 
 func move_tab(source: String, target: String, after: bool = false) -> bool:
 	var order: Array = state["order"]
@@ -349,6 +489,7 @@ func close_site(site: String) -> void:
 		return
 	state["tabs"].erase(site)
 	state["order"].erase(site)
+	state["pinned"].erase(site)
 	if state["active"]==site:
 		state["active"] = "home"
 		_restore()
@@ -519,6 +660,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 			result["order"].append(site)
 	if result["tabs"].is_empty():
 		return {}
+	result["pinned"] = _clean_pins(raw.get("pinned",[]),result["tabs"])
 	var previous: Variant = raw.get("aim_return","home")
 	if previous is String and previous!="aim" and result["tabs"].has(previous):
 		result["aim_return"] = previous
@@ -568,7 +710,7 @@ func _update(force: bool = false) -> void:
 	var site: String = state["active"]
 	var tab: Dictionary = state["tabs"][site]
 	var route: Dictionary = tab["history"][tab["index"]]
-	var signature := str(state["order"])+site
+	var signature := str(state["order"])+str(state["pinned"])+site
 	if force or signature!=_signature:
 		_signature = signature
 		for child in tabs.get_children():
@@ -582,6 +724,9 @@ func _update(force: bool = false) -> void:
 			if not visible_order.has(id):
 				hidden_menu.add_item(_title(id),_overflow_sites.size())
 				_overflow_sites.append(id)
+		if not _overflow_sites.is_empty():
+			hidden_menu.add_separator()
+			hidden_menu.add_item(tr_ui("Управление вкладками…","Manage tabs…"),MANAGE_TABS_ID)
 		overflow.visible = not _overflow_sites.is_empty()
 		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
 		skin_shortcut.visible = not visible_order.has("skins")
@@ -592,7 +737,7 @@ func _update(force: bool = false) -> void:
 			var draggable := TabButton.new()
 			draggable.browser = self
 			draggable.site_id = str(id)
-			var button := _button(_title(id),_title(id)+" — "+tr_ui("перетащи для изменения порядка","drag to reorder"),open_site.bind(id),site==id,draggable)
+			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
 			button.custom_minimum_size = Vector2(74,34)
 			button.icon = Art.nav_icon(str(SITES[id][0]))
 			button.add_theme_constant_override("icon_max_width",16)
@@ -620,6 +765,9 @@ func _update(force: bool = false) -> void:
 
 func _set_enabled() -> void:
 	var busy := _busy()
+	if busy:
+		if is_instance_valid(_manager): _manager.hide()
+		if is_instance_valid(_tab_context): _tab_context.hide()
 	var tab: Dictionary = state["tabs"][state["active"]]
 	back.disabled = busy or int(tab["index"])==0
 	forward.disabled = busy or int(tab["index"])>=tab["history"].size()-1

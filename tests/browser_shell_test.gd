@@ -31,7 +31,7 @@ func _run() -> void:
 	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
 	assert(browser.call("visible_sites").size()==5)
 	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
-	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5)
+	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+2)
 	var before_route: Dictionary = mem["tabs"]["home"].duplicate(true)
 	var drag_target := browser.find_child("BrowserTab_faceit",true,false) as Button
 	var drag_payload := {"browser":browser,"site":"skins"}
@@ -42,6 +42,19 @@ func _run() -> void:
 	assert(mem["active"]=="home" and mem["tabs"]["home"]==before_route)
 	assert(not browser.call("move_tab","skins","faceit",false))
 	assert(not browser.call("move_tab","missing","faceit",false))
+	assert(browser.call("toggle_pin","faceit"))
+	assert(browser.call("toggle_pin","market"))
+	assert(browser.call("toggle_pin","aim"))
+	assert(browser.call("toggle_pin","skins"))
+	assert(not browser.call("toggle_pin","home"))
+	assert(browser.call("visible_sites").size()==5 and "market" in browser.call("visible_sites"))
+	var market_index: int = mem["order"].find("market")
+	assert(browser.call("move_tab_step","market",-1))
+	assert(mem["order"].find("market")==market_index-1)
+	browser.call("open_site","messages")
+	assert("faceit" in browser.call("visible_sites") and "messages" in browser.call("visible_sites"))
+	for pinned in mem["pinned"].duplicate():
+		assert(browser.call("toggle_pin",pinned))
 	for site in ["team","scene","messages","market","skins","settings"]:
 		browser.call("open_site",site)
 		_assert_single_header(game)
