@@ -28,7 +28,7 @@ static func eligible(p: Dictionary) -> bool:
 	var name := str(p.get("name","")).to_lower()
 	var id := str(p.get("id",""))
 	var slot := int(p.get("population_slot",int(id.trim_prefix("npc_")) if id.trim_prefix("npc_").is_valid_int() else -1))
-	return not protected_identity(p) and not p.has("retired_day") and (p.has("debut_day") or (slot>=350 and slot<1000 and (name.ends_with(".exe") or name.begins_with("not") or name.contains("ecohero"))))
+	return not protected_identity(p) and not p.has("retired_day") and ((id.begins_with("npc_gen_") and p.has("debut_day")) or (slot>=350 and slot<1000 and (name.ends_with(".exe") or name.begins_with("not") or name.contains("ecohero"))))
 
 static func _rng(c: Dictionary, salt: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
@@ -46,7 +46,9 @@ static func _start(p: Dictionary, rng: RandomNumberGenerator, day: int) -> void:
 
 static func initialize(c: Dictionary) -> void:
 	for p in c.get("faceit_players",[]):
-		if protected_identity(p): p.erase("_ac_mode")
+		if protected_identity(p):
+			p.erase("_ac_mode")
+			p.erase("_ac_since")
 	if bool(c.get("anticheat_seeded_v1",false)): return
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
