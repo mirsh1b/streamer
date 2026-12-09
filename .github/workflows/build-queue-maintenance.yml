@@ -21,7 +21,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Coalesce stale queued automatic exports and repeatable validation suites
+      - name: Coalesce stale queued repeatable validation suites
         shell: bash
         run: |
           set -euo pipefail
@@ -37,7 +37,7 @@ jobs:
               (.status == "queued" or .status == "pending") and
               ((.head_commit.message? | type) == "string") and
               (.head_commit.message | test("\\[pin[-_]"; "i") | not) and
-              (.path as $path | [".github/workflows/windows-every-patch.yml", ".github/workflows/startup-diagnostic.yml", ".github/workflows/godot-validation.yml", ".github/workflows/linux-playtest-bundle.yml", ".github/workflows/release-endurance.yml", ".github/workflows/match-analysis-validation.yml", ".github/workflows/match-style-validation.yml", ".github/workflows/skin-market-validation.yml", ".github/workflows/cybershoke-validation.yml", ".github/workflows/cybershoke-drops.yml", ".github/workflows/cybershoke-balance.yml", ".github/workflows/browser-validation.yml", ".github/workflows/reliability-validation.yml", ".github/workflows/faceit-level-ui-validation.yml", ".github/workflows/career-memories-validation.yml", ".github/workflows/dialogue-validation.yml", ".github/workflows/compact-workspace.yml", ".github/workflows/npc-career-history.yml", ".github/workflows/npc-live-validation.yml", ".github/workflows/career-life-integrity.yml", ".github/workflows/biography-ui-validation.yml"] | index($path) != null)'
+              (.path as $path | [".github/workflows/startup-diagnostic.yml", ".github/workflows/godot-validation.yml", ".github/workflows/linux-playtest-bundle.yml", ".github/workflows/release-endurance.yml", ".github/workflows/match-analysis-validation.yml", ".github/workflows/match-style-validation.yml", ".github/workflows/skin-market-validation.yml", ".github/workflows/cybershoke-validation.yml", ".github/workflows/cybershoke-drops.yml", ".github/workflows/cybershoke-balance.yml", ".github/workflows/browser-validation.yml", ".github/workflows/reliability-validation.yml", ".github/workflows/faceit-level-ui-validation.yml", ".github/workflows/career-memories-validation.yml", ".github/workflows/dialogue-validation.yml", ".github/workflows/compact-workspace.yml", ".github/workflows/npc-career-history.yml", ".github/workflows/npc-live-validation.yml", ".github/workflows/career-life-integrity.yml", ".github/workflows/biography-ui-validation.yml"] | index($path) != null)'
           jq -s --arg repo "$GH_REPO" "map(select($eligible)) | unique_by(.id) | group_by(.path) | .[] | sort_by(.run_number) | reverse | .[1:][] | .id" "$runs" > "$RUNNER_TEMP/nr-obsolete-ids"
           cancelled=0
           while IFS= read -r id; do
@@ -54,4 +54,4 @@ jobs:
             fi
           done < "$RUNNER_TEMP/nr-obsolete-ids"
           echo "Obsolete queued automatic runs submitted for cancellation: $cancelled" >> "$GITHUB_STEP_SUMMARY"
-          echo "Newest ordinary queued run per workflow and all pinned/manual/rerun jobs retained. Launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
+          echo "Newest ordinary queued run per workflow and all pinned/manual/rerun jobs retained. Windows export and launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
