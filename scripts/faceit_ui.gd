@@ -1156,8 +1156,6 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		season_summary(ui, info)
 
 
-const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
-
 static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
@@ -1166,10 +1164,7 @@ static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 		var entry: Dictionary = history[i]
 		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths") or not entry.has("headshots"):
 			continue
-		var button: Button = ui._button("%s · %s %s · %d K / %d D  ›"%["W" if entry["won"] else "L",entry.get("map",""),entry.get("score",""),entry["kills"],entry["deaths"]],Callable(MatchDetails.open).bind(ui,p,entry),false)
-		button.name = "ProfileHistoryMatch%d"%i
-		button.add_theme_color_override("font_color",GREEN if entry["won"] else RED)
-		rows.add_child(button)
+		rows.add_child(ui._label(ui._t("%s  ·  %d K / %d D  ·  %d HS") % ["WIN" if entry["won"] else "LOSS", int(entry["kills"]), int(entry["deaths"]), int(entry["headshots"])], 13, GREEN if entry["won"] else RED, true))
 
 	if history.is_empty():
 		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))

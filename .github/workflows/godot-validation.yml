@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
   pull_request:
     branches: [main]
   workflow_dispatch:
