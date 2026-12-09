@@ -2029,6 +2029,7 @@ func _show_incident_dialog() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(610,0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.custom_minimum_size.x = 570
