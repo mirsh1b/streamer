@@ -79,6 +79,17 @@ func _world_probe() -> Dictionary:
 	var snapshots := 0
 	var unique := true
 	var max_dm := 0
+	var busy := 0
+	var full := 0
+	var priority_open := 0
+	var peak_count := 0
+	var peak_busy := 0
+	var peak_full := 0
+	var night_count := 0
+	var night_fill := 0
+	var hour_sum := []
+	hour_sum.resize(24)
+	hour_sum.fill(0)
 	# Seven days of DM-only calendar/roster activity with daily recovery.
 	# This is not a full career or an official-match simulation.
 	for day in range(2,9):
@@ -94,6 +105,18 @@ func _world_probe() -> Dictionary:
 				assert(server["rows"].size()<=20)
 				fill += server["rows"].size()
 				snapshots += 1
+				var occupancy: int = server["rows"].size()
+				busy += int(occupancy>=DM.PUBLIC_CAPACITY)
+				full += int(occupancy==DM.CAPACITY)
+				priority_open += int(occupancy>=DM.PUBLIC_CAPACITY and occupancy<DM.CAPACITY)
+				hour_sum[hour] += occupancy
+				if hour>=12 and hour<24:
+					peak_count += 1
+					peak_busy += int(occupancy>=DM.PUBLIC_CAPACITY)
+					peak_full += int(occupancy==DM.CAPACITY)
+				if hour>=2 and hour<7:
+					night_count += 1
+					night_fill += occupancy
 				for p in server["rows"]:
 					if seen.has(p["id"]):
 						unique = false
@@ -106,7 +129,7 @@ func _world_probe() -> Dictionary:
 			max_dm = maxi(max_dm,DM.npc_minutes(p,day))
 	var s := DM.state(c)
 	assert(unique and max_dm<=DM.NPC_DM_LIMIT)
-	return {"days":7,"unique":people.size(),"pro_unique":pro_seen.size(),"pro_6h_bins":pro_hours,"mean_fill":float(fill)/maxi(1,snapshots),"snapshots":snapshots,"max_npc_minutes":max_dm,"record_count":s["records"].size(),"record_scopes":s.get("record_scopes",{}).size(),"record_days":s.get("record_days",{}).size(),"ms":Time.get_ticks_msec()-start}
+	return {"days":7,"unique":people.size(),"pro_unique":pro_seen.size(),"pro_6h_bins":pro_hours,"mean_fill":float(fill)/maxi(1,snapshots),"snapshots":snapshots,"max_npc_minutes":max_dm,"public_blocked_pct":100.0*busy/snapshots,"full_pct":100.0*full/snapshots,"premium_immediate_when_free_blocked_pct":100.0*priority_open/maxi(1,busy),"peak_public_blocked_pct":100.0*peak_busy/maxi(1,peak_count),"peak_full_pct":100.0*peak_full/maxi(1,peak_count),"night_mean":float(night_fill)/maxi(1,night_count),"hour_fill":hour_sum.map(func(v): return float(v)/21.0),"record_count":s["records"].size(),"record_scopes":s.get("record_scopes",{}).size(),"record_days":s.get("record_days",{}).size(),"ms":Time.get_ticks_msec()-start}
 
 func _run() -> void:
 	var result := []

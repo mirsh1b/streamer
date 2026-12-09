@@ -131,6 +131,8 @@ static func recover(c: Dictionary) -> void:
 			if style not in styles(weapon):
 				style = "BALANCED"
 			var clean := row(p,weapon,style)
+			if old.has("departure_bucket"):
+				clean["departure_bucket"] = clampi(int(old["departure_bucket"]),valid_bucket,valid_bucket+6)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
 				clean[key] = maxi(0,int(old.get(key,0)))
 			clean["hs"] = mini(clean["hs"],clean["k"])
@@ -351,9 +353,11 @@ static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Di
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
-	var peak := exp(-pow((hour-20.0)/5.5,2.0))
-	var noise := posmod(("dm/%d/%d"%[server,floori(float(at)/WINDOW)]).hash(),7)-3
-	return clampi(roundi(4.0+peak*15.0)+noise+(1-server),0,CAPACITY)
+	# Activity forecast only, not a population quota. Actual occupancy is
+	# produced by independent NPC arrivals, available seats and departures.
+	var peak := exp(-pow((hour-19.0)/6.0,2.0))
+	var noise := posmod(("dm/%d/%d"%[server,floori(float(at)/WINDOW)]).hash(),5)-2
+	return clampi(roundi(9.0+peak*10.0)+noise,0,CAPACITY)
 
 # Stable differences in interest, not ELO gates. Club training and real FACEIT
 # rooms take precedence; a person can appear on only one DM server.
@@ -384,17 +388,54 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bo
 		return false
 	return in_window(minute,pro_window(c,p,day))
 
+# Personal daily training intentions; not a fill-to-target population rule.
+# The same career/day/player always makes the same decisions.
+static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
+	var chance := int({"T1":83,"T2":88,"T3":89,"GRINDER":91,"TALENT":92,"STUDENT":72,"CASUAL":60,"STREAMER":78,"VETERAN":46,"SEMI_PRO":86}.get(category,60))
+	if specialist_bonus(p)>0.0:
+		chance = maxi(chance,94)
+	if posmod(day-1,7)>=5 and category in ["CASUAL","STUDENT","GRINDER","STREAMER"]:
+		chance = mini(98,chance+13)
+	return _personal_choice(p,"dm-day/%d"%day,100)<chance
+
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
-	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
-		return false
 	if not dm_available(c,p,day,minute):
 		return false
 	var category := Activity.category(p)
-	var baseline := int({"T1":38,"T2":45,"T3":48,"GRINDER":54,"TALENT":55,"STUDENT":26,"CASUAL":18,"STREAMER":32,"VETERAN":15,"SEMI_PRO":42}.get(category,25))
-	var affinity := posmod((str(p["id"])+"/dm-interest").hash(),71)-35
+	if not daily_dm_intent(p,day,category):
+		return false
+	var baseline := int({"T1":35,"T2":40,"T3":44,"GRINDER":46,"TALENT":48,"STUDENT":30,"CASUAL":25,"STREAMER":37,"VETERAN":20,"SEMI_PRO":40}.get(category,28))
+	var affinity := _personal_choice(p,"dm-affinity-v3",41)-20
 	if specialist_bonus(p)>0.0:
-		affinity += 35
-	return posmod(("%s/%d/dm"%[p["id"],bucket]).hash(),100)<clampi(baseline+affinity,3,85)
+		affinity += 25
+	# The evening preference raises actual willingness to start; night owls
+	# can still train during their own waking hours. No hard occupancy floor.
+	var hour := float(minute)/60.0
+	var evening := exp(-pow((hour-19.5)/5.0,2.0))
+	var daytime := exp(-pow((hour-13.0)/6.0,2.0))
+	var chance := float(baseline+affinity)*(0.48+0.42*daytime+0.55*evening)
+	if category in Activity.PRO_KINDS:
+		chance *= 1.15
+	if Activity.chronotype(p)=="NIGHT" and (hour>=23.0 or hour<6.0):
+		chance *= 1.30
+	# Players who have already done a meaningful warm-up are less likely
+	# to begin a second one. The daily 90-minute safety limit is unchanged.
+	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
+	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
+		chance *= 1.12
+	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
+
+static func npc_pass(p: Dictionary) -> bool:
+	# A stable minority of actual NPC customers can use the two reserve seats.
+	# Everyone else has the same public access restrictions as the player.
+	return _personal_choice(p,"dm-pass-v3",100)<12
+
+static func _departure_bucket(p: Dictionary,bucket: int,day: int) -> int:
+	var category := Activity.category(p)
+	var min_windows := 1 if category in ["CASUAL","STUDENT","VETERAN"] else 2
+	var windows := min_windows+_personal_choice(p,"dm-length/%d"%bucket,3)
+	var remaining := maxi(1,ceili(float(NPC_DM_LIMIT-npc_minutes(p,day))/WINDOW))
+	return bucket+mini(windows,remaining)
 
 static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	var s := state(c)
@@ -425,7 +466,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 		var server: Dictionary = s["servers"][index]
 		var player_here := not active.is_empty() and int(active.get("server",-1))==index
 		var cap := CAPACITY-int(player_here)
-		var target := mini(cap,target_load(index,at))
+		var target := cap
 		var rows: Array = []
 		# A queue claims the next naturally vacated eligible seat; never evict a
 		# retained occupant just to admit a subscription holder.
@@ -436,14 +477,15 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			if id=="you" or used.has(id) or not by_id.has(id) or rows.size()>=target:
 				continue
 			var p: Dictionary = by_id[id]
-			if posmod(("%s/%d/leave"%[id,bucket]).hash(),100)<22 or not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
+			if bucket>=int(old.get("departure_bucket",bucket+1)) or not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
 				continue
 			if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
 				continue
 			_refresh_power(p,old)
-			# Reserve seats beyond 18 for paying NPCs as well as the player.
-			if rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and posmod((id+"/dm-pass").hash(),100)>=18:
-				continue
+			# Existing occupants keep their seat. Migration or a player's plan
+			# expiry must not evict anyone; only new admissions check reserves.
+			if not old.has("departure_bucket"):
+				old["departure_bucket"] = _departure_bucket(p,bucket,day)
 			rows.append(old)
 			used[id] = true
 		var fill_target := target
@@ -456,13 +498,15 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 					break
 				var p: Dictionary = players[(offset+j)%players.size()]
 				var id := str(p["id"])
-				if used.has(id) or posmod((id+"/dm-server").hash(),3)!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and posmod((id+"/dm-pass").hash(),100)>=18):
+				if used.has(id) or posmod((id+"/dm-server").hash(),3)!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
 					continue
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
 				var w := npc_weapon(p)
 				Activity.recover_break(p,day,minute)
-				rows.append(row(p,w,npc_style(p,w)))
+				var entry := row(p,w,npc_style(p,w))
+				entry["departure_bucket"] = _departure_bucket(p,bucket,day)
+				rows.append(entry)
 				used[id] = true
 		if player_here:
 			var own := row(World.player_profile(c),str(active["weapon"]),str(active["style"]))
