@@ -60,7 +60,7 @@ func _run() -> void:
 	await _snap("dm-personal-empty")
 	game.call("_dm_tab","SUBSCRIPTIONS")
 	await process_frame
-	assert(body.find_child("DMPlan_PREMIUM",true,false)!=null)
+	assert(body.find_child("DMPlan_PREMIUM",true,false)!=null and body.find_child("DMPlan_ELITE",true,false)!=null)
 	await _snap("dm-subscriptions")
 	game.call("_dm_tab","SERVERS")
 	var index := -1

@@ -218,8 +218,8 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	else:
 		var play := action(control,localize(ui,"Подключиться","Connect"),Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
 		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
-		var pro := action(control,localize(ui,"К про-игроку · PREMIUM","Join a pro · PREMIUM"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
-		pro.disabled = DM.tier(ui.career)!="PREMIUM" or not DM.reason(ui.career).is_empty() or ui.match_busy
+		var pro := action(control,localize(ui,"К про-игроку · ELITE","Join a pro · ELITE"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
+		pro.disabled = DM.tier(ui.career)!="ELITE" or not DM.reason(ui.career).is_empty() or ui.match_busy
 
 static func _table(parent: Control,headers: Array,key: String,height: int) -> Tree:
 	var tree := Tree.new()
@@ -305,20 +305,38 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	var box := panel(root,localize(ui,"Подписки CYBERSHOKE","CYBERSHOKE subscriptions"))
 	box.add_child(label(localize(ui,"Только игровая валюта • 30 игровых дней • Без автопродления","In-game currency only • 30 career days • No automatic renewal"),14,MUTED,true))
 	var plans := row(box)
-	for plan in ["FREE","LITE","PREMIUM"]:
-		var selected: bool = DM.tier(ui.career)==plan
+	var current := DM.tier(ui.career)
+	for plan in DM.TIERS:
+		var selected: bool = current==plan
 		var card := panel(plans,plan,PURPLE if selected else EDGE)
-		card.add_child(label("$%d / 30d"%int(DM.PRICES.get(plan,0)),25,PURPLE))
-		card.add_child(label(localize(ui,"Обычные слоты, очередь при заполнении","Public slots, queue when busy") if plan=="FREE" else localize(ui,"Два резервных слота. При 20/20 — ожидание.","Two reserved slots. At 20/20, wait for a seat."),14,WHITE,true))
-		if plan=="PREMIUM":
-			card.add_child(label(localize(ui,"Быстрое подключение к серверу с действующим про-игроком. Доступ к резервным слотам.","Quick connect to a server with an active pro. Reserved slots."),14,GREEN,true))
+		card.add_child(label(DM.price_label(plan)+" / 30d",25,PURPLE))
+		if plan=="FREE":
+			card.add_child(label(localize(ui,"Обычные слоты, стандартная очередь, базовая статистика.","Public slots, standard queue, basic stats."),14,WHITE,true))
+		else:
+			card.add_child(label(localize(ui,"Приоритетный доступ к 2 резервным местам. Расширенная статистика оружия.","Priority access to two reserved seats. Advanced weapon stats."),14,WHITE,true))
+		if plan=="ELITE":
+			card.add_child(label(localize(ui,"Быстрый вход к PRO и уведомления на игровую почту.","Quick join with pros and in-game mail alerts."),14,GREEN,true))
 		if plan!="FREE":
-			var b := action(card,localize(ui,"Продлить","Renew") if selected else localize(ui,"Купить / улучшить","Buy / upgrade"),Callable(ui,"_dm_buy").bind(plan),"DMPlan_"+plan,selected)
-			b.disabled = DM.tier(ui.career)=="PREMIUM" and plan=="LITE"
+			var cost := DM.purchase_cost(ui.career,plan)
+			var title := localize(ui,"Продлить","Renew") if selected else localize(ui,"Купить / улучшить","Buy / upgrade")
+			if cost>=0:
+				title += " · $%.2f"%(float(cost)/100.0)
+			var b := action(card,title,Callable(ui,"_dm_buy").bind(plan),"DMPlan_"+plan,selected)
+			b.disabled = cost<0 or DM.wallet_cents(ui.career)<cost
 		elif selected:
 			card.add_child(label(localize(ui,"Ваш тариф","Your plan"),13,GREEN))
-	box.add_child(label(localize(ui,"Баланс: $","Balance: $")+str(int(Contracts.state(ui.career)["balance"])),18,GREEN))
-	box.add_child(label(localize(ui,"Подписки не влияют на скилл, ELO, усталость или скорость обучения. Никого не выкидываем из полного сервера.","Subscriptions never affect skill, ELO, fatigue or learning. No players are kicked from full servers."),13,MUTED,true))
+	var credit := int(DM.state(ui.career)["credit_cents"])
+	box.add_child(label(localize(ui,"Доступно: $","Available: $")+"%.2f"%(float(DM.wallet_cents(ui.career))/100.0),18,GREEN))
+	if credit>0:
+		box.add_child(label(localize(ui,"Включая сдачу CYBERSHOKE: $","Includes CYBERSHOKE change: $")+"%.2f"%(float(credit)/100.0),12,MUTED,true))
+	if current=="ELITE":
+		var alerts := CheckButton.new()
+		alerts.name = "DMProAlerts"
+		alerts.text = localize(ui,"Уведомления о PRO онлайн","PRO online notifications")
+		alerts.button_pressed = bool(DM.state(ui.career).get("pro_alerts",true))
+		alerts.toggled.connect(Callable(ui,"_dm_alerts"))
+		box.add_child(alerts)
+	box.add_child(label(localize(ui,"Подписки не влияют на скилл, ELO, усталость или скорость обучения. При 20/20 никто не выкидывается.","Subscriptions never affect skill, ELO, fatigue or learning. No players are kicked at 20/20."),13,MUTED,true))
 	box.add_child(label(str(ui.dm_notice),14,PURPLE,true))
 
 static func refresh(ui) -> void:
@@ -364,6 +382,11 @@ static func refresh(ui) -> void:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),tint)
+		if bool(p.get("pro",false)) and not own:
+			var profile := Rules.contact_profile(c,str(p["id"]))
+			if not profile.is_empty():
+				var window := DM.pro_window(c,profile,int(c.get("day",1)))
+				item.set_tooltip_text(0,localize(ui,"Обычное игровое время DM: ","Usual career DM time: ")+Calendar.clock_text(window.x)+"–"+Calendar.clock_text(window.y))
 	if is_instance_valid(scrollbar):
 		scrollbar.set_deferred("value",scroll)
 	var info := root.find_child("DMRosterInfo",true,false) as Label
@@ -437,6 +460,22 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			_cell(item,j,str(data[j]))
 	if s["history"].is_empty():
 		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
+	if DM.tier(ui.career)!="FREE":
+		var breakdown := panel(root,localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
+		var totals := {}
+		for session in s["history"]:
+			if not session is Dictionary:
+				continue
+			var w := str(session.get("weapon","—"))
+			var stat: Dictionary = totals.get(w,{"k":0,"d":0,"hs":0,"minutes":0})
+			for key in ["k","d","hs","minutes"]:
+				stat[key] = int(stat[key])+int(session.get(key,0))
+			totals[w] = stat
+		for w in totals:
+			var stat: Dictionary = totals[w]
+			breakdown.add_child(label("%s · %d min · %d/%d · %.2f K/D · %.1f K/min · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
+		if totals.is_empty():
+			breakdown.add_child(label(localize(ui,"Пока нет тренировок.","No sessions yet."),13,MUTED))
 	var contacts: Dictionary = Rules.social(ui.career).get("dm_encounters",{})
 	var known := []
 	for id in contacts:

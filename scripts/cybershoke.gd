@@ -17,7 +17,23 @@ const CAPACITY := 20
 const PUBLIC_CAPACITY := 18
 const STEP := 3
 const WINDOW := 15
-const PRICES := {"LITE": 5, "PREMIUM": 12}
+# Prices are integer cents; the existing career wallet stores whole dollars.
+const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
+const TIERS := ["FREE","PREMIUM","ELITE"]
+const Mail = preload("res://scripts/player_mail.gd")
+const BASE_WEIGHTS := {"aim":0.30,"reaction":0.20,"crosshair":0.15,"spray":0.15,"movement":0.10,"positioning":0.10}
+# Modifiers are deliberately modest; skills dominate any loadout advantage.
+const WEAPON_WEIGHTS := {
+	"AK-47":[1.10,1.0,1.05,1.15,0.90,0.95],
+	"M4A1-S":[0.95,1.0,1.05,1.25,0.90,1.0],
+	"M4A4":[0.95,1.0,0.95,1.35,1.0,0.95],
+	"AWP":[1.05,1.65,1.10,0.15,0.80,1.50],
+	"Desert Eagle":[1.40,1.05,1.40,0.25,0.95,1.05],
+	"USP-S":[1.30,1.10,1.25,0.35,1.05,0.90],
+	"Glock-18":[1.10,1.20,0.95,0.60,1.40,0.90]
+}
+const STYLE_WEIGHTS := {"BALANCED":[1,1,1,1,1,1],"TAP":[1.15,0.95,1.30,0.65,1.0,1.0],"SPRAY":[1.0,0.95,0.90,1.50,0.95,1.0],"FLICK":[1.20,1.40,0.85,0.80,0.95,0.90],"MOVEMENT":[0.95,1.05,1.0,0.85,1.55,1.0]}
+const SKILL_KEYS := ["aim","reaction","crosshair","spray","movement","positioning"]
 const WEAPONS := ["AK-47", "M4A1-S", "M4A4", "AWP", "Desert Eagle", "USP-S", "Glock-18"]
 const STYLES := ["BALANCED", "TAP", "SPRAY", "FLICK", "MOVEMENT"]
 
@@ -34,8 +50,15 @@ static func state(c: Dictionary) -> Dictionary:
 		s["servers"] = [empty_server(),empty_server(),empty_server()]
 		s["bucket"] = -1
 		s["ids"] = {}
-	if not str(s["subscription"]) in ["FREE","LITE","PREMIUM"]:
+	# Old PREMIUM already included PRO access; retain that entitlement.
+	if not bool(s.get("plans_v2",false)):
+		s["subscription"] = {"LITE":"PREMIUM","PREMIUM":"ELITE"}.get(str(s["subscription"]),"FREE")
+		s["plans_v2"] = true
+	if not str(s["subscription"]) in TIERS:
 		s["subscription"] = "FREE"
+	s["credit_cents"] = clampi(int(s.get("credit_cents",0)),0,99)
+	if not s.has("pro_alerts"):
+		s["pro_alerts"] = true
 	c["cybershoke"] = s
 	_migrate_records(s)
 	return s
@@ -56,26 +79,36 @@ static func tier(c: Dictionary) -> String:
 	var s := state(c)
 	return str(s["subscription"]) if int(s["expires"])>stamp(c) else "FREE"
 
+static func price_label(plan: String) -> String:
+	return "$%.2f"%(float(PRICES.get(plan,0))/100.0)
+
+static func wallet_cents(c: Dictionary) -> int:
+	return int(Contracts.state(c)["balance"])*100+int(state(c)["credit_cents"])
+
+static func purchase_cost(c: Dictionary,plan: String) -> int:
+	var current := tier(c)
+	if plan not in ["PREMIUM","ELITE"] or TIERS.find(plan)<TIERS.find(current):
+		return -1
+	if current=="PREMIUM" and plan=="ELITE":
+		return maxi(1,ceili(float(int(PRICES[plan])-int(PRICES[current]))*float(int(state(c)["expires"])-stamp(c))/(30.0*1440.0)))
+	return int(PRICES[plan])
+
 static func buy(c: Dictionary, plan: String) -> bool:
-	if not PRICES.has(plan) or not state(c)["session"].is_empty():
-		return false
 	var s := state(c)
-	var old := tier(c)
-	if old=="PREMIUM" and plan=="LITE":
+	var cost := purchase_cost(c,plan)
+	if cost<0 or not s["session"].is_empty() or wallet_cents(c)<cost:
 		return false
-	var balance := Contracts.state(c)
-	var cost := int(PRICES[plan])
-	# Upgrades charge only the remaining proportional difference. A renewal
-	# of the same plan extends time; no automatic renewal or real money.
+	var old := tier(c)
 	var until := stamp(c)+30*1440
 	if old==plan:
 		until = int(s["expires"])+30*1440
-	elif old=="LITE" and plan=="PREMIUM":
+	elif old=="PREMIUM" and plan=="ELITE":
 		until = int(s["expires"])
-		cost = maxi(1,ceili(float(int(PRICES[plan])-int(PRICES[old]))*float(until-stamp(c))/(30.0*1440.0)))
-	if int(balance["balance"])<cost:
-		return false
-	balance["balance"] = int(balance["balance"])-cost
+	var remainder := wallet_cents(c)-cost
+	# Keep sub-dollar change in the CYBERSHOKE wallet, so other whole-dollar
+	# economy operations cannot silently round away cents.
+	Contracts.state(c)["balance"] = floori(float(remainder)/100.0)
+	s["credit_cents"] = posmod(remainder,100)
 	s["subscription"] = plan
 	s["expires"] = until
 	return true
@@ -94,16 +127,60 @@ static func focus(weapon: String, style: String) -> Array:
 		"MOVEMENT": return ["movement","crosshair"]
 		_: return {"RIFLE":["aim","spray","crosshair"],"PISTOL":["aim","reaction","movement"],"AWP":["reaction","aim","crosshair"]}[weapon_mode(weapon)]
 
+static func skill_weights(weapon: String,style: String) -> Dictionary:
+	var weapon_mod: Array = WEAPON_WEIGHTS.get(weapon,[1,1,1,1,1,1])
+	var style_mod: Array = STYLE_WEIGHTS.get(style,STYLE_WEIGHTS["BALANCED"])
+	var weights := {}
+	var sum := 0.0
+	for i in range(SKILL_KEYS.size()):
+		var key: String = SKILL_KEYS[i]
+		var value := float(BASE_WEIGHTS[key])*float(weapon_mod[i])*float(style_mod[i])
+		weights[key] = value
+		sum += value
+	for key in weights:
+		weights[key] = float(weights[key])/sum
+	return weights
+
 static func power(p: Dictionary, weapon: String, style: String) -> float:
 	var attrs: Dictionary = Attributes.ensure(p)["attributes"]
-	var keys := focus(weapon,style)
+	var weights := skill_weights(weapon,style)
 	var total := 0.0
-	for key in Attributes.MECHANICS:
-		total += float(attrs[key])* (0.50/float(keys.size()) if key in keys else 0.50/float(Attributes.MECHANICS.size()-keys.size()))
+	for key in weights:
+		total += float(attrs[key])*float(weights[key])
+	# No overall rating, ELO, role label or subscription multiplier.
 	return clampf(total+Form.modifier(Form.ensure(p)),1.0,100.0)
+
+static func headshot_rate(p: Dictionary,weapon: String,style: String) -> float:
+	var a: Dictionary = Attributes.ensure(p)["attributes"]
+	var precision := float(a["aim"])*0.45+float(a["crosshair"])*0.35+float(a["reaction"])*0.20
+	if weapon=="AWP":
+		return clampf(0.06+precision*0.0012,0.05,0.22)
+	var base := 0.16+precision*0.005
+	var weapon_bonus := 0.10 if weapon_mode(weapon)=="PISTOL" else 0.0
+	var style_bonus := 0.10 if style=="TAP" else (-0.04 if style=="SPRAY" else 0.0)
+	return clampf(base+weapon_bonus+style_bonus-float(Form.ensure(p)["fatigue"])*0.001,0.12,0.85)
+
+static func consistency(p: Dictionary) -> float:
+	return clampf(float(Attributes.ensure(p).get("consistency",60.0)),0.0,100.0)
+
+static func variation(rng: RandomNumberGenerator,stability: float) -> float:
+	return clampf(rng.randfn(0.0,lerpf(7.5,2.0,clampf(stability,0.0,100.0)/100.0)),-12.0,12.0)
 
 static func hit_chance(p: float, other: float) -> float:
 	return clampf(1.0/(1.0+exp((other-p)/17.0)),0.08,0.92)
+
+static func npc_weapon(p: Dictionary) -> String:
+	var data := Attributes.ensure(p)
+	var a: Dictionary = data["attributes"]
+	var seed_value := Activity.personal_roll(p,"dm-weapon-v2",100)
+	# Most players warm up with a rifle; mechanically strong flickers are
+	# more likely to choose AWP, while pistol practice remains occasional.
+	var awp_chance := clampi(roundi(18.0+(float(a["reaction"])-float(a["spray"]))*0.6),6,42)
+	if seed_value<awp_chance:
+		return "AWP"
+	if seed_value<awp_chance+16:
+		return str(WEAPONS[4+Activity.personal_roll(p,"dm-pistol",3)])
+	return str(WEAPONS[Activity.personal_roll(p,"dm-rifle",3)])
 
 static func npc_style(p: Dictionary, weapon: String) -> String:
 	# A stable personal preference, biased toward the player's strongest skill.
@@ -145,7 +222,8 @@ static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
 static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	var strength := power(p,str(r["weapon"]),str(r["style"]))
 	r["power"] = strength
-	r["hs_rate"] = 0.12 if r["weapon"]=="AWP" else clampf(0.20+strength*0.004+(0.10 if r["style"]=="TAP" else 0.0),0.15,0.78)
+	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
+	r["consistency"] = consistency(p)
 	r["elo"] = int(p.get("elo",r["elo"]))
 	r["slot"] = int(p.get("population_slot",-1))
 	if str(r["id"])!="you":
@@ -153,8 +231,8 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
 	var strength := power(p,weapon,style)
-	var hs_rate := 0.12 if weapon=="AWP" else clampf(0.20+strength*0.004+(0.10 if style=="TAP" else 0.0),0.15,0.78)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	var hs_rate := headshot_rate(p,weapon,style)
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -164,11 +242,37 @@ static func target_load(server: int, at: int) -> int:
 
 # Stable differences in interest, not ELO gates. Club training and real FACEIT
 # rooms take precedence; a person can appear on only one DM server.
-static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
+# Fictional, identity-specific habits. Official fixtures retain priority;
+# the evening before a tournament can be used for a short warm-up.
+static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
+	if Activity.club_day(c,p,day+1):
+		return Vector2i(19*60,20*60)
+	var offset := Activity.personal_roll(p,"dm-time-offset",31)
+	var habit := Activity.personal_roll(p,"dm-pro-habit",3)
+	match habit:
+		0: return Vector2i(8*60+offset,10*60+30+offset)
+		1: return Vector2i(22*60+offset,60+offset)
+		_: return Vector2i(17*60+offset,21*60+offset)
+
+static func in_window(minute: int,window: Vector2i) -> bool:
+	return (minute>=window.x or minute<window.y) if window.x>window.y else (minute>=window.x and minute<window.y)
+
+static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
-	if not status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+	if Activity.category(p) not in Activity.PRO_KINDS:
+		return status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]
+	if not Activity.commitment(c,p,day,minute).is_empty() or Activity.available_fatigue(p,day,minute)>=60.0:
+		return false
+	if status in ["TEAM PRACTICE","TRAINING","ON BREAK","RETIRED","INJURED","DAY OFF"]:
+		return false
+	return in_window(minute,pro_window(c,p,day))
+
+static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
+	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
+		return false
+	if not dm_available(c,p,day,minute):
 		return false
 	var category := Activity.category(p)
 	var baseline := int({"T1":38,"T2":45,"T3":48,"GRINDER":54,"TALENT":55,"STUDENT":26,"CASUAL":18,"STREAMER":32,"VETERAN":15,"SEMI_PRO":42}.get(category,25))
@@ -211,7 +315,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			if id=="you" or used.has(id) or not by_id.has(id) or rows.size()>=target:
 				continue
 			var p: Dictionary = by_id[id]
-			if posmod(("%s/%d/leave"%[id,bucket]).hash(),100)<22 or not Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] or Moderation.banned(c,id,day):
+			if posmod(("%s/%d/leave"%[id,bucket]).hash(),100)<22 or not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
 				continue
 			if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
 				continue
@@ -235,7 +339,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 					continue
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
-				var w := str(WEAPONS[posmod((id+"/dm-weapon").hash(),WEAPONS.size())])
+				var w := npc_weapon(p)
 				Activity.recover_break(p,day,minute)
 				rows.append(row(p,w,npc_style(p,w)))
 				used[id] = true
@@ -251,6 +355,21 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	s["bucket"] = bucket
 	s["roster_until"] = (bucket+1)*WINDOW
 	_reindex(s)
+	_notify_pro(c,s,at)
+
+static func _notify_pro(c: Dictionary,s: Dictionary,at: int) -> void:
+	var day := floori(float(at)/1440.0)+1
+	if str(s["subscription"])!="ELITE" or int(s["expires"])<=at or not bool(s.get("pro_alerts",true)) or int(s.get("last_pro_alert_day",-1))==day or not s["session"].is_empty():
+		return
+	for index in range(MAPS.size()):
+		var names: Array[String] = []
+		for member in s["servers"][index]["rows"]:
+			if bool(member.get("pro",false)) and member["id"]!="you":
+				names.append(str(member["name"]))
+		if not names.is_empty():
+			s["last_pro_alert_day"] = day
+			Mail.send(c,"dm-pro:%d"%day,"INFO","CYBERSHOKE","DM_PRO_ONLINE",", ".join(names.slice(0,3)),str(MAPS[index]),0,day)
+			return
 
 static func _reindex(s: Dictionary) -> void:
 	var ids := {}
@@ -307,7 +426,7 @@ static func change_loadout(c: Dictionary, weapon: String, style: String) -> bool
 	for p in s["servers"][int(active["server"])]["rows"]:
 		if p["id"]=="you":
 			var fresh := row(World.player_profile(c),weapon,style)
-			for key in ["weapon","style","power","hs_rate","sample_k","sample_d","sample_hs","sample_minutes"]:
+			for key in ["weapon","style","power","hs_rate","consistency","sample_k","sample_d","sample_hs","sample_minutes"]:
 				p[key] = fresh[key]
 	return true
 
@@ -444,13 +563,16 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		if not profile.is_empty():
 			profiles[p["id"]] = profile
 			_refresh_power(profile,p)
+	var fluctuating := {}
+	for p in rows:
+		fluctuating[p["id"]] = float(p["power"])+variation(rng,float(p.get("consistency",60.0)))
 	var density := clampf(float(n-1)/13.0,0.16,1.0)
 	for i in range(roundi(float(n*minutes)*density)):
 		var a := rng.randi_range(0,n-1)
 		var b := posmod(a+rng.randi_range(1,n-1),n)
 		var one: Dictionary = rows[a]
 		var two: Dictionary = rows[b]
-		var chance := hit_chance(float(one["power"]),float(two["power"]))
+		var chance := hit_chance(float(fluctuating[one["id"]]),float(fluctuating[two["id"]]))
 		for shot in range(rng.randi_range(2,5)):
 			var winner: Dictionary = one if rng.randf()<chance else two
 			var loser: Dictionary = two if winner==one else one

@@ -36,14 +36,14 @@ func _run() -> void:
 	var backup: Array = s["servers"][0]["rows"].duplicate(true)
 	s["servers"][0]["rows"].resize(18)
 	assert(not DM.can_join(c,0))
-	assert(not DM.buy(c,"LITE"))
+	assert(not DM.buy(c,"PREMIUM"))
 	Contracts.state(c)["balance"] = 30
-	assert(DM.buy(c,"LITE") and Contracts.state(c)["balance"]==25)
+	assert(DM.buy(c,"PREMIUM") and DM.wallet_cents(c)==2301)
 	assert(DM.can_join(c,0))
 	s["servers"][0]["rows"].resize(20)
 	assert(not DM.can_join(c,0))
-	assert(DM.buy(c,"PREMIUM") and Contracts.state(c)["balance"]==18)
-	assert(not DM.buy(c,"LITE"))
+	assert(DM.buy(c,"ELITE") and DM.wallet_cents(c)==1501)
+	assert(not DM.buy(c,"PREMIUM"))
 	s["servers"][0]["rows"] = backup
 	assert(DM.can_join(c,0) or DM.can_join(c,1) or DM.can_join(c,2))
 	var index := 0
@@ -75,7 +75,7 @@ func _run() -> void:
 	assert(DM.finish(c).is_empty() and s["history"].size()==1)
 	var restored := Schema.normalize(JSON.parse_string(JSON.stringify(c)))
 	DM.recover(restored)
-	assert(DM.tier(restored)=="PREMIUM" and DM.records(restored).size()==DM.records(c).size())
+	assert(DM.tier(restored)=="ELITE" and DM.records(restored).size()==DM.records(c).size())
 	assert(DM.state(restored)["history"].size()==1)
 	Calendar.state(restored)["energy"] = 0
 	assert(DM.reason(restored)=="ENERGY")
@@ -138,5 +138,51 @@ func _run() -> void:
 	assert(is_equal_approx(float(data["attributes"]["spray"]),capped))
 	assert(DM.npc_minutes(npc_probe,2)==DM.NPC_DM_LIMIT and DM.npc_minutes(npc_probe,3)==0)
 	print("PASS: NPC load and persistent personal totals")
+	assert(DM.wallet_cents(restored)==1501)
+	var old_save := Data.fresh_career()
+	old_save["cybershoke"] = {"subscription":"PREMIUM","expires":99999}
+	assert(DM.tier(old_save)=="ELITE")
+	var lite_save := Data.fresh_career()
+	lite_save["cybershoke"] = {"subscription":"LITE","expires":99999}
+	assert(DM.tier(lite_save)=="PREMIUM")
+	for weapon in DM.WEAPONS:
+		for style in DM.styles(str(weapon)):
+			var weights := DM.skill_weights(str(weapon),str(style))
+			var sum := 0.0
+			for key in weights:
+				sum += float(weights[key])
+			assert(is_equal_approx(sum,1.0))
+	assert(DM.skill_weights("AWP","BALANCED")["reaction"]>DM.skill_weights("AK-47","BALANCED")["reaction"])
+	assert(DM.skill_weights("AK-47","SPRAY")["spray"]>DM.skill_weights("AK-47","BALANCED")["spray"])
+	var aimer := {"id":"dm_aim_probe","skill":60.0}
+	var tactician := {"id":"dm_igl_probe","skill":60.0}
+	var aa: Dictionary = Attr.ensure(aimer)["attributes"]
+	var ta: Dictionary = Attr.ensure(tactician)["attributes"]
+	for key in Attr.MECHANICS+Attr.MENTAL:
+		aa[key] = 90.0 if key in Attr.MECHANICS else 35.0
+		ta[key] = 62.0 if key in Attr.MECHANICS else 95.0
+	for profile in [aimer,tactician]:
+		var form := Form.ensure(profile)
+		form["form"] = 55.0
+		form["fatigue"] = 0.0
+		form["confidence"] = 50.0
+		form["strain"] = 0.0
+	assert(Attr.overall(Attr.ensure(aimer))<Attr.overall(Attr.ensure(tactician)))
+	var aim_power := DM.power(aimer,"AK-47","BALANCED")
+	var igl_power := DM.power(tactician,"AK-47","BALANCED")
+	assert(aim_power>igl_power)
+	Form.ensure(aimer)["fatigue"] = 50.0
+	assert(DM.power(aimer,"AK-47","BALANCED")<aim_power)
+	assert(DM.in_window(30,Vector2i(1320,90)) and not DM.in_window(720,Vector2i(1320,90)))
+	var low := 0.0
+	var high := 0.0
+	rng.seed = 987
+	for i in range(1000):
+		low += absf(DM.variation(rng,20.0))
+	rng.seed = 987
+	for i in range(1000):
+		high += absf(DM.variation(rng,90.0))
+	assert(low>high*1.5)
+	print("PASS: DM specialization, weapon weights, consistency, cents and legacy plans; aim/IGL power=",aim_power,"/",igl_power)
 	print("PASS: cap=20, unique NPCs, shared presence, reserve slots, balance, 30 min K/D=",result["k"],"/",result["d"],", energy=90, gain=",result["gain"],", records=",DM.records(c).size(),", 85 vs 35 OVR duel wins=",wins,"/10000; evening/night target=",peak,"/",night)
 	quit()

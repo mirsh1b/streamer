@@ -4378,6 +4378,13 @@ func _dm_buy(plan: String) -> void:
 		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or unavailable plan"
 	_show_page("CYBERSHOKE")
 
+func _dm_alerts(enabled: bool) -> void:
+	if activity_busy or match_busy or DM.tier(career)!="ELITE":
+		return
+	DM.state(career)["pro_alerts"] = enabled
+	if not SaveManager.save_career(career):
+		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+
 func _dm_leave() -> void:
 	dm_stop = true
 
@@ -4386,7 +4393,7 @@ func _dm_enter(pro: bool = false) -> void:
 		return
 	DM.sync(career,DM.stamp(career),party_ids)
 	if pro:
-		if DM.tier(career)!="PREMIUM":
+		if DM.tier(career)!="ELITE":
 			return
 		var candidate := -1
 		for i in range(DM.MAPS.size()):
@@ -4423,7 +4430,7 @@ func _dm_enter(pro: bool = false) -> void:
 		if DM.can_join(career,dm_server):
 			dm_waiting = false
 	DM.state(career)["queue_server"] = -1
-	var joined := not dm_stop and (not pro or (DM.tier(career)=="PREMIUM" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
+	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:
 		dm_notice = ""
