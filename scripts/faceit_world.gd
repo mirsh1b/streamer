@@ -916,6 +916,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var b: Array = group.slice(5, 10)
 		var won := bool(result["won"])
 		var deltas := Balance.npc_deltas(a, b, int(result["elo_delta"]))
+		Generations.recycle_win(career,deltas,a if int(result["elo_delta"])>0 else b)
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		Chemistry.record(career,result,day)
