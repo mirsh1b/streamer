@@ -1592,6 +1592,7 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
 	pending_lobby = {}
@@ -2399,6 +2400,13 @@ func _refresh_clock() -> void:
 		calendar_energy_bar.value = float(s["energy"])
 
 
+func _prune_guest_party() -> void:
+	for member in party_ids.duplicate():
+		var id := str(member)
+		if not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
+			party_ids.erase(id)
+
+
 func _advance_clock(minutes: int, occupied: bool = false) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	if match_busy:
@@ -2411,6 +2419,8 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	live_world.advance(career, start, finish - start, excluded + party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career))
+	if not match_busy:
+		_prune_guest_party()
 	_refresh_clock()
 	if active_page == "LIVE" and not activity_busy:
 		_show_page("LIVE")
