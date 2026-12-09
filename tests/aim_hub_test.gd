@@ -2,6 +2,7 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
+const AimSkin = preload("res://scripts/aim_hub_ui.gd")
 const Attr = preload("res://scripts/player_attributes.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Save = preload("res://scripts/save_manager.gd")
@@ -42,6 +43,12 @@ func _initialize() -> void:
 		assert(not Aim.cup_match(c).is_empty())
 	var cup: Dictionary = Aim.state(c)["cup"]
 	assert(cup["results"].size()==7 and cup.has("champion"))
+	var stages := AimSkin.cup_pairs(cup)
+	assert(stages[0].size()==4 and stages[1].size()==2 and stages[2].size()==1)
+	assert(stages[2][0]["winner"] == cup["champion"])
+	for stage in stages:
+		for match_row in stage:
+			assert(not str(match_row["winner"]).is_empty())
 	assert(not Aim.enter_cup(c,"AWP",51))
 	var balance := int(Pro.state(c)["balance"])
 	assert(Aim.cup_match(c).is_empty() and int(Pro.state(c)["balance"]) == balance)

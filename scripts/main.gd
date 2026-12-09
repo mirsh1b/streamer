@@ -542,6 +542,7 @@ func _show_page(page_id: String) -> void:
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
 		page_container.theme = AimUI.platform_theme()
+		page_scroll.theme = AimUI.platform_theme()
 		page_scroll.add_theme_stylebox_override("panel",_make_style(AimUI.BG,AimUI.BG,0))
 
 	if page_fade != null and page_fade.is_valid():

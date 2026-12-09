@@ -5,6 +5,8 @@ const UIStrings = preload("res://scripts/interface_ui.gd")
 const NeonSkin = preload("res://scripts/cyber_design.gd")
 const EloTrend = preload("res://scripts/elo_graph.gd")
 const FaceitSkin = preload("res://scripts/faceit_portal.gd")
+const AimSkin = preload("res://scripts/aim_hub_ui.gd")
+const AimModel = preload("res://scripts/aim_hub.gd")
 const Chat = preload("res://scripts/social_dialogue.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const ProfileCharts = preload("res://scripts/profile_charts.gd")
@@ -169,6 +171,39 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/release-faceit-ru.png") == OK)
+	# Exercise the four real AIM views without altering the rest of the smoke career.
+	var aim_original: Dictionary = game.get("career")
+	var aim_probe := aim_original.duplicate(true)
+	var aim_pool: Array = AimModel.eligible_players(aim_probe)
+	assert(aim_pool.size() >= 7)
+	for i in range(5):
+		assert(not AimModel.ranked(aim_probe,str(aim_pool[i]["id"]),AimModel.MODES[i%3],733+i).is_empty())
+	assert(AimModel.enter_cup(aim_probe,"RIFLE",742))
+	assert(not AimModel.cup_match(aim_probe).is_empty())
+	game.set("career",aim_probe)
+	game.call("_show_page","AIM")
+	for resolution in [Vector2i(1280,720),Vector2i(1920,1080)]:
+		root.size = resolution
+		for tab in AimSkin.TABS:
+			game.call("_aim_switch_tab",tab)
+			await process_frame
+			await process_frame
+			var aim_body := game.get("page_container") as Control
+			var aim_scroll := game.get("page_scroll") as ScrollContainer
+			assert(aim_body.find_child("AimTab"+tab,true,false)!=null)
+			var marker: String = {"DUELS":"AimFind","CUPS":"AimCupBracket","HISTORY":"AimHistoryDetail","LADDER":"AimLadderTable"}[tab]
+			assert(aim_body.find_child(marker,true,false)!=null,"Missing AIM view "+tab)
+			assert(not aim_scroll.get_h_scroll_bar().visible,"AIM horizontal overflow "+tab)
+			if resolution.x==1920 and DisplayServer.get_name()!="headless":
+				DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+				await RenderingServer.frame_post_draw
+				assert(root.get_texture().get_image().save_png("res://test-output/aim-"+str(tab).to_lower()+".png")==OK)
+	game.set("career",aim_original)
+	game.call("_aim_close")
+	await process_frame
+	assert(str(game.get("active_page"))!="AIM")
+	assert((game.get("shell_sidebar") as Control).visible)
+	game.set("aim_tab","DUELS")
 	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	root.size = Vector2i(1920, 1080)
 	game.call("_show_page", "TOURNAMENTS")
@@ -606,10 +641,14 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Leaked FACEIT workspace: "+page)
 	assert(sidebar.visible == (page!="FACEIT") and top.visible == (page!="FACEIT"),"Career shell hidden: "+page)
 	assert(faceit_sidebar.visible == (page=="FACEIT") and faceit_top.visible == (page=="FACEIT"),"FACEIT shell leaked: "+page)
+	if page!="AIM":
+		assert((game.get("shell_sidebar") as Control).visible and (game.get("shell_topbar") as Control).visible,"AIM shell leaked: "+page)
 	if page=="FACEIT":
 		assert(body.theme == FaceitSkin.platform_theme(),"FACEIT skin changed")
 	elif page=="AIM":
-		assert(body.theme == UIStrings.make_theme(),"AIM must keep original theme")
+		assert(body.theme == AimSkin.platform_theme(),"AIM website theme missing")
+		assert(body.find_child("AimHubWebsite",true,false)!=null)
+		assert(not (game.get("shell_sidebar") as Control).visible and not (game.get("shell_topbar") as Control).visible,"AIM must hide the game shell")
 	else:
 		assert(body.theme == NeonSkin.page_theme() and game.theme == NeonSkin.page_theme(),"Missing NEON skin: "+page)
 		assert(sidebar.theme == NeonSkin.page_theme() and top.theme == NeonSkin.page_theme(),"NEON chrome mismatch: "+page)

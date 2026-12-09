@@ -16,6 +16,7 @@ const GREEN := Color("#62d65d")
 const RED := Color("#ff555b")
 const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER"]
 const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
+static var _theme: Theme
 
 static func tr(ui, en: String, ru: String) -> String:
 	return ru if ui.ui_language == "ru" else en
@@ -33,6 +34,8 @@ static func surface(fill: Color, edge: Color = LINE, pad: int = 8) -> StyleBoxFl
 	return s
 
 static func platform_theme() -> Theme:
+	if _theme != null:
+		return _theme
 	var t := Theme.new()
 	t.default_font_size = 14
 	t.set_color("font_color", "Label", WHITE)
@@ -47,6 +50,7 @@ static func platform_theme() -> Theme:
 	t.set_stylebox("panel", "PanelContainer", surface(PANEL))
 	t.set_stylebox("background", "ProgressBar", surface(Color("#282b30"), Color("#282b30"), 0))
 	t.set_stylebox("fill", "ProgressBar", surface(ORANGE, ORANGE, 0))
+	_theme = t
 	return t
 
 static func label(value: String, font_size: int = 14, color: Color = WHITE, wrap: bool = false) -> Label:
@@ -163,6 +167,8 @@ static func build(ui) -> void:
 	var root := panel(ui.page_container, "", Color("#202328"), BG, 4)
 	root.name = "AimHubWebsite"
 	root.theme = platform_theme()
+	var outer := root.get_parent() as Control
+	outer.custom_minimum_size.y = maxf(0.0, ui.get_viewport_rect().size.y - 36.0)
 	var browser := row(root, 6)
 	var back := action(browser, "‹", Callable(ui, "_aim_close"), false, false, 32)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -175,6 +181,7 @@ static func build(ui) -> void:
 	close.custom_minimum_size.x = 40
 	close.disabled = busy
 	var layout := row(root, 8)
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var wide: bool = ui.get_viewport_rect().size.x >= 1060.0
 	if wide:
 		var side := panel(layout, "", LINE, BG, 8)
@@ -195,14 +202,17 @@ static func build(ui) -> void:
 		exit.disabled = busy
 	var page := column(layout, 10)
 	var top := panel(page, "", LINE, BG, 7)
-	var tabs := row(top, 4)
+	var header: Control = row(top,8) if wide else column(top,4)
+	var tabs := row(header, 4)
+	tabs.size_flags_stretch_ratio = 1.8
 	for tab in TABS:
 		var b := action(tabs, _tab_name(ui, tab), Callable(ui, "_aim_switch_tab").bind(tab), false, ui.aim_tab == tab, 38)
 		b.name = "AimTab" + tab
 		b.disabled = busy
-	var profile := row(top, 8)
+	var profile := row(header, 8)
 	avatar(profile, ui, "you", 30)
 	var nick := label(str(ui.career.get("player_name", "PLAYER")), 15)
+	nick.custom_minimum_size.x = 50
 	nick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	profile.add_child(nick)
 	var rating_label := label("AIM Elo  %d" % int(s["elo"]), 15, ORANGE)
@@ -240,12 +250,12 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	left.size_flags_stretch_ratio = 1.65
 	var selection := panel(left, tr(ui, "SELECT DISCIPLINE", "ВЫБЕРИ ДИСЦИПЛИНУ"))
 	var modes := row(selection, 8)
-	var art := {"RIFLE": "MIRAGE", "PISTOL": "NUKE", "AWP": "ANUBIS"}
+	var art := {"RIFLE": preload("res://assets/aim/rifle.webp"), "PISTOL": preload("res://assets/aim/pistol.webp"), "AWP": preload("res://assets/aim/awp.webp")}
 	for i in range(Aim.MODES.size()):
 		var mode: String = Aim.MODES[i]
 		var selected: bool = ui.aim_mode == mode
 		var card := panel(modes, "", ORANGE if selected else LINE, Color("#292019") if selected else ALT, 5)
-		var picture := Assets.view(Assets.map_art(art[mode]), Vector2(0, 92))
+		var picture := Assets.view(art[mode], Vector2(0, 118))
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		card.add_child(picture)
 		var choose := action(card, mode, Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
@@ -314,9 +324,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 
 static func cup_pairs(cup: Dictionary) -> Array:
 	var stages: Array = [[], [], []]
-	var entrants: Array = cup.get("roster", []).duplicate()
+	var entrants: Array = cup.get("roster", []).duplicate() if cup.get("roster", []) is Array else []
 	for stage in range(3):
-		var played: Array = cup.get("results", []).filter(func(r: Dictionary) -> bool: return int(r.get("stage",-1)) == stage)
+		var played: Array = cup.get("results", []).filter(func(r) -> bool: return r is Dictionary and int(r.get("stage",-1)) == stage)
 		var next: Array = []
 		for i in range(4 >> stage):
 			var pair := {"a": str(entrants[i*2]) if i*2 < entrants.size() else "", "b": str(entrants[i*2+1]) if i*2+1 < entrants.size() else "", "score":"—:—", "winner":""}
@@ -431,6 +441,15 @@ static func cell(parent: Control, value: String, width: float, tint: Color = WHI
 static func _history(ui, page: Control, s: Dictionary) -> void:
 	heading(page,tr(ui,"Duel history","История дуэлей"),tr(ui,"Last 40 matches • Ranked and cup games","Последние 40 матчей • Рейтинг и кубки"))
 	var source: Array = s["history"]
+	var recent_wins := 0
+	for match_row in source:
+		if match_row is Dictionary:
+			recent_wins += int(bool(match_row.get("won",false)))
+	var summary := row(panel(page))
+	metric(summary,tr(ui,"Recent duels","Последние дуэли"),str(source.size()))
+	metric(summary,tr(ui,"Wins","Победы"),str(recent_wins),GREEN)
+	metric(summary,tr(ui,"Losses","Поражения"),str(source.size()-recent_wins),RED)
+	metric(summary,"Winrate",winrate(recent_wins,source.size()))
 	var indices: Array = []
 	for i in range(source.size()):
 		if not source[i] is Dictionary:
