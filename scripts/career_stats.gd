@@ -126,6 +126,8 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career["elo"]))
 	var archive: Array = career.get("match_archive", [])
 	archive.append({"day": int(career.get("day",1)), "number": int(career["matches"]), "map": map_name, "role": personal["role"], "form": personal.get("form",55.0), "fatigue": personal.get("fatigue",0.0), "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
+	var news_card := preload("res://scripts/news_event_snapshot.gd").match_card(result)
+	if not news_card.is_empty(): archive[-1]["news_match"]=news_card
 	while archive.size() > 200:
 		archive.pop_front()
 	career["match_archive"] = archive

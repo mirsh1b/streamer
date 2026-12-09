@@ -70,6 +70,8 @@ static func rivals(s: Dictionary, result: Dictionary, day: int, personalities: D
 			elif int(r["played"]) == 3: kind = "FAMILIAR"
 			if not kind.is_empty():
 				entry["remark"] = kind
+				var news_card := preload("res://scripts/news_event_snapshot.gd").match_card(result)
+				if not news_card.is_empty(): entry["news_match"]=news_card
 				notes.append({"id":id,"name":r["name"],"kind":kind})
 				s["rival_remark_day"] = day
 		var recent := array(r.get("recent"))

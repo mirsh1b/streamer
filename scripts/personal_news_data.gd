@@ -1,4 +1,5 @@
 extends RefCounted
+const Event = preload("res://scripts/news_event_snapshot.gd")
 const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
@@ -154,6 +155,9 @@ static func _extra(c: Dictionary,social: Dictionary,people: Dictionary,rows: Arr
 		var id := str(mvp.get("id",""))
 		var group := "PERSONAL" if participant else ("CONTACTS" if _known(social,id) else "SCENE")
 		var data := {"name":str(cup.get("name","")),"champion":champion,"runner_up":str(cup.get("runner_up","")),"mvp":str(mvp.get("name","")),"rating":float(mvp.get("rating",0.0)),"personal_win":personal_win,"tier":str(cup.get("tier",""))}
+		data["series"]=Event.cup_card(cup)
+		data["edition"]=int(cup["edition"])
+		data["start"]=int(cup["start"])
 		_add(rows,seen,{"key":"cup:%s:%d:%d"%[data["tier"],int(cup["edition"]),int(cup["start"])],"source":"CUP","category":group,"day":int(cup["start"])+3,"priority":5 if participant else 3,"order":int(cup["edition"]),"id":id,"person":str(mvp.get("name","")),"profile":id!="you" and people.has(id),"data":data})
 	# Finalized annual rankings are authoritative; legacy year records have no
 	# publication day, so retain the year instead of inventing a timestamp.
@@ -168,6 +172,7 @@ static func _extra(c: Dictionary,social: Dictionary,people: Dictionary,rows: Arr
 			var group := "PERSONAL" if id=="you" else ("CONTACTS" if _known(social,id) else "SCENE")
 			var data := {"year":int(year["year"]),"rank":rank,"name":str(p.get("name",id))}
 			if p.has("rating"): data["rating"] = p["rating"]
+			data["top"]=Event.year_card(year.get("top",[]))
 			_add(rows,seen,{"key":"year:%d:%s"%[data["year"],id],"source":"YEAR","category":group,"day":0,"priority":5,"order":int(data["year"]),"id":id,"person":data["name"],"profile":id!="you" and people.has(id),"data":data})
 
 static func _state(c: Dictionary) -> Dictionary:
@@ -204,10 +209,15 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	for key in ["key","source","category","day","order","priority","id","person","profile","milestone"]:
 		if row.has(key): item[key] = row[key]
 	var data := {}
-	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires"]:
+	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value
+	if row["data"].get("news_match") is Dictionary:
+		var card := Event.match_card(row["data"]["news_match"])
+		if not card.is_empty(): data["news_match"]=card
+	if row["source"]=="CUP": data["series"]=Event.cup_card({"matches":row["data"].get("series",[])})
+	if row["source"]=="YEAR": data["top"]=Event.year_card(row["data"].get("top",[]))
 	item["data"] = data
 	return item
 

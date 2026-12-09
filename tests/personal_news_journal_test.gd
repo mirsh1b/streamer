@@ -99,5 +99,20 @@ func _run() -> void:
 	assert(not News.can_review_match(current,match_row))
 	current["faceit_accounts"]={"active":"main","signed_in":false}
 	assert(not News.can_review_match(current,match_row))
+	# Archived match cards keep the exact roster after live history rolls over.
+	var board := []
+	for i in range(10):
+		board.append({"id":"p%d"%i,"name":"Player %d"%i,"team":0 if i<5 else 1,"kills":44 if i==0 else i,"deaths":14,"assists":3,"rating":1.2})
+	var card := preload("res://scripts/news_event_snapshot.gd").match_card({"map":"MIRAGE","our_score":16,"enemy_score":12,"scoreboard":board})
+	assert(card["scoreboard"].size()==10)
+	var historic := {"key":"match-test","source":"NPC_MATCH","category":"SCENE","day":1,"id":"p0","person":"Player 0","data":{"kills":44,"map":"MIRAGE","score":"16:12","news_match":card}}
+	var career := {"day":1}
+	assert(News.toggle_saved(career,historic))
+	board[0]["kills"]=99
+	var retained: Dictionary=News.collect(JSON.parse_string(JSON.stringify(career)),"SAVED")[0]
+	assert(retained["data"]["news_match"]["scoreboard"][0]["kills"]==44)
+	assert(retained["data"]["news_match"]["scoreboard"][9]["name"]=="Player 9")
+	assert(News._snapshot({"key":"old","source":"NPC_MATCH","data":{"kills":44}})["data"].get("news_match",{}).is_empty())
+	print("PASS: exact archived ten-player match cards and honest legacy fallback")
 	print("PASS: complete category search beyond 60 stories, archive search and exact primary match review eligibility")
 	quit()

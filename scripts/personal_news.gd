@@ -2,6 +2,7 @@ extends RefCounted
 const Art = preload("res://scripts/visual_assets.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 const UI = preload("res://scripts/interface_ui.gd")
+const Event = preload("res://scripts/news_event_snapshot.gd")
 const LIMIT := 60
 const ORANGE := Color("#ff954c")
 const GREEN := Color("#98dd91")
@@ -112,16 +113,119 @@ static func _persist(ui) -> void:
 	var ok := saves != null and bool(saves.call("queue_social_save",ui.career))
 	ui.set_meta("news_notice","" if ok else _t(ui,"Не удалось поставить сохранение новостей в очередь.","Could not queue news preferences for saving."))
 
+static func _event_action(ui,row: Dictionary) -> String:
+	match str(row["source"]):
+		"MATCH","NPC_MATCH","RIVAL": return _t(ui,"Смотреть матч →","View match →")
+		"CUP": return _t(ui,"Смотреть турнир →","View tournament →")
+		"YEAR": return _t(ui,"Итоги года →","Year results →")
+		"MUSEUM": return _t(ui,"Достижение →","Achievement →")
+		"TRANSFER": return _t(ui,"Смотреть сделку →","View transfer →")
+		"DM": return _t(ui,"История встреч →","View encounters →")
+		"MAIL": return _t(ui,"Смотреть событие →","View event →")
+	return _t(ui,"Смотреть событие →","View event →")
+
+static func _event_line(ui,parent: Control,value: String,size: int=14) -> void:
+	var label := Label.new()
+	label.text=value
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size",size)
+	parent.add_child(label)
+
+static func _event_table(parent: Control,headers: Array,rows: Array,height: int) -> void:
+	var tree := Tree.new()
+	tree.name="NewsEventTable"
+	tree.columns=headers.size()
+	tree.hide_root=true
+	tree.column_titles_visible=true
+	tree.custom_minimum_size.y=height
+	for i in range(headers.size()):
+		tree.set_column_title(i,str(headers[i]))
+		tree.set_column_expand(i,i==0)
+		tree.set_column_custom_minimum_width(i,150 if i==0 else 52)
+	var head := tree.create_item()
+	for values in rows:
+		var item := tree.create_item(head)
+		for i in range(values.size()): item.set_text(i,str(values[i]))
+	parent.add_child(tree)
+
 static func _read_story(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	Data.mark_read(ui.career,[row])
 	_persist(ui)
 	var dialog := AcceptDialog.new()
-	dialog.title = _t(ui,"Новость","News story")
-	dialog.dialog_text = _title(ui,row) + "\n\n" + _detail(ui,row) + "\n\n" + _t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event.")
-	dialog.theme = Design.page_theme()
-	dialog.min_size = Vector2i(420,160)
-	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog.name="NewsEventDialog"
+	dialog.title=_t(ui,"Событие карьеры","Career event")
+	dialog.theme=Design.page_theme()
+	dialog.ok_button_text=_t(ui,"Назад к новостям","Back to news")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(minf(680,ui.get_viewport_rect().size.x-90),minf(490,ui.get_viewport_rect().size.y-150))
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	dialog.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",7)
+	scroll.add_child(content)
+	_event_line(ui,content,_title(ui,row),22)
+	if int(row.get("day",0))>0: _event_line(ui,content,_t(ui,"День %d","Day %d")%int(row["day"]),12)
+	_event_line(ui,content,_detail(ui,row),15)
+	var m: Dictionary=row["data"]
+	var source := str(row["source"])
+	if source in ["MATCH","NPC_MATCH","RIVAL"]:
+		var card := Event.match_card(_dict(m.get("news_match")))
+		if card.is_empty() and Data.can_review_match(ui.career,row): card=Event.match_card(_dict(ui.career.get("last_match")))
+		if not card.is_empty():
+			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
+			var side := 0
+			for p in card["scoreboard"]:
+				if str(p["id"])==focus: side=int(p["team"])
+			_event_line(ui,content,"%s  ·  %d : %d"%[card["map"],card["our_score"] if side==0 else card["enemy_score"],card["enemy_score"] if side==0 else card["our_score"]],20)
+			for team in [side,1-side]:
+				_event_line(ui,content,_t(ui,"Команда героя новости","Featured player's team") if team==side else _t(ui,"Соперники","Opponents"),16)
+				var stats: Array=[]
+				for p in card["scoreboard"]:
+					if int(p["team"])!=team: continue
+					stats.append([("★ " if str(p["id"])==focus else "")+str(p["name"]),p.get("kills","—"),p.get("deaths","—"),p.get("assists","—"),"%.2f"%float(p["rating"]) if p.has("rating") else "—"])
+				_event_table(content,[_t(ui,"Игрок","Player"),"K","D","A","RTG"],stats,155)
+			_event_line(ui,content,_t(ui,"Сохранённая таблица завершённого матча. Журнал раундов доступен только для последнего собственного матча.","Recorded final scoreboard. Round log is available only for the latest personal match."),12)
+		else:
+			var stats := []
+			for key in ["kills","deaths","assists","rating","rounds","adr","headshots","elo_delta"]:
+				if m.has(key): stats.append([key.to_upper(),m[key]])
+			if not stats.is_empty(): _event_table(content,[_t(ui,"Показатель","Stat"),_t(ui,"Значение","Value")],stats,mini(220,35+stats.size()*24))
+			_event_line(ui,content,_t(ui,"Старое событие: сохранён только индивидуальный результат. Полная таблица недоступна.","Legacy event: only the individual result was retained. Full scoreboard unavailable."),12)
+	elif source=="CUP":
+		_event_line(ui,content,_t(ui,"Чемпион: %s · Финалист: %s","Champion: %s · Runner-up: %s")%[m.get("champion","—"),m.get("runner_up","—")])
+		var series := Event.cup_card({"matches":m.get("series",[])})
+		if series.is_empty():
+			for raw in _array(_dict(ui.career.get("tournaments")).get("archive")):
+				if not raw is Dictionary: continue
+				var key := "cup:%s:%d:%d"%[raw.get("tier",""),int(raw.get("edition",-1)),int(raw.get("start",-1))]
+				if key==row["key"]: series=Event.cup_card(raw); break
+		for e in series:
+			_event_line(ui,content,("%s  ·  "%(_t(ui,"Финал","Final") if e["final"] else _t(ui,"Группа","Group")))+"%s %d:%d %s"%[e["a"],e["a_maps"],e["b_maps"],e["b"]],16)
+			for map in e["maps"]: _event_line(ui,content,"    %s  %d:%d"%[map["map"],map["a"],map["b"]])
+	elif source=="YEAR":
+		var top := Event.year_card(m.get("top",[]))
+		if top.is_empty():
+			var years := _dict(_dict(ui.career.get("annual_awards")).get("years"))
+			for raw in years.values():
+				if raw is Dictionary and int(raw.get("year",-1))==int(m["year"]): top=Event.year_card(raw.get("top",[])); break
+		var rows := []
+		for p in top: rows.append(["#%d  %s"%[p["rank"],p["name"]],"%.2f"%float(p["rating"]) if p.has("rating") else "—"])
+		if not rows.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"RTG"],rows,350)
+	elif source=="TRANSFER" and m.has("fee"):
+		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
+	_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
+	var actions := HFlowContainer.new()
+	content.add_child(actions)
+	if Data.can_review_match(ui.career,row):
+		actions.add_child(ui._button(_t(ui,"Разбор раундов →","Round review →"),func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row),true))
+	if source=="MAIL" and not bool(row.get("mail_missing",false)):
+		actions.add_child(ui._button(_t(ui,"Открыть письмо →","Open mail →"),func(): dialog.hide(); dialog.queue_free(); _open_mail(ui,int(m["id"])),false))
+	if source=="MUSEUM":
+		actions.add_child(ui._button(_t(ui,"Открыть музей →","Open museum →"),func(): dialog.hide(); dialog.queue_free(); ui.set_meta("cyber_career_tab","MUSEUM"); ui._open_career_page("CAREER"),false))
+	if bool(row.get("profile",false)):
+		actions.add_child(ui._button(_t(ui,"Профиль →","Profile →"),func(): dialog.hide(); dialog.queue_free(); ui._open_profile(str(row["id"]),"RIVAL" if source=="RIVAL" else "CAREER"),false))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	ui.add_child(dialog)
@@ -172,7 +276,7 @@ static func _article(ui, parent: Control, row: Dictionary, hero: bool) -> void:
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",5)
 	copy.add_child(actions)
-	var read_button: Button = ui._button(_t(ui,"Подробнее","Details"),_read_story.bind(ui,row),false)
+	var read_button: Button = ui._button(_event_action(ui,row),_read_story.bind(ui,row),hero)
 	read_button.name = "NewsDetails"
 	read_button.custom_minimum_size.y = 25
 	actions.add_child(read_button)

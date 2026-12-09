@@ -720,11 +720,14 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	while history.size() > 20:
 		history.pop_front()
 
+const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
+
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var details := {}
 	var board: Array = result.get("scoreboard", [])
+	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
 	if board.size() == 10:
 		for p in board:
 			var entry: Dictionary = p.duplicate(true)
@@ -733,6 +736,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			entry["day"] = int(career.get("day",1))
 			entry["map"] = str(result.get("map",""))
 			entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if int(p["team"])==0 else "%d:%d" % [result["enemy_score"],result["our_score"]]
+			if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 			details[p["id"]] = entry
 	else:
 		details = match_stats(lobby, result, rng)
@@ -876,6 +880,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var report_rows := {}
 		var rounds := int(result["round_count"])
 		round_total += rounds
+		var news_card := NewsSnapshot.match_card(result) if day>0 and result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 		for row in result["scoreboard"]:
 			var entry: Dictionary = row.duplicate()
 			var id := str(entry["id"])
@@ -888,6 +893,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			entry["day"] = day
 			entry["seed"] = result["seed"]
 			entry["elo_delta"] = int(deltas[id])
+			if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 			report_rows[id] = entry
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
@@ -1014,6 +1020,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 			teams[int(row["team"])].append(by_id[id])
 	# A complete spectator lobby has ten persistent NPCs.
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
+	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
 		if not by_id.has(id):
@@ -1026,6 +1033,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["rounds"] = result["rounds"].size()
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
 		entry["elo_delta"] = int(deltas.get(id,0))
+		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		_append(by_id[id], entry, int(deltas.get(id, 0)))
 		Activity.record(by_id[id],day,minute)
 		Form.update(by_id[id],"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
