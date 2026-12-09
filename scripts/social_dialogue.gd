@@ -108,7 +108,7 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,language: String) -> Array:
 	return Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,thread_messages(s,id),int(c.get("day",1)),language)
 
-static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float) -> bool:
+static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {}) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
 		return false
@@ -122,9 +122,13 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 			count += 1
 	var serial := int(s["dialogue_serial"])+1
 	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
+	if not action.is_empty():
+		answer = Chat.party_reply_text(id,str(action["result"]),status,detail,serial)
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":Chat.topic(value),"minute":now,"serial":serial}
 	var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":Chat.topic(value),"minute":now,"serial":serial+1}
+	if not action.is_empty():
+		incoming["action"] = action.duplicate(true)
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)

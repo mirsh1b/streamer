@@ -96,6 +96,24 @@ const FOLLOWUPS := {
 	"DEMO":["FEEDBACK","TRAIN","MAP"],"FRIEND":["HELLO","GOALS","SCHEDULE"]
 }
 
+# An explicit invitation is an action, unlike a question about FACEIT.
+# Negation and future-time wording never auto-join a party.
+static func party_intent(raw: String) -> bool:
+	var words := raw.to_lower().strip_edges()
+	for ch in ["?",".",",","!",";",":","-","(",")"]:
+		words = words.replace(ch," ")
+	var tokens := words.split(" ",false)
+	for token in ["не","нет","без","потом","завтра","вечером","позже","not","no","later","tomorrow","tonight","don't","never"]:
+		if token in tokens:
+			return false
+	var normalized := " ".join(tokens)
+	if normalized.contains("как ") or normalized.contains("почему ") or normalized.contains("how ") or normalized.contains("why "):
+		return false
+	for phrase in ["го фейсит","го фэйсит","го faceit","го кат","го одну","го в пати","го пати","го играть","го кс","сыграем","погнали","пойдём играть","пойдем играть","залетай в пати","вступай в пати","давай сыграем","давай катку","давай в пати","want to queue","play a match together","play together","join my party","let's queue","lets queue","faceit party"]:
+		if normalized.contains(phrase):
+			return true
+	return normalized in ["го","queue","party"]
+
 static func classify(raw: String) -> String:
 	var s := raw.strip_edges().to_lower()
 	# Exact authored prompts have priority over overlapping keywords.

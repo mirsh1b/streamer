@@ -453,11 +453,43 @@ static func message_suggestions(c: Dictionary,id: String,language: String,party:
 		return []
 	return Dialogue.suggestions(c,social(c),id,presence(c,id,party),Respect.score(c,{},-1,true),language)
 
+# A chat invitation goes through the same admission/consent model as the
+# normal invite button. Temporary guest permission is rolled back on failure.
+static func chat_party(c: Dictionary,id: String,party: Array) -> String:
+	if id in party:
+		return "ALREADY IN PARTY"
+	var status := presence(c,id)
+	if status!="ONLINE":
+		return status
+	if party.size()>=4:
+		return "PARTY FULL"
+	var s := social(c)
+	var cold: bool = not id in s["friends"] and not s["requeue_until"].has(id)
+	var candidate := party.duplicate()
+	candidate.append(id)
+	if cold:
+		s["requeue_until"][id] = Dialogue.minute(c)+180
+	var reason := validate_party(c,candidate)
+	if reason.is_empty():
+		reason = request_party(c,id,true,false,false,cold)
+	if reason=="PARTY INVITATION ACCEPTED":
+		party.append(id)
+		s["invites"].erase(id)
+		s["invite_expiry"].erase(id)
+		s["requeue_offers"].erase(id)
+		return reason
+	if cold:
+		s["requeue_until"].erase(id)
+	return reason
+
 static func send_message(c: Dictionary,id: String,value: String,party: Array = []) -> bool:
-	if not can_message(c,id):
+	if value.strip_edges().is_empty() or not can_message(c,id):
 		return false
 	var status := presence(c,id,party)
-	return Dialogue.send_text(c,social(c),id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true))
+	var action := {}
+	if Dialogue.Chat.Situations.party_intent(value) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
+		action = {"type":"PARTY","result":chat_party(c,id,party)}
+	return Dialogue.send_text(c,social(c),id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true),action)
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:
 	var reason := party_reason(c,id,true)
@@ -475,7 +507,7 @@ static func party_invite_reason(c: Dictionary, id: String) -> String:
 	return ""
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
-static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -> String:
+static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false) -> String:
 	var reason := party_invite_reason(c,id)
 	if not reason.is_empty():
 		return reason
@@ -486,10 +518,13 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -
 	var bond := Dialogue.bond(s,id)
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
 	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
+	if cold:
+		chance = minf(chance,_interest(c,s,id))
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
 	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 	var accepted: bool = online and not busy and (starter or roll < chance)
-	Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
+	if emit_message:
+		Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
 	if not accepted:
 		return "PLAYER UNAVAILABLE" if not online or busy else "PARTY INVITATION DECLINED"
 	# A successful invitation may be retried after leaving, but never by spam-clicking.

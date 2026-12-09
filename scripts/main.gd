@@ -3733,7 +3733,10 @@ func _clear_social_contact() -> void:
 func _send_social_message(id: String,value: String) -> void:
 	if match_busy or activity_busy or not FaceitRules.can_message(career,id):
 		return
+	var before := party_ids.size()
 	if FaceitRules.send_message(career,id,value,party_ids):
+		if party_ids.size()>before:
+			social_notice = "PARTY INVITATION ACCEPTED"
 		social_drafts.erase(id)
 		social_contact_id = id
 		_save_faceit_social()
