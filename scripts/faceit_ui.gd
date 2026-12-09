@@ -1580,5 +1580,7 @@ static func _rival_list(ui,s: Dictionary) -> void:
 		if p.is_empty():
 			row.add_child(ui._label(name,13,WHITE,true))
 		else:
-			row.add_child(ui._profile_button(id,name,26,120,"SOCIAL"))
+			var button: Button = ui._profile_button(id,name,26,120,"SOCIAL")
+			button.name = "RivalProfile_"+id
+			row.add_child(button)
 		row.add_child(ui._label("%d/%d · %s"%[int(r.get("wins",0)),int(r["played"]),_rival_status_text(ui,s,id)],13,WHITE,false))
