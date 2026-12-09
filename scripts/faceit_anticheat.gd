@@ -3,7 +3,7 @@ extends RefCounted
 # Private, fictional simulation state. Never derive evidence from K/D or rating.
 const MODES := ["LEGIT","WH","AIM","RAGE"]
 const BONUS := {"LEGIT":10.0,"WH":24.0,"AIM":38.0,"RAGE":65.0}
-const THRESHOLD := {"LEGIT":6,"WH":4,"AIM":3,"RAGE":2}
+const THRESHOLD := {"LEGIT":18,"WH":10,"AIM":6,"RAGE":3}
 const MAX_ACTIVE := 10
 
 static func mode(p: Dictionary) -> String:
@@ -64,10 +64,12 @@ static func daily(c: Dictionary, day: int) -> void:
 				active+=1
 		elif int(p.get("_ac_convictions",0))==0:
 			candidates.append(p)
-	if active<MAX_ACTIVE and not candidates.is_empty() and rng.randf()<(0.45 if active<5 else 0.06):
-		var p: Dictionary = candidates[rng.randi_range(0,candidates.size()-1)]
+	var desired := mini(MAX_ACTIVE,5+int(rng.randf()<0.06 and active>=5))
+	while active<desired and not candidates.is_empty():
+		var p: Dictionary=candidates.pop_at(rng.randi_range(0,candidates.size()-1))
 		if not _pro(p) or rng.randf()<0.005:
 			_start(p,rng,day)
+			active+=1
 
 # The engine records actual simulated assisted kills in a private result
 # channel. Evidence survives quitting cheats and does not rely on reports.
@@ -89,7 +91,7 @@ static func collect(c: Dictionary, rows: Dictionary, day: int, token: String) ->
 		entry["tokens"]=tokens
 		entry["last"]=day
 		entry["matches"]=int(entry["matches"])+1
-		entry["points"]=int(entry["points"])+clampi(1+assisted/8,1,3)
+		entry["points"]=int(entry["points"])+clampi(1+floori(float(assisted)/8.0),1,3)
 		entry["mode"]=kind
 		ledger[id]=entry
 		if confirmed(c,str(id),day): ready.append(str(id))
