@@ -67,10 +67,12 @@ func _run() -> void:
 		root.mode = Window.MODE_WINDOWED
 		root.size = window_size
 		for view in ["HOME", "SLOTS", "SETTINGS", "ABOUT"]:
-			menu.call("_show_view", view)
+			_press_named(menu,"MenuNav"+view)
+			assert(menu.get("current_view")==view)
 			await process_frame
 			await process_frame
 			var body := menu.get("content") as Control
+			_assert_buttons(body)
 			assert(body.size.x > 0 and body.get_global_rect().end.x <= menu.size.x + 1.0, "Menu layout overflow: " + view)
 			var layout: Script = load("res://scripts/interface_ui.gd") as Script
 			var defects: PackedStringArray = layout.call("layout_defects",body)
@@ -89,21 +91,50 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/save-slots-1920x1080.png") == OK)
-	menu.call("_start_create", 1)
+	_press_named(menu,"MenuCreateSlot1")
 	await process_frame
 	var input := menu.get("name_input") as LineEdit
 	assert(input != null and input.max_length == 20)
-	menu.call("_show_view", "SETTINGS")
+	var create := menu.find_child("MenuCreateConfirm",true,false) as Button
+	assert(create!=null and create.disabled)
+	input.text = "a"
+	input.text_changed.emit(input.text)
+	assert(create.disabled)
+	input.text = "ui_test_player"
+	input.text_changed.emit(input.text)
+	assert(not create.disabled)
+	_press_named(menu,"MenuCreateBack")
+	assert(menu.get("current_view")=="SLOTS")
+	_press_named(menu,"MenuDeleteSlot2")
+	var confirm := menu.find_child("MenuConfirmation",true,false) as ConfirmationDialog
+	assert(confirm!=null)
+	confirm.get_cancel_button().pressed.emit()
+	await process_frame
+	assert(saves.call("slot_info",2)["occupied"],"Cancel must preserve the slot")
+	_press_named(menu,"MenuNavSETTINGS")
 	await process_frame
 	await process_frame
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/settings-1920x1080.png") == OK)
+	_press_named(menu,"MenuRestoreDefaults")
+	var mode := menu.get("display_options") as OptionButton
+	mode.select(2)
+	mode.item_selected.emit(2)
+	assert((menu.get("resolution_options") as OptionButton).disabled)
+	mode.select(0)
+	mode.item_selected.emit(0)
+	assert(not (menu.get("resolution_options") as OptionButton).disabled)
+	var volume := menu.get("volume_slider") as HSlider
+	volume.value = 42
+	_press_named(menu,"MenuNavSETTINGS")
+	assert(is_instance_valid(volume) and volume.value==42,"Reopening active settings lost draft")
 	(menu.get("language_option") as OptionButton).select(1)
 	(menu.get("scale_option") as OptionButton).select(2)
 	(menu.get("animation_toggle") as CheckButton).set_pressed_no_signal(false)
-	menu.call("_apply_settings")
+	_press_named(menu,"MenuApplySettings")
 	await process_frame
+	assert(int(Settings.load_settings(settings_file)["volume"])==42)
 	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), 0.9))
 	assert(menu.call("_t", "MAIN MENU") == "ГЛАВНОЕ МЕНЮ")
 	menu.call("_show_view", "HOME")
@@ -124,3 +155,17 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("PASS: legacy migration, three isolated slots, nickname validation, deletion, settings round trip and menu navigation.")
 	quit()
+
+func _press_named(parent: Node, name: String) -> void:
+	var button := parent.find_child(name,true,false) as Button
+	assert(is_instance_valid(button) and not button.disabled,"Missing or disabled menu action: "+name)
+	assert(not button.get_signal_connection_list("pressed").is_empty(),"Disconnected menu action: "+name)
+	button.pressed.emit()
+
+func _assert_buttons(parent: Node) -> void:
+	for node in parent.find_children("*","Button",true,false):
+		var button := node as Button
+		# Settings checkboxes and pickers are read by Apply rather than applying immediately.
+		if button.disabled or button is OptionButton or button is CheckButton or button is CheckBox or button is MenuButton or not button.is_visible_in_tree():
+			continue
+		assert(not button.get_signal_connection_list("pressed").is_empty() or not button.get_signal_connection_list("toggled").is_empty(),"Disconnected menu action: "+button.text)

@@ -365,6 +365,7 @@ func _build_shell() -> void:
 			side_column.add_child(_label("MORE", 10, CyberDesign.MUTED, true))
 		var callback := Callable(self,"_open_career_page").bind(page_id)
 		var nav_button := _button("", callback, false)
+		nav_button.name = "CareerNav" + page_id
 		nav_button.text = caption
 		nav_button.tooltip_text = nav_button.text
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -386,6 +387,7 @@ func _build_shell() -> void:
 	career_status_label = _label(InterfaceUI.career_status(ContractData.status(career),ui_language), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
 	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
+	menu_button.name = "CareerMainMenu"
 	menu_button.custom_minimum_size.y = 29
 	side_column.add_child(menu_button)
 
@@ -725,6 +727,8 @@ func _sync_faceit_shell() -> void:
 
 
 func _open_career_page(page_id: String) -> void:
+	if match_busy or activity_busy or planner_running:
+		return
 	# Explicit career navigation must never inherit an embedded site session.
 	if faceit_workspace and page_id!="FACEIT":
 		if match_busy or activity_busy:
@@ -2613,6 +2617,17 @@ func _refresh_clock() -> void:
 	if career.is_empty():
 		return
 	var s := Calendar.state(career)
+	var navigation_locked := match_busy or activity_busy or planner_running
+	for node in nav_buttons.values():
+		var nav_button := node as Button
+		if is_instance_valid(nav_button):
+			nav_button.disabled = navigation_locked
+	if is_instance_valid(career_sidebar):
+		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
+		if is_instance_valid(main_menu):
+			main_menu.disabled = navigation_locked
+	if is_instance_valid(cyber_notices):
+		cyber_notices.disabled = navigation_locked
 	if is_instance_valid(day_top_label):
 		day_top_label.text = "%s %02d" % [_t("DAY"), int(career["day"])]
 	if is_instance_valid(clock_label):
@@ -2896,7 +2911,11 @@ func _calendar_sleep() -> void:
 
 func _remember_planner_draft(day: int, plan: Dictionary) -> void:
 	if not match_busy and not activity_busy:
-		planner_drafts[str(day)] = Planner.clean_plan(plan)
+		var cleaned := Planner.clean_plan(plan)
+		if cleaned == Planner.clean_plan(Planner.plan(career,day)):
+			planner_drafts.erase(str(day))
+		else:
+			planner_drafts[str(day)] = cleaned
 		_pause_clock(false)
 
 func _select_planner_day(day: int) -> void:
@@ -2988,6 +3007,15 @@ func _simulate_calendar_days() -> void:
 	_finish_activity()
 
 
+func _calendar_change_week(direction: int) -> void:
+	if match_busy or activity_busy or planner_running:
+		return
+	var earliest := -floori(float(int(career["day"])-1)/7.0)
+	calendar_week_offset = 0 if direction==0 else clampi(calendar_week_offset+direction,earliest,522)
+	_pause_clock(false)
+	_show_page("CALENDAR")
+
+
 func _build_calendar() -> void:
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
 	var s := Calendar.state(career)
@@ -3021,15 +3049,31 @@ func _build_calendar() -> void:
 	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
 	sleep.disabled = activity_busy or match_busy
 	controls.add_child(sleep)
-	controls.add_child(_button("TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
-	controls.add_child(_button("FACEIT", Callable(self, "_show_page").bind("FACEIT"), false))
+	var calendar_training := _button("TRAINING", Callable(self, "_open_career_page").bind("TRAINING"), false)
+	calendar_training.name = "CalendarOpenTraining"
+	calendar_training.disabled = match_busy or activity_busy
+	controls.add_child(calendar_training)
+	var calendar_faceit := _button("FACEIT", Callable(self, "_open_career_page").bind("FACEIT"), false)
+	calendar_faceit.name = "CalendarOpenFaceit"
+	calendar_faceit.disabled = match_busy or activity_busy
+	controls.add_child(calendar_faceit)
 	PlannerUI.build(self,page_container)
 	var week := _card(page_container, "WEEKLY CALENDAR", "", 0)
 	var nav := HFlowContainer.new()
 	week.add_child(nav)
-	nav.add_child(_button("PREVIOUS", func(): calendar_week_offset = maxi(-floori(float(int(career["day"])-1)/7.0), calendar_week_offset-1); _show_page("CALENDAR"), false))
-	nav.add_child(_button("TODAY", func(): calendar_week_offset = 0; _show_page("CALENDAR"), false))
-	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(522, calendar_week_offset+1); _show_page("CALENDAR"), false))
+	var week_min := -floori(float(int(career["day"])-1)/7.0)
+	var previous_week := _button("PREVIOUS", Callable(self,"_calendar_change_week").bind(-1), false)
+	previous_week.name = "CalendarWeekPrevious"
+	previous_week.disabled = activity_busy or match_busy or calendar_week_offset<=week_min
+	nav.add_child(previous_week)
+	var current_week := _button("TODAY", Callable(self,"_calendar_change_week").bind(0), false)
+	current_week.name = "CalendarWeekToday"
+	current_week.disabled = activity_busy or match_busy or calendar_week_offset==0
+	nav.add_child(current_week)
+	var next_week := _button("NEXT", Callable(self,"_calendar_change_week").bind(1), false)
+	next_week.name = "CalendarWeekNext"
+	next_week.disabled = activity_busy or match_busy or calendar_week_offset>=522
+	nav.add_child(next_week)
 	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
 	var grid := GridContainer.new()
 	grid.name = "CalendarWeekGrid"

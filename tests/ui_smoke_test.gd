@@ -104,6 +104,7 @@ func _run() -> void:
 			await process_frame
 			var scroll := game.get("page_scroll") as ScrollContainer
 			_assert_page_theme(game, str(page))
+			_assert_connected_buttons(game.get("page_container"))
 			var page_box := game.get("page_container") as Control
 			assert(scroll.size.x > 0.0 and scroll.size.y > 0.0, "Scroll viewport collapsed.")
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
@@ -125,6 +126,7 @@ func _run() -> void:
 			await process_frame
 			var ru_scroll := game.get("page_scroll") as ScrollContainer
 			_assert_page_theme(game, str(page))
+			_assert_connected_buttons(game.get("page_container"))
 			var ru_page := game.get("page_container") as Control
 			assert(ru_page.size.x <= ru_scroll.size.x + 1.0, "Russian layout overflow: %s at %s" % [page, size])
 			assert(not ru_scroll.get_h_scroll_bar().visible)
@@ -138,6 +140,8 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		await process_frame
+		_assert_page_theme(game,str(page))
+		_assert_connected_buttons(game.get("page_container"))
 		var stress_scroll := game.get("page_scroll") as ScrollContainer
 		var stress_page := game.get("page_container") as Control
 		assert(not stress_scroll.get_h_scroll_bar().visible,"Page overflow at 120%%: "+page)
@@ -185,7 +189,7 @@ func _run() -> void:
 	for resolution in [Vector2i(1280,720),Vector2i(1920,1080)]:
 		root.size = resolution
 		for tab in AimSkin.TABS:
-			game.call("_aim_switch_tab",tab)
+			_press_named(game.get("page_container"),"AimTab"+tab)
 			await process_frame
 			await process_frame
 			var aim_body := game.get("page_container") as Control
@@ -199,7 +203,7 @@ func _run() -> void:
 				await RenderingServer.frame_post_draw
 				assert(root.get_texture().get_image().save_png("res://test-output/aim-"+str(tab).to_lower()+".png")==OK)
 	game.set("career",aim_original)
-	game.call("_aim_close")
+	_press_named(game.get("page_container"),"AimBrowserClose")
 	await process_frame
 	assert(str(game.get("active_page"))!="AIM")
 	assert((game.get("shell_sidebar") as Control).visible)
@@ -700,6 +704,41 @@ func _run() -> void:
 	_career_navigation(game, "CALENDAR")
 	await process_frame
 	await process_frame
+	var calendar_body := game.get("page_container") as Control
+	_press_named(calendar_body,"CalendarWeekNext")
+	assert(int(game.get("calendar_week_offset"))==1)
+	_press_named(calendar_body,"CalendarWeekToday")
+	assert(int(game.get("calendar_week_offset"))==0)
+	_press_named(calendar_body,"PlannerNextDay")
+	assert(int(game.get("planner_day"))==int(career["day"])+1)
+	_press_named(calendar_body,"PlannerToday")
+	assert(int(game.get("planner_day"))==int(career["day"]))
+	_press_named(calendar_body,"PlannerPreset7")
+	assert(int(game.get("planner_days"))==7)
+	_press_named(calendar_body,"PlannerPreset1")
+	var plan_count := calendar_body.find_child("PlannerMatchCount",true,false) as SpinBox
+	assert(is_instance_valid(plan_count))
+	var initial_matches := int(plan_count.value)
+	plan_count.value = 0 if initial_matches>0 else 1
+	assert(not game.get("planner_drafts").is_empty())
+	plan_count.value = initial_matches
+	assert(game.get("planner_drafts").is_empty(),"Reverting schedule must clear its draft")
+	game.set("activity_busy",true)
+	game.set("planner_running",true)
+	game.call("_show_page","CALENDAR")
+	for key in ["CalendarOpenTraining","CalendarOpenFaceit","CalendarWeekNext","PlannerNextDay","CalendarStartSimulation"]:
+		assert((calendar_body.find_child(key,true,false) as Button).disabled,"Calendar action active while simulating: "+key)
+	assert((game.get("nav_buttons")["FACEIT"] as Button).disabled)
+	(game.get("nav_buttons")["FACEIT"] as Button).pressed.emit()
+	assert(game.get("active_page")=="CALENDAR")
+	game.set("planner_running",false)
+	game.set("activity_busy",false)
+	game.call("_show_page","CALENDAR")
+	_press_named(calendar_body,"CalendarOpenTraining")
+	_assert_page_theme(game,"TRAINING")
+	_career_navigation(game,"CALENDAR")
+	await process_frame
+	await process_frame
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/calendar-1920x1080.png") == OK)
@@ -721,12 +760,28 @@ func _press_named(parent: Node, name: String) -> void:
 func _assert_connected_buttons(parent: Node) -> void:
 	for node in parent.find_children("*","Button",true,false):
 		var button := node as Button
-		if button.disabled or button is OptionButton or button is MenuButton:
+		if button.disabled or not button.is_visible_in_tree() or button is OptionButton or button is MenuButton:
 			continue
-		assert(not button.get_signal_connection_list("pressed").is_empty() or not button.get_signal_connection_list("toggled").is_empty(),"Enabled button has no action: "+button.text)
+		var connections := button.get_signal_connection_list("pressed")+button.get_signal_connection_list("toggled")
+		assert(not connections.is_empty(),"Enabled button has no action: "+button.text)
+		for connection in connections:
+			var action: Callable = connection["callable"]
+			assert(action.is_valid(),"Invalid button callback: "+button.text)
 
 func _career_navigation(game: Control, page: String) -> void:
-	game.call("_open_career_page",page)
+	if game.get("faceit_workspace"):
+		_press_named(game.get("faceit_sidebar"),"ExitFaceit")
+	if game.get("active_page")=="AIM":
+		_press_named(game.get("page_container"),"AimBrowserClose")
+	var nav: Dictionary = game.get("nav_buttons")
+	if nav.has(page):
+		var button: Button = nav[page]
+		assert(button.is_visible_in_tree() and not button.disabled,"Unavailable career navigation: "+page)
+		button.pressed.emit()
+	else:
+		# Secondary pages are reached by their internal links; this builds their layouts too.
+		game.call("_open_career_page",page)
+	assert(game.get("active_page")==page,"Career navigation failed: "+page)
 	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Career navigation inherited FACEIT: "+page)
 
 func _assert_page_theme(game: Control, page: String) -> void:

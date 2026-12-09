@@ -291,7 +291,9 @@ func _build_shell() -> void:
 	sidebar.add_child(_label("MAIN MENU", 13, MUTED))
 	for entry in [["HOME", "01   HOME"], ["SLOTS", "02   CAREERS"], ["SETTINGS", "03   SETTINGS"], ["ABOUT", "04   ABOUT"]]:
 		var id: String = entry[0]
-		var item := _button(entry[1], _show_view.bind(id))
+		var item := _button(entry[1], _navigate_view.bind(id))
+		item.name = "MenuNav" + id
+		item.disabled = menu_boot_pending and id!="HOME"
 		sidebar.add_child(item)
 		nav[id] = item
 	var spacer := Control.new()
@@ -299,7 +301,9 @@ func _build_shell() -> void:
 	sidebar.add_child(spacer)
 	sidebar.add_child(_label("OFFLINE CAREER", 13, LIME))
 	sidebar.add_child(_label("Progress saved locally", 14, MUTED))
-	sidebar.add_child(_button("EXIT GAME", _quit_prompt))
+	var exit := _button("EXIT GAME", _quit_prompt)
+	exit.name = "MenuExit"
+	sidebar.add_child(exit)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -309,6 +313,13 @@ func _build_shell() -> void:
 	build_label.tooltip_text = ProjectSettings.globalize_path("res://")
 	frame.add_child(build_label)
 	print("NEXT ROUND BUILD: ", BuildInfo.diagnostic(), " | project: ", ProjectSettings.globalize_path("res://"))
+
+
+func _navigate_view(view: String) -> void:
+	# Re-clicking the current tab must not discard unsaved input.
+	if current_view==view:
+		return
+	_show_view(view)
 
 
 func _show_view(view: String) -> void:
@@ -324,6 +335,7 @@ func _show_view(view: String) -> void:
 	for key in nav:
 		var item: Button = nav[key]
 		var active: bool = key == view or (key == "SLOTS" and view == "CREATE")
+		item.disabled = menu_boot_pending and key!="HOME"
 		item.add_theme_color_override("font_color", LIME if active else TEXT)
 		item.add_theme_stylebox_override("normal", _style(Color("#12323d") if active else PANEL, LIME if active else LINE, 8))
 	match view:
@@ -459,10 +471,16 @@ func _build_slots() -> void:
 		row.add_child(actions)
 		if bool(info.get("occupied", false)):
 			if not bool(info.get("damaged", false)):
-				actions.add_child(_button("LOAD   →", _open_slot.bind(slot), true))
-			actions.add_child(_button("DELETE", _delete_prompt.bind(slot)))
+				var load_button := _button("LOAD   →", _open_slot.bind(slot), true)
+				load_button.name = "MenuLoadSlot" + str(slot)
+				actions.add_child(load_button)
+			var delete_button := _button("DELETE", _delete_prompt.bind(slot))
+			delete_button.name = "MenuDeleteSlot" + str(slot)
+			actions.add_child(delete_button)
 		else:
-			actions.add_child(_button("CREATE   +", _start_create.bind(slot), true))
+			var create_button := _button("CREATE   +", _start_create.bind(slot), true)
+			create_button.name = "MenuCreateSlot" + str(slot)
+			actions.add_child(create_button)
 
 
 func _start_create(slot: int) -> void:
@@ -488,6 +506,7 @@ func _build_create() -> void:
 	var error_label := _label("2–20 characters. Your career starts at 650 Elo.", 15, MUTED, true)
 	form.add_child(error_label)
 	var start := _button("START CAREER   →", _create_from_input, true)
+	start.name = "MenuCreateConfirm"
 	start.disabled = true
 	form.add_child(start)
 	name_input.text_changed.connect(func(value: String) -> void:
@@ -495,7 +514,9 @@ func _build_create() -> void:
 	name_input.text_submitted.connect(func(value: String) -> void:
 		if SaveManager.valid_name(value):
 			_create_from_input())
-	form.add_child(_button("BACK TO SLOTS", _show_view.bind("SLOTS")))
+	var back := _button("BACK TO SLOTS", _show_view.bind("SLOTS"))
+	back.name = "MenuCreateBack"
+	form.add_child(back)
 	name_input.call_deferred("grab_focus")
 
 
@@ -857,6 +878,7 @@ func _load_failed(reason: String) -> void:
 
 func _confirm(title: String, message: String, action: Callable) -> void:
 	var dialog := ConfirmationDialog.new()
+	dialog.name = "MenuConfirmation"
 	dialog.title = _t(title)
 	dialog.dialog_text = _t(message)
 	dialog.ok_button_text = _t("CONFIRM")
@@ -945,8 +967,12 @@ func _build_settings() -> void:
 	animation_toggle.text = _t("PAGE ANIMATIONS")
 	animation_toggle.button_pressed = animate_pages
 	panel.add_child(animation_toggle)
-	panel.add_child(_button("APPLY & SAVE", _apply_settings, true))
-	panel.add_child(_button("RESTORE DEFAULTS", _restore_defaults))
+	var apply := _button("APPLY & SAVE", _apply_settings, true)
+	apply.name = "MenuApplySettings"
+	panel.add_child(apply)
+	var defaults := _button("RESTORE DEFAULTS", _restore_defaults)
+	defaults.name = "MenuRestoreDefaults"
+	panel.add_child(defaults)
 	var music_panel := _panel(content)
 	var music_ui := MusicUI.new()
 	music_ui.language = ui_language

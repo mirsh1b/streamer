@@ -36,12 +36,15 @@ static func build(ui, parent: Control) -> void:
 	card.add_child(date_row)
 	date_row.add_child(ui._label(Calendar.date_text(day)+" · "+ui._t(["MON","TUE","WED","THU","FRI","SAT","SUN"][(day-1)%7]),17,ui.ACCENT,true))
 	var previous: Button = ui._button("PREVIOUS",Callable(ui,"_select_planner_day").bind(maxi(int(c["day"]),day-1)),false)
+	previous.name = "PlannerPreviousDay"
 	previous.disabled = busy or day<=int(c["day"])
 	date_row.add_child(previous)
 	var next: Button = ui._button("NEXT",Callable(ui,"_select_planner_day").bind(day+1),false)
+	next.name = "PlannerNextDay"
 	next.disabled = busy
 	date_row.add_child(next)
 	var today: Button = ui._button("TODAY",Callable(ui,"_select_planner_day").bind(int(c["day"])),false)
+	today.name = "PlannerToday"
 	today.disabled = busy
 	date_row.add_child(today)
 	var inputs := HFlowContainer.new()
@@ -80,7 +83,7 @@ static func build(ui, parent: Control) -> void:
 	card.add_child(draft_notice)
 	var remember := func(_value):
 		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker))
-		draft_notice.show()
+		draft_notice.visible = ui.planner_drafts.has(str(day))
 	for choice in picks:
 		choice.item_selected.connect(remember)
 	count.value_changed.connect(remember)
@@ -88,12 +91,15 @@ static func build(ui, parent: Control) -> void:
 	var actions := HFlowContainer.new()
 	card.add_child(actions)
 	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,false),true)
+	save_day.name = "PlannerSaveDate"
 	save_day.disabled = busy
 	actions.add_child(save_day)
 	var save_week: Button = ui._button("REPEAT EVERY WEEK",func(): _apply(ui,day,picks,count,map_picker,true),false)
+	save_week.name = "PlannerSaveWeek"
 	save_week.disabled = busy
 	actions.add_child(save_week)
 	var reset: Button = ui._button("USE WEEKLY PLAN",Callable(ui,"_clear_planner_day").bind(day),false)
+	reset.name = "PlannerResetDate"
 	reset.disabled = busy
 	actions.add_child(reset)
 	card.add_child(ui._label(ui._t("Training runs first, then solo FACEIT. Rest and club fixtures take priority when required."),12,ui.MUTED,false))
@@ -113,6 +119,7 @@ static func build(ui, parent: Control) -> void:
 	line.add_child(days)
 	for value in [1,7,30,90,365]:
 		var preset: Button = ui._button("+%d" % value,func(): days.value=value,false)
+		preset.name = "PlannerPreset" + str(value)
 		preset.disabled = busy
 		line.add_child(preset)
 	var start: Button = ui._button("START SIMULATION",Callable(ui,"_simulate_calendar_days"),true)

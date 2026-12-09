@@ -177,6 +177,7 @@ static func build(ui) -> void:
 	var address := panel(browser, "", LINE, ALT, 5)
 	address.add_child(label("aimhub.next-round.local / " + str(ui.aim_tab).to_lower(), 13, MUTED))
 	var close := action(browser, "×", Callable(ui, "_aim_close"), false, false, 32)
+	close.name = "AimBrowserClose"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.custom_minimum_size.x = 40
 	close.disabled = busy
