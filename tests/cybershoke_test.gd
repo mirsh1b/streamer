@@ -1,4 +1,5 @@
 extends SceneTree
+const RulesForTest = preload("res://scripts/faceit_rules.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -99,5 +100,21 @@ func _run() -> void:
 		peak += DM.target_load(i,20*60)
 		night += DM.target_load(i,4*60)
 	assert(peak>night)
+	# Independent windows: a weaker recent AWP result must not disappear behind
+	# an old absolute rifle PB. A player appears only once per filtered board.
+	var probe := Data.fresh_career()
+	probe["day"] = 40
+	var sample := {"id":"probe","name":"Probe","elo":650,"weapon":"AK-47","sample_k":100,"sample_d":20,"sample_hs":60}
+	DM._score(probe,sample,0,10*1440-1)
+	sample["weapon"] = "AWP"
+	sample["sample_k"] = 60
+	DM._score(probe,sample,1,39*1440+15)
+	assert(DM.records(probe).size()==1 and DM.records(probe)[0]["k"]==100)
+	assert(DM.records(probe,"INFERNO","AWP",7,RulesForTest.level(650)).size()==1)
+	assert(DM.records(probe,"INFERNO","AWP",7)[0]["k"]==60)
+	assert(DM.records(probe,"MIRAGE","AK-47",7).is_empty())
+	var roundtrip := Schema.normalize(JSON.parse_string(JSON.stringify(probe)))
+	assert(DM.records(roundtrip,"INFERNO","AWP",7).size()==1)
+	print("PASS: scoped and recent records")
 	print("PASS: cap=20, unique NPCs, shared presence, reserve slots, balance, 30 min K/D=",result["k"],"/",result["d"],", energy=90, gain=",result["gain"],", records=",DM.records(c).size(),", 85 vs 35 OVR duel wins=",wins,"/10000; evening/night target=",peak,"/",night)
 	quit()

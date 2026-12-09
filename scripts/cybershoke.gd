@@ -35,6 +35,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not str(s["subscription"]) in ["FREE","LITE","PREMIUM"]:
 		s["subscription"] = "FREE"
 	c["cybershoke"] = s
+	_migrate_records(s)
 	return s
 
 # Discard only transient connections on reload. Completed practice and records
@@ -256,15 +257,66 @@ static func change_loadout(c: Dictionary, weapon: String, style: String) -> bool
 				p[key] = fresh[key]
 	return true
 
+# Store best windows by historical map, weapon and FACEIT level. A single
+# overall PB cannot answer filtered queries. Daily buckets retain 30 days.
+static func _better(a: Dictionary,b: Dictionary) -> bool:
+	return int(a.get("k",0))>int(b.get("k",0)) if int(a.get("k",0))!=int(b.get("k",0)) else int(a.get("d",0))<int(b.get("d",0))
+
+static func _record_key(r: Dictionary) -> String:
+	return "%s|%s|%s|%d"%[str(r.get("id","")),str(r.get("map","")),str(r.get("weapon","")),Rules.level(int(r.get("elo",650)))]
+
+static func _store_best(bucket: Dictionary,key: String,r: Dictionary) -> void:
+	var old: Dictionary = bucket.get(key,{})
+	if old.is_empty() or _better(r,old):
+		bucket[key] = r
+
+static func _migrate_records(s: Dictionary) -> void:
+	if not s.get("record_scopes") is Dictionary:
+		s["record_scopes"] = {}
+	if not s.get("record_days") is Dictionary:
+		s["record_days"] = {}
+	if bool(s.get("records_v2",false)):
+		return
+	for r in Schema.dictionary_rows(s["records"].values()):
+		_store_best(s["record_scopes"],_record_key(r),r)
+		var day := str(int(r.get("day",0)))
+		if not s["record_days"].has(day):
+			s["record_days"][day] = {}
+		_store_best(s["record_days"][day],_record_key(r),r)
+	s["records_v2"] = true
+
+static func _prune_records(s: Dictionary,day: int) -> void:
+	if int(s.get("records_pruned_day",-1))==day:
+		return
+	s["records_pruned_day"] = day
+	for key in s["record_days"].keys():
+		if int(key)<day-29:
+			s["record_days"].erase(key)
+	# Bound long generational saves while keeping the player's own PBs.
+	var scopes: Dictionary = s["record_scopes"]
+	if scopes.size()>8000:
+		var keys := scopes.keys()
+		keys.sort_custom(func(a,b): return _better(scopes[b],scopes[a]))
+		for key in keys:
+			if scopes.size()<=8000:
+				break
+			if str(scopes[key].get("id",""))!="you":
+				scopes.erase(key)
+
 static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 	var s := state(c)
 	var key := str(p["id"])
-	var old: Dictionary = s["records"].get(key,{}) if s["records"].get(key,{}) is Dictionary else {}
-	var k := int(p["sample_k"])
-	var d := int(p["sample_d"])
-	if k>int(old.get("k",-1)) or (k==int(old.get("k",-1)) and d<int(old.get("d",9999))):
-		s["records"][key] = {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":k,"d":d,"hs":int(p["sample_hs"]),"day":floori(float(end)/1440.0)+1}
-	# Keep one best entry per identity, bounded across long generational careers.
+	var day := floori(float(maxi(0,end-1))/1440.0)+1
+	_prune_records(s,day)
+	var r := {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":int(p["sample_k"]),"d":int(p["sample_d"]),"hs":int(p["sample_hs"]),"day":day}
+	_store_best(s["records"],key,r)
+	var scope := _record_key(r)
+	_store_best(s["record_scopes"],scope,r)
+	var day_key := str(day)
+	if not s["record_days"].has(day_key):
+		s["record_days"][day_key] = {}
+	_store_best(s["record_days"][day_key],scope,r)
+	# Keep legacy absolute PBs bounded as before.
 	if s["records"].size()>1600:
 		var weakest := ""
 		var minimum := 100000
@@ -275,9 +327,31 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 		if not weakest.is_empty():
 			s["records"].erase(weakest)
 
-static func records(c: Dictionary) -> Array:
-	var rows := Schema.dictionary_rows(state(c)["records"].values())
-	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("k",0))>int(b.get("k",0)) if int(a.get("k",0))!=int(b.get("k",0)) else (int(a.get("d",0))<int(b.get("d",0)) if int(a.get("d",0))!=int(b.get("d",0)) else str(a.get("id",""))<str(b.get("id",""))))
+static func records(c: Dictionary,map_filter: String = "",weapon_filter: String = "",days: int = 0,level: int = 0) -> Array:
+	var s := state(c)
+	var today := int(c.get("day",1))
+	_prune_records(s,today)
+	var buckets: Array = []
+	if days<=0:
+		buckets.append(s["record_scopes"])
+	else:
+		for key in s["record_days"]:
+			if int(key)>=today-clampi(days,1,30)+1 and int(key)<=today:
+				buckets.append(s["record_days"][key])
+	var best := {}
+	for bucket in buckets:
+		for r in bucket.values():
+			if not r is Dictionary:
+				continue
+			if not map_filter.is_empty() and str(r.get("map",""))!=map_filter:
+				continue
+			if not weapon_filter.is_empty() and str(r.get("weapon",""))!=weapon_filter:
+				continue
+			if level>0 and Rules.level(int(r.get("elo",650)))!=level:
+				continue
+			_store_best(best,str(r.get("id","")),r)
+	var rows := best.values()
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return _better(a,b) if int(a.get("k",0))!=int(b.get("k",0)) or int(a.get("d",0))!=int(b.get("d",0)) else str(a.get("id",""))<str(b.get("id","")))
 	return rows
 
 static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:

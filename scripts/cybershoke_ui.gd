@@ -240,12 +240,52 @@ static func _cell(item: TreeItem,col: int,value: String,tint: Color = WHITE) -> 
 		item.set_text_alignment(col,HORIZONTAL_ALIGNMENT_CENTER)
 	item.set_selectable(col,false)
 
+static func _record_picker(parent: Control,values: Array,key: String,selected: int) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.name = key
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.clip_text = true
+	for value in values:
+		picker.add_item(str(value))
+	picker.select(clampi(selected,0,values.size()-1))
+	parent.add_child(picker)
+	return picker
+
 static func _build_records(ui,root: Control) -> void:
-	var box := panel(root,localize(ui,"Рекорды Deathmatch · все карты","Deathmatch records · all maps"))
-	box.add_child(label(localize(ui,"Лучшие 15 минут каждого игрока. Минимум 6 участников. Сортировка по убийствам, затем смертям.","Best 15-minute window per player. Minimum 6 participants. Ranked by kills, then deaths."),13,MUTED,true))
+	var box := panel(root,localize(ui,"Рекорды Deathmatch","Deathmatch records"))
+	box.add_child(label(localize(ui,"Лучшие 15 минут каждого игрока · минимум 6 участников · сортировка K, затем D","Best 15 minutes per player · at least 6 participants · ranked by K, then D"),13,MUTED,true))
+	var filters := row(box,5)
+	var saved: Array = ui.get_meta("dm_record_filters",[0,0,0,0])
+	var map_picker := _record_picker(filters,[localize(ui,"Все карты","All maps")]+Array(DM.MAPS),"DMRecordMap",int(saved[0]))
+	var weapon_picker := _record_picker(filters,[localize(ui,"Всё оружие","All weapons")]+Array(DM.WEAPONS),"DMRecordWeapon",int(saved[1]))
+	var period_picker := _record_picker(filters,[localize(ui,"Всё время","All time"),localize(ui,"Сегодня","Today"),localize(ui,"7 дней","7 days"),localize(ui,"30 дней","30 days")],"DMRecordPeriod",int(saved[2]))
+	var levels := [localize(ui,"Все уровни","All levels")]
+	for i in range(1,11):
+		levels.append(localize(ui,"Уровень %d","Level %d")%i)
+	var level_picker := _record_picker(filters,levels,"DMRecordLevel",int(saved[3]))
 	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",380)
+	var summary := label("",14,PURPLE,true)
+	box.add_child(summary)
+	var update := func(_index: int):
+		var indices := [map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected]
+		ui.set_meta("dm_record_filters",indices)
+		_render_records(ui,tree,summary,indices)
+	for picker in [map_picker,weapon_picker,period_picker,level_picker]:
+		picker.item_selected.connect(update)
+	_render_records(ui,tree,summary,[map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected])
+
+static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void:
+	tree.clear()
 	var head := tree.create_item()
-	var best := DM.records(ui.career)
+	var map_filter := str(DM.MAPS[int(indices[0])-1]) if int(indices[0])>0 else ""
+	var weapon_filter := str(DM.WEAPONS[int(indices[1])-1]) if int(indices[1])>0 else ""
+	var days := int([0,1,7,30][int(indices[2])])
+	var best := DM.records(ui.career,map_filter,weapon_filter,days,int(indices[3]))
+	var rank := 0
+	for i in range(best.size()):
+		if str(best[i].get("id",""))=="you":
+			rank = i+1
+			break
 	for i in range(mini(100,best.size())):
 		var p: Dictionary = best[i]
 		var item := tree.create_item(head)
@@ -253,13 +293,11 @@ static func _build_records(ui,root: Control) -> void:
 		var data := ["%02d  %s"%[i+1,str(p.get("name",""))],str(int(p.get("elo",0))),str(p.get("map","")),str(p.get("weapon","")),str(int(p.get("k",0))),str(int(p.get("d",0))),"%.2f"%(float(p.get("k",0))/maxf(1.0,float(p.get("d",0)))),"%d%%"%roundi(100.0*float(p.get("hs",0))/maxf(1.0,float(p.get("k",0)))),str(int(p.get("day",0)))]
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
-	if best.is_empty():
-		box.add_child(label(localize(ui,"Рекорды появятся после первых полных 15-минутных отрезков.","Records appear after the first complete 15-minute windows."),14,MUTED,true))
-	elif DM.state(ui.career)["records"].has("you"):
-		for i in range(best.size()):
-			if best[i].get("id","")=="you":
-				box.add_child(label(localize(ui,"Ваша позиция: #","Your rank: #")+str(i+1),15,PURPLE))
-				break
+	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Ваша позиция: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
+	box_record_note(ui,summary)
+
+static func box_record_note(ui,summary: Label) -> void:
+	summary.tooltip_text = localize(ui,"Старые сохранения содержат только прежние абсолютные рекорды. Новая разбивка заполняется с новых тренировок.","Old saves contain only previous absolute records. New breakdowns fill as new sessions are played.")
 
 static func _build_subscriptions(ui,root: Control) -> void:
 	var box := panel(root,localize(ui,"Подписки CYBERSHOKE","CYBERSHOKE subscriptions"))
