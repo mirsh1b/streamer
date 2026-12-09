@@ -5,6 +5,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const D = preload("res://scripts/social_dialogue.gd")
 const Chat = preload("res://scripts/npc_chat_personality.gd")
 const Situations = preload("res://scripts/npc_dialogue_situations.gd")
+const Policy = preload("res://scripts/social_message_policy.gd")
 
 func _initialize() -> void:
 	for lang in ["en", "ru"]:
@@ -118,7 +119,7 @@ func _initialize() -> void:
 	# Minimal independent world, without prehistory or UI state.
 	var action_c := Data.fresh_career()
 	var starter := {"id":"npc_0000","name":"Starter","elo":650,"skill":34.0,"matches":0,"career_life":{"club":"","mix":""},"development":{"age":23},"npc_category":"GRINDER"}
-	var stranger := {"id":"npc_0030","name":"Guest","elo":650,"skill":34.0,"matches":0,"career_life":{"club":"","mix":""},"development":{"age":23},"npc_category":"GRINDER"}
+	var stranger := {"id":"npc_0999","name":"Guest","elo":650,"skill":34.0,"matches":0,"career_life":{"club":"","mix":""},"development":{"age":23},"npc_category":"GRINDER"}
 	action_c["faceit_players"] = [starter,stranger]
 	action_c["calendar"] = {"minute":19*60}
 	var action_s := Rules.social(action_c)
@@ -151,42 +152,74 @@ func _initialize() -> void:
 		action_c["day"] = candidate_day
 		for minute in range(0,1440,60):
 			action_c["calendar"]["minute"] = minute
-			if Rules.presence(action_c,"npc_0030")=="ONLINE":
+			if Rules.presence(action_c,"npc_0999")=="ONLINE" and D.can_chat_action(action_c,action_s,"npc_0999","ONLINE",Rules.inbox_context(action_c,action_s,"npc_0999")):
 				friend_online = true
 				break
 		if friend_online:
 			break
 	assert(friend_online)
-	assert(Rules.send_message(action_c,"npc_0030","добавь меня в друзья",room))
-	assert(action_s["friend_requests"]["npc_0030"]["status"]=="PENDING")
-	assert(not "npc_0030" in action_s["friends"])
-	assert(action_s["dm_threads"]["npc_0030"][0]["action"]["type"]=="FRIEND")
-	Rules.cancel_friend(action_c,"npc_0030")
-	D.bond(action_s,"npc_0030")["trust"]=90
-	D.bond(action_s,"npc_0030")["chemistry"]=80
-	action_s["shared_matches"]["npc_0030"]={"played":20,"our_rating_sum":24.0,"our_rated":20}
+	assert(Rules.send_message(action_c,"npc_0999","добавь меня в друзья",room))
+	assert(action_s["friend_requests"]["npc_0999"]["status"]=="PENDING")
+	assert(not "npc_0999" in action_s["friends"])
+	assert(action_s["dm_threads"]["npc_0999"][0]["action"]["type"]=="FRIEND")
+	Rules.cancel_friend(action_c,"npc_0999")
+	D.bond(action_s,"npc_0999")["trust"]=90
+	D.bond(action_s,"npc_0999")["chemistry"]=80
+	action_s["shared_matches"]["npc_0999"]={"played":20,"our_rating_sum":24.0,"our_rated":20}
 	var accepted := false
 	for day in range(2,30):
 		action_c["day"] = day
 		for minute in range(0,1440,60):
 			action_c["calendar"]["minute"] = minute
-			if Rules.presence(action_c,"npc_0030")!="ONLINE":
+			if Rules.presence(action_c,"npc_0999")!="ONLINE":
 				continue
-			var outcome := Rules.chat_party(action_c,"npc_0030",room)
+			var outcome := Rules.chat_party(action_c,"npc_0999",room)
 			if outcome=="PARTY INVITATION ACCEPTED":
 				accepted = true
 				break
 			assert(room.is_empty())
-			assert(not action_s["requeue_until"].has("npc_0030"))
+			assert(not action_s["requeue_until"].has("npc_0999"))
 		if accepted:
 			break
 	assert(accepted,"Expected a guest acceptance across many genuine available hours")
-	assert(room==["npc_0030"])
-	assert(not "npc_0030" in action_s["friends"])
+	assert(room==["npc_0999"])
+	assert(not "npc_0999" in action_s["friends"])
 	assert(Rules.validate_party(action_c,room).is_empty())
-	assert(int(action_s["requeue_until"]["npc_0030"])>D.minute(action_c))
+	assert(int(action_s["requeue_until"]["npc_0999"])>D.minute(action_c))
 	var restored_action: Dictionary = JSON.parse_string(JSON.stringify(action_c))
 	assert(Rules.social(restored_action)["dm_threads"]["npc_0000"][0]["text"]=="го фейсит завтра?")
+	var rookie := Data.fresh_career()
+	rookie["elo"] = 600
+	var star := {"id":"npc_0031","name":"m0NESY","elo":3500,"skill":95.0,"matches":1500,"career_life":{"club":"TEST_STAR_CLUB","mix":""},"development":{"age":22}}
+	rookie["faceit_players"] = [star]
+	rookie["calendar"] = {"minute":19*60}
+	var rookie_s := Rules.social(rookie)
+	var empty_party: Array = []
+	var online_days := 0
+	for day in range(1,121):
+		rookie["day"] = day
+		for minute in range(17*60,24*60,30):
+			rookie["calendar"]["minute"] = minute
+			if Rules.presence(rookie,"npc_0031")!="ONLINE":
+				continue
+			assert(Policy.attention_chance(Rules.inbox_context(rookie,rookie_s,"npc_0031"),D.bond(rookie_s,"npc_0031"))==0.0)
+			assert(Rules.send_message(rookie,"npc_0031","го фейсит?",empty_party))
+			assert(rookie_s["dm_threads"]["npc_0031"][0]["source"]=="PLAYER")
+			assert(rookie_s["dm_threads"]["npc_0031"][0]["delivery"]=="UNREAD")
+			assert(empty_party.is_empty())
+			online_days += 1
+			break
+	assert(online_days>=10)
+	assert(int(D.bond(rookie_s,"npc_0031")["trust"])==40)
+	var same_save: Dictionary = JSON.parse_string(JSON.stringify(rookie))
+	assert(Policy.attention_chance(Rules.inbox_context(same_save,Rules.social(same_save),"npc_0031"),D.bond(Rules.social(same_save),"npc_0031"))==0.0)
+	rookie_s["shared_matches"]["npc_0031"]={"played":12}
+	D.bond(rookie_s,"npc_0031")["trust"]=85
+	rookie["elo"]=3200
+	assert(Policy.attention_chance(Rules.inbox_context(rookie,rookie_s,"npc_0031"),D.bond(rookie_s,"npc_0031"))>0.0)
+	rookie_s["friends"].append("npc_0031")
+	assert(Policy.attention_chance(Rules.inbox_context(rookie,rookie_s,"npc_0031"),D.bond(rookie_s,"npc_0031"))==1.0)
+	print("PASS: 600 Elo rookie ignored on ",online_days," online star days; established connections restore inbox access")
 	print("PASS: real chat party join, duplicate, busy refusal, future intent, friend request and temporary guest consent")
 	print("PASS: 6144 distinct legacy lines, direct text, named styles, busy replies, block and persistence")
 	quit()

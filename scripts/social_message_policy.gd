@@ -11,8 +11,40 @@ static func recent_count(history: Array, now: int) -> int:
 			count += 1
 	return count
 
-static func allow_reply(id: String, status: String, now: int, history: Array, relation: Dictionary) -> bool:
-	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4:
+# Public inbox attention is separate from matchmaking and friendship.
+static func attention_chance(context: Dictionary, relation: Dictionary) -> float:
+	if context.is_empty() or bool(context.get("friend",false)):
+		return 1.0
+	var fame := float(context.get("target_respect",0.0))
+	var authority := float(context.get("authority",0.0))
+	var sender_elo := int(context.get("sender_elo",650))
+	var gap := maxi(0,int(context.get("target_elo",650))-sender_elo)
+	var shared := int(context.get("encounters",0))
+	var pro := bool(context.get("professional",false))
+	if shared==0 and (fame>=65.0 or pro) and sender_elo<1200 and authority<15.0:
+		return 0.0
+	var chance := 0.68+float(context.get("sociability",50))*0.002+float(context.get("patience",50))*0.0007-fame*0.006-float(gap)*0.00022+authority*0.004
+	if pro:
+		chance -= 0.12
+	if shared>0:
+		chance += minf(0.35,float(shared)*0.06)+(float(relation.get("trust",40))-40.0)*0.003
+	if shared==0 and fame>=65.0 and authority<25.0:
+		chance = minf(chance,0.015)
+	return clampf(chance-float(relation.get("tension",0))*0.004,0.0,0.98)
+
+static func has_attention(id: String, now: int, relation: Dictionary, context: Dictionary) -> bool:
+	var chance := attention_chance(context,relation)
+	if chance>=1.0:
+		return true
+	if chance<=0.0:
+		return false
+	# Stable daily inbox selection; message spam cannot reroll attention.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/%s/%d/inbox-v2" % [str(context.get("sender_account","main")),id,floori(float(now)/1440.0)]).hash()
+	return rng.randf()<chance
+
+static func allow_reply(id: String, status: String, now: int, history: Array, relation: Dictionary, context: Dictionary = {}) -> bool:
+	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4 or not has_attention(id,now,relation,context):
 		return false
 	if status in ["ONLINE","PARTY"]:
 		return true

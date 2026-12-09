@@ -111,12 +111,12 @@ static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,au
 
 # Chat actions must not execute while the NPC is unable to respond, or
 # when the player is flooding the conversation.
-static func can_chat_action(c: Dictionary,s: Dictionary,id: String,status: String) -> bool:
+static func can_chat_action(c: Dictionary,s: Dictionary,id: String,status: String,context: Dictionary = {}) -> bool:
 	var now := minute(c)
 	var relation := bond(s,id)
-	return status in ["ONLINE","PARTY"] and now>=int(relation.get("silence_until",-1)) and Policy.recent_count(thread_messages(s,id),now)<3
+	return status in ["ONLINE","PARTY"] and Policy.recent_count(thread_messages(s,id),now)<3 and Policy.allow_reply(id,status,now,thread_messages(s,id),relation,context)
 
-static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {}) -> bool:
+static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {},context: Dictionary = {}) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
 		return false
@@ -125,9 +125,11 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var history := thread_messages(s,id)
 	var count := Policy.recent_count(history,now)
 	var serial := int(s["dialogue_serial"])+1
-	var allowed := Policy.allow_reply(id,status,now,history,relation)
+	var allowed := Policy.allow_reply(id,status,now,history,relation,context)
 	var friend: bool = id in s["friends"]
-	var removed := Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"])
+	var removed := false
+	if allowed or friend:
+		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"])
 	var answer := {}
 	var topic := Chat.topic(value)
 	if removed:
@@ -144,7 +146,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 				answer = candidate
 				break
 	var feed: Array = s["dialogue_feed"]
-	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial}
+	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD"}
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)

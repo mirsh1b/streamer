@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Rules = preload("res://scripts/faceit_rules.gd")
+
 # The real menu-to-career path, without generating thousands of prehistory maps.
 # Uses only a temporary save directory, not the user's career slots.
 func _initialize() -> void:
@@ -48,6 +50,31 @@ func _run() -> void:
 	game.call("_aim_close")
 	await process_frame
 	assert(game.get("active_page")!="AIM")
+	# Actual career scene and text controls, using the temporary save above.
+	var c: Dictionary = game.get("career")
+	c["elo"]=600
+	var star := Rules.contact_profile(c,"npc_0031")
+	assert(not star.is_empty())
+	c["faceit_social"] = {}
+	game.set("party_ids",[])
+	game.call("_open_social_contact","npc_0031")
+	await process_frame
+	await process_frame
+	var input := body.find_child("SocialMessageInput",true,false) as LineEdit
+	assert(input!=null and input.editable)
+	for i in range(3):
+		assert(body.find_child("SocialSuggestedMessage%d" % i,true,false)!=null)
+	input.text="го фейсит?"
+	input.text_changed.emit(input.text)
+	input.text_submitted.emit(input.text)
+	await process_frame
+	await process_frame
+	await process_frame
+	var thread: Array = Rules.social(c)["dm_threads"]["npc_0031"]
+	assert(thread.size()==1 and thread[0]["delivery"]=="UNREAD")
+	assert((game.get("party_ids") as Array).is_empty())
+	assert(body.find_child("SocialMessageDelivery",true,false)!=null)
+	print("PASS: actual career chat UI: rookie message to m0NESY remains unread")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

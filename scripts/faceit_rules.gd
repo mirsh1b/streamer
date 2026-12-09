@@ -484,19 +484,28 @@ static func chat_party(c: Dictionary,id: String,party: Array) -> String:
 		s["requeue_until"].erase(id)
 	return reason
 
+static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
+	var target := contact_profile(c,id)
+	var traits := Dialogue.traits(id)
+	var encounters := int(s["shared_matches"].get(id,{}).get("played",0))+int(s["rivals"].get(id,{}).get("played",0))
+	var public_alias := Accounts.owner_id(id)!=id
+	var kind := Activity.category(target) if not public_alias else ""
+	return {"friend":id in s["friends"],"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
+
 static func send_message(c: Dictionary,id: String,value: String,party: Array = []) -> bool:
 	if value.strip_edges().is_empty() or not can_message(c,id):
 		return false
 	var status := presence(c,id,party)
 	var s := social(c)
 	var was_friend: bool = id in s["friends"]
+	var context := inbox_context(c,s,id)
 	var action := {}
-	if Dialogue.can_chat_action(c,s,id,status) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
+	if Dialogue.can_chat_action(c,s,id,status,context) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
 		if Dialogue.Chat.Situations.party_intent(value):
 			action = {"type":"PARTY","result":chat_party(c,id,party)}
 		elif Dialogue.Chat.Situations.friend_intent(value):
 			action = {"type":"FRIEND","result":request_friend(c,id)}
-	var sent := Dialogue.send_text(c,s,id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true),action)
+	var sent := Dialogue.send_text(c,s,id,value,status,presence_detail(c,id,status),float(context["authority"]),action,context)
 	if was_friend and not id in s["friends"]:
 		party.erase(id)
 	return sent

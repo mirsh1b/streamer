@@ -559,6 +559,12 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			body.add_theme_color_override("font_color",GREEN)
+			if msg.has("delivery"):
+				var read := str(msg["delivery"])=="READ"
+				var delivery: Label = ui._label(("Прочитано" if read else "Отправлено · не прочитано") if ui.ui_language=="ru" else ("Read" if read else "Sent · unread"),10,MUTED,false)
+				delivery.name = "SocialMessageDelivery"
+				delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				row.add_child(delivery)
 
 static func _open_request_count(state: Dictionary) -> int:
 	var total := 0
