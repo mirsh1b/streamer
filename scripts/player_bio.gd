@@ -2029,6 +2029,84 @@ const VERIFIED = {
     "ru": "spooke выступал за OG вместе с arrozdoce. На 22 декабря 2025 года состав занимал 47-е место мирового рейтинга HLTV.",
     "en": "spooke represented OG alongside arrozdoce. On December 22, 2025, the lineup ranked 47 globally on HLTV.",
     "source": "https://www.hltv.org/ranking/teams/2025/december/22/13404"
+  },
+  "npc_900000": {
+    "name": "StRoGo",
+    "ru": "Иван Шурпатов выступал за WW TEAM и транслировал матчи команды. В июле 2026 года проводил медийный турнир формата 2×2.",
+    "en": "Ivan Shurpatov represented WW TEAM and streamed its matches. In July 2026 he hosted a media tournament in the 2v2 format.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900001": {
+    "name": "m3wsu",
+    "ru": "Тимур Коренев выступал за WW TEAM вместе с deko. В сентябре 2026 года участвовал в матчах Exort Fiesta Series 2.",
+    "en": "Timur Korenev represented WW TEAM alongside deko and participated in Exort Fiesta Series 2 matches in September 2026.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900003": {
+    "name": "ct0m",
+    "ru": "Артём Максимов выступал за WW TEAM. В открытой квалификации GLuck Yungstar клуб отметил его рейтинг 1,57 в третьем раунде квалификации.",
+    "en": "Artem Maksimov represented WW TEAM. During the GLuck Yungstar open qualifier the club highlighted his 1.57 rating in the third qualification round.",
+    "source": "https://t.me/s/wTeamCs/3360"
+  },
+  "npc_900005": {
+    "name": "kelieN",
+    "ru": "Владимир Болдырев выступал за WW TEAM. В июле 2026 года участвовал в серии матчей MPKBK CIS LAN Season 6.",
+    "en": "Vladimir Boldyrev represented WW TEAM and participated in MPKBK CIS LAN Season 6 matches in July 2026.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900008": {
+    "name": "des0ut",
+    "ru": "В июле 2026 года des0ut был указан среди комментаторов турнира StRoGo FONCUP 2×2. В сентябре комментировал матчи WW TEAM.",
+    "en": "In July 2026 des0ut was listed as a commentator for StRoGo FONCUP 2v2. In September he commentated WW TEAM matches.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900020": {
+    "name": "PCH3LK1N",
+    "ru": "PCH3LK1N был заявлен комментатором медийной серии StRoGo и deepins против m3wsu и leva2k 18 июля 2026 года.",
+    "en": "PCH3LK1N was listed as a commentator for the media series featuring StRoGo and deepins against m3wsu and leva2k on July 18, 2026.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900028": {
+    "name": "Quickhuntik",
+    "ru": "Quickhuntik участвовал в трансляциях матчей команды StRoGo на FONBET MEDIA ELEAGUE в сентябре 2026 года.",
+    "en": "Quickhuntik appeared in broadcasts of StRoGo's team at FONBET MEDIA ELEAGUE in September 2026.",
+    "source": "https://www.twitchtranscripts.com/channel/strogo"
+  },
+  "npc_900018": {
+    "name": "skywhywalker",
+    "ru": "skywhywalker участвовал в совместных трансляциях FACEIT со StRoGo и был указан комментатором матчей WW TEAM на Exort Fiesta Series 2.",
+    "en": "skywhywalker appeared in joint FACEIT streams with StRoGo and was listed as a commentator for WW TEAM matches at Exort Fiesta Series 2.",
+    "source": "https://www.twitchtranscripts.com/channel/strogo"
+  },
+  "npc_900012": {
+    "name": "Shadowkek",
+    "ru": "Shadowkek был указан тренером WW TEAM на MPKBK CIS LAN Season 7 и комментатором матчей команды в закрытой квалификации Private Club.",
+    "en": "Shadowkek was listed as WW TEAM's coach at MPKBK CIS LAN Season 7 and as a commentator during the Private Club closed qualifier.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900023": {
+    "name": "DangerLyoha",
+    "ru": "DangerLyoha участвовал в медийном турнире StRoGo FONCUP 2×2 17 июля 2026 года.",
+    "en": "DangerLyoha participated in the StRoGo FONCUP 2v2 media tournament on July 17, 2026.",
+    "source": "https://twitchtracker.com/strogo/streams"
+  },
+  "npc_900011": {
+    "name": "Evelone",
+    "ru": "Evelone организовывал медийные шоу-матчи по CS2, включая встречу со StRoGo в январе 2026 года.",
+    "en": "Evelone organized CS2 media showmatches, including an event featuring StRoGo in January 2026.",
+    "source": "https://www.youtube.com/watch?v=txlnbHOQrPY"
+  },
+  "npc_900013": {
+    "name": "Mokrivskyi",
+    "ru": "Mokrivskyi участвовал в медийном шоу-матче Evelone по CS2 в январе 2026 года вместе с ct0m и m3wsu.",
+    "en": "Mokrivskyi appeared in Evelone's January 2026 CS2 showmatch alongside ct0m and m3wsu.",
+    "source": "https://www.youtube.com/watch?v=txlnbHOQrPY"
+  },
+  "npc_900016": {
+    "name": "Skillz0r",
+    "ru": "Skillz0r участвовал в январском шоу-матче Evelone по CS2 в 2026 году вместе с другими стримерами.",
+    "en": "Skillz0r appeared in Evelone's January 2026 CS2 showmatch with other streamers.",
+    "source": "https://www.youtube.com/watch?v=txlnbHOQrPY"
   }
 }
 const CUSTOM_FICTION = {
