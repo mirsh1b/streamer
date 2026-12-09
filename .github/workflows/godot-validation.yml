@@ -161,6 +161,13 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd
       - name: Validate investigations and rare moderation
         run: timeout 120s godot --headless --path . --script res://tests/faceit_moderation_test.gd
+      - name: Validate fictional cheating, evidence and automatic Elo compensation
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --path . --script res://tests/faceit_anticheat_test.gd 2>&1 | tee test-output/anticheat.log
+          grep -F 'PASS: rare population' test-output/anticheat.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/anticheat.log; then exit 1; fi
       - name: Validate independent FACEIT accounts and NPC smurfs
         run: timeout 120s godot --headless --path . --script res://tests/faceit_accounts_test.gd
       - name: Validate rare account-buyer matchmaking and persistence
