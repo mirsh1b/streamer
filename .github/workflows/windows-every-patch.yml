@@ -9,8 +9,12 @@ on:
 permissions:
   contents: read
 
-# Intentionally no shared concurrency group: every push gets its own build,
-# even when several developers push while an earlier export is running.
+# Keep the running build pinned to its SHA; coalesce queued automatic pushes.
+# Manual exports remain independent and cannot be displaced by automatic runs.
+concurrency:
+  group: next-round-game-build-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   export:
     runs-on: ubuntu-latest
