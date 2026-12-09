@@ -16,33 +16,53 @@ static func _number(value: Variant) -> float:
 	if not (value is int or value is float) or not is_finite(float(value)): return 0.0
 	return maxf(0.0,float(value))
 
+const Background = preload("res://scripts/pro_game_background.gd")
+const DISTRIBUTION_VERSION := 2
+
+static func _xp_for_level(value: float) -> float:
+	return -95.0*log(maxf(0.00001,1.0-(clampf(value,BASE,98.9)-BASE)/(CAP-BASE)))
+
+static func _old_reference_xp(id: String) -> float:
+	var reference: Dictionary=Nicknames.REAL_PROFILES.get(id,{})
+	match str(reference.get("category","")):
+		"PRO": return 85.0+maxf(0.0,float(reference.get("base",55))-55.0)*3.0
+		"COMPETITIVE": return 35.0
+		"VETERAN": return 125.0
+	return 0.0
+
 static func ensure(profile: Dictionary, data: Dictionary, identity: String = "") -> void:
 	var existing = data.get(KEY)
-	if (existing is int or existing is float) and is_finite(float(existing)) and float(existing)>=0.0:
+	var valid := (existing is int or existing is float) and is_finite(float(existing)) and float(existing)>=0.0
+	if valid and int(data.get("pro_distribution_version",0))==DISTRIBUTION_VERSION:
 		data[KEY]=minf(1200.0,float(existing))
 		return
+	# Alias views share their owner's development, not an independent skill.
+	if bool(profile.get("is_alias",false)): return
 	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
 	var xp := 0.0
 	if id=="you" or bool(data.get("is_player",false)):
-		var pro: Dictionary=profile.get("pro_career",{}) if profile.get("pro_career",{}) is Dictionary else {}
-		var appearances: Dictionary=pro.get("appearances",{}) if pro.get("appearances",{}) is Dictionary else {}
-		var counted := 0.0
-		for tier in EXPERIENCE:
-			var maps := _number(appearances.get(tier,0))
-			counted+=maps
-			xp+=maps*float(EXPERIENCE[tier])
-		xp+=maxf(0.0,_number(pro.get("matches",0))-counted)
+		if valid:
+			xp=float(existing)
+		else:
+			var pro: Dictionary=profile.get("pro_career",{}) if profile.get("pro_career",{}) is Dictionary else {}
+			var appearances: Dictionary=pro.get("appearances",{}) if pro.get("appearances",{}) is Dictionary else {}
+			var counted := 0.0
+			for tier in EXPERIENCE:
+				var maps := _number(appearances.get(tier,0))
+				counted+=maps
+				xp+=maps*float(EXPERIENCE[tier])
+			xp+=maxf(0.0,_number(pro.get("matches",0))-counted)
 	else:
 		var life: Dictionary=profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
-		xp=_number(life.get("pro_maps",0))
-		var reference: Dictionary=Nicknames.REAL_PROFILES.get(id,{})
-		# Reference experience belongs to original identities, not new generations,
-		# account buyers, high ELO, high OVR, or newly signed players.
-		match str(reference.get("category","")):
-			"PRO": xp+=85.0+maxf(0.0,float(reference.get("base",55))-55.0)*3.0
-			"COMPETITIVE": xp+=35.0
-			"VETERAN": xp+=125.0
+		var original := not profile.has("debut_day")
+		var old_base := _old_reference_xp(id) if original else 0.0
+		# Preserve the earned delta exactly, instead of resetting the whole
+		# skill or adding a second copy of the previous starting experience.
+		var earned := maxf(0.0,float(existing)-old_base) if valid else _number(life.get("pro_maps",0))
+		var initial := float(Background.LEVELS.get(id,BASE)) if original else BASE
+		xp=_xp_for_level(initial)+earned
 	data[KEY]=clampf(xp,0.0,1200.0)
+	data["pro_distribution_version"]=DISTRIBUTION_VERSION
 
 static func level(data: Dictionary) -> float:
 	return snappedf(clampf(BASE+(CAP-BASE)*(1.0-exp(-_number(data.get(KEY,0))/95.0)),BASE,CAP),0.1)

@@ -28,7 +28,8 @@ func _run() -> void:
 	var human := {"skill":80.0,"pro_career":{"matches":100,"appearances":{"T3":50,"T2":50}}}
 	assert(Skill.level(Attr.ensure(human,"you"))>60.0)
 	var baseline := Skill.level(Attr.ensure({"id":"npc_0030","skill":90.0}))
-	assert(baseline>60.0)
+	assert(baseline==89.0)
+	_verify_distribution()
 	assert(Skill.multiplier(before,"T1")<Skill.multiplier(before,"T3"))
 	assert(Skill.multiplier(99.0,"T1")==1.0)
 	assert(Skill.multiplier(before,"FACEIT")==1.0)
@@ -68,3 +69,32 @@ func _run() -> void:
 	print("PRO_GAME_SIM rookie rating=",rookie_rating/60.0," experienced=",pro_rating/60.0," kills=",rookie_kills,"/",pro_kills)
 	print("PASS: professional adaptation, legacy migration, FACEIT invariance and seeded official performance")
 	quit()
+
+func _verify_distribution() -> void:
+	var seen := {}
+	var groups := {}
+	for id in Skill.Background.LEVELS:
+		var p := {"id":id}
+		var d := {}
+		Skill.ensure(p,d)
+		var value := Skill.level(d)
+		assert(value==float(Skill.Background.LEVELS[id]),"Incorrect seed: "+id)
+		seen[value]=true
+		var old := {"pro_game_xp":Skill._old_reference_xp(id)+17.5}
+		Skill.ensure(p,old)
+		assert(absf(float(old[Skill.KEY])-float(d[Skill.KEY])-17.5)<0.001,"Earned XP lost: "+id)
+		var migrated := old.duplicate()
+		Skill.ensure(p,old)
+		assert(old==migrated,"Migration rerolled: "+id)
+	assert(seen.size()>=30)
+	for id in ["npc_0000","npc_0999","npc_1001","npc_900999"]:
+		var d := {}
+		Skill.ensure({"id":id,"elo":5000,"skill":98.0,"career_life":{"club":"T1"}},d)
+		assert(Skill.level(d)==10.0)
+	var rookie := {}
+	Skill.ensure({"id":"npc_0030","debut_day":30},rookie)
+	assert(Skill.level(rookie)==10.0)
+	var player := {"pro_game_xp":45.5}
+	Skill.ensure({"id":"you"},player)
+	assert(player[Skill.KEY]==45.5)
+	print("PASS: ",Skill.Background.LEVELS.size()," individual reference seeds, ",seen.size()," distinct levels, exact legacy earned XP preservation")

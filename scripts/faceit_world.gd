@@ -107,6 +107,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
 		_migrate_reference_ages(career)
+		_migrate_pro_distribution(career)
 		if not bool(career.get("signature_progress_migrated_v1",false)):
 			for p in players:
 				if Nicknames.GENIUSES.has(str(p["id"])): Attributes.ensure(p)
@@ -195,6 +196,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true
 	_migrate_reference_ages(career)
+	_migrate_pro_distribution(career)
 	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
 	if progress.is_valid():
 		progress.call("accounts", 0, 0, 0)
@@ -210,6 +212,21 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	_migrate_npc_sleep(career)
 	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
+
+# One-time eager migration also covers NPCs who never open a profile or
+# participate in a match. Only scene XP fields are changed.
+static func _migrate_pro_distribution(c: Dictionary) -> void:
+	if int(c.get("pro_distribution_version",0))==Attributes.ProGame.DISTRIBUTION_VERSION: return
+	for p in c.get("faceit_players",[]):
+		var data: Dictionary=p.get("development",{})
+		if data.is_empty(): data=Attributes.ensure(p)
+		Attributes.ProGame.ensure(p,data)
+	var retired: Dictionary=c.get("npc_generations",{}).get("retired",{})
+	for p in retired.values():
+		if not p is Dictionary: continue
+		var data: Dictionary=p.get("development",{})
+		if not data.is_empty(): Attributes.ProGame.ensure(p,data)
+	c["pro_distribution_version"]=Attributes.ProGame.DISTRIBUTION_VERSION
 
 # Real public birthdays are independent of nickname changes or slot reuse.
 static func _migrate_reference_ages(c: Dictionary) -> void:
