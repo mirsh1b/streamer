@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
@@ -133,12 +134,16 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 			score += float(p["role_skills"].get(role, p.get("skill", 34.0)))
 			if role == p["preferred_role"]:
 				score += 7.0 + 8.0*_temperament(str(p["id"]))
+				if not context.is_empty() and i != own_index:
+					score += float(p.get("respect",0.0))*0.26
 				if i != own_index:
 					score += Negotiation.preference_weight(str(p["id"]), maxi(0, i - int(own_index >= 0 and i > own_index)), context)
 					if str(context.get("backed_id", "")) == str(p["id"]):
 						score += 18.0
 			if i == own_index and role == requested:
-				score += 28.0 if context.get("style", "") == "FIRM" else (8.0 if context.get("style", "") == "TEAM FIRST" else 18.0)
+				score += (28.0 if context.get("style", "") == "FIRM" else (8.0 if context.get("style", "") == "TEAM FIRST" else 18.0))
+				if not context.is_empty():
+					score += float(p.get("respect",0.0))*0.30
 		if score > best_score:
 			best_score = score
 			best = option
@@ -149,8 +154,21 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 	var ct := {}
 	var available: Array = map_positions.duplicate()
 	if own_index >= 0 and ct_choice in available:
-		ct["you"] = ct_choice
-		available.erase(ct_choice)
+		var conceded := true
+		var me: Dictionary = team[own_index]
+		if not context.is_empty() and me.has("respect") and not insist:
+			for i in range(5):
+				if i == own_index:
+					continue
+				var rival: Dictionary = team[i]
+				if preferred_ct(map_name,str(best[i])) == ct_choice and float(rival.get("respect",0.0)) > float(me.get("respect",0.0))+20.0:
+					ct[str(rival["id"])] = ct_choice
+					available.erase(ct_choice)
+					conceded = false
+					break
+		if conceded:
+			ct["you"] = ct_choice
+			available.erase(ct_choice)
 	for i in range(5):
 		var p: Dictionary = team[i]
 		var id := str(p["id"])

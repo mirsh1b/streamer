@@ -38,6 +38,10 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 	var slot := 0
 	var seed := int(context.get("seed", 0))
 	var style := str(context.get("style", "BALANCED"))
+	var authority := 0.0
+	for member in team:
+		if str(member["id"])=="you":
+			authority = float(member.get("respect",0.0))
 	for p in team:
 		var id := str(p["id"])
 		if id == "you":
@@ -61,6 +65,8 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 			stress += 1.2 if role_conflict or ct_conflict else 0.15
 		if str(context.get("backed_id", "")) == id:
 			stress -= 1.6
+		if p.has("respect") and (role_conflict or ct_conflict):
+			stress -= clampf((authority-float(p["respect"]))*0.045,-2.5,3.5)
 		stress = clampf(stress, -2.5, 8.0)
 		var effort := clampf(float(COMMITMENT[state]) - stress * 0.08, -1.5, 1.5)
 		var relation := clampi(int(RELATION[state]) + (1 if style == "TEAM FIRST" else 0) - int(role_conflict and stress > 3.0), -3, 3)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
@@ -98,11 +99,12 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var affinity := float(s["relationships"].get(id,0))*0.012
 	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02))
 	var quality := clampf((avg-1.0)*0.15,-0.12,0.12)
-	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension
+	var authority := Respect.score(c,{},-1,true)
+	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension + Respect.party_bonus(authority)
 	# Cold requests are possible, but an elite stranger has no reason to add
 	# a rookie. A remarkable actual encounter can change that, even across ranks.
 	if not known:
-		return clampf((chance*0.42)*exp(-float(maxi(0,gap-100))/420.0),0.0,0.12) if gap < 1200 else 0.0
+		return clampf((chance*0.42)*exp(-float(maxi(0,gap-100))/(420.0+authority*7.0)),0.0,0.12+authority*0.0015) if gap < 1200 or authority>=65.0 else 0.0
 	var distance := exp(-float(maxi(0,gap-180))/(750.0+maxf(0.0,recent)*850.0))
 	var ambition := float(traits["ambition"])/100.0
 	var selectivity := 1.0-clampf(float(upward)/3500.0,0.0,0.8)*ambition*0.35
@@ -374,7 +376,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool) -
 	var p := contact_profile(c,id)
 	var bond := Dialogue.bond(s,id)
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
-	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(_gap(c,p))*0.00045 - maxf(0.0,fatigue-45.0)*0.004,0.08,0.96)
+	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(_gap(c,p))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
 	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 	var accepted: bool = online and not busy and (starter or roll < chance)
@@ -874,7 +876,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var p := contact_profile(career,id)
 	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
 	var bond := Dialogue.bond(s,id)
-	var can_requeue: bool = not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
+	var can_requeue: bool = not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1

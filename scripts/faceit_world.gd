@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Prehistory = preload("res://scripts/world_prehistory.gd")
@@ -479,13 +480,13 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
-	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
+	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
 
-static func _snapshot(team: Array, ranks: Dictionary) -> Array:
+static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -609,6 +610,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
 		_background_day(career, excluded if day == today else [], day)
+		Respect.refresh_ladder(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int) -> void:
 	var rng := RandomNumberGenerator.new()

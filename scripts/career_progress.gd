@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
@@ -44,6 +45,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	while history.size() > 20:
 		history.pop_front()
 	career["history"] = history
+	Respect.refresh_ladder(career)
 	FaceitRules.after_match(career, result)
 	Moderation.observe_result(career, result)
 	career["last_match"] = result

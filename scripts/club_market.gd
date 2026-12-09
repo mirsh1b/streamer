@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 # A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
 const Data = preload("res://scripts/game_data.gd")
@@ -172,8 +173,8 @@ static func transfer(c: Dictionary, origin: String, destination: String, fee: in
 	post(c,destination,"transfer_out",-fee)
 	post(c,origin,"transfer_in",fee)
 
-static func _npc_score(p: Dictionary, d: Dictionary) -> float:
-	return clampf(Roles.skill(p,str(d["role"]))*0.55 + float(p["skill"])*0.15 + float(d.get("form",1.0))*15.0 + float(Form.ensure(p)["confidence"])*0.15,0.0,100.0)
+static func _npc_score(p: Dictionary, d: Dictionary, c: Dictionary = {}) -> float:
+	return clampf(Roles.skill(p,str(d["role"]))*0.55 + float(p["skill"])*0.15 + float(d.get("form",1.0))*15.0 + float(Form.ensure(p)["confidence"])*0.15+Respect.selection_bonus(Respect.score(c,p,0)),0.0,100.0)
 
 static func competition(c: Dictionary, tag: String) -> Dictionary:
 	var b := club(c,tag)
@@ -194,14 +195,14 @@ static func competition(c: Dictionary, tag: String) -> Dictionary:
 	if count > 0:
 		form /= float(count)
 	var trust := float(ps.get("confidence",60))
-	var player_score := clampf(Roles.skill(Roles.player_data(c),role)*0.55 + float(c["skill"])*0.15 + form*15.0 + trust*0.15,0.0,100.0)
+	var player_score := clampf(Roles.skill(Roles.player_data(c),role)*0.55 + float(c["skill"])*0.15 + form*15.0 + trust*0.15+Respect.selection_bonus(Respect.score(c,{},0)),0.0,100.0)
 	var rivals: Array = []
 	for d in b.get("roster",[]):
 		if d["role"] != role:
 			continue
 		var p := _profile(c,str(d["id"]))
 		if not p.is_empty():
-			rivals.append({"id":d["id"],"name":p["name"],"score":_npc_score(p,d),"form":d["form"],"skill":Roles.skill(p,role)})
+			rivals.append({"id":d["id"],"name":p["name"],"score":_npc_score(p,d,c),"form":d["form"],"skill":Roles.skill(p,role)})
 	rivals.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["score"]) > float(b["score"]))
 	return {"role":role,"score":player_score,"rivals":rivals,"best":float(rivals[0]["score"]) if not rivals.is_empty() else 0.0}
 
@@ -231,7 +232,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 			var p := _profile(c,str(d["id"]))
 			if p.is_empty():
 				continue
-			var score := _npc_score(p,d)
+			var score := _npc_score(p,d,c)
 			if score > best_score:
 				best_score = score
 				best = p.duplicate(true)
@@ -328,13 +329,13 @@ static func free_agents(c: Dictionary) -> Array:
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
 
-static func _find_candidate(pool: Array, role: String, tier: int, minimum: float) -> Dictionary:
+static func _find_candidate(pool: Array, role: String, tier: int, minimum: float, c: Dictionary = {}) -> Dictionary:
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
 		if str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
-		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2
+		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		if rating > score:
 			score = rating
 			best = p
@@ -356,7 +357,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 			for member in roster:
 				if member["role"] == d["role"]:
 					role_count += 1
-			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0) if not p.is_empty() else {}
+			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0+Respect.selection_bonus(Respect.score(c,p,0)),c) if not p.is_empty() else {}
 			# Preserve a legal five even during financial trouble; release extras or replace expired starters.
 			if role_count > 1 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
 				roster.remove_at(i)
@@ -380,7 +381,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 		# A club can sign a sixth reserve from the free pool.
 		if roster.size() < 6:
 			var role: String = Roles.ROLES[posmod(day+str(tag).hash(),5)]
-			var p := _find_candidate(pool,role,tier,0.0)
+			var p := _find_candidate(pool,role,tier,0.0,c)
 			if not p.is_empty():
 				var deal := _new_deal(p,tier,role,day)
 				if affordable(c,tag,int(deal["daily"])):
@@ -409,13 +410,13 @@ static func _market_day(c: Dictionary, day: int) -> void:
 				var p := _profile(c,str(d["id"]))
 				if p.is_empty():
 					continue
-				var value := _npc_score(p,d)
+				var value := _npc_score(p,d,c)
 				var local_best := 0.0
 				for local in roster:
 					if local["role"] == d["role"]:
 						var lp := _profile(c,str(local["id"]))
 						if not lp.is_empty():
-							local_best = maxf(local_best,_npc_score(lp,local))
+							local_best = maxf(local_best,_npc_score(lp,local,c))
 				if value-local_best > maxf(5.0,best_value) and affordable(c,tag,int(d["daily"]),int(d["buyout"])):
 					best_value = value-local_best
 					best_deal = d

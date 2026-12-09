@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 const RuntimeUI = preload("res://scripts/interface_ui.gd")
 
 const AwardsUI = preload("res://scripts/awards_ui.gd")
@@ -537,6 +538,12 @@ static func profile(ui) -> void:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
+	var respect := Respect.breakdown(ui.career,p,-1,false)
+	var respect_card: VBoxContainer = ui._card(left,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
+	respect_card.add_child(ui._label("%.0f / 100 · %s" % [float(respect["score"]),Respect.tier(float(respect["score"])) if ui.ui_language=="ru" else "Career authority"],19,WHITE,true))
+	respect_card.add_child(ui._label(("FACEIT %.0f · Проф. сцена %.0f · Трофеи %.0f · Награды %.0f" if ui.ui_language=="ru" else "FACEIT %.0f · Pro scene %.0f · Trophies %.0f · Awards %.0f") % [respect["faceit"],respect["professional"],respect["trophies"],respect["annual"]],12,MUTED,false))
+	if float(respect["legacy"])>0.0:
+		respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
 		var retirement: VBoxContainer = ui._card(right,"CAREER ARCHIVE","Retired players retain their historical records.",0)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStats = preload("res://scripts/pro_stats.gd")
 
@@ -102,12 +103,13 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 		"TOURNAMENTS": minf(100.0, 35.0 + 8.0 * float(s["tournament_maps"]) + 15.0 * float(c.get("tournaments", {}).get("player_titles", 0)) + 12.0 * float(s["amateur"].get("titles", 0))),
 		"EXPERIENCE": minf(100.0, float(exposure) / float(MIN_MATCHES[tier]) * 85.0)
 	}
+	factors["RESPECT"] = Respect.score(c)
 	var score := 0.0
-	var weights := {"ELO":0.12,"FORM":0.20,"CONSISTENCY":0.12,"ROLE":0.16,"POTENTIAL":0.08,"CHARACTER":0.10,"TOURNAMENTS":0.10,"EXPERIENCE":0.12}
+	var weights := {"ELO":0.11,"FORM":0.18,"CONSISTENCY":0.10,"ROLE":0.15,"POTENTIAL":0.07,"CHARACTER":0.09,"TOURNAMENTS":0.09,"EXPERIENCE":0.11,"RESPECT":0.10}
 	for key in factors:
 		score += float(factors[key]) * float(weights[key])
 	var minimum: float = [60.0, 67.0, 74.0][tier]
-	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum,"samples":samples.size()}
+	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum - float(factors["RESPECT"])*0.045,"samples":samples.size()}
 
 static func eligible(c: Dictionary, tier: int) -> bool:
 	return bool(assessment(c, tier)["eligible"])
@@ -162,7 +164,7 @@ static func scout(c: Dictionary) -> void:
 					exists = true
 			if exists:
 				continue
-			if current_tier >= 0 and float(assessment(c,i)["score"]) >= 70.0:
+			if (current_tier >= 0 or Respect.score(c)>=65.0) and float(assessment(c,i)["score"]) >= 70.0:
 				s["offers"].append(_offer(c, tag))
 				note(c, "Direct contract offer from %s." % tag)
 			else:
@@ -170,7 +172,7 @@ static func scout(c: Dictionary) -> void:
 				note(c, "Trial invitation from %s." % tag)
 			if s["invitations"].size() + s["offers"].size() >= 3:
 				break
-		s["next_scout"] = day + 14
+		s["next_scout"] = day + maxi(6,14-roundi(Respect.score(c)/12.5))
 		if fast_track and s["invitations"].size() + s["offers"].size() > count_before:
 			qualification["scouting_until"] = 0
 		return
@@ -182,7 +184,7 @@ static func _offer(c: Dictionary, tag: String) -> Dictionary:
 	var quality := float(assessment(c,tier)["score"])
 	deal["daily"] = maxi(1, roundi(float(deal["daily"]) * (0.85 + quality / 200.0)))
 	deal["win_bonus"] = maxi(1, roundi(float(deal["daily"]) * 0.75))
-	deal["cap"] = roundi(float(deal["daily"]) * (1.15 + float(s["reputation"]) / 250.0))
+	deal["cap"] = roundi(float(deal["daily"]) * (1.15 + float(s["reputation"]) / 250.0 + Respect.score(c)/500.0))
 	deal["expires"] = int(c["day"]) + 10
 	deal["rounds"] = 0
 	return deal
@@ -589,7 +591,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		deal["rating_sum"] = float(deal["rating_sum"]) + rating
 		if int(deal["games"]) >= 3:
 			var mean := float(deal["rating_sum"]) / 3.0
-			if mean >= 1.0 or (int(deal["wins"]) >= 2 and mean >= 0.90):
+			if mean >= 1.0-Respect.score(c)*0.0007 or (int(deal["wins"]) >= 2 and mean >= 0.90):
 				deal["offer"] = true
 				deal["expires"] = int(c["day"]) + 7
 				DynamicCareer.event(c, "TRIAL PASSED", str(deal["tag"]))
