@@ -4,7 +4,7 @@ run-name: Linux playtest / ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
     paths:
       - '.github/workflows/linux-playtest-bundle.yml'
       - 'scripts/personal_news.gd'
