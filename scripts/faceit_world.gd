@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
@@ -424,7 +425,7 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
-	if Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
+	if Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
@@ -440,7 +441,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
+		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -854,7 +855,7 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 	return Generations.archived(career, id)
 
 static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: bool = false) -> Dictionary:
-	if previous.is_empty() or Moderation.banned(career, "you"):
+	if previous.is_empty() or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you"):
 		return {}
 	var old_party: Array = previous.get("party_ids", []) if previous.get("party_ids", []) is Array else []
 	if not Rules.queue_party_reason(career,old_party).is_empty():

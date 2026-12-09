@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -461,6 +462,7 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 		return "RETIRED"
 	if Moderation.banned(c,id,day):
 		return "BANNED"
+	if Injuries.blocked(person,day): return "INJURED"
 	var reservation := Activity.commitment_for(c,id,day,minute)
 	if not reservation.is_empty():
 		return reservation
@@ -473,6 +475,9 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 
 static func presence_detail(c: Dictionary, id: String, status: String) -> String:
 	var day := int(c.get("day",1))
+	if status=="INJURED":
+		var injury := Injuries.episode(Injuries.condition(Accounts.owner(c,id)))
+		if not injury.is_empty(): return "%dd" % maxi(0,int(injury["leave_until"])-day)
 	if status=="IN TOURNAMENT" or status=="PREPARING FOR TOURNAMENT":
 		var person := Accounts.owner(c,id)
 		var event_day := day+1 if status=="PREPARING FOR TOURNAMENT" else day

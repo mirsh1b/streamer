@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Network = preload("res://scripts/career_network.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -18,6 +19,9 @@ static func subject(ui,m: Dictionary) -> String:
 		"CONTRACT_OFFER": return loc(ui,"First-team contract offer","Предложение контракта")
 		"EXPIRY_REMINDER": return loc(ui,"Offer expires tomorrow","Срок предложения истекает завтра")
 		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
+		"MEDICAL_INJURY": return loc(ui,"Injury report","Травма игрока")
+		"MEDICAL_RETURNED": return loc(ui,"Return to play","Возвращение к игре")
+		"MEDICAL_RECOVERED": return loc(ui,"Fully recovered","Полное восстановление")
 		"BIRTHDAY": return loc(ui,"Happy birthday!","С днём рождения!")
 		"SALARY": return loc(ui,"Salary statement","Ведомость зарплаты")
 	return ui._t(str(m.get("subject","")))
@@ -159,6 +163,11 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			content=loc(ui,"Want to play a FACEIT mix? Party: %s. Join when everyone is available. The normal queue rules apply.","Го сыграем FACEIT-микс? Пати: %s. Присоединяйся, когда все свободны. Действуют обычные правила поиска.")%" + ".join(PackedStringArray(selected.get("terms",{}).get("names",[])))
 		"CONTRACT_OFFER": content=loc(ui,"We would like to offer you a place in our roster. Review the current terms below.","Хотим предложить тебе место в составе. Ознакомься с условиями ниже.")
 		"EXPIRY_REMINDER": content=loc(ui,"Review your current opportunities before the deadline.","Проверь актуальные предложения до истечения срока.")
+		"MEDICAL_INJURY":
+			var injury: Dictionary = selected.get("terms",{})
+			content = loc(ui,"%s. Expected full recovery: %s. Return to play: %s. Recovery reduces training and match readiness.","%s. Полное восстановление: %s. Возвращение к игре: %s. Пока идёт восстановление, эффективность тренировок и игр снижена.") % [Injuries.title(injury,ui.ui_language=="ru"),Cal.date_text(int(injury.get("end",selected["day"]))),Cal.date_text(int(injury.get("leave_until",selected["day"])))]
+		"MEDICAL_RETURNED": content=loc(ui,"You can play and train again. Your readiness will gradually return to normal.","Можно снова играть и тренироваться. Готовность постепенно вернётся в норму.")
+		"MEDICAL_RECOVERED": content=loc(ui,"The injury no longer affects your performance.","Травма больше не влияет на твою эффективность.")
 		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
 		"SALARY": content=loc(ui,"Salary credited: $%s.","Начислена зарплата: $%s.")%str(selected["detail"])
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)

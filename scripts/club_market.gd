@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
@@ -175,7 +176,7 @@ static func transfer(c: Dictionary, origin: String, destination: String, fee: in
 	post(c,origin,"transfer_in",fee)
 
 static func _npc_score(p: Dictionary, d: Dictionary, c: Dictionary = {}) -> float:
-	return clampf(Roles.skill(p,str(d["role"]))*0.55 + float(p["skill"])*0.15 + float(d.get("form",1.0))*15.0 + float(Form.ensure(p)["confidence"])*0.15+Respect.selection_bonus(Respect.score(c,p,0)),0.0,100.0)
+	return clampf(Roles.skill(p,str(d["role"]))*0.55 + float(p["skill"])*0.15 + float(d.get("form",1.0))*15.0 + float(Form.ensure(p)["confidence"])*0.15+Respect.selection_bonus(Respect.score(c,p,0))-Injuries.penalty(Form.ensure(p))*0.6,0.0,100.0)
 
 static func competition(c: Dictionary, tag: String) -> Dictionary:
 	var b := club(c,tag)
@@ -196,19 +197,49 @@ static func competition(c: Dictionary, tag: String) -> Dictionary:
 	if count > 0:
 		form /= float(count)
 	var trust := float(ps.get("confidence",60))
-	var player_score := clampf(Roles.skill(Roles.player_data(c),role)*0.55 + float(c["skill"])*0.15 + form*15.0 + trust*0.15+Respect.selection_bonus(Respect.score(c,{},0)),0.0,100.0)
+	var player_score := clampf(Roles.skill(Roles.player_data(c),role)*0.55 + float(c["skill"])*0.15 + form*15.0 + trust*0.15+Respect.selection_bonus(Respect.score(c,{},0))-Injuries.penalty(Form.ensure(c))*0.6,0.0,100.0)
 	var rivals: Array = []
 	for d in b.get("roster",[]):
 		if d["role"] != role:
 			continue
 		var p := _profile(c,str(d["id"]))
-		if not p.is_empty():
+		if not p.is_empty() and not Injuries.blocked(p,int(c.get("day",1))):
 			rivals.append({"id":d["id"],"name":p["name"],"score":_npc_score(p,d,c),"form":d["form"],"skill":Roles.skill(p,role)})
 	rivals.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["score"]) > float(b["score"]))
 	return {"role":role,"score":player_score,"rivals":rivals,"best":float(rivals[0]["score"]) if not rivals.is_empty() else 0.0}
 
+# Deterministic emergency stand-ins, unique across all clubs on the day.
+# No transfer, wage or roster mutation just for opening a lineup.
+static func _medical_cover(c: Dictionary, tag: String) -> Array:
+	var clubs: Dictionary = state(c)["clubs"]
+	var day := int(c.get("day",1))
+	var index := _profile_index(c)
+	var assigned := {}
+	var deficits := {}
+	var tags := clubs.keys()
+	tags.sort()
+	for club_tag in tags:
+		var healthy := 0
+		for d in clubs[club_tag].get("roster",[]):
+			var id := str(d["id"])
+			assigned[id] = true
+			if index.has(id) and not Injuries.blocked(index[id],day): healthy += 1
+		deficits[club_tag] = maxi(0,5-healthy)
+	var pool: Array = []
+	for p in index.values():
+		if not assigned.has(p["id"]) and not p.has("retired_day") and not Injuries.blocked(p,day):
+			pool.append(p)
+	pool.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
+	for club_tag in tags:
+		var take := mini(int(deficits[club_tag]),pool.size())
+		if club_tag == tag: return pool.slice(0,take)
+		for i in range(take): pool.pop_front()
+	return []
+
 static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 	var b := club(c,tag)
+	var day := int(c.get("day",1))
+	human = human and not Injuries.blocked(c,day)
 	var result: Array = []
 	var used := {}
 	var human_role := str(c.get("preferred_role","ENTRY"))
@@ -231,7 +262,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 			if d["role"] != role or used.has(d["id"]):
 				continue
 			var p := _profile(c,str(d["id"]))
-			if p.is_empty():
+			if p.is_empty() or Injuries.blocked(p,day):
 				continue
 			var score := _npc_score(p,d,c)
 			if score > best_score:
@@ -247,7 +278,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 		if used.has(d["id"]):
 			continue
 		var p := _profile(c,str(d["id"]))
-		if not p.is_empty():
+		if not p.is_empty() and not Injuries.blocked(p,day):
 			var fill := p.duplicate(true)
 			var assigned: Array = []
 			for member in result:
@@ -258,6 +289,17 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 					break
 			result.append(fill)
 			used[p["id"]] = true
+	if result.size() < 5:
+		for p in _medical_cover(c,tag):
+			if result.size() >= 5: break
+			var fill: Dictionary = p.duplicate(true)
+			var assigned: Array = result.map(func(member: Dictionary) -> String: return str(member.get("role","")))
+			for role in Roles.ROLES:
+				if not role in assigned:
+					fill["role"] = role
+					break
+			fill["medical_standin"] = true
+			result.append(fill)
 	return result
 
 # Official club roles are selected by the coach, not renegotiated as in FACEIT.
@@ -334,7 +376,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Injuries.blocked(p,int(c.get("day",1))) or str(p.get("preferred_role","")) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		if rating > score:

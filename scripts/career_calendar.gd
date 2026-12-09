@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 
 const ContractData = preload("res://scripts/career_contract_data.gd")
@@ -67,6 +68,8 @@ static func minutes_to_morning(c: Dictionary) -> int:
 static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if not kind in ["FACEIT","OFFICIAL","TRIAL","TRAINING","REST","AIM_DUEL"]:
 		return "Unknown activity."
+	if kind != "REST" and Injuries.blocked(c,int(c.get("day",1))):
+		return "Injured. Rest or advance time to recover."
 	if kind == "FACEIT" and Moderation.banned(c, "you"):
 		return "FACEIT matchmaking suspended."
 	var s := state(c)
@@ -171,7 +174,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
 			var reserve := Cups.player_reserve(c, int(c["day"]))
-			var allowed := not occupied and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			Cups.advance(c, allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
 			if played > 0:
@@ -196,6 +199,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
+			Pro.injury_day(c)
 			Awards.close_before(c, int(c["day"]))
 			Attributes.sync_age(c, int(c["day"]))
 			var age := int(Attributes.ensure(c)["age"])

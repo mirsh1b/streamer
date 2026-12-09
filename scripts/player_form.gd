@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 
 # Form is temporary and independent of permanent attributes and role mastery.
 static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
@@ -56,7 +57,7 @@ static func label(state: Dictionary) -> String:
 
 # Additive duel-power modifier; fatigue remains costly even for elite players.
 static func modifier(state: Dictionary) -> float:
-	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10
+	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10 - Injuries.penalty(state)
 
 static func effective_ovr(ovr: float, state: Dictionary) -> float:
 	return clampf(ovr+modifier(state),1.0,100.0)

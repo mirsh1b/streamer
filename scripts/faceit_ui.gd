@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const NPCRelationships = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -196,7 +197,7 @@ static func presence_color(status: String) -> Color:
 		return GREEN
 	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
 		return Color("#ffb35a")
-	return RED if status=="BANNED" else MUTED
+	return RED if status in ["BANNED","INJURED"] else MUTED
 
 static func presence_text(ui, id: String, status: String) -> String:
 	var detail := Rules.presence_detail(ui.career,id,status)
@@ -785,6 +786,12 @@ static func profile(ui) -> void:
 				controls.add_child(avatar_button)
 			else:
 				friendship_controls(ui,controls,id)
+	var medical := Injuries.describe(p,int(ui.career.get("day",1)),ui.ui_language=="ru")
+	if not medical.is_empty():
+		var injury_label: Label = ui._label(medical,14,RED,true)
+		injury_label.name = "ProfileInjuryStatus"
+		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ui.page_container.add_child(injury_label)
 	var social_header: Control = ui.page_container
 	if compact_history:
 		var compact_row := HFlowContainer.new()
@@ -1335,6 +1342,12 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 	var base := float(profile.get("skill",34.0))
 	var effective := Form.effective_ovr(base,state)
 	var modifier := Form.modifier(state)
+	var medical := Injuries.describe(profile,int(ui.career.get("day",1)),ui.ui_language=="ru")
+	if not medical.is_empty():
+		var injury_label: Label = ui._label(medical,14,RED,true)
+		injury_label.name = "ConditionInjuryStatus"
+		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(injury_label)
 	card.add_child(ui._label(ui._t("%s · %.1f OVR / %.1f readiness · %+.1f power") % [ui._t(Form.label(state)),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
 	for key in ["form","fatigue","confidence"]:
 		var row := HBoxContainer.new()

@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -148,7 +149,9 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 	p["retired_day"] = day
 	Chronicle.observe(p,day,true)
 	p["last_club"] = former_club
-	_news(c, p, day, "%s завершил карьеру." % p["name"], "RETIREMENT")
+	var injury := Injuries.episode(Injuries.condition(p))
+	var medical := not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3
+	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
 	s["retired"][id] = p.duplicate(true)
 	s["retired_count"] = int(s["retired_count"]) + 1
 	s["elo_removed"] = int(s["elo_removed"]) + int(p["elo"])
@@ -184,6 +187,10 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 		var age := int(Attributes.ensure(p)["age"])
 		var professional := not str(p["career_life"].get("club", "")).is_empty()
 		var chance := retirement_probability(age, professional, float(p["skill"]))
+		var injury := Injuries.episode(Injuries.condition(p))
+		if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3 and day >= int(injury["start"])+28 and day < int(injury["end"]):
+			candidates.append({"slot":i,"age":100+age})
+			continue
 		if chance <= 0.0:
 			continue
 		var rng := RandomNumberGenerator.new()

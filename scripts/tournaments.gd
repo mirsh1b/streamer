@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 
 const ProStats = preload("res://scripts/pro_stats.gd")
@@ -91,6 +92,7 @@ static func standings(event: Dictionary) -> Array:
 	return tags
 
 static func _starter(c: Dictionary, a: String, b: String, day: int) -> String:
+	if Injuries.blocked(c,day): return ""
 	var p := ContractData.state(c)
 	var contract: Dictionary = p["contract"]
 	var tag := str(contract.get("tag", ""))

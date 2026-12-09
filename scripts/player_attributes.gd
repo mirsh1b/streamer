@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 
 const MECHANICS = ["aim", "reaction", "spray", "movement", "crosshair"]
 const MENTAL = ["game_sense", "positioning", "utility", "communication", "clutch"]
@@ -386,7 +387,7 @@ static func remaining_practice(profile: Dictionary) -> float:
 static func practice_quality(profile: Dictionary) -> float:
 	var condition: Dictionary = profile.get("condition", {}) if profile.get("condition", {}) is Dictionary else {}
 	var value = condition.get("fatigue",0.0)
-	return clampf(1.0 - 0.006 * float(value), 0.60, 1.0) if _finite_number(value) else 1.0
+	return (clampf(1.0 - 0.006 * float(value), 0.60, 1.0) if _finite_number(value) else 1.0) * Injuries.practice_factor(condition)
 
 static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0) -> float:
 	var ledger := progress_state(data)
@@ -467,7 +468,7 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 		var broad := 0.45 if kind == "FACEIT" else 0.70
 		credit = _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality) / float(SOURCE_UNITS[kind])
 	elif not npc or int(profile.get("matches", 0)) % 20 == 0:
-		var multiplier := prospect_growth(profile,int(data.get("age_day",1))) if npc else 1.0
+		var multiplier := (prospect_growth(profile,int(data.get("age_day",1))) if npc else 1.0) * Injuries.practice_factor(Injuries.condition(profile))
 		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18) * multiplier)
 	if map_name in MAPS:
 		var old_map := float(data["maps"][map_name])
@@ -645,7 +646,7 @@ static func train_role(profile: Dictionary, role: String, intensity: float = 1.0
 static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
 	var data := ensure(profile)
 	_note_training(data, 1.0)
-	_improve(data, ROLE_KEYS.get(role, MENTAL), gain)
+	_improve(data, ROLE_KEYS.get(role, MENTAL), gain * Injuries.practice_factor(Injuries.condition(profile)))
 	profile["skill"] = overall(data)
 
 # Short aim duels improve mechanics, not tactical/communication skills or map knowledge.
@@ -655,5 +656,5 @@ static func practice_aim(profile: Dictionary, mode: String) -> void:
 	if bool(data["is_player"]):
 		_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
 	else:
-		_improve(data, keys, 0.08)
+		_improve(data, keys, 0.08 * Injuries.practice_factor(Injuries.condition(profile)))
 	profile["skill"] = overall(data)

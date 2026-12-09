@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Network = preload("res://scripts/career_network.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -140,6 +141,7 @@ static func stage(c: Dictionary) -> int:
 	return 0
 
 static func scout(c: Dictionary) -> void:
+	if Injuries.blocked(c,int(c.get("day",1))): return
 	var s := state(c)
 	if s["invitations"].size()+s["offers"].size()>=3:
 		return
@@ -346,6 +348,7 @@ static func create_amateur(c: Dictionary, title: String) -> bool:
 	return true
 
 static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
+	if Injuries.blocked(c,int(c.get("day",1))): return false
 	var s := state(c)
 	var a: Dictionary = s["amateur"]
 	if a.is_empty() or not s["contract"].is_empty() or int(c["day"]) < int(a["next_day"]):
@@ -353,7 +356,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	var ours: Array = [_world_script().player_profile(c)]
 	for id in a["roster"]:
 		var profile: Dictionary = _world_script().profile(c,str(id))
-		if profile.is_empty() or profile.has("retired_day"):
+		if profile.is_empty() or profile.has("retired_day") or Injuries.blocked(profile,int(c["day"])):
 			return false
 		ours.append(profile)
 	var theirs: Array = []
@@ -371,7 +374,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 			for own in ours + theirs:
 				if Accounts.owner_id(str(own["id"])) == Accounts.owner_id(str(profile["id"])):
 					used = true
-			if not used:
+			if not used and not Injuries.blocked(profile,int(c["day"])):
 				theirs.append(profile)
 			if theirs.size() == 5:
 				break
@@ -398,6 +401,20 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		a["cup_round"] = 0
 	note(c,"Amateur cup map %d:%d." % [result["our_score"],result["enemy_score"]])
 	return true
+
+# Called exactly at day rollover, including legacy direct match advancement.
+static func injury_day(c: Dictionary) -> void:
+	Form.ensure(c)
+	var day := int(c.get("day",1))
+	var result := Injuries.daily(c,day,Injuries.seed_for(c))
+	if result.is_empty(): return
+	var e: Dictionary = result["episode"]
+	var kind := str(result["event"])
+	if kind == "INJURY" and int(e["severity"]) == 3:
+		var s := state(c)
+		if not s["contract"].is_empty():
+			s["confidence"] = maxi(0,int(s["confidence"])-8)
+	Mail.send(c,"medical:%d:%s" % [int(e["start"]),kind],"INFO","Career office","MEDICAL_"+kind,"","",0,day,e)
 
 static func tick(c: Dictionary, recovery: int = 0) -> void:
 	DynamicCareer.tick(c)
@@ -438,7 +455,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 					release(c,"Parent contract expired")
 			else:
 				release(c, "Contract expired")
-		elif int(s["bench_since"]) > 0:
+		elif int(s["bench_since"]) > 0 and not Injuries.blocked(c,day):
 			s["confidence"] = mini(100, int(s["confidence"]) + recovery)
 			var contest: Dictionary = _market_script().competition(c,str(contract["tag"]))
 			if int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-4.0:
@@ -465,6 +482,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 	Mail.sync(c)
 
 static func _update_selection(c: Dictionary) -> void:
+	if Injuries.blocked(c,int(c.get("day",1))): return
 	var s := state(c)
 	var deal: Dictionary = s["contract"]
 	if deal.is_empty():
@@ -609,6 +627,7 @@ static func average(players: Array) -> float:
 	return total / maxf(1.0, float(players.size()))
 
 static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true) -> bool:
+	if Injuries.blocked(c,int(c.get("day",1))): return false
 	var s := state(c)
 	var deal: Dictionary = s["trial"] if trial_match else s["contract"]
 	if deal.is_empty():
@@ -650,6 +669,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	record(c, trial_match, result)
 	if advance_day:
 		c["day"] = int(c["day"]) + 1
+		injury_day(c)
 	tick(c)
 	return true
 

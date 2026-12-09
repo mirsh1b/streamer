@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -228,7 +229,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
-		if id in excluded or Moderation.banned(c,id):
+		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,int(c.get("day",1))):
 			continue
 		var weight := activity_weight(c,p,true,-1,first_prize)
 		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
@@ -411,7 +412,7 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	Form.update(c, "AIM_DUEL", int(c["day"]), 1.0 + float(int(result["our_score"]) - int(result["enemy_score"])) / 26.0, won, result["rounds"].size())
 
 static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> Dictionary:
-	if not mode in MODES or id == "you":
+	if not mode in MODES or id == "you" or Injuries.blocked(c,int(c.get("day",1))):
 		return {}
 	var p := World.profile(c, id)
 	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id) or not Activity.commitment_for(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0))).is_empty():
@@ -625,6 +626,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		_start_registered_cup(c,reg)
 
 static func entry_reason(c: Dictionary, event_id: String = "") -> String:
+	if Injuries.blocked(c,int(c.get("day",1))): return "INJURED"
 	var reg := sync_cups(c,event_id)
 	var s := state(c)
 	if reg.is_empty():
@@ -714,6 +716,7 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 		s["cups"].pop_back()
 
 static func cup_match(c: Dictionary) -> Dictionary:
+	if Injuries.blocked(c,int(c.get("day",1))): return {}
 	expire(c)
 	var cup: Dictionary = state(c)["cup"]
 	if cup.get("status", "") != "ACTIVE":

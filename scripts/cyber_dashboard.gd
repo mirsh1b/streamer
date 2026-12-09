@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -57,6 +58,12 @@ static func identity(ui, parent: Control) -> void:
 	text.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,true))
 	text.add_child(ui._label("%s  ·  %d ELO" % [ui._t(Ledger.status(c)),int(c.get("elo",650))],13,Design.CYAN,true))
 	Design.metric(ui,line,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
+	var medical := Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")
+	if not medical.is_empty():
+		var injury_label: Label = ui._label(medical,13,Color("#ff646c"),true)
+		injury_label.name = "DashboardInjuryStatus"
+		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(injury_label)
 	var totals := Stats.safe_stats(c.get("stats_totals",{}))
 	var numbers := Design.row(body,true,4)
 	Design.metric(ui,numbers,"K/D",Stats.ratio(float(totals["kills"]),float(totals["deaths"])))

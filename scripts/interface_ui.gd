@@ -1238,6 +1238,9 @@ const RU := {
 }
 
 static func translate(value: String, language: String) -> String:
+	if language == "ru":
+		if value == "INJURED": return "ТРАВМИРОВАН"
+		if value == "Injured. Rest or advance time to recover.": return "Травма. Отдохни или перемотай время для восстановления."
 	return str(RU.get(value, value)) if language == "ru" else value
 
 static func load_preferences(path: String = PREFS_PATH) -> Dictionary:

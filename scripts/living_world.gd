@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -359,6 +360,9 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			bb.append(by_id[id])
 		if aa.size() != 5 or bb.size() != 5:
 			continue
+		# An amateur mix without a healthy five skips this fixture.
+		if (aa+bb).any(func(p: Dictionary) -> bool: return Injuries.blocked(p,day)):
+			continue
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		jobs.append(Batch.job(aa, bb, map_name, int(rng.randi())))
 		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})
@@ -395,11 +399,20 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	if day <= int(s["last_day"]):
 		return
 	var rng := _rng("career-day-%d" % day)
+	var injury_seed := Injuries.seed_for(c)
 	var by_id := index(c)
 	var occupied := {}
 	for id in excluded:
 		occupied[str(id)] = true
 	for p in by_id.values():
+		Form.ensure(p)
+		var medical := Injuries.daily(p,day,injury_seed)
+		if not medical.is_empty():
+			var e: Dictionary = medical["episode"]
+			match str(medical["event"]):
+				"INJURY": _note(s,p,day,"%s: %s (%d дн. до полного восстановления)." % [p["name"],Injuries.title(e,true),int(e["end"])-day])
+				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
+				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
 		Form.npc_sleep(p,day)
 		var life: Dictionary = p["career_life"]
 		var years := age(p, day)

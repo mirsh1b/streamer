@@ -1,4 +1,5 @@
 extends RefCounted
+const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -150,6 +151,8 @@ static func amateur_day(p: Dictionary, day: int) -> bool:
 	return day%7==0 and not str(p.get("career_life",{}).get("mix","")).is_empty() and str(p.get("career_life",{}).get("club","")).is_empty()
 
 static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false) -> String:
+	if Injuries.blocked(p,day):
+		return "INJURED"
 	if club_day(c,p,day):
 		return "IN TOURNAMENT"
 	if amateur_day(p,day):
@@ -163,7 +166,7 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 
 static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0, background: bool = false) -> String:
 	var result := commitment(c,Accounts.owner(c,id),day,minute,background)
-	return "PLAYER BUSY" if not result.is_empty() and Accounts.owner_id(id)!=id else result
+	return "PLAYER BUSY" if not result.is_empty() and result!="INJURED" and Accounts.owner_id(id)!=id else result
 
 # One low, normal and high focus phase per 168-day cycle. The identity
 # offset prevents the whole ladder from improving or stagnating together.
