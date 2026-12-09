@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test]
+        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
