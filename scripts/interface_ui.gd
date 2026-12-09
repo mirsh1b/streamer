@@ -1203,7 +1203,10 @@ const RU := {
 	"MARATHON": "МАРАФОН FACEIT",
 	"LATE NIGHT": "НОЧНАЯ СЕССИЯ",
 	"FLEX DAY": "НЕОБЫЧНЫЙ ГРАФИК",
-	"QUEUE WINDOW": "ВРЕМЯ ДЛЯ FACEIT"
+	"QUEUE WINDOW": "ВРЕМЯ ДЛЯ FACEIT",
+	"UNVERIFIED AGE": "ВОЗРАСТ НЕ ПОДТВЕРЖДЁН",
+	"ESTIMATED AGE": "ПРИБЛИЗИТЕЛЬНЫЙ ВОЗРАСТ",
+	"PUBLIC BIRTH DATE": "ПУБЛИЧНАЯ ДАТА РОЖДЕНИЯ"
 }
 
 static func translate(value: String, language: String) -> String:

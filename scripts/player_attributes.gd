@@ -14,6 +14,7 @@ const LATE_SESSION_FACTOR := 0.65
 const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18}
 const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
@@ -198,6 +199,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 				existing[key] = 60.0 if key=="consistency" else (20 if key=="age" else maxf(base,70.0))
 		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
+		_apply_reference_birth(existing,profile,identity)
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		profile["skill"] = overall(existing)
@@ -222,6 +224,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	profile["development"] = data
 	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
+	_apply_reference_birth(data,profile,identity)
 	profile["skill"] = overall(data)
 	return data
 
@@ -400,6 +403,36 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 			data[key] = preserved[key]
 	_refresh_age(data, day, false, true)
 
+# Correct existing age data without retroactive decay, rating or skill changes.
+# This migration is identity-specific and idempotent.
+static func _apply_reference_birth(data: Dictionary, profile: Dictionary, identity: String) -> void:
+	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
+	if bool(data["is_player"]) or profile.has("debut_day"):
+		return
+	if id in Birthdays.UNKNOWN:
+		data["birth_reference_quality"] = "UNVERIFIED AGE"
+		return
+	if not Birthdays.DATES.has(id):
+		return
+	var reference := str(Birthdays.DATES[id])
+	if str(data.get("birth_reference_v1","")) == reference:
+		return
+	data["birth_reference_v1"] = reference
+	data["birth_reference_quality"] = "ESTIMATED AGE" if id in Birthdays.ESTIMATED else "PUBLIC BIRTH DATE"
+	data["birth_day"] = Birthdays.birth_day(id,EPOCH)
+	var life: Dictionary = profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
+	if not life.is_empty():
+		life["birth_day"] = data["birth_day"]
+	_refresh_age(data,int(data["age_day"]),false,true)
+
+static func age_on_day(data: Dictionary, day: int) -> int:
+	var birth := _date(int(data["birth_day"]))
+	var today := _date(day)
+	var years := int(today["year"])-int(birth["year"])
+	if int(today["month"])*32+int(today["day"]) < int(birth["month"])*32+int(birth["day"]):
+		years -= 1
+	return years
+
 static func _date(day: int) -> Dictionary:
 	return Time.get_datetime_dict_from_unix_time(EPOCH + (day - 1) * 86400)
 
@@ -412,11 +445,7 @@ static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: 
 	var previous_day := int(data.get("age_day", day))
 	if not force and day <= previous_day:
 		return
-	var birth := _date(int(data["birth_day"]))
-	var today := _date(day)
-	var years := int(today["year"]) - int(birth["year"])
-	if int(today["month"]) * 32 + int(today["day"]) < int(birth["month"]) * 32 + int(birth["day"]):
-		years -= 1
+	var years := age_on_day(data,day)
 	var exact := clampf(float(day - int(data["birth_day"])) / YEAR_DAYS, float(years), float(years) + 0.999)
 	var previous_exact := float(data.get("age_exact", exact))
 	data["age"] = years

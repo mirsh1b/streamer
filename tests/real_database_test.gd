@@ -4,6 +4,7 @@ const Names = preload("res://scripts/npc_nicknames.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const A = preload("res://scripts/player_attributes.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
+const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 
 func _initialize() -> void:
 	assert(Streamers.lookup_profile("you").is_empty())
@@ -49,6 +50,32 @@ func _initialize() -> void:
 				players[str(handle).to_lower()]=true
 	assert(teams.size()==48 and players.size()==240)
 	assert(Names.NAMES[30]=="donk" and Names.NAMES[31]=="m0NESY" and Names.NAMES[35]=="ZywOo")
+	var donk := {"id":"npc_0030","name":"donk","skill":91.0}
+	var dev := A.ensure(donk)
+	assert(dev["age"]==18)
+	assert(A.age_on_day(dev,21)==19)
+	assert(A.age_on_day(dev,20)==18)
+	var before := dev["attributes"].duplicate(true) as Dictionary
+	dev.erase("birth_reference_v1")
+	dev["birth_day"] = -29*365
+	donk["career_life"] = {"birth_day":dev["birth_day"]}
+	A.ensure(donk)
+	assert(dev["age"]==18 and donk["career_life"]["birth_day"]==dev["birth_day"])
+	assert(dev["attributes"]==before)
+	A.sync_age(donk,366,false)
+	assert(dev["age"]==19)
+	var monesy := A.ensure({"id":"npc_0031","name":"m0NESY","skill":90.0})
+	assert(monesy["age"]==20)
+	var zywoo := A.ensure({"id":"npc_0035","name":"ZywOo","skill":94.0})
+	assert(zywoo["age"]==25)
+	assert(Birthdays.DATES.size()+Birthdays.UNKNOWN.size()==Names.REAL_PROFILES.size()+Streamers.DATA.size())
+	for id in Birthdays.DATES:
+		var bday := Birthdays.birth_day(str(id),A.EPOCH)
+		assert(bday<1)
+		var sample := A.ensure({"id":str(id),"skill":60.0})
+		assert(sample["birth_day"]==bday)
+		assert(int(sample["age"])>=13 and int(sample["age"])<=65)
+
 	for i in range(4):
 		assert(not players.has(Names.NAMES[i].to_lower()))
 	var ids := {"donk":"npc_0030","m0NESY":"npc_0031"}

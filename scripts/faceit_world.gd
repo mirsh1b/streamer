@@ -100,6 +100,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
+		_migrate_reference_ages(career)
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
@@ -180,6 +181,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	Life.ensure(career)
 	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true
+	_migrate_reference_ages(career)
 	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
 	if progress.is_valid():
 		progress.call("accounts", 0, 0, 0)
@@ -193,6 +195,23 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
 	_migrate_npc_sleep(career)
+
+# Real public birthdays are independent of nickname changes or slot reuse.
+static func _migrate_reference_ages(c: Dictionary) -> void:
+	if bool(c.get("real_birthdays_v1",false)):
+		return
+	var day := int(c.get("day",1))
+	for p in c.get("faceit_players",[]):
+		var data := Attributes.ensure(p)
+		if data.has("birth_reference_v1"):
+			Attributes.sync_age(p,day,false)
+			p["career_life"]["birth_day"] = data["birth_day"]
+	for p in c.get("npc_generations",{}).get("retired",{}).values():
+		if p is Dictionary:
+			var data := Attributes.ensure(p)
+			if data.has("birth_reference_v1"):
+				Attributes.sync_age(p,int(p.get("retired_day",day)),false)
+	c["real_birthdays_v1"] = true
 
 # Repair old accumulated exhaustion once, without changing ratings, matches,
 # form, attributes, or the human player. Ordinary new worlds need no repair.

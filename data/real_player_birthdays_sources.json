@@ -1,0 +1,2731 @@
+{
+  "retrieved": "2026-12-09",
+  "dataset": "https://github.com/unicbm/CS2-pro-steamid-lib/tree/359add8af6129b2407296077e1076acc2caf04d0",
+  "attribution": "Liquipedia contributors, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Public factual birth dates extracted; revision URLs and revision timestamp notes retained. Individual public sources separately cited. Simulation placeholder dates explicitly flagged.",
+  "entries": {
+    "npc_0004": {
+      "handle": "sdy",
+      "birth_date": "1997-03-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sdy&oldid=3408389",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-30T15:23:45Z",
+      "quality": "public_date"
+    },
+    "npc_0005": {
+      "handle": "biguzera",
+      "birth_date": "1997-02-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Biguzera&oldid=3377747",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T15:56:03Z",
+      "quality": "public_date"
+    },
+    "npc_0006": {
+      "handle": "Krimbo",
+      "birth_date": "2002-09-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Krimbo&oldid=3288171",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-22T15:13:54Z",
+      "quality": "public_date"
+    },
+    "npc_0007": {
+      "handle": "Jame",
+      "birth_date": "1998-08-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jame&oldid=3413491",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T18:06:34Z",
+      "quality": "public_date"
+    },
+    "npc_0008": {
+      "handle": "FL1T",
+      "birth_date": "2000-12-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=FL1T&oldid=3385531",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-11T15:56:12Z",
+      "quality": "public_date"
+    },
+    "npc_0009": {
+      "handle": "n0rb3r7",
+      "birth_date": "2001-03-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=N0rb3r7&oldid=3385537",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-11T15:58:07Z",
+      "quality": "public_date"
+    },
+    "npc_0010": {
+      "handle": "fame",
+      "birth_date": "2003-03-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Fame&oldid=3416179",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-17T15:51:16Z",
+      "quality": "public_date"
+    },
+    "npc_0011": {
+      "handle": "neo",
+      "birth_date": "1987-06-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=NEO&oldid=3415273",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-16T14:50:06Z",
+      "quality": "public_date"
+    },
+    "npc_0012": {
+      "handle": "TaZ",
+      "birth_date": "1986-06-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TaZ&oldid=3379816",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-31T19:01:26Z",
+      "quality": "public_date"
+    },
+    "npc_0013": {
+      "handle": "tN1R",
+      "birth_date": "2001-02-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TN1R&oldid=3413485",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:58:56Z",
+      "quality": "public_date"
+    },
+    "npc_0014": {
+      "handle": "zweih",
+      "birth_date": "2007-09-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Zweih&oldid=3407790",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-28T20:05:33Z",
+      "quality": "public_date"
+    },
+    "npc_0015": {
+      "handle": "Aleksib",
+      "birth_date": "1997-03-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Aleksib&oldid=3388212",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-16T12:22:04Z",
+      "quality": "public_date"
+    },
+    "npc_0016": {
+      "handle": "makazze",
+      "birth_date": "2006-12-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Makazze&oldid=3381096",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T14:49:57Z",
+      "quality": "public_date"
+    },
+    "npc_0017": {
+      "handle": "sh1ro",
+      "birth_date": "2001-07-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sh1ro&oldid=3420586",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:32:16Z",
+      "quality": "public_date"
+    },
+    "npc_0018": {
+      "handle": "molodoy",
+      "birth_date": "2005-01-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Molodoy&oldid=3383477",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:32:09Z",
+      "quality": "public_date"
+    },
+    "npc_0019": {
+      "handle": "b1t",
+      "birth_date": "2003-01-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=B1t&oldid=3409760",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T04:46:35Z",
+      "quality": "public_date"
+    },
+    "npc_0020": {
+      "handle": "w0nderful",
+      "birth_date": "2004-12-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=W0nderful&oldid=3373868",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-18T08:32:51Z",
+      "quality": "public_date"
+    },
+    "npc_0021": {
+      "handle": "iM",
+      "birth_date": "1999-07-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=IM&oldid=3407789",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-28T20:02:33Z",
+      "quality": "public_date"
+    },
+    "npc_0022": {
+      "handle": "Jimpphat",
+      "birth_date": "2006-09-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jimpphat&oldid=3410073",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T18:19:41Z",
+      "quality": "public_date"
+    },
+    "npc_0023": {
+      "handle": "broky",
+      "birth_date": "2001-02-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Broky&oldid=3411506",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-08T04:28:14Z",
+      "quality": "public_date"
+    },
+    "npc_0024": {
+      "handle": "XANTARES",
+      "birth_date": "1995-08-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=XANTARES&oldid=3405319",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-23T13:53:26Z",
+      "quality": "public_date"
+    },
+    "npc_0025": {
+      "handle": "KSCERATO",
+      "birth_date": "1999-09-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=KSCERATO&oldid=3406940",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-27T03:44:22Z",
+      "quality": "public_date"
+    },
+    "npc_0026": {
+      "handle": "YEKINDAR",
+      "birth_date": "1999-10-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=YEKINDAR&oldid=3371111",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-10T18:12:37Z",
+      "quality": "public_date"
+    },
+    "npc_0027": {
+      "handle": "xertioN",
+      "birth_date": "2004-07-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=XertioN&oldid=3373542",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-17T12:24:39Z",
+      "quality": "public_date"
+    },
+    "npc_0028": {
+      "handle": "mezii",
+      "birth_date": "1998-10-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mezii&oldid=3397831",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-23T03:06:09Z",
+      "quality": "public_date"
+    },
+    "npc_0029": {
+      "handle": "malbsMd",
+      "birth_date": "2002-10-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=MalbsMd&oldid=3351488",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-29T12:07:52Z",
+      "quality": "public_date"
+    },
+    "npc_0030": {
+      "handle": "donk",
+      "birth_date": "2007-01-25",
+      "source": "https://liquipedia.net/counterstrike/Donk",
+      "quality": "public_date"
+    },
+    "npc_0031": {
+      "handle": "m0NESY",
+      "birth_date": "2005-05-01",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=M0NESY&oldid=3420943",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-26T13:36:54Z",
+      "quality": "public_date"
+    },
+    "npc_0032": {
+      "handle": "flameZ",
+      "birth_date": "2003-06-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=FlameZ&oldid=3405354",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-23T15:30:57Z",
+      "quality": "public_date"
+    },
+    "npc_0033": {
+      "handle": "frozen",
+      "birth_date": "2002-07-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Frozen&oldid=3368685",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T17:44:28Z",
+      "quality": "public_date"
+    },
+    "npc_0034": {
+      "handle": "Spinx",
+      "birth_date": "2000-09-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Spinx&oldid=3377817",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T18:17:08Z",
+      "quality": "public_date"
+    },
+    "npc_0035": {
+      "handle": "ZywOo",
+      "birth_date": "2000-11-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ZywOo&oldid=3373095",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-16T10:21:04Z",
+      "quality": "public_date"
+    },
+    "npc_0036": {
+      "handle": "apEX",
+      "birth_date": "1993-02-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ApEX&oldid=3390163",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T04:12:47Z",
+      "quality": "public_date"
+    },
+    "npc_0037": {
+      "handle": "Magisk",
+      "birth_date": "1998-03-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Magisk&oldid=3408461",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-30T17:36:23Z",
+      "quality": "public_date"
+    },
+    "npc_0038": {
+      "handle": "Twistzz",
+      "birth_date": "1999-11-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Twistzz&oldid=3409758",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T04:45:55Z",
+      "quality": "public_date"
+    },
+    "npc_0039": {
+      "handle": "NiKo",
+      "birth_date": "1997-02-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=NiKo&oldid=3409420",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-02T07:51:22Z",
+      "quality": "public_date"
+    },
+    "npc_0040": {
+      "handle": "ropz",
+      "birth_date": "1999-12-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ropz&oldid=3390162",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T03:07:47Z",
+      "quality": "public_date"
+    },
+    "npc_0041": {
+      "handle": "device",
+      "birth_date": "1995-09-08",
+      "source": "https://liquipedia.net/counterstrike/Dev1ce",
+      "quality": "public_date"
+    },
+    "npc_0042": {
+      "handle": "EliGE",
+      "birth_date": "1997-07-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=EliGE&oldid=3415308",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-16T15:43:07Z",
+      "quality": "public_date"
+    },
+    "npc_0043": {
+      "handle": "s1mple",
+      "birth_date": "1997-10-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=S1mple&oldid=3375735",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-22T17:11:21Z",
+      "quality": "public_date"
+    },
+    "npc_0044": {
+      "handle": "torzsi",
+      "birth_date": "2002-05-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Torzsi&oldid=3377814",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T18:07:40Z",
+      "quality": "public_date"
+    },
+    "npc_0045": {
+      "handle": "jcobbb",
+      "birth_date": "2004-01-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jcobbb&oldid=3368687",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T17:49:20Z",
+      "quality": "public_date"
+    },
+    "npc_0046": {
+      "handle": "910",
+      "birth_date": "2002-07-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=910&oldid=3352891",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T15:48:36Z",
+      "quality": "public_date"
+    },
+    "npc_0047": {
+      "handle": "bLitz",
+      "birth_date": "2001-06-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=BLitz&oldid=3406725",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-26T15:27:28Z",
+      "quality": "public_date"
+    },
+    "npc_0048": {
+      "handle": "controlez",
+      "birth_date": "1997-05-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Controlez&oldid=3412347",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T13:25:47Z",
+      "quality": "public_date"
+    },
+    "npc_0049": {
+      "handle": "mzinho",
+      "birth_date": "2007-06-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mzinho&oldid=3414866",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-15T19:19:28Z",
+      "quality": "public_date"
+    },
+    "npc_0050": {
+      "handle": "Techno",
+      "birth_date": "2005-05-20",
+      "source": "https://sqady.com/cs2/records/age/",
+      "quality": "public_date"
+    },
+    "npc_0051": {
+      "handle": "jottAAA",
+      "birth_date": "2002-07-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JottAAA&oldid=3414743",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-15T15:56:53Z",
+      "quality": "public_date"
+    },
+    "npc_0052": {
+      "handle": "MAJ3R",
+      "birth_date": "1991-01-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=MAJ3R&oldid=3409968",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T15:35:36Z",
+      "quality": "public_date"
+    },
+    "npc_0053": {
+      "handle": "Wicadia",
+      "birth_date": "2005-03-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Wicadia&oldid=3390191",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T09:05:32Z",
+      "quality": "public_date"
+    },
+    "npc_0054": {
+      "handle": "woxic",
+      "birth_date": "1998-09-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Woxic&oldid=3397801",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T22:55:06Z",
+      "quality": "public_date"
+    },
+    "npc_0055": {
+      "handle": "alex666",
+      "birth_date": "2001-08-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Alex666&oldid=3352910",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T16:18:27Z",
+      "quality": "public_date"
+    },
+    "npc_0056": {
+      "handle": "esenthial",
+      "birth_date": "2006-02-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Esenthial&oldid=3352908",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T16:14:29Z",
+      "quality": "public_date"
+    },
+    "npc_0057": {
+      "handle": "headtr1ck",
+      "birth_date": "2004-06-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Headtr1ck&oldid=3420596",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:49:08Z",
+      "quality": "public_date"
+    },
+    "npc_0058": {
+      "handle": "kensizor",
+      "birth_date": "2006-02-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kensizor&oldid=3352913",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T16:22:35Z",
+      "quality": "public_date"
+    },
+    "npc_0059": {
+      "handle": "npl",
+      "birth_date": "2005-07-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Npl&oldid=3418886",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T12:05:38Z",
+      "quality": "public_date"
+    },
+    "npc_0060": {
+      "handle": "dumau",
+      "birth_date": "2003-11-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dumau&oldid=3377413",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-26T16:48:31Z",
+      "quality": "public_date"
+    },
+    "npc_0061": {
+      "handle": "latto",
+      "birth_date": "2002-12-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Latto&oldid=3383334",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-06T21:43:23Z",
+      "quality": "public_date"
+    },
+    "npc_0062": {
+      "handle": "lux",
+      "birth_date": "2002-04-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lux&oldid=3408883",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T09:17:20Z",
+      "quality": "public_date"
+    },
+    "npc_0063": {
+      "handle": "n1ssim",
+      "birth_date": "2001-04-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=N1ssim&oldid=3412088",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T18:14:20Z",
+      "quality": "public_date"
+    },
+    "npc_0064": {
+      "handle": "saadzin",
+      "birth_date": "2004-05-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Saadzin&oldid=3412800",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T12:04:01Z",
+      "quality": "public_date"
+    },
+    "npc_0065": {
+      "handle": "HeavyGod",
+      "birth_date": "2002-07-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HeavyGod&oldid=3372811",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-15T15:21:58Z",
+      "quality": "public_date"
+    },
+    "npc_0066": {
+      "handle": "huNter-",
+      "birth_date": "1996-01-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HuNter-&oldid=3361132",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T15:02:16Z",
+      "quality": "public_date"
+    },
+    "npc_0067": {
+      "handle": "MATYS",
+      "birth_date": "2002-04-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Matys&oldid=3384812",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T19:02:40Z",
+      "quality": "public_date"
+    },
+    "npc_0068": {
+      "handle": "SunPayus",
+      "birth_date": "1998-11-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SunPayus&oldid=3406260",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-25T14:07:14Z",
+      "quality": "public_date"
+    },
+    "npc_0069": {
+      "handle": "NAF",
+      "birth_date": "1997-11-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=NAF&oldid=3407481",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-28T11:15:57Z",
+      "quality": "public_date"
+    },
+    "npc_0070": {
+      "handle": "NertZ",
+      "birth_date": "1999-07-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=NertZ&oldid=3361146",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T15:32:56Z",
+      "quality": "public_date"
+    },
+    "npc_0071": {
+      "handle": "siuhy",
+      "birth_date": "2002-08-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Siuhy&oldid=3418963",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T16:08:40Z",
+      "quality": "public_date"
+    },
+    "npc_0072": {
+      "handle": "ultimate",
+      "birth_date": "2003-11-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ultimate&oldid=3411987",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T13:28:59Z",
+      "quality": "public_date"
+    },
+    "npc_0073": {
+      "handle": "bodyy",
+      "birth_date": "1997-01-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bodyy&oldid=3366348",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T17:25:01Z",
+      "quality": "public_date"
+    },
+    "npc_0074": {
+      "handle": "Ex3rcice",
+      "birth_date": "2000-02-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ex3rcice&oldid=3405955",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-24T12:12:23Z",
+      "quality": "public_date"
+    },
+    "npc_0075": {
+      "handle": "Graviti",
+      "birth_date": "2003-11-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Graviti&oldid=3377799",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T17:33:36Z",
+      "quality": "public_date"
+    },
+    "npc_0076": {
+      "handle": "Lucky",
+      "birth_date": "1998-04-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lucky_(French_player)&oldid=3356038",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-05T22:58:49Z",
+      "quality": "public_date"
+    },
+    "npc_0077": {
+      "handle": "Maka",
+      "birth_date": "1997-07-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Maka&oldid=3411079",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-06T10:26:01Z",
+      "quality": "public_date"
+    },
+    "npc_0078": {
+      "handle": "HooXi",
+      "birth_date": "1995-05-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HooXi&oldid=3384288",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-08T18:51:35Z",
+      "quality": "public_date"
+    },
+    "npc_0079": {
+      "handle": "Staehr",
+      "birth_date": "2004-07-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Staehr&oldid=3368676",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T17:20:16Z",
+      "quality": "public_date"
+    },
+    "npc_0080": {
+      "handle": "AW",
+      "birth_date": "2006-01-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AW&oldid=3374919",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-20T15:15:53Z",
+      "quality": "public_date"
+    },
+    "npc_0081": {
+      "handle": "BELCHONOKK",
+      "birth_date": "2004-01-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=BELCHONOKK&oldid=3416180",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-17T15:52:00Z",
+      "quality": "public_date"
+    },
+    "npc_0082": {
+      "handle": "nota",
+      "birth_date": "2007-04-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nota&oldid=3413494",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T18:08:53Z",
+      "quality": "public_date"
+    },
+    "npc_0083": {
+      "handle": "xiELO",
+      "birth_date": "2006-01-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=XiELO&oldid=3413496",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T18:11:43Z",
+      "quality": "public_date"
+    },
+    "npc_0084": {
+      "handle": "Alkaren",
+      "birth_date": "2007-06-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Alkaren&oldid=3413828",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-13T15:50:01Z",
+      "quality": "public_date"
+    },
+    "npc_0085": {
+      "handle": "LNZ",
+      "birth_date": "2002-10-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=LNZ&oldid=3413459",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:23:52Z",
+      "quality": "public_date"
+    },
+    "npc_0086": {
+      "handle": "nilo",
+      "birth_date": "2005-01-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nilo&oldid=3361209",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T16:42:49Z",
+      "quality": "public_date"
+    },
+    "npc_0087": {
+      "handle": "xfl0ud",
+      "birth_date": "2002-12-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Xfl0ud&oldid=3411372",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T15:46:49Z",
+      "quality": "public_date"
+    },
+    "npc_0088": {
+      "handle": "yxngstxr",
+      "birth_date": "2004-10-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Yxngstxr&oldid=3411304",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T11:44:14Z",
+      "quality": "public_date"
+    },
+    "npc_0089": {
+      "handle": "dav1deuS",
+      "birth_date": "2000-06-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dav1deuS&oldid=3383385",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T01:30:45Z",
+      "quality": "public_date"
+    },
+    "npc_0090": {
+      "handle": "dgt",
+      "birth_date": "2001-05-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dgt&oldid=3352978",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T17:32:42Z",
+      "quality": "public_date"
+    },
+    "npc_0091": {
+      "handle": "nqz",
+      "birth_date": "2005-01-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nqz&oldid=3406765",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-26T16:03:32Z",
+      "quality": "public_date"
+    },
+    "npc_0092": {
+      "handle": "cmtry",
+      "birth_date": "2007-09-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cmtry&oldid=3368709",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T18:16:04Z",
+      "quality": "public_date"
+    },
+    "npc_0093": {
+      "handle": "dem0n",
+      "birth_date": "2007-10-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dem0n&oldid=3390193",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T09:09:40Z",
+      "quality": "public_date"
+    },
+    "npc_0094": {
+      "handle": "dziugss",
+      "birth_date": "2008-09-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dziugss&oldid=3382685",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-06T09:02:46Z",
+      "quality": "public_date"
+    },
+    "npc_0095": {
+      "handle": "Krabeni",
+      "birth_date": "2005-04-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Krabeni&oldid=3390195",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T09:12:29Z",
+      "quality": "public_date"
+    },
+    "npc_0096": {
+      "handle": "lauNX",
+      "birth_date": "2005-05-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=LauNX&oldid=3411283",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T09:48:02Z",
+      "quality": "public_date"
+    },
+    "npc_0097": {
+      "handle": "Maden",
+      "birth_date": "1998-11-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Maden&oldid=3366656",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-29T18:00:45Z",
+      "quality": "public_date"
+    },
+    "npc_0098": {
+      "handle": "r1nkle",
+      "birth_date": "2004-10-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=R1nkle&oldid=3406272",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-25T14:33:26Z",
+      "quality": "public_date"
+    },
+    "npc_0099": {
+      "handle": "sjuush",
+      "birth_date": "1999-01-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sjuush&oldid=3352926",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T16:34:48Z",
+      "quality": "public_date"
+    },
+    "npc_0100": {
+      "handle": "Snappi",
+      "birth_date": "1990-06-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Snappi&oldid=3384666",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T14:09:31Z",
+      "quality": "public_date"
+    },
+    "npc_0101": {
+      "handle": "xKacpersky",
+      "birth_date": "2006-10-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=XKacpersky&oldid=3406690",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-26T13:06:04Z",
+      "quality": "public_date"
+    },
+    "npc_0102": {
+      "handle": "Grim",
+      "birth_date": "2000-11-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Grim&oldid=3377775",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T16:49:04Z",
+      "quality": "public_date"
+    },
+    "npc_0103": {
+      "handle": "hallzerk",
+      "birth_date": "2000-07-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Hallzerk&oldid=3412095",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T18:39:24Z",
+      "quality": "public_date"
+    },
+    "npc_0104": {
+      "handle": "JT",
+      "birth_date": "1999-04-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JT&oldid=3419271",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-22T11:35:08Z",
+      "quality": "public_date"
+    },
+    "npc_0105": {
+      "handle": "Kvem",
+      "birth_date": "2001-08-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kvem&oldid=3410037",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T17:16:14Z",
+      "quality": "public_date"
+    },
+    "npc_0106": {
+      "handle": "nicx",
+      "birth_date": "2004-11-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nicx&oldid=3411848",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T06:01:34Z",
+      "quality": "public_date"
+    },
+    "npc_0107": {
+      "handle": "Ag1l",
+      "birth_date": "2003-03-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ag1l&oldid=3408054",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-29T16:16:17Z",
+      "quality": "public_date"
+    },
+    "npc_0108": {
+      "handle": "aragornN",
+      "birth_date": "2002-05-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AragornN&oldid=3420575",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:16:46Z",
+      "quality": "public_date"
+    },
+    "npc_0109": {
+      "handle": "krazy",
+      "birth_date": "2003-12-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Krazy&oldid=3410078",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T18:45:32Z",
+      "quality": "public_date"
+    },
+    "npc_0110": {
+      "handle": "MUTiRiS",
+      "birth_date": "1992-12-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=MUTiRiS&oldid=3420574",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:12:19Z",
+      "quality": "public_date"
+    },
+    "npc_0111": {
+      "handle": "story",
+      "birth_date": "2002-04-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Story&oldid=3412497",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T17:42:58Z",
+      "quality": "public_date"
+    },
+    "npc_0112": {
+      "handle": "br0",
+      "birth_date": "2002-05-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Br0&oldid=3410829",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-05T16:03:50Z",
+      "quality": "public_date"
+    },
+    "npc_0113": {
+      "handle": "Jeorge",
+      "birth_date": "2003-04-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jeorge&oldid=3420607",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T16:02:36Z",
+      "quality": "public_date"
+    },
+    "npc_0114": {
+      "handle": "oSee",
+      "birth_date": "1999-05-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=OSee&oldid=3412063",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T17:08:37Z",
+      "quality": "public_date"
+    },
+    "npc_0115": {
+      "handle": "Sonic",
+      "birth_date": "1998-12-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sonic_(South_African_player)&oldid=3413432",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T16:53:20Z",
+      "quality": "public_date"
+    },
+    "npc_0116": {
+      "handle": "hypex",
+      "birth_date": "2003-12-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Hypex&oldid=3368697",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T18:03:16Z",
+      "quality": "public_date"
+    },
+    "npc_0117": {
+      "handle": "Tauson",
+      "birth_date": "2005-08-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Tauson&oldid=3373462",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-17T09:24:38Z",
+      "quality": "public_date"
+    },
+    "npc_0118": {
+      "handle": "ztr",
+      "birth_date": "2003-08-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ztr&oldid=3420587",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:33:32Z",
+      "quality": "public_date"
+    },
+    "npc_0119": {
+      "handle": "chelo",
+      "birth_date": "1998-06-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Chelo&oldid=3383991",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T22:25:13Z",
+      "quality": "public_date"
+    },
+    "npc_0120": {
+      "handle": "noway",
+      "birth_date": "2005-05-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Noway&oldid=3371801",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-12T14:49:35Z",
+      "quality": "public_date"
+    },
+    "npc_0121": {
+      "handle": "skullz",
+      "birth_date": "2002-04-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Skullz&oldid=3332228",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-23T22:09:13Z",
+      "quality": "public_date"
+    },
+    "npc_0122": {
+      "handle": "try",
+      "birth_date": "2004-09-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Try&oldid=3413055",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T02:28:11Z",
+      "quality": "public_date"
+    },
+    "npc_0123": {
+      "handle": "VINI",
+      "birth_date": "1999-05-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=VINI&oldid=3294926",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-26T11:10:40Z",
+      "quality": "public_date"
+    },
+    "npc_0124": {
+      "handle": "ArtFr0st",
+      "birth_date": "2001-11-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ArtFr0st&oldid=3416183",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-17T15:53:24Z",
+      "quality": "public_date"
+    },
+    "npc_0125": {
+      "handle": "Boombl4",
+      "birth_date": "1998-12-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Boombl4&oldid=3361242",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T17:10:03Z",
+      "quality": "public_date"
+    },
+    "npc_0126": {
+      "handle": "d1Ledez",
+      "birth_date": "2003-07-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=D1Ledez&oldid=3413465",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:41:22Z",
+      "quality": "public_date"
+    },
+    "npc_0127": {
+      "handle": "Magnojez",
+      "birth_date": "2004-10-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Magnojez&oldid=3361232",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T17:05:17Z",
+      "quality": "public_date"
+    },
+    "npc_0128": {
+      "handle": "S1ren",
+      "birth_date": "2002-07-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=S1ren&oldid=3415314",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-16T15:46:38Z",
+      "quality": "public_date"
+    },
+    "npc_0129": {
+      "handle": "dav1g",
+      "birth_date": "2001-06-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dav1g&oldid=3352627",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T10:03:27Z",
+      "quality": "public_date"
+    },
+    "npc_0130": {
+      "handle": "MartinezSa",
+      "birth_date": "2001-01-29",
+      "source": "https://liquipedia.net/counterstrike/Martinez",
+      "quality": "public_date"
+    },
+    "npc_0131": {
+      "handle": "mopoz",
+      "birth_date": "1996-08-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mopoz&oldid=3361273",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T17:31:51Z",
+      "quality": "public_date"
+    },
+    "npc_0132": {
+      "handle": "sausol",
+      "birth_date": "2000-05-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sausol&oldid=3379224",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-31T00:16:50Z",
+      "quality": "public_date"
+    },
+    "npc_0133": {
+      "handle": "dukefissura",
+      "birth_date": "1996-06-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dukefissura&oldid=3396733",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T16:26:39Z",
+      "quality": "public_date"
+    },
+    "npc_0134": {
+      "handle": "frontales",
+      "birth_date": "2002-08-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Frontales&oldid=3366388",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T18:16:04Z",
+      "quality": "public_date"
+    },
+    "npc_0135": {
+      "handle": "kAlash",
+      "birth_date": "2004-05-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=KAlash&oldid=3376792",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-25T09:05:44Z",
+      "quality": "public_date"
+    },
+    "npc_0136": {
+      "handle": "mizu",
+      "birth_date": "2004-01-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mizu_(Russian_player)&oldid=3366381",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T18:10:51Z",
+      "quality": "public_date"
+    },
+    "npc_0137": {
+      "handle": "JBa",
+      "birth_date": "2004-06-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JBa&oldid=3385123",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T14:57:06Z",
+      "quality": "public_date"
+    },
+    "npc_0138": {
+      "handle": "s1n",
+      "birth_date": "2002-03-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=S1n&oldid=3380971",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T09:44:00Z",
+      "quality": "public_date"
+    },
+    "npc_0139": {
+      "handle": "slaxz-",
+      "birth_date": "1998-11-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Slaxz-&oldid=3377755",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T16:21:18Z",
+      "quality": "public_date"
+    },
+    "npc_0140": {
+      "handle": "Swisher",
+      "birth_date": "1998-09-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Swisher&oldid=3377754",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T16:18:31Z",
+      "quality": "public_date"
+    },
+    "npc_0141": {
+      "handle": "blameF",
+      "birth_date": "1997-06-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=BlameF&oldid=3388214",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-16T12:30:53Z",
+      "quality": "public_date"
+    },
+    "npc_0142": {
+      "handle": "fEAR",
+      "birth_date": "2000-11-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Fear&oldid=3279157",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-20T10:32:19Z",
+      "quality": "public_date"
+    },
+    "npc_0143": {
+      "handle": "jackasmo",
+      "birth_date": "2007-05-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jackasmo&oldid=3405407",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-23T17:27:43Z",
+      "quality": "public_date"
+    },
+    "npc_0144": {
+      "handle": "jambo",
+      "birth_date": "2004-10-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jambo&oldid=3287108",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-22T07:43:48Z",
+      "quality": "public_date"
+    },
+    "npc_0145": {
+      "handle": "bobeksde",
+      "birth_date": "2003-11-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bobeksde&oldid=3385841",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-12T11:07:33Z",
+      "quality": "public_date"
+    },
+    "npc_0146": {
+      "handle": "dex",
+      "birth_date": "2001-07-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dex&oldid=3410784",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-05T13:54:25Z",
+      "quality": "public_date"
+    },
+    "npc_0147": {
+      "handle": "JW",
+      "birth_date": "1995-02-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JW&oldid=3366312",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T15:44:11Z",
+      "quality": "public_date"
+    },
+    "npc_0148": {
+      "handle": "nitr0",
+      "birth_date": "1995-08-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nitr0&oldid=3414759",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-15T16:11:47Z",
+      "quality": "public_date"
+    },
+    "npc_0149": {
+      "handle": "maxster",
+      "birth_date": "2004-08-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Maxster&oldid=3366321",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T16:00:57Z",
+      "quality": "public_date"
+    },
+    "npc_0150": {
+      "handle": "Ro1f",
+      "birth_date": "2004-07-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ro1f&oldid=3366317",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T15:55:41Z",
+      "quality": "public_date"
+    },
+    "npc_0151": {
+      "handle": "INS",
+      "birth_date": "1998-09-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=INS&oldid=3412492",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T17:14:37Z",
+      "quality": "public_date"
+    },
+    "npc_0152": {
+      "handle": "jks",
+      "birth_date": "1995-12-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jks&oldid=3412496",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T17:38:24Z",
+      "quality": "public_date"
+    },
+    "npc_0153": {
+      "handle": "nettik",
+      "birth_date": "2003-07-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nettik&oldid=3412495",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T17:33:33Z",
+      "quality": "public_date"
+    },
+    "npc_0154": {
+      "handle": "regali",
+      "birth_date": "2002-08-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Regali&oldid=3359556",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-14T15:08:58Z",
+      "quality": "public_date"
+    },
+    "npc_0155": {
+      "handle": "Vexite",
+      "birth_date": "2004-09-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Vexite&oldid=3412494",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T17:29:18Z",
+      "quality": "public_date"
+    },
+    "npc_0156": {
+      "handle": "kashl1d",
+      "birth_date": "2006-11-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kashl1d&oldid=3375272",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-21T15:20:53Z",
+      "quality": "public_date"
+    },
+    "npc_0157": {
+      "handle": "qw1nk1",
+      "birth_date": "2008-04-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Qw1nk1&oldid=3375270",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-21T15:19:27Z",
+      "quality": "public_date"
+    },
+    "npc_0158": {
+      "handle": "relaxxie",
+      "birth_date": "2004-12-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Relaxxie&oldid=3363323",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-22T17:40:54Z",
+      "quality": "public_date"
+    },
+    "npc_0159": {
+      "handle": "X5G7V",
+      "birth_date": "2003-06-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=X5G7V&oldid=3388965",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-18T09:17:25Z",
+      "quality": "public_date"
+    },
+    "npc_0160": {
+      "handle": "xeedo",
+      "birth_date": "2007-01-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Xeedo&oldid=3374978",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-20T16:54:27Z",
+      "quality": "public_date"
+    },
+    "npc_0161": {
+      "handle": "bnox",
+      "birth_date": "2000-04-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bnox&oldid=3411711",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-08T17:24:04Z",
+      "quality": "public_date"
+    },
+    "npc_0162": {
+      "handle": "cej0t",
+      "birth_date": "2007-02-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cej0t&oldid=3411158",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-06T16:46:50Z",
+      "quality": "public_date"
+    },
+    "npc_0163": {
+      "handle": "kraghen",
+      "birth_date": "2002-07-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kraghen&oldid=3420645",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T17:09:53Z",
+      "quality": "public_date"
+    },
+    "npc_0164": {
+      "handle": "raalz",
+      "birth_date": "1995-07-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Raalz&oldid=3361291",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T17:53:05Z",
+      "quality": "public_date"
+    },
+    "npc_0165": {
+      "handle": "shield",
+      "birth_date": "2003-01-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Shield&oldid=3371885",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-12T18:12:07Z",
+      "quality": "public_date"
+    },
+    "npc_0166": {
+      "handle": "max",
+      "birth_date": "1999-06-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Max&oldid=3413458",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:23:30Z",
+      "quality": "public_date"
+    },
+    "npc_0167": {
+      "handle": "FreeZe",
+      "birth_date": "1998-07-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=FreeZe&oldid=3420145",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-24T14:44:30Z",
+      "quality": "public_date"
+    },
+    "npc_0168": {
+      "handle": "gr1ks",
+      "birth_date": "2005-10-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Gr1ks&oldid=3382697",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-06T09:30:37Z",
+      "quality": "public_date"
+    },
+    "npc_0169": {
+      "handle": "JDC",
+      "birth_date": "2000-04-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JDC&oldid=3366573",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-29T15:03:23Z",
+      "quality": "public_date"
+    },
+    "npc_0170": {
+      "handle": "prosus",
+      "birth_date": "2003-03-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Prosus&oldid=3311936",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-01-09T20:53:46Z",
+      "quality": "public_date"
+    },
+    "npc_0171": {
+      "handle": "Anlelele",
+      "birth_date": "2000-11-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Anlelele&oldid=3418482",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-20T09:14:56Z",
+      "quality": "public_date"
+    },
+    "npc_0172": {
+      "handle": "nut nut",
+      "birth_date": "2005-11-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nut_nut&oldid=3416199",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-17T16:06:06Z",
+      "quality": "public_date"
+    },
+    "npc_0173": {
+      "handle": "sirah",
+      "birth_date": "2006-11-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sirah&oldid=3366354",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T17:43:06Z",
+      "quality": "public_date"
+    },
+    "npc_0174": {
+      "handle": "TMB",
+      "birth_date": "2002-02-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TMB&oldid=3371701",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-12T09:25:07Z",
+      "quality": "public_date"
+    },
+    "npc_0175": {
+      "handle": "afro",
+      "birth_date": "1999-06-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Afro&oldid=3408884",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T09:17:29Z",
+      "quality": "public_date"
+    },
+    "npc_0176": {
+      "handle": "AZUWU",
+      "birth_date": "2003-11-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AZUWU&oldid=3408885",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T09:17:31Z",
+      "quality": "public_date"
+    },
+    "npc_0177": {
+      "handle": "Bymas",
+      "birth_date": "2003-08-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bymas&oldid=3408886",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T09:17:33Z",
+      "quality": "public_date"
+    },
+    "npc_0178": {
+      "handle": "Gizmy",
+      "birth_date": "2004-02-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Gizmy&oldid=3409250",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T16:25:49Z",
+      "quality": "public_date"
+    },
+    "npc_0179": {
+      "handle": "ryu",
+      "birth_date": "2004-07-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ryu_(Lithuanian_player)&oldid=3324093",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-07T12:41:27Z",
+      "quality": "public_date"
+    },
+    "npc_0180": {
+      "handle": "arT",
+      "birth_date": "1996-03-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ArT&oldid=3377742",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T15:37:43Z",
+      "quality": "public_date"
+    },
+    "npc_0181": {
+      "handle": "decenty",
+      "birth_date": "2004-03-01",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Decenty&oldid=3334531",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-01T00:31:12Z",
+      "quality": "public_date"
+    },
+    "npc_0182": {
+      "handle": "kye",
+      "birth_date": "2004-10-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kye&oldid=3385338",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-11T02:27:32Z",
+      "quality": "public_date"
+    },
+    "npc_0183": {
+      "handle": "Lake",
+      "birth_date": "2004-10-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lake&oldid=3377757",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T16:27:22Z",
+      "quality": "public_date"
+    },
+    "npc_0184": {
+      "handle": "Lucaozy",
+      "birth_date": "2001-10-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lucaozy&oldid=3384878",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T21:24:19Z",
+      "quality": "public_date"
+    },
+    "npc_0185": {
+      "handle": "zevy",
+      "birth_date": "2001-05-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Zevy&oldid=3378970",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-30T14:05:21Z",
+      "quality": "public_date"
+    },
+    "npc_0186": {
+      "handle": "myltsi",
+      "birth_date": "2004-09-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Myltsi&oldid=3413454",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:22:02Z",
+      "quality": "public_date"
+    },
+    "npc_0187": {
+      "handle": "Neityu",
+      "birth_date": "2005-08-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Neityu&oldid=3368689",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T17:56:11Z",
+      "quality": "public_date"
+    },
+    "npc_0188": {
+      "handle": "podi",
+      "birth_date": "2004-08-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Podi&oldid=3414267",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-14T14:04:13Z",
+      "quality": "public_date"
+    },
+    "npc_0189": {
+      "handle": "rigoN",
+      "birth_date": "1999-10-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=RigoN&oldid=3409340",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T19:40:18Z",
+      "quality": "public_date"
+    },
+    "npc_0190": {
+      "handle": "beastik",
+      "birth_date": "1998-01-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Beastik&oldid=3371683",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-12T08:36:42Z",
+      "quality": "public_date"
+    },
+    "npc_0191": {
+      "handle": "kisserek",
+      "birth_date": "2003-04-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kisserek&oldid=3368238",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-03T15:24:42Z",
+      "quality": "public_date"
+    },
+    "npc_0192": {
+      "handle": "Pepo",
+      "birth_date": "2004-08-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Pepo&oldid=3384805",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T18:56:27Z",
+      "quality": "public_date"
+    },
+    "npc_0193": {
+      "handle": "SHOCK",
+      "birth_date": "2000-10-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SHOCK&oldid=3416952",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-18T15:53:38Z",
+      "quality": "public_date"
+    },
+    "npc_0194": {
+      "handle": "stressarN",
+      "birth_date": "2002-12-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=StressarN&oldid=3380149",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-01T16:33:58Z",
+      "quality": "public_date"
+    },
+    "npc_0195": {
+      "handle": "buda",
+      "birth_date": "2003-02-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Buda&oldid=3365853",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T14:59:57Z",
+      "quality": "public_date"
+    },
+    "npc_0196": {
+      "handle": "cass1n",
+      "birth_date": "2002-03-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cass1n&oldid=3365851",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T14:53:07Z",
+      "quality": "public_date"
+    },
+    "npc_0197": {
+      "handle": "Noktse",
+      "birth_date": "1993-01-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Noktse&oldid=3339021",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-09T01:29:25Z",
+      "quality": "public_date"
+    },
+    "npc_0198": {
+      "handle": "timo",
+      "birth_date": "2004-07-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Timo&oldid=3365852",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T14:55:27Z",
+      "quality": "public_date"
+    },
+    "npc_0199": {
+      "handle": "tomaszin",
+      "birth_date": "2004-02-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Tomaszin&oldid=3365844",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T14:49:39Z",
+      "quality": "public_date"
+    },
+    "npc_0200": {
+      "handle": "avid",
+      "birth_date": "2002-04-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Avid&oldid=3366306",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T15:27:53Z",
+      "quality": "public_date"
+    },
+    "npc_0201": {
+      "handle": "eraa",
+      "birth_date": "2001-08-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Eraa&oldid=3366310",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T15:36:56Z",
+      "quality": "public_date"
+    },
+    "npc_0202": {
+      "handle": "poiii",
+      "birth_date": "2006-09-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Poiii&oldid=3366353",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T17:40:17Z",
+      "quality": "public_date"
+    },
+    "npc_0203": {
+      "handle": "twist",
+      "birth_date": "1994-12-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Twist&oldid=3412220",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T05:48:49Z",
+      "quality": "public_date"
+    },
+    "npc_0204": {
+      "handle": "upE",
+      "birth_date": "2004-05-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=UpE&oldid=3371799",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-12T14:48:24Z",
+      "quality": "public_date"
+    },
+    "npc_0205": {
+      "handle": "bajmi",
+      "birth_date": "2002-07-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bajmi&oldid=3418503",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-20T11:17:33Z",
+      "quality": "public_date"
+    },
+    "npc_0206": {
+      "handle": "moonwalk",
+      "birth_date": "2003-02-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Moonwalk&oldid=3365888",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T15:49:59Z",
+      "quality": "public_date"
+    },
+    "npc_0207": {
+      "handle": "olimp",
+      "birth_date": "2000-02-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Olimp&oldid=3387872",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-15T16:22:08Z",
+      "quality": "public_date"
+    },
+    "npc_0208": {
+      "handle": "reiko",
+      "birth_date": "1999-09-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Reiko&oldid=3384909",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T01:03:06Z",
+      "quality": "public_date"
+    },
+    "npc_0209": {
+      "handle": "SaMey",
+      "birth_date": "2000-01-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SaMey&oldid=3365878",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T15:31:00Z",
+      "quality": "public_date"
+    },
+    "npc_0210": {
+      "handle": "alpha",
+      "birth_date": "2004-10-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Alpha&oldid=3320500",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-01-30T14:17:25Z",
+      "quality": "public_date"
+    },
+    "npc_0211": {
+      "handle": "bl1x1",
+      "birth_date": "2006-02-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Bl1x1&oldid=3329713",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-18T16:56:19Z",
+      "quality": "public_date"
+    },
+    "npc_0212": {
+      "handle": "glowiing",
+      "birth_date": "1993-12-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Glowiing&oldid=3381528",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T07:13:08Z",
+      "quality": "public_date"
+    },
+    "npc_0213": {
+      "handle": "notineki",
+      "birth_date": "2005-05-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Notineki&oldid=3368068",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-03T00:26:56Z",
+      "quality": "public_date"
+    },
+    "npc_0214": {
+      "handle": "zorte",
+      "birth_date": "1998-05-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Zorte&oldid=3377566",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T08:17:37Z",
+      "quality": "public_date"
+    },
+    "npc_0215": {
+      "handle": "C4LLM3SU3",
+      "birth_date": "2004-03-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=C4LLM3SU3&oldid=3412919",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T17:14:45Z",
+      "quality": "public_date"
+    },
+    "npc_0216": {
+      "handle": "EmiliaQAQ",
+      "birth_date": "2004-08-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=EmiliaQAQ&oldid=3412912",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T17:06:57Z",
+      "quality": "public_date"
+    },
+    "npc_0217": {
+      "handle": "Starry",
+      "birth_date": "2005-01-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Starry&oldid=3412917",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T17:11:49Z",
+      "quality": "public_date"
+    },
+    "npc_0218": {
+      "handle": "Westmelon",
+      "birth_date": "2001-02-04",
+      "source": "https://liquipedia.net/counterstrike/Westmelon",
+      "quality": "public_date"
+    },
+    "npc_0219": {
+      "handle": "z4kr",
+      "birth_date": "2002-11-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Z4kr&oldid=3412902",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T17:01:46Z",
+      "quality": "public_date"
+    },
+    "npc_0220": {
+      "handle": "AntyVirus",
+      "birth_date": "2003-04-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AntyVirus&oldid=3380940",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T00:12:33Z",
+      "quality": "public_date"
+    },
+    "npc_0221": {
+      "handle": "fanatyk",
+      "birth_date": "1999-10-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Fanatyk&oldid=3387858",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-15T16:12:21Z",
+      "quality": "public_date"
+    },
+    "npc_0222": {
+      "handle": "Frontsiderr",
+      "birth_date": "2000-12-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Frontsiderr&oldid=3373995",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-18T12:59:33Z",
+      "quality": "public_date"
+    },
+    "npc_0223": {
+      "handle": "SpavaQu",
+      "birth_date": "2003-01-01",
+      "source": "https://www.hltv.org/player/24179/spavaqu",
+      "quality": "estimated_year",
+      "note": "HLTV age 23 reported in 2026; January 1 is a simulation placeholder."
+    },
+    "npc_0224": {
+      "handle": "suonko",
+      "birth_date": "2000-12-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Suonko&oldid=3379201",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-30T21:36:06Z",
+      "quality": "public_date"
+    },
+    "npc_0225": {
+      "handle": "cairne",
+      "birth_date": "2002-10-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cairne&oldid=3409092",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T14:07:23Z",
+      "quality": "public_date"
+    },
+    "npc_0226": {
+      "handle": "Dawy",
+      "birth_date": "2007-09-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dawy&oldid=3373881",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-18T08:58:44Z",
+      "quality": "public_date"
+    },
+    "npc_0227": {
+      "handle": "Flierax",
+      "birth_date": "2005-12-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Flierax&oldid=3338507",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-08T11:04:57Z",
+      "quality": "public_date"
+    },
+    "npc_0228": {
+      "handle": "onic",
+      "birth_date": "2005-01-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Onic&oldid=3420591",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:43:38Z",
+      "quality": "public_date"
+    },
+    "npc_0229": {
+      "handle": "zeRRoFIX",
+      "birth_date": "2007-04-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ZeRRoFIX&oldid=3420593",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:46:12Z",
+      "quality": "public_date"
+    },
+    "npc_0230": {
+      "handle": "doc",
+      "birth_date": "2002-09-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Doc&oldid=3418721",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T00:32:59Z",
+      "quality": "public_date"
+    },
+    "npc_0231": {
+      "handle": "gafolo",
+      "birth_date": "2002-04-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Gafolo&oldid=3418719",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T00:30:40Z",
+      "quality": "public_date"
+    },
+    "npc_0232": {
+      "handle": "koala",
+      "birth_date": "2005-02-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Koala&oldid=3418722",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T00:33:58Z",
+      "quality": "public_date"
+    },
+    "npc_0233": {
+      "handle": "maxxkor",
+      "birth_date": "2002-10-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Maxxkor&oldid=3418744",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T03:10:01Z",
+      "quality": "public_date"
+    },
+    "npc_0234": {
+      "handle": "rdnzao",
+      "birth_date": "2003-04-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Rdnzao&oldid=3418720",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-21T00:31:57Z",
+      "quality": "public_date"
+    },
+    "npc_0235": {
+      "handle": "adamb",
+      "birth_date": "2005-01-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Adamb&oldid=3366343",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T17:04:09Z",
+      "quality": "public_date"
+    },
+    "npc_0236": {
+      "handle": "arrozdoce",
+      "birth_date": "2002-07-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Arrozdoce&oldid=3415266",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-16T14:44:22Z",
+      "quality": "public_date"
+    },
+    "npc_0237": {
+      "handle": "Chr1zN",
+      "birth_date": "2006-08-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Chr1zN&oldid=3380972",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T09:45:25Z",
+      "quality": "public_date"
+    },
+    "npc_0238": {
+      "handle": "nicoodoz",
+      "birth_date": "2000-08-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nicoodoz&oldid=3409957",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T15:28:24Z",
+      "quality": "public_date"
+    },
+    "npc_0239": {
+      "handle": "spooke",
+      "birth_date": "2001-08-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Spooke&oldid=3366342",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T17:01:29Z",
+      "quality": "public_date"
+    },
+    "npc_0240": {
+      "handle": "ICY",
+      "birth_date": "2005-06-01",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ICY&oldid=3380220",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-01T17:50:29Z",
+      "quality": "public_date"
+    },
+    "npc_0241": {
+      "handle": "Perfecto",
+      "birth_date": "1999-11-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Perfecto&oldid=3322912",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-04T09:31:09Z",
+      "quality": "public_date"
+    },
+    "npc_0242": {
+      "handle": "tO0RO",
+      "birth_date": "2007-09-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TO0RO&oldid=3362725",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-21T12:50:30Z",
+      "quality": "public_date"
+    },
+    "npc_0243": {
+      "handle": "brnz4n",
+      "birth_date": "2003-08-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Brnz4n&oldid=3413441",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:07:26Z",
+      "quality": "public_date"
+    },
+    "npc_0244": {
+      "handle": "exit",
+      "birth_date": "1996-08-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Exit&oldid=3365902",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T16:04:37Z",
+      "quality": "public_date"
+    },
+    "npc_0245": {
+      "handle": "insani",
+      "birth_date": "2004-04-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Insani&oldid=3413444",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:16:06Z",
+      "quality": "public_date"
+    },
+    "npc_0246": {
+      "handle": "kl1m",
+      "birth_date": "2005-10-03",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kl1m&oldid=3413448",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:19:50Z",
+      "quality": "public_date"
+    },
+    "npc_0247": {
+      "handle": "Qikert",
+      "birth_date": "1999-01-01",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Qikert&oldid=3383475",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:30:06Z",
+      "quality": "public_date"
+    },
+    "npc_0248": {
+      "handle": "nawwk",
+      "birth_date": "1997-10-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nawwk&oldid=3411466",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T22:37:23Z",
+      "quality": "public_date"
+    },
+    "npc_0249": {
+      "handle": "h1te",
+      "birth_date": "2002-04-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=H1te&oldid=3365027",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-25T22:37:53Z",
+      "quality": "public_date"
+    },
+    "npc_0250": {
+      "handle": "MaSvAl",
+      "birth_date": "2003-01-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=MaSvAl&oldid=3374911",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-20T15:02:24Z",
+      "quality": "public_date"
+    },
+    "npc_0251": {
+      "handle": "sFade8",
+      "birth_date": "2004-01-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SFade8&oldid=3374916",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-20T15:11:09Z",
+      "quality": "public_date"
+    },
+    "npc_0252": {
+      "handle": "sstiNiX",
+      "birth_date": "2004-11-01",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SstiNiX&oldid=3290532",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-23T15:21:21Z",
+      "quality": "public_date"
+    },
+    "npc_0253": {
+      "handle": "tENZY",
+      "birth_date": "2005-03-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Tenzy&oldid=3374913",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-20T15:08:39Z",
+      "quality": "public_date"
+    },
+    "npc_0254": {
+      "handle": "mag1k3Y",
+      "birth_date": "2004-11-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mag1k3Y&oldid=3361319",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T18:50:59Z",
+      "quality": "public_date"
+    },
+    "npc_0255": {
+      "handle": "Sdaim",
+      "birth_date": "2005-04-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sdaim&oldid=3361315",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-18T18:46:37Z",
+      "quality": "public_date"
+    },
+    "npc_0256": {
+      "handle": "SELLTER",
+      "birth_date": "2003-02-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SELLTER&oldid=3381662",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T13:19:48Z",
+      "quality": "public_date"
+    },
+    "npc_0257": {
+      "handle": "tex1y",
+      "birth_date": "2007-04-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Tex1y&oldid=3366304",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T15:21:33Z",
+      "quality": "public_date"
+    },
+    "npc_0258": {
+      "handle": "yiksrezo",
+      "birth_date": "2004-08-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Yiksrezo&oldid=3333700",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-27T15:46:01Z",
+      "quality": "public_date"
+    },
+    "npc_0259": {
+      "handle": "ChildKing",
+      "birth_date": "2000-02-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ChildKing&oldid=3389308",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-19T07:44:06Z",
+      "quality": "public_date"
+    },
+    "npc_0260": {
+      "handle": "L1haNg",
+      "birth_date": "2003-11-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=L1haNg&oldid=3408144",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-29T20:38:55Z",
+      "quality": "public_date"
+    },
+    "npc_0261": {
+      "handle": "Marek",
+      "birth_date": "1993-08-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Marek&oldid=3385075",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T12:37:17Z",
+      "quality": "public_date"
+    },
+    "npc_0262": {
+      "handle": "Summer",
+      "birth_date": "1997-05-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Summer&oldid=3385074",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T12:37:10Z",
+      "quality": "public_date"
+    },
+    "npc_0263": {
+      "handle": "Attacker",
+      "birth_date": "1997-01-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Attacker&oldid=3384521",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T08:55:42Z",
+      "quality": "public_date"
+    },
+    "npc_0264": {
+      "handle": "JamYoung",
+      "birth_date": "2001-07-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JamYoung&oldid=3384485",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T08:21:51Z",
+      "quality": "public_date"
+    },
+    "npc_0265": {
+      "handle": "Jee",
+      "birth_date": "2004-12-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jee&oldid=3384490",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T08:27:45Z",
+      "quality": "public_date"
+    },
+    "npc_0266": {
+      "handle": "Mercury",
+      "birth_date": "2000-12-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mercury&oldid=3384491",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T08:27:55Z",
+      "quality": "public_date"
+    },
+    "npc_0267": {
+      "handle": "Moseyuh",
+      "birth_date": "2004-12-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Moseyuh&oldid=3384488",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-09T08:23:13Z",
+      "quality": "public_date"
+    },
+    "npc_0268": {
+      "handle": "Beccie",
+      "birth_date": "2005-11-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Beccie&oldid=3418479",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-20T09:11:01Z",
+      "quality": "public_date"
+    },
+    "npc_0269": {
+      "handle": "Cabbi",
+      "birth_date": "1998-05-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cabbi&oldid=3378413",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-29T08:35:58Z",
+      "quality": "public_date"
+    },
+    "npc_0270": {
+      "handle": "MistR",
+      "birth_date": "2004-04-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=MistR&oldid=3363211",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-22T15:16:31Z",
+      "quality": "public_date"
+    },
+    "npc_0271": {
+      "handle": "smooya",
+      "birth_date": "1999-08-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Smooya&oldid=3365929",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-27T16:39:07Z",
+      "quality": "public_date"
+    },
+    "npc_0272": {
+      "handle": "Zyphon",
+      "birth_date": "2004-02-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Zyphon&oldid=3362819",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-21T15:28:22Z",
+      "quality": "public_date"
+    },
+    "npc_0273": {
+      "handle": "HUASOPEEK",
+      "birth_date": "2003-04-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HUASOPEEK&oldid=3413943",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-13T20:56:42Z",
+      "quality": "public_date"
+    },
+    "npc_0274": {
+      "handle": "levi",
+      "birth_date": "2005-01-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Levi_(Brazilian_player)&oldid=3411512",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-08T05:01:27Z",
+      "quality": "public_date"
+    },
+    "npc_0275": {
+      "handle": "Luken",
+      "birth_date": "1997-03-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Luken&oldid=3419191",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-22T00:39:33Z",
+      "quality": "public_date"
+    },
+    "npc_0276": {
+      "handle": "urban0",
+      "birth_date": "2004-03-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Urban0&oldid=3335269",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-01T23:36:19Z",
+      "quality": "public_date"
+    },
+    "npc_0277": {
+      "handle": "dycha",
+      "birth_date": "1997-08-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dycha&oldid=3358949",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-12T17:49:31Z",
+      "quality": "public_date"
+    },
+    "npc_0278": {
+      "handle": "flayy",
+      "birth_date": "2005-06-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Flayy&oldid=3386953",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-13T22:36:02Z",
+      "quality": "public_date"
+    },
+    "npc_0279": {
+      "handle": "innocent",
+      "birth_date": "1993-12-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Innocent&oldid=3368269",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-03T16:48:10Z",
+      "quality": "public_date"
+    },
+    "npc_0280": {
+      "handle": "Qlocuu",
+      "birth_date": "2004-12-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Qlocuu&oldid=3419313",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-22T13:20:50Z",
+      "quality": "public_date"
+    },
+    "npc_0281": {
+      "handle": "Sobol",
+      "birth_date": "1998-01-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sobol&oldid=3354521",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-03T16:30:54Z",
+      "quality": "public_date"
+    },
+    "npc_0282": {
+      "handle": "clax",
+      "birth_date": "2002-06-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Clax&oldid=3409849",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T11:06:38Z",
+      "quality": "public_date"
+    },
+    "npc_0283": {
+      "handle": "danistzz",
+      "birth_date": "2002-07-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Danistzz&oldid=3418595",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-20T16:23:48Z",
+      "quality": "public_date"
+    },
+    "npc_0284": {
+      "handle": "Norwi",
+      "birth_date": "2001-03-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Norwi&oldid=3418594",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-20T16:22:38Z",
+      "quality": "public_date"
+    },
+    "npc_0285": {
+      "handle": "Patsi",
+      "birth_date": "2003-09-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Patsi&oldid=3376470",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-24T16:31:28Z",
+      "quality": "public_date"
+    },
+    "npc_0286": {
+      "handle": "r3salt",
+      "birth_date": "2005-02-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=R3salt&oldid=3381129",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T16:03:39Z",
+      "quality": "public_date"
+    },
+    "npc_0287": {
+      "handle": "flouzer",
+      "birth_date": "2007-12-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Flouzer&oldid=3303741",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-12-12T12:12:16Z",
+      "quality": "public_date"
+    },
+    "npc_0288": {
+      "handle": "m1QUSE",
+      "birth_date": "2007-05-13",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=M1QUSE&oldid=3381652",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T12:50:46Z",
+      "quality": "public_date"
+    },
+    "npc_0289": {
+      "handle": "Re1GN",
+      "birth_date": "2000-06-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Re1GN&oldid=3387683",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-15T08:37:54Z",
+      "quality": "public_date"
+    },
+    "npc_0290": {
+      "handle": "senka",
+      "birth_date": "2005-11-20",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Senka&oldid=3279174",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-20T10:36:51Z",
+      "quality": "public_date"
+    },
+    "npc_0291": {
+      "handle": "z1k4",
+      "birth_date": "2002-07-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Z1k4&oldid=3291431",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-24T01:20:36Z",
+      "quality": "public_date"
+    },
+    "npc_0292": {
+      "handle": "draken",
+      "birth_date": "1995-10-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Draken_(William_Sundin)&oldid=3412560",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-10T22:46:23Z",
+      "quality": "public_date"
+    },
+    "npc_0293": {
+      "handle": "HEAP",
+      "birth_date": "1999-12-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HEAP&oldid=3307818",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-12-24T14:11:44Z",
+      "quality": "public_date"
+    },
+    "npc_0294": {
+      "handle": "jocab",
+      "birth_date": "2005-05-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jocab&oldid=3415335",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-16T16:00:55Z",
+      "quality": "public_date"
+    },
+    "npc_0295": {
+      "handle": "Lekr0",
+      "birth_date": "1993-07-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lekr0&oldid=3411465",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T22:36:40Z",
+      "quality": "public_date"
+    },
+    "npc_0296": {
+      "handle": "Sapec",
+      "birth_date": "2002-09-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Sapec&oldid=3408458",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-30T17:30:05Z",
+      "quality": "public_date"
+    },
+    "npc_0297": {
+      "handle": "Senzu",
+      "birth_date": "2006-08-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Senzu&oldid=3407226",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-27T17:09:14Z",
+      "quality": "public_date"
+    },
+    "npc_0298": {
+      "handle": "Wolffe",
+      "birth_date": "2001-11-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Wolffe&oldid=3366838",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-30T05:37:27Z",
+      "quality": "public_date"
+    },
+    "npc_0299": {
+      "handle": "mason",
+      "birth_date": "2003-06-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Mason&oldid=3381867",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T18:44:28Z",
+      "quality": "public_date"
+    },
+    "npc_0300": {
+      "handle": "brett",
+      "birth_date": "1998-06-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Brett&oldid=3385116",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T14:49:12Z",
+      "quality": "public_date"
+    },
+    "npc_0301": {
+      "handle": "Andrew",
+      "birth_date": "2000-02-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Andrew_(American_player)&oldid=3368856",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-05T05:14:05Z",
+      "quality": "public_date"
+    },
+    "npc_0302": {
+      "handle": "f0rest",
+      "birth_date": "1988-06-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=F0rest&oldid=3389822",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-20T21:07:22Z",
+      "quality": "public_date"
+    },
+    "npc_0303": {
+      "handle": "GeT_RiGhT",
+      "birth_date": "1990-05-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=GeT_RiGhT&oldid=3409762",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T04:47:41Z",
+      "quality": "public_date"
+    },
+    "npc_0304": {
+      "handle": "HeatoN",
+      "birth_date": "1984-06-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HeatoN&oldid=3386942",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-13T22:11:25Z",
+      "quality": "public_date"
+    },
+    "npc_0305": {
+      "handle": "SpawN",
+      "birth_date": "1985-11-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SpawN&oldid=3290470",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-23T14:54:46Z",
+      "quality": "public_date"
+    },
+    "npc_0306": {
+      "handle": "Potti",
+      "birth_date": "1980-09-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Potti&oldid=3348230",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-23T03:12:40Z",
+      "quality": "public_date"
+    },
+    "npc_0307": {
+      "handle": "markeloff",
+      "birth_date": "1988-02-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Markeloff&oldid=3326337",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-12T09:34:18Z",
+      "quality": "public_date"
+    },
+    "npc_0308": {
+      "handle": "Edward",
+      "birth_date": "1987-12-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Edward&oldid=3308553",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-12-28T14:02:55Z",
+      "quality": "public_date"
+    },
+    "npc_0309": {
+      "handle": "Zeus",
+      "birth_date": "1987-10-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Zeus_(Ukrainian_player)&oldid=3383473",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:25:33Z",
+      "quality": "public_date"
+    },
+    "npc_0310": {
+      "handle": "FalleN",
+      "birth_date": "1991-05-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=FalleN&oldid=3405909",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-24T09:51:04Z",
+      "quality": "public_date"
+    },
+    "npc_0311": {
+      "handle": "Dosia",
+      "birth_date": "1988-06-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dosia&oldid=3389322",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-19T09:21:15Z",
+      "quality": "public_date"
+    },
+    "npc_0312": {
+      "handle": "GuardiaN",
+      "birth_date": "1991-07-09",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=GuardiaN&oldid=3411884",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-09T08:06:24Z",
+      "quality": "public_date"
+    },
+    "npc_0313": {
+      "handle": "kennyS",
+      "birth_date": "1995-05-19",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=KennyS&oldid=3374497",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-19T14:25:28Z",
+      "quality": "public_date"
+    },
+    "npc_0314": {
+      "handle": "shox",
+      "birth_date": "1992-05-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Shox&oldid=3377560",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T08:07:41Z",
+      "quality": "public_date"
+    },
+    "npc_0315": {
+      "handle": "flusha",
+      "birth_date": "1993-08-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Flusha&oldid=3413264",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T11:37:02Z",
+      "quality": "public_date"
+    },
+    "npc_0316": {
+      "handle": "olofmeister",
+      "birth_date": "1992-01-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Olofmeister&oldid=3414762",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-15T16:20:23Z",
+      "quality": "public_date"
+    },
+    "npc_0317": {
+      "handle": "Xyp9x",
+      "birth_date": "1995-09-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Xyp9x&oldid=3410853",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-05T16:42:47Z",
+      "quality": "public_date"
+    },
+    "npc_0318": {
+      "handle": "pashaBiceps",
+      "birth_date": "1988-04-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=PashaBiceps&oldid=3406108",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-25T00:52:10Z",
+      "quality": "public_date"
+    },
+    "npc_0319": {
+      "handle": "ScreaM",
+      "birth_date": "1994-07-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ScreaM_(Belgian_player)&oldid=3418298",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-19T18:45:02Z",
+      "quality": "public_date"
+    },
+    "npc_0320": {
+      "handle": "dupreeh",
+      "birth_date": "1993-03-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dupreeh&oldid=3409766",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T04:55:44Z",
+      "quality": "public_date"
+    },
+    "npc_0321": {
+      "handle": "Hiko",
+      "birth_date": "1990-03-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Hiko&oldid=3286759",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-22T05:03:48Z",
+      "quality": "public_date"
+    },
+    "npc_0322": {
+      "handle": "Lobanjica",
+      "birth_date": "1989-09-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Lobanjica&oldid=3288475",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-22T17:36:54Z",
+      "quality": "public_date"
+    },
+    "npc_0323": {
+      "handle": "ohnePixel",
+      "birth_date": "1998-05-11",
+      "source": "https://streamersbase.com/streamers/ohnepixel",
+      "quality": "public_date"
+    },
+    "npc_0324": {
+      "handle": "CeRq",
+      "birth_date": "1999-12-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=CeRq&oldid=3309861",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-01-03T13:42:57Z",
+      "quality": "public_date"
+    },
+    "npc_0325": {
+      "handle": "Anomaly",
+      "birth_date": "1994-12-09",
+      "source": "https://streamersbase.com/streamers/anomaly",
+      "quality": "public_date"
+    },
+    "npc_0326": {
+      "handle": "freakazoid",
+      "birth_date": "1992-11-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Freakazoid&oldid=3409399",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-02T03:54:04Z",
+      "quality": "public_date"
+    },
+    "npc_0327": {
+      "handle": "Pimp",
+      "birth_date": "1995-07-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Pimp&oldid=3378686",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-29T17:48:13Z",
+      "quality": "public_date"
+    },
+    "npc_0328": {
+      "handle": "n0thing",
+      "birth_date": "1990-10-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=N0thing&oldid=3289049",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-22T23:17:00Z",
+      "quality": "public_date"
+    },
+    "npc_0329": {
+      "handle": "stewie2k",
+      "birth_date": "1998-01-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Stewie2K&oldid=3297973",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-30T23:43:40Z",
+      "quality": "public_date"
+    },
+    "npc_0330": {
+      "handle": "jasonR",
+      "birth_date": "1994-08-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=JasonR&oldid=3411762",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-08T19:52:29Z",
+      "quality": "public_date"
+    },
+    "npc_0331": {
+      "handle": "Tarik",
+      "birth_date": "1996-02-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Tarik&oldid=3329707",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-18T16:45:49Z",
+      "quality": "public_date"
+    },
+    "npc_0332": {
+      "handle": "D0cC",
+      "birth_date": "2000-09-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=D0cC&oldid=3284799",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-11-21T16:03:47Z",
+      "quality": "public_date"
+    },
+    "npc_0333": {
+      "handle": "joispoi24",
+      "quality": "unverified"
+    },
+    "npc_0335": {
+      "handle": "HObbit",
+      "birth_date": "1994-05-18",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=HObbit&oldid=3413456",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T17:23:05Z",
+      "quality": "public_date"
+    },
+    "npc_0342": {
+      "handle": "rain",
+      "birth_date": "1994-08-27",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Rain&oldid=3413074",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T04:33:11Z",
+      "quality": "public_date"
+    },
+    "npc_0346": {
+      "handle": "felps",
+      "birth_date": "1996-12-16",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Felps&oldid=3366326",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-28T16:21:02Z",
+      "quality": "public_date"
+    },
+    "npc_0385": {
+      "handle": "isak",
+      "birth_date": "2001-09-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Isak&oldid=3409439",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-02T09:34:03Z",
+      "quality": "public_date"
+    },
+    "npc_0409": {
+      "handle": "junior",
+      "birth_date": "2000-12-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Junior&oldid=3420605",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-25T15:59:33Z",
+      "quality": "public_date"
+    },
+    "npc_0443": {
+      "handle": "F1KU",
+      "birth_date": "2003-05-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=F1KU&oldid=3369696",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-07T15:56:49Z",
+      "quality": "public_date"
+    },
+    "npc_0445": {
+      "handle": "phzy",
+      "birth_date": "2002-09-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Phzy&oldid=3324095",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-07T12:43:28Z",
+      "quality": "public_date"
+    },
+    "npc_0446": {
+      "handle": "stanislaw",
+      "birth_date": "1994-03-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Stanislaw&oldid=3356191",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-06T09:26:33Z",
+      "quality": "public_date"
+    },
+    "npc_0449": {
+      "handle": "electroNic",
+      "birth_date": "1998-09-02",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=ElectroNic&oldid=3409768",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-03T04:59:51Z",
+      "quality": "public_date"
+    },
+    "npc_0450": {
+      "handle": "nexa",
+      "birth_date": "1997-04-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Nexa&oldid=3304287",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2025-12-13T22:22:50Z",
+      "quality": "public_date"
+    },
+    "npc_0466": {
+      "handle": "BOROS",
+      "birth_date": "2004-05-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=BOROS&oldid=3339733",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-10T05:29:40Z",
+      "quality": "public_date"
+    },
+    "npc_0520": {
+      "handle": "szejn",
+      "birth_date": "2002-01-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Szejn&oldid=3410702",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-05T12:26:03Z",
+      "quality": "public_date"
+    },
+    "npc_0534": {
+      "handle": "REZ",
+      "birth_date": "1998-01-11",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=REZ&oldid=3381092",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-03T14:48:57Z",
+      "quality": "public_date"
+    },
+    "npc_0540": {
+      "handle": "alex",
+      "birth_date": "1995-12-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Alex_(Spanish_player)&oldid=3370973",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-10T13:24:38Z",
+      "quality": "public_date"
+    },
+    "npc_0554": {
+      "handle": "snow",
+      "birth_date": "2007-03-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Snow&oldid=3377748",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-27T15:59:02Z",
+      "quality": "public_date"
+    },
+    "npc_0579": {
+      "handle": "Brollan",
+      "birth_date": "2002-06-17",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Brollan&oldid=3411410",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-07T19:28:30Z",
+      "quality": "public_date"
+    },
+    "npc_0618": {
+      "handle": "aliStair",
+      "birth_date": "1998-04-07",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AliStair&oldid=3412890",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T16:41:53Z",
+      "quality": "public_date"
+    },
+    "npc_0620": {
+      "handle": "dexter",
+      "birth_date": "1994-08-15",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Dexter&oldid=3412891",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T16:44:52Z",
+      "quality": "public_date"
+    },
+    "npc_0621": {
+      "handle": "Liazz",
+      "birth_date": "1997-08-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Liazz&oldid=3412892",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T16:47:31Z",
+      "quality": "public_date"
+    },
+    "npc_0666": {
+      "handle": "tabseN",
+      "birth_date": "1995-04-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TabseN&oldid=3406939",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-27T03:41:25Z",
+      "quality": "public_date"
+    },
+    "npc_0673": {
+      "handle": "Ax1Le",
+      "birth_date": "2002-04-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ax1Le&oldid=3366589",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-29T15:31:12Z",
+      "quality": "public_date"
+    },
+    "npc_0705": {
+      "handle": "TeSeS",
+      "birth_date": "2000-12-12",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=TeSeS&oldid=3397798",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-22T22:53:59Z",
+      "quality": "public_date"
+    },
+    "npc_0779": {
+      "handle": "coldzera",
+      "birth_date": "1994-10-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Coldzera&oldid=3412937",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-11T17:53:16Z",
+      "quality": "public_date"
+    },
+    "npc_0817": {
+      "handle": "karrigan",
+      "birth_date": "1990-04-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Karrigan&oldid=3413267",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-12T11:40:00Z",
+      "quality": "public_date"
+    },
+    "npc_0841": {
+      "handle": "Cooper",
+      "birth_date": "1994-05-29",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Cooper&oldid=3378410",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-29T08:30:37Z",
+      "quality": "public_date"
+    },
+    "npc_0842": {
+      "handle": "fl0m",
+      "birth_date": "1992-09-14",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Fl0m&oldid=3368744",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T18:49:54Z",
+      "quality": "public_date"
+    },
+    "npc_0894": {
+      "handle": "acoR",
+      "birth_date": "1997-06-24",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=AcoR&oldid=3323323",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-02-05T10:08:42Z",
+      "quality": "public_date"
+    },
+    "npc_0915": {
+      "handle": "DemQQ",
+      "birth_date": "2001-05-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=DemQQ&oldid=3409342",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-01T19:40:51Z",
+      "quality": "public_date"
+    },
+    "npc_0917": {
+      "handle": "Woro2k",
+      "birth_date": "2001-08-08",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Woro2k&oldid=3366495",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-04-29T09:16:51Z",
+      "quality": "public_date"
+    },
+    "npc_0925": {
+      "handle": "KRIMZ",
+      "birth_date": "1994-04-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=KRIMZ&oldid=3414120",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-14T09:23:06Z",
+      "quality": "public_date"
+    },
+    "npc_0961": {
+      "handle": "Snax",
+      "birth_date": "1993-07-05",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Snax&oldid=3410840",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-05T16:22:08Z",
+      "quality": "public_date"
+    },
+    "npc_0963": {
+      "handle": "jabbi",
+      "birth_date": "2003-07-23",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Jabbi&oldid=3419910",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-23T20:25:04Z",
+      "quality": "public_date"
+    },
+    "npc_0996": {
+      "handle": "chopper",
+      "birth_date": "1997-02-04",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Chopper&oldid=3368731",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-04T18:41:39Z",
+      "quality": "public_date"
+    },
+    "npc_0997": {
+      "handle": "kyxsan",
+      "birth_date": "2000-05-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kyxsan&oldid=3411631",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-07-08T13:07:38Z",
+      "quality": "public_date"
+    },
+    "npc_0998": {
+      "handle": "kyousuke",
+      "birth_date": "2008-01-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Kyousuke&oldid=3385246",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-10T18:37:41Z",
+      "quality": "public_date"
+    },
+    "npc_0999": {
+      "handle": "yuurih",
+      "birth_date": "1999-12-22",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Yuurih&oldid=3381525",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T07:10:37Z",
+      "quality": "public_date"
+    },
+    "npc_900000": {
+      "handle": "StRoGo",
+      "birth_date": "2002-07-06",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=StRoGo&oldid=3406212",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-25T11:19:52Z",
+      "quality": "public_date"
+    },
+    "npc_900001": {
+      "handle": "m3wsu",
+      "birth_date": "2004-01-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=M3wsu&oldid=3381601",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T10:00:34Z",
+      "quality": "public_date"
+    },
+    "npc_900002": {
+      "handle": "deko",
+      "birth_date": "2001-07-10",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Deko&oldid=3379904",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-05-31T22:52:42Z",
+      "quality": "public_date"
+    },
+    "npc_900003": {
+      "handle": "ct0m",
+      "birth_date": "2003-03-30",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Ct0m&oldid=3406213",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-25T11:20:27Z",
+      "quality": "public_date"
+    },
+    "npc_900004": {
+      "handle": "auNkeRe",
+      "birth_date": "2000-08-21",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Aunkere&oldid=3383481",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:39:08Z",
+      "quality": "public_date"
+    },
+    "npc_900005": {
+      "handle": "kelieN",
+      "birth_date": "2004-02-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=KelieN&oldid=3381590",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T09:11:47Z",
+      "quality": "public_date"
+    },
+    "npc_900006": {
+      "handle": "kise",
+      "quality": "unverified"
+    },
+    "npc_900007": {
+      "handle": "STANISLAW9",
+      "quality": "unverified"
+    },
+    "npc_900008": {
+      "handle": "des0ut",
+      "quality": "unverified"
+    },
+    "npc_900009": {
+      "handle": "karavay46",
+      "birth_date": "2003-09-05",
+      "source": "https://streamersbase.ru/streamers/karavay46",
+      "quality": "public_date"
+    },
+    "npc_900010": {
+      "handle": "buster",
+      "birth_date": "1997-02-25",
+      "source": "https://www.sport-express.ru/cybersport/videogames/reviews/buster-buster-biografiya-strimera-vyacheslava-leonteva-lichnaya-zhizn-kompyuternyy-klub-kibersportivnaya-karera-2456254/",
+      "quality": "public_date"
+    },
+    "npc_900011": {
+      "handle": "Evelone",
+      "birth_date": "1996-07-04",
+      "source": "https://ru.wikipedia.org/wiki/Evelone",
+      "quality": "public_date"
+    },
+    "npc_900012": {
+      "handle": "Shadowkek",
+      "birth_date": "1998-10-18",
+      "source": "https://taverna.gg/streaming/guides/biografiya-shadoukeka/",
+      "quality": "public_date"
+    },
+    "npc_900013": {
+      "handle": "Mokrivskyi",
+      "birth_date": "1999-11-07",
+      "source": "https://streamersbase.com/streamers/mokrivskyi",
+      "quality": "public_date"
+    },
+    "npc_900014": {
+      "handle": "OverDrive",
+      "birth_date": "1986-01-26",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=OverDrive&oldid=3381583",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-04T09:00:18Z",
+      "quality": "public_date"
+    },
+    "npc_900015": {
+      "handle": "Vodkaskndr",
+      "quality": "unverified"
+    },
+    "npc_900016": {
+      "handle": "Skillz0r",
+      "birth_date": "1999-06-20",
+      "source": "https://1lag.com/ru/igroki/skillz0r1337/",
+      "quality": "public_date"
+    },
+    "npc_900017": {
+      "handle": "Forzorezor",
+      "quality": "unverified"
+    },
+    "npc_900018": {
+      "handle": "skywhywalker",
+      "birth_date": "2003-11-25",
+      "source": "https://taverna.gg/streaming/guides/biografiya-skywhywalker-karera-cs-i-liczo/",
+      "quality": "public_date"
+    },
+    "npc_900019": {
+      "handle": "tried",
+      "quality": "unverified"
+    },
+    "npc_900020": {
+      "handle": "PCH3LK1N",
+      "birth_date": "1990-10-28",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=PCH3LK1N&oldid=3383486",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:58:23Z",
+      "quality": "public_date"
+    },
+    "npc_900021": {
+      "handle": "Recrent",
+      "birth_date": "1997-06-26",
+      "source": "https://streamersbase.com/streamers/recrent",
+      "quality": "public_date"
+    },
+    "npc_900022": {
+      "handle": "sl4m",
+      "birth_date": "1988-03-31",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=SL4M&oldid=3352920",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-03-31T16:28:34Z",
+      "quality": "public_date"
+    },
+    "npc_900023": {
+      "handle": "DangerLyoha",
+      "birth_date": "2002-11-14",
+      "source": "https://tvgram.ru/streaminside/27632",
+      "quality": "reported"
+    },
+    "npc_900024": {
+      "handle": "DmitryLixxx",
+      "birth_date": "1986-06-03",
+      "source": "https://cybersport.metaratings.ru/articles/strimer-dmitrii-dmitry-lixxx-likhanov/",
+      "quality": "public_date"
+    },
+    "npc_900025": {
+      "handle": "headmashin1e",
+      "quality": "unverified"
+    },
+    "npc_900026": {
+      "handle": "baz",
+      "birth_date": "2003-04-25",
+      "source": "https://liquipedia.net/counterstrike/index.php?title=Baz&oldid=3383474",
+      "revision_note": "Infobox player Steam field; Liquipedia contributors, CC BY-SA 3.0. Revision timestamp: 2026-06-07T10:28:08Z",
+      "quality": "public_date"
+    },
+    "npc_900027": {
+      "handle": "LE4Rcs",
+      "quality": "unverified"
+    },
+    "npc_900028": {
+      "handle": "Quickhuntik",
+      "quality": "unverified"
+    },
+    "npc_900029": {
+      "handle": "ByOwl",
+      "birth_date": "1996-03-18",
+      "source": "https://gamedaily.ru/novosti/by_owl-yuliya-ivleva-biografiya-dohod-i-karera/",
+      "quality": "public_date"
+    }
+  }
+}

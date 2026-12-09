@@ -603,7 +603,8 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	if life.is_empty():
 		return
 	var day := int(ui.career["day"])
-	var years := floori(float(day - int(life["birth_day"])) / 365.0)
+	var development := Attributes.ensure(p)
+	var years := Attributes.age_on_day(development,int(p.get("retired_day",day)))
 	var club := str(life["club"])
 	var mix_id := str(life["mix"])
 	var world: Dictionary = ui.career.get("living_world", {})
@@ -950,6 +951,8 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
+	if str(development.get("birth_reference_quality","")) in ["UNVERIFIED AGE","ESTIMATED AGE"]:
+		identity.add_child(ui._label(str(development["birth_reference_quality"]),12,MUTED,false))
 	if not bool(development["is_player"]):
 		var rarity := str(development.get("talent_class", "ORDINARY"))
 		var talent_label: Label = ui._label(ui._t(rarity), 13, GREEN if rarity in ["PRODIGY", "TALENT"] else MUTED, true)
