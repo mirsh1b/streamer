@@ -17,7 +17,7 @@ var _lock := Mutex.new()
 # save manager are never shared with workers.
 static func _snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf"]:
+	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -57,7 +57,7 @@ func _execute(index: int) -> void:
 			_active_workers -= 1
 			_lock.unlock()
 		return
-	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{})}}
+	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{})}}
 	_lock.lock()
 	_results[index] = output
 	if collect_worker_metrics: _active_workers -= 1
