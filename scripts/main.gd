@@ -1050,8 +1050,9 @@ func _build_roster() -> void:
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
 
-	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 310)
-	squad.add_child(VisualAssets.view(VisualAssets.logo("MIX"), Vector2(48, 48)))
+	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 0)
+	squad.add_child(VisualAssets.view(VisualAssets.logo("MIX"), Vector2(30, 30)))
+	squad.add_theme_constant_override("separation",4)
 	var players: Array = [{"id": "you", "name": "YOU / " + str(career["player_name"]), "role": career["preferred_role"], "rating": roundi(Roles.skill(Roles.player_data(career),career["preferred_role"])), "you": true}]
 	var squadmates: Array = FaceitWorld.squad(career)
 	for i in range(squadmates.size()):
@@ -1062,14 +1063,13 @@ func _build_roster() -> void:
 		player_row.add_theme_constant_override("separation", 12)
 		var name_column := VBoxContainer.new()
 		name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_column.add_child(_profile_button(str(player["id"]), str(player["name"]), 40))
+		name_column.add_child(_profile_button(str(player["id"]), str(player["name"]), 26))
 		name_column.add_child(_label(str(player["role"]), 9, MUTED, true))
 		player_row.add_child(name_column)
 		player_row.add_child(_badge("%d SKILL" % int(player["rating"]), ACCENT_DARK if bool(player["you"]) else PANEL_ALT, ACCENT if bool(player["you"]) else MUTED))
 		squad.add_child(player_row)
-		_add_rule(squad)
 
-	var goals := _card(row, "SCOUTING REPORT", "WHAT GETS YOU NOTICED", 310)
+	var goals := _card(row, "SCOUTING REPORT", "WHAT GETS YOU NOTICED", 0)
 	goals.add_child(_label("01  CONSISTENCY", 13, TEXT, true))
 	goals.add_child(_label("Build a positive match record instead of chasing one big scoreboard.", 11, MUTED, false))
 	goals.add_child(_label("02  INDIVIDUAL IMPACT", 13, TEXT, true))
@@ -1242,13 +1242,15 @@ func _training_clock_revision() -> int:
 func _build_training() -> void:
 	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
 
-	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки и роли","Skills & roles"]],"SESSIONS")
+	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки","Skills"],["ROLES","Роли","Roles"]],"SESSIONS")
 	var sessions := _section_content("SESSIONS")
 	var condition_page := _section_content("CONDITION")
 	var skills := _section_content("SKILLS")
+	var roles := _section_content("ROLES")
+	var condition_row := CyberDesign.row(condition_page,CyberDesign.width(self)>=740.0)
 	var development := Attributes.ensure(career)
 	var ledger := Attributes.progress_state(development)
-	var overview := _card(condition_page, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
+	var overview := _card(condition_row, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
 	overview.add_child(_label("%.1f / 99" % Attributes.overall(development), 31, ACCENT, true))
 	overview.add_child(_progress(Attributes.overall(development), ACCENT))
 	var forecast := _label("%s %d · %s %d · %s %.1f" % [_t("AGE"), int(development["age"]), _t("PROJECTED PEAK AGE"), int(development["peak_age"]), _t("AGE CEILING"), Attributes.age_ceiling(development)], 13, MUTED, true)
@@ -1282,26 +1284,31 @@ func _build_training() -> void:
 	sleep.disabled = match_busy or activity_busy
 	recovery.add_child(sleep)
 
-	var training_row := GridContainer.new()
-	training_row.columns = 3 if CyberDesign.width(self)>=1000.0 else (2 if CyberDesign.width(self)>=650.0 else 1)
-	training_row.add_theme_constant_override("h_separation", 13)
-	training_row.add_theme_constant_override("v_separation", 13)
-	sessions.add_child(training_row)
-	_add_training_card(training_row, "AIM LAB", "AIM", "Crosshair placement, first bullet accuracy and controlled sprays.", 2.5)
-	_add_training_card(training_row, "UTILITY ROOM", "UTILITY", "Smokes, flashes, map control and reliable team setups.", 2.0)
-	_add_training_card(training_row, "DEMO REVIEW", "GAME SENSE", "Decision-making, rotations, trading and clutch discipline.", 2.2)
-	_add_training_card(training_row, "MOVEMENT LAB", "MOVEMENT", "Movement, crosshair placement and reaction.", 0.0)
-	_add_training_card(training_row, "CLUTCH LAB", "CLUTCH", "Retakes, duels and late-round decisions.", 0.0)
-	_add_training_card(training_row, "TEAM PLAY LAB", "TEAM PLAY", "Trading, communication, spacing and coordinated utility.", 0.0)
-	FaceitUI.condition_card(self,condition_page,career,true)
+	var drills := [["AIM LAB","AIM","Crosshair placement, first bullet accuracy and controlled sprays."], ["UTILITY ROOM","UTILITY","Smokes, flashes, map control and reliable team setups."], ["MOVEMENT LAB","MOVEMENT","Movement, crosshair placement and reaction."], ["DEMO REVIEW","GAME SENSE","Decision-making, rotations, trading and clutch discipline."], ["CLUTCH LAB","CLUTCH","Retakes, duels and late-round decisions."], ["TEAM PLAY LAB","TEAM PLAY","Trading, communication, spacing and coordinated utility."]]
+	var compact := CyberDesign.width(self)<1050.0
+	var session_pages: Array[Control] = []
+	if compact:
+		session_pages.assign(InterfaceUI.workspace_tabs(self,sessions,"TrainingFocus",["Механика","Командная игра"] if ui_language=="ru" else ["Mechanics","Team play"]))
+	else:
+		session_pages.append(sessions)
+	for index in range(session_pages.size()):
+		var training_row := GridContainer.new()
+		training_row.columns = 3 if CyberDesign.width(self)>=870.0 else (2 if CyberDesign.width(self)>=650.0 else 1)
+		training_row.add_theme_constant_override("h_separation", 10)
+		training_row.add_theme_constant_override("v_separation", 10)
+		session_pages[index].add_child(training_row)
+		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
+			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),0.0)
+	FaceitUI.condition_card(self,condition_row,career,true)
 	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
-	FaceitUI.role_card(self,skills,Roles.player_data(career),true)
+	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)
 	_finish_sections("SESSIONS")
 	set_meta("training_clock_revision",_training_clock_revision())
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
-	var card := _card(parent, title, "FOCUS SESSION", 0)
+	var card := _card(parent, title, "", 0)
+	card.add_theme_constant_override("separation",4)
 	var keys := PackedStringArray()
 	for key in Attributes.FOCUS[category]:
 		keys.append(_t(str(Attributes.LABELS[key])))
@@ -1333,6 +1340,7 @@ func _open_analysis_training(focus: String) -> void:
 		return
 	_pause_clock(false)
 	section_preferences["TRAINING"]="SESSIONS"
+	set_meta("TrainingFocus",0 if focus in ["AIM","UTILITY","MOVEMENT"] else 1)
 	_open_career_page("TRAINING")
 	call_deferred("_focus_analysis_training",focus)
 

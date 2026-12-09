@@ -28,6 +28,33 @@ func _run() -> void:
 				assert(not seen.has(child.name))
 				seen[child.name]=true
 	assert(seen.size()==25)
+	# Wrapped labels used to change page boundaries when first revealed.
+	var wrap_host := VBoxContainer.new()
+	wrap_host.size = Vector2(700,500)
+	root.add_child(wrap_host)
+	var wrap_pager := Pager.new()
+	var wrap_body := wrap_pager.setup(240)
+	wrap_host.add_child(wrap_pager)
+	for i in range(100):
+		var row := Label.new()
+		row.name = "Activity%d" % i
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.text = "Record %03d · 09:00 → 10:00 · Training and calendar activity" % i
+		wrap_body.add_child(row)
+	await settle()
+	var pages := wrap_pager.page_count
+	assert(pages>1 and pages<25,"Hidden labels must use the actual list width")
+	var reached := {}
+	for index in range(pages):
+		wrap_pager.select_page(index)
+		await settle()
+		assert(wrap_pager.page_count==pages,"Pagination changed during navigation")
+		for row in wrap_body.get_children():
+			if row.is_visible_in_tree():
+				assert(not reached.has(row.name),"Duplicate record")
+				reached[row.name]=true
+	assert(reached.size()==100,"Wrapped records skipped")
+	print("PASS wrapped history: 100 unique records across ",pages," stable pages")
 	assert(host.find_children("*","ScrollContainer",true,false).is_empty())
 	var original := "История игрока. \n".repeat(80)+"Конец"
 	var label := Label.new()

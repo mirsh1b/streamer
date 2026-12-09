@@ -1129,13 +1129,15 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		card.add_child(rematch)
 	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_set_social_tab").bind("INVITES"), false))
 
-static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> void:
+static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compact: bool = false) -> void:
 	Roles.init_profile(p)
 	var card: VBoxContainer = ui._card(parent,"ROLE MASTERY",ui._t("PREFERRED: %s · INDIVIDUAL PROFICIENCY") % p["preferred_role"],0)
+	var rows: VBoxContainer = RuntimeUI.bounded_list(card,300,"TrainingRoleList") if compact else card
 	for role in Roles.ROLES:
-		var group := VBoxContainer.new()
-		card.add_child(group)
+		var group: BoxContainer = HBoxContainer.new() if compact else VBoxContainer.new()
+		rows.add_child(group)
 		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_constant_override("separation",8)
 		group.add_child(row)
 		var description: Label = ui._label("%s · %s" % [ui._t(role),ui._t(str(Roles.DESCRIPTIONS[role]))],12,WHITE,true)
@@ -1148,8 +1150,9 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> voi
 		row.add_child(bar)
 		row.add_child(ui._label(ui._t("%.1f / 100  ·  %d games") % [Roles.skill(p,role),int(p["role_matches"].get(role,0))],12,MUTED,true))
 		if editable:
-			var actions := HFlowContainer.new()
+			var actions: Container = HBoxContainer.new() if compact else HFlowContainer.new()
 			group.add_child(actions)
+			if compact: actions.custom_minimum_size.x = 205
 			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
 			choose.disabled = ui.match_busy or p["preferred_role"]==role
 			actions.add_child(choose)
@@ -1214,7 +1217,7 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 		workload.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		identity.add_child(workload)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3 if ui.page_scroll.size.x>=860.0 else 2
 	grid.add_theme_constant_override("h_separation", 15)
 	grid.add_theme_constant_override("v_separation", 10)
 	identity.add_child(grid)
@@ -1229,7 +1232,11 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(label)
 			line.add_child(ui._label("%.1f" % float(values[key]), 12, GREEN, true))
-			panel.add_child(ui._progress(float(values[key]), GREEN))
+			var meter: ProgressBar = ui._progress(float(values[key]),GREEN)
+			meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meter.custom_minimum_size.x = 45
+			line.add_child(meter)
+			line.move_child(meter,1)
 
 
 static func friendship_controls(ui, parent: Control, id: String) -> void:

@@ -120,6 +120,7 @@ func _run() -> void:
 			for row in pager.body.get_children():
 				if row.is_visible_in_tree(): reached[row.get_instance_id()]=true
 		assert(reached.size()==100,"Every retained activity must be reachable")
+		print("LATE REACHABILITY: ",root.size," 130 retired profiles / 100 activities")
 		await measure("calendar-history",true)
 		for page in ["OVERVIEW","TRAINING","CAREER","SOCIAL","CALENDAR","SCENE","AWARDS","ROSTER"]:
 			await visit(page)
@@ -129,6 +130,30 @@ func _run() -> void:
 				if is_instance_valid(btn) and btn.is_visible_in_tree() and not btn.disabled:
 					btn.pressed.emit()
 					await measure(page.to_lower()+"-"+str(key).to_lower())
+					if page=="TRAINING":
+						var scroll := game.get("page_scroll") as ScrollContainer
+						assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible,"Training section must fit: "+str(key))
+						if key=="SESSIONS":
+							var focus_tabs := game.find_child("TrainingFocusTabs",true,false) as TabContainer
+							var drills := {}
+							for index in range(focus_tabs.get_tab_count() if focus_tabs!=null else 1):
+								if focus_tabs!=null: focus_tabs.current_tab=index
+								await measure("training-focus-%d"%index,true)
+								assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible)
+								for button in game.find_children("TrainingStart_*","Button",true,false):
+									if button.is_visible_in_tree(): drills[button.name]=true
+							assert(drills.size()==6,"Every training action must remain visible on a page")
+						if key=="ROLES":
+							var role_pager = game.find_child("TrainingRoleList",true,false)
+							assert(role_pager!=null)
+							var role_rows := {}
+							for index in range(role_pager.page_count):
+								role_pager.select_page(index)
+								await measure("training-role-%d"%index,true)
+								assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible)
+								for row in role_pager.body.get_children():
+									if row.is_visible_in_tree(): role_rows[row.get_instance_id()]=true
+							assert(role_rows.size()==5,"Every role action must remain reachable")
 			if sections.is_empty(): await measure(page.to_lower())
 		assert(not longest_id.is_empty())
 		game.call("_open_profile",longest_id)

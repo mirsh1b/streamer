@@ -16,6 +16,7 @@ var _queued := false
 var _updating := false
 var _pages: Array = []
 var _rows: Array[Control] = []
+var _layout_width := -1.0
 
 func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_budget = maxf(64.0,height-34.0)
@@ -55,10 +56,7 @@ func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_schedule()
 	return body
 
-func _watch_row(node: Node) -> void:
-	if node is Control:
-		if not node.minimum_size_changed.is_connected(_schedule):
-			node.minimum_size_changed.connect(_schedule)
+func _watch_row(_node: Node) -> void:
 	_schedule()
 
 func _schedule() -> void:
@@ -71,17 +69,28 @@ func _rebuild() -> void:
 	_queued = false
 	if not is_inside_tree() or not is_instance_valid(body) or not is_visible_in_tree() or is_queued_for_deletion():
 		return
+	# Hidden wrapping labels otherwise retain their original narrow minimum size.
+	# Measure them at the actual list width, then keep page boundaries stable
+	# until the width or row identities change (not when a page is shown).
+	var width := floorf(size.x)
+	if width <= 0.0: return
+	var rows: Array[Control] = []
+	for node in body.get_children():
+		if node is Control and not node.is_queued_for_deletion(): rows.append(node)
+	if width == _layout_width and rows == _rows:
+		return
+	var anchor: Variant = null
+	if not _pages.is_empty() and not _pages[page].is_empty():
+		anchor = _pages[page][0]
 	_updating = true
-	_rows.clear()
+	_layout_width = width
+	_rows = rows
 	_pages.clear()
 	var current: Array[Control] = []
 	var used := 0.0
 	var gap := float(body.get_theme_constant("separation"))
-	for node in body.get_children():
-		if not node is Control or node.is_queued_for_deletion(): continue
-		var row := node as Control
-		_rows.append(row)
-		var height := row.get_combined_minimum_size().y
+	for row in _rows:
+		var height := _row_height(row,width)
 		if not current.is_empty() and used+gap+height>_budget:
 			_pages.append(current)
 			current = []
@@ -93,8 +102,31 @@ func _rebuild() -> void:
 	if _latest or (_first and not _rows.is_empty()):
 		page = page_count-1 if _latest else 0
 		_first = false
+	elif is_instance_valid(anchor):
+		for index in range(_pages.size()):
+			if anchor in _pages[index]:
+				page = index
+				break
 	_apply_page(clampi(page,0,page_count-1))
 	_updating = false
+
+func _row_height(row: Control, width: float) -> float:
+	if not row is Label or row.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return row.get_combined_minimum_size().y
+	# Font measurement works even before a hidden label has received a layout.
+	var label := row as Label
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var style := label.get_theme_stylebox("normal")
+	var available := maxf(1.0,width-style.get_minimum_size().x)
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	if label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART:
+		flags |= TextServer.BREAK_ADAPTIVE
+	elif label.autowrap_mode == TextServer.AUTOWRAP_ARBITRARY:
+		flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND
+	var height := font.get_multiline_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,available,font_size,-1,flags).y
+	var lines := maxi(1,ceili(height/maxf(1.0,font.get_height(font_size))))
+	return maxf(label.custom_minimum_size.y,ceilf(height+style.get_minimum_size().y+maxi(0,label.get_theme_constant("line_spacing"))*(lines-1)))
 
 func select_page(index: int) -> void:
 	if _pages.is_empty(): return
