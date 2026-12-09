@@ -156,6 +156,10 @@ func _run() -> void:
 	assert(input != null)
 	input.text = "NewProbe"
 	input.text_changed.emit(input.text)
+	var new_role := new_menu.find_child("MenuRolePicker",true,false) as OptionButton
+	assert(new_role!=null)
+	new_role.select(2)
+	new_role.item_selected.emit(2)
 	_press_named(new_menu,"MenuCreateConfirm")
 	await process_frame
 	var overlay := new_menu.find_child("WorldLoadingOverlay", true, false) as Control
@@ -176,6 +180,27 @@ func _run() -> void:
 	assert(bool(current_scene.get("startup_complete")))
 	assert(current_scene.get("career")["player_name"] == "NewProbe")
 	assert(int(current_scene.get("career")["elo"]) == 650)
+	assert(current_scene.get("career")["preferred_role"]=="SUPPORT")
+	assert(current_scene.get("career")["role_choice_confirmed"])
+	await process_frame
+	assert(not is_instance_valid(current_scene.find_child("PlayerRoleChoice",true,false)))
+	current_scene.call("_open_profile","you")
+	await process_frame
+	var change := current_scene.find_child("CharacterChangeRole",true,false) as Button
+	assert(is_instance_valid(change) and not change.disabled)
+	change.pressed.emit()
+	await process_frame
+	var change_window := current_scene.find_child("PlayerRoleChoice",true,false) as Window
+	assert(is_instance_valid(change_window))
+	var change_picker := change_window.find_child("PlayerRolePicker",true,false) as OptionButton
+	change_picker.select(4)
+	var mastery: Dictionary = current_scene.get("career")["role_skills"].duplicate(true)
+	(change_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(current_scene.get("career")["preferred_role"]=="IGL")
+	assert(current_scene.get("career")["role_skills"]==mastery)
+	var persisted: Dictionary = saves.call("load_career")
+	assert(persisted["preferred_role"]=="IGL" and persisted["role_choice_confirmed"])
 	current_scene.queue_free()
 	await process_frame
 	saves.call("leave_slot")

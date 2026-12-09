@@ -36,6 +36,10 @@ func _run() -> void:
 	game.call("_set_ui_preferences", "en", 0.8, false, false)
 	await process_frame
 	await process_frame
+	var role_window := game.find_child("PlayerRoleChoice",true,false) as Window
+	if is_instance_valid(role_window):
+		(role_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
+		await process_frame
 	assert(float(game.get("match_pacing_scale")) == 1.0)
 	assert(is_equal_approx(root.content_scale_factor, 0.8))
 	var compact_nav: Dictionary = game.get("nav_buttons")
