@@ -201,14 +201,19 @@ static func _meta(ui,current: Dictionary) -> void:
 			value.name="CSMeta_"+group+"_"+key
 			value.custom_minimum_size.x=45
 			value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-			var bar := ProgressBar.new()
-			bar.min_value=-float(Meta.LIMITS[group])*0.5
-			bar.max_value=float(Meta.LIMITS[group])*0.5
-			bar.value=offset
-			bar.show_percentage=false
-			bar.custom_minimum_size.y=5
-			bar.add_theme_stylebox_override("background",UI.surface(Color("#101720"),LINE,2))
-			bar.add_theme_stylebox_override("fill",UI.surface(color_of(offset),color_of(offset),2))
-			card.add_child(bar)
+			var scale := row(card,2)
+			for direction in [-1,1]:
+				var bar := ProgressBar.new()
+				bar.min_value=0.0
+				bar.max_value=float(Meta.LIMITS[group])*0.5
+				bar.value=maxf(0.0,offset*direction)
+				bar.fill_mode=1 if direction<0 else 0
+				bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				bar.show_percentage=false
+				bar.custom_minimum_size.y=5
+				bar.add_theme_stylebox_override("background",UI.surface(Color("#101720"),LINE,2))
+				var tint := RED if direction<0 else GREEN
+				bar.add_theme_stylebox_override("fill",UI.surface(tint,tint,2))
+				scale.add_child(bar)
 	var info := panel(ui.page_container,Color("#22241f"),Color("#62503b"),8)
 	label(info,localized(ui,"Значения — суммарные поправки к базовой силе, не проценты. Карты меняют CT, тактики — соответствующую фазу раунда. Действует в матчах 5×5.","Values are cumulative power offsets, not percentages. Maps affect CT; tactics affect their round phase. Applies to 5v5 matches."),12,WHITE,true)
