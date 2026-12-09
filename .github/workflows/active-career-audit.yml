@@ -1,0 +1,51 @@
+name: Two-year active career audit
+on:
+  push:
+    branches: [main]
+    paths: ['tests/active_career_audit.gd','.github/workflows/active-career-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  career:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - days: 7
+            policy: balanced
+          - days: 30
+            policy: grinder
+          - days: 730
+            policy: balanced
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and compile shipping code
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Play career using real planner and match engine
+        shell: bash
+        env:
+          DAYS: ${{ matrix.days }}
+          POLICY: ${{ matrix.policy }}
+        run: |
+          set -euo pipefail
+          timeout 20400s godot --headless --path . --script res://tests/active_career_audit.gd -- "$DAYS" "$POLICY" 2>&1 | tee test-output/career.log
+          grep -F "CAREER COMPLETE days=$DAYS" test-output/career.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|ERROR:' test-output/career.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: career-${{ matrix.policy }}-${{ matrix.days }}
+          path: test-output/
