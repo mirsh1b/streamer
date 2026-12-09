@@ -86,6 +86,7 @@ func _initialize() -> void:
 	assert(int(Form.ensure(p)["steps"])==before+1)
 	print("PASS: fatigue, recovery, bounded form, permanent skill, simulated impact. Kills %d/%d; wins %d/%d." % [high_kills,low_kills,high_wins,low_wins])
 	_injury_regression()
+	_injury_balance_guards()
 	quit()
 
 func _injury_regression() -> void:
@@ -123,3 +124,29 @@ func _injury_regression() -> void:
 	assert(replacement.size()==5)
 	assert(not replacement.any(func(p: Dictionary) -> bool: return str(p["id"])==injured_id))
 	print("PASS: injury blocks activities, survives JSON, returns gradually, and club uses healthy reserve.")
+
+# Keep injuries an occasional career event rather than a recurring time gate.
+func _injury_balance_guards() -> void:
+	assert(is_equal_approx(Injuries.chance({}),0.0000125))
+	assert(Injuries.chance({"fatigue":100.0,"strain":60.0}) <= 0.00001875)
+	for severity in range(4):
+		for seed_value in range(1,101):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value
+			var p := {"id":"you","condition":{"fatigue":0.0,"strain":0.0}}
+			var e := Injuries.start_episode(p,10,severity,rng)
+			assert(not e.is_empty())
+			assert(Injuries.blocked(p,10)==(severity>0))
+			assert(int(e["leave_until"])-10 <= [0,5,18,45][severity])
+			assert(int(e["end"])-10 <= [5,14,53,135][severity])
+			assert(Injuries.practice_factor(p["condition"])>=0.5)
+			var saved: Dictionary = JSON.parse_string(JSON.stringify(p))
+			assert(Injuries.daily(saved,10,1).is_empty())
+			if severity>0:
+				assert(Injuries.daily(saved,int(e["leave_until"]),1,false)["event"]=="RETURNED")
+				assert(not Injuries.blocked(saved,int(e["leave_until"])))
+			assert(Injuries.daily(saved,int(e["end"]),1,false)["event"]=="RECOVERED")
+			assert(Injuries.penalty(saved["condition"])==0.0)
+			assert(Injuries.daily(saved,int(e["end"]),1).is_empty())
+			assert(Injuries.daily(saved,int(e["end"])+89,1).is_empty())
+	print("PASS: 400 injury episodes, duration caps, recovery, save/load, and 90-day cooldown.")

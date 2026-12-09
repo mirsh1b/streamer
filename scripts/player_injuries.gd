@@ -1,8 +1,8 @@
 extends RefCounted
 ## Fictional career simulation. One independent roll per person per new day.
-const DAILY_CHANCE := 0.000025
-const MAX_MULTIPLIER := 2.2
-const COOLDOWN_DAYS := 30
+const DAILY_CHANCE := 0.0000125
+const MAX_MULTIPLIER := 1.5
+const COOLDOWN_DAYS := 90
 const KINDS := ["WRIST_STRAIN", "NECK_BACK", "HAND_INJURY", "FRACTURE"]
 const TITLES_EN := ["Wrist strain", "Neck / back injury", "Hand injury", "Fracture"]
 const TITLES_RU := ["Перенапряжение кисти", "Травма шеи / спины", "Травма руки", "Перелом"]
@@ -30,7 +30,7 @@ static func episode(s: Dictionary) -> Dictionary:
 static func chance(s: Dictionary) -> float:
 	var fatigue := clampf(_number(s.get("fatigue", 0.0)), 0.0, 100.0)
 	var strain := clampf(_number(s.get("strain", 0.0)), 0.0, 60.0)
-	return DAILY_CHANCE * minf(MAX_MULTIPLIER, 1.0 + fatigue*0.006 + strain*0.01)
+	return DAILY_CHANCE * minf(MAX_MULTIPLIER, 1.0 + fatigue*0.003 + strain*0.004)
 
 static func seed_for(c: Dictionary) -> int:
 	# Stable per career, shared by every account; old saves need no migration.
@@ -57,7 +57,7 @@ static func penalty(s: Dictionary, day: int = -1) -> float:
 	return peak * (0.50 if leave > start else 1.0) * clampf(float(end-today)/maxf(1.0,float(end-leave)),0.0,1.0)
 
 static func practice_factor(s: Dictionary) -> float:
-	return clampf(1.0-penalty(s)*0.035,0.25,1.0)
+	return clampf(1.0-penalty(s)*0.025,0.50,1.0)
 
 # Public for deterministic regression tests; production uses daily().
 static func start_episode(p: Dictionary, day: int, severity: int, rng: RandomNumberGenerator) -> Dictionary:
@@ -68,20 +68,20 @@ static func start_episode(p: Dictionary, day: int, severity: int, rng: RandomNum
 	var power := 0.0
 	match severity:
 		0:
-			recovery = rng.randi_range(3,7)
-			power = rng.randf_range(3.0,6.0)
+			recovery = rng.randi_range(2,5)
+			power = rng.randf_range(1.5,3.5)
 		1:
-			leave = rng.randi_range(5,12)
-			recovery = rng.randi_range(7,18)
-			power = rng.randf_range(8.0,12.0)
+			leave = rng.randi_range(2,5)
+			recovery = rng.randi_range(4,9)
+			power = rng.randf_range(5.0,8.0)
 		2:
-			leave = rng.randi_range(18,42)
-			recovery = rng.randi_range(30,75)
-			power = rng.randf_range(14.0,19.0)
+			leave = rng.randi_range(7,18)
+			recovery = rng.randi_range(14,35)
+			power = rng.randf_range(12.0,16.0)
 		3:
-			leave = rng.randi_range(45,90)
-			recovery = rng.randi_range(120,240)
-			power = rng.randf_range(20.0,24.0)
+			leave = rng.randi_range(21,45)
+			recovery = rng.randi_range(45,90)
+			power = rng.randf_range(17.0,20.0)
 	var kind: String = KINDS[rng.randi_range(0,1)] if severity == 0 else KINDS[rng.randi_range(0,2)] if severity == 1 else KINDS[rng.randi_range(2,3)]
 	var e := {"start":day,"leave_until":day+leave,"end":day+leave+recovery,"severity":severity,"kind":kind,"power":snappedf(power,0.1)}
 	if severity == 3:
@@ -114,7 +114,7 @@ static func daily(p: Dictionary, day: int, world_seed: int, allow_new: bool = tr
 	rng.seed = ("injury-v1/%d/%s/%d" % [world_seed,str(p.get("id","you")),day]).hash()
 	if rng.randf() >= chance(s): return {}
 	var roll := rng.randf()
-	var severity := 0 if roll < 0.75 else (1 if roll < 0.95 else (2 if roll < 0.995 else 3))
+	var severity := 0 if roll < 0.88 else (1 if roll < 0.98 else (2 if roll < 0.999 else 3))
 	return {"event":"INJURY","episode":start_episode(p,day,severity,rng)}
 
 static func title(e: Dictionary, ru: bool) -> String:
