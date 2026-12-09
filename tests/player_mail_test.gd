@@ -291,6 +291,10 @@ func _run() -> void:
 		await process_frame
 		body=game.get("page_container")
 		await press("CareerTabDYNAMICS")
+		var career_views := body.find_child("CareerDynamicsViewsTabs",true,false) as TabContainer
+		assert(career_views!=null)
+		career_views.current_tab=2
+		await process_frame
 		var factors := body.find_child("ScoutFactors_T3",true,false) as Control
 		assert(factors!=null and not factors.visible and factors.get_child_count()==9)
 		await press("ScoutToggle_T3")

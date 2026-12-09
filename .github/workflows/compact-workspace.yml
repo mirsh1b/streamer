@@ -4,6 +4,13 @@ on:
     branches: [main]
     paths:
       - 'scripts/aim_hub_ui.gd'
+      - 'scripts/main.gd'
+      - 'scripts/interface_ui.gd'
+      - 'scripts/club_market_ui.gd'
+      - 'scripts/tournament_ui.gd'
+      - 'scripts/cyber_career_ui.gd'
+      - 'scripts/cyber_dashboard.gd'
+      - 'scripts/profile_layout.gd'
       - 'scripts/faceit_portal.gd'
       - 'scripts/faceit_ui.gd'
       - 'scripts/stats_ui.gd'
