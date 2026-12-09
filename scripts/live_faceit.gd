@@ -57,7 +57,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var candidates: Array = []
 	var rare: Array = []
 	for p in career["faceit_players"]:
-		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Rules.online_at(str(p["id"]),day,hour) or not Activity.can_play(career,p,day,at):
+		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Activity.can_play(career,p,day,at):
 			continue
 		if World.potential_account_buyer(p):
 			rare.append(p)
@@ -66,6 +66,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	var started := 0
 	while active.size() < target and candidates.size() >= 10 and started < 2:
+		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.
+		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
 		# Rotate across the rating ladder; every fourth lobby highlights elite Elo.
@@ -85,6 +87,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		for i in range(10):
 			var selected: Dictionary = special if i == 9 and not special.is_empty() else pool.pop_at(rng.randi_range(0,pool.size()-1))
 			candidates.erase(selected)
+			Activity.recover_break(selected,day,at)
 			# Omit historical rows before copying the lobby snapshot.
 			var input: Dictionary = selected.duplicate()
 			input.erase("history")

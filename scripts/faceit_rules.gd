@@ -856,9 +856,7 @@ static func queue_hour(career: Dictionary) -> int:
 	return clampi(int(social(career)["queue_hour"]), 0, 23)
 
 static func available(career: Dictionary, id: String, day: int, minute: int) -> bool:
-	var owner := Accounts.owner_id(id)
-	var starter := day == 1 and owner in STARTER_FRIENDS
-	return (starter or online_at(owner,day,floori(float(minute)/60.0))) and Activity.can_account(career,id,day,minute)
+	return Activity.can_account(career,id,day,minute)
 
 static func online_count(career: Dictionary) -> int:
 	var count := 0

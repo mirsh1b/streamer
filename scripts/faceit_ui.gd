@@ -652,6 +652,12 @@ static func profile(ui) -> void:
 			var group := Activity.category(person)
 			activity_card.add_child(ui._label("%s · %s %d/%d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day),Activity.daily_limit(person,day)],13,WHITE,true))
 			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[group][1])],12,MUTED,false))
+			if Accounts.owner_id(id)==id:
+				var today := Activity.day_type(person,day)
+				if today!="NORMAL":
+					activity_card.add_child(ui._label(ui._t(today),12,GREEN,true))
+				var window := Activity.schedule(person,day)
+				activity_card.add_child(ui._label("%s %02d:%02d–%02d:%02d" % [ui._t("QUEUE WINDOW"),floori(float(window.x)/60.0),window.x%60,floori(float(window.y)/60.0),window.y%60],12,MUTED,false))
 			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
 			follow.disabled = ui.match_busy or ui.activity_busy
 			activity_card.add_child(follow)

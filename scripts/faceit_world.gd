@@ -410,7 +410,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Activity.can_account(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
+		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -497,6 +497,10 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
+	if search_range>=0:
+		for player in best_a+best_b:
+			if str(player["id"])!="you":
+				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
 	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate()}
 
 static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -> Array:

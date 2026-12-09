@@ -9,6 +9,37 @@ static var division_tags: Dictionary = {}
 const CUP_NAMES := {"T3":"Challenger Cup","T2":"Masters Cup","T1":"Premier Cup"}
 const CUP_DAYS := 4
 const CUP_INTERVAL := 14
+const PRO_KINDS := ["T1","T2","T3"]
+const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
+
+# Identity-specific probability and a daily deterministic roll. No UI rerolls,
+# no save/load rerolls, and different weekday and weekend behavior.
+static func personal_roll(p: Dictionary, salt: String, modulo: int) -> int:
+	return posmod((str(p.get("id",""))+"/"+salt).hash()*1103515245+12345,modulo)
+
+static func day_type(p: Dictionary, day: int) -> String:
+	var kind := category(p)
+	if day==1 and str(p.get("id","")) in STARTER_IDS:
+		return "NORMAL"
+	var weekday := posmod(day-1,7)<5
+	var chance := _roll(p,day,"exception-v2")
+	if kind in PRO_KINDS:
+		# Rare fictional late-night session, never overrides club commitments.
+		if chance < 4:
+			return "LATE NIGHT"
+		if chance < 9:
+			return "FLEX DAY"
+		return "NORMAL"
+	if kind=="CASUAL" and weekday and chance<3:
+		return "DAY LEAVE"
+	if not weekday and kind in ["CASUAL","STUDENT","GRINDER","STREAMER","TALENT","SEMI_PRO"] and chance<7:
+		return "MARATHON"
+	if chance<12:
+		return "FLEX DAY"
+	return "NORMAL"
+
+static func marathon(p: Dictionary, day: int) -> bool:
+	return day_type(p,day) in ["DAY LEAVE","MARATHON"]
 
 static func _load_clubs() -> void:
 	if not division_tags.is_empty():
@@ -71,6 +102,11 @@ static func week(day: int) -> int:
 static func daily_limit(p: Dictionary, day: int) -> int:
 	var kind := category(p)
 	var cap: int = CAPS[kind][0]
+	var special := day_type(p,day)
+	if special in ["DAY LEAVE","MARATHON"]:
+		return 8+_roll(p,day,"marathon-quota")%3
+	if special=="LATE NIGHT":
+		return 1+_roll(p,day,"night-quota")%2
 	var roll := _roll(p,day,"quota")
 	var off := 35 if kind in ["T1","VETERAN"] else (20 if kind in ["T2","CASUAL"] else 10)
 	if roll < off:
@@ -131,6 +167,8 @@ static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0,
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	if not commitment(c,p,day,0,true).is_empty():
 		return false
+	if marathon(p,day):
+		return false
 	var kind := category(p)
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
 	return _roll(p,day,"training")<chance
@@ -153,16 +191,27 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 	if day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
 		return Vector2i(8*60,22*60)
 	var mode := chronotype(p)
-	var shift := posmod((str(p.get("id",""))+"/queue-shift-v1").hash(),3)
+	var kind_today := day_type(p,day)
+	var offset := personal_roll(p,"queue-offset-v2",121)-60
+	var variation := _roll(p,day,"queue-jitter-v2")-50
+	var drift := offset+variation
+	if kind_today in ["DAY LEAVE","MARATHON"]:
+		return Vector2i(7*60+personal_roll(p,"marathon-start",61),23*60+30)
+	if kind_today=="LATE NIGHT":
+		return Vector2i(60+personal_roll(p,"night-start",46),4*60+30+personal_roll(p,"night-end",61))
+	if kind_today=="FLEX DAY":
+		drift += (_roll(p,day,"flex-shift")-50)*3
+		# Even pros have occasional earlier free time; team practice still blocks.
+	var shift := personal_roll(p,"queue-shift-v1",3)
 	match mode:
 		"PRO":
-			return Vector2i(17*60,22*60)
+			return Vector2i(clampi(17*60+drift,15*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 		"NIGHT":
-			return Vector2i((19+shift)*60,(4+shift)*60)
+			return Vector2i(clampi((19+shift)*60+drift,17*60,23*60),clampi((4+shift)*60+roundi(float(drift)/2.0),3*60,7*60))
 		"MORNING":
-			return Vector2i((5+shift)*60,(15+shift)*60)
+			return Vector2i(clampi((5+shift)*60+drift,4*60,8*60),clampi((15+shift)*60+roundi(float(drift)/2.0),13*60,18*60))
 		_:
-			return Vector2i((10+_roll(p,day,"start")%7)*60,22*60 if kind in ["CASUAL","VETERAN"] else 1350)
+			return Vector2i(clampi((10+personal_roll(p,"day-start",7))*60+drift,8*60,18*60),clampi((22*60 if kind in ["CASUAL","VETERAN"] else 1350)+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
@@ -180,25 +229,26 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	if not reserved.is_empty():
 		return reserved
 	var kind := category(p)
-	if float(Form.ensure(p)["fatigue"])>=60.0:
+	if (float(Form.ensure(p)["fatigue"]) if background else available_fatigue(p,day,minute))>=60.0:
 		return "RECOVERING"
 	if not background:
 		var hour := float(minute)/60.0
 		var mode := chronotype(p)
 		var starter := day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]
 		var scheduled := scheduled_at(p,day,minute)
+		var exceptional := day_type(p,day)
 		# Morning players have a later work shift; night players can queue
 		# across midnight. Do not overwrite the stable personal chronotype.
 		if not starter:
 			if kind=="STUDENT" and (day-1)%7<5 and hour>=8 and hour<15:
 				return "AT SCHOOL"
-			if kind=="CASUAL" and (day-1)%7<5:
-				var work_start := 12 if mode=="MORNING" else 9
+			if kind=="CASUAL" and (day-1)%7<5 and exceptional!="DAY LEAVE":
+				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
 			if not scheduled and ((mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
 				return "SLEEPING"
-			if training_today(c,p,day) and hour>=11 and hour<(17 if kind in ["T1","T2","T3"] else 13):
+			if not marathon(p,day) and training_today(c,p,day) and hour>=11 and hour<(17 if kind in PRO_KINDS else 13):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
@@ -222,6 +272,28 @@ static func public_status(c: Dictionary, id: String, day: int, minute: int) -> S
 	var result := routine_status(c,Accounts.owner(c,id),day,minute)
 	return "PLAYER BUSY" if Accounts.owner_id(id)!=id and result in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE"] else result
 
+# Short breaks restore some fatigue once, based on actual elapsed clock time.
+# Read-only presence queries never repeatedly grant recovery.
+static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
+	var s := ledger(p)
+	var ended := int(s.get("last_end",-1))
+	var now := (day-1)*1440+minute
+	if ended<0 or now<=ended:
+		return 0.0
+	if floori(float(ended)/1440.0)+1<day and int(Form.ensure(p).get("last_npc_sleep_day",-1))>=day:
+		return 0.0
+	return minf(10.0,float(now-ended)*0.12)
+
+static func available_fatigue(p: Dictionary, day: int, minute: int) -> float:
+	return maxf(0.0,float(Form.ensure(p)["fatigue"])-break_recovery(p,day,minute))
+
+static func recover_break(p: Dictionary, day: int, minute: int) -> void:
+	var s := ledger(p)
+	var recovery := break_recovery(p,day,minute)
+	if recovery>0.0:
+		Form.ensure(p)["fatigue"] = snappedf(available_fatigue(p,day,minute),0.1)
+		s.erase("last_end")
+
 static func record(p: Dictionary, day: int, minute: int, background: bool = false) -> void:
 	var s := ledger(p)
 	var key := str(day)
@@ -229,7 +301,10 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 	s["days"][key] = int(s["days"].get(key,0))+1
 	s["weeks"][wk] = int(s["weeks"].get(wk,0))+1
 	if not background:
-		s["until"] = maxi(int(s["until"]),(day-1)*1440+minute+15+_roll(p,day+count(p,day),"break")%76)
+		var rest := 15+_roll(p,day+count(p,day),"break")%(16 if marathon(p,day) else 76)
+		var ended := (day-1)*1440+minute
+		s["last_end"] = ended
+		s["until"] = maxi(int(s["until"]),ended+rest)
 	for old in s["days"].keys():
 		if int(old)<day-14:
 			s["days"].erase(old)

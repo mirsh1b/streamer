@@ -173,7 +173,7 @@ func _initialize() -> void:
 	var new_lobby := World.make_lobby(career, [], "MIRAGE", 22, 999999)
 	for p in new_lobby["ours"] + new_lobby["theirs"]:
 		assert(p["id"] != teammate)
-		assert(p["id"] == "you" or Rules.online_at(str(p["id"]), int(career["day"]), 19))
+		assert(p["id"] == "you" or Rules.available(career,str(p["id"]),int(career["day"]),19*60))
 	Rules.set_restriction(career, teammate, "blocked", false)
 	Rules.set_restriction(career, teammate, "muted", true)
 	assert(not Rules.visible_chat(career, lobby["ours"], str(lobby["ours"][1]["name"]) + ": hello"))

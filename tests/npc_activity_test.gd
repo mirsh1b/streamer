@@ -2,12 +2,13 @@ extends SceneTree
 const A = preload("res://scripts/npc_activity.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Form = preload("res://scripts/player_form.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
 	assert(A.category(p)=="T3")
 	var day := 1
-	while A.daily_limit(p,day)==0:
+	while A.daily_limit(p,day)==0 or A.day_type(p,day)!="NORMAL" or not A.scheduled_at(p,day,19*60):
 		day+=1
 	assert(not A.can_play(c,p,day,8*60))
 	assert(A.can_play(c,p,day,19*60))
@@ -71,14 +72,52 @@ func _initialize() -> void:
 		var hours := 0
 		for hour in range(24):
 			hours += int(A.scheduled_at(candidate,1,hour*60))
-		assert(hours>0 and hours<=14)
-		if mode=="NIGHT":
+		assert(hours>0 and hours<=17)
+		if A.day_type(candidate,1)=="NORMAL" and mode=="NIGHT":
 			assert(A.scheduled_at(candidate,1,23*60))
-			assert(A.scheduled_at(candidate,2,2*60))
-			assert(not A.scheduled_at(candidate,2,12*60))
-		elif mode=="MORNING":
+			assert(A.scheduled_at(candidate,1,2*60))
+			assert(not A.scheduled_at(candidate,1,12*60))
+		elif A.day_type(candidate,1)=="NORMAL" and mode=="MORNING":
 			assert(A.scheduled_at(candidate,1,8*60))
 			assert(not A.scheduled_at(candidate,1,23*60))
 	assert(modes.has("NIGHT") and modes.has("MORNING") and modes.has("DAY"))
+	# Rare days are deterministic across save/load and distinct per person.
+	var pro := {"id":"pro_night_probe","career_life":{"club":"unknown"},"skill":90.0}
+	var worker := {"id":"worker_probe","skill":40.0,"development":{"age":29}}
+	for i in range(100):
+		worker["id"]="worker_probe_%d"%i
+		if A.category(worker)=="CASUAL":
+			break
+	assert(A.category(worker)=="CASUAL")
+	var leave_day := -1
+	var night_day := -1
+	var schedules := {}
+	for d in range(1,3661):
+		var window := A.schedule(pro,d)
+		schedules[str(window)] = true
+		if A.day_type(pro,d)=="LATE NIGHT" and night_day<0:
+			night_day=d
+		if A.day_type(worker,d)=="DAY LEAVE" and A.daily_limit(worker,d)==10 and leave_day<0:
+			leave_day=d
+	assert(schedules.size()>20 and night_day>0 and leave_day>0)
+	var empty := Data.fresh_career()
+	Form.ensure(pro)["fatigue"]=0.0
+	assert(A.can_play(empty,pro,night_day,120))
+	Form.ensure(worker)["fatigue"]=0.0
+	var at := A.schedule(worker,leave_day).x
+	for i in range(10):
+		assert(A.can_play(empty,worker,leave_day,at))
+		A.recover_break(worker,leave_day,at)
+		at += 39
+		A.record(worker,leave_day,at)
+		Form.update(worker,"MATCH",leave_day,1.0,true,13,true)
+		at = int(A.ledger(worker)["until"])-(leave_day-1)*1440
+	assert(A.count(worker,leave_day)==10)
+	assert(not A.can_play(empty,worker,leave_day,at))
+	var copy: Dictionary = JSON.parse_string(JSON.stringify(worker))
+	assert(A.day_type(copy,leave_day)==A.day_type(worker,leave_day))
+	assert(A.schedule(copy,leave_day)==A.schedule(worker,leave_day))
+	assert(A.count(copy,leave_day)==10)
+	assert(A.week_count(copy,leave_day)==10)
 	print("PASS: shared daily limits, cooldown, professional schedule, cup reserve, persistence.")
 	quit()

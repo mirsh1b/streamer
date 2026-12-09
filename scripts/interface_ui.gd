@@ -1198,7 +1198,12 @@ const RU := {
 	"GRINDER": "ГРИНДЕР",
 	"CASUAL": "ОБЫЧНЫЙ ИГРОК",
 	"VETERAN": "ВЕТЕРАН",
-	"STREAMER": "СТРИМЕР"
+	"STREAMER": "СТРИМЕР",
+	"DAY LEAVE": "ОТГУЛ",
+	"MARATHON": "МАРАФОН FACEIT",
+	"LATE NIGHT": "НОЧНАЯ СЕССИЯ",
+	"FLEX DAY": "НЕОБЫЧНЫЙ ГРАФИК",
+	"QUEUE WINDOW": "ВРЕМЯ ДЛЯ FACEIT"
 }
 
 static func translate(value: String, language: String) -> String:
