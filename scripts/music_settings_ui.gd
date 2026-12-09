@@ -37,6 +37,7 @@ func _ready() -> void:
 	picker = OptionButton.new()
 	picker.name = "TrackPicker"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.clip_text=true
 	var tracks: Array = MusicCatalog.TRACKS
 	for i in range(tracks.size()):
 		var track: Dictionary = tracks[i]
@@ -70,7 +71,7 @@ func _ready() -> void:
 	volume.value_changed.connect(_volume_changed)
 	add_child(volume)
 	var note := Label.new()
-	note.text = _word("10 original instrumental tracks · settings are shared across saves and applied immediately.","10 оригинальных инструментальных треков · настройки общие для всех сейвов и применяются сразу.")
+	note.text = _word("%d original instrumental tracks · F8 opens the mini player during the game.","%d оригинальных инструментальных треков · F8 открывает мини-плеер прямо в игре.") % MusicCatalog.TRACKS.size()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color",Color("#a3a8b1"))
 	add_child(note)
@@ -93,6 +94,8 @@ func _refresh() -> void:
 	if index>=0 and index<picker.item_count:
 		picker.select(index)
 		now_playing.text = _word("NOW PLAYING · ","СЕЙЧАС ИГРАЕТ · ") + picker.get_item_text(index) if playing else _word("PAUSED · ","ПАУЗА · ")+picker.get_item_text(index)
+	if music.get("render_thread")!=null and int(music.get("render_index"))==index and playing:
+		now_playing.text += _word(" · Preparing audio…"," · Подготовка…")
 	if not bool(music.get("audio_available")):
 		now_playing.text = _word("Track unavailable. Select another.","Трек недоступен. Выбери другой.")
 	toggle.text = _word("PAUSE","ПАУЗА") if playing else _word("PLAY","ИГРАТЬ")
