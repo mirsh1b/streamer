@@ -10,7 +10,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const ORANGE := Color("#ff641d")
 const WHITE := Color("#ececee")
 const MUTED := Color("#a5a5a9")
-const BG := Color("#181c21")
+const BG := Color("#181818")
 
 static func words(ui, en: String, ru: String) -> String:
 	return ru if str(ui.ui_language)=="ru" else en
@@ -25,7 +25,7 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size.x = minimum
-	box.add_theme_stylebox_override("panel",ui._make_style(BG,Color("#30363e"),8))
+	box.add_theme_stylebox_override("panel",ui._make_style(BG,Color("#2b2b2b"),5))
 	parent.add_child(box)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
@@ -39,8 +39,8 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	return content
 
 static func decorate_button(ui, button: Button, selected: bool) -> void:
-	button.add_theme_stylebox_override("normal",ui._make_style(ORANGE if selected else Color("#252a31"),ORANGE if selected else Color("#39414a"),6))
-	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#343a42"),ORANGE,6))
+	button.add_theme_stylebox_override("normal",ui._make_style(ORANGE if selected else Color("#252525"),ORANGE if selected else Color("#3a3a3a"),4))
+	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#343434"),ORANGE,4))
 	button.add_theme_stylebox_override("pressed",ui._make_style(Color("#d94709"),ORANGE,6))
 	button.add_theme_color_override("font_color",WHITE)
 	button.add_theme_color_override("font_hover_color",WHITE)
@@ -301,14 +301,14 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	margin.add_child(nav)
 	line(ui,nav,"FACEIT",27,ORANGE,true)
 	line(ui,nav,"CS2  ·  EU CENTRAL",11,MUTED,true)
-	line(ui,nav,words(ui,"COMPETITIVE","СОРЕВНОВАНИЯ"),10,MUTED,true)
+	
 	var items := [
-		["PLAY",words(ui,"Matchmaking","Матчмейкинг"),Callable(ui,"_faceit_open_play")],
+		["PLAY",words(ui,"Play","Играть"),Callable(ui,"_faceit_open_play")],
 		["PROFILE",words(ui,"Profile","Профиль"),Callable(ui,"_faceit_profile")],
 		["LADDER",words(ui,"Ranking","Рейтинг"),Callable(ui,"_show_page").bind("LADDER")],
-		["STATS",words(ui,"Statistics","Статистика"),Callable(ui,"_show_page").bind("STATS")],
+		["STATS",words(ui,"Track","Статистика"),Callable(ui,"_show_page").bind("STATS")],
 		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
-		["LIVE","LIVE",Callable(ui,"_open_live_list")],
+		["LIVE",words(ui,"Watch","Смотреть"),Callable(ui,"_open_live_list")],
 		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")]
 	]
 	for item in items:
@@ -322,7 +322,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else key),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
-		button.add_theme_stylebox_override("normal",ui._make_style(Color("#38251c") if selected else Color("#15191e"),ORANGE if selected else Color("#15191e"),5))
+		button.add_theme_stylebox_override("normal",ui._make_style(Color("#292929") if selected else Color("#171717"),Color("#3a3a3a") if selected else Color("#171717"),3))
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
 		button.disabled = busy or (not logged_in and key!="PLAY")
 		nav.add_child(button)
@@ -330,7 +330,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	exit_button.name = "ExitFaceit"
 	exit_button.disabled = busy
 	nav.add_child(exit_button)
-	nav.move_child(exit_button,2)
+	
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
@@ -492,6 +492,8 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 		more.disabled = ui.match_busy or ui.activity_busy
 		card.add_child(more)
 
+# FACEIT Play: the real platform's central party, skill strip and matchmaking
+# controls. All actions keep the existing simulated game handlers.
 static func dashboard(ui) -> void:
 	var c: Dictionary = ui.career
 	var profile := World.player_profile(c)
@@ -502,37 +504,59 @@ static func dashboard(ui) -> void:
 		if str(ladder[i]["id"])=="you":
 			rank = i+1
 			break
-	var title := line(ui,ui.page_container,words(ui,"PLAY  /  MATCHMAKING","ИГРАТЬ  /  МАТЧМЕЙКИНГ"),13,ORANGE,true)
+	var main := VBoxContainer.new()
+	main.name = "FaceitPortalBanner"
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation",10)
+	ui.page_container.add_child(main)
+	var nav := HBoxContainer.new()
+	main.add_child(nav)
+	line(ui,nav,"CS2  ·  EU",14,WHITE,true)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(spacer)
+	var title := line(ui,nav,words(ui,"MATCHMAKING","МАТЧМЕЙКИНГ"),15,ORANGE,true)
 	title.name = "FaceitPlayTitle"
-	var body := _flow(ui.page_container)
-	body.name = "FaceitPortalBanner"
-	var main := _column(body,500,2.1)
-	var side := _column(body,265,1.0)
-	var hero := panel(ui,main)
-	var hero_row := HBoxContainer.new()
-	hero.add_child(hero_row)
-	var play := _column(hero_row,180,1.7)
-	line(ui,play,"CS2  5V5  ·  EU CENTRAL",11,ORANGE,true)
-	line(ui,play,words(ui,"READY TO COMPETE","ТВОЙ СЛЕДУЮЩИЙ МАТЧ"),26,WHITE,true)
-	line(ui,play,words(ui,"Select a map and queue solo or with your party.","Выбери карту и начни поиск один или с друзьями."),13,MUTED)
-	ui._build_faceit_queue(play)
-	hero_row.add_child(_mockup_art("res://assets/faceit/matchmaking.webp",Vector2(144,100)))
-	ui._build_map_cards(main)
-	var party := panel(ui,side,words(ui,"YOUR PARTY","ТВОЯ ПАТИ"))
-	party.name = "FaceitPartyCard"
-	ui._build_faceit_party(party)
-	var rank_card := panel(ui,side,"FACEIT LVL "+str(Rules.level(int(c["elo"]))))
-	line(ui,rank_card,"%d ELO" % int(c["elo"]),32,ORANGE,true)
-	line(ui,rank_card,"EU #%d" % rank,16,WHITE,true)
+	var filler := Control.new()
+	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(filler)
+	line(ui,nav,"5v5",13,MUTED,true)
+
+	var strip := HBoxContainer.new()
+	strip.name = "FaceitSkillStrip"
+	strip.add_theme_constant_override("separation",8)
+	main.add_child(strip)
+	var season := Rules.sync_season(c)
+	var season_card := panel(ui,strip,words(ui,"SEASON RANKING","РЕЙТИНГ СЕЗОНА"))
+	line(ui,season_card,"#%d  ·  %+d ELO" % [int(season["number"]),int(c["elo"])-int(season["own_start"])],20,WHITE,true)
+	line(ui,season_card,words(ui,"Days remaining","Дней осталось")+": "+str(Rules.season_days_left(c)),12,MUTED)
+	var season_link := orange_button(ui,words(ui,"SEASON TOP 20","ТОП-20 СЕЗОНА"),Callable(ui,"_show_page").bind("FACEIT_SEASON"),false)
+	season_link.name = "FaceitSeasonTop20"
+	season_link.disabled = ui.match_busy or ui.activity_busy
+	season_card.add_child(season_link)
+	var rank_card := panel(ui,strip,words(ui,"SKILL LEVEL","УРОВЕНЬ НАВЫКА"))
+	var elo := int(c["elo"])
+	line(ui,rank_card,"LVL %d   ·   %d ELO" % [Rules.level(elo),elo],25,ORANGE,true)
 	rank_card.add_child(ui._progress(ui._tier_progress(),ORANGE))
-	var next_elo := Rules.next_elo(int(c["elo"]))
-	line(ui,rank_card,words(ui,"To next level","До следующего уровня")+": "+str(maxi(0,next_elo-int(c["elo"])))+" ELO" if next_elo>int(c["elo"]) else words(ui,"Highest level","Максимальный уровень"),12,MUTED)
-	line(ui,rank_card,words(ui,"Matches","Матчи")+": "+str(profile["matches"]),12,MUTED)
-	_results(ui,rank_card,profile)
-	var rank_link := orange_button(ui,words(ui,"RANKING","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER"),false)
+	var next_elo := Rules.next_elo(elo)
+	line(ui,rank_card,words(ui,"Next level","До следующего уровня")+": "+str(next_elo-elo)+" ELO" if next_elo>elo else words(ui,"Highest level","Максимальный уровень"),12,MUTED)
+	var rank_link := orange_button(ui,"EU #%d   ·   "%rank+words(ui,"RANKING","РЕЙТИНГ"),Callable(ui,"_show_page").bind("LADDER"),false)
 	rank_link.disabled = ui.match_busy or ui.activity_busy
 	rank_card.add_child(rank_link)
+	var form := panel(ui,strip,words(ui,"RECENT RESULTS","ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ"))
+	_results(ui,form,profile)
+	line(ui,form,words(ui,"Matches","Матчи")+": "+str(profile["matches"]),13,MUTED)
+	var track := orange_button(ui,words(ui,"VIEW STATS","СТАТИСТИКА"),Callable(ui,"_show_page").bind("STATS"),false)
+	track.disabled = ui.match_busy or ui.activity_busy
+	form.add_child(track)
 
+	var party := panel(ui,main)
+	party.name = "FaceitPartyCard"
+	ui._build_faceit_party(party)
+	var queue := panel(ui,main,words(ui,"MATCH TYPE   ·   COMPETITIVE 5V5","ТИП МАТЧА   ·   СОРЕВНОВАТЕЛЬНЫЙ 5V5"))
+	queue.name = "FaceitMatchSettings"
+	ui._build_faceit_queue(queue)
+	ui._build_map_cards(main)
 	var tiles := _flow(main)
 	var latest := panel(ui,tiles,words(ui,"LATEST MATCH","ПОСЛЕДНИЙ МАТЧ"),190)
 	var last: Dictionary = c.get("last_match",{})
@@ -555,15 +579,7 @@ static func dashboard(ui) -> void:
 	else:
 		line(ui,perf,words(ui,"Statistics unlock after your first completed match.","Статистика появится после первого завершённого матча."),12,MUTED)
 	_history_list(ui,main,profile)
-	var season := Rules.sync_season(c)
-	var season_card := panel(ui,side,words(ui,"SEASON (EU)","СЕЗОН (EU)"))
-	line(ui,season_card,"#%d  ·  %+d ELO" % [int(season["number"]),int(c["elo"])-int(season["own_start"])],18,ORANGE,true)
-	line(ui,season_card,words(ui,"Days remaining","Дней осталось")+": "+str(Rules.season_days_left(c)),12,MUTED)
-	var season_link := orange_button(ui,words(ui,"SEASON TOP 20","ТОП-20 СЕЗОНА"),Callable(ui,"_show_page").bind("FACEIT_SEASON"),false)
-	season_link.name = "FaceitSeasonTop20"
-	season_link.disabled = ui.match_busy or ui.activity_busy
-	season_card.add_child(season_link)
-	_friends(ui,side)
+	_friends(ui,main)
 
 static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dictionary, rank: int) -> void:
 	var card := panel(ui,parent,words(ui,"CURRENT GAME","СЕЙЧАС ИГРАЕТ В"))
@@ -630,8 +646,8 @@ static func platform_theme() -> Theme:
 	for type in ["Button","LineEdit","OptionButton","TextEdit","ItemList","PopupMenu"]:
 		for state in ["normal","hover","pressed","focus","panel","read_only"]:
 			var style := StyleBoxFlat.new()
-			style.bg_color = Color("#20252b") if state!="hover" else Color("#303740")
-			style.border_color = ORANGE if state in ["focus","pressed"] else Color("#343b44")
+			style.bg_color = Color("#202020") if state!="hover" else Color("#303030")
+			style.border_color = ORANGE if state in ["focus","pressed"] else Color("#343434")
 			style.set_border_width_all(1)
 			style.set_corner_radius_all(6)
 			style.content_margin_left = 7

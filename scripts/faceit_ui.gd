@@ -25,43 +25,55 @@ const RED := Color(0.96, 0.31, 0.34)
 
 static func party(ui, card: Control) -> void:
 	var state := Rules.social(ui.career)
-	card.add_child(ui._label(ui._t("EU CENTRAL · %d / 1000 NPC ONLINE") % Rules.online_count(ui.career), 12, GREEN, true))
-	card.add_child(ui._label(ui._t("%02d:00  ·  CAREER CLOCK") % Rules.queue_hour(ui.career), 12, MUTED, true))
+	var header := HBoxContainer.new()
+	card.add_child(header)
+	var online: Label = ui._label(Portal.words(ui,"EU 5v5 Queue","EU 5v5 · Поиск матча"),15,WHITE,true)
+	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(online)
+	header.add_child(ui._label(Portal.words(ui,"Online: ","В сети: ")+str(Rules.online_count(ui.career)),12,GREEN,true))
 	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
 	var roster := HBoxContainer.new()
 	roster.name = "FaceitPartySlots"
-	roster.add_theme_constant_override("separation",4)
+	roster.add_theme_constant_override("separation",10)
 	card.add_child(roster)
-	var ids: Array = ["you"]+ui.party_ids
+	var ids: Array = ["","","you","",""]
+	var positions := [1,3,0,4]
+	for i in range(mini(4,ui.party_ids.size())):
+		ids[positions[i]] = str(ui.party_ids[i])
 	for i in range(5):
 		var id := str(ids[i]) if i<ids.size() else ""
 		var profile := World.profile(ui.career,id) if not id.is_empty() and id!="you" else {}
 		var occupied := id=="you" or not profile.is_empty()
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size.x = 34
-		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#2e241e") if occupied else Color("#20252b"),Portal.ORANGE if occupied else Color("#39414a"),6))
+		tile.custom_minimum_size = Vector2(76,154)
+		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#25201c") if occupied else Color("#181818"),Portal.ORANGE if occupied else Color("#303030"),8))
 		roster.add_child(tile)
 		var content := VBoxContainer.new()
-		content.add_theme_constant_override("separation",3)
+		content.add_theme_constant_override("separation",7)
+		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_child(content)
-		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(32,32)) if occupied else null
+		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(66,66)) if occupied else null
 		if occupied:
 			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			content.add_child(picture)
 		else:
-			var empty: Label = ui._label("+",24,MUTED,true)
-			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			empty.custom_minimum_size.y = 32
-			content.add_child(empty)
+			var invite := Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
+			invite.name = "FaceitEmptySlot"+str(i)
+			invite.custom_minimum_size = Vector2(0,66)
+			invite.add_theme_font_size_override("font_size",32)
+			invite.disabled = ui.match_busy or ui.activity_busy
+			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
+			content.add_child(invite)
 		var nick := Accounts.nickname(ui.career) if id=="you" else str(profile.get("name","")) if occupied else Portal.words(ui,"Open","Место")
-		var title: Label = ui._label(nick,10,WHITE if occupied else MUTED,false)
+		var title: Label = ui._label(nick,14,WHITE if occupied else MUTED,true)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		title.tooltip_text = nick
 		content.add_child(title)
-		var elo: Label = ui._label(str(int(ui.career["elo"])) if id=="you" else str(int(profile.get("elo",0))) if occupied else "—",11,Portal.ORANGE if occupied else MUTED,true)
+		var rating := int(ui.career["elo"]) if id=="you" else int(profile.get("elo",0))
+		var elo: Label = ui._label("LVL %d · %d"%( [Rules.level(rating),rating]) if occupied else "—",12,Portal.ORANGE if occupied else MUTED,true)
 		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(elo)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))
