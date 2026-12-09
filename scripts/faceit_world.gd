@@ -1,4 +1,5 @@
 extends RefCounted
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -108,6 +109,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
 		_migrate_npc_sleep(career)
+		if not bool(career.get("chronicle_v1",false)):
+			for p in players: Chronicle.observe(p,int(career.get("day",1)),true)
+			career["chronicle_v1"] = true
 		return
 	if progress.is_valid():
 		progress.call("population", 0, 0, 0)
@@ -198,6 +202,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
 	_migrate_npc_sleep(career)
+	for p in players: Chronicle.observe(p,int(career.get("day",1)),true)
+	career["chronicle_v1"] = true
 
 # Real public birthdays are independent of nickname changes or slot reuse.
 static func _migrate_reference_ages(c: Dictionary) -> void:
@@ -642,6 +648,8 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	profile["matches"] = int(profile["matches"]) + 1
 	var history: Array = profile["history"]
 	history.append(entry)
+	if not bool(profile.get("is_alias",false)) and profile.has("career_life"):
+		Chronicle.match_result(profile,entry,int(entry.get("day",1)),"FACEIT")
 	while history.size() > 20:
 		history.pop_front()
 
@@ -655,6 +663,9 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			var entry: Dictionary = p.duplicate(true)
 			entry["won"] = bool(result["won"]) == (int(p["team"]) == 0)
 			entry["rounds"] = result["rounds"].size()
+			entry["day"] = int(career.get("day",1))
+			entry["map"] = str(result.get("map",""))
+			entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if int(p["team"])==0 else "%d:%d" % [result["enemy_score"],result["our_score"]]
 			details[p["id"]] = entry
 	else:
 		details = match_stats(lobby, result, rng)
@@ -718,6 +729,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			await _background_day(career,excluded if day==today else [],day,tree)
 		else:
 			_background_day(career,excluded if day==today else [],day)
+		for p in career["faceit_players"]: Chronicle.observe(p,day)
 		Respect.refresh_ladder(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:

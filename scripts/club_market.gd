@@ -1,4 +1,5 @@
 extends RefCounted
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 # A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
@@ -474,6 +475,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int) -> bool:
 static func advance(c: Dictionary, through_day: int = -1) -> void:
 	var s := state(c)
 	var today := int(c["day"]) if through_day < 0 else through_day
+	var index := _profile_index(c)
 	for day in range(int(s["last_day"])+1,today+1):
 		for tag in s["clubs"]:
 			var b: Dictionary = s["clubs"][tag]
@@ -481,6 +483,7 @@ static func advance(c: Dictionary, through_day: int = -1) -> void:
 			var wages := 0
 			for d in b["roster"]:
 				wages += int(d["daily"])
+				if index.has(str(d["id"])): Chronicle.salary(index[str(d["id"])],day,int(d["daily"]))
 			post(c,tag,"sponsor",SPONSOR[tier],day)
 			post(c,tag,"operations",-OPERATIONS[tier],day)
 			post(c,tag,"wages",-wages,day)
@@ -518,7 +521,9 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int) -> void:
 		data["offer"] = {}
 		if old == next:
 			continue
+		Chronicle.observe(p,day)
 		data["club"] = next
+		Chronicle.team(p,day,next)
 		data["joined"] = day
 		if next.is_empty():
 			data["released_day"] = day

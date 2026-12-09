@@ -1,4 +1,5 @@
 extends RefCounted
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -382,6 +383,9 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			var life: Dictionary = person["career_life"]
 			life["amateur_maps"] = int(life.get("amateur_maps", 0)) + 1
 			life["amateur_rating_sum"] = float(life.get("amateur_rating_sum", 0.0)) + float(row["rating"])
+			var match_row: Dictionary = row.duplicate()
+			match_row["map"] = result.get("map","")
+			Chronicle.match_result(person,match_row,day,"AMATEUR")
 			Form.update(person,"MATCH",day,float(row["rating"]),won==(int(row["team"])==0),int(result["round_count"]),true)
 		social_match(fixture["aa"], fixture["bb"], won, rng,c,day)
 
@@ -458,7 +462,9 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 	club["wins"] = int(club["wins"]) + int(won)
 	var ratings := {}
 	var round_counts := {}
+	var recorded := {}
 	for row in board:
+		recorded[str(row["id"])] = row
 		ratings[str(row["id"])] = float(row.get("rating", 1.0))
 		round_counts[str(row["id"])] = int(row.get("rounds", 24))
 	for entry in team:
@@ -471,5 +477,6 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 		life["pro_maps"] = int(life["pro_maps"]) + 1
 		life["pro_wins"] = int(life["pro_wins"]) + int(won)
 		life["pro_rating_sum"] = float(life["pro_rating_sum"]) + rating
+		if recorded.has(id): Chronicle.match_result(p,recorded[id],int(c["day"]),"PRO")
 		Form.update(p,"MATCH",int(c["day"]),rating,won,int(round_counts.get(id, 24)),true)
 		life["form"] = float(Form.ensure(p)["form"])-55.0

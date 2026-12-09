@@ -1,4 +1,5 @@
 extends RefCounted
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -145,6 +146,7 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 	p["career_life"]["offer"] = {}
 	p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))
 	p["retired_day"] = day
+	Chronicle.observe(p,day,true)
 	p["last_club"] = former_club
 	_news(c, p, day, "%s завершил карьеру." % p["name"], "RETIREMENT")
 	s["retired"][id] = p.duplicate(true)
@@ -159,6 +161,7 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 		s["elo_removed"] = int(s["elo_removed"]) + int(alias["elo"])
 		accounts["npc"].erase(alias_id)
 	var fresh := newcomer(c, slot, day)
+	Chronicle.observe(fresh,day,true)
 	players[slot] = fresh
 	s["newcomers"] = int(s["newcomers"]) + 1
 	s["elo_added"] = int(s["elo_added"]) + int(fresh["elo"])
