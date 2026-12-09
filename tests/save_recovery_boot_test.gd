@@ -16,6 +16,8 @@ func _run() -> void:
 	var health: Node = root.get_node_or_null("StartupHealth")
 	if not require(health!=null and health.has_method("details"),"Independent startup logger unavailable"):
 		return
+	if not require(_legacy_schema_regression(),"Legacy schema ownership, weekly samples and unknown fields"):
+		return
 	var folder: String = "user://isolated_recovery_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory",folder)
 	saves.set("legacy_path",folder.path_join("legacy.json"))
@@ -81,3 +83,22 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("PASS: independent save autoload, diagnostic logger and recovery for three slots")
 	quit(0)
+
+func _legacy_schema_regression() -> bool:
+	var schema := load("res://scripts/save_schema.gd") as Script
+	var history := load("res://scripts/npc_career_history.gd") as Script
+	var legacy := {"player_name":"Старый сейв","elo":1550,"day":730,"matches":42,"future_field":{"keep":[1,2,3]},"player_mail":{"messages":[]},"faceit_players":[{"id":"npc_0001","name":"Probe","elo":2000,"skill":80.0,"career_chronicle":{"version":1,"since":1,"samples":[[1,1900,780],[8,2000,800]],"wages":140,"prizes":50}}]}
+	var original := legacy.duplicate(true)
+	var copied: Dictionary = schema.call("normalize",legacy)
+	var owned_input := legacy.duplicate(true)
+	var owned: Dictionary = schema.call("normalize",owned_input,true)
+	if legacy!=original or not is_same(owned_input,owned) or JSON.stringify(copied)!=JSON.stringify(owned):
+		return false
+	if owned["future_field"]!=original["future_field"] or owned["elo"]!=1550 or owned["day"]!=730 or owned["matches"]!=42:
+		return false
+	var npc: Dictionary = owned["faceit_players"][0]
+	if not npc["career_chronicle"]["samples"] is PackedInt32Array or npc["career_chronicle"]["samples"].size()!=6:
+		return false
+	var roundtrip: Dictionary = schema.call("normalize",JSON.parse_string(JSON.stringify(owned)),true)
+	var report: Dictionary = history.call("report",roundtrip,roundtrip["faceit_players"][0])
+	return report["samples"].size()==3 and report["wages"]==140 and report["prizes"]==50 and roundtrip["future_field"]==original["future_field"]

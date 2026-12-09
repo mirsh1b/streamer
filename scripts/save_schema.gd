@@ -26,8 +26,10 @@ static func dictionary_rows(value: Variant) -> Array:
 static func readable(data: Dictionary) -> bool:
 	return data.get("player_name") is String and not str(data["player_name"]).strip_edges().is_empty() and compatible(data.get("elo"),0)
 
-static func normalize(data: Dictionary) -> Dictionary:
-	var c := data.duplicate(true)
+# The public default still preserves the caller's input. SaveManager owns
+# its freshly parsed JSON tree, so loading from disk needs no second copy.
+static func normalize(data: Dictionary, take_ownership: bool = false) -> Dictionary:
+	var c := data if take_ownership else data.duplicate(true)
 	fill(c, Data.fresh_career())
 	c["day"] = maxi(1, int(c["day"]))
 	c["elo"] = maxi(400, int(c["elo"]))

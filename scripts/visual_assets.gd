@@ -16,8 +16,14 @@ const SKINS := ["#f0c4a0", "#d9a77f", "#ba825b", "#9a6447", "#754b39", "#e7b99b"
 const HAIR := ["#25252b", "#55392a", "#8d603b", "#171b23", "#b58b55", "#50383b"]
 const COLORS := ["#4cc5dd", "#bde94b", "#f09354", "#a68df7", "#e86c88", "#70b4f1", "#66d0a6"]
 const TEAM_COLORS := {"POL":"#79d9ee","LBC":"#f2bb57","NTH":"#b3c9ff","VNT":"#a68cff","CDF":"#80dbe3","ZHR":"#fc7859","NVP":"#c4f447","AUR":"#f595db","VRX":"#e4b66e","MIX":"#a3b4ce"}
-static var _cache: Dictionary = {}
-static var _order: Array[String] = []
+const TextureCache = preload("res://scripts/texture_cache.gd")
+static var _texture_cache := TextureCache.new()
+
+static func cache_metrics() -> Dictionary:
+	return _texture_cache.metrics()
+
+static func clear_cache() -> void:
+	_texture_cache.clear()
 
 static func _rng(key: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
@@ -25,17 +31,14 @@ static func _rng(key: String) -> RandomNumberGenerator:
 	return rng
 
 static func _texture(key: String, source: String) -> Texture2D:
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	var image := Image.new()
 	if image.load_svg_from_string(source) != OK:
 		return null
 	var texture := ImageTexture.create_from_image(image)
-	_cache[key] = texture
-	_order.append(key)
-	if _order.size() > 160:
-		_cache.erase(_order.pop_front())
-	return texture
+	return _texture_cache.store(key,texture)
 
 # Optional offline facepack; never fetch images while drawing the interface.
 # Public NPC IDs are stable and alt accounts deliberately have no facepack lookup.
@@ -43,8 +46,9 @@ static func facepack_texture(id: String) -> Texture2D:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
 		return null
 	var key := "facepack:" + id
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	for base in ["user://facepack/","res://assets/facepack/"]:
 		var path: String = base + id + ".webp"
 		var texture: Texture2D = null
@@ -58,11 +62,7 @@ static func facepack_texture(id: String) -> Texture2D:
 			if image.load_webp_from_buffer(file.get_buffer(file.get_length())) == OK and not image.is_empty() and image.get_width() <= 2048 and image.get_height() <= 2048:
 				texture = ImageTexture.create_from_image(image)
 		if texture != null:
-			_cache[key] = texture
-			_order.append(key)
-			if _order.size() > 160:
-				_cache.erase(_order.pop_front())
-			return texture
+			return _texture_cache.store(key,texture)
 	return null
 
 static func character_texture(id: String) -> Texture2D:
@@ -77,8 +77,9 @@ static func portrait(id: String) -> Texture2D:
 	if illustration != null:
 		return illustration
 	var key := "portrait:" + id
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	var rng := _rng(id)
 	var skin: String = SKINS[rng.randi_range(0, SKINS.size() - 1)]
 	var hair: String = HAIR[rng.randi_range(0, HAIR.size() - 1)]
@@ -125,8 +126,9 @@ static func avatar(id: String, choice: int = -1) -> Texture2D:
 			return illustration
 	var selected := posmod(id.hash(),30) if choice < 0 else posmod(choice,30)
 	var key := "avatar_v2:" + id + ":" + str(selected)
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	var rng := _rng(id + "/" + str(selected))
 	var family := selected % 5
 	var ink: String = COLORS[rng.randi_range(0,COLORS.size()-1)]
@@ -199,8 +201,9 @@ static func faceit_banner() -> Texture2D:
 
 static func logo(tag: String) -> Texture2D:
 	var key := "logo:" + tag
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	var rng := _rng(tag)
 	var color: String = TEAM_COLORS.get(tag, COLORS[rng.randi_range(0, COLORS.size() - 1)])
 	var shapes := {
@@ -239,16 +242,13 @@ static func map_photo(path: String) -> Texture2D:
 static func map_art(map_name: String) -> Texture2D:
 	map_name = map_name.strip_edges().to_upper()
 	var key := "map:" + map_name
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	if MAP_PHOTOS.has(map_name):
 		var photo := map_photo(str(MAP_PHOTOS[map_name]))
 		if photo != null:
-			_cache[key] = photo
-			_order.append(key)
-			if _order.size() > 160:
-				_cache.erase(_order.pop_front())
-			return photo
+			return _texture_cache.store(key,photo)
 	# Keep deterministic original art only as an offline missing-file fallback.
 	var colors := {"MIRAGE":["#be986c","#6d4c37","#e8c69a"],"INFERNO":["#bc7051","#633e39","#f3bb7e"],"ANCIENT":["#6d9d77","#2d554a","#b9bf95"],"NUKE":["#7796ac","#334d64","#c4d6db"],"ANUBIS":["#c8a05d","#7c593d","#f0ce84"]}
 	var c: Array = colors.get(map_name, colors["MIRAGE"])
@@ -271,8 +271,9 @@ static func map_art(map_name: String) -> Texture2D:
 # checkout can read WebP directly, even before the editor imports it.
 static func optional_webp(path: String, fallback_map: String) -> Texture2D:
 	var key := "optional:" + path
-	if _cache.has(key):
-		return _cache[key]
+	var cached := _texture_cache.lookup(key)
+	if cached != null:
+		return cached
 	var texture: Texture2D = null
 	if FileAccess.file_exists(path):
 		var bytes := FileAccess.get_file_as_bytes(path)
@@ -289,11 +290,7 @@ static func optional_webp(path: String, fallback_map: String) -> Texture2D:
 		placeholder.fill(Color("#202a36"))
 		placeholder.fill_rect(Rect2i(12,104,216,8),Color("#e97832"))
 		texture = ImageTexture.create_from_image(placeholder)
-	_cache[key] = texture
-	_order.append(key)
-	if _order.size()>160:
-		_cache.erase(_order.pop_front())
-	return texture
+	return _texture_cache.store(key,texture)
 
 static func aim_art(mode: String) -> Texture2D:
 	var files := {"RIFLE":"rifle","PISTOL":"pistol","AWP":"awp"}

@@ -61,7 +61,7 @@ func _with_defaults(parsed: Dictionary) -> Dictionary:
 	var schema: Script = _dependency(SCHEMA_PATH)
 	if schema == null:
 		return {}
-	var restored: Variant = schema.call("normalize",parsed)
+	var restored: Variant = schema.call("normalize",parsed,true)
 	return restored if restored is Dictionary and _readable(restored) else {}
 
 func _new_career() -> Dictionary:
