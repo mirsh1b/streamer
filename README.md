@@ -11,11 +11,11 @@
 - Persistent ladder of 1,000 fictional competitors plus the career player. Matchmaking samples actual ladder ratings, occasionally widens the range, and awards Elo from both team averages (K=50). Recent 20-match statistics and rankings evolve after career days; starting NPC histories are simulated.
 - Fictional T3, T2 and T1 teams and player scene.
 - Individual skill development through Aim, Utility and Game Sense training.
-- Local career save at user://next_round_career.json.
+- Local career save at user://careers/career_1.json through career_3.json (separate careers, with previous-save backups and legacy migration).
 
 ## Run
 
-Open this folder in **Godot 4.7.2 Stable** and run scenes/main.tscn (or press F6/F5 from the editor).
+Open this folder in **Godot 4.7.2 Stable** and press F5 to launch the main menu.
 
 ## Automated simulation test
 
@@ -42,3 +42,11 @@ The Transfers hub introduces the T3 → T2 → T1 career path, two time-limited 
 ## FACEIT presentation
 
 Match search takes 4–8 seconds and can be cancelled. The acceptance window expires after 15 seconds. Accepted matches start with a four-second warmup, play one simulated round per second, and pause at halftime and overtime entry. Results show each team's scoreboard sorted by rating by default, with selectable statistics and ascending/descending order. Existing career and Elo rules are unchanged. Ladder ADR is calculated from available damage/round records and rating from available rated records; old saves with missing information display a dash until qualifying matches are recorded. Background NPC matches use aggregate estimates, while player matches use the existing round-event scoreboard. The UI smoke test accelerates timers without changing the state machine.
+
+## Main menu and local storage
+
+- Continue the latest career, create or load one of three independent save slots, or delete a slot with confirmation.
+- Choose a 2–20 character nickname for each career. The original single save is copied into slot 1 if available and left intact.
+- Display mode, windowed resolution, VSync, FPS cap and master volume are stored separately in `user://next_round_settings.cfg`.
+- Return to the main menu from the career hub (blocked during active matches or if saving fails).
+- Run `godot --headless --path . --script res://tests/menu_test.gd` to validate migration, slot isolation and menu navigation.

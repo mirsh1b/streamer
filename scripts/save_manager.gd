@@ -2,43 +2,182 @@ extends Node
 
 const GameData = preload("res://scripts/game_data.gd")
 const SAVE_PATH := "user://next_round_career.json"
+const SLOT_COUNT := 3
 var save_path: String = SAVE_PATH
+var slot_directory := "user://careers"
+var legacy_path := SAVE_PATH
+var active_slot := 0
 
 
-func load_career() -> Dictionary:
-	var defaults: Dictionary = GameData.fresh_career()
-	if not FileAccess.file_exists(save_path):
-		return defaults
-
-	var file := FileAccess.open(save_path, FileAccess.READ)
+func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		push_warning("Career save could not be opened. Starting a fresh career.")
-		return defaults
-
+		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("Career save is invalid. Starting a fresh career.")
-		return defaults
+	if parsed is Dictionary and parsed.has("player_name") and parsed.has("elo"):
+		return parsed
+	return {}
 
-	for key in defaults.keys():
-		if parsed.has(key):
-			defaults[key] = parsed[key]
+
+func _read_recoverable(path: String) -> Dictionary:
+	var parsed := _read(path)
+	return _read(path + ".bak") if parsed.is_empty() else parsed
+
+
+func _with_defaults(parsed: Dictionary) -> Dictionary:
+	var defaults: Dictionary = GameData.fresh_career()
+	for key in parsed:
+		defaults[key] = parsed[key]
 	return defaults
 
 
-func save_career(career: Dictionary) -> bool:
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		push_error("Could not write career save: %s" % error_string(FileAccess.get_open_error()))
-		return false
+func load_career() -> Dictionary:
+	return _with_defaults(_read_recoverable(save_path))
 
-	file.store_string(JSON.stringify(career, "\t"))
+
+func _write(path: String, career: Dictionary) -> bool:
+	var absolute := ProjectSettings.globalize_path(path)
+	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir()) != OK:
+		return false
+	var temp := absolute + ".tmp"
+	var backup := absolute + ".bak"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(career))
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK or _read(temp).is_empty():
+		DirAccess.remove_absolute(temp)
+		return false
+	# Keep the last valid save even if the primary was corrupted.
+	if FileAccess.file_exists(absolute):
+		if not _read(absolute).is_empty():
+			if DirAccess.copy_absolute(absolute, backup) != OK:
+				DirAccess.remove_absolute(temp)
+				return false
+		if DirAccess.remove_absolute(absolute) != OK:
+			DirAccess.remove_absolute(temp)
+			return false
+	if DirAccess.rename_absolute(temp, absolute) != OK:
+		if FileAccess.file_exists(backup):
+			DirAccess.copy_absolute(backup, absolute)
+		return false
 	return true
+
+
+func save_career(career: Dictionary) -> bool:
+	var saved := _write(save_path, career)
+	if not saved:
+		push_warning("Career save failed: " + save_path)
+	return saved
 
 
 func reset_career() -> Dictionary:
 	var fresh: Dictionary = GameData.fresh_career()
 	save_career(fresh)
 	return fresh
+
+
+func slot_path(slot: int) -> String:
+	return slot_directory.path_join("career_%d.json" % slot) if slot >= 1 and slot <= SLOT_COUNT else ""
+
+
+func valid_name(nickname: String) -> bool:
+	var value := nickname.strip_edges()
+	if value.length() < 2 or value.length() > 20:
+		return false
+	for i in range(value.length()):
+		var code := value.unicode_at(i)
+		if code < 32 or code == 127 or code in [0x2028, 0x2029, 0x202e, 0x202d]:
+			return false
+	return true
+
+
+func migrate_legacy() -> void:
+	var marker := slot_directory.path_join(".legacy_imported")
+	if FileAccess.file_exists(marker):
+		return
+	var legacy := _read_recoverable(legacy_path)
+	if legacy.is_empty():
+		return
+	if slot_info(1).get("occupied", false):
+		return
+	if not _write(slot_path(1), _with_defaults(legacy)):
+		return
+	var file := FileAccess.open(marker, FileAccess.WRITE)
+	if file != null:
+		file.store_string("1")
+		file.close()
+
+
+func slot_info(slot: int) -> Dictionary:
+	var path := slot_path(slot)
+	if path.is_empty():
+		return {}
+	var parsed := _read_recoverable(path)
+	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")
+	if parsed.is_empty():
+		return {"slot": slot, "occupied": exists, "damaged": exists}
+	var modified := maxi(FileAccess.get_modified_time(path), FileAccess.get_modified_time(path + ".bak"))
+	return {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day", 1)), "matches": int(parsed.get("matches", 0)), "modified": modified}
+
+
+func latest_slot() -> int:
+	var latest := 0
+	var modified := -1
+	for slot in range(1, SLOT_COUNT + 1):
+		var info := slot_info(slot)
+		if bool(info.get("occupied", false)) and not bool(info.get("damaged", false)) and int(info.get("modified", 0)) > modified:
+			latest = slot
+			modified = int(info["modified"])
+	return latest
+
+
+func open_slot(slot: int) -> bool:
+	var info := slot_info(slot)
+	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
+		return false
+	active_slot = slot
+	save_path = slot_path(slot)
+	return true
+
+
+func create_slot(slot: int, nickname: String) -> bool:
+	var path := slot_path(slot)
+	if path.is_empty() or not valid_name(nickname) or bool(slot_info(slot).get("occupied", false)):
+		return false
+	var fresh: Dictionary = GameData.fresh_career()
+	fresh["player_name"] = nickname.strip_edges()
+	if not _write(path, fresh):
+		return false
+	return open_slot(slot)
+
+
+func delete_slot(slot: int) -> bool:
+	var path := slot_path(slot)
+	if path.is_empty() or active_slot == slot:
+		return false
+	# Mark migration before deleting slot 1 so the untouched legacy file cannot resurrect it.
+	if slot == 1 and not _read_recoverable(legacy_path).is_empty():
+		var marker := slot_directory.path_join(".legacy_imported")
+		if not FileAccess.file_exists(marker):
+			var file := FileAccess.open(marker, FileAccess.WRITE)
+			if file == null:
+				return false
+			file.store_string("1")
+			file.close()
+	for suffix in [".bak", ".tmp", ""]:
+		var target := ProjectSettings.globalize_path(path + suffix)
+		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
+			return false
+	return true
+
+
+func leave_slot() -> void:
+	active_slot = 0
+	save_path = SAVE_PATH

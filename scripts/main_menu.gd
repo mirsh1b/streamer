@@ -1,0 +1,415 @@
+extends Control
+
+const Settings = preload("res://scripts/game_settings.gd")
+const MainScene = "res://scenes/main.tscn"
+const BG := Color("#090e17")
+const PANEL := Color("#111b29")
+const LINE := Color("#293748")
+const TEXT := Color("#edf3fa")
+const MUTED := Color("#91a4b8")
+const LIME := Color("#c4f447")
+const ORANGE := Color("#ff904d")
+const RED := Color("#ff7781")
+
+var current_view := "HOME"
+var content: VBoxContainer
+var nav: Dictionary = {}
+var settings_values: Dictionary = {}
+var settings_path := Settings.PATH
+var status := ""
+var name_input: LineEdit
+var selected_slot := 0
+var transitioning := false
+var display_options: OptionButton
+var resolution_options: OptionButton
+var fps_options: OptionButton
+var vsync_toggle: CheckButton
+var volume_slider: HSlider
+
+
+func _ready() -> void:
+	SaveManager.leave_slot()
+	SaveManager.migrate_legacy()
+	settings_values = Settings.load_settings(settings_path)
+	Settings.apply(settings_values)
+	resized.connect(queue_redraw)
+	_build_shell()
+	_show_view("HOME")
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	var center := Vector2(size.x * 0.79, size.y * 0.42)
+	var radius := maxf(size.x, size.y) * 0.5
+	for i in range(12, 0, -1):
+		draw_circle(center, radius * float(i) / 12.0, Color(0.07, 0.15, 0.22, 0.10))
+	for i in range(-3, 10):
+		var x := size.x * 0.56 + float(i) * 75.0
+		draw_line(Vector2(x, 0), Vector2(x - size.y * 0.40, size.y), Color(0.21, 0.34, 0.43, 0.12), 1.0)
+	draw_line(Vector2(size.x * 0.59, 0), Vector2(size.x * 0.35, size.y), Color(0.75, 0.95, 0.26, 0.20), 3.0)
+
+
+func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill
+	s.border_color = outline
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	return s
+
+
+func _label(value: String, font_size: int, color: Color = TEXT, wrap: bool = false) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _button(value: String, action: Callable, primary: bool = false) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size.y = 48
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", BG if primary else TEXT)
+	button.add_theme_color_override("font_hover_color", BG if primary else LIME)
+	button.add_theme_color_override("font_pressed_color", BG if primary else TEXT)
+	button.add_theme_color_override("font_disabled_color", MUTED)
+	button.add_theme_stylebox_override("normal", _style(LIME if primary else PANEL, LIME if primary else LINE, 8))
+	button.add_theme_stylebox_override("hover", _style(Color("#d8ff75") if primary else Color("#1b2b3d"), LIME, 8))
+	button.add_theme_stylebox_override("pressed", _style(LIME if primary else PANEL, LIME, 8))
+	button.add_theme_stylebox_override("disabled", _style(Color("#17212e"), LINE, 8))
+	button.pressed.connect(action)
+	return button
+
+
+func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.y = min_height
+	panel.add_theme_stylebox_override("panel", _style(PANEL, LINE))
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 13)
+	margin.add_child(column)
+	return column
+
+
+func _build_shell() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 38)
+	scroll.add_child(margin)
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 25)
+	margin.add_child(frame)
+	var top := HBoxContainer.new()
+	frame.add_child(top)
+	top.add_child(_label("N / NEXT ROUND", 24, LIME))
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(space)
+	top.add_child(_label("CAREER SIMULATOR    /    SEASON 01", 14, MUTED))
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 28)
+	frame.add_child(body)
+	var sidebar := _panel(body)
+	var sidebar_panel := sidebar.get_parent().get_parent() as PanelContainer
+	sidebar_panel.size_flags_horizontal = Control.SIZE_FILL
+	sidebar_panel.custom_minimum_size.x = 280
+	sidebar.add_child(_label("MAIN MENU", 13, MUTED))
+	for entry in [["HOME", "01   HOME"], ["SLOTS", "02   CAREERS"], ["SETTINGS", "03   SETTINGS"], ["ABOUT", "04   ABOUT"]]:
+		var id: String = entry[0]
+		var item := _button(entry[1], _show_view.bind(id))
+		sidebar.add_child(item)
+		nav[id] = item
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sidebar.add_child(spacer)
+	sidebar.add_child(_label("OFFLINE CAREER", 13, LIME))
+	sidebar.add_child(_label("Progress saved locally", 14, MUTED))
+	sidebar.add_child(_button("EXIT GAME", _quit_prompt))
+	content = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 18)
+	body.add_child(content)
+	frame.add_child(_label("NEXT ROUND     //     THE ROAD TO PRO STARTS HERE", 12, MUTED))
+
+
+func _show_view(view: String) -> void:
+	if transitioning:
+		return
+	if current_view == "SETTINGS" and view != "SETTINGS":
+		settings_values = Settings.load_settings(settings_path)
+	current_view = view
+	for child in content.get_children():
+		content.remove_child(child)
+		child.queue_free()
+	for key in nav:
+		var item: Button = nav[key]
+		item.add_theme_color_override("font_color", LIME if key == view else TEXT)
+	match view:
+		"SLOTS":
+			_build_slots()
+		"CREATE":
+			_build_create()
+		"SETTINGS":
+			_build_settings()
+		"ABOUT":
+			_build_about()
+		_:
+			_build_home()
+	if not status.is_empty():
+		content.add_child(_label(status, 15, ORANGE, true))
+
+
+func _header(kicker: String, heading: String, description: String) -> void:
+	content.add_child(_label(kicker, 14, LIME))
+	content.add_child(_label(heading, 42, TEXT, true))
+	content.add_child(_label(description, 19, MUTED, true))
+
+
+func _build_home() -> void:
+	_header("01 / SEASON ZERO", "YOUR NEXT ROUND.", "From anonymous rookie to the professional stage. Build a name that means something.")
+	var hero := _panel(content, 245)
+	hero.add_child(_label("THE CAREER", 15, LIME))
+	hero.add_child(_label("MAKE IT TO THE TOP.", 38, TEXT, true))
+	hero.add_child(_label("Train. Queue FACEIT. Earn contracts. Compete against a living ladder of 1,000 players.", 19, MUTED, true))
+	var latest := SaveManager.latest_slot()
+	var continue_button := _button("CONTINUE CAREER   →", _open_slot.bind(latest), true)
+	continue_button.disabled = latest == 0
+	hero.add_child(continue_button)
+	if latest > 0:
+		var info := SaveManager.slot_info(latest)
+		hero.add_child(_label("%s  /  %d ELO  /  DAY %d" % [info["name"], info["elo"], info["day"]], 16, MUTED, true))
+	else:
+		hero.add_child(_label("No career yet. Choose a slot to get started.", 16, MUTED, true))
+	hero.add_child(_button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS")))
+	var features := HBoxContainer.new()
+	features.add_theme_constant_override("separation", 14)
+	content.add_child(features)
+	for data in [["1,000", "FACEIT COMPETITORS"], ["3", "CAREER SLOTS"], ["T3 → T1", "PROGRESSION"]]:
+		var feature := _panel(features, 112)
+		feature.add_child(_label(data[0], 28, LIME))
+		feature.add_child(_label(data[1], 13, MUTED, true))
+
+
+func _build_slots() -> void:
+	_header("02 / SAVE GAMES", "Choose your career.", "Three independent careers. Each slot contains its own progress, statistics and FACEIT world.")
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		var info := SaveManager.slot_info(slot)
+		var card := _panel(content, 110)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		card.add_child(row)
+		var number := _label("%02d" % slot, 34, LIME)
+		number.custom_minimum_size.x = 57
+		row.add_child(number)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(details)
+		if bool(info.get("damaged", false)):
+			details.add_child(_label("SAVE UNREADABLE", 22, RED))
+			details.add_child(_label("No valid backup found.", 15, MUTED, true))
+		elif bool(info.get("occupied", false)):
+			details.add_child(_label(str(info["name"]), 24, TEXT, true))
+			details.add_child(_label("%d ELO  /  DAY %d  /  %d MATCHES" % [info["elo"], info["day"], info["matches"]], 15, MUTED, true))
+		else:
+			details.add_child(_label("EMPTY SLOT", 22, TEXT))
+			details.add_child(_label("Start a new career at 650 Elo.", 15, MUTED, true))
+		var actions := VBoxContainer.new()
+		row.add_child(actions)
+		if bool(info.get("occupied", false)):
+			if not bool(info.get("damaged", false)):
+				actions.add_child(_button("LOAD   →", _open_slot.bind(slot), true))
+			actions.add_child(_button("DELETE", _delete_prompt.bind(slot)))
+		else:
+			actions.add_child(_button("CREATE   +", _start_create.bind(slot), true))
+
+
+func _start_create(slot: int) -> void:
+	selected_slot = slot
+	status = ""
+	_show_view("CREATE")
+
+
+func _build_create() -> void:
+	_header("02 / SLOT %02d" % selected_slot, "Create your player.", "This nickname will appear in the ladder, match rooms and your career profile.")
+	var form := _panel(content, 230)
+	form.add_child(_label("PLAYER NICKNAME", 15, LIME))
+	name_input = LineEdit.new()
+	name_input.placeholder_text = "e.g. rook1e"
+	name_input.max_length = 20
+	name_input.custom_minimum_size.y = 54
+	name_input.add_theme_font_size_override("font_size", 24)
+	name_input.add_theme_stylebox_override("normal", _style(BG, LINE, 8))
+	name_input.add_theme_stylebox_override("focus", _style(BG, LIME, 8))
+	form.add_child(name_input)
+	var error_label := _label("2–20 characters. Your career starts at 650 Elo.", 15, MUTED, true)
+	form.add_child(error_label)
+	var start := _button("START CAREER   →", _create_from_input, true)
+	start.disabled = true
+	form.add_child(start)
+	name_input.text_changed.connect(func(value: String) -> void:
+		start.disabled = not SaveManager.valid_name(value))
+	name_input.text_submitted.connect(func(value: String) -> void:
+		if SaveManager.valid_name(value):
+			_create_from_input())
+	form.add_child(_button("BACK TO SLOTS", _show_view.bind("SLOTS")))
+	name_input.call_deferred("grab_focus")
+
+
+func _create_from_input() -> void:
+	if transitioning or not is_instance_valid(name_input):
+		return
+	if not SaveManager.create_slot(selected_slot, name_input.text):
+		status = "Could not create career. Check nickname and available disk space."
+		_show_view("CREATE")
+		return
+	_enter_game()
+
+
+func _open_slot(slot: int) -> void:
+	if transitioning:
+		return
+	if not SaveManager.open_slot(slot):
+		status = "Unable to load this slot."
+		_show_view("SLOTS")
+		return
+	_enter_game()
+
+
+func _enter_game() -> void:
+	transitioning = true
+	if get_tree().change_scene_to_file(MainScene) != OK:
+		transitioning = false
+		SaveManager.leave_slot()
+		status = "Unable to open the career scene."
+		_show_view("SLOTS")
+
+
+func _confirm(title: String, message: String, action: Callable) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = title
+	dialog.dialog_text = message
+	dialog.ok_button_text = "CONFIRM"
+	dialog.cancel_button_text = "CANCEL"
+	dialog.confirmed.connect(action)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(470, 190))
+
+
+func _delete_prompt(slot: int) -> void:
+	_confirm("DELETE CAREER?", "Permanently delete slot %02d and its backup? This cannot be undone." % slot, _delete_slot.bind(slot))
+
+
+func _delete_slot(slot: int) -> void:
+	status = "Career deleted." if SaveManager.delete_slot(slot) else "Could not delete the slot."
+	_show_view("SLOTS")
+
+
+func _quit_prompt() -> void:
+	_confirm("EXIT NEXT ROUND?", "Quit the game? Career progress is saved locally.", get_tree().quit)
+
+
+func _option(parent: Control, title: String, choices: Array, selected: int) -> OptionButton:
+	parent.add_child(_label(title, 15, MUTED))
+	var option := OptionButton.new()
+	option.custom_minimum_size.y = 42
+	option.add_theme_font_size_override("font_size", 17)
+	for choice in choices:
+		option.add_item(str(choice))
+	option.select(selected)
+	parent.add_child(option)
+	return option
+
+
+func _build_settings() -> void:
+	_header("03 / PREFERENCES", "Your setup.", "Display, frame rate and master volume. Settings are shared by all three careers.")
+	var panel := _panel(content)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 24)
+	panel.add_child(columns)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 12)
+	columns.add_child(left)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 12)
+	columns.add_child(right)
+	left.add_child(_label("DISPLAY", 18, LIME))
+	display_options = _option(left, "Window mode", ["Windowed", "Maximized", "Fullscreen"], int(settings_values["mode"]))
+	var resolutions: Array = []
+	for resolution in Settings.RESOLUTIONS:
+		resolutions.append("%d × %d" % [resolution.x, resolution.y])
+	resolution_options = _option(left, "Windowed resolution", resolutions, int(settings_values["resolution"]))
+	resolution_options.disabled = int(settings_values["mode"]) != 0
+	display_options.item_selected.connect(func(index: int) -> void: resolution_options.disabled = index != 0)
+	right.add_child(_label("PERFORMANCE / AUDIO", 18, LIME))
+	fps_options = _option(right, "FPS limit", ["60", "120", "144", "240", "Unlimited"], int(settings_values["fps"]))
+	vsync_toggle = CheckButton.new()
+	vsync_toggle.text = "Vertical sync"
+	vsync_toggle.button_pressed = bool(settings_values["vsync"])
+	right.add_child(vsync_toggle)
+	var volume_label := _label("Master volume · %d%%" % int(settings_values["volume"]), 15, MUTED)
+	right.add_child(volume_label)
+	volume_slider = HSlider.new()
+	volume_slider.max_value = 100
+	volume_slider.step = 1
+	volume_slider.value = float(settings_values["volume"])
+	volume_slider.custom_minimum_size.y = 36
+	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = "Master volume · %d%%" % roundi(value))
+	right.add_child(volume_slider)
+	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
+	panel.add_child(_button("APPLY & SAVE", _apply_settings, true))
+	panel.add_child(_button("RESTORE DEFAULTS", _restore_defaults))
+
+
+func _apply_settings() -> void:
+	var values := {"mode": display_options.selected, "resolution": resolution_options.selected, "fps": fps_options.selected, "vsync": vsync_toggle.button_pressed, "volume": roundi(volume_slider.value)}
+	if not Settings.save_settings(values, settings_path):
+		status = "Settings could not be saved."
+		_show_view("SETTINGS")
+		return
+	settings_values = values
+	Settings.apply(settings_values)
+	status = "Settings saved."
+	_show_view("SETTINGS")
+
+
+func _restore_defaults() -> void:
+	settings_values = Settings.defaults()
+	status = "Defaults selected. Press Apply & Save."
+	_show_view("SETTINGS")
+
+
+func _build_about() -> void:
+	_header("04 / NEXT ROUND", "The road to pro.", "A single-player esports career-management simulator.")
+	var panel := _panel(content)
+	panel.add_child(_label("CAREER LOOP", 18, LIME))
+	panel.add_child(_label("Develop your skills, climb the simulated FACEIT leaderboard, earn trials and join professional teams.", 19, TEXT, true))
+	panel.add_child(_label("All opponents and teams are simulated. No live FACEIT account, server or internet connection is required.", 16, MUTED, true))
+	panel.add_child(_label("Your saves are stored locally in the Godot user data folder.", 16, MUTED, true))

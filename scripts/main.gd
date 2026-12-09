@@ -99,7 +99,7 @@ func _build_shell() -> void:
 	sidebar.add_child(side_margin)
 
 	var side_column := VBoxContainer.new()
-	side_column.add_theme_constant_override("separation", 11)
+	side_column.add_theme_constant_override("separation", 8)
 	side_margin.add_child(side_column)
 
 	var brand_row := HBoxContainer.new()
@@ -137,7 +137,7 @@ func _build_shell() -> void:
 		var page_id: String = item["id"]
 		var nav_button := _button(str(item["label"]), Callable(self, "_show_page").bind(page_id), false)
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nav_button.custom_minimum_size = Vector2(0, 43)
+		nav_button.custom_minimum_size = Vector2(0, 39)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
 
@@ -148,6 +148,9 @@ func _build_shell() -> void:
 	var footer_card := _card(side_column, "PLAYER STATUS", "", 84)
 	career_status_label = _label(ProCareer.status(career), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
+	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
+	menu_button.custom_minimum_size.y = 37
+	side_column.add_child(menu_button)
 
 	var main_column := VBoxContainer.new()
 	main_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -262,11 +265,34 @@ func _show_page(page_id: String) -> void:
 func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), GameData.tier_for_elo(int(career.get("elo", 650)))]
 	day_top_label.text = "DAY %02d" % int(career.get("day", 1))
-	career_status_label.text = ProCareer.status(career)
+	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ProCareer.status(career)]
+	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _return_to_menu() -> void:
+	if match_busy:
+		var notice := AcceptDialog.new()
+		notice.title = "MATCH IN PROGRESS"
+		notice.dialog_text = "Finish or decline the match before returning to the main menu."
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		add_child(notice)
+		notice.popup_centered()
+		return
+	if not SaveManager.save_career(career):
+		var notice := AcceptDialog.new()
+		notice.title = "SAVE FAILED"
+		notice.dialog_text = "Career could not be saved. Stay here and retry."
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		add_child(notice)
+		notice.popup_centered()
+		return
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 
 func _build_overview() -> void:
-	_add_page_header("CAREER / SEASON 01", "Your name starts here.", "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
+	_add_page_header("CAREER / SEASON 01", "%s — your career." % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
 
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
