@@ -1,0 +1,55 @@
+name: OVR impact validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/match_simulator.gd'
+      - 'scripts/match_performance.gd'
+      - 'scripts/player_attributes.gd'
+      - 'scripts/player_form.gd'
+      - 'scripts/role_system.gd'
+      - 'scripts/npc_match_batch.gd'
+      - 'tests/ovr_impact_test.gd'
+      - '.github/workflows/ovr-impact-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ovr-impact-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ovr-impact:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and parse project
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 90s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Compare OVR impact on player and team performance
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --script res://tests/ovr_impact_test.gd 2>&1 | tee test-output/ovr-impact.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/ovr-impact.log; then exit 1; fi
+          grep -F 'PASS: OVR materially controls individual output and team win rate' test-output/ovr-impact.log
+      - name: Upload OVR report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovr-impact-report
+          path: test-output/ovr-impact.log
+          if-no-files-found: ignore
