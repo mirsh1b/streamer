@@ -8,7 +8,7 @@ const EPOCH := 1767571200
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
-const TALENT_VERSION := 3
+const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
@@ -18,6 +18,13 @@ static func talent_class(identity: String) -> String:
 		return "PLAYER"
 	var slot := absi(identity.hash()) % 1000
 	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
+		var number := int(identity.trim_prefix("npc_"))
+		if number < 1000:
+			if Nicknames.GENIUSES.has(identity): return "PRODIGY"
+			if number in Nicknames.TALENT_IDS: return "TALENT"
+			if number in Nicknames.PROMISING_IDS: return "PROMISING"
+			return "ORDINARY"
+	if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int():
 		slot = (int(identity.trim_prefix("npc_")) * 613 + 397) % 1000
 	# Reserve five fixed roster slots without changing the total population.
 	var remap := {787:0,400:1,852:2,304:3,917:4,0:787,1:400,2:852,3:304,4:917}
@@ -26,7 +33,7 @@ static func talent_class(identity: String) -> String:
 	elif slot<5:
 		slot = 100
 	if slot < 5:
-		return "PRODIGY"
+		return "TALENT"
 	if slot < 25:
 		return "TALENT"
 	if slot < 100:
@@ -67,6 +74,10 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (id + "/potential-v1").hash()
 	var current := overall(data)
+	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
+	var first_reference := not reference.is_empty() and not bool(data.get("real_profile_v1",false))
+	if first_reference:
+		current = float(reference["base"])
 	var ceiling := 99.0
 	match kind:
 		"ORDINARY": ceiling = clampf(current + rng.randf_range(8.0,24.0),42.0,82.0)
@@ -79,9 +90,14 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		ceiling = 98.0
 	var keys: Array = MECHANICS+MENTAL
 	var shift := absi((id+"/specialty").hash())%10
+	var reference_role := str(reference.get("role","RIFLER"))
+	var role_bias: Array = {"RIFLER":[7,0,7,0,7,-2,-1,-5,-5,2],"ENTRY":[6,7,3,7,2,-3,-5,-4,-5,-3],"AWP":[5,8,-9,0,6,3,5,-4,-4,4],"SUPPORT":[-3,-4,-3,-2,-2,4,5,8,7,1],"IGL":[-6,-6,-5,-4,-2,9,6,6,10,2]}.get(reference_role,[])
+	var specialty_order: Array = range(10)
+	if not reference.is_empty():
+		specialty_order.sort_custom(func(x: int,y: int) -> bool: return float(role_bias[x])<float(role_bias[y]) if role_bias[x]!=role_bias[y] else x<y)
 	for i in range(keys.size()):
 		var key: String = keys[i]
-		var offset: float = SPECIALTY_OFFSETS[(i+shift)%10]
+		var offset: float = SPECIALTY_OFFSETS[specialty_order.find(i)] if not reference.is_empty() else SPECIALTY_OFFSETS[(i+shift)%10]
 		var limit := MAX_OVR if kind=="PLAYER" else minf(float(NPC_LIMITS[kind]),ceiling+offset)
 		if not star.is_empty():
 			limit = float(star["caps"][i])
@@ -89,6 +105,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		# Rebalance inflated legacy NPC stats, but leave the human's earned progress intact.
 		if kind!="PLAYER":
 			var current_value := float(data["attributes"][key])
+			if first_reference and star.is_empty():
+				current_value = clampf(float(reference["base"])+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
 			if not star.is_empty() and not bool(data.get("signature_initialized_v3",false)):
 				var years := float(data.get("age",22))
 				var age_penalty := maxf(0.0,20.0-years)*2.0+maxf(0.0,years-29.0)*1.5
@@ -98,6 +116,20 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	data["talent_class"] = kind
 	data["attribute_caps"] = caps
 	data["talent_version"] = TALENT_VERSION
+	if first_reference:
+		data["real_profile_v1"] = true
+		data["reference_top20_2025"] = int(reference["rank"])
+		if reference.has("rating_vs_top20_2025"):
+			data["reference_rating_vs_top20_2025"] = float(reference["rating_vs_top20_2025"])
+		data["reference_role_known"] = bool(reference["role_known"])
+		if star.is_empty():
+			profile["preferred_role"] = reference_role
+			var scores := {}
+			for role in ROLES:
+				var mastery := overall(data) + (9.0 if role==reference_role else -7.0)
+				scores[role] = minf(role_limit(data,role==reference_role),maxf(1.0,mastery))
+			profile["role_skills"] = scores
+			data["consistency"] = clampf(float(reference["base"])+rng.randf_range(-9.0,5.0),35.0,92.0)
 	if not star.is_empty():
 		data["signature_initialized_v3"] = true
 		data["signature_style"] = star["style"]

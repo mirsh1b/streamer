@@ -4,7 +4,8 @@ extends RefCounted
 const FLOOR := 400
 const BAND_MIN := [400, 800, 1200, 1600, 2000, 2500, 3000]
 const BAND_MAX := [799, 1199, 1599, 1999, 2499, 2999, 4200]
-const TARGET := [180, 290, 250, 150, 85, 35, 10]
+const TARGET := [140, 240, 230, 130, 130, 100, 30]
+const PUBLIC_POOL_RESERVE := [0,0,0,25,30,25,10]
 
 static func band(elo: int) -> int:
 	for i in range(BAND_MIN.size() - 1, -1, -1):
@@ -28,7 +29,7 @@ static func initial_ratings(names: Array, tiers: Dictionary, rng: RandomNumberGe
 			if str(tiers.get(names[i], "")) != tier:
 				continue
 			var chosen := preferred
-			while chosen > 0 and int(remaining[chosen]) <= 0:
+			while chosen > 0 and int(remaining[chosen]) <= int(PUBLIC_POOL_RESERVE[chosen]):
 				chosen -= 1
 			if int(remaining[chosen]) <= 0:
 				continue

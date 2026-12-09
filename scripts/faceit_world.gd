@@ -62,19 +62,21 @@ static func ensure_world(career: Dictionary) -> void:
 			for p in players:
 				Form.ensure(p)
 			career["condition_migrated"] = true
-		if not bool(career.get("nickname_pack_v2",false)):
+		if not bool(career.get("nickname_pack_v3",false)):
+			var old_database := not bool(career.get("nickname_pack_v2",false))
 			Nicknames.migrate(career)
-			if career.get("living_world",{}) is Dictionary:
-				career["living_world"].erase("startup_schema_v3")
-			if career.get("club_market",{}) is Dictionary:
-				career["club_market"].erase("startup_schema_v2")
+			if old_database:
+				if career.get("living_world",{}) is Dictionary:
+					career["living_world"].erase("startup_schema_v3")
+				if career.get("club_market",{}) is Dictionary:
+					career["club_market"].erase("startup_schema_v2")
 		Life.ensure(career)
-		if not bool(career.get("talent_balance_v3", false)):
+		if not bool(career.get("talent_balance_v4", false)):
 			for p in players:
 				var development := Attributes.ensure(p)
 				Roles.init_profile(p)
 				p["career_life"]["talent"] = Attributes.talent_rate(development)
-			career["talent_balance_v3"] = true
+			career["talent_balance_v4"] = true
 		if not bool(career.get("age_model_migrated", false)):
 			for p in players:
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
@@ -152,10 +154,10 @@ static func ensure_world(career: Dictionary) -> void:
 			career.get("living_world", {}).erase("startup_schema_v3")
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
-	career["nickname_pack_v2"] = false
+	career["nickname_pack_v3"] = false
 	Nicknames.migrate(career)
 	Life.ensure(career)
-	career["talent_balance_v3"] = true
+	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true
 	var fresh_world := previous.is_empty() and int(career.get("day", 1)) == 1 and int(career.get("matches", 0)) == 0 and not bool(career.get("account_buyers_initialized", false))
 	_seed_account_buyers(career, fresh_world)

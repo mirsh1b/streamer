@@ -48,7 +48,7 @@ func _initialize() -> void:
 			profile["maps"][map_name] = 100.0
 		for role in R.ROLES:
 			p["role_skills"][role] = 100.0
-	c["talent_balance_v3"] = false
+	c["talent_balance_v4"] = false
 	W.ensure_world(c)
 	for p in c["faceit_players"]:
 		var profile := A.ensure(p)
