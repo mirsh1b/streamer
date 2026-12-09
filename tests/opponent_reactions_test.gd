@@ -41,7 +41,7 @@ func _initialize() -> void:
 			state["duel_offers"].clear()
 			state["social_offer_count"]=0
 			for i in range(60):
-				rng.seed=i+day*100
+				rng.seed=("%d/%d/%d/opponent-test"%[i,day,minute]).hash()
 				var offer:=Rules.maybe_opponent_reaction(c,result,impression,rng)
 				if offer.is_empty(): continue
 				assert(Dialogue.thread_messages(state,id)[0].has("reply"))
