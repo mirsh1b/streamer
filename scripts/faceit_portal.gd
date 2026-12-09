@@ -194,7 +194,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	elif str(profile["id"])!="you" and Accounts.signed_in(ui.career):
 		var friend := Rules.is_friend(ui.career,str(profile["id"]))
 		var add := orange_button(ui,words(ui,"REMOVE FRIEND","УДАЛИТЬ ИЗ ДРУЗЕЙ") if friend else words(ui,"ADD FRIEND","ДОБАВИТЬ В ДРУЗЬЯ"),Callable(ui,"_set_friend").bind(str(profile["id"]),not friend),not friend)
-		add.disabled = ui.match_busy or ui.activity_busy or Rules.is_blocked(ui.career,str(profile["id"]))
+		add.disabled = ui.match_busy or ui.activity_busy or Rules.is_blocked(ui.career,str(profile["id"])) or (profile.has("retired_day") and not friend)
 		buttons.add_child(add)
 	row.add_child(Art.view(Art.faceit_banner(),Vector2(140,72)))
 

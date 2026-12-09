@@ -22,6 +22,7 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","NOTIFICATIONS","УВЕДОМЛЕНИЯ"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"SEARCH RETIRED PLAYERS": "ПОИСК ЗАВЕРШИВШИХ КАРЬЕРУ",
 	"ROUNDS": "РАУНДЫ",
 	"K / D / A · RATING": "K / D / A · РЕЙТИНГ",
 	"PLAYER NOT FOUND": "ИГРОК НЕ НАЙДЕН",

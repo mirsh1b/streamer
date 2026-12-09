@@ -779,6 +779,30 @@ func _build_roster() -> void:
 	goals.add_child(_button("VIEW PRO SCENE   →", Callable(self, "_show_page").bind("SCENE"), false))
 
 
+func _fill_retired_archive(query: String, archive: ItemList) -> void:
+	archive.clear()
+	var needle := query.strip_edges().to_lower()
+	var rows: Array = Generations.state(career)["retired"].values()
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("retired_day", 0)) > int(b.get("retired_day", 0)) if int(a.get("retired_day", 0)) != int(b.get("retired_day", 0)) else str(a["id"]) < str(b["id"]))
+	for p in rows:
+		if not needle.is_empty() and not str(p["name"]).to_lower().contains(needle):
+			continue
+		var index := archive.item_count
+		archive.add_item("%s · %d ELO · %s %d" % [p["name"],int(p["elo"]),_t("DAY"),int(p["retired_day"])])
+		archive.set_item_metadata(index,p["id"])
+		if archive.item_count >= 100:
+			break
+	if archive.item_count > 0:
+		archive.select(0)
+
+
+func _open_retired_archive(archive: ItemList) -> void:
+	var selected := archive.get_selected_items()
+	if not selected.is_empty():
+		_open_profile(str(archive.get_item_metadata(selected[0])))
+
+
 func _build_pro_scene() -> void:
 	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
 
@@ -792,6 +816,20 @@ func _build_pro_scene() -> void:
 		generations_card.add_child(row)
 		row.add_child(_label("%s %d · %s" % [_t("DAY"),int(event["day"]),_t(str(event["kind"]))],12,MUTED,false))
 		row.add_child(_profile_button(str(event["id"]),str(event["name"]),24,0))
+	if not generations["retired"].is_empty():
+		var search := LineEdit.new()
+		search.placeholder_text = _t("SEARCH RETIRED PLAYERS")
+		generations_card.add_child(search)
+		var archive := ItemList.new()
+		archive.name = "RetiredPlayerArchive"
+		archive.custom_minimum_size = Vector2(0, 130)
+		archive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		generations_card.add_child(archive)
+		var open_archive := _button("OPEN PROFILE", Callable(self,"_open_retired_archive").bind(archive), false)
+		generations_card.add_child(open_archive)
+		archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
+		search.text_changed.connect(_fill_retired_archive.bind(archive))
+		_fill_retired_archive("", archive)
 	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)

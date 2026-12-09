@@ -60,5 +60,17 @@ func _initialize() -> void:
 	var count := int(Gen.state(restored)["retired_count"])
 	Gen.state(restored)["last_review"] = 56
 	assert(Gen.review(restored,56) == 0 and Gen.state(restored)["retired_count"] == count)
+	var eligible: Dictionary = restored["faceit_players"][10]
+	var eligible_id := str(eligible["id"])
+	eligible["development"]["age"] = 45
+	var reserved: Array = []
+	for active in restored["faceit_players"]:
+		if active["id"] != eligible_id:
+			reserved.append(active["id"])
+	restored["day"] = 84
+	assert(Gen.review(restored,84,reserved) == 1)
+	assert(World.profile(restored,eligible_id).has("retired_day"))
+	assert(Gen.review(restored,84,reserved) == 0)
+	assert(_ledger(restored) == original)
 	print("PASS: new unique identities, archived profiles/aliases, stable population, roster integrity, Elo accounting and save migration.")
 	quit()

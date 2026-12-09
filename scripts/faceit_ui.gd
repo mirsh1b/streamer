@@ -515,6 +515,8 @@ static func profile(ui) -> void:
 		var retirement: VBoxContainer = ui._card(right,"CAREER ARCHIVE","Retired players retain their historical records.",0)
 		retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
 		retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
+		var life: Dictionary = p.get("career_life", {})
+		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
 		ProfileLayout.history(ui,right,p)
 		var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
 		AwardsUI.profile(ui,honors,id)

@@ -56,6 +56,8 @@ static func _blocked(s: Dictionary, id: String) -> bool:
 	return id in s["blocked"] or Accounts.owner_id(id) in s["blocked"]
 
 static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
+	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
+		return "RETIRED"
 	var p := contact_profile(c, id)
 	if id == "you" or p.is_empty():
 		return "PLAYER NOT FOUND"
