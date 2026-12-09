@@ -5,6 +5,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 func _initialize() -> void:
 	# Pure calibration checks do not require a generated world.
@@ -117,6 +118,19 @@ func _initialize() -> void:
 	career["elo"] = 3000
 	assert(Rules.season_gain(career, World.player_profile(career))==0)
 	career["elo"] = 700
+	# The season assertions intentionally advanced the date by six months.
+	# Find an actual common free evening rather than bypass NPC schedules.
+	career["calendar"] = {"minute":19*60}
+	var compatible_day := false
+	for candidate_day in range(int(career["day"]),int(career["day"])+365):
+		career["day"] = candidate_day
+		var available_count := 0
+		for id in friends:
+			available_count += int(Rules.available(career,str(id),candidate_day,19*60))
+		if available_count==friends.size():
+			compatible_day = true
+			break
+	assert(compatible_day,"No common free evening in one year")
 	var lobby: Dictionary = {}
 	for radius in Rules.SEARCH_RANGES:
 		lobby = World.make_lobby(career, friends, "MIRAGE", 22, radius)
@@ -147,9 +161,9 @@ func _initialize() -> void:
 		elite += int(int(p["elo"])>=3000)
 	assert(elite>0 and elite<100)
 	var s := Rules.social(career)
-	s["queue_hour"] = 3
+	career["calendar"]["minute"] = 3*60
 	var night := Rules.online_count(career)
-	s["queue_hour"] = 19
+	career["calendar"]["minute"] = 19*60
 	assert(Rules.online_count(career) > night)
 	var teammate := str(lobby["ours"][1]["id"])
 	Rules.set_restriction(career, teammate, "blocked", true)

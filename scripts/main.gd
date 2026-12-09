@@ -2640,6 +2640,11 @@ func _build_inbox() -> void:
 	var social := _card(page_container, "SOCIAL INVITES", "", 0)
 	var social_state := FaceitRules.social(career)
 	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
+	for raw in social_state["invites"].slice(0,5):
+		var id := str(raw)
+		var p := FaceitWorld.profile(career,id)
+		var presence := FaceitRules.presence(career,id,party_ids)
+		social.add_child(_label(str(p.get("name",id))+" · "+FaceitUI.presence_text(self,id,presence),12,FaceitUI.presence_color(presence),false))
 	social.add_child(_button("OPEN SOCIAL", Callable(self, "_set_social_tab").bind("INVITES"), false))
 	var followed_games: Array = live_world.state(career)["follow_news"]
 	if not followed_games.is_empty():
@@ -2866,7 +2871,10 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		var signature := FaceitUI.presence_signature(self)
 		if signature!=social_presence_signature:
 			social_presence_signature = signature
-			if clock_running:
+			var focus := get_viewport().gui_get_focus_owner()
+			if active_page=="SOCIAL" and social_tab=="FRIENDS" and focus is LineEdit and focus.name=="SocialSearch":
+				FaceitUI.refresh_contacts(self)
+			elif clock_running:
 				clock_refresh_due = true
 				clock_refresh_not_before = Time.get_ticks_msec()+20
 			elif _can_refresh_page():

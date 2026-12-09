@@ -493,6 +493,26 @@ func _run() -> void:
 	game.call("_open_social_contact","npc_0000")
 	await process_frame
 	assert(game.get("social_tab") == "FRIENDS" and game.get("social_contact_id") == "npc_0000")
+	# Presence must agree on every surface, including a focused search and
+	# pending invites. Restore the exact career after this isolated probe.
+	var presence_original: Dictionary = game.get("career")
+	var presence_probe := presence_original.duplicate(true)
+	var presence_person: Dictionary = presence_probe["faceit_players"][0]
+	presence_person["career_life"]["club"] = "UI_TEST_CLUB"
+	var presence_day := int(presence_probe["day"])
+	presence_probe["tournaments"] = {"next_start":presence_day+14,"edition":1,"events":[{"name":"UI TEST CUP","teams":["UI_TEST_CLUB"],"start":presence_day}],"archive":[]}
+	game.set("career",presence_probe)
+	game.call("_show_page","SOCIAL")
+	await process_frame
+	var presence_label := social_box.find_child("SocialPresence",true,false) as Label
+	assert(presence_label!=null and presence_label.text.contains("UI TEST CUP"))
+	var presence_button := social_box.find_child("SocialPartyAction",true,false) as Button
+	assert(presence_button!=null and presence_button.disabled)
+	game.call("_toggle_party",true,"npc_0000")
+	assert(not "npc_0000" in game.get("party_ids"))
+	game.set("career",presence_original)
+	game.call("_show_page","SOCIAL")
+	await process_frame
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/friends-1920x1080.png") == OK)

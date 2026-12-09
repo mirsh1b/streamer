@@ -105,7 +105,9 @@ static func social(ui) -> void:
 	var online := 0
 	for contact in contacts:
 		online += int(contact["status"] in ["ONLINE","PARTY"])
-	toolbar.add_child(ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true))
+	var summary: Label = ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true)
+	summary.name = "SocialPresenceSummary"
+	toolbar.add_child(summary)
 	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
 	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
 	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
@@ -254,6 +256,30 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 		contacts.assign(_contacts(ui,s,Rules.live_owners(ui.career)))
 		ui.social_show_inquiry = false
 		_social_detail(ui, right, s, contacts))
+
+# When the user is typing in search, update the existing list in place
+# instead of destroying the focused input or losing their filter.
+static func refresh_contacts(ui) -> bool:
+	var workspace := ui.page_container.find_child("SocialWorkspace",true,false) as Control
+	if not is_instance_valid(workspace):
+		return false
+	var list := workspace.find_child("SocialContactList",true,false) as ItemList
+	var results := workspace.find_child("SocialContactResults",true,false) as Label
+	var right := workspace.find_child("SocialContactDetails",true,false) as Control
+	if not is_instance_valid(list) or not is_instance_valid(results) or not is_instance_valid(right):
+		return false
+	var state := Rules.social(ui.career)
+	var contacts: Array = workspace.get_meta("contacts",[])
+	contacts.assign(_contacts(ui,state,Rules.live_owners(ui.career)))
+	_fill_contacts(ui,list,results,contacts)
+	_social_detail(ui,right,state,contacts)
+	var summary := ui.page_container.find_child("SocialPresenceSummary",true,false) as Label
+	if is_instance_valid(summary):
+		var online := 0
+		for contact in contacts:
+			online += int(contact["status"] in ["ONLINE","PARTY"])
+		summary.text = "%d %s · %d %s · %s %d/5" % [contacts.size(),ui._t("FRIENDS"),online,ui._t("ONLINE"),ui._t("PARTY"),ui.party_ids.size()+1]
+	return true
 
 static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) -> void:
 	list.clear()
@@ -419,6 +445,9 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		row.add_theme_constant_override("separation",2)
 		parent.add_child(row)
 		var heading := "%s · D%d %02d:%02d" % [p["name"],floori(float(msg["minute"])/1440.0)+1,floori(float(int(msg["minute"])%1440)/60.0),int(msg["minute"])%60]
+		if id.is_empty():
+			var status := Rules.presence(ui.career,sender,ui.party_ids)
+			heading += " · "+presence_text(ui,sender,status)
 		if id.is_empty() and Rules.is_friend(ui.career,sender):
 			var open: Button = ui._button(heading,Callable(ui,"_open_social_contact").bind(sender),false)
 			open.alignment = HORIZONTAL_ALIGNMENT_LEFT

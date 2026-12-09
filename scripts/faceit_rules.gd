@@ -230,6 +230,10 @@ static func _resolve_requests(c: Dictionary, s: Dictionary, day: int) -> void:
 			requests.erase(id)
 			continue
 		if str(r.get("status","")) == "PENDING" and (Dialogue.minute(c) >= int(r["due_minute"]) if r.has("due_minute") else day >= int(r.get("due", day+1))):
+			# Friend requests are asynchronous: wait until the NPC can check messages.
+			var person := Accounts.owner(c,id)
+			if not person.is_empty() and Activity.routine_status(c,person,day,int(c.get("calendar",{}).get("minute",int(s["queue_hour"])*60))) in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","SLEEPING","AT SCHOOL","AT WORK"]:
+				continue
 			var accepted := _request_outcome(c,s,id,r)
 			r["status"] = "ACCEPTED" if accepted else "DECLINED"
 			r["resolved"] = day
@@ -392,7 +396,7 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 	if playing.has(Accounts.owner_id(id)):
 		return "IN MATCH"
 	var status := Activity.public_status(c,id,day,minute)
-	if status=="ONLINE" and not available(c,id,day,minute):
+	if status=="ONLINE" and not ((day==1 and Accounts.owner_id(id) in STARTER_FRIENDS) or online_at(Accounts.owner_id(id),day,floori(float(minute)/60.0))):
 		status = "OFFLINE"
 	return "PARTY" if id in party and status=="ONLINE" else status
 
@@ -860,8 +864,12 @@ static func online_count(career: Dictionary) -> int:
 	var count := 0
 	var hour := queue_hour(career)
 	var day := int(career.get("day", 1))
+	var minute := int(career.get("calendar",{}).get("minute",hour*60))
+	var live := live_owners(career)
 	for p in career.get("faceit_players", []):
-		count += int(available(career,str(p["id"]),day,int(career.get("calendar",{}).get("minute",hour*60))))
+		var id := str(p["id"])
+		if not live.has(id) and not Moderation.banned(career,id,day) and (online_at(id,day,hour) or (day==1 and id in STARTER_FRIENDS)) and Activity.can_play(career,p,day,minute):
+			count += 1
 	return count
 
 static func role_coverage(team: Array) -> int:
@@ -943,7 +951,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var p := contact_profile(career,id)
 	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
 	var bond := Dialogue.bond(s,id)
-	var can_requeue: bool = availability_reason(career,id).is_empty() and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
+	var can_requeue: bool = presence(career,id) in ["ONLINE","ON BREAK"] and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1
