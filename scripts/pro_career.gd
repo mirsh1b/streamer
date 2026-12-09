@@ -725,6 +725,9 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var map_name: String = maps[int(c["day"]) % maps.size()]
 	_market_script().prepare_lobby(lobby,map_name)
 	var result: Dictionary = _simulator_script().new().simulate_match(c,map_name,seed_value,lobby)
+	if not result.get("anticheat_evidence",{}).is_empty():
+		var moderation: Script=load("res://scripts/faceit_moderation.gd")
+		moderation.observe_anticheat(c,result,int(c.get("day",1)),"official:%d:%s" % [int(c.get("day",1)),str(seed_value)])
 	Chemistry.record(c,result)
 	result["opponent"] = theirs["name"]
 	if not trial_match:
