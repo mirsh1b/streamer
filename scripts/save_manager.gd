@@ -2,6 +2,7 @@ extends Node
 
 const GameData = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const SAVE_PATH := "user://next_round_career.json"
 const SLOT_COUNT := 3
 var save_path: String = SAVE_PATH
@@ -22,24 +23,8 @@ func _read(path: String) -> Dictionary:
 	if status != OK or not parser.data is Dictionary:
 		return {}
 	var parsed: Dictionary = parser.data
-	if not parsed.has("player_name") or not parsed.has("elo"):
+	if not Schema.readable(parsed):
 		return {}
-	# Old saves can omit newer fields; reject invalid types without losing the backup.
-	var defaults := GameData.fresh_career()
-	for key in defaults:
-		if not parsed.has(key):
-			continue
-		var expected := typeof(defaults[key])
-		var actual := typeof(parsed[key])
-		if expected == TYPE_INT or expected == TYPE_FLOAT:
-			if actual != TYPE_INT and actual != TYPE_FLOAT:
-				return {}
-		elif actual != expected:
-			return {}
-		if expected == TYPE_ARRAY:
-			for entry in parsed[key]:
-				if not entry is Dictionary:
-					return {}
 	return parsed
 
 
@@ -53,17 +38,11 @@ func _read_recoverable(path: String) -> Dictionary:
 
 
 func _with_defaults(parsed: Dictionary) -> Dictionary:
-	var defaults: Dictionary = GameData.fresh_career()
-	for key in parsed:
-		defaults[key] = parsed[key]
-	# Revalidate the persistent identity table once after loading from disk.
-	defaults.erase("population_schema_v3")
-	return defaults
-
+	return Schema.normalize(parsed)
 
 func load_career() -> Dictionary:
 	var parsed := _read_recoverable(save_path)
-	if active_slot > 0 and parsed.is_empty():
+	if parsed.is_empty() and (active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp")):
 		push_warning("Selected career is unreadable: " + save_path)
 		return {}
 	return _with_defaults(parsed)
@@ -106,6 +85,8 @@ func _write(path: String, career: Dictionary) -> bool:
 
 
 func save_career(career: Dictionary) -> bool:
+	if not Schema.readable(career):
+		return false
 	var saved := _write(save_path, career)
 	if not saved:
 		push_warning("Career save failed: " + save_path)
@@ -159,7 +140,7 @@ func slot_info(slot: int) -> Dictionary:
 	if parsed.is_empty():
 		return {"slot": slot, "occupied": exists, "damaged": exists}
 	var modified := maxi(FileAccess.get_modified_time(path), maxi(FileAccess.get_modified_time(path + ".bak"), FileAccess.get_modified_time(path + ".tmp")))
-	return {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day", 1)), "matches": int(parsed.get("matches", 0)), "modified": modified}
+	return {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed["day"]) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed["matches"]) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
 
 
 func latest_slot() -> int:

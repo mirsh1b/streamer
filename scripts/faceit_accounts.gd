@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Schema = preload("res://scripts/save_schema.gd")
 const LIMIT := 3
 const START_ELO := 650
 const NPC_INITIAL := 24
@@ -24,7 +25,7 @@ static func _fresh() -> Dictionary:
 # is copied on switch, so gameplay and existing save code need no parallel ledger.
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("faceit_accounts", {}) if c.get("faceit_accounts", {}) is Dictionary else {}
-	if bool(s.get("startup_schema_v3", false)) and s.has("own") and s["own"] is Dictionary and s["own"].has(str(s.get("active", ""))) and s.has("npc") and s["npc"] is Dictionary:
+	if bool(s.get("account_schema_v4", false)) and s.has("own") and s["own"] is Dictionary and s["own"].has(str(s.get("active", ""))) and s.has("npc") and s["npc"] is Dictionary:
 		return s
 	if not s.get("own", {}) is Dictionary:
 		s["own"] = {}
@@ -33,7 +34,10 @@ static func state(c: Dictionary) -> Dictionary:
 		own["main"] = {"name": str(c.get("player_name", "ROOKIE")), "created": int(c.get("day", 1)), "data": {}}
 	var active := str(s.get("active", "main"))
 	if not own.has(active) or not own[active] is Dictionary:
-		active = "main"
+		if active == "main" or active.begins_with("alt_"):
+			own[active] = {"name": str(c.get("player_name", "ROOKIE")) if active == "main" else active, "created": int(c.get("day", 1)), "data": {}}
+		else:
+			active = "main"
 	for id in own.keys():
 		if not own[id] is Dictionary:
 			own.erase(id)
@@ -48,15 +52,25 @@ static func state(c: Dictionary) -> Dictionary:
 		elif not row.has("data"):
 			row["data"] = {}
 		if id != active:
-			var defaults := _fresh()
-			for key in defaults:
-				if not row["data"].has(key):
-					row["data"][key] = defaults[key]
+			Schema.fill(row["data"], _fresh())
+			for key in ["history", "faceit_history", "match_archive"]:
+				row["data"][key] = Schema.dictionary_rows(row["data"][key])
+			var last: Dictionary = row["data"]["last_match"]
+			if not last.is_empty() and not Schema.valid_match(last):
+				row["data"]["legacy_last_match"] = last
+				row["data"]["last_match"] = {}
 	s["active"] = active
 	s["own"] = own
 	if not s.get("npc", {}) is Dictionary or not s.has("npc"):
 		s["npc"] = {}
-	if not s.has("seeded"):
+	for id in s["npc"].keys():
+		if not s["npc"][id] is Dictionary:
+			s["npc"].erase(id)
+			continue
+		var record: Dictionary = s["npc"][id]
+		Schema.fill(record, {"id": str(id), "owner": owner_id(str(id)), "name": str(id), "elo": START_ELO, "matches": 0, "history": [], "created": int(c.get("day", 1)), "peak_elo": START_ELO})
+		record["history"] = Schema.dictionary_rows(record["history"])
+	if not s.has("seeded") or not s["seeded"] is bool:
 		s["seeded"] = not s["npc"].is_empty()
 	if not (s.get("minted_elo") is int or s.get("minted_elo") is float):
 		s["minted_elo"] = 0
@@ -64,6 +78,7 @@ static func state(c: Dictionary) -> Dictionary:
 			if alias is Dictionary:
 				s["minted_elo"] = int(s["minted_elo"]) + int(alias.get("elo", 0))
 	s["startup_schema_v3"] = true
+	s["account_schema_v4"] = true
 	c["faceit_accounts"] = s
 	return s
 
@@ -117,6 +132,7 @@ static func switch(c: Dictionary, id: String) -> bool:
 		return false
 	s["own"][previous]["data"] = _capture(c)
 	var data: Dictionary = s["own"][id]["data"]
+	Schema.fill(data, _fresh())
 	for key in ACCOUNT_KEYS:
 		if data.has(key):
 			var v = data[key]
@@ -270,15 +286,15 @@ const CLUE_LABELS := {"HISTORY": "Recent results and account activity", "STYLE":
 
 static func investigation(c: Dictionary, id: String) -> Dictionary:
 	var social: Dictionary = c.get("faceit_social", {})
-	var investigations: Dictionary = social.get("account_investigations", {})
+	var investigations: Dictionary = social.get("account_investigations", {}) if social.get("account_investigations", {}) is Dictionary else {}
 	social["account_investigations"] = investigations
 	c["faceit_social"] = social
-	if not investigations.has(id):
+	if not investigations.get(id) is Dictionary:
 		investigations[id] = {}
 	var info: Dictionary = investigations[id]
 	var defaults := {"last_day": -100, "attempts": 0, "revealed": "", "reply": "", "confidence": 0, "clues": {}, "candidates": [], "log": [], "last_method": "", "findings": {}}
 	for key in defaults:
-		if not info.has(key):
+		if not info.has(key) or not Schema.compatible(info[key], defaults[key]):
 			info[key] = defaults[key]
 	if not str(info["revealed"]).is_empty():
 		info["confidence"] = 100

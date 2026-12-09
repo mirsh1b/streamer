@@ -4,6 +4,11 @@ extends RefCounted
 static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 	var state: Dictionary = p.get("condition", {}) if p.get("condition", {}) is Dictionary else {}
 	var complete := state.get("history", null) is Array
+	if complete:
+		for entry in state["history"]:
+			if not entry is Dictionary or not (entry.get("form") is int or entry.get("form") is float):
+				complete = false
+				break
 	for key in ["form", "fatigue", "confidence", "trend", "steps"]:
 		if not (state.get(key) is int or state.get(key) is float):
 			complete = false
@@ -17,6 +22,11 @@ static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 		var value = state.get(key)
 		if (not value is Array if key == "history" else not (value is int or value is float)):
 			state[key] = defaults[key]
+	var history: Array = []
+	for entry in state["history"]:
+		if entry is Dictionary and (entry.get("form") is int or entry.get("form") is float):
+			history.append(entry)
+	state["history"] = history
 	p["condition"] = state
 	return state
 

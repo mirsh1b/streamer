@@ -160,6 +160,7 @@ func _ready() -> void:
 	FaceitWorld.ensure_world(career)
 	startup_stage = "Restoring social and season data"
 	FaceitRules.social(career)
+	Moderation.state(career)
 	FaceitRules.sync_season(career)
 	startup_stage = "Restoring professional contract data"
 	ContractData.state(career)

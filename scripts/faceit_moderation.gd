@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const REASONS := ["SMURFING", "ACCOUNT BUYING", "TOXICITY", "CHEATING", "GRIEFING"]
 const BAN_CHANCE := 0.005
 const MIN_REPORTERS := 3
@@ -9,10 +10,10 @@ const MAX_CASES := 256
 const MAX_LOG := 120
 
 static func state(c: Dictionary) -> Dictionary:
-	var s: Dictionary = c.get("faceit_moderation", {})
+	var s: Dictionary = c.get("faceit_moderation", {}) if c.get("faceit_moderation", {}) is Dictionary else {}
 	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0}
 	for key in defaults:
-		if not s.has(key):
+		if not s.has(key) or not Schema.compatible(s[key], defaults[key]):
 			s[key] = defaults[key]
 	c["faceit_moderation"] = s
 	return s
@@ -26,7 +27,8 @@ static func identity(id: String) -> String:
 static func ban_until(c: Dictionary, id: String, day: int = -1) -> int:
 	var now := int(c.get("day", 1)) if day < 0 else day
 	var s: Dictionary = c.get("faceit_moderation", {})
-	var expiry := int(s.get("bans", {}).get(identity(id), 0))
+	var bans: Dictionary = s.get("bans", {}) if s.get("bans", {}) is Dictionary else {}
+	var expiry := int(bans.get(identity(id), 0))
 	return expiry if expiry > now else 0
 
 static func banned(c: Dictionary, id: String, day: int = -1) -> bool:

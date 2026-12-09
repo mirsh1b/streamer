@@ -39,9 +39,14 @@ func _run() -> void:
 	saved_npc["elo"] = 2345
 	saved_npc["matches"] = 987
 	existing["faceit_players"].remove_at(999)
-	existing["faceit_accounts"] = {"own": {"main": {"name": "StartupProbe"}}, "active": "main"}
+	existing["faceit_accounts"] = {"own": {"main": {"name": "StartupProbe"}, "alt_1": {"name": "OldAlt", "data": {"elo": 1111, "matches": 7, "history": null}}}, "active": "main", "npc": {"npc_alt_0100_1": {"name": "OldAlias", "elo": 888, "history": null}}}
 	existing["faceit_season"] = {"number": 1}
-	existing["condition"] = {"form": 73.0}
+	existing["condition"] = {"form": 73.0, "history": [null, {"form": 70.0}]}
+	existing["faceit_social"] = {"friends": ["npc_0000"], "invites": null}
+	existing["faceit_moderation"] = {"bans": null, "cases": {}}
+	existing["faceit_season_clock"] = {"offset": 1}
+	existing["last_match"] = {"lobby": {"map": "MIRAGE"}, "won": true}
+	existing["development"].erase("age_exact")
 	existing["pro_career"] = {"balance": 4200, "appearances": {"T3": 3}, "contract": {}}
 	existing["tournaments"] = {"player_titles": 2, "archive": []}
 	existing["club_market"] = {"clubs": {"POL": {"cash": 12345, "roster": []}}, "last_day": 42}
@@ -80,6 +85,13 @@ func _run() -> void:
 	assert(float(restored["condition"]["form"]) == 73.0)
 	assert(restored["faceit_accounts"]["own"]["main"]["name"] == "StartupProbe")
 	assert(restored["faceit_season"].has("npc_start"))
+	assert(int(restored["faceit_accounts"]["own"]["alt_1"]["data"]["elo"]) == 1111)
+	assert(int(restored["faceit_accounts"]["own"]["alt_1"]["data"]["matches"]) == 7)
+	assert(restored["faceit_accounts"]["own"]["alt_1"]["data"]["history"].is_empty())
+	assert(restored["faceit_accounts"]["npc"]["npc_alt_0100_1"]["history"].is_empty())
+	assert(restored["last_match"].is_empty() and restored["legacy_last_match"]["won"])
+	assert(restored["faceit_social"]["friends"].has("npc_0000"))
+	assert(restored["development"].has("age_exact"))
 	var market := Market.state(restored)
 	assert(market["clubs"].size() == 9)
 	assert(int(market["clubs"]["POL"]["cash"]) == 12345)

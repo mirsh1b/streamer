@@ -109,6 +109,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	var day := maxi(1, int(profile.get("day", 1)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (id + "/birthday").hash()
+	var preserved := data.duplicate(true)
 	var birth_day := 1 - roundi(START_AGE * YEAR_DAYS)
 	if player:
 		birth_day = 1 + roundi(float(Time.get_unix_time_from_datetime_dict({"year": 2010, "month": 1, "day": 5, "hour": 0, "minute": 0, "second": 0}) - EPOCH) / 86400.0)
@@ -131,6 +132,9 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	data["start_ceiling"] = minf(98.4, initial)
 	if player:
 		data["potential"] = MAX_OVR
+	for key in ["birth_day", "peak_age", "peak_ovr", "peak_reached_age", "start_ceiling"]:
+		if preserved.get(key) is int or preserved.get(key) is float:
+			data[key] = preserved[key]
 	_refresh_age(data, day, false, true)
 
 static func _date(day: int) -> Dictionary:

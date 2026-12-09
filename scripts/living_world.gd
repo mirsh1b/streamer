@@ -5,6 +5,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Market = preload("res://scripts/club_market.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const YEAR := 365
 const MAX_MIXES := 24
 const TIERS := ["T3", "T2", "T1"]
@@ -42,20 +43,20 @@ static func _note(s: Dictionary, p: Dictionary, day: int, message: String) -> vo
 		news.pop_back()
 
 static func ensure(c: Dictionary) -> Dictionary:
-	var s: Dictionary = c.get("living_world", {})
+	var s: Dictionary = c.get("living_world", {}) if c.get("living_world", {}) is Dictionary else {}
 	var day := int(c.get("day", 1))
 	if not s.is_empty():
-		if not bool(s.get("startup_schema_v2", false)):
+		if not bool(s.get("startup_schema_v3", false)):
 			var defaults := {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0}
 			for key in defaults:
-				if not s.has(key) or (defaults[key] is Dictionary and not s[key] is Dictionary) or (defaults[key] is Array and not s[key] is Array):
+				if not s.has(key) or not Schema.compatible(s[key], defaults[key]):
 					s[key] = defaults[key]
 			for p in c.get("faceit_players", []):
 				_init_player(p, day)
 				var details: Dictionary = p["career_life"]
 				var fields := {"birth_day": int(Attributes.ensure(p).get("birth_day", 1)), "talent": 1.0, "form": 0.0, "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": int(p["elo"]), "events": [], "joined": day, "offer": {}, "released_day": 0}
 				for key in fields:
-					if not details.has(key) or (fields[key] is Dictionary and not details[key] is Dictionary) or (fields[key] is Array and not details[key] is Array):
+					if not details.has(key) or not Schema.compatible(details[key], fields[key]):
 						details[key] = fields[key]
 			for division in Data.scene_rosters():
 				for club in division["teams"]:
@@ -67,8 +68,9 @@ static func ensure(c: Dictionary) -> Dictionary:
 							row[key] = club_defaults[key]
 					s["clubs"][tag] = row
 			s["startup_schema_v2"] = true
+			s["startup_schema_v3"] = true
 		return s
-	s = {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0, "startup_schema_v2": true}
+	s = {"last_day": day, "clubs": {}, "mixes": {}, "next_mix": 1, "events": [], "transfers": 0, "created": 0, "disbanded": 0, "days": 0, "startup_schema_v2": true, "startup_schema_v3": true}
 	var by_id := index(c)
 	var by_name := {}
 	var reserved := {}
@@ -125,6 +127,8 @@ static func scene(c: Dictionary) -> Array[Dictionary]:
 				continue
 			if not c.get("club_market",{}).is_empty():
 				roster = Market.lineup(c,str(club["tag"]),false)
+				if roster.is_empty():
+					continue
 			else:
 				roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return strength(a) > strength(b))
 				roster = roster.slice(0,5)

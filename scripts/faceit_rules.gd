@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 
@@ -100,7 +101,7 @@ static func _repair_season(data: Dictionary, number: int, baseline: Dictionary) 
 
 static func _archive_season(data: Dictionary, end_ratings: Dictionary, next_elo: int) -> Array:
 	var s: Dictionary = data.get("faceit_season", {}) if data.get("faceit_season", {}) is Dictionary else {}
-	var archive: Array = s.get("archive", []) if s.get("archive", []) is Array else []
+	var archive: Array = Schema.dictionary_rows(s.get("archive", []))
 	if int(s.get("number", 0)) <= 0:
 		return archive
 	var elo := int(data.get("elo", 650))
@@ -131,7 +132,7 @@ static func sync_season(career: Dictionary) -> Dictionary:
 	for id in accounts["own"]:
 		if str(id) != str(accounts["active"]):
 			own.append(accounts["own"][id]["data"])
-	if not clock.has("period") or not clock.has("offset"):
+	if not (clock.get("period") is int or clock.get("period") is float) or not (clock.get("offset") is int or clock.get("offset") is float):
 		# Migrate legacy 90-day seasons without losing Elo, titles, or unfinished progress.
 		var old_number := 0
 		for data in own:
@@ -190,7 +191,7 @@ static func sync_season(career: Dictionary) -> Dictionary:
 		if s.is_empty() or int(s.get("number", 0)) != current:
 			var archive: Array = s.get("archive", []) if s.get("archive", []) is Array else []
 			_season_account(career, current, _season_baseline(career, accounts), archive)
-		elif not s.has("npc_start") or not s.has("own_start") or not s.has("matches_start") or not s.has("wins_start") or not s.has("archive") or not s.has("last_reset"):
+		elif not s.get("npc_start") is Dictionary or not s.get("archive") is Array or not (s.get("own_start") is int or s.get("own_start") is float) or not (s.get("matches_start") is int or s.get("matches_start") is float) or not (s.get("wins_start") is int or s.get("wins_start") is float) or not (s.get("last_reset") is int or s.get("last_reset") is float):
 			_repair_season(career, current, _season_baseline(career, accounts))
 	return career["faceit_season"]
 

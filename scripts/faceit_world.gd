@@ -10,6 +10,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
@@ -37,6 +38,13 @@ static func ensure_world(career: Dictionary) -> void:
 				break
 	if intact:
 		career["population_schema_v3"] = true
+		if not bool(career.get("world_fields_checked_v4", false)):
+			for p in players:
+				Attributes.ensure(p)
+				Roles.init_profile(p)
+				Form.ensure(p)
+				p["history"] = Schema.dictionary_rows(p.get("history", []))
+			career["world_fields_checked_v4"] = true
 		if str(players[0].get("country", "")) != "EU" or not bool(career.get("single_region_migrated", false)):
 			for p in players:
 				p["country"] = "EU"
@@ -114,12 +122,14 @@ static func ensure_world(career: Dictionary) -> void:
 		generated.append(player)
 	career["faceit_players"] = generated
 	career["population_schema_v3"] = true
+	career["world_fields_checked_v4"] = true
 	career["attributes_migrated"] = true
 	career["condition_migrated"] = true
 	career["single_region_migrated"] = true
 	if not previous.is_empty():
 		if career.get("living_world", {}) is Dictionary:
 			career.get("living_world", {}).erase("startup_schema_v2")
+			career.get("living_world", {}).erase("startup_schema_v3")
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
 	Life.ensure(career)
