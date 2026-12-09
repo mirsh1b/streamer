@@ -72,6 +72,42 @@ static func club_day(c: Dictionary, p: Dictionary, day: int) -> bool:
 				return true
 	return false
 
+# Fictional, stable individual queue schedules with overnight wraparound.
+static func chronotype(p: Dictionary) -> String:
+	var kind := category(p)
+	if kind in ["T1","T2","T3"]:
+		return "PRO"
+	var roll := posmod((str(p.get("id",""))+"/chronotype-v1").hash(),100)
+	var night_share := 40 if kind in ["GRINDER","STREAMER"] else (25 if kind=="TALENT" else (10 if kind=="VETERAN" else 20))
+	if roll<night_share:
+		return "NIGHT"
+	if roll<night_share+25:
+		return "MORNING"
+	return "DAY"
+
+static func schedule(p: Dictionary, day: int) -> Vector2i:
+	var kind := category(p)
+	if day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
+		return Vector2i(8*60,22*60)
+	var mode := chronotype(p)
+	var shift := posmod((str(p.get("id",""))+"/queue-shift-v1").hash(),3)
+	match mode:
+		"PRO":
+			return Vector2i(17*60,22*60)
+		"NIGHT":
+			return Vector2i((19+shift)*60,(4+shift)*60)
+		"MORNING":
+			return Vector2i((5+shift)*60,(15+shift)*60)
+		_:
+			return Vector2i((10+_roll(p,day,"start")%7)*60,22*60 if kind in ["CASUAL","VETERAN"] else 1350)
+
+static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
+	var window := schedule(p,day)
+	var at := posmod(minute,1440)
+	if window.x>window.y:
+		return at>=window.x or at<window.y
+	return at>=window.x and at<window.y
+
 static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> bool:
 	if p.is_empty() or bool(p.get("retired",false)) or c.get("npc_generations",{}).get("retired",{}).has(str(p.get("id",""))):
 		return false
@@ -82,12 +118,7 @@ static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, backgr
 		return false
 	if background:
 		return true
-	var hour := minute/60.0
-	var start := 17.0 if kind in ["T1","T2","T3"] else 8.0+float(_roll(p,day,"start")%9)
-	if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
-		start = 8.0
-	var end := 22.0 if kind in ["T1","T2","T3","CASUAL","VETERAN"] else 22.5
-	if hour < start or hour >= end:
+	if not scheduled_at(p,day,minute):
 		return false
 	return (day-1)*1440+minute >= int(ledger(p)["until"])
 

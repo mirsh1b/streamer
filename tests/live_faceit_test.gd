@@ -4,11 +4,27 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Live = preload("res://scripts/live_faceit.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
+	for hour in range(24):
+		assert(Live.concurrency_target(hour)>0 and Live.concurrency_target(hour)<=Live.LIMIT)
+	var night_world: Dictionary = c.duplicate(true)
+	var night := Live.new()
+	night_world["calendar"] = {"minute":120}
+	for p in night_world["faceit_players"]:
+		p["condition"]["fatigue"] = 0.0
+		p.erase("npc_activity")
+	night.ensure(night_world,1,2,[],120)
+	assert(not night.top_games(night_world).is_empty(),"Night queue must create a real lobby with rested eligible players.")
+	var overnight: Dictionary = night.top_games(night_world)[0]
+	for p in overnight["lobby"]["ours"]+overnight["lobby"]["theirs"]:
+		assert(Activity.scheduled_at(p,1,120))
+	night.advance(night_world,120,9)
+	assert(int(overnight["rounds"])==3 and night.match_result(overnight)["rounds"].size()==3)
 	Rules.social(c)["queue_hour"] = 19
 	c["calendar"] = {"minute":1140}
 	var live := Live.new()

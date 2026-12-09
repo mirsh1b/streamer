@@ -22,12 +22,28 @@ func state(career: Dictionary) -> Dictionary:
 	return s
 
 
+# Continuous population, with a much smaller overnight queue.
+static func concurrency_target(hour: int) -> int:
+	if hour<3:
+		return 3
+	if hour<6:
+		return 1
+	if hour<10:
+		return 2
+	if hour<16:
+		return 3
+	if hour<18:
+		return 5
+	if hour<23:
+		return LIMIT
+	return 4
+
 func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1) -> void:
 	var s := state(career)
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
-	var target := 0 if hour < 10 else (2 if hour < 16 else (4 if hour < 18 else (LIMIT if hour < 23 else 2)))
+	var target := concurrency_target(hour)
 	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
 	s["last_spawn"] = absolute

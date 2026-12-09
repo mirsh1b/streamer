@@ -782,7 +782,7 @@ static func reputation(career: Dictionary, id: String) -> int:
 # This is simulated queue time, not the computer's clock.
 static func online_at(id: String, day: int, hour: int) -> bool:
 	var bucket := absi(("%s:%d" % [id, day]).hash()) % 100
-	var limit := 75 if hour >= 17 and hour <= 23 else (48 if hour >= 10 and hour < 17 else 22)
+	var limit := 75 if hour>=17 and hour<=23 else (48 if hour>=10 else (40 if hour<3 else 32))
 	return bucket < limit
 
 static func queue_hour(career: Dictionary) -> int:
