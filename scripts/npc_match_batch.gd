@@ -40,7 +40,9 @@ func _execute(index: int) -> void:
 	var item: Dictionary = _jobs[index]
 	var sim = _engine.new()
 	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
-	var output := result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"]}
+	if not _valid_result(result):
+		return
+	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"]}
 	_lock.lock()
 	_results[index] = output
 	_lock.unlock()
@@ -50,7 +52,10 @@ func _execute(index: int) -> void:
 func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	if jobs.is_empty():
 		return []
-	_engine = load("res://scripts/match_simulator.gd")
+	_engine = load("res://scripts/match_simulator.gd") as Script
+	if _engine == null or not _engine.can_instantiate():
+		push_error("NPC simulation engine could not compile; batch aborted.")
+		return []
 	Roles.warm_cache()
 	_jobs = jobs
 	_detailed = detailed
@@ -68,4 +73,24 @@ func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	for i in range(_results.size()):
 		if not _results[i] is Dictionary:
 			_execute(i)
+	for i in range(_results.size()):
+		if not _results[i] is Dictionary:
+			push_error("NPC match failed after deterministic retry; batch aborted at job %d." % i)
+			return []
 	return _results
+
+static func _valid_result(result: Dictionary) -> bool:
+	for key in ["won","map","our_score","enemy_score","elo_delta","scoreboard","rounds","engine_version","mvp"]:
+		if not result.has(key):
+			return false
+	if not result["scoreboard"] is Array or result["scoreboard"].size()!=10 or not result["rounds"] is Array or result["rounds"].is_empty():
+		return false
+	if int(result["our_score"])+int(result["enemy_score"])!=result["rounds"].size():
+		return false
+	for row in result["scoreboard"]:
+		if not row is Dictionary:
+			return false
+		for field in ["id","team","role","kills","deaths","assists","damage","headshots","kas","multi","rating"]:
+			if not row.has(field):
+				return false
+	return true

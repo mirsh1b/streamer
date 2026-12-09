@@ -29,13 +29,19 @@ static func _mix(group: Array, rng: RandomNumberGenerator) -> void:
 static func _sort_rating(a: Dictionary, b: Dictionary) -> bool:
 	return int(a["elo"]) < int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"])
 
-static func _wave(groups: Array, records: Dictionary, people: Dictionary, archive: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
+static func _wave(groups: Array, records: Dictionary, people: Dictionary, archive: Dictionary, day: int, rng: RandomNumberGenerator) -> bool:
 	var jobs: Array = []
 	for group in groups:
+		if group.size()!=10:
+			push_error("Invalid prehistory group size.")
+			return false
 		_mix(group, rng)
 		var map_name: String = MAPS[rng.randi_range(0, MAPS.size() - 1)]
 		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
 	var results: Array = Batch.new().run(jobs)
+	if results.size()!=jobs.size():
+		push_error("Prehistory batch incomplete; no partial history will be saved.")
+		return false
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
 		var group: Array = groups[n]
@@ -71,6 +77,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		Life.social_match(aa, bb, won, rng)
 		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "rows": rows})
 		archive["rounds"] = int(archive["rounds"]) + rounds
+	return true
 
 static func _cache_key(players: Array, aliases: Dictionary) -> String:
 	# The entire initial NPC state is included, never the player's career.
@@ -170,7 +177,8 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 		var groups: Array = []
 		for i in range(0, sorted.size(), 10):
 			groups.append(sorted.slice(i, i + 10))
-		_wave(groups, records, people, archive, wave - MAIN_WAVES - ALIAS_WAVES + 1, rng)
+		if not _wave(groups, records, people, archive, wave - MAIN_WAVES - ALIAS_WAVES + 1, rng):
+			return
 		for p in players:
 			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true)
 		if progress.is_valid():
@@ -191,11 +199,15 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 				var da := absi(int(a["elo"]) - int(alias["elo"]))
 				var db := absi(int(b["elo"]) - int(alias["elo"]))
 				return da < db if da != db else str(a["id"]) < str(b["id"]))
+			if alias.is_empty() or pool.size()<9:
+				push_error("Not enough distinct NPCs for initial alias match.")
+				return
 			var group: Array = [alias]
 			for i in range(9):
 				group.append(pool.pop_front())
 			groups.append(group)
-		_wave(groups, records, people, archive, wave - ALIAS_WAVES + 1, rng)
+		if not _wave(groups, records, people, archive, wave - ALIAS_WAVES + 1, rng):
+			return
 		for p in players:
 			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true)
 		if progress.is_valid():

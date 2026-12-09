@@ -43,6 +43,7 @@ var loading_steps: Array[Label] = []
 var loading_started := 0
 var loading_last: Dictionary = {}
 var startup_capture: Logger
+var startup_log_offset: int = 0
 var menu_boot_stage := "Starting main menu"
 var menu_boot_complete := false
 var menu_boot_notice: PanelContainer
@@ -102,8 +103,7 @@ func _menu_boot_error(reason: String) -> void:
 func _finish_menu_boot() -> void:
 	# Let the loading notice reach the renderer before any file access.
 	await get_tree().process_frame
-	startup_capture = StartupErrorCapture.new()
-	OS.add_logger(startup_capture)
+	_begin_startup_capture()
 	menu_boot_stage = "Building navigation"
 	# The menu has its own cyan styles; no dependency on the career NEON theme.
 	_build_shell()
@@ -635,11 +635,14 @@ func _create_from_input() -> void:
 		_show_view("CREATE")
 		return
 	transitioning = true
-	startup_capture = StartupErrorCapture.new()
-	OS.add_logger(startup_capture)
+	_begin_startup_capture()
 	_show_loading(nickname, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var dependency_errors := _career_compile_diagnostic(true)
+	if not dependency_errors.is_empty():
+		_load_failed("Career dependencies did not compile. " + dependency_errors + _recent_script_error())
+		return
 	var world := load("res://scripts/faceit_world.gd") as Script
 	if world == null or not world.can_instantiate():
 		_load_failed("World script could not be loaded." + _career_compile_diagnostic())
@@ -691,8 +694,7 @@ func _enter_game() -> void:
 	if transitioning:
 		return
 	transitioning = true
-	startup_capture = StartupErrorCapture.new()
-	OS.add_logger(startup_capture)
+	_begin_startup_capture()
 	if not is_instance_valid(loading_overlay):
 		_show_loading("", false)
 	_update_loading({"stage": "enter"})
@@ -704,6 +706,10 @@ func _finish_enter_game() -> void:
 	await get_tree().process_frame
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
+	var dependency_errors := _career_compile_diagnostic(true)
+	if not dependency_errors.is_empty():
+		_load_failed("Career dependencies did not compile. " + dependency_errors + _recent_script_error())
+		return
 	var packed := ResourceLoader.load(MainScene) as PackedScene
 	if packed == null or not packed.can_instantiate():
 		_load_failed("Career scene could not be loaded. " + _career_compile_diagnostic() + _recent_script_error())
@@ -749,7 +755,8 @@ func _recent_script_error() -> String:
 	var log := FileAccess.open(path, FileAccess.READ)
 	if log == null:
 		return ""
-	log.seek(maxi(0, log.get_length() - 131072))
+	var offset := startup_log_offset if startup_log_offset <= log.get_length() else 0
+	log.seek(maxi(offset, log.get_length() - 131072))
 	var lines := log.get_as_text().split("\n")
 	log.close()
 	var candidates: Array[int] = []
@@ -772,7 +779,7 @@ func _recent_script_error() -> String:
 	return ""
 
 
-func _career_compile_diagnostic() -> String:
+func _career_compile_diagnostic(only_failures: bool = false) -> String:
 	# Report the actual failing dependency paths, rather than suggesting that a save is damaged.
 	var failed := PackedStringArray()
 	var directory := DirAccess.open("res://scripts")
@@ -785,8 +792,17 @@ func _career_compile_diagnostic() -> String:
 			if dependency == null or not dependency.can_instantiate():
 				failed.append(file)
 	if failed.is_empty():
-		return "Check Godot output for the first SCRIPT ERROR."
+		return "" if only_failures else "Check Godot output for the first SCRIPT ERROR."
 	return "Check Godot output. Affected scripts: " + ", ".join(failed)
+
+
+func _begin_startup_capture() -> void:
+	var log := FileAccess.open("user://logs/godot.log",FileAccess.READ)
+	startup_log_offset = log.get_length() if log != null else 0
+	if log != null:
+		log.close()
+	startup_capture = StartupErrorCapture.new()
+	OS.add_logger(startup_capture)
 
 
 func _stop_startup_capture() -> String:

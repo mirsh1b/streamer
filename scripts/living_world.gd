@@ -69,11 +69,11 @@ static func ensure(c: Dictionary) -> Dictionary:
 			var available := index(c)
 			var claimed := {}
 			for current_club in s["clubs"].values():
-				if current_club is Dictionary:
+				if current_club is Dictionary and current_club.get("roster",[]) is Array:
 					for member in current_club.get("roster",[]):
 						claimed[str(member)] = true
 			for current_mix in s["mixes"].values():
-				if current_mix is Dictionary:
+				if current_mix is Dictionary and current_mix.get("roster",[]) is Array:
 					for member in current_mix.get("roster",[]):
 						claimed[str(member)] = true
 			var handle_index := {}

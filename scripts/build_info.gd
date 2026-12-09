@@ -1,6 +1,6 @@
 extends RefCounted
 
-const ID := "NR-2026.12.09-MENU-HF2"
+const ID := "NR-2026.12.09-STARTUP-HF3"
 
 static func diagnostic() -> String:
 	var engine := Engine.get_version_info()

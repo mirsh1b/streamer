@@ -200,9 +200,16 @@ func _ready() -> void:
 		startup_stage = "World population incomplete; original save retained"
 		return
 	startup_stage = "Restoring social and season data"
-	FaceitRules.social(career)
+	var social_state: Dictionary = FaceitRules.social(career)
+	if social_state.is_empty():
+		startup_stage = "Social state initialization failed; original save retained"
+		return
 	Moderation.state(career)
-	FaceitRules.sync_season(career)
+	startup_stage = "Restoring FACEIT season"
+	var season_state: Dictionary = FaceitRules.sync_season(career)
+	if season_state.is_empty():
+		startup_stage = "Season initialization failed; original save retained"
+		return
 	startup_stage = "Restoring professional contract data"
 	ContractData.state(career)
 	startup_stage = "Restoring tournament calendar"
