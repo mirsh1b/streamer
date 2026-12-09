@@ -556,6 +556,7 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
 	if roster.size()!=capacity:
+		for id in roster: _refund_entry(c,reg,str(id))
 		reg["status"] = "CANCELLED"
 		return
 	var human := roster.has("you")
@@ -636,6 +637,33 @@ static func sync_cups(c: Dictionary, event_id: String = "") -> Dictionary:
 		state(c)["registration"] = selected
 	return selected
 
+static func entry_fee(reg: Dictionary) -> int:
+	return 100 if prize_for(reg,true)>=500 else 0
+
+static func _cup_wallet(c: Dictionary,id: String) -> Dictionary:
+	if id=="you": return Pro.state(c)
+	return load("res://scripts/skin_market.gd").finance(c,World.profile(c,id))
+
+static func _charge_entry(c: Dictionary,reg: Dictionary,id: String) -> bool:
+	var fee := entry_fee(reg)
+	if fee==0: return true
+	var paid: Dictionary = reg.get("entry_paid",{})
+	if paid.has(id): return true
+	var wallet := _cup_wallet(c,id)
+	if int(wallet.get("balance",0))<fee: return false
+	wallet["balance"] = int(wallet["balance"])-fee
+	paid[id] = fee
+	reg["entry_paid"] = paid
+	return true
+
+static func _refund_entry(c: Dictionary,reg: Dictionary,id: String) -> void:
+	var paid: Dictionary = reg.get("entry_paid",{})
+	if not paid.has(id): return
+	var wallet := _cup_wallet(c,id)
+	if not wallet.is_empty():
+		wallet["balance"] = int(wallet.get("balance",0))+int(paid[id])
+	paid.erase(id)
+
 static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> void:
 	if not reg["status"] in ["PENDING","OPEN"]:
 		return
@@ -648,7 +676,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		var id: String = reg["queue"][i]
 		if int(reg["slots"][i])<=now and roster.size()<capacity and not roster.has(id):
 			var p := World.profile(c,id)
-			if not p.is_empty() and not p.has("retired_day") and not Moderation.banned(c,id):
+			if not p.is_empty() and not p.has("retired_day") and not Moderation.banned(c,id) and _charge_entry(c,reg,id):
 				roster.append(id)
 				draw_slots(reg)
 	if now>=int(reg["close"]):
@@ -658,11 +686,13 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				continue
 			var entrant := World.profile(c,str(id))
 			if entrant.is_empty() or Moderation.banned(c,str(id)) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0:
+				_refund_entry(c,reg,str(id))
 				roster.erase(id)
 		if roster.size()<capacity:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(reg["seed"])+9871
-			roster.append_array(_cup_candidates(c,rng,capacity-roster.size(),roster,prize_for(reg,true),int(reg.get("max_elo",0))))
+			if entry_fee(reg)==0:
+				roster.append_array(_cup_candidates(c,rng,capacity-roster.size(),roster,prize_for(reg,true),int(reg.get("max_elo",0))))
 		_start_registered_cup(c,reg)
 
 static func entry_reason(c: Dictionary, event_id: String = "") -> String:
@@ -690,12 +720,14 @@ static func entry_reason(c: Dictionary, event_id: String = "") -> String:
 		return "QUALIFICATION"
 	if int(reg.get("max_elo",0))>0 and cup_rating(c,c)>int(reg["max_elo"]):
 		return "RATING_LIMIT"
+	if int(Pro.state(c).get("balance",0))<entry_fee(reg): return "NO_MONEY"
 	return ""
 
 static func enter_cup(c: Dictionary, mode: String, _seed_value: int, event_id: String = "") -> bool:
 	var reg := sync_cups(c,event_id)
 	if reg.is_empty() or mode!=str(reg["mode"]) or not entry_reason(c,str(reg["id"])).is_empty():
 		return false
+	if not _charge_entry(c,reg,"you"): return false
 	reg["roster"].append("you")
 	draw_slots(reg)
 	return true
@@ -704,6 +736,7 @@ static func leave_cup(c: Dictionary, event_id: String = "") -> bool:
 	var reg := sync_cups(c,event_id)
 	if reg.is_empty() or reg["status"]!="OPEN" or not reg["roster"].has("you"):
 		return false
+	_refund_entry(c,reg,"you")
 	reg["roster"].erase("you")
 	draw_slots(reg)
 	_update_registration(c,reg,_stamp(c))
