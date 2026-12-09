@@ -89,4 +89,58 @@ func _initialize() -> void:
 	assert(float(C.row(c,a_id,b_id)[6])<old_quality)
 	assert(absf(C.score(good,300)-50.0)<absf(C.score(good,100)-50.0))
 	print("PASS: legacy totals, one-time migration, snapshot, inactivity and reunion")
+	_rotating_npcs()
 	quit()
+
+# Controlled repeat rosters with weekly changes, played entirely through the
+# match engine. No user identity, generated chemistry scores or fake results.
+func _rotating_npcs() -> void:
+	var c: Dictionary={}
+	var players: Array=[]
+	for i in range(60): players.append(player("chem_npc_%02d"%i))
+	var maps:=0
+	var rounds:=0
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=7709
+	for day in range(1,61):
+		if day%7==0:
+			for i in range(12):
+				var a:=rng.randi_range(0,59)
+				var b:=rng.randi_range(0,59)
+				var p: Dictionary=players[a]
+				players[a]=players[b]
+				players[b]=p
+		for n in range(6):
+			var group:=players.slice(n*10,(n+1)*10)
+			var map_name: String=["MIRAGE","INFERNO","NUKE","ANCIENT","ANUBIS"][rng.randi_range(0,4)]
+			var lobby:=lobby_for(group)
+			lobby["map"]=map_name
+			C.freeze(c,lobby,day)
+			var result:=Sim.new().simulate_match({},map_name,rng.randi(),lobby)
+			C.record(c,result,day)
+			maps+=1
+			rounds+=result["rounds"].size()
+	var graph: Dictionary=c[C.FIELD]
+	var scores: Array=[]
+	var bad:=0
+	var good:=0
+	var neutral:=0
+	for id in graph:
+		assert(graph[id].size()<=C.LIMIT)
+		for other in graph[id]:
+			assert(graph[id][other]==graph[other][id])
+			if str(id)<str(other):
+				var score:=C.score(graph[id][other],60)
+				assert(score>=25.0 and score<=85.0)
+				scores.append(score)
+				if score<49.95: bad+=1
+				elif score>50.05: good+=1
+				else: neutral+=1
+	scores.sort()
+	var median: float=scores[floori(float(scores.size())/2.0)]
+	assert(maps==360 and graph.size()==60 and not graph.has("you"))
+	assert(bad>0 and good>0 and median<65.0 and median>40.0)
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
+	C.normalize(restored)
+	assert(restored[C.FIELD]==c[C.FIELD])
+	print("PASS: NPC-only ",maps," maps / ",rounds," rounds / ",graph.size()," NPC; ",scores.size()," links; positive=",good," negative=",bad," neutral=",neutral," min/median/max=",scores[0],"/",median,"/",scores[-1])
