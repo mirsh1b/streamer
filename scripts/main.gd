@@ -103,6 +103,7 @@ var activity_name := ""
 var activity_progress := 0
 var activity_return_page := ""
 const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
+const ROOM_CLOCK_SPEEDS := [0.5, 1.0, 2.0, 4.0, 8.0]
 const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
@@ -142,6 +143,7 @@ var match_status := ""
 var party_ids: Array = []
 var social_contact_id := ""
 var social_notice := ""
+var match_friend_notice := ""
 var social_filter := ""
 var social_tab := "FRIENDS"
 var social_status_filter := 0
@@ -545,8 +547,6 @@ func _show_page(page_id: String) -> void:
 	var changed_page := active_page != page_id
 	if page_id == "AIM" and changed_page:
 		aim_return_page = active_page if not active_page.is_empty() else "OVERVIEW"
-		clock_running = false
-		clock_accumulator = 0.0
 	active_page = page_id
 	if page_container == null:
 		return
@@ -1445,6 +1445,7 @@ func _confirm_roles() -> void:
 		return
 	calendar_start_stamp = Calendar.stamp(career)
 	room_quick_sim = false
+	match_friend_notice = ""
 	_advance_clock(10, true)
 	role_selecting = false
 	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]),negotiation_context)
@@ -1492,13 +1493,16 @@ func _wait_room(seconds: float) -> void:
 
 
 func _toggle_room_pause() -> void:
+	if not _playing_room() or room_quick_sim:
+		return
 	room_paused = not room_paused
 	if is_instance_valid(room_pause_button):
 		room_pause_button.text = _t("RESUME" if room_paused else "PAUSE")
 	_update_room_score()
+	_refresh_time_controls()
 
 
-func _room_option(parent: Control, heading: String, choices: Array, current: int, callback: Callable) -> void:
+func _room_option(parent: Control, heading: String, choices: Array, current: int, callback: Callable) -> OptionButton:
 	var group := VBoxContainer.new()
 	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(group)
@@ -1510,6 +1514,7 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 	option.select(maxi(0, current))
 	option.item_selected.connect(callback)
 	group.add_child(option)
+	return option
 
 
 func _build_match_controls() -> void:
@@ -1517,13 +1522,15 @@ func _build_match_controls() -> void:
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 10)
 	box.add_child(controls)
-	var speeds := [0.5, 1.0, 2.0, 4.0]
-	_room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x"], speeds.find(room_speed), func(i: int) -> void: room_speed = float(speeds[i]))
+	var speed_option := _room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x", "8x"], ROOM_CLOCK_SPEEDS.find(room_speed), func(i: int) -> void: _set_room_speed(float(ROOM_CLOCK_SPEEDS[i])))
+	speed_option.name = "RoomTimeSpeed"
+	speed_option.disabled = room_quick_sim
 	_room_option(controls, "TACTIC", MatchSimulator.TACTICS, MatchSimulator.TACTICS.find(room_tactic), func(i: int) -> void: room_tactic = MatchSimulator.TACTICS[i])
 	_room_option(controls, "BUY PLAN", MatchSimulator.BUY_MODES, MatchSimulator.BUY_MODES.find(room_buy), func(i: int) -> void:
 		room_buy = MatchSimulator.BUY_MODES[i]
 		_refresh_economy_preview())
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
+	room_pause_button.disabled = room_quick_sim
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
 	actions.add_child(room_pause_button)
@@ -1760,13 +1767,104 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	_show_page("PROFILE")
 
 
+# A matchroom action is bound to the displayed account ID, never a nickname.
+# Keep the current room/scoreboard alive when clicking social controls.
+func _match_friend_available() -> bool:
+	return FaceitAccounts.signed_in(career) and not activity_busy and not planner_running and (not match_busy or _playing_room())
+
+func _add_match_friend_action(parent: Control, id: String) -> void:
+	if id.is_empty() or id == "you":
+		return
+	var button := _button("ADD FRIEND", Callable(self,"_match_friend_action").bind(id), false)
+	button.name = "MatchFriend_" + id
+	button.set_meta("match_friend_id", id)
+	button.custom_minimum_size = Vector2(0, 26)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
+	parent.add_child(button)
+	_update_match_friend_button(button, id)
+
+func _update_match_friend_button(button: Button, id: String) -> void:
+	var status := FaceitRules.friend_status(career,id)
+	var reason := ""
+	var caption := "ADD FRIEND"
+	match status:
+		"FRIEND":
+			caption = "REMOVE FRIEND"
+			if match_busy:
+				reason = "MATCH IN PROGRESS"
+		"PENDING":
+			caption = "CANCEL REQUEST"
+		"INCOMING":
+			caption = "ACCEPT FRIEND REQUEST"
+			reason = FaceitRules.friend_accept_reason(career,id)
+		_:
+			reason = FaceitRules.friend_request_reason(career,id)
+			if not reason.is_empty():
+				caption = "FRIEND REQUEST DECLINED" if status == "DECLINED" else reason
+	button.text = _t(caption)
+	if status == "PENDING":
+		button.text = "Заявка отправлена · отменить" if ui_language == "ru" else "Request sent · cancel"
+	button.disabled = not _match_friend_available() or not reason.is_empty()
+	button.tooltip_text = _t(reason) if not reason.is_empty() else (_t("WAITING FOR THEIR RESPONSE") if status == "PENDING" else button.text)
+	if not FaceitAccounts.signed_in(career):
+		button.tooltip_text = "Войди в FACEIT" if ui_language == "ru" else "Sign in to FACEIT"
+
+func _refresh_match_friend_buttons() -> void:
+	if not is_instance_valid(page_container) or not (active_page == "LIVE" or (active_page == "FACEIT" and room_open)):
+		return
+	for node in page_container.find_children("MatchFriend_*","Button",true,false):
+		var button := node as Button
+		if is_instance_valid(button) and button.has_meta("match_friend_id"):
+			_update_match_friend_button(button,str(button.get_meta("match_friend_id")))
+	var notice := page_container.find_child("MatchFriendNotice",true,false) as Label
+	if is_instance_valid(notice):
+		notice.text = match_friend_notice
+		notice.visible = not match_friend_notice.is_empty()
+
+func _add_match_friend_notice(parent: Control) -> void:
+	var notice := _label(match_friend_notice,12,TEXT,true)
+	notice.name = "MatchFriendNotice"
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice.visible = not match_friend_notice.is_empty()
+	parent.add_child(notice)
+
+func _match_friend_action(id: String) -> void:
+	if not _match_friend_available() or id == "you" or id.is_empty():
+		return
+	var profile := FaceitRules.contact_profile(career,id)
+	var status := FaceitRules.friend_status(career,id)
+	var message := ""
+	match status:
+		"FRIEND":
+			if match_busy:
+				return
+			FaceitRules.set_friend(career,id,false)
+			party_ids.erase(id)
+			message = "FRIEND REMOVED"
+		"PENDING":
+			message = "FRIEND REQUEST CANCELLED" if FaceitRules.cancel_friend(career,id) else "FRIEND REQUEST UNAVAILABLE"
+		"INCOMING":
+			message = "FRIEND REQUEST ACCEPTED" if FaceitRules.respond_friend(career,id,true) else "FRIEND REQUEST UNAVAILABLE"
+		_:
+			message = FaceitRules.request_friend(career,id)
+	social_notice = message
+	match_friend_notice = str(profile.get("name",id)) + " · " + _t(message)
+	# The running match commits once at completion; don't save a partial match.
+	if not match_busy and not SaveManager.save_career(career):
+		match_friend_notice += " · " + _t("SAVE FAILED")
+	_refresh_match_friend_buttons()
+
 func _set_friend(id: String, enabled: bool) -> void:
 	if not FaceitAccounts.signed_in(career):
 		return
 	if match_busy or activity_busy or id == "you" or FaceitWorld.profile(career, id).is_empty():
 		return
 	if enabled:
-		social_notice = FaceitRules.request_friend(career,id)
+		if FaceitRules.friend_status(career,id) == "INCOMING":
+			social_notice = "FRIEND REQUEST ACCEPTED" if FaceitRules.respond_friend(career,id,true) else "FRIEND REQUEST UNAVAILABLE"
+		else:
+			social_notice = FaceitRules.request_friend(career,id)
 	else:
 		FaceitRules.set_friend(career,id,false)
 		party_ids.erase(id)
@@ -1873,6 +1971,7 @@ func _build_match_room() -> void:
 	if not match_busy:
 		nav.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), false))
 	var header := _match_panel(page_container)
+	_add_match_friend_notice(header)
 	var meta := HBoxContainer.new()
 	header.add_child(meta)
 	meta.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby.get("map","MIRAGE"))), Vector2(96,48)))
@@ -2687,6 +2786,7 @@ func _refresh_clock() -> void:
 	if is_instance_valid(calendar_counts_label):
 		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
 	_refresh_time_controls()
+	_refresh_match_friend_buttons()
 
 	if active_page == "AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
@@ -2748,14 +2848,31 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	_refresh_time_controls()
 
 
+func _playing_room() -> bool:
+	return match_busy and room_open and room_simulator != null and not room_simulator.finished
+
+func _set_room_speed(speed: float) -> void:
+	if not _playing_room() or room_quick_sim or not speed in ROOM_CLOCK_SPEEDS:
+		return
+	room_speed = speed
+	var option := page_container.find_child("RoomTimeSpeed",true,false) as OptionButton
+	if is_instance_valid(option):
+		option.select(ROOM_CLOCK_SPEEDS.find(speed))
+	_refresh_time_controls()
+
 func _refresh_time_controls() -> void:
 	if career.is_empty():
 		return
 	var minute := int(Calendar.state(career)["minute"])
-	var busy := not startup_complete or match_busy or activity_busy
+	var room_clock := _playing_room()
+	var busy := not startup_complete or activity_busy or planner_running or (match_busy and not room_clock) or (room_clock and room_quick_sim)
+	var running := not room_paused if room_clock else clock_running
+	var shown_speed := room_speed if room_clock else clock_speed
 	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 	if is_instance_valid(global_clock_status):
 		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
+		if room_clock:
+			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy:
 			status += " · %d%%" % activity_progress
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
@@ -2763,24 +2880,29 @@ func _refresh_time_controls() -> void:
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_toggle_buttons.erase(button)
 			continue
-		button.text = _t("PAUSE TIME" if clock_running else "CONTINUE TIME")
+		button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
 		button.tooltip_text = button.text
-		button.disabled = busy or (night and not clock_running)
+		button.disabled = busy or (not room_clock and night and not running)
 	for button in clock_speed_buttons.duplicate():
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_speed_buttons.erase(button)
 			continue
 		button.disabled = busy
-		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), clock_speed))
+		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), shown_speed))
 	for button in clock_sleep_buttons.duplicate():
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_sleep_buttons.erase(button)
 			continue
-		button.disabled = busy
+		button.disabled = busy or match_busy
 
 
 func _set_clock_speed(speed: float) -> void:
-	if not startup_complete or match_busy or activity_busy or not speed in CLOCK_SPEEDS:
+	if not startup_complete or activity_busy or planner_running or not speed in CLOCK_SPEEDS:
+		return
+	if _playing_room():
+		_set_room_speed(speed)
+		return
+	if match_busy:
 		return
 	clock_speed = speed
 	clock_accumulator = 0.0
@@ -2797,7 +2919,7 @@ func _pause_clock(save: bool = true) -> void:
 
 
 func _process(delta: float) -> void:
-	if not startup_complete or career.is_empty() or not clock_running or match_busy or activity_busy:
+	if not startup_complete or career.is_empty() or not clock_running or match_busy or activity_busy or planner_running:
 		return
 	var minute := int(Calendar.state(career)["minute"])
 	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
@@ -2823,14 +2945,20 @@ func _process(delta: float) -> void:
 		SaveManager.save_career(career)
 		clock_save_minutes = 0
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
-		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX"]:
+		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM"]:
 			# Do not replace editable input fields while the player is typing.
 			if _can_refresh_page():
 				_show_page(active_page)
 
 
 func _toggle_clock() -> void:
-	if not startup_complete or match_busy or activity_busy:
+	if not startup_complete or activity_busy or planner_running:
+		return
+	if _playing_room():
+		if not room_quick_sim:
+			_toggle_room_pause()
+		return
+	if match_busy:
 		return
 	if clock_running:
 		_pause_clock()
@@ -2886,7 +3014,7 @@ func _calendar_rest() -> void:
 
 
 func _calendar_sleep() -> void:
-	if not startup_complete or match_busy or activity_busy:
+	if not startup_complete or match_busy or activity_busy or planner_running:
 		return
 	activity_return_page = active_page
 	var minutes := Calendar.minutes_to_morning(career)
@@ -3150,6 +3278,8 @@ func _open_live_list() -> void:
 
 
 func _watch_live(id: String) -> void:
+	if live_watch != id:
+		match_friend_notice = ""
 	live_watch = id
 	_show_page("LIVE")
 
@@ -3182,6 +3312,7 @@ func _build_live_matches() -> void:
 		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
 		var scorecard := _card(page_container,str(lobby["map"]),status,0) if faceit_workspace else CyberDesign.accent_card(self,page_container,str(lobby["map"]),status,CyberDesign.PINK)
 		scorecard.name = "CyberSpectatorScore"
+		_add_match_friend_notice(scorecard)
 		var summary := CyberDesign.row(scorecard,true)
 		summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
 		if faceit_workspace:
@@ -3206,10 +3337,7 @@ func _build_live_matches() -> void:
 				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				player_row.add_child(name_button)
 				player_row.add_child(_label("%s · %d/%d/%d · %.2f" % [player["role"],int(player["kills"]),int(player["deaths"]),int(player["assists"]),float(player["rating"])],12,TEXT,false))
-				var friend := FaceitRules.is_friend(career,str(player["id"]))
-				var add := _button("REMOVE FRIEND" if friend else "ADD FRIEND",Callable(self,"_set_friend").bind(str(player["id"]),not friend),not friend)
-				add.disabled = match_busy or activity_busy or not FaceitAccounts.signed_in(career) or FaceitRules.is_blocked(career,str(player["id"]))
-				player_row.add_child(add)
+				_add_match_friend_action(player_row,str(player["id"]))
 		var log := _card(page_container,"ROUND LOG","LATEST ROUNDS",0) if faceit_workspace else CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")
 		var rounds: Array = result["rounds"]
 		for i in range(rounds.size()-1,maxi(-1,rounds.size()-9),-1):

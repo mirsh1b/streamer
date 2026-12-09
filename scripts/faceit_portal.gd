@@ -267,6 +267,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool) -> VBoxContainer:
 				line(ui,entry,"20: %.0f%% WR · %.2f K/D · %.2f RTG" % [float(stats.get("winrate",0)),float(stats.get("kd",0)),float(stats.get("rating",0))],11,WHITE)
 			else:
 				line(ui,entry,words(ui,"No recent match data","Нет данных последних матчей"),11,MUTED)
+			ui._add_match_friend_action(entry,id)
 	var side_panel := _column(layout,220,0.8)
 	var party := panel(ui,side_panel,words(ui,"PARTY","ПАТИ"))
 	line(ui,party,"%d / 5" % (ui.party_ids.size()+1),18,ORANGE,true)

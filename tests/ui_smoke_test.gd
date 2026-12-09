@@ -200,6 +200,9 @@ func _run() -> void:
 	assert(not AimModel.cup_match(aim_probe).is_empty())
 	game.set("career",aim_probe)
 	_career_navigation(game,"AIM")
+	toolbar = game.find_child("GlobalTimeControls",true,false) as Control
+	play = toolbar.find_child("GlobalTimeToggle",true,false) as Button
+	fast = toolbar.find_child("GlobalTimeSpeed8",true,false) as Button
 	for resolution in [Vector2i(1280,720),Vector2i(1920,1080)]:
 		root.size = resolution
 		for tab in AimSkin.TABS:
@@ -209,6 +212,7 @@ func _run() -> void:
 			var aim_body := game.get("page_container") as Control
 			var aim_scroll := game.get("page_scroll") as ScrollContainer
 			assert(aim_body.find_child("AimTab"+tab,true,false)!=null)
+			assert(toolbar.is_visible_in_tree() and not play.disabled and not fast.disabled)
 			var marker: String = {"DUELS":"AimFind","CUPS":"AimCupBracket","HISTORY":"AimHistoryDetail","LADDER":"AimLadderTable"}[tab]
 			assert(aim_body.find_child(marker,true,false)!=null,"Missing AIM view "+tab)
 			assert(not aim_scroll.get_h_scroll_bar().visible,"AIM horizontal overflow "+tab)
@@ -540,13 +544,22 @@ func _run() -> void:
 	game.call("_confirm_roles")
 	assert(int(game.get("room_round")) == 0, "Warmup must precede round one.")
 	assert(game.get("room_result")["rounds"].is_empty(), "Live match must not be pre-simulated.")
-	game.call("_toggle_room_pause")
+	toolbar = game.find_child("GlobalTimeControls",true,false) as Control
+	play = toolbar.find_child("GlobalTimeToggle",true,false) as Button
+	fast = toolbar.find_child("GlobalTimeSpeed8",true,false) as Button
+	assert(toolbar.is_visible_in_tree() and not play.disabled and not fast.disabled)
+	play.pressed.emit()
+	assert(bool(game.get("room_paused")))
+	fast.pressed.emit()
+	assert(float(game.get("room_speed")) == 8.0 and fast.button_pressed)
+	assert((toolbar.find_child("GlobalNextMorning",true,false) as Button).disabled)
 	await create_timer(0.35).timeout
 	assert(int(game.get("room_round")) == 0, "Paused match must not advance.")
 	game.set("room_speed", 2.0)
 	game.set("room_tactic", "FAST")
 	game.set("room_buy", "SAVE")
-	game.call("_toggle_room_pause")
+	play.pressed.emit()
+	assert(not bool(game.get("room_paused")))
 	for attempt in range(30):
 		if int(game.get("room_round")) > 0:
 			break
@@ -600,6 +613,9 @@ func _run() -> void:
 	assert(game.get("room_open"), "Completed match room must remain visible.")
 	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)
 	var report_target := str(last_match["lobby"]["theirs"][0]["id"])
+	assert(game.get("page_container").find_child("MatchFriend_"+report_target,true,false)!=null)
+	_check_match_friend_action(game,career)
+	assert(game.get("room_open") and game.get("active_page")=="FACEIT")
 	_press_named(game.get("page_container"),"FaceitReport_"+report_target)
 	_assert_page_theme(game,"PROFILE")
 	assert(game.get("profile_tab")=="SOCIAL" and game.get("profile_id")==report_target)
@@ -667,9 +683,8 @@ func _run() -> void:
 	assert(game.get("live_watch")==str(watched["id"]))
 	_assert_page_theme(game,"LIVE")
 	game.set("clock_running", false)
-	var live_friend := str(watched["lobby"]["ours"][0]["id"])
-	game.call("_set_friend", live_friend, true)
-	assert(live_friend not in career["faceit_social"]["friends"], "Watching a match must not grant friendship.")
+	_check_match_friend_action(game,career)
+	assert(game.get("active_page")=="LIVE" and game.get("live_watch")==str(watched["id"]))
 	game.call("_set_social_tab","INVITES")
 	await process_frame
 	await process_frame
@@ -824,3 +839,26 @@ func _assert_page_theme(game: Control, page: String) -> void:
 		assert(body.theme == NeonSkin.page_theme() and game.theme == NeonSkin.page_theme(),"Missing NEON skin: "+page)
 		assert(sidebar.theme == NeonSkin.page_theme() and top.theme == NeonSkin.page_theme(),"NEON chrome mismatch: "+page)
 		assert(body.find_child("FaceitProfileBanner",true,false)==null,"FACEIT profile banner leaked")
+
+
+func _check_match_friend_action(game: Control, career: Dictionary) -> void:
+	var page := game.get("page_container") as Control
+	var selected: Button
+	var target := ""
+	for node in page.find_children("MatchFriend_*","Button",true,false):
+		var candidate := node as Button
+		var id := str(candidate.get_meta("match_friend_id",""))
+		var state: Dictionary = career.get("faceit_social",{})
+		if not candidate.disabled and not id.is_empty() and not id in state.get("friends",[]) and state.get("friend_requests",{}).get(id,{}).get("status","") not in ["PENDING","INCOMING"]:
+			selected = candidate
+			target = id
+			break
+	assert(is_instance_valid(selected), "No available match friend request button")
+	selected.pressed.emit()
+	assert(career["faceit_social"]["friend_requests"][target]["status"]=="PENDING")
+	assert(target not in career["faceit_social"]["friends"], "A request is not automatic friendship")
+	assert(selected.text.contains("cancel") or selected.text.contains("отменить"))
+	var notice := page.find_child("MatchFriendNotice",true,false) as Label
+	assert(is_instance_valid(notice) and notice.visible and not notice.text.is_empty())
+	selected.pressed.emit()
+	assert(career["faceit_social"]["friend_requests"][target]["status"]=="CANCELLED")
