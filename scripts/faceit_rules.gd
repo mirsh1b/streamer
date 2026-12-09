@@ -1266,8 +1266,8 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 	var b := Dialogue.bond(s,id)
 	var tone := OpponentReactions.tone(Dialogue.style(id))
 	var compatible := _gap(c,p)<=party_gap(c) or mixed_friend_day(c,s,id)
-	var party_ok := compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
-	var duel_ok := Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=20 and float(stats["kpr"])>=0.95 and int(b["tension"])<75
+	var party_ok: bool = compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
+	var duel_ok: bool = Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=20 and float(stats["kpr"])>=0.95 and int(b["tension"])<75
 	var duel_chance := 0.22+0.12*tone+minf(0.15,float(target["duels"])*0.025)
 	var roll := rng.randf()
 	var kind := "DUEL" if duel_ok and roll<duel_chance else ("PARTY" if party_ok and roll<0.88 else "MESSAGE")
