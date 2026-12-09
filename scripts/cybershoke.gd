@@ -55,10 +55,16 @@ static func empty_server() -> Dictionary:
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("cybershoke",{}) if c.get("cybershoke",{}) is Dictionary else {}
 	Schema.fill(s,{"servers": [], "bucket": -1, "roster_until": -1, "queue_server": -1, "ids": {}, "subscription": "FREE", "expires": 0, "session": {}, "last_session": {}, "records": {}, "history": []})
-	if s["servers"].size()!=MAPS.size():
+	if not s["servers"] is Array or s["servers"].size()!=MAPS.size():
 		s["servers"] = [empty_server(),empty_server(),empty_server()]
 		s["bucket"] = -1
 		s["ids"] = {}
+	# Guard legacy and partially written saves before any state is consumed.
+	for key in ["ids","session","last_session","records"]:
+		if not s[key] is Dictionary:
+			s[key] = {}
+	if not s["history"] is Array:
+		s["history"] = []
 	# Old PREMIUM already included PRO access; retain that entitlement.
 	if not bool(s.get("plans_v2",false)):
 		s["subscription"] = {"LITE":"PREMIUM","PREMIUM":"ELITE"}.get(str(s["subscription"]),"FREE")
@@ -86,7 +92,16 @@ static func recover(c: Dictionary) -> void:
 		if not s["servers"][i] is Dictionary or not s["servers"][i].get("rows") is Array:
 			s["servers"][i] = empty_server()
 	if not s["session"].is_empty():
-		finish(c)
+		var active: Dictionary = s["session"]
+		var index := int(active.get("server",-1))
+		if index>=0 and index<MAPS.size() and int(active.get("minutes",0))>0:
+			# Recover only completed training steps, never simulate offline time.
+			for key in ["gain","encounters","weapon_stats"]:
+				if not active.get(key) is Dictionary:
+					active[key] = {}
+			finish(c)
+		else:
+			s["session"] = {}
 	var now := stamp(c)
 	var valid_bucket := floori(float(now)/WINDOW)
 	var known := {}
@@ -120,10 +135,10 @@ static func recover(c: Dictionary) -> void:
 				clean[key] = maxi(0,int(old.get(key,0)))
 			clean["hs"] = mini(clean["hs"],clean["k"])
 			clean["sample_hs"] = mini(clean["sample_hs"],clean["sample_k"])
-			if int(clean["sample_minutes"])>=WINDOW:
+			clean["sample_density"] = clampi(int(old.get("sample_density",0)),0,int(clean["sample_minutes"])*CAPACITY)
+			clean["sample_opposition"] = clampf(float(old.get("sample_opposition",0.0)),0.0,float(clean["sample_minutes"])*100.0)
+			if int(clean["sample_minutes"])>=WINDOW or int(s["bucket"])!=valid_bucket:
 				_reset_sample(clean)
-			clean["sample_density"] = clampi(int(old.get("sample_density",0)),0,WINDOW*CAPACITY)
-			clean["sample_opposition"] = clampf(float(old.get("sample_opposition",0.0)),0.0,WINDOW*100.0)
 			rows.append(clean)
 			used[id] = true
 		server["rows"] = rows
@@ -135,6 +150,7 @@ static func recover(c: Dictionary) -> void:
 	# UI wait loops are transient; cancellation cannot keep a phantom reservation.
 	s["queue_server"] = -1
 	_reindex(s)
+	_prune_records(s,int(c.get("day",1)))
 
 static func tier(c: Dictionary) -> String:
 	var s := state(c)
@@ -494,6 +510,8 @@ static func queue(c: Dictionary,index: int) -> bool:
 	var s := state(c)
 	if index<0 or index>=MAPS.size() or not s["session"].is_empty() or not reason(c).is_empty():
 		return false
+	if int(s["queue_server"])>=0 and int(s["queue_server"])!=index:
+		return false
 	s["queue_server"] = index
 	return true
 
@@ -577,11 +595,11 @@ static func _migrate_records(s: Dictionary) -> void:
 	s["records_v2"] = true
 
 static func _prune_records(s: Dictionary,day: int) -> void:
-	if int(s.get("records_pruned_day",-1))==day:
+	if int(s.get("records_pruned_day",-1))==day and s["record_scopes"].size()<=8000:
 		return
 	s["records_pruned_day"] = day
 	for key in s["record_days"].keys():
-		if int(key)<day-29:
+		if int(key)<day-29 or int(key)>day:
 			s["record_days"].erase(key)
 	# Bound long generational saves while keeping the player's own PBs.
 	var scopes: Dictionary = s["record_scopes"]

@@ -6,6 +6,7 @@ on:
       - 'scripts/cybershoke.gd'
       - 'tests/cybershoke_balance_audit.gd'
       - 'tests/cybershoke_endurance_test.gd'
+      - 'tests/cybershoke_recovery_test.gd'
       - '.github/workflows/cybershoke-balance.yml'
   workflow_dispatch:
 jobs:
@@ -29,13 +30,20 @@ jobs:
           timeout 720s godot --headless --path . --script res://tests/cybershoke_balance_audit.gd 2>&1 | tee test-output/dm-balance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-balance.log; then exit 1; fi
           grep -F 'PASS: expanded DM balance audit' test-output/dm-balance.log
-      - name: Validate thirty-day practice and alerts
+      - name: Validate 365-day practice and alerts
         shell: bash
         run: |
           set -euo pipefail
-          timeout 90s godot --headless --path . --script res://tests/cybershoke_endurance_test.gd 2>&1 | tee test-output/dm-endurance.log
+          timeout 240s godot --headless --path . --script res://tests/cybershoke_endurance_test.gd 2>&1 | tee test-output/dm-endurance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-endurance.log; then exit 1; fi
-          grep -F 'PASS: thirty-day DM practice' test-output/dm-endurance.log
+          grep -F 'PASS: 365-day DM practice' test-output/dm-endurance.log
+      - name: Verify queue and recovery edge cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_recovery_test.gd 2>&1 | tee test-output/dm-recovery.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-recovery.log; then exit 1; fi
+          grep -F 'PASS: queue cancellation' test-output/dm-recovery.log
       - name: Save tested source snapshot
         if: always()
         run: git archive --format=zip --output=test-output/source.zip HEAD

@@ -138,6 +138,9 @@ func _run() -> void:
 		choices[DM.npc_weapon(profile)] = true
 		habits[DM._personal_choice(profile,"dm-pro-habit",3)] = true
 	assert(choices.size()==DM.WEAPONS.size() and habits.size()==3)
+	for skill in [40.0,50.0,60.0,70.0,80.0,90.0,99.0]:
+		var measured := _measure(skill,"COMPLETE",70.0,"AK-47",20)
+		print("DM_OVR_GRID ",JSON.stringify(measured))
 	var world := _world_probe()
 	for count in world["pro_6h_bins"]:
 		assert(int(count)>0)
