@@ -215,7 +215,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		add.disabled = ui.match_busy or ui.activity_busy or (not friend and status != "PENDING" and not reason.is_empty())
 		add.tooltip_text = ui._t(reason) if not reason.is_empty() else ui._t(Rules.impression_label(ui.career,id))
 		buttons.add_child(add)
-	row.add_child(Art.view(Art.faceit_banner(),Vector2(235,132)))
+	row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(300,132)))
 
 static func room_overview(ui, lobby: Dictionary, live: bool) -> VBoxContainer:
 	var layout := HFlowContainer.new()
@@ -513,7 +513,7 @@ static func dashboard(ui) -> void:
 	line(ui,play,words(ui,"CS2 MATCHMAKING","МАТЧМЕЙКИНГ CS2"),29,WHITE,true)
 	line(ui,play,words(ui,"Compete. Raise your Elo.","Соревнуйся. Поднимай Elo."),13,MUTED)
 	ui._build_faceit_queue(play)
-	hero_row.add_child(Art.view(Art.faceit_banner(),Vector2(180,120)))
+	hero_row.add_child(_mockup_art("res://assets/faceit/matchmaking.webp",Vector2(220,120)))
 	var rank_card := panel(ui,top,"FACEIT LVL "+str(Rules.level(int(c["elo"]))),205)
 	line(ui,rank_card,"%d ELO" % int(c["elo"]),32,ORANGE,true)
 	line(ui,rank_card,"EU #%d" % rank,16,WHITE,true)
@@ -641,3 +641,15 @@ static func platform_theme() -> Theme:
 			skin.set_stylebox(state,type,style)
 	_platform_theme = skin
 	return skin
+
+# Art crops from the approved design mockups. All labels, stats and actions are native controls.
+static func _mockup_art(path: String, minimum: Vector2) -> TextureRect:
+	var texture: Texture2D = null
+	if ResourceLoader.exists(path):
+		texture = ResourceLoader.load(path) as Texture2D
+	if texture == null:
+		texture = Art.faceit_banner()
+	var picture := Art.view(texture,minimum)
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return picture
