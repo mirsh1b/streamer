@@ -7,6 +7,8 @@ const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
+const FaceitRules = preload("res://scripts/faceit_rules.gd")
+const FaceitUI = preload("res://scripts/faceit_ui.gd")
 
 const BG := Color(0.027, 0.035, 0.051, 1.0)
 const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
@@ -44,6 +46,12 @@ var room_score_label: Label
 var room_phase_label: Label
 var accept_dialog: ConfirmationDialog
 var ladder_page := 0
+var ladder_region := "ALL"
+var server_vote := "GERMANY"
+var vote_map: OptionButton
+var vote_server: OptionButton
+var profile_id := "you"
+var profile_return := "LADDER"
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
@@ -68,6 +76,8 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 func _ready() -> void:
 	career = SaveManager.load_career()
 	FaceitWorld.ensure_world(career)
+	FaceitRules.social(career)
+	FaceitRules.sync_season(career)
 	ProCareer.state(career)
 	ProCareer.scout(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
@@ -208,6 +218,7 @@ func _build_shell() -> void:
 
 
 func _show_page(page_id: String) -> void:
+	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
 	active_page = page_id
 	if page_container == null:
@@ -237,6 +248,12 @@ func _show_page(page_id: String) -> void:
 		"FACEIT":
 			top_title.text = "FACEIT MATCHMAKING"
 			_build_faceit()
+		"PROFILE":
+			top_title.text = "FACEIT PROFILE"
+			FaceitUI.profile(self)
+		"SOCIAL":
+			top_title.text = "FACEIT SOCIAL"
+			FaceitUI.social(self)
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
 			StatsUI.build_ladder(self)
@@ -365,7 +382,7 @@ func _build_faceit() -> void:
 	if room_open:
 		_build_match_room()
 		return
-	_add_page_header("COMPETITIVE / FACEIT", "Prove it in the server.", "Queue solo or with up to two squadmates. Matchmaking uses the current career ladder.")
+	_add_page_header("COMPETITIVE / FACEIT", "Prove it in the server.", "Queue solo or in a five-player party. Matchmaking expands its ELO range over time.")
 
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 15)
@@ -374,7 +391,7 @@ func _build_faceit() -> void:
 	var queue_card := _card(top_row, "MATCHMAKING", "STANDARD 5V5  ·  SOLO / PARTY", 275)
 	queue_card.add_child(_label("FIRST TO 13", 25, TEXT, true))
 	queue_card.add_child(_label("MR12 regulation · side switch · overtime at 12:12", 12, MUTED, false))
-	queue_card.add_child(_label("SELECT MAP", 10, FAINT, true))
+	queue_card.add_child(_label("PREFERRED MAP / VOTED BEFORE ACCEPTANCE", 10, FAINT, true))
 
 	var map_row := HBoxContainer.new()
 	map_row.add_theme_constant_override("separation", 10)
@@ -393,17 +410,7 @@ func _build_faceit() -> void:
 	map_row.add_child(map_picker)
 	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
 
-	queue_card.add_child(_label("INVITE FROM YOUR SQUAD  ·  %d / 2" % party_ids.size(), 11, TEXT, true))
-	var party_row := HFlowContainer.new()
-	queue_card.add_child(party_row)
-	for p in FaceitWorld.squad(career):
-		var id: String = p["id"]
-		var toggle := CheckButton.new()
-		toggle.text = "%s · %d" % [p["name"], int(p["elo"])]
-		toggle.button_pressed = party_ids.has(id)
-		toggle.disabled = match_busy or (party_ids.size() >= 2 and not toggle.button_pressed)
-		toggle.toggled.connect(_toggle_party.bind(id))
-		party_row.add_child(toggle)
+	FaceitUI.party(self, queue_card)
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = _button("CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"), Callable(self, "_cancel_search") if searching else Callable(self, "_run_match"), not searching)
 	find_match_button.name = "FindMatch"
@@ -415,7 +422,7 @@ func _build_faceit() -> void:
 
 	var rank_card := _card(top_row, "YOUR LADDER", "PERSONAL RATING", 275)
 	rank_card.add_child(_label(str(int(career.get("elo", 650))), 39, ACCENT, true))
-	rank_card.add_child(_label(GameData.tier_for_elo(int(career.get("elo", 650))) + " DIVISION", 11, TEXT, true))
+	rank_card.add_child(_label(FaceitRules.label(int(career["elo"])) + "  /  " + GameData.tier_for_elo(int(career["elo"])), 15, FACEIT_ORANGE, true))
 	rank_card.add_child(_progress(_tier_progress(), ACCENT))
 	var target: Dictionary = GameData.next_target(int(career.get("elo", 650)))
 	if int(career.get("elo", 650)) >= 2100:
@@ -427,6 +434,8 @@ func _build_faceit() -> void:
 	rank_card.add_child(_label("ELO gain/loss is based on both five-player team averages.", 10, FAINT, false))
 
 	rank_card.add_child(_button("VIEW LIVE LADDER", Callable(self, "_show_page").bind("LADDER"), false))
+	rank_card.add_child(_button("MATCH HISTORY", Callable(self, "_show_page").bind("STATS"), false))
+	FaceitUI.season_summary(self, rank_card)
 	var last_match: Dictionary = career.get("last_match", {})
 	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
 	if last_match.is_empty():
@@ -583,6 +592,7 @@ func _train(category: String) -> void:
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
 	ProCareer.tick(career, 6)
+	FaceitRules.sync_season(career)
 	var saved: bool = SaveManager.save_career(career)
 	_show_page("TRAINING")
 	if not saved:
@@ -592,25 +602,10 @@ func _train(category: String) -> void:
 func _toggle_party(enabled: bool, id: String) -> void:
 	if match_busy:
 		return
-	if enabled and id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"] and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
+	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
 		party_ids.append(id)
 	elif not enabled:
 		party_ids.erase(id)
-	_show_page("FACEIT")
-
-
-func _set_match_status(value: String) -> void:
-	match_status = value
-	if active_page == "FACEIT" and is_instance_valid(match_status_label):
-		match_status_label.text = value
-
-
-func _cancel_search() -> void:
-	if not match_busy or not pending_lobby.is_empty() or room_open:
-		return
-	queue_generation += 1
-	match_busy = false
-	_set_match_status("Search cancelled. Ready to queue.")
 	_show_page(active_page)
 
 
@@ -619,41 +614,75 @@ func _run_match() -> void:
 		return
 	match_busy = true
 	queue_generation += 1
-	var generation := queue_generation
+	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
-	var duration := randi_range(SEARCH_MIN_SECONDS, SEARCH_MAX_SECONDS)
-	_set_match_status("Searching ladder · %s · 00:00" % queued_map)
 	_show_page("FACEIT")
-	for elapsed in range(1, duration + 1):
-		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-		if generation != queue_generation or not match_busy:
+	var elapsed := 0
+	for radius in FaceitRules.SEARCH_RANGES:
+		if token != queue_generation or not match_busy:
 			return
-		_set_match_status("Searching ladder · %s · 00:%02d" % [queued_map, elapsed])
-	pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map)
-	if pending_lobby.get("ours", []).size() != 5 or pending_lobby.get("theirs", []).size() != 5:
-		pending_lobby = {}
-		match_busy = false
-		_set_match_status("Matchmaking failed. Ready to retry.")
-		_show_page(active_page)
-		return
-	_set_match_status("Match found · waiting for your confirmation.")
-	if active_page == "FACEIT":
-		_show_page("FACEIT")
+		match_status = "Searching · ELO ±%d" % int(radius) if int(radius) < 999999 else "Searching · open range"
+		if is_instance_valid(match_status_label):
+			match_status_label.text = match_status
+		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
+		elapsed += 1
+		if int(radius) == 100:
+			for tick in range(SEARCH_MIN_SECONDS-1):
+				await get_tree().create_timer(1.0 * match_pacing_scale).timeout
+				if token != queue_generation or not match_busy:
+					return
+				elapsed += 1
+				if is_instance_valid(match_status_label):
+					match_status_label.text = "Searching · ELO ±100 · %ds" % elapsed
+		if token != queue_generation or not match_busy:
+			return
+		pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map, -1, int(radius))
+		if pending_lobby.get("ours", []).size() == 5 and pending_lobby.get("theirs", []).size() == 5:
+			if active_page == "FACEIT":
+				_show_page("FACEIT")
+			_offer_match(token)
+			return
+	_cancel_search()
+	match_status = "Matchmaking failed. Ready to retry."
+	_show_page(active_page)
+
+
+func _offer_match(token: int) -> void:
+	match_status = "Match found · choose map and server, then accept."
+	if is_instance_valid(match_status_label):
+		match_status_label.text = match_status
 	accept_dialog = ConfirmationDialog.new()
 	accept_dialog.title = "FACEIT · MATCH FOUND"
-	accept_dialog.ok_button_text = "ACCEPT"
+	accept_dialog.ok_button_text = "VOTE & ACCEPT"
 	accept_dialog.cancel_button_text = "DECLINE"
+	var layout := VBoxContainer.new()
+	var countdown := _label("ACCEPT WITHIN 15 SECONDS", 16, TEXT, true)
+	layout.add_child(countdown)
+	layout.add_child(_label("MAP VOTE", 12, MUTED, true))
+	vote_map = OptionButton.new()
+	for option in FaceitRules.MAPS:
+		vote_map.add_item(option)
+	vote_map.select(maxi(0, FaceitRules.MAPS.find(selected_map)))
+	layout.add_child(vote_map)
+	layout.add_child(_label("SERVER VOTE", 12, MUTED, true))
+	vote_server = OptionButton.new()
+	for option in FaceitRules.SERVERS:
+		vote_server.add_item(option)
+	vote_server.select(maxi(0, FaceitRules.SERVERS.find(server_vote)))
+	layout.add_child(vote_server)
+	accept_dialog.add_child(layout)
 	accept_dialog.confirmed.connect(_accept_match)
 	accept_dialog.canceled.connect(_decline_match)
 	add_child(accept_dialog)
-	accept_dialog.popup_centered(Vector2i(430, 180))
+	accept_dialog.popup_centered(Vector2i(430, 280))
 	for remaining in range(ACCEPT_SECONDS, 0, -1):
-		if generation != queue_generation or not is_instance_valid(accept_dialog):
+		if token != queue_generation or not match_busy or room_open:
 			return
-		accept_dialog.dialog_text = "5v5 · %s · %s\n9/10 players ready · Accept within %ds" % [pending_lobby["map"], pending_lobby["server"], remaining]
+		if is_instance_valid(countdown):
+			countdown.text = "ACCEPT WITHIN %02d SECONDS" % remaining
 		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-	if generation == queue_generation and not room_open:
+	if token == queue_generation and not room_open:
 		_decline_match(true)
 
 
@@ -661,23 +690,40 @@ func _close_accept_dialog() -> void:
 	if is_instance_valid(accept_dialog):
 		accept_dialog.hide()
 		accept_dialog.queue_free()
-		accept_dialog = null
+	accept_dialog = null
+	vote_map = null
+	vote_server = null
 
 
-func _decline_match(expired: bool = false) -> void:
-	if pending_lobby.is_empty() or room_open:
+func _cancel_search() -> void:
+	if not match_busy or room_open:
 		return
 	queue_generation += 1
 	_close_accept_dialog()
 	pending_lobby = {}
 	match_busy = false
-	_set_match_status("Acceptance expired. Ready to search again." if expired else "Match declined. Ready to search again.")
+	match_status = "Search cancelled. Ready to queue."
 	_show_page(active_page)
+
+
+func _decline_match(expired: bool = false) -> void:
+	_cancel_search()
+	if expired:
+		match_status = "Acceptance expired. Ready to search again."
+		_show_page(active_page)
 
 
 func _accept_match() -> void:
 	if not match_busy or pending_lobby.is_empty() or room_open:
 		return
+	var map_choice := selected_map
+	if is_instance_valid(vote_map):
+		map_choice = vote_map.get_item_text(vote_map.selected)
+	if is_instance_valid(vote_server):
+		server_vote = vote_server.get_item_text(vote_server.selected)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	FaceitRules.vote(pending_lobby, map_choice, server_vote, rng)
 	queue_generation += 1
 	_close_accept_dialog()
 	room_open = true
@@ -704,6 +750,57 @@ func _accept_match() -> void:
 		room_round = i + 1
 		_update_room_score()
 	_finish_match(room_result)
+
+
+func _request_rematch() -> void:
+	if match_busy:
+		return
+	var previous: Dictionary = room_result.get("lobby", {})
+	var next := FaceitWorld.rematch(career, previous)
+	if next.is_empty():
+		return
+	room_open = false
+	match_busy = true
+	queue_generation += 1
+	pending_lobby = next
+	_show_page("FACEIT")
+	_offer_match(queue_generation)
+
+
+func _open_profile(id: String) -> void:
+	profile_id = id
+	profile_return = active_page if active_page != "PROFILE" else profile_return
+	_show_page("PROFILE")
+
+
+func _set_friend(id: String, enabled: bool) -> void:
+	if match_busy:
+		return
+	FaceitRules.set_friend(career, id, enabled)
+	if not enabled:
+		party_ids.erase(id)
+	SaveManager.save_career(career)
+	_show_page(active_page)
+
+
+func _respond_invite(id: String, accept: bool) -> void:
+	if match_busy:
+		return
+	FaceitRules.social(career)["invites"].erase(id)
+	if accept:
+		FaceitRules.set_friend(career, id, true)
+		if party_ids.size() < FaceitWorld.PARTY_LIMIT and not party_ids.has(id):
+			party_ids.append(id)
+	SaveManager.save_career(career)
+	_show_page(active_page)
+
+
+func _set_country(country: String) -> void:
+	if match_busy or country not in FaceitWorld.COUNTRIES:
+		return
+	FaceitRules.social(career)["country"] = country
+	SaveManager.save_career(career)
+	_show_page(active_page)
 
 
 func _finish_match(result: Dictionary) -> void:
@@ -771,6 +868,7 @@ func _build_match_room() -> void:
 	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
 	if not match_busy:
 		StatsUI.build_scoreboard(self, page_container, room_result)
+		FaceitUI.post_match(self, page_container, room_result)
 		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
@@ -807,6 +905,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(nickname)
+	row.add_child(_button("PROFILE", Callable(self, "_open_profile").bind(str(p["id"])), false))
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
 	var s: Dictionary = p["stats"]
 	var line := "%d matches  ·  Last %d:  %.0f%% WR  |  %.1f K  |  %.2f K/D  |  %.0f%% HS" % [int(p["matches"]), int(s["count"]), float(s["winrate"]), float(s["avg_kills"]), float(s["kd"]), float(s["hs"])]

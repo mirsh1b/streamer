@@ -19,7 +19,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -84,7 +84,9 @@ func _run() -> void:
 	game.call("_toggle_party", true, "npc_0000")
 	game.call("_toggle_party", true, "npc_0001")
 	game.call("_toggle_party", true, "npc_0002")
-	assert(game.get("party_ids").size() == 2, "Party cap must be enforced.")
+	game.call("_toggle_party", true, "npc_0003")
+	game.call("_toggle_party", true, "npc_0000")
+	assert(game.get("party_ids").size() == 4, "Full party must be supported.")
 	game.call("_run_match")
 	for attempt in range(40):
 		if not game.get("pending_lobby").is_empty():
@@ -114,7 +116,8 @@ func _run() -> void:
 	assert(settled_elo == 650 + int(last_match["elo_delta"]))
 	game.call("_finish_match", last_match)
 	assert(int(career["matches"]) == 1 and int(career["elo"]) == settled_elo, "Repeated completion must not award Elo twice.")
-	assert(str(last_match["map"]) == "ANCIENT", "Selected map was not used.")
+	assert(last_match["map"] in ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"], "Voted map was not used.")
+	assert(last_match["lobby"]["map_votes"].values().reduce(func(a, b): return a+b, 0) == 10)
 	assert(maxi(int(last_match["our_score"]), int(last_match["enemy_score"])) >= 13)
 	assert(game.get("room_open"), "Completed match room must remain visible.")
 	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)

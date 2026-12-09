@@ -1,9 +1,10 @@
 extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 const POPULATION := 1000
 const FLOOR := 400
-const PARTY_LIMIT := 2
+const PARTY_LIMIT := 4
 const SQUAD_NAMES := ["f0x", "mellow", "rune", "vex"]
 const COUNTRIES := ["FI", "SE", "PL", "DE", "UA", "FR", "DK", "CZ", "GB", "NO", "NL", "ES"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
@@ -39,10 +40,16 @@ static func ensure_world(career: Dictionary) -> void:
 		if i < 4:
 			elo = [740, 670, 790, 710][i]
 		elif i < 45:
-			elo = rng.randi_range(1900, 4200)
+			elo = rng.randi_range(1900, 3200)
 		else:
 			var percentile := float(i - 45) / float(POPULATION - 46)
-			elo = roundi(400.0 + 3650.0 * pow(1.0 - percentile, 1.65)) + rng.randi_range(-45, 45)
+			# Long high-Elo tail; most players cluster in levels 3–8.
+			if percentile < 0.015:
+				elo = rng.randi_range(3000, 4200)
+			elif percentile < 0.13:
+				elo = rng.randi_range(2001, 2999)
+			else:
+				elo = clampi(roundi(rng.randfn(1160.0, 390.0)), 400, 2000)
 		elo = maxi(FLOOR, elo)
 		var skill := clampf(25.0 + float(elo - FLOOR) / 55.0 + rng.randf_range(-6.0, 6.0), 15.0, 99.0)
 		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": rng.randi_range(20, 2500), "history": []}
@@ -55,7 +62,7 @@ static func ensure_world(career: Dictionary) -> void:
 	career["faceit_players"] = generated
 
 static func player_profile(career: Dictionary) -> Dictionary:
-	return {"id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": "--", "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+	return {"id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
@@ -107,7 +114,7 @@ static func reward(ours: float, theirs: float, won: bool) -> int:
 	var gain := clampi(roundi(50.0 * (1.0 - expected(ours, theirs))), 1, 49)
 	return gain if won else gain - 50
 
-static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1) -> Dictionary:
+static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
@@ -126,7 +133,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for id in party:
 		if fixed.size() >= PARTY_LIMIT + 1:
 			break
-		if not used.has(id) and by_id.has(id) and SQUAD_NAMES.has(str(by_id[id]["name"])) and str(id) in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]:
+		if not used.has(id) and by_id.has(id) and Rules.is_friend(career, str(id)):
 			fixed.append(by_id[id])
 			used[id] = true
 	var center := average(fixed)
@@ -140,6 +147,13 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var wide := rng.randf() < 0.22
 	var pool_size := mini(candidates.size(), 260 if wide else 34)
 	var pool: Array = candidates.slice(0, pool_size)
+	if search_range >= 0:
+		pool = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= search_range)
+		if pool.size() < 10-fixed.size():
+			return {}
+		wide = search_range >= 400
+		if search_range >= 999999:
+			pool = candidates.slice(0, mini(candidates.size(), 80))
 	var picked: Array = []
 	for i in range(10 - fixed.size()):
 		var pick := rng.randi_range(0, pool.size() - 1)
@@ -160,7 +174,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
-	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": ["FINLAND", "GERMANY", "SWEDEN", "POLAND"][rng.randi_range(0, 3)], "wide": wide}
+	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": ["FINLAND", "GERMANY", "SWEDEN", "POLAND"][rng.randi_range(0, 3)], "wide": wide, "search_range": search_range}
 
 static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
@@ -271,3 +285,35 @@ static func advance_world(career: Dictionary, excluded: Array = []) -> void:
 			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
 			for i in range(5):
 				_append(team[i], _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds), delta if is_ours else -delta)
+
+static func profile(career: Dictionary, id: String) -> Dictionary:
+	if id == "you":
+		return player_profile(career)
+	for p in career.get("faceit_players", []):
+		if p["id"] == id:
+			return p
+	return {}
+
+static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
+	if previous.is_empty():
+		return {}
+	var by_id := {}
+	var ranks := {}
+	var table := ladder(career)
+	for i in range(table.size()):
+		by_id[table[i]["id"]] = table[i]
+		ranks[table[i]["id"]] = i+1
+	var teams := [[], []]
+	var used := {}
+	for side in range(2):
+		for old in previous.get("ours" if side == 0 else "theirs", []):
+			var id: String = old["id"]
+			if not by_id.has(id) or used.has(id):
+				return {}
+			used[id] = true
+			teams[side].append(by_id[id])
+	if teams[0].size() != 5 or teams[1].size() != 5 or not used.has("you"):
+		return {}
+	var a := average(teams[0])
+	var b := average(teams[1])
+	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": previous["server"], "wide": true, "rematch": true}

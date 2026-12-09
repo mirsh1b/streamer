@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
 const COUNTERS = ["matches", "wins", "rounds", "round_wins", "kills", "deaths", "assists", "damage", "headshots", "multi", "kas", "ct_rounds", "ct_wins", "t_rounds", "t_wins", "mvps", "overtimes"]
@@ -127,5 +128,5 @@ static func rankings(career: Dictionary) -> Array:
 		var p: Dictionary = table[i]
 		var recent: Dictionary = FaceitWorld.stats(p)
 		var count := int(recent["count"])
-		rows.append({"id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"]))})
+		rows.append({"id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"])), "level": FaceitRules.label(int(p["elo"])), "season_gain": FaceitRules.season_gain(career, p)})
 	return rows

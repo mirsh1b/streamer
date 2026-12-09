@@ -19,7 +19,9 @@ static func fresh_career() -> Dictionary:
 		"map_stats": {},
 		"match_archive": [],
 		"peak_elo": 650,
-		"pro_career": {}
+		"pro_career": {},
+		"faceit_social": {},
+		"faceit_season": {}
 	}
 
 

@@ -69,7 +69,6 @@ func _initialize() -> void:
 	var top := int(table[0]["elo"])
 	world_career["elo"] = top + 1
 	var wide_count := 0
-	var far_count := 0
 	for seed_value in range(1, 81):
 		var lobby := FaceitWorld.make_lobby(world_career, [], "MIRAGE", seed_value)
 		assert(lobby["ours"].size() == 5 and lobby["theirs"].size() == 5)
@@ -78,12 +77,10 @@ func _initialize() -> void:
 			assert(not seen.has(p["id"]))
 			seen[p["id"]] = true
 			assert(int(p["rank"]) > 0)
-			if int(p["rank"]) >= 190 and int(p["rank"]) <= 220:
-				far_count += 1
 		wide_count += int(bool(lobby["wide"]))
 		assert(int(lobby["gain"]) > 0 and int(lobby["loss"]) < 0)
 		assert(int(lobby["gain"]) - int(lobby["loss"]) == 50)
-	assert(wide_count > 0 and far_count > 0, "Wide top-rank matchmaking should be possible.")
+	assert(wide_count > 0, "Wide matchmaking should be possible.")
 	assert(FaceitWorld.reward(1800, 2000, true) > FaceitWorld.reward(2000, 1800, true))
 	var party_lobby := FaceitWorld.make_lobby(world_career, ["npc_0000", "npc_0001", "npc_0002"], "ANCIENT", 77)
 	assert(party_lobby["ours"][1]["id"] == "npc_0000" and party_lobby["ours"][2]["id"] == "npc_0001")

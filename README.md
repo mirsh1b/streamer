@@ -50,3 +50,7 @@ Match search takes 4–8 seconds and can be cancelled. The acceptance window exp
 - Display mode, windowed resolution, VSync, FPS cap and master volume are stored separately in `user://next_round_settings.cfg`.
 - Return to the main menu from the career hub (blocked during active matches or if saving fails).
 - Run `godot --headless --path . --script res://tests/menu_test.gd` to validate migration, slot isolation and menu navigation.
+
+## FACEIT 2.0
+
+The offline hub includes levels 1–10 and Elite at 3000 ELO, expanding queue ranges, cancellation, a 15-second acceptance timer, five-member parties (player + four friends), ten-player map/server voting, profiles, friendships, NPC invitations and post-match chat, same-ten-player rematches, country leaderboards, and 90-career-day seasons ranked by ELO gain. New careers use a middle-weighted NPC Elo distribution; existing populations retain their ratings and histories. Season records begin when the new system is initialized. All votes and NPC activity are local simulations.
