@@ -87,10 +87,11 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		return false
 	var temp := absolute + ".tmp"
 	var backup := absolute + ".bak"
-	# Preserve an interrupted write if it is the only recoverable copy.
+	# If the primary is invalid, recovery prefers a complete temporary snapshot.
+	# Promote it even when an older backup exists before reusing the temp path.
 	var primary_exists := FileAccess.file_exists(absolute)
 	var primary_valid := primary_exists and not _read(absolute).is_empty()
-	if not primary_valid and _read(backup).is_empty() and not _read(temp).is_empty():
+	if not primary_valid and not _read(temp).is_empty():
 		if DirAccess.rename_absolute(temp, backup) != OK:
 			return false
 	var file := FileAccess.open(temp, FileAccess.WRITE)

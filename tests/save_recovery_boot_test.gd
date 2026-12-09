@@ -50,6 +50,30 @@ func _run() -> void:
 				retained=true
 		if not require(retained and FileAccess.file_exists(path+".bak"),"Original damaged file or backup was removed"):
 			return
+	# A crash may leave a newer complete temporary file beside an older backup.
+	# Repair must keep that newer snapshot as the fallback for a second failure.
+	var interrupted_path: String = str(saves.call("slot_path",1))
+	for fixture in [["", "invalid json"], [".bak", JSON.stringify({"player_name":"Probe1","elo":1100,"day":12})], [".tmp", JSON.stringify({"player_name":"Probe1","elo":1500,"day":13})]]:
+		var handle := FileAccess.open(interrupted_path+str(fixture[0]),FileAccess.WRITE)
+		if not require(handle!=null,"Interrupted save fixture write"):
+			return
+		handle.store_string(str(fixture[1]))
+		handle.close()
+	if not require(bool(saves.call("open_slot",1)),"Interrupted save recovery failed"):
+		return
+	if not require(int(saves.call("slot_info",1)["elo"])==1500,"Newer temporary snapshot was not recovered"):
+		return
+	var second_failure := FileAccess.open(interrupted_path,FileAccess.WRITE)
+	if not require(second_failure!=null,"Second corruption fixture write"):
+		return
+	second_failure.store_string("second failure")
+	second_failure.close()
+	if not require(bool(saves.call("open_slot",1)),"Second recovery failed"):
+		return
+	var recovered_elo := int(saves.call("slot_info",1)["elo"])
+	print("Interrupted save after second recovery: Elo ",recovered_elo," (expected 1500)")
+	if not require(recovered_elo==1500,"Newer temporary snapshot lost from recovery backup"):
+		return
 	saves.call("leave_slot")
 	var cleanup: DirAccess = DirAccess.open(folder)
 	for filename in cleanup.get_files():
