@@ -54,6 +54,7 @@ var match_busy := false
 var activity_busy := false
 var activity_name := ""
 var activity_progress := 0
+var activity_return_page := ""
 var clock_running := false
 var clock_speed := 1.0
 var clock_accumulator := 0.0
@@ -740,10 +741,11 @@ func _tournament_day() -> void:
 
 
 func _train(category: String) -> void:
-	if match_busy or activity_busy or not Calendar.begin(career, "TRAINING"):
+	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or not Calendar.begin(career, "TRAINING"):
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
+	Attributes.train(career, category)
 	var role_data := Roles.player_data(career)
 	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
@@ -1827,6 +1829,7 @@ func _toggle_clock() -> void:
 
 
 func _timed_activity(kind: String, minutes: int) -> void:
+	activity_return_page = active_page
 	clock_running = false
 	activity_busy = true
 	activity_name = kind
@@ -1847,7 +1850,9 @@ func _finish_activity() -> void:
 	activity_name = ""
 	activity_progress = 0
 	var saved := SaveManager.save_career(career)
-	_show_page(active_page)
+	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
+	activity_return_page = ""
+	_show_page(destination)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
 
@@ -1865,7 +1870,7 @@ func _calendar_rest() -> void:
 func _calendar_sleep() -> void:
 	if match_busy or activity_busy:
 		return
-	var start := Calendar.stamp(career)
+	activity_return_page = active_page
 	var minutes := Calendar.minutes_to_morning(career)
 	clock_running = false
 	activity_busy = true
@@ -1873,16 +1878,24 @@ func _calendar_sleep() -> void:
 	activity_progress = 0
 	_show_page("CALENDAR")
 	var remaining := minutes
+	var sleep_start := ""
 	while remaining > 0:
 		await get_tree().create_timer(0.05 * maxf(0.05, match_pacing_scale)).timeout
-		var before := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
-		_advance_clock(mini(60, remaining), false)
+		var minute := int(Calendar.state(career)["minute"])
+		var sleeping := minute >= Calendar.NIGHT or minute < Calendar.MORNING
+		if sleeping and sleep_start.is_empty():
+			sleep_start = Calendar.stamp(career)
+		var step := mini(60, remaining)
+		if not sleeping:
+			step = mini(step, Calendar.NIGHT - minute)
+		var before := int(career["day"]) * 1440 + minute
+		_advance_clock(step, sleeping)
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
 		remaining -= maxi(1, after - before)
 		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
 		_refresh_clock()
 	Calendar.add_energy(career, 100)
-	Calendar.record(career, "SLEEP", start)
+	Calendar.record(career, "SLEEP", sleep_start)
 	_finish_activity()
 
 
@@ -1926,7 +1939,7 @@ func _build_calendar() -> void:
 	nav.add_child(_button("NEXT", func(): calendar_week_offset = mini(12, calendar_week_offset+1); _show_page("CALENDAR"), false))
 	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
 	var grid := GridContainer.new()
-	grid.columns = 7
+	grid.columns = 7 if size.x >= 1450.0 else 4
 	grid.add_theme_constant_override("h_separation", 6)
 	week.add_child(grid)
 	var ps := ProCareer.state(career)

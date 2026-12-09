@@ -59,7 +59,7 @@ static func reason(c: Dictionary, kind: String) -> String:
 		return "Daily training limit reached."
 	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches"]) >= MAX_MATCHES:
 		return "Daily match limit reached."
-	if minute < CUP_TIME and minute + duration > CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:
+	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:
 		return "Club match scheduled at 18:00. Leave time for it."
 	return ""
 

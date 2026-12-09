@@ -5,6 +5,7 @@ const Clock = preload("res://scripts/career_calendar.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Save = preload("res://scripts/save_manager.gd")
+const Pro = preload("res://scripts/pro_career.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -46,6 +47,22 @@ func _initialize() -> void:
 	var before_events := Cups.state(c)["events"][0]["matches"].size()
 	Clock.advance(c, 60)
 	assert(Cups.state(c)["events"][0]["matches"].size() == before_events)
+	var club_player := Data.fresh_career()
+	var ps := Pro.state(club_player)
+	ps["contract"] = {"tag":"POL","tier":"T3","start":1,"end":100,"daily":20}
+	ps["confidence"] = 100
+	Cups.state(club_player)
+	club_player["day"] = 3
+	var club_clock := Clock.state(club_player)
+	club_clock["minute"] = 990
+	assert(Cups.player_reserve(club_player, 3) == 1)
+	assert(not Clock.begin(club_player, "TRAINING"), "An activity ending at fixture time must not occupy the player.")
+	var occupied_player: Dictionary = club_player.duplicate(true)
+	Clock.advance(occupied_player, 90, true)
+	assert(int(Pro.state(occupied_player)["matches"]) == 0)
+	assert(Clock.state(occupied_player)["history"][0]["activity"] == "MISSED CLUB MATCH")
+	Clock.advance(club_player, 90, false)
+	assert(int(ps["matches"]) == 1 and club_clock["minute"] == 1140 and club_clock["energy"] == 80)
 	var legacy := {"day": 7}
 	assert(Clock.state(legacy)["minute"] == Clock.MORNING and legacy["day"] == 7)
 	var save := Save.new()

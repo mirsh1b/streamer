@@ -243,19 +243,38 @@ func _run() -> void:
 	var old_aim := float(career["development"]["attributes"]["aim"])
 	var old_utility := float(career["development"]["attributes"]["utility"])
 	var old_day := int(career["day"])
+	var old_minute := int(career["calendar"]["minute"])
+	var old_energy := int(career["calendar"]["energy"])
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/attributes-before-training-1920x1080.png") == OK)
 	game.call("_train", "AIM")
+	assert(bool(game.get("activity_busy")))
+	game.call("_train", "UTILITY") # Concurrent action must be rejected.
+	game.call("_run_match")
+	assert(not bool(game.get("match_busy")))
+	for attempt in range(120):
+		if not bool(game.get("activity_busy")):
+			break
+		await process_frame
+	assert(not bool(game.get("activity_busy")), "Training must complete.")
 	await process_frame
 	await process_frame
 	assert(float(career["development"]["attributes"]["aim"]) > old_aim)
 	assert(float(career["development"]["attributes"]["utility"]) == old_utility)
-	assert(int(career["day"]) == old_day + 1 and int(career["elo"]) == settled_elo)
+	assert(int(career["day"]) == old_day and int(career["elo"]) == settled_elo)
+	assert(int(career["calendar"]["minute"]) == old_minute + 90)
+	assert(int(career["calendar"]["energy"]) == old_energy - 28)
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/attributes-after-training-1920x1080.png") == OK)
+	game.call("_show_page", "CALENDAR")
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/calendar-1920x1080.png") == OK)
 	var persisted: Dictionary = saves.call("load_career")
 	assert(is_equal_approx(float(persisted["development"]["attributes"]["aim"]), float(career["development"]["attributes"]["aim"])))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(str(game.get("preferences_path"))))
