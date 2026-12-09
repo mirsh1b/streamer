@@ -1825,7 +1825,17 @@ func _build_live_board(parent: Control) -> void:
 			player.add_theme_color_override("font_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.add_theme_color_override("font_disabled_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.tooltip_text = "%s · %d ELO" % [p["name"], int(snapshot.get("elo", 0))]
-			row.add_child(player)
+			var prospect := Attributes.prospect_kind(snapshot)
+			if not prospect.is_empty():
+				var identity_stack := VBoxContainer.new()
+				identity_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				identity_stack.custom_minimum_size.x = 115
+				identity_stack.add_theme_constant_override("separation",0)
+				row.add_child(identity_stack)
+				identity_stack.add_child(player)
+				_add_prospect_badge(identity_stack,prospect)
+			else:
+				row.add_child(player)
 			var cells: Array[Control] = [player]
 			for j in range(widths.size()):
 				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)
@@ -2228,6 +2238,16 @@ func _toggle_match_details() -> void:
 	_select_page_section("BOARD" if room_details_open else "STATS")
 
 
+func _add_prospect_badge(parent: Control, kind: String) -> void:
+	if kind.is_empty():
+		return
+	var badge := _label(Attributes.prospect_label(kind,ui_language),11,Attributes.prospect_color(kind),true)
+	badge.name = "TalentBadge"
+	badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	badge.tooltip_text = Attributes.prospect_hint(kind,ui_language)
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(badge)
+
 func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	var card := _card(parent, "", "", 76)
 	var margin := card.get_parent() as MarginContainer
@@ -2240,6 +2260,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
+	_add_prospect_badge(card,Attributes.prospect_kind(p))
 	if bool(p.get("potential_account_buyer", false)):
 		var warning := _label(FaceitWorld.ACCOUNT_BUYER_LABEL, 11, Color("#f4bd63"), true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

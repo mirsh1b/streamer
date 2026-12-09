@@ -404,7 +404,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		life["form"] = float(Form.ensure(p)["form"])-55.0
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
 		life["talent"] = Attributes.talent_rate(development)
-		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0)
+		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0) * Attributes.prospect_growth(p,day)
+		Attributes.prospect_daily_decay(p,day)
 		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])

@@ -3,6 +3,7 @@ extends RefCounted
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const CAPS := {"T1": [2, 8], "T2": [3, 12], "T3": [4, 17], "STREAMER": [5, 25], "GRINDER": [6, 32], "TALENT": [5, 23], "CASUAL": [3, 12], "VETERAN": [2, 5], "SEMI_PRO": [4, 18], "STUDENT": [3, 12]}
 static var tiers: Dictionary = {}
 static var division_tags: Dictionary = {}
@@ -178,7 +179,7 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 		return false
 	var kind := category(p)
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
-	chance = clampi(chance+training_focus(p,day)*10,10,95)
+	chance = clampi(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day),5,95)
 	return _roll(p,day,"training")<chance
 
 # Fictional, stable individual queue schedules with overnight wraparound.

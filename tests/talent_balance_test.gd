@@ -18,6 +18,50 @@ func _initialize() -> void:
 		high += int(A.overall(d) >= 90.0)
 		sum_ovr += A.overall(d)
 	assert(counts == {"ORDINARY":900,"PROMISING":75,"TALENT":20,"PRODIGY":5})
+	var visible := {"TALENT":0,"WORKER":0}
+	var normal_count := 0
+	var setback_count := 0
+	var focused_count := 0
+	for p in c["faceit_players"]:
+		if bool(p.get("streamer_pack",false)):
+			continue
+		var kind := A.prospect_kind(p)
+		if kind.is_empty():
+			assert(A.prospect_growth(p,365)==1.0)
+			assert(A.prospect_training_bonus(p,365)==0)
+			continue
+		visible[kind] += 1
+		var restored: Dictionary = JSON.parse_string(JSON.stringify(p))
+		assert(A.prospect_kind(restored)==kind)
+		for day in range(1,1441,7):
+			var phase := A.prospect_phase(p,day)
+			assert(phase==A.prospect_phase(restored,day))
+			match phase:
+				"SETBACK":
+					setback_count += 1
+					assert(A.prospect_growth(p,day)<1.0 and A.prospect_training_bonus(p,day)<0)
+				"FOCUSED":
+					focused_count += 1
+					assert(A.prospect_growth(p,day)>1.0)
+					assert(A.prospect_training_bonus(p,day)>0)
+				_:
+					normal_count += 1
+		var sample: Dictionary = p.duplicate(true)
+		var tested := false
+		for day in range(1,1441):
+			if A.prospect_phase(sample,day)=="SETBACK":
+				var before := float(sample["development"]["attributes"]["aim"])
+				A.prospect_daily_decay(sample,day)
+				assert(float(sample["development"]["attributes"]["aim"])<before)
+				tested = true
+				break
+		assert(tested,"Prospect never experienced any setback across four years")
+	assert(visible=={"TALENT":25,"WORKER":25})
+	assert(setback_count>0 and focused_count>0 and normal_count>0)
+	assert(A.prospect_label("TALENT","ru")=="Талант")
+	assert(A.prospect_label("WORKER","ru")=="Потенциальный талант")
+	assert(A.prospect_kind({"id":"you","development":{"talent_class":"PRODIGY"}}).is_empty())
+	print("PROSPECTS: ",visible,"; sampled normal=",normal_count," focused=",focused_count," setback=",setback_count)
 	assert(high <= 25)
 	var legacy := {"id":"npc_0000","skill":91.0}
 	var d := A.ensure(legacy)

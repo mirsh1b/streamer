@@ -55,6 +55,107 @@ static func talent_class(identity: String) -> String:
 static func talent_rate(data: Dictionary) -> float:
 	return float({"PRODIGY":1.45,"TALENT":1.20,"PROMISING":1.05,"ORDINARY":0.80,"PLAYER":1.0}.get(data.get("talent_class","ORDINARY"),0.80))
 
+# The visible prospect badge is rarer than the broad internal PROMISING class.
+# For the original 1000 NPCs: 25 natural talents + 25 hard-working prospects.
+# Derived from identity and existing development, so old saves need no reroll.
+static func prospect_kind(profile: Dictionary) -> String:
+	var id := str(profile.get("id",""))
+	if id.is_empty() or id=="you":
+		return ""
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()==4:
+			id = "npc_"+parts[2]
+	var data: Variant = profile.get("development",{})
+	if not data is Dictionary:
+		return ""
+	var kind := str(data.get("talent_class",""))
+	if kind in ["TALENT","PRODIGY"]:
+		return "TALENT"
+	if kind!="PROMISING":
+		return ""
+	var number := id.trim_prefix("npc_")
+	if id.begins_with("npc_") and number.is_valid_int() and int(number)<1000:
+		var position: int = Nicknames.PROMISING_IDS.find(int(number))
+		return "WORKER" if position>=0 and position<25 else ""
+	return "WORKER" if posmod((id+"/worker-v1").hash(),3)==0 else ""
+
+static func prospect_label(kind: String, language: String) -> String:
+	if kind=="TALENT":
+		return "Талант" if language=="ru" else "Talent"
+	if kind=="WORKER":
+		return "Потенциальный талант" if language=="ru" else "Potential talent"
+	return ""
+
+static func prospect_hint(kind: String, language: String) -> String:
+	if kind=="TALENT":
+		return "Быстрее учится, но может растерять потенциал. Знакомство может пригодиться." if language=="ru" else "Learns faster but may waste potential. Worth getting to know."
+	if kind=="WORKER":
+		return "Редкий трудолюбивый игрок: растёт за счёт тренировок, но успех не гарантирован." if language=="ru" else "Rare hard worker: improves through training, but success is not guaranteed."
+	return ""
+
+static func prospect_color(kind: String) -> Color:
+	return Color("#f4bd63") if kind=="TALENT" else Color("#81cbb2")
+
+# A prospect has an individual deterministic trajectory, including a chance
+# of a longer slump. No extra random rolls on reopening a page or loading a save.
+static func prospect_phase(profile: Dictionary, day: int) -> String:
+	if prospect_kind(profile).is_empty():
+		return "NORMAL"
+	var id := str(profile.get("id",""))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id+"/prospect-offset-v1").hash()
+	var offset := rng.randi_range(0,83)
+	var adjusted := maxi(0,day-1)+offset
+	var era := floori(float(adjusted)/720.0)
+	rng.seed = (id+"/prospect-era-v1/"+str(era)).hash()
+	var prolonged := rng.randf()<0.20
+	var onset := rng.randi_range(90,360)
+	var duration := rng.randi_range(150,300)
+	if prolonged and posmod(adjusted,720)>=onset and posmod(adjusted,720)<onset+duration:
+		return "SETBACK"
+	rng.seed = (id+"/prospect-phase-v1/"+str(floori(float(adjusted)/84.0))).hash()
+	var roll := rng.randf()
+	if roll<0.14:
+		return "SETBACK"
+	return "FOCUSED" if roll<0.58 else "NORMAL"
+
+static func prospect_growth(profile: Dictionary, day: int) -> float:
+	var kind := prospect_kind(profile)
+	if kind.is_empty():
+		return 1.0
+	var phase := prospect_phase(profile,day)
+	if phase=="SETBACK":
+		return 0.18
+	var base := 1.65 if kind=="TALENT" else 1.12
+	return base*(1.20 if phase=="FOCUSED" else 1.0)
+
+static func prospect_training_bonus(profile: Dictionary, day: int) -> int:
+	var kind := prospect_kind(profile)
+	if kind.is_empty():
+		return 0
+	var phase := prospect_phase(profile,day)
+	if phase=="SETBACK":
+		return -38
+	return (24 if kind=="WORKER" else 5)+(8 if phase=="FOCUSED" else 0)
+
+# During a prolonged loss of focus, mechanics can regress. Potential and
+# historical peak remain intact, so a comeback is possible.
+static func prospect_daily_decay(profile: Dictionary, day: int) -> void:
+	if prospect_phase(profile,day)!="SETBACK":
+		return
+	var data: Dictionary = profile["development"]
+	for key in MECHANICS:
+		data["attributes"][key] = snappedf(maxf(1.0,float(data["attributes"][key])-0.018),0.001)
+	profile["skill"] = overall(data)
+
+static func match_prospect(lobby: Dictionary, id: String) -> String:
+	for side in ["ours","theirs"]:
+		for player in lobby.get(side,[]):
+			if player is Dictionary and str(player.get("id",""))==id:
+				return prospect_kind(player)
+	return ""
+
 # Hard limits are independent of Elo. Each identity gets a fixed specialty order.
 const NPC_LIMITS = {"ORDINARY":89.0,"PROMISING":93.0,"TALENT":97.0,"PRODIGY":98.4}
 const SPECIALTY_OFFSETS = [-12.0,-9.0,-7.0,-5.0,-3.0,-1.0,0.0,2.0,4.0,6.0]
@@ -366,7 +467,8 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 		var broad := 0.45 if kind == "FACEIT" else 0.70
 		credit = _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality) / float(SOURCE_UNITS[kind])
 	elif not npc or int(profile.get("matches", 0)) % 20 == 0:
-		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18))
+		var multiplier := prospect_growth(profile,int(data.get("age_day",1))) if npc else 1.0
+		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18) * multiplier)
 	if map_name in MAPS:
 		var old_map := float(data["maps"][map_name])
 		var cap := map_limit(data)

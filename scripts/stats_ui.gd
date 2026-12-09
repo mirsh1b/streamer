@@ -8,6 +8,7 @@ const Schema = preload("res://scripts/save_schema.gd")
 const EloGraph = preload("res://scripts/elo_graph.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const WARNING := Color("#f4bd63")
 const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
@@ -52,8 +53,8 @@ static func _fit_table_height(scroll: ScrollContainer, grid: GridContainer) -> v
 	var bar_height: float = scroll.get_h_scroll_bar().get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = grid.get_combined_minimum_size().y + bar_height + 2.0
 
-static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false) -> void:
-	if not flagged and not smurf:
+static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "") -> void:
+	if not flagged and not smurf and prospect.is_empty():
 		table.add_child(profile)
 		return
 	var stack := VBoxContainer.new()
@@ -62,18 +63,27 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 	stack.add_theme_constant_override("separation", 2)
 	table.add_child(stack)
 	stack.add_child(profile)
+	if not prospect.is_empty():
+		var badge: Label = ui._label(Attributes.prospect_label(prospect,ui.ui_language),11,Attributes.prospect_color(prospect),true)
+		badge.name = "TalentBadge"
+		badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		badge.tooltip_text = Attributes.prospect_hint(prospect,ui.ui_language)
+		badge.mouse_filter = Control.MOUSE_FILTER_PASS
+		stack.add_child(badge)
+	if not flagged and not smurf:
+		return
 	var warning: Label = ui._label(World.ACCOUNT_BUYER_LABEL if flagged else "Potential smurf", 9, WARNING, true)
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warning.tooltip_text = ui._t("High Elo, low recent performance. Not proof." if flagged else "Unusually strong recent results for this account. Not proof.")
 	warning.mouse_filter = Control.MOUSE_FILTER_PASS
 	stack.add_child(warning)
 
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false) -> void:
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "") -> void:
 	for i in range(values.size()):
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_player_cell(ui, table, profile, flagged, 138.0, smurf)
+			_player_cell(ui, table, profile, flagged, 138.0, smurf, prospect)
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -352,5 +362,5 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var display_name := NPCParties.label(result.get("lobby",{}),str(p["id"])) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)))
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
