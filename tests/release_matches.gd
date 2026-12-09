@@ -15,7 +15,7 @@ func _initialize() -> void:
 	for n in range(1000):
 		var seed_value := shard * 1000 + n + 1
 		var map_name: String = Maps[n % Maps.size()]
-		var role: String = Roles.ROLES[n % Roles.ROLES.size()]
+		var role: String = Roles.ROLES[floori(float(n) / Maps.size()) % Roles.ROLES.size()]
 		# Cycle through roles and maps, using the existing matchmaking and role engine.
 		var lobby := World.make_lobby(c, [], map_name, seed_value)
 		Roles.prepare(lobby, role, true, "", map_name)

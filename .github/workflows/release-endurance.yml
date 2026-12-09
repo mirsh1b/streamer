@@ -47,3 +47,15 @@ jobs:
           include-templates: false
       - run: godot --headless --editor --path . --quit
       - run: timeout 120s godot --headless --path . --script res://tests/release_slots.gd
+  interface-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - run: godot --headless --editor --path . --quit
+      - run: timeout 300s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/release_ui_benchmark.gd

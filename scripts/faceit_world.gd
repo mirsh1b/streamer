@@ -243,9 +243,12 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
 	var hour := Rules.queue_hour(career)
 	var day := int(career.get("day", 1))
+	var blocked := {}
+	for blocked_id in Rules.social(career)["blocked"]:
+		blocked[blocked_id] = true
 	for p in table:
 		var id := str(p["id"])
-		if not used.has(id) and not live.has(id) and not Rules.is_blocked(career, id) and (search_range < 0 or Rules.online_at(id, day, hour)):
+		if not used.has(id) and not live.has(id) and not blocked.has(id) and (search_range < 0 or Rules.online_at(id, day, hour)):
 			if potential_account_buyer(p):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= ACCOUNT_BUYER_MAX_GAP and (search_range < 0 or gap <= float(search_range)):

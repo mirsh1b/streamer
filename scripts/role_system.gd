@@ -66,6 +66,8 @@ static func experience(p: Dictionary, role: String, amount: float = 0.35) -> voi
 	var count: Dictionary = p["role_matches"]
 	count[role] = int(count.get(role,0))+1
 
+static var _cached_permutations: Array = []
+
 static func _permutations(remaining: Array, current: Array, out: Array) -> void:
 	if remaining.is_empty():
 		out.append(current)
@@ -84,8 +86,9 @@ static func _temperament(id: String) -> float:
 static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> Dictionary:
 	if team.size() != 5:
 		return {}
-	var permutations: Array = []
-	_permutations(ROLES,[],permutations)
+	if _cached_permutations.is_empty():
+		_permutations(ROLES, [], _cached_permutations)
+	var permutations := _cached_permutations
 	var best: Array = []
 	var best_score := -INF
 	var own_index := -1
@@ -100,7 +103,7 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		for i in range(5):
 			var p: Dictionary = team[i]
 			var role: String = option[i]
-			score += skill(p,role)
+			score += float(p["role_skills"].get(role, p.get("skill", 34.0)))
 			if role == p["preferred_role"]:
 				score += 7.0 + 8.0*_temperament(str(p["id"]))
 				if i != own_index:
