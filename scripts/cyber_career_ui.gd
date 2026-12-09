@@ -77,7 +77,7 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 			var selected: bool = str(b.get_meta("career_tab",""))==key
 			b.set_pressed_no_signal(selected)
 			Design.action(b,selected,Design.PINK if selected else Design.CYAN)
-	var states := {"CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key in ["DYNAMICS","HISTORY"],"CareerResultsGroup":key in ["DYNAMICS","HISTORY"],"CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerTransferHistoryGroup":key=="HISTORY"}
+	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerTransferHistoryGroup":key=="HISTORY"}
 	for node_name in states:
 		var node := ui.page_container.find_child(node_name,true,false) as Control
 		if node != null:

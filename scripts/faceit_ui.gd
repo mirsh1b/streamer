@@ -134,7 +134,6 @@ static func social(ui) -> void:
 	var state := Rules.social(ui.career)
 	var live := World.live_ids(ui.career)
 	var contacts := _contacts(ui, state, live)
-	ui._add_page_header("FACEIT / SOCIAL", "Friends", "")
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
@@ -305,7 +304,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	left.add_child(results)
 	var list := ItemList.new()
 	list.name = "SocialContactList"
-	list.custom_minimum_size = Vector2(0, 268)
+	list.custom_minimum_size = Vector2(0, 210)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.fixed_icon_size = Vector2i(26,26)
 	list.max_columns = 1
@@ -468,9 +467,9 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
 	panel.add_child(HSeparator.new())
-	panel.add_child(ui._label("RECENT MESSAGES",12,WHITE,true))
-
-	panel.add_child(ui._label(("Игровой характер: " if ui.ui_language=="ru" else "In-game style: ")+ui._t(Dialogue.style(id)),12,MUTED,false))
+	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
+	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(chat_heading)
 	var compose := HBoxContainer.new()
 	panel.add_child(compose)
 	var message := LineEdit.new()
@@ -493,7 +492,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	quick.name = "SocialSuggestedReplies"
 	quick.add_theme_constant_override("separation",4)
 	panel.add_child(quick)
-	quick.add_child(ui._label("Что написать?" if ui.ui_language=="ru" else "Suggested messages",12,MUTED,true))
+	var suggested := GridContainer.new()
+	suggested.columns=3
+	suggested.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	quick.add_child(suggested)
 	var options := Rules.message_suggestions(ui.career,id,ui.ui_language,ui.party_ids)
 	for i in range(options.size()):
 		var phrase := str(options[i]["text"])
@@ -503,11 +505,14 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		suggestion.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		suggestion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		suggestion.disabled = not message.editable
-		quick.add_child(suggestion)
+		suggestion.clip_text=true
+		suggestion.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		suggestion.custom_minimum_size.x=0
+		suggested.add_child(suggestion)
 	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
 	var chat_scroll := ScrollContainer.new()
 	chat_scroll.name = "SocialChatHistory"
-	chat_scroll.custom_minimum_size.y = 225
+	chat_scroll.custom_minimum_size.y = 130
 	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(chat_scroll)
 	var chat_log := VBoxContainer.new()
@@ -813,9 +818,34 @@ static func profile(ui) -> void:
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	var profile_content: Control = ui.page_container
+	var overview: Control=profile_content
+	var about: Control=profile_content
+	var analysis: Control=profile_content
+	var extra: Control=profile_content
+	var training: Control=profile_content
 	if compact_history:
 		ChronicleUI.build(ui,ui.page_container,p)
 		profile_content=ChronicleUI.details(ui,ui.page_container)
+		overview=profile_content
+		about=profile_content
+		analysis=profile_content
+		extra=profile_content
+		training=profile_content
+	else:
+		var captions: Array = ["Обзор","Информация","История и сравнение","Подробнее"] if ui.ui_language=="ru" else ["Overview","About","History & comparison","Details"]
+		if str(ui.profile_tab)=="SOCIAL":
+			captions[2]="Связи и матчи" if ui.ui_language=="ru" else "Connections & matches"
+			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
+		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
+			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
+		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
+		overview=views[0]
+		about=RuntimeUI.bounded_list(views[1],280,"ProfileAboutList")
+		analysis=RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
+		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
+		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if views.size()>4 else extra
+		if str(ui.profile_tab)=="SOCIAL" and ui.room_open:
+			(views[0].get_parent() as TabContainer).current_tab=3
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.
 	var columns := HFlowContainer.new()
@@ -823,14 +853,14 @@ static func profile(ui) -> void:
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("h_separation",10)
 	columns.add_theme_constant_override("v_separation",10)
-	profile_content.add_child(columns)
+	overview.add_child(columns)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 340
+	left.custom_minimum_size.x = 300
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 0.9
 	columns.add_child(left)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 430
+	right.custom_minimum_size.x = 360
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.2
 	columns.add_child(right)
@@ -840,9 +870,9 @@ static func profile(ui) -> void:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
-	ProfileLayout.biography(ui,right if ui.faceit_workspace else left,p)
+	ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)
 	var respect := Respect.breakdown(ui.career,p,-1,true)
-	var respect_card: VBoxContainer = ui._card(left,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
+	var respect_card: VBoxContainer = ui._card(left if compact_history else about,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
 	respect_card.add_child(ui._label("%.0f / 100 · %s" % [float(respect["score"]),Respect.tier(float(respect["score"]),ui.ui_language)],19,WHITE,true))
 	var respect_detail: Label = ui._label(("FACEIT %.0f · Проф. сцена %.0f · Трофеи %.0f · Награды %.0f" if ui.ui_language=="ru" else "FACEIT %.0f · Pro scene %.0f · Trophies %.0f · Awards %.0f") % [respect["faceit"],respect["professional"],respect["trophies"],respect["annual"]],12,MUTED,false)
 	respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -850,7 +880,7 @@ static func profile(ui) -> void:
 	respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
 	var followers: Dictionary = Rules.Followers.graph(ui.career).get(follower_id,{})
 	if not followers.is_empty():
-		var fan_card: VBoxContainer = ui._card(left,"Последние подписчики" if ui.ui_language=="ru" else "Recent followers","",0)
+		var fan_card: VBoxContainer = ui._card(left if compact_history else about,"Последние подписчики" if ui.ui_language=="ru" else "Recent followers","",0)
 		var fan_ids := followers.keys()
 		fan_ids.sort_custom(func(a,b): return int(followers[a])>int(followers[b]))
 		for raw in fan_ids.slice(0,8):
@@ -882,7 +912,7 @@ static func profile(ui) -> void:
 		var person := Accounts.owner(ui.career,id)
 		if not person.is_empty():
 			var day := int(ui.career["day"])
-			var activity_card: VBoxContainer = ui._card(left,"FACEIT ACTIVITY","",0)
+			var activity_card: VBoxContainer = ui._card(left if compact_history else about,"FACEIT ACTIVITY","",0)
 			var group := Activity.category(person)
 			activity_card.add_child(ui._label("%s · %s %d/%d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day),Activity.daily_limit(person,day)],13,WHITE,true))
 			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[group][1])],12,MUTED,false))
@@ -913,9 +943,9 @@ static func profile(ui) -> void:
 			ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
 			ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
 			ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
-			ProfileLayout.history(ui,right,p)
-			_profile_matches(ui,ui.page_container,p)
-			var season: VBoxContainer = ui._card(ui.page_container,"FACEIT SEASON","",0)
+			ProfileLayout.history(ui,analysis,p)
+			_profile_matches(ui,analysis,p)
+			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
 			FaceitSeasonUI.profile(ui,season,id)
 		"CAREER":
 			ProfileLayout.career(ui,right,p)
@@ -926,26 +956,26 @@ static func profile(ui) -> void:
 				AwardsUI.profile(ui,honors,id)
 				FaceitSeasonUI.profile(ui,honors,id)
 		"SOCIAL":
-			_profile_social(ui,right,p,id)
+			_profile_social(ui,RuntimeUI.bounded_list(right,260,"ProfileRelationList"),p,id)
 			if id!="you" and Accounts.encountered(ui.career,id):
-				account_inquiry(ui,ui.page_container,id,false)
-				report_panel(ui,ui.page_container,id)
+				account_inquiry(ui,extra,id,false)
+				report_panel(ui,extra,id)
 		_:
-			ProfileLayout.role_radar(ui,left,p)
+			ProfileLayout.role_radar(ui,extra,p)
 			ProfileLayout.attributes(ui,right,development,p)
-			ProfileLayout.history(ui,right,p)
-			ProfileLayout.compare(ui,right,p,ladder,rank)
+			ProfileLayout.history(ui,analysis,p)
+			ProfileLayout.compare(ui,analysis,p,ladder,rank)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
 				profile_side.custom_minimum_size.x = 225
 				profile_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				columns.add_child(profile_side)
 				Portal.profile_sidebar(ui,profile_side)
-			ProfileLayout.map_knowledge(ui,ui.page_container,development)
+			ProfileLayout.map_knowledge(ui,extra,development)
 			# Keep the existing role training and rest actions available to the controlled player.
 			if id=="you":
-				role_card(ui,ui.page_container,p,true)
-				condition_card(ui,ui.page_container,p,true)
+				role_card(ui,training,p,true)
+				condition_card(ui,training,p,true)
 
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:

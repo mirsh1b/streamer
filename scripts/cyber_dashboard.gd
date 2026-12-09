@@ -36,7 +36,7 @@ static func overview(ui) -> void:
 	graph.language = str(ui.ui_language)
 	trend.add_child(graph)
 	graph.set_values(c.get("match_archive", []))
-	graph.custom_minimum_size.y = 110
+	graph.custom_minimum_size.y = 90
 	today(ui, analytics)
 	var bottom := Design.row(center, width >= 740.0)
 	results(ui, bottom)

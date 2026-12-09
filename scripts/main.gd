@@ -2692,15 +2692,16 @@ func _build_career() -> void:
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
 	_career_line(summary,_t("BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d") % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
-	var wide_career := CyberDesign.width(self)>=1240.0
-	var career_top := CyberDesign.row(page_container, wide_career)
-	var dynamic_col := CyberDesign.column(career_top, 1.45)
-	var goals_col := CyberDesign.column(career_top, 1.0)
-	var contract_col := CyberDesign.column(career_top, 1.1)
-	var career_market_row := CyberDesign.row(page_container, wide_career)
+	var wide_career := CyberDesign.width(self)>=850.0
+	var career_views := InterfaceUI.workspace_tabs(self,page_container,"CareerDynamicsViews",["Клуб и форма","Предложения","Скаутинг","Цели"] if ui_language=="ru" else ["Club & form","Offers","Scouting","Goals"])
+	var career_top := CyberDesign.row(career_views[0], wide_career)
+	var dynamic_col := CyberDesign.column(career_top, 1.35)
+	var goals_col := CyberDesign.column(career_views[3])
+	var contract_col := CyberDesign.column(career_top, 1.0)
+	var career_market_row := CyberDesign.row(career_views[1], wide_career)
 	var market_col := CyberDesign.column(career_market_row, 1.45)
 	var transfer_col := CyberDesign.column(career_market_row, 1.0)
-	var scout_col := CyberDesign.column(career_market_row, 1.1)
+	var scout_col := InterfaceUI.bounded_list(career_views[2],320,"CareerScoutList")
 	_build_dynamic_career(dynamic_col,goals_col,transfer_col)
 	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
 	if deal.is_empty() and s["amateur"].is_empty():
