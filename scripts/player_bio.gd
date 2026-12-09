@@ -1411,6 +1411,90 @@ const VERIFIED = {
     "ru": "Макс Янссон перешёл из Young Ninjas в основной состав NIP в марте 2024 года. Вместе с командой занял второе место на YaLLa Compass 2024.",
     "en": "Max Jansson graduated from Young Ninjas to the main NIP roster in March 2024 and helped the team finish second at YaLLa Compass 2024.",
     "source": "https://www.hltv.org/news/40916/maxster-departs-nip"
+  },
+  "npc_0277": {
+    "name": "dycha",
+    "ru": "Павел Дыха выступил за Venom в качестве замены на Fragadelphia Miami в начале 2026 года, где польский состав дошёл до четвертьфинала.",
+    "en": "Paweł Dycha stood in for Venom at Fragadelphia Miami in early 2026, helping the Polish lineup reach the quarterfinals.",
+    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+  },
+  "npc_0278": {
+    "name": "flayy",
+    "ru": "Алан Крупа завершил 2025 год со средним рейтингом 1,13 за Venom по данным HLTV. В январе 2026 года организация выставила его на трансфер.",
+    "en": "Alan Krupa averaged a 1.13 rating for Venom in 2025 according to HLTV. The organization transfer-listed him in January 2026.",
+    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+  },
+  "npc_0279": {
+    "name": "innocent",
+    "ru": "Павел Моцек выступал в польском составе Venom вместе с flayy и Qlocuu. В январе 2026 года команда распалась.",
+    "en": "Paweł Mocek played alongside flayy and Qlocuu in Venom's Polish lineup, which disbanded in January 2026.",
+    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+  },
+  "npc_0280": {
+    "name": "Qlocuu",
+    "ru": "Конрад Клоцек представлял Venom в период нестабильности состава после окончания аренды hfah в декабре 2025 года.",
+    "en": "Konrad Klocek represented Venom during its roster instability following the end of hfah's loan in December 2025.",
+    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+  },
+  "npc_0281": {
+    "name": "Sobol",
+    "ru": "Камиль Соболевский покинул Venom в начале 2026 года, незадолго до подписания командой b1elany.",
+    "en": "Kamil Sobolewski left Venom in early 2026, shortly before the team signed b1elany.",
+    "source": "https://www.hltv.org/news/43641/venom-transfer-list-flayy-part-ways-with-roster"
+  },
+  "npc_0292": {
+    "name": "draken",
+    "ru": "Вильям Сундин выступал за Johnny Speeds в 2024 году и остался в составе к возвращению Lekr0 в августе 2025 года.",
+    "en": "William Sundin played for Johnny Speeds in 2024 and remained with the team when Lekr0 returned in August 2025.",
+    "source": "https://www.hltv.org/news/42402/johnny-speeds-make-lekr0s-return-official"
+  },
+  "npc_0293": {
+    "name": "HEAP",
+    "ru": "Людвиг Алонсо присоединился к Johnny Speeds летом 2025 года. Спустя год покинул организацию после окончания контракта.",
+    "en": "Ludvig Alonso joined Johnny Speeds in summer 2025 and departed a year later when his contract was not renewed.",
+    "source": "https://www.hltv.org/news/45210/johnny-speeds-and-heap-part-ways"
+  },
+  "npc_0294": {
+    "name": "jocab",
+    "ru": "Якоб Нерхеден выступал за шведский Johnny Speeds, а летом 2026 года перешёл в международный состав FOKUS.",
+    "en": "Jacob Nerheden represented Sweden's Johnny Speeds before moving to the international FOKUS roster in summer 2026.",
+    "source": "https://www.hltv.org/news/45210/johnny-speeds-and-heap-part-ways"
+  },
+  "npc_0295": {
+    "name": "Lekr0",
+    "ru": "Йонас Улофссон помог Johnny Speeds выиграть семь турниров в первой половине 2024 года. После периода в BC.Game вернулся в команду капитаном в августе 2025 года.",
+    "en": "Jonas Olofsson helped Johnny Speeds win seven tournaments in the first half of 2024. After a spell with BC.Game, he returned as in-game leader in August 2025.",
+    "source": "https://www.hltv.org/news/42402/johnny-speeds-make-lekr0s-return-official"
+  },
+  "npc_0296": {
+    "name": "Sapec",
+    "ru": "Антон Пальмгрен выступал за Johnny Speeds в составе с Lekr0 и HEAP в 2025 году. Покинул команду летом 2026 года.",
+    "en": "Anton Palmgren played alongside Lekr0 and HEAP for Johnny Speeds in 2025 and left the team in summer 2026.",
+    "source": "https://www.hltv.org/news/45210/johnny-speeds-and-heap-part-ways"
+  },
+  "npc_0249": {
+    "name": "h1te",
+    "ru": "Владислав Хайт выступал за magic на European Pro League Series 4. В победной серии против Johnny Speeds выиграл пять снайперских дуэлей против HEAP.",
+    "en": "Vladislav Khait represented magic at European Pro League Series 4. In the winning series against Johnny Speeds he recorded five AWP kills against HEAP.",
+    "source": "https://www.hltv.org/stats/matches/performance/122228/johnny-speeds-vs-magic"
+  },
+  "npc_0250": {
+    "name": "MaSvAl",
+    "ru": "Святослав Маско представлял Беларусь в составе magic на European Pro League Series 4. Его команда победила Johnny Speeds со счётом 2:0.",
+    "en": "Svyatoslav Masko represented Belarus in magic at European Pro League Series 4, where his team defeated Johnny Speeds 2–0.",
+    "source": "https://www.hltv.org/stats/matches/performance/122228/johnny-speeds-vs-magic"
+  },
+  "npc_0251": {
+    "name": "sFade8",
+    "ru": "Виталий Марушка выступал за magic на European Pro League Series 4. В серии против Johnny Speeds выиграл первые дуэли у Sapec со счётом 3:0.",
+    "en": "Vitaliy Marushka played for magic at European Pro League Series 4, recording a 3–0 opening-duel record against Sapec in their series.",
+    "source": "https://www.hltv.org/stats/matches/performance/122228/johnny-speeds-vs-magic"
+  },
+  "npc_0253": {
+    "name": "tENZY",
+    "ru": "Никита Коченюк сыграл за magic в победной серии против Johnny Speeds на European Pro League Series 4. В первых дуэлях против HEAP счёт составил 2:2.",
+    "en": "Nikita Kochenyuk played for magic in its winning series against Johnny Speeds at European Pro League Series 4, going 2–2 in opening duels against HEAP.",
+    "source": "https://www.hltv.org/stats/matches/performance/122228/johnny-speeds-vs-magic"
   }
 }
 const CUSTOM_FICTION = {
