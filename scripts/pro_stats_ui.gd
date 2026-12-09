@@ -13,7 +13,7 @@ const RED := Color("#ec9a9a")
 const PAGE_SIZE := 25
 
 static func loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language == "RU" else en
+	return ru if str(ui.ui_language).to_lower() == "ru" else en
 
 static func panel(ui,parent: Control,title: String = "") -> VBoxContainer:
 	var outer := PanelContainer.new()
@@ -75,6 +75,8 @@ static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key:
 	parent.add_child(group)
 	group.add_child(ui._label(label,11,MUTED,false))
 	var option := OptionButton.new()
+	option.add_theme_stylebox_override("normal",ui._make_style(BG,LINE,3))
+	option.add_theme_color_override("font_color",WHITE)
 	for title in labels:
 		option.add_item(str(title))
 	group.add_child(option)
@@ -125,7 +127,9 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	if int(state["discarded"]) > 0:
 		body.add_child(ui._label(loc(ui,"Archive retains the latest 6000 official maps.","Архив хранит последние 6000 официальных карт."),11,MUTED,false))
 	if maps.is_empty():
-		body.add_child(ui._label(loc(ui,"No recorded official maps in this filter. Play or advance the career to the next tournament. Legacy maps without scoreboards are not reconstructed.","Нет записанных официальных карт. Сыграй матч или дождись турнира. Старые карты без протоколов не восстанавливаются."),14,WHITE,false))
+		var empty: Label = ui._label(loc(ui,"No recorded official maps in this filter. Play or advance the career to the next tournament. Legacy maps without scoreboards are not reconstructed.","Нет записанных официальных карт. Сыграй матч или дождись турнира. Старые карты без протоколов не восстанавливаются."),14,WHITE,false)
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(empty)
 		return
 	match str(opts["view"]):
 		"results": _results(ui,body,opts,maps)
