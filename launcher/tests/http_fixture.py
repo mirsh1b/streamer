@@ -1,0 +1,11 @@
+import json, hashlib, pathlib, sys
+root=pathlib.Path(sys.argv[1]); root.mkdir(parents=True,exist_ok=True)
+for ch in 'abc':
+ d=root/'download'/('nr-game-'+ch*40);d.mkdir(parents=True,exist_ok=True)
+ m={'commit':ch*40,'notes':'Test release '+ch,'files':{}}
+ for n in ('NextRound.exe','NextRound.pck'):
+  b=(ch+n).encode();(d/n).write_bytes(b if ch!='c' or n!='NextRound.pck' else b'corrupt')
+  m['files'][n]={'size':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+ (root/(ch+'.json')).write_text(json.dumps(m))
+(root/'latest/download').mkdir(parents=True,exist_ok=True)
+(root/'latest/download/manifest.json').write_bytes((root/'a.json').read_bytes())

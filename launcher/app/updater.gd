@@ -39,10 +39,15 @@ static func write(path: String, data: Dictionary) -> bool:
 	f.flush()
 	return f.get_error() == OK
 
+static func atomic_write(path: String, data: Dictionary) -> bool:
+	var temp := path + ".tmp"
+	if not write(temp,data): return false
+	return DirAccess.rename_absolute(temp,path)==OK
+
 static func installed() -> Dictionary:
 	for path in ["user://current.json", "user://current.bak"]:
 		var m := read(path)
-		if valid(m) and present(m): return m
+		if valid(m): return m
 	return {}
 
 static func present(m: Dictionary) -> bool:
@@ -66,7 +71,6 @@ static func verify(m: Dictionary, folder: String = "") -> bool:
 static func activate(m: Dictionary) -> bool:
 	if not verify(m): return false
 	var old := installed()
-	if not old.is_empty() and old["commit"] != m["commit"]:
-		if not write("user://current.bak",old): return false
-	if not write("user://current.tmp",m): return false
-	return DirAccess.rename_absolute("user://current.tmp", "user://current.json") == OK
+	if valid(old) and old["commit"] != m["commit"] and verify(old):
+		if not atomic_write("user://current.bak",old): return false
+	return atomic_write("user://current.json",m)

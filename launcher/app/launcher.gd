@@ -29,12 +29,19 @@ var download_done := 0
 var download_total := 0
 var downloading := false
 var settings: Dictionary = {}
+var pinned_commit := ""
+var selected_tab := 0
+var check_button: Button
+var offline_button: Button
+var tab_status: Label
+
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
 	settings = U.read("user://settings.json")
 	auto_update = bool(settings.get("auto_check",true))
+	pinned_commit = str(settings.get("pinned_commit",""))
 	http = HTTPRequest.new()
 	http.timeout = 20.0
 	add_child(http)
@@ -52,7 +59,29 @@ func _ready() -> void:
 			if auto_update and not busy and game_pid <= 0: check_remote())
 		add_child(timer)
 		timer.start()
-		if auto_update: check_remote.call_deferred()
+		if auto_update and not OS.has_environment("NR_LAUNCHER_TEST"): check_remote.call_deferred()
+
+func _release_base() -> String:
+	return U.BASE
+
+func _asset_url(m: Dictionary, name: String) -> String:
+	return _release_base() + "download/nr-game-" + str(m["commit"]) + "/" + name
+
+func _open_external(path: String) -> int:
+	return OS.shell_open(path)
+
+func _start_game(path: String) -> int:
+	if OS.get_name() != "Windows": return -1
+	return OS.create_process(path,PackedStringArray(["--main-pack",path.get_base_dir().path_join("NextRound.pck")]))
+
+func _game_running() -> bool:
+	return game_pid>0 and OS.is_process_running(game_pid)
+
+func _save_settings() -> void:
+	settings["auto_check"] = auto_update
+	settings["pinned_commit"] = pinned_commit
+	if not U.atomic_write("user://settings.json",settings):
+		status.text = "Настройки не сохранены на диск"
 
 func style(bg: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -91,6 +120,7 @@ func label(text: String, r: Rect2, size_px: int = 18, color: Color = WHITE, bold
 func button(text: String, r: Rect2, action: Callable, accent: bool = false, parent: Node = self) -> Button:
 	var b := Button.new()
 	b.text = text
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.position = r.position
 	b.size = r.size
 	b.add_theme_font_size_override("font_size",25 if accent else 17)
@@ -114,6 +144,7 @@ func build() -> void:
 	for i in range(4):
 		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
 		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
+		nav[i].name = "Nav"+str(i)
 	label("◉",Rect2(1268,35,55,50),35,ORANGE,true)
 	label("Локальная карьера",Rect2(1330,35,250,27),20,WHITE,true)
 	label("RU  ·  Windows x64",Rect2(1330,66,250,25),16,MUTED)
@@ -126,15 +157,23 @@ func build() -> void:
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero)
 	play = button("▶  УСТАНОВИТЬ И ИГРАТЬ",Rect2(40,471,421,74),primary,true)
+	play.name = "Play"
 	repair = button("✓  Проверить файлы",Rect2(502,483,206,49),repair_files)
-	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4))
-	button("▤  История патчей",Rect2(902,483,188,49),show_tab.bind(1))
+	repair.name = "Repair"
+	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4)).name = "Settings"
+	button("▤  История патчей",Rect2(902,483,188,49),show_tab.bind(1)).name = "PatchHistory"
 	panel(Rect2(40,562,1065,124),"121216")
 	label("Установленная версия",Rect2(64,575,215,30),17,MUTED)
 	installed_label = label("Не установлена",Rect2(286,575,190,30),19,WHITE,true)
 	label("Доступная сборка",Rect2(64,611,215,30),17,MUTED)
 	available_label = label("—",Rect2(286,611,190,30),19,ORANGE,true)
-	status = label("Готов к проверке",Rect2(526,574,535,32),19,WHITE,true)
+	check_button = button("Проверить обновления",Rect2(64,646,220,30),check_remote)
+	check_button.name = "CheckUpdates"
+	check_button.add_theme_font_size_override("font_size",14)
+	offline_button = button("Играть установленную",Rect2(293,646,207,30),launch_installed)
+	offline_button.name = "OfflinePlay"
+	offline_button.add_theme_font_size_override("font_size",14)
+	status = label("Готов к проверке",Rect2(526,574,568,32),17,WHITE,true)
 	progress = ProgressBar.new()
 	progress.position = Vector2(526,616)
 	progress.size = Vector2(488,15)
@@ -156,7 +195,7 @@ func build() -> void:
 	label("♟  Команды     ·     ♜  Турниры     ·     ▦  Календарь     ·     ↗  Карьера",Rect2(408,799,680,54),17,ORANGE,true)
 	panel(Rect2(1123,123,501,746),"111114")
 	label("НОВОСТИ И ПАТЧИ",Rect2(1140,131,320,43),23,WHITE,true)
-	button("Все новости ›",Rect2(1476,135,133,35),show_tab.bind(1))
+	button("Все новости ›",Rect2(1476,135,133,35),show_tab.bind(1)).name = "AllNews"
 	for i in range(3):
 		panel(Rect2(1140,191+i*150,124,119),"241b18","54301f")
 		label(["◆","♜","⚙"][i],Rect2(1173,207+i*150,85,80),53,ORANGE,true)
@@ -179,110 +218,180 @@ func build() -> void:
 	label("▪  Только прошедшие тесты сборки\n▪  Проверка файлов перед установкой\n▪  Предыдущая версия сохраняется\n▪  Карьера не удаляется при обновлении",Rect2(1157,696,435,137),17,MUTED)
 
 func show_tab(tab: int) -> void:
+	if tab<0 or tab>4: return
+	selected_tab = tab
+	for i in range(nav.size()):
+		nav[i].add_theme_stylebox_override("normal",style(ORANGE if i==tab else Color("1a1a1e"),ORANGE if i==tab else Color("303035")))
 	if is_instance_valid(overlay):
 		remove_child(overlay)
 		overlay.queue_free()
 		overlay = null
+	tab_status = null
 	if tab == 0: return
 	overlay = panel(Rect2(40,118,1568,750),"111115","37373b")
-	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay)
+	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay).name = "CloseTab"
 	var titles := ["","ИСТОРИЯ ПАТЧЕЙ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
 	label(titles[tab],Rect2(30,20,850,55),30,WHITE,true,overlay)
+	tab_status = label("",Rect2(35,700,1450,35),17,MUTED,false,overlay)
 	match tab:
 		1:
-			label("Последняя стабильная сборка · " + str(remote.get("commit","нет данных")).left(12),Rect2(35,110,1460,40),24,ORANGE,true,overlay)
-			var note := label(str(remote.get("notes","Пока нет опубликованных данных релиза.")),Rect2(35,175,1450,450),20,MUTED,false,overlay)
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			button("Открыть все релизы",Rect2(35,650,290,50),func(): OS.shell_open(U.BASE),false,overlay)
+			label("Последняя известная сборка · " + str(remote.get("commit",local.get("commit","нет данных"))).left(12),Rect2(35,110,1460,40),24,ORANGE,true,overlay)
+			var note := RichTextLabel.new()
+			note.position = Vector2(35,175)
+			note.size = Vector2(1480,450)
+			note.add_theme_font_size_override("normal_font_size",20)
+			note.text = str(remote.get("notes",local.get("notes","Пока нет опубликованных данных релиза.")))
+			overlay.add_child(note)
+			button("Открыть все релизы",Rect2(35,640,290,50),func(): open_link(U.BASE),false,overlay).name = "OpenReleases"
 		2:
 			label("GitHub Releases: " + ("доступен" if online else "не проверен / недоступен"),Rect2(35,110,1200,45),24,WHITE,true,overlay)
 			label("Игра работает офлайн. Реальных серверов FACEIT лаунчер не использует.",Rect2(35,175,1400,45),20,MUTED,false,overlay)
-			button("Проверить обновления",Rect2(35,250,310,52),func(): show_tab(0); check_remote(),true,overlay)
+			button("Проверить обновления",Rect2(35,250,310,52),func(): show_tab(0); check_remote(),true,overlay).name = "ServicesCheck"
 		3:
-			label("Локальная папка скриншотов",Rect2(35,110,1400,45),22,WHITE,true,overlay)
-			button("Открыть папку",Rect2(35,190,260,52),open_screenshots,false,overlay)
+			label("Скриншоты NEXT ROUND",Rect2(35,110,1400,45),22,WHITE,true,overlay)
+			button("Открыть папку",Rect2(35,190,260,52),open_screenshots,false,overlay).name = "OpenScreenshots"
+			button("Снимок лаунчера",Rect2(320,190,270,52),capture_launcher,false,overlay).name = "CaptureLauncher"
 		4:
 			var toggle := CheckButton.new()
-			toggle.text = "Проверять обновления при запуске"
+			toggle.name = "AutoCheck"
+			toggle.text = "Проверять обновления при запуске и раз в минуту"
 			toggle.position = Vector2(35,110)
 			toggle.button_pressed = auto_update
-			toggle.toggled.connect(func(value): auto_update=value; U.write("user://settings.json",{"auto_check":value}))
+			toggle.toggled.connect(func(value): auto_update=value; _save_settings(); tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check") == value else "Ошибка записи настроек")
 			overlay.add_child(toggle)
-			button("Открыть папку игры",Rect2(35,190,300,52),func(): DirAccess.make_dir_recursive_absolute(U.ROOT); OS.shell_open(ProjectSettings.globalize_path(U.ROOT)),false,overlay)
-			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay)
-			label("Сохранения игры не входят в папку установки.",Rect2(35,340,1400,45),20,MUTED,false,overlay)
+			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.ROOT),false,overlay).name = "OpenGameFolder"
+			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
+			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
+			button("Открыть сохранения",Rect2(35,330,300,52),func(): open_folder(game_data_path()),false,overlay).name = "OpenSaves"
+			label("Сохранения игры не входят в папку установки.",Rect2(35,410,1400,45),20,MUTED,false,overlay)
+			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,465,1400,45),20,ORANGE,false,overlay)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and selected_tab!=0:
+		show_tab(0)
+		get_viewport().set_input_as_handled()
+
+func game_data_path() -> String:
+	return OS.get_user_data_dir().get_base_dir().path_join("NEXT ROUND")
+
+func open_link(path: String) -> void:
+	var result := _open_external(path)
+	var message := "Открыто" if result == OK else "Не удалось открыть: " + path
+	if is_instance_valid(tab_status): tab_status.text = message
+	else: status.text = message
+
+func open_folder(path: String) -> void:
+	if DirAccess.make_dir_recursive_absolute(path)!=OK:
+		if is_instance_valid(tab_status): tab_status.text = "Не удалось создать папку"
+		else: status.text = "Не удалось создать папку"
+		return
+	open_link(ProjectSettings.globalize_path(path))
 
 func open_screenshots() -> void:
-	DirAccess.make_dir_recursive_absolute("user://screenshots")
-	OS.shell_open(ProjectSettings.globalize_path("user://screenshots"))
+	open_folder(game_data_path().path_join("screenshots"))
+
+func capture_launcher() -> void:
+	show_tab(0)
+	if DisplayServer.get_name()=="headless":
+		status.text = "Снимок требует графического режима"
+		return
+	await RenderingServer.frame_post_draw
+	var folder := game_data_path().path_join("screenshots")
+	var result := DirAccess.make_dir_recursive_absolute(folder)
+	if result==OK:
+		result = get_viewport().get_texture().get_image().save_png(folder.path_join("launcher-%d.png" % Time.get_ticks_msec()))
+	status.text = "Скриншот сохранён" if result==OK else "Не удалось сохранить скриншот"
+
+func update_available() -> bool:
+	return online and U.valid(remote) and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 
 func refresh() -> void:
 	installed_label.text = str(local.get("commit","Не установлена")).left(14)
 	available_label.text = str(remote.get("commit","—")).left(12)
-	play.disabled = busy or (game_pid > 0 and OS.is_process_running(game_pid))
-	repair.disabled = busy or (game_pid > 0 and OS.is_process_running(game_pid))
-	play.text = "▶  УСТАНОВИТЬ И ИГРАТЬ" if local.is_empty() else ("▶  ОБНОВИТЬ И ИГРАТЬ" if not remote.is_empty() and remote.get("commit") != local.get("commit") else "▶  ИГРАТЬ")
+	var locked := busy or _game_running()
+	play.disabled = locked
+	repair.disabled = locked
+	check_button.disabled = locked
+	offline_button.disabled = locked or not U.valid(local)
+	play.text = "ИГРА ЗАПУЩЕНА" if _game_running() else ("▶  УСТАНОВИТЬ И ИГРАТЬ" if local.is_empty() else ("▶  ОБНОВИТЬ И ИГРАТЬ" if update_available() else "▶  ИГРАТЬ"))
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	if not remote.is_empty():
 		news_title.text = "Сборка " + str(remote["commit"]).left(12)
 		news_body.text = str(remote.get("notes","Проверенная сборка Windows.")).left(100)
+	else:
+		news_title.text = "Последняя сборка"
+		news_body.text = "Проверь обновления для получения данных релиза."
 
 func check_remote() -> bool:
-	if busy: return false
+	if busy or _game_running(): return false
 	busy = true
 	status.text = "Проверка обновлений…"
 	refresh()
 	http.download_file = ""
 	http.timeout = 20.0
 	http.body_size_limit = 1048576
-	var err := http.request(U.BASE + "latest/download/manifest.json",PackedStringArray(["Accept: application/json"]))
+	var err := http.request(_release_base() + "latest/download/manifest.json",PackedStringArray(["Accept: application/json"]))
 	var ok := false
+	var missing := false
 	if err == OK:
 		var result: Array = await http.request_completed
+		missing = result[1]==404
 		if result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200:
 			var parsed = JSON.parse_string(result[3].get_string_from_utf8())
 			if U.valid(parsed):
 				remote = parsed
 				ok = true
 	online = ok
+	if not ok: remote = {}
 	busy = false
-	status.text = "Готово к запуску" if ok and remote.get("commit") == local.get("commit") else ("Доступна проверенная сборка" if ok else ("Релиз недоступен · повтори проверку" if local.is_empty() else "Офлайн · доступна установленная версия"))
+	if ok:
+		status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Готово к запуску" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
+	elif missing and local.is_empty(): status.text = "Стабильная сборка ещё не опубликована"
+	else: status.text = "Релиз недоступен" if local.is_empty() else "Офлайн · можно запустить установленную версию"
 	refresh()
 	return ok
 
 func primary() -> void:
-	if busy: return
-	if local.is_empty() and remote.is_empty():
+	if busy or _game_running(): return
+	if local.is_empty() and not online:
 		if not await check_remote(): return
-	if not remote.is_empty() and (local.is_empty() or local.get("commit") != remote.get("commit")):
+	if local.is_empty() or update_available():
 		if not await install(remote): return
-	if local.is_empty(): return
+	launch_installed()
+
+func launch_installed() -> void:
+	if busy or _game_running(): return
 	if not U.verify(local):
-		status.text = "Файлы повреждены. Нажми «Проверить файлы»."
+		status.text = "Файлы отсутствуют или повреждены. Проверь файлы."
 		return
-	if OS.get_name() != "Windows":
-		status.text = "Windows-сборка запускается только в Windows."
-		return
-	game_pid = OS.create_process(ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe")),PackedStringArray())
-	status.text = "Игра запущена" if game_pid > 0 else "Ошибка запуска игры"
+	game_pid = _start_game(ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe")))
+	status.text = "Игра запущена" if game_pid > 0 else "Не удалось запустить Windows-сборку"
 	refresh()
 
 func repair_files() -> void:
-	if busy: return
-	if not local.is_empty() and U.verify(local):
-		status.text = "Файлы исправны · SHA-256 совпадает"
-		if remote.is_empty(): await check_remote()
+	if busy or _game_running(): return
+	if U.valid(local):
+		if U.verify(local):
+			status.text = "Файлы исправны · SHA-256 совпадает"
+			return
+		await install(local)
 		return
-	if remote.is_empty() and not await check_remote(): return
+	if not online and not await check_remote(): return
 	await install(remote)
 
 func install(m: Dictionary) -> bool:
-	if busy or not U.valid(m) or (game_pid>0 and OS.is_process_running(game_pid)): return false
+	if busy or not U.valid(m) or _game_running(): return false
 	busy = true
 	refresh()
 	var folder := U.directory(m)
-	DirAccess.make_dir_recursive_absolute(folder)
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		busy = false
+		status.text = "Нет доступа к папке установки"
+		refresh()
+		return false
+	progress.value = 0
+	percent.text = "0%"
 	download_total = 0
 	download_done = 0
 	for n in U.FILES: download_total += int(m["files"][n]["size"])
@@ -298,7 +407,7 @@ func install(m: Dictionary) -> bool:
 		http.body_size_limit = int(m["files"][n]["size"])
 		downloading = true
 		status.text = "Загрузка " + n
-		var err := http.request(U.source(m,n))
+		var err := http.request(_asset_url(m,n))
 		var good := false
 		if err == OK:
 			var response: Array = await http.request_completed
@@ -310,7 +419,8 @@ func install(m: Dictionary) -> bool:
 		if not good or DirAccess.rename_absolute(part,target) != OK:
 			DirAccess.remove_absolute(part)
 			busy = false
-			status.text = "Загрузка не удалась · старая версия сохранена"
+			status.text = "Загрузка не удалась · файлы не активированы"
+			details.text = "Можно повторить или запустить установленную версию"
 			refresh()
 			return false
 		download_done += int(m["files"][n]["size"])
@@ -329,14 +439,26 @@ func install(m: Dictionary) -> bool:
 	return true
 
 func rollback() -> void:
-	if busy or (game_pid>0 and OS.is_process_running(game_pid)): return
+	if busy or _game_running():
+		status.text = "Сначала заверши загрузку или закрой игру"
+		return
 	var prev := U.read("user://current.bak")
 	if U.activate(prev):
 		local = prev
-		remote = {}
+		pinned_commit = str(prev["commit"])
+		_save_settings()
 		status.text = "Восстановлена предыдущая версия"
 		refresh()
 	else: status.text = "Нет исправной предыдущей версии"
+
+func resume_updates() -> void:
+	if busy or _game_running():
+		status.text = "Сначала заверши загрузку или закрой игру"
+		return
+	pinned_commit = ""
+	_save_settings()
+	refresh()
+	check_remote()
 
 func _process(_delta: float) -> void:
 	if downloading:
@@ -348,4 +470,5 @@ func _process(_delta: float) -> void:
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed]
 	if game_pid>0 and not OS.is_process_running(game_pid):
 		game_pid = -1
+		status.text = "Игра закрыта · готов к запуску"
 		refresh()
