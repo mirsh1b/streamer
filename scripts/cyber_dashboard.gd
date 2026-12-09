@@ -55,7 +55,7 @@ static func identity(ui, parent: Control) -> void:
 	text.add_child(nickname)
 	text.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,true))
 	text.add_child(ui._label("%s  ·  %d ELO" % [ui._t(Ledger.status(c)),int(c.get("elo",650))],13,Design.CYAN,true))
-	Design.metric(ui,line,"OVR","%.0f" % float(c.get("skill",34.0)),Design.GOLD)
+	Design.metric(ui,line,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
 	var totals := Stats.safe_stats(c.get("stats_totals",{}))
 	var numbers := Design.row(body,true,4)
 	Design.metric(ui,numbers,"K/D",Stats.ratio(float(totals["kills"]),float(totals["deaths"])))
@@ -201,7 +201,7 @@ static func friends(ui, parent: Control) -> void:
 	for index in range(mini(5,contacts.size())):
 		var p: Dictionary = contacts[index]
 		var line := Design.row(card,true,5)
-		line.add_child(Art.view(Art.avatar(str(p["id"])),Vector2(29,29)))
+		line.add_child(Art.view(Art.account_avatar(ui.career,str(p["id"])),Vector2(29,29)))
 		var info := Design.column(line)
 		var name_label: Label = ui._label(str(p["name"]),13,Design.WHITE,true)
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -209,7 +209,8 @@ static func friends(ui, parent: Control) -> void:
 		info.add_child(ui._label("%s · %d ELO" % [ui._t(str(p["status"])),int(p["elo"])],11,Design.GREEN if p["status"] in ["ONLINE","PARTY"] else Design.MUTED,false))
 		line.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(str(p["id"])),false))
 	if contacts.is_empty():
-		card.add_child(ui._label("No friends yet.",12,Design.MUTED,false))
+		var notice := "No friends yet." if AccountModel.signed_in(ui.career) else ("Sign in to FACEIT to use friends and messages." if ui.ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.")
+		card.add_child(ui._label(notice,12,Design.MUTED,false))
 	var actions := HFlowContainer.new()
 	card.add_child(actions)
 	jump(ui,actions,"FRIENDS","SOCIAL",true)
@@ -274,7 +275,7 @@ static func _contact_preview(ui, social: Dictionary) -> Array:
 	var day := int(c.get("day",1))
 	for raw in social["friends"]:
 		var id := str(raw)
-		if id in social["blocked"]:
+		if not Rules.is_friend(c,id):
 			continue
 		var p := World.profile(c,id)
 		if p.is_empty():

@@ -8,7 +8,7 @@ func set_values(history: Array) -> void:
 	values.clear()
 	for i in range(maxi(0, history.size()-50), history.size()):
 		var entry: Variant = history[i]
-		if entry is Dictionary and (entry.get("elo") is int or entry.get("elo") is float):
+		if entry is Dictionary and (entry.get("elo") is int or entry.get("elo") is float) and is_finite(float(entry["elo"])):
 			values.append(float(entry["elo"]))
 	queue_redraw()
 
@@ -24,10 +24,9 @@ func _draw() -> void:
 	if values.size() < 2:
 		draw_string(font, Vector2(16, 40), UI.translate("Complete two tracked matches to see your ELO trend.",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 		return
-	var low: float = floorf(float(values.min()) / 25.0) * 25.0
-	var high: float = ceilf(float(values.max()) / 25.0) * 25.0
-	if high <= low:
-		high = low + 25.0
+	var bounds := chart_bounds()
+	var low := bounds.x
+	var high := bounds.y
 	var plot := Rect2(Vector2(62, 16), Vector2(maxf(1.0, size.x-86.0), maxf(1.0, size.y-45.0)))
 	for j in range(5):
 		var frac := float(j) / 4.0
@@ -39,10 +38,18 @@ func _draw() -> void:
 		var x := plot.position.x + float(i) / float(values.size()-1) * plot.size.x
 		var y := plot.position.y + (high-values[i])/(high-low)*plot.size.y
 		points.append(Vector2(x,y))
-	var area := PackedVector2Array([Vector2(points[0].x, plot.end.y)])
-	area.append_array(points)
-	area.append(Vector2(points[points.size()-1].x, plot.end.y))
-	draw_colored_polygon(area, Color(0.12,0.82,0.91,0.09))
+	# Fill individual non-degenerate trapezoids: no duplicate baseline vertices.
+	for i in range(1,points.size()):
+		var a := points[i-1]
+		var b := points[i]
+		if a.y >= plot.end.y-0.01 and b.y >= plot.end.y-0.01:
+			continue
+		var area := PackedVector2Array([a,b])
+		if b.y < plot.end.y-0.01:
+			area.append(Vector2(b.x,plot.end.y))
+		if a.y < plot.end.y-0.01:
+			area.append(Vector2(a.x,plot.end.y))
+		draw_colored_polygon(area,Color(0.12,0.82,0.91,0.09))
 	draw_polyline(points, Color(0.14,0.89,0.96,0.16), 6.0, true)
 	draw_polyline(points, Color("#29e8f4"), 2.1, true)
 	for point in points:
@@ -50,3 +57,14 @@ func _draw() -> void:
 	draw_circle(points[points.size()-1], 4.0, Color("#b5faff"))
 	draw_string(font, Vector2(plot.position.x, size.y-5), UI.translate("EARLIER",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 	draw_string(font, Vector2(plot.end.x-38, size.y-5), UI.translate("NOW",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+
+func chart_bounds() -> Vector2:
+	if values.is_empty():
+		return Vector2(0,25)
+	var low := floorf(float(values.min())/25.0)*25.0
+	var high := ceilf(float(values.max())/25.0)*25.0
+	if high <= low:
+		low -= 25.0
+		high += 25.0
+	return Vector2(low,high)

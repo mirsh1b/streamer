@@ -654,6 +654,7 @@ func _show_page(page_id: String) -> void:
 # Theme ownership depends ONLY on destination, never on previous page or tab.
 func _apply_page_theme(page_id: String) -> void:
 	faceit_workspace = page_id == "FACEIT"
+	theme = CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme()
 	_sync_faceit_shell()
 	if faceit_workspace:
 		page_container.theme = FaceitPortal.platform_theme()
@@ -2572,7 +2573,7 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 	if not match_busy:
 		_prune_guest_party()
 	_refresh_clock()
-	if active_page == "LIVE" and not activity_busy:
+	if active_page == "LIVE" and not activity_busy and _can_refresh_page():
 		_show_page("LIVE")
 
 
@@ -2675,8 +2676,7 @@ func _process(delta: float) -> void:
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX"]:
 			# Do not replace editable input fields while the player is typing.
-			var focus := get_viewport().gui_get_focus_owner()
-			if not focus is LineEdit and not focus is TextEdit:
+			if _can_refresh_page():
 				_show_page(active_page)
 
 
@@ -3321,6 +3321,10 @@ func _cyber_resize() -> void:
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
 		_cyber_reflow.call_deferred()
+
+func _can_refresh_page() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not focus is LineEdit and not focus is TextEdit
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false

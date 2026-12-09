@@ -3,6 +3,7 @@ extends SceneTree
 const MAIN = preload("res://scenes/main.tscn")
 const UIStrings = preload("res://scripts/interface_ui.gd")
 const NeonSkin = preload("res://scripts/cyber_design.gd")
+const EloTrend = preload("res://scripts/elo_graph.gd")
 const FaceitSkin = preload("res://scripts/faceit_portal.gd")
 const Chat = preload("res://scripts/social_dialogue.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
@@ -12,6 +13,12 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	var graph := EloTrend.new()
+	graph.set_values([{"elo":1000},{"elo":1000}])
+	assert(graph.chart_bounds() == Vector2(975,1025),"Flat ELO chart must have nonzero area")
+	graph.set_values([{"elo":1000},{"elo":INF},{"elo":1025}])
+	assert(graph.values.size()==2,"Invalid ELO samples must not reach drawing code")
+	graph.free()
 	assert(UIStrings.event_text("DAY 12  ·  Trial invitation from POL.","ru") == "ДЕНЬ 12 · Приглашение на просмотр от POL.")
 	assert(UIStrings.event_text("WARMUP · 3s","ru") == "РАЗМИНКА · 3 с")
 	assert(UIStrings.career_status("POL / STARTER","ru") == "POL / ОСНОВА")
@@ -87,7 +94,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS", "MARKET"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -107,7 +114,7 @@ func _run() -> void:
 	assert(russian_nav["FACEIT_SEASON"].text == "ТОП-20 FACEIT")
 	for size in sizes:
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS", "MARKET"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -583,6 +590,6 @@ func _assert_page_theme(game: Control, page: String) -> void:
 	elif page=="AIM":
 		assert(body.theme == UIStrings.make_theme(),"AIM must keep original theme")
 	else:
-		assert(body.theme == NeonSkin.page_theme(),"Missing NEON skin: "+page)
+		assert(body.theme == NeonSkin.page_theme() and game.theme == NeonSkin.page_theme(),"Missing NEON skin: "+page)
 		assert(sidebar.theme == NeonSkin.page_theme() and top.theme == NeonSkin.page_theme(),"NEON chrome mismatch: "+page)
 		assert(body.find_child("FaceitProfileBanner",true,false)==null,"FACEIT profile banner leaked")
