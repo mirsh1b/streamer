@@ -202,10 +202,12 @@ static func club_day(c: Dictionary, p: Dictionary, day: int) -> bool:
 static func amateur_day(p: Dictionary, day: int) -> bool:
 	return day%7==0 and not str(p.get("career_life",{}).get("mix","")).is_empty() and str(p.get("career_life",{}).get("club","")).is_empty()
 
-# Two regular fixture windows a week, outside the global four-day cup.
+# Two regular fixture windows a week, plus one Sunday every three weeks, outside the global four-day cup.
 # This is a career club fixture, not an extra tournament or prize event.
 static func regular_fixture(c: Dictionary,day: int) -> Dictionary:
-	if posmod(day-1,7) not in [0,3]: return {}
+	var weekday := posmod(day-1,7)
+	var extra := weekday==6 and posmod(floori(float(day-1)/7.0),3)==2
+	if weekday not in [0,3] and not extra: return {}
 	var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
 	var tag := str(deal.get("tag",""))
 	if tag.is_empty() or day<int(deal.get("start",1)) or day>=int(deal.get("end",0)): return {}
@@ -219,7 +221,7 @@ static func regular_fixture(c: Dictionary,day: int) -> Dictionary:
 	var tier := str(tiers.get(tag,""))
 	var pool: Array=division_tags.get(tier,[])
 	if pool.size()<2: return {}
-	var idx := posmod(week(day)*2+int(posmod(day-1,7)==3)+pool.find(tag)+1,pool.size())
+	var idx := posmod(week(day)*2+(2 if extra else int(weekday==3))+pool.find(tag)+1,pool.size())
 	for i in range(pool.size()):
 		var opponent := str(pool[(idx+i)%pool.size()])
 		if opponent!=tag: return {"tag":tag,"opponent":opponent,"tier":tier}
