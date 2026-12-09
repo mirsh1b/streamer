@@ -29,7 +29,7 @@ static func overview(ui) -> void:
 	tabs.use_hidden_tabs_for_min_size = false
 	root.add_child(tabs)
 	var pages: Array[VBoxContainer] = []
-	var captions := ["Обзор", "Матчи и статистика", "Эфир и друзья"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Live & friends"]
+	var captions := ["Обзор", "Матчи и статистика", "Эфир и друзья", "Форма и ELO"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Live & friends", "Form & ELO"]
 	for caption in captions:
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 8)
@@ -39,15 +39,15 @@ static func overview(ui) -> void:
 	var wide := width >= 740.0
 	var pair := Design.row(pages[0], wide)
 	identity(ui, pair)
-	phase(ui, pair)
-	var analytics := Design.row(pages[0], wide)
+	today(ui, pair)
+	var analytics := Design.row(pages[3], wide)
+	phase(ui, analytics)
 	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
 	trend.name = "CyberElo"
 	var graph := Graph.new()
 	graph.language = str(ui.ui_language)
 	trend.add_child(graph)
 	graph.set_values(c.get("match_archive", []))
-	today(ui, analytics)
 	var matches := Design.row(pages[1], wide)
 	results(ui, matches)
 	statistics(ui, matches)

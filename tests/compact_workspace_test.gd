@@ -67,6 +67,7 @@ func _run() -> void:
 	assert(bool(game.get("startup_complete")))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.mode=Window.MODE_WINDOWED
+	root.content_scale_size=Vector2i.ZERO
 	root.size=Vector2i(1280,720)
 	var c: Dictionary=game.get("career")
 
@@ -104,6 +105,11 @@ func _run() -> void:
 		assert(cup_tabs!=null)
 		cup_tabs.current_tab=0
 		await measure("aim-bracket",true)
+		var stages := game.find_child("AimBracketStageViews",true,false) as TabContainer
+		if stages!=null:
+			for index in range(stages.get_tab_count()):
+				stages.current_tab=index
+				await measure("aim-stage-%d"%index,true)
 		cup_tabs.current_tab=1
 		await measure("aim-entrants",true)
 		await press("AimTabHISTORY")
@@ -119,22 +125,29 @@ func _run() -> void:
 			await visit(page)
 			if page=="OVERVIEW":
 				var tabs := game.find_child("CyberOverview",true,false) as TabContainer
-				assert(tabs!=null and tabs.get_tab_count()==3)
+				assert(tabs!=null and tabs.get_tab_count()==4)
 				for index in range(tabs.get_tab_count()):
 					tabs.current_tab=index
 					await measure("overview-tab-%d"%index,true)
 				await visit("OVERVIEW")
 				tabs=game.find_child("CyberOverview",true,false) as TabContainer
-				assert(tabs!=null and tabs.current_tab==2,"Overview tab selection must survive a page refresh")
+				assert(tabs!=null and tabs.current_tab==3,"Overview tab selection must survive a page refresh")
 				tabs.current_tab=0
 				await settle()
 			else:
 				await measure(page.to_lower(),page in ["STATS","PRO_STATS","CAREER"])
 			if page=="STATS":
-				for section in ["DETAILS","RECORDS","MAPS","ARCHIVE","LAST"]:
+				for section in ["ELO_TREND","DETAILS","RECORDS","MAPS","ARCHIVE","LAST"]:
 					await press("PageSection_"+section)
 					await measure("stats-"+section.to_lower())
 				await press("PageSection_SUMMARY")
+			if page in ["TOURNAMENTS","MENU","AWARDS"]:
+				var key: String = {"TOURNAMENTS":"TournamentWorkspaceTabs","MENU":"CareerSettingsTabs","AWARDS":"AnnualAwardsTabs"}[page]
+				var tabs := game.find_child(key,true,false) as TabContainer
+				assert(tabs!=null)
+				for index in range(tabs.get_tab_count()):
+					tabs.current_tab=index
+					await measure(page.to_lower()+"-tab-%d"%index,true)
 			if page=="FACEIT_SEASON":
 				for section in ["MINE","ARCHIVE"]:
 					await press("PageSection_"+section)

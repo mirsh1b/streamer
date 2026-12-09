@@ -3045,9 +3045,11 @@ func _build_inbox() -> void:
 
 func _build_menu() -> void:
 	_add_page_header("From faceit to legend", "Continue your career", "Display and language preferences are stored separately from your career.")
-	var menu := _card(page_container, "INTERFACE SETTINGS", "", 0)
+	var menu := HFlowContainer.new()
+	page_container.add_child(menu)
 	menu.add_child(_button("CONTINUE CAREER", Callable(self, "_show_page").bind("OVERVIEW"), true))
-	var settings := _card(page_container, "DISPLAY & LANGUAGE", "", 0)
+	var views := InterfaceUI.workspace_tabs(self,page_container,"CareerSettings",["Экран и язык","Музыка"] if ui_language=="ru" else ["Display & language","Music"])
+	var settings := _card(views[0], "DISPLAY & LANGUAGE", "", 0)
 	settings.add_child(_label("LANGUAGE", 14, TEXT, true))
 	var language_picker := OptionButton.new()
 	language_picker.add_item("English")
@@ -3067,7 +3069,7 @@ func _build_menu() -> void:
 	animations.button_pressed = animate_pages
 	animations.toggled.connect(func(enabled: bool): _set_ui_preferences(ui_language, ui_scale, enabled))
 	settings.add_child(animations)
-	var music_panel := _card(page_container,"","",0)
+	var music_panel := _card(views[1],"","",0)
 	var music_ui := MusicUI.new()
 	music_ui.language = ui_language
 	music_panel.add_child(music_ui)

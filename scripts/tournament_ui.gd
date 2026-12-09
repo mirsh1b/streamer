@@ -16,7 +16,8 @@ static func build(ui) -> void:
 	var c: Dictionary = ui.career
 	var s := Cups.state(c)
 	ui._add_page_header("COMPETITION / EU CIRCUIT", "Tournament centre", "One circuit. Three tiers. Group matches are BO1; the top two clubs reach a BO3 final.")
-	var overview := Design.accent_card(ui, ui.page_container, "YOUR TOURNAMENT CAREER", UIStrings.career_status(ContractData.status(c),ui.ui_language), Design.CYAN)
+	var pages := UIStrings.workspace_tabs(ui,ui.page_container,"TournamentWorkspace",["Обзор","Турниры","Архив"] if ui.ui_language=="ru" else ["Overview","Events","Archive"])
+	var overview := Design.accent_card(ui, pages[0], "YOUR TOURNAMENT CAREER", UIStrings.career_status(ContractData.status(c),ui.ui_language), Design.CYAN)
 	overview.name = "CyberTournamentSummary"
 	var metrics := Design.row(overview, Design.width(ui)>=620.0, 5)
 	Design.metric(ui,metrics,"TITLES",str(s["player_titles"]),Design.GOLD)
@@ -37,9 +38,8 @@ static func build(ui) -> void:
 	actions.add_child(advance)
 	actions.add_child(ui._button("AWARDS", Callable(ui, "_show_page").bind("AWARDS"), false))
 	actions.add_child(ui._button("CLUB RANKINGS", Callable(ui, "_show_page").bind("CLUBS"), false))
-	var workspace := Design.row(ui.page_container,Design.width(ui)>=950.0)
-	var events_col := Design.column(workspace,2.1)
-	var rail := Design.column(workspace,1.0)
+	var events_col := UIStrings.bounded_list(pages[1],340,"TournamentEventPages")
+	var rail := pages[2]
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):
 			var card := Design.accent_card(ui,events_col,Cups.TITLES[i].to_upper(),ui._t("T%d  /  START DAY %d") % [3-i,s["next_start"]],_tier_color("T%d" % (3-i)))
@@ -77,8 +77,9 @@ static func build(ui) -> void:
 			_line(ui, card, _loc(ui,"Final on day %d · BO3","Финал в день %d · BO3") % (int(e["start"])+3), ui.MUTED)
 	var history := Design.accent_card(ui,rail,"PAST CHAMPIONS","LAST 30 COMPLETED CUPS",Design.PINK)
 	history.name = "CyberCupArchive"
+	var archive_rows := UIStrings.bounded_list(history,285,"TournamentArchiveRows")
 	for e in s["archive"]:
-		_line(ui, history, _loc(ui,"%s #%d · %s · $%d club prize","%s #%d · %s · $%d призовых") % [e["name"], e["edition"], Pro.team(e["champion"])["name"], roundi(float(e["prize"])*0.6)], ui.TEXT)
+		_line(ui, archive_rows, _loc(ui,"%s #%d · %s · $%d club prize","%s #%d · %s · $%d призовых") % [e["name"], e["edition"], Pro.team(e["champion"])["name"], roundi(float(e["prize"])*0.6)], ui.TEXT)
 	if s["archive"].is_empty():
 		_line(ui, history, "No completed events yet.", ui.MUTED)
 

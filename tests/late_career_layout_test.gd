@@ -154,7 +154,13 @@ func _run() -> void:
 								for row in role_pager.body.get_children():
 									if row.is_visible_in_tree(): role_rows[row.get_instance_id()]=true
 							assert(role_rows.size()==5,"Every role action must remain reachable")
-			if sections.is_empty(): await measure(page.to_lower())
+			if sections.is_empty():
+				var tabs := game.find_child("CyberOverview" if page=="OVERVIEW" else "AnnualAwardsTabs",true,false) as TabContainer
+				if tabs!=null and page in ["OVERVIEW","AWARDS"]:
+					for index in range(tabs.get_tab_count()):
+						tabs.current_tab=index
+						await measure(page.to_lower()+"-"+str(index),true)
+				else: await measure(page.to_lower())
 		assert(not longest_id.is_empty())
 		game.call("_open_profile",longest_id)
 		await settle()
@@ -165,7 +171,7 @@ func _run() -> void:
 			if views==null: continue
 			for index in range(views.get_tab_count()):
 				views.current_tab=index
-				await measure("profile-"+tab.to_lower()+"-"+str(index))
+				await measure("profile-"+tab.to_lower()+"-"+str(index),true)
 				var label := game.find_child("PlayerBiography",true,false) as Label
 				if label!=null and label.is_visible_in_tree():
 					assert(str(label.get_meta("full_text",label.text))==longest)

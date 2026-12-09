@@ -72,10 +72,21 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var condition := Form.ensure(p)
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
+	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
+	var summary: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	summary.add_theme_constant_override("separation",20 if wide else 6)
+	panel.add_child(summary)
+	var identity_column := VBoxContainer.new()
+	identity_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(identity_column)
+	var performance := VBoxContainer.new()
+	performance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	performance.add_theme_constant_override("separation",6)
+	summary.add_child(performance)
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation",10)
-	panel.add_child(identity)
-	identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(112,112)))
+	identity_column.add_child(identity)
+	identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(104,104)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
@@ -104,7 +115,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
-	panel.add_child(rating_row)
+	performance.add_child(rating_row)
 	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),26,Color("#ff8b38"),true)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
@@ -116,20 +127,20 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var stats := HFlowContainer.new()
 	stats.add_theme_constant_override("h_separation",12)
-	panel.add_child(stats)
+	performance.add_child(stats)
 	label(ui,stats,"RATING %s" % ("%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—"),15,CYAN,true)
 	label(ui,stats,"K/D %s" % ("%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
 	label(ui,stats,"ADR %s" % ("%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—"),13,WHITE,true)
 	label(ui,stats,"WR %s" % ("%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
 	var gauges := HBoxContainer.new()
 	gauges.add_theme_constant_override("separation",4)
-	panel.add_child(gauges)
+	performance.add_child(gauges)
 	var freshness := Form.freshness(condition)
 	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
 		var gauge := Graph.new()
 		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
 		gauges.add_child(gauge)
-	label(ui,panel,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
+	label(ui,performance,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
 
 # The biography is a separate, compact, responsive card. Keep live stats and
 # the lifetime chronicle independent of this static background information.
@@ -183,7 +194,7 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 	panel.name = "ProfileAttributes"
 	var table := GridContainer.new()
 	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table.columns = 2 if ui.page_scroll.size.x>=1000.0 else 1
+	table.columns = 2 if ui.page_scroll.size.x>=800.0 else 1
 	table.add_theme_constant_override("h_separation",16)
 	panel.add_child(table)
 	for group in [Attributes.MECHANICS,Attributes.MENTAL]:
@@ -202,6 +213,10 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 			skill_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			Layout.readable_label(skill_label)
+			var meter: ProgressBar = ui._progress(value,color(value))
+			meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meter.custom_minimum_size.x = 50
+			row.add_child(meter)
 			var number := label(ui,row,"%.1f" % value,14,color(value),true)
 			number.autowrap_mode = TextServer.AUTOWRAP_OFF
 			number.custom_minimum_size.x = 52

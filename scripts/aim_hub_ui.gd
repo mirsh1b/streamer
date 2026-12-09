@@ -166,6 +166,7 @@ static func _tab_name(ui, tab: String) -> String:
 static func subviews(ui,parent: Control,key: String,titles: Array) -> Array:
 	var tabs := TabContainer.new()
 	tabs.name = key+"Views"
+	tabs.use_hidden_tabs_for_min_size = false
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(tabs)
 	var views: Array = []
@@ -393,9 +394,16 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	var bracket := panel(parent, _localized(ui,"TOURNAMENT BRACKET","СЕТКА ТУРНИРА"))
 	bracket.name = "AimCupBracket"
 	var stages := cup_pairs(cup)
-	var compact := true
-	var headers := row(bracket,10)
 	var captions := [_localized(ui,"Round of 16","1/8 финала"),_localized(ui,"Quarterfinal","Четвертьфинал"),_localized(ui,"Semifinal","Полуфинал"),_localized(ui,"Final · BO3","Финал · BO3")]
+	if ui.get_viewport_rect().size.y<820.0 and stages[0].size()>4:
+		var stages_views := subviews(ui,bracket,"AimBracketStage",captions.slice(4-stages.size()))
+		for index in range(stages.size()):
+			var grid := GridContainer.new()
+			grid.columns = 4 if ui.get_viewport_rect().size.x>=1060.0 else 2
+			stages_views[index].add_child(grid)
+			for pair in stages[index]: _bracket_pair(ui,grid,pair,cup)
+		return
+	var headers := row(bracket,10)
 	for caption in captions.slice(4-stages.size()):
 		var h := label(caption, 12, MUTED, true)
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -409,33 +417,37 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 			cellbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			cellbox.alignment = BoxContainer.ALIGNMENT_CENTER
 			col.add_child(cellbox)
-			var mine: bool = pair.get("a","") == "you" or pair.get("b","") == "you"
-			var c := panel(cellbox,"",ORANGE if mine else LINE,Color("#302319") if mine else ALT,2 if compact else 3)
-			c.add_theme_constant_override("separation",0 if compact else 2)
-			var scores: PackedStringArray = str(pair.get("score","—:—")).split(":")
-			for i in range(2):
-				var id := str(pair.get("a" if i==0 else "b",""))
-				var r := row(c,4)
-				if not id.is_empty():
-					avatar(r,ui,id,14 if compact else 16)
-				var projected: bool = id in cup.get("projected",[])
-				var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
-				var n := label(name_for(ui,id)+(" *" if projected else ""),12,tint)
-				n.tooltip_text = name_for(ui,id)+(" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован") if projected else "")
-				n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				r.add_child(n)
-				var score := label(scores[i] if scores.size()==2 else "—",12 if compact else 14,tint)
-				score.custom_minimum_size.x = 24
-				r.add_child(score)
-			if int(pair.get("best_of",1))==3:
-				var scores_by_map: Array[String] = []
-				for map_result in pair.get("maps",[]):
-					scores_by_map.append("%d:%d" % [int(map_result["our_score"]),int(map_result["enemy_score"])])
-				c.add_child(label("BO3"+(" · "+" / ".join(scores_by_map) if not scores_by_map.is_empty() else ""),12,MUTED,true))
+			_bracket_pair(ui,cellbox,pair,cup)
 		if stage<stages.size()-1:
 			var links := BracketLines.new()
 			links.pairs = stages[stage+1].size()
 			body.add_child(links)
+
+static func _bracket_pair(ui,parent: Control,pair: Dictionary,cup: Dictionary) -> void:
+	var compact := true
+	var mine: bool = pair.get("a","") == "you" or pair.get("b","") == "you"
+	var c := panel(parent,"",ORANGE if mine else LINE,Color("#302319") if mine else ALT,2 if compact else 3)
+	c.add_theme_constant_override("separation",0 if compact else 2)
+	var scores: PackedStringArray = str(pair.get("score","—:—")).split(":")
+	for i in range(2):
+		var id := str(pair.get("a" if i==0 else "b",""))
+		var r := row(c,4)
+		if not id.is_empty():
+			avatar(r,ui,id,14 if compact else 16)
+		var projected: bool = id in cup.get("projected",[])
+		var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
+		var n := label(name_for(ui,id)+(" *" if projected else ""),12,tint)
+		n.tooltip_text = name_for(ui,id)+(" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован") if projected else "")
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(n)
+		var score := label(scores[i] if scores.size()==2 else "—",12 if compact else 14,tint)
+		score.custom_minimum_size.x = 24
+		r.add_child(score)
+	if int(pair.get("best_of",1))==3:
+		var scores_by_map: Array[String] = []
+		for map_result in pair.get("maps",[]):
+			scores_by_map.append("%d:%d" % [int(map_result["our_score"]),int(map_result["enemy_score"])])
+		c.add_child(label("BO3"+(" · "+" / ".join(scores_by_map) if not scores_by_map.is_empty() else ""),12,MUTED,true))
 
 static func _cup_stamp(stamp: int) -> String:
 	return Calendar.date_text(floori(float(stamp)/1440.0)+1)+" "+Calendar.clock_text(stamp%1440)
@@ -531,7 +543,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	roster_view.move_child(entrants.get_parent(),0)
 	var roster_grid := GridContainer.new()
 	roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roster_grid.columns = 2 if wide else 1
+	roster_grid.columns = (4 if ui.get_viewport_rect().size.y<820.0 else 2) if wide else 1
 	roster_grid.add_theme_constant_override("h_separation",8)
 	roster_grid.add_theme_constant_override("v_separation",5)
 	entrants.add_child(roster_grid)
@@ -698,7 +710,7 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	cell(r,"Winrate",60,MUTED)
 	cell(r,_localized(ui,"Power","Сила"),54,MUTED)
 	var limit := mini(15,ranks.size())
-	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 15)
+	var page_size := 4 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 15)
 	var pages := maxi(1,ceili(float(limit)/float(page_size)))
 	var current := clampi(int(ui.get_meta("aim_ladder_page",0)),0,pages-1)
 	for i in range(current*page_size,mini(limit,(current+1)*page_size)):

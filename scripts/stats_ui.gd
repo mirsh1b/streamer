@@ -183,7 +183,7 @@ static func build_ladder(ui) -> void:
 			av = float(a[key]) if int(a["count"]) > 0 else -1.0
 			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
 		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
-	var page_size := 5 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
+	var page_size := 3 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)
@@ -235,14 +235,14 @@ static func build_stats(ui) -> void:
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
 	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
-	ui._section_bar("PERSONAL_STATS",[["SUMMARY","Обзор","Overview"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"],["ARCHIVE","Матчи","Matches"],["LAST","Последний матч","Last match"]],"SUMMARY")
+	ui._section_bar("PERSONAL_STATS",[["SUMMARY","Обзор","Overview"],["ELO_TREND","Динамика ELO","ELO trend"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"],["ARCHIVE","Матчи","Matches"],["LAST","Последний матч","Last match"]],"SUMMARY")
 	var summary: VBoxContainer=ui._section_content("SUMMARY")
 	var detail: VBoxContainer=ui._section_content("DETAILS")
 	var records: VBoxContainer=ui._section_content("RECORDS")
 	var map_page: VBoxContainer=ui._section_content("MAPS")
 	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
 	var last_page: VBoxContainer=ui._section_content("LAST")
-	var trend: VBoxContainer = ui._card(summary, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
+	var trend: VBoxContainer = ui._card(ui._section_content("ELO_TREND"), "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
 	graph.language = ui.ui_language
 	trend.add_child(graph)

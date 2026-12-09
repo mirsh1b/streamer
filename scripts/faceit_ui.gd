@@ -774,9 +774,9 @@ static func profile(ui) -> void:
 		Portal.profile_banner(ui,p,rank)
 
 	else:
-		ui._add_page_header("From faceit to legend / PROFILE",str(p["name"]),"")
 		if Accounts.signed_in(ui.career):
-			var controls := HFlowContainer.new()
+			var controls: Container = HBoxContainer.new() if ui.page_scroll.size.x>=820.0 else HFlowContainer.new()
+			controls.add_theme_constant_override("separation",8)
 			ui.page_container.add_child(controls)
 			if id == "you":
 				var avatar_button: Button = ui._button("CHANGE AVATAR",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
@@ -784,6 +784,9 @@ static func profile(ui) -> void:
 				controls.add_child(avatar_button)
 			else:
 				friendship_controls(ui,controls,id)
+				if controls is HBoxContainer:
+					for child in controls.get_children():
+						if child is Label: child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var medical := Injuries.describe(p,int(ui.career.get("day",1)),ui.ui_language=="ru")
 	if not medical.is_empty():
 		var injury_label: Label = ui._label(medical,14,RED,true)
@@ -830,6 +833,8 @@ static func profile(ui) -> void:
 	var analysis: Control=profile_content
 	var extra: Control=profile_content
 	var training: Control=profile_content
+	var metrics: Control=profile_content
+	var maps: Control=profile_content
 	if compact_history:
 		ChronicleUI.build(ui,ui.page_container,p)
 		profile_content=ChronicleUI.details(ui,ui.page_container)
@@ -845,12 +850,22 @@ static func profile(ui) -> void:
 			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
 		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
+		var metrics_index := -1
+		var maps_index := -1
+		if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"]:
+			metrics_index=captions.size()
+			captions.append("Показатели" if ui.ui_language=="ru" else "Metrics")
+		if str(ui.profile_tab)=="ATTRIBUTES":
+			maps_index=captions.size()
+			captions.append("Карты" if ui.ui_language=="ru" else "Maps")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
 		overview=views[0]
 		about=RuntimeUI.bounded_list(views[1],280,"ProfileAboutList")
 		analysis=RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
-		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if views.size()>4 else extra
+		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
+		metrics=views[metrics_index] if metrics_index>=0 else overview
+		maps=views[maps_index] if maps_index>=0 else extra
 		if str(ui.profile_tab)=="SOCIAL" and ui.room_open:
 			(views[0].get_parent() as TabContainer).current_tab=3
 	# Flow layout responds to the actual page width (not the whole window).
@@ -870,7 +885,10 @@ static func profile(ui) -> void:
 	right.custom_minimum_size.x = 360
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.2
-	columns.add_child(right)
+	if not compact_history and not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","FACEIT","SOCIAL"]:
+		(metrics if str(ui.profile_tab)!="SOCIAL" else analysis).add_child(right)
+	else:
+		columns.add_child(right)
 	if ui.faceit_workspace:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
@@ -942,7 +960,7 @@ static func profile(ui) -> void:
 	match str(ui.profile_tab):
 		"FACEIT":
 			var cards := GridContainer.new()
-			cards.columns = 2
+			cards.columns = 3 if not ui.faceit_workspace and ui.page_scroll.size.x>=820.0 else 2
 			cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			right.add_child(cards)
 			ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
@@ -986,7 +1004,7 @@ static func profile(ui) -> void:
 				profile_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				columns.add_child(profile_side)
 				Portal.profile_sidebar(ui,profile_side)
-			ProfileLayout.map_knowledge(ui,extra,development)
+			ProfileLayout.map_knowledge(ui,maps,development)
 			# Keep the existing role training and rest actions available to the controlled player.
 			if id=="you":
 				role_card(ui,training,p,true)
