@@ -20,7 +20,7 @@ func _run() -> void:
 	saves.set("save_path",path)
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	assert(file!=null)
-	file.store_string(JSON.stringify({"player_name":"DMProbe","elo":1550,"day":12}))
+	file.store_string(JSON.stringify({"player_name":"DMProbe","elo":1550,"day":12,"preferred_role":"ENTRY","role_choice_confirmed":true}))
 	file.close()
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1280,720)
@@ -46,6 +46,38 @@ func _run() -> void:
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
 	await _snap("dm-servers")
+	# A completely full server is the worst-case layout; restore the real
+	# simulation roster after exercising the visual fixture.
+	var board := body.find_child("DMScoreboard",true,false) as Tree
+	var sorter := body.find_child("DMRosterSort",true,false) as OptionButton
+	assert(sorter.selected==1 and board.get_column_title(1)=="ELO")
+	var server: Dictionary = DM.state(c)["servers"][int(game.get("dm_server"))]
+	var original: Array = server["rows"]
+	var full: Array = []
+	for n in range(DM.CAPACITY):
+		var player: Dictionary = c["faceit_players"][n].duplicate()
+		player["elo"] = 1000+n*100
+		full.append(DM.row(player,"AK-47"))
+	server["rows"] = full
+	var view := preload("res://scripts/cybershoke_ui.gd")
+	view.refresh(game)
+	await process_frame
+	await process_frame
+	assert(board.get_root().get_child_count()==20)
+	assert(board.get_root().get_first_child().get_text(1)=="2900")
+	var last := board.get_root().get_child(19)
+	assert(last.get_text(1)=="1000")
+	assert(board.get_item_area_rect(last).end.y<=board.size.y,"All 20 DM rows must fit in the table")
+	var scroll := game.get("page_scroll") as ScrollContainer
+	assert(board.get_global_rect().end.y<=scroll.get_global_rect().end.y,"Full DM scoreboard must be above the fold at 1280x720")
+	await _snap("dm-full-20")
+	sorter.select(2)
+	sorter.item_selected.emit(2)
+	assert(board.get_root().get_first_child().get_text(1)=="1000")
+	sorter.select(1)
+	sorter.item_selected.emit(1)
+	server["rows"] = original
+	view.refresh(game)
 	game.call("_dm_tab","RECORDS")
 	await process_frame
 	var filters := ["DMRecordMap","DMRecordWeapon","DMRecordPeriod","DMRecordLevel"]

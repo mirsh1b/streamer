@@ -121,8 +121,8 @@ static func build(ui) -> void:
 	root.theme = platform_theme()
 	var top := row(root)
 	var title := stack(top,1)
-	title.add_child(label("CYBERSHOKE",31,PURPLE))
-	title.add_child(label(localize(ui,"DEATHMATCH / FFA  ·  3 сервера · 24/7","DEATHMATCH / FFA  ·  3 servers · 24/7"),13,MUTED))
+	title.add_child(label("CYBERSHOKE  /  DEATHMATCH",23,PURPLE))
+	title.add_child(label(localize(ui,"FFA · 3 сервера · 24/7","FFA · 3 servers · 24/7"),11,MUTED))
 	var plan := label("",16,PURPLE)
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -148,42 +148,83 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var server_row := row(root)
 	for i in range(DM.MAPS.size()):
 		var selected: bool = ui.dm_server==i
-		var card := panel(server_row,"DM #%02d  ·  %s"%[i+1,DM.MAPS[i]],PURPLE if selected else EDGE)
-		var art := Art.view(Art.map_art(str(DM.MAPS[i])),Vector2(0,84))
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_child(art)
-		var count := label("",13,GREEN)
+		var card := panel(server_row,"",PURPLE if selected else EDGE)
+		card.add_theme_constant_override("separation",3)
+		var frame := card.get_parent() as PanelContainer
+		frame.add_theme_stylebox_override("panel",style(PANEL,PURPLE if selected else EDGE,5))
+		var headline := row(card,6)
+		var map_title := label("DM #%02d · %s"%[i+1,DM.MAPS[i]],13,PURPLE if selected else WHITE)
+		map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		headline.add_child(map_title)
+		var count := label("",12,GREEN)
 		count.name = "DMCount%d"%i
-		card.add_child(count)
-		var access := label("",12,MUTED,true)
+		headline.add_child(count)
+		var access := label("",11,MUTED,false)
 		access.name = "DMAccess%d"%i
 		card.add_child(access)
 		var b := action(card,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		b.custom_minimum_size.y = 25
+		b.add_theme_font_size_override("font_size",12)
+		b.add_theme_stylebox_override("normal",style(Color("#6544b0") if selected else ALT,PURPLE if selected else EDGE,3))
+		b.add_theme_stylebox_override("disabled",style(PANEL,EDGE,3))
 		b.disabled = ui.activity_busy or selected
-	_program_card(ui,root,s)
-	var columns := row(root,10)
-	var roster := panel(columns,localize(ui,"Таблица игроков","Scoreboard") if connected else localize(ui,"Игроки на сервере","Players on server"))
-	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.65
+	var columns := row(root,8)
+	columns.name = "DMMainColumns"
+	var roster := panel(columns)
+	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.8
+	(roster.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(PANEL,EDGE,5))
+	roster.add_theme_constant_override("separation",3)
+	var roster_header := row(roster,6)
+	var roster_title := label(localize(ui,"Таблица игроков","Scoreboard") if connected else localize(ui,"Игроки на сервере","Players on server"),15)
+	roster_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_header.add_child(roster_title)
 	var sorting := OptionButton.new()
-	sorting.add_item(localize(ui,"По умолчанию","Default"))
-	sorting.add_item(localize(ui,"ELO: по убыванию","ELO: highest first"))
-	sorting.add_item(localize(ui,"ELO: по возрастанию","ELO: lowest first"))
-	sorting.select(clampi(int(ui.get_meta("dm_roster_sort",0)),0,2))
-	roster.add_child(sorting)
+	sorting.name = "DMRosterSort"
+	sorting.add_item(localize(ui,"Убийства / K","Kills / K"))
+	sorting.add_item(localize(ui,"ELO ↓","ELO ↓"))
+	sorting.add_item(localize(ui,"ELO ↑","ELO ↑"))
+	sorting.select(clampi(int(ui.get_meta("dm_roster_sort",1)),0,2))
+	sorting.add_theme_font_size_override("font_size",12)
+	for kind in ["normal","hover","pressed"]:
+		sorting.add_theme_stylebox_override(kind,style(ALT,EDGE,3))
+	roster_header.add_child(sorting)
 	sorting.item_selected.connect(func(index: int):
 		ui.set_meta("dm_roster_sort",index)
 		refresh(ui))
-	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else []),"DMScoreboard",300)
+	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else []),"DMScoreboard",0)
+	tree.add_theme_font_size_override("font_size",12)
+	tree.add_theme_font_size_override("title_button_font_size",12)
+	tree.add_theme_constant_override("v_separation",0)
+	tree.add_theme_stylebox_override("panel",style(BG,EDGE,2))
+	for kind in ["title_button_normal","title_button_hover","title_button_pressed"]:
+		tree.add_theme_stylebox_override(kind,style(ALT,EDGE,2))
+	# Size for the maximum roster, not the current occupancy. The board
+	# never jumps when someone joins or leaves the server.
+	var line_height := ceili(tree.get_theme_font("font").get_height(12))
+	tree.custom_minimum_size.y = DM.CAPACITY*(line_height+2)+32
+	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.set_column_expand(0,true)
+	tree.column_title_clicked.connect(func(column: int, mouse_button: int):
+		if mouse_button!=MOUSE_BUTTON_LEFT: return
+		if column==1:
+			var mode := 2 if int(ui.get_meta("dm_roster_sort",1))==1 else 1
+			ui.set_meta("dm_roster_sort",mode)
+			sorting.select(mode)
+			refresh(ui)
+		elif connected and column==3:
+			ui.set_meta("dm_roster_sort",0)
+			sorting.select(0)
+			refresh(ui))
 	for i in range(1,tree.columns):
 		tree.set_column_expand(i,false)
-		tree.set_column_custom_minimum_width(i,60 if i==1 else 45)
+		tree.set_column_custom_minimum_width(i,55 if i==1 else (35 if i==2 else 43))
 	var info := label("",12,MUTED,true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
 	var control := panel(columns,localize(ui,"Тренировка","Training"),PURPLE)
 	(control.get_parent() as Control).size_flags_stretch_ratio = 1.0
+	(control.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(PANEL,PURPLE,6))
+	control.add_theme_constant_override("separation",4)
 	var status := label("",14,GREEN,true)
 	status.name = "DMStatus"
 	control.add_child(status)
@@ -218,7 +259,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 8
 	control.add_child(bar)
-	var stats := label("",22,WHITE,true)
+	var stats := label("",17,WHITE,true)
 	stats.name = "DMSessionStats"
 	control.add_child(stats)
 	var readiness := label("",12,GREEN,true)
@@ -226,7 +267,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	control.add_child(readiness)
 	var gains := label("",13,GREEN,true)
 	gains.name = "DMGains"
-	gains.custom_minimum_size.y = 48
+	gains.custom_minimum_size.y = 36
 	control.add_child(gains)
 	var notice := label(str(ui.dm_notice),12,MUTED,true)
 	notice.name = "DMNotice"
@@ -238,6 +279,8 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
 		var pro := action(control,localize(ui,"К про-игроку · ELITE","Join a pro · ELITE"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
 		pro.disabled = DM.tier(ui.career)!="ELITE" or not DM.reason(ui.career).is_empty() or ui.match_busy
+	# Optional drill details belong below the full roster, never above it.
+	_program_card(ui,root,s)
 
 static func _table(parent: Control,headers: Array,key: String,height: int) -> Tree:
 	var tree := Tree.new()
@@ -426,7 +469,7 @@ static func refresh(ui) -> void:
 	var scroll := scrollbar.value if is_instance_valid(scrollbar) else 0.0
 	tree.clear()
 	var head := tree.create_item()
-	var sort_mode := int(ui.get_meta("dm_roster_sort",0))
+	var sort_mode := int(ui.get_meta("dm_roster_sort",1))
 	if sort_mode in [1,2]:
 		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 			var ea := int(a["elo"])
@@ -434,7 +477,10 @@ static func refresh(ui) -> void:
 			if ea==eb: return str(a["id"])<str(b["id"])
 			return ea>eb if sort_mode==1 else ea<eb)
 	elif connected:
-		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["k"])>int(b["k"]) if a["k"]!=b["k"] else int(a["d"])<int(b["d"]))
+		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			if int(a["k"])!=int(b["k"]): return int(a["k"])>int(b["k"])
+			if int(a["d"])!=int(b["d"]): return int(a["d"])<int(b["d"])
+			return str(a["id"])<str(b["id"]))
 	for p in rows:
 		var item := tree.create_item(head)
 		var own: bool = p["id"]=="you"
@@ -453,7 +499,7 @@ static func refresh(ui) -> void:
 	if is_instance_valid(scrollbar):
 		scrollbar.set_deferred("value",scroll)
 	var info := root.find_child("DMRosterInfo",true,false) as Label
-	info.text = localize(ui,"Убийства, смерти и HS% доступны после подключения.","Kills, deaths and HS% appear after connecting.") if not connected else localize(ui,"LIVE · статистика обновляется каждые 3 игровые минуты.","LIVE · scoreboard updates every 3 career minutes.")
+	info.text = ("%d/%d · " % [rows.size(),DM.CAPACITY])+ (localize(ui,"K/D и HS% после входа","K/D and HS% after joining") if not connected else localize(ui,"LIVE · обновление каждые 3 мин","LIVE · updates every 3 min"))
 	var status := root.find_child("DMStatus",true,false) as Label
 	status.text = localize(ui,"● В ИГРЕ","● CONNECTED") if connected else (localize(ui,"● ОЖИДАНИЕ СЛОТА","● WAITING FOR SLOT") if ui.dm_waiting else localize(ui,"Без ограничений ELO · FFA","Any ELO · FFA"))
 	var energy := root.find_child("DMEnergy",true,false) as Label
