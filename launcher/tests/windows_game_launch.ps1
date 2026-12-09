@@ -22,6 +22,12 @@ Remove-Item (Join-Path $version 'NextRound.pck') -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $fixture 'manifest.json') (Join-Path $data 'current.json') -Force
 $log = Join-Path $data 'game-startup.log'
 Remove-Item $log -ErrorAction SilentlyContinue
+# Control: verify this exact release can reach the menu when started directly.
+$controlLog = Join-Path $fixture 'direct-game.log'
+$control = Start-Process -FilePath $exe -ArgumentList @('--headless','--max-fps','60','--quit-after','300','--log-file',('"' + $controlLog + '"')) -WorkingDirectory $fixture -PassThru
+if (!$control.WaitForExit(60000)) { $control.Kill(); throw 'Direct control game timed out' }
+if ($control.ExitCode -ne 0 -or !(Test-Path $controlLog) -or !(Select-String -Path $controlLog -Pattern 'MENU READY:' -Quiet)) { throw 'Direct game control failed' }
+Write-Host 'PASS: direct Windows control reached MENU READY'
 # Run from a different working directory; the install must be anchored to the
 # launcher executable, including spaces in its parent path.
 $portableLauncher = Join-Path $fixture 'NextRoundLauncher.exe'
@@ -42,6 +48,9 @@ try {
         if (Test-Path $launcherLog) { Get-Content $launcherLog }
         if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content (Join-Path $data 'downloads.log') -Tail 30 }
         Write-Host "Expected portable game: $installedExe; exists: $(Test-Path $installedExe)"
+        Get-CimInstance Win32_Process -Filter "Name='NextRound.exe'" | Select-Object ProcessId,ExecutablePath,CommandLine | Format-List
+        $defaultLog = Join-Path $env:APPDATA "Godot/app_userdata/NEXT ROUND/logs/godot.log"
+        if (Test-Path $defaultLog) { Get-Content $defaultLog -Tail 80 }
         throw 'Installed game never reached MENU READY through launcher'
     }
     if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }

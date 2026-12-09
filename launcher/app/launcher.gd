@@ -19,6 +19,7 @@ var launch_started_ms := 0
 var launch_poll_ms := 0
 var game_ready := false
 var launch_worker: Thread
+var spawn_worker: Thread
 var migration_worker: Thread
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
@@ -173,15 +174,46 @@ func _asset_url(m: Dictionary, name: String) -> String:
 func _open_external(path: String) -> int:
 	return OS.shell_open(path)
 
+# PowerShell Start-Process uses the same native launch route as our successful
+# direct Windows export test. In particular it sets the game's working directory
+# and explicitly shows the GUI instead of inheriting the launcher's hidden state.
+static func _ps_literal(value: String) -> String:
+	return "'"+value.replace("'","''")+"'"
+
+static func _native_spawn(path: String, log_path: String, standalone: bool, headless: bool) -> Dictionary:
+	var shell := OS.get_environment("SystemRoot").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
+	if not FileAccess.file_exists(shell):
+		return {"pid":-1,"error":"Windows PowerShell not found"}
+	var args := '--log-file "'+log_path+'"'
+	if not standalone:
+		args+=' --main-pack "'+path.get_base_dir().path_join("NextRound.pck")+'"'
+	if headless: args+=" --headless --max-fps 60"
+	var command := "$ErrorActionPreference='Stop'; try { $p=Start-Process -FilePath "+_ps_literal(path)+" -WorkingDirectory "+_ps_literal(path.get_base_dir())+" -ArgumentList "+_ps_literal(args)+" -WindowStyle Normal -PassThru; [Console]::WriteLine('NR_GAME_PID='+$p.Id); exit 0 } catch { [Console]::WriteLine($_.Exception.Message); exit 1 }"
+	# EncodedCommand is UTF-16LE. No interpolated user path is interpreted as shell
+	# syntax: every path is a PowerShell single-quoted literal.
+	var encoded := Marshalls.raw_to_base64(command.to_utf16_buffer())
+	var output: Array = []
+	var result := OS.execute(shell,PackedStringArray(["-NoLogo","-NoProfile","-NonInteractive","-EncodedCommand",encoded]),output,true,false)
+	var message := ""
+	for item in output: message+=str(item)
+	if result==0:
+		for line in message.split("\n"):
+			var clean := line.strip_edges()
+			if clean.begins_with("NR_GAME_PID="):
+				var pid := clean.trim_prefix("NR_GAME_PID=").to_int()
+				if pid>0: return {"pid":pid,"error":""}
+	return {"pid":-1,"error":"Start-Process code %d: %s"%[result,message.strip_edges().left(1000)]}
+
 func _start_game(path: String) -> int:
-	if OS.get_name() != "Windows": return -1
-	var args := PackedStringArray(["--log-file",ProjectSettings.globalize_path(GAME_LOG)])
-	# Do not override the embedded pack of a standalone release: launch exactly
-	# the EXE validated in CI. Older split exports still need their external pack.
-	if not U.standalone(local):
-		args.append_array(PackedStringArray(["--main-pack",path.get_base_dir().path_join("NextRound.pck")]))
-	if DisplayServer.get_name()=="headless": args.append("--headless")
-	return OS.create_process(path,args)
+	if OS.get_name()!="Windows": return -1
+	spawn_worker=Thread.new()
+	var result := {"pid":-1,"error":"Cannot start native launch worker"}
+	if spawn_worker.start(Callable(self,"_native_spawn").bind(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless"))==OK:
+		while spawn_worker.is_alive(): await get_tree().process_frame
+		result=spawn_worker.wait_to_finish()
+	spawn_worker=null
+	log_download("Windows Start-Process: "+JSON.stringify(result))
+	return int(result["pid"])
 
 func _game_running() -> bool:
 	return launching or (game_pid>0 and OS.is_process_running(game_pid))
@@ -641,6 +673,7 @@ func curl_fallback(url: String, path: String, size: int, digest: String) -> bool
 
 func _exit_tree() -> void:
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
+	if spawn_worker!=null and spawn_worker.is_started(): spawn_worker.wait_to_finish()
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
 	if curl_pid>0 and OS.is_process_running(curl_pid): OS.kill(curl_pid)
 
@@ -945,7 +978,7 @@ func launch_installed() -> void:
 		return
 	DirAccess.remove_absolute(GAME_LOG)
 	var path := ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe"))
-	game_pid=_start_game(path)
+	game_pid=await _start_game(path)
 	launching=false
 	launch_started_ms=Time.get_ticks_msec()
 	launch_poll_ms=0
@@ -955,7 +988,7 @@ func launch_installed() -> void:
 		log_download("Запуск: PID %d · %s"%[game_pid,path])
 	else:
 		status.text="Не удалось запустить EXE"
-		details.text="Проверь защиту Windows и логи запуска"
+		details.text="Открой папку игры или нажми «Логи»"
 		log_download("Запуск: OS.create_process вернул %d · %s"%[game_pid,path])
 	refresh()
 
