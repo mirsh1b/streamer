@@ -90,6 +90,7 @@ static func normalize(data: Dictionary) -> Dictionary:
 	c.erase("world_fields_checked_v4")
 	c["faceit_accounts"].erase("account_schema_v4")
 	c["living_world"].erase("startup_schema_v3")
+	c["player_mail"] = normalize_mail(c.get("player_mail",{}),int(c["day"]))
 	return c
 
 static func valid_match(match_data: Dictionary) -> bool:
@@ -226,3 +227,31 @@ static func detailed_archive(value: Variant) -> Array:
 		if complete and row.get("won") is bool:
 			rows.append(row)
 	return rows
+
+# Optional mail data must not prevent a valid career from opening. Keep valid
+# letters and recover the serial from their IDs instead of trusting old counters.
+static func normalize_mail(value: Variant,day: int) -> Dictionary:
+	var s: Dictionary = value if value is Dictionary else {}
+	fill(s,{"messages":[],"seen":{},"serial":0,"introduced":false,"salary_by_club":{}})
+	var rows: Array = []
+	var ids := {}
+	var serial := maxi(0,int(s["serial"]))
+	for m in dictionary_rows(s["messages"]):
+		if not compatible(m.get("id"),0) or int(m["id"])<=0 or ids.has(int(m["id"])): continue
+		if not m.get("kind") is String or not m.get("subject") is String: continue
+		fill(m,{"sender":"","detail":"","tag":"","status":"","day":day,"expires":0,"read":false,"archived":false,"terms":{}})
+		m["day"]=maxi(1,int(m["day"]))
+		m["expires"]=maxi(0,int(m["expires"]))
+		for field in ["daily","win_bonus","duration"]:
+			if m["terms"].has(field) and not compatible(m["terms"][field],0): m["terms"][field]=0
+		var id := int(m["id"])
+		ids[id]=true
+		serial=maxi(serial,id)
+		rows.append(m)
+	s["messages"]=rows
+	s["serial"]=serial
+	for k in s["seen"].keys():
+		if not compatible(s["seen"][k],0): s["seen"].erase(k)
+	for k in s["salary_by_club"].keys():
+		if not compatible(s["salary_by_club"][k],0): s["salary_by_club"].erase(k)
+	return s

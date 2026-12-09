@@ -89,7 +89,9 @@ static func sync(c: Dictionary) -> void:
 	for m in s["messages"]:
 		if not m is Dictionary or str(m.get("kind","")) not in ["TRIAL","OFFER"] or not str(m.get("status","")).is_empty(): continue
 		var active := opportunity(c,m)
-		if not active.is_empty(): continue
+		if not active.is_empty():
+			if m.get("terms",{})!=active: m["terms"]=active.duplicate(true)
+			continue
 		if int(m.get("expires",0))<=day: m["status"]="EXPIRED"
 		else: m["status"]="CLOSED"
 

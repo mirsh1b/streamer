@@ -97,5 +97,17 @@ func _initialize() -> void:
 	assert(room_live.state(room_career)["recovery_rooms"].size()==1)
 	assert(room_live.daily_counts(room_career,1)["maps"]==0)
 	assert(not Schema.compatible(INF,0))
+	_check_mail_recovery()
 	print("PASS: malformed nested saves, duplicate live reservations, aim bracket repair, legacy stats and incomplete replay protection.")
 	quit(0)
+
+func _check_mail_recovery() -> void:
+	var c := Data.fresh_career()
+	c["player_mail"]={"serial":"broken","seen":{"bad":null},"messages":[null,{},{"id":12,"kind":"INFO","subject":"NOTICE","day":null,"terms":{"daily":"broken"}},{"id":12,"kind":"INFO","subject":"Duplicate"}]}
+	c=Schema.normalize(c)
+	var mail: Dictionary=c["player_mail"]
+	assert(mail["messages"].size()==1)
+	assert(mail["serial"]==12 and mail["seen"].is_empty())
+	assert(mail["messages"][0]["day"]==c["day"] and mail["messages"][0]["terms"]["daily"]==0)
+	assert(mail["messages"][0]["read"]==false)
+	print("PASS: malformed mailbox recovery preserves valid letters and serial")
