@@ -96,6 +96,11 @@ var clock_label: Label
 var cyber_energy_label: Label
 var cyber_motivation_label: Label
 var cyber_balance_label: Label
+var cyber_energy_bar: ProgressBar
+var cyber_motivation_bar: ProgressBar
+var cyber_energy_group: VBoxContainer
+var cyber_motivation_group: VBoxContainer
+var cyber_notices: Button
 var cyber_layout_band := -1
 var cyber_resize_queued := false
 var calendar_status_label: Label
@@ -363,19 +368,32 @@ func _build_shell() -> void:
 	top_row.add_child(day_top_label)
 	clock_label = _label("08:00", 12, ACCENT, true)
 	top_row.add_child(clock_label)
+	cyber_energy_group = VBoxContainer.new()
+	cyber_energy_group.add_theme_constant_override("separation",2)
+	cyber_energy_group.custom_minimum_size.x = 78
+	top_row.add_child(cyber_energy_group)
 	cyber_energy_label = _label("", 12, CyberDesign.CYAN, true)
-	top_row.add_child(cyber_energy_label)
+	cyber_energy_group.add_child(cyber_energy_label)
+	cyber_energy_bar = _progress(0.0,CyberDesign.CYAN)
+	cyber_energy_group.add_child(cyber_energy_bar)
+	cyber_motivation_group = VBoxContainer.new()
+	cyber_motivation_group.add_theme_constant_override("separation",2)
+	cyber_motivation_group.custom_minimum_size.x = 100
+	top_row.add_child(cyber_motivation_group)
 	cyber_motivation_label = _label("", 12, CyberDesign.PINK, true)
-	top_row.add_child(cyber_motivation_label)
+	cyber_motivation_group.add_child(cyber_motivation_label)
+	cyber_motivation_bar = _progress(0.0,CyberDesign.PINK)
+	cyber_motivation_group.add_child(cyber_motivation_bar)
 	cyber_balance_label = _label("", 12, CyberDesign.GOLD, true)
 	top_row.add_child(cyber_balance_label)
 	var notices := _button("NOTIFICATIONS", Callable(self, "_show_page").bind("INBOX"), false)
+	cyber_notices = notices
 	CyberDesign.action(notices, false)
 	top_row.add_child(notices)
 	# At narrow effective resolutions, keep the clock and energy visible.
 	var available := get_viewport_rect().size.x
 	cyber_balance_label.visible = available >= 1120.0
-	cyber_motivation_label.visible = available >= 930.0
+	cyber_motivation_group.visible = available >= 1030.0
 	notices.clip_text = true
 	notices.custom_minimum_size.x = 38
 	top_title.clip_text = true
@@ -404,7 +422,7 @@ func _build_shell() -> void:
 
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
-	button.icon = VisualAssets.nav_icon(page_id, selected)
+	button.icon = CyberDesign.profile_icon() if page_id=="PROFILE" else VisualAssets.nav_icon(page_id, false)
 	button.add_theme_stylebox_override("normal", CyberDesign.navigation(selected, false))
 	button.add_theme_stylebox_override("hover", CyberDesign.navigation(selected, true))
 	button.add_theme_stylebox_override("pressed", CyberDesign.navigation(true, true))
@@ -431,6 +449,7 @@ func _show_page(page_id: String) -> void:
 	active_page = page_id
 	if page_container == null:
 		return
+	page_container.theme = CyberDesign.page_theme() if CyberDesign.enabled(page_id) else null
 	if page_id in ["FACEIT","PROFILE"]:
 		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
 	else:
@@ -2027,11 +2046,17 @@ func _build_career() -> void:
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
 	_career_line(summary,_t("BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d") % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
-	var career_top := CyberDesign.row(page_container, CyberDesign.width(self)>=1150.0)
-	var dynamic_col := CyberDesign.column(career_top, 1.35)
-	var contract_col := CyberDesign.column(career_top, 1.0)
-	_build_dynamic_career(dynamic_col)
-	var amateur := _card(contract_col,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
+	var wide_career := CyberDesign.width(self)>=1240.0
+	var career_top := CyberDesign.row(page_container, wide_career)
+	var dynamic_col := CyberDesign.column(career_top, 1.45)
+	var goals_col := CyberDesign.column(career_top, 1.0)
+	var contract_col := CyberDesign.column(career_top, 1.1)
+	var career_market_row := CyberDesign.row(page_container, wide_career)
+	var market_col := CyberDesign.column(career_market_row, 1.45)
+	var transfer_col := CyberDesign.column(career_market_row, 1.0)
+	var scout_col := CyberDesign.column(career_market_row, 1.1)
+	_build_dynamic_career(dynamic_col,goals_col,transfer_col)
+	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
 	if deal.is_empty() and s["amateur"].is_empty():
 		var input := LineEdit.new()
 		input.placeholder_text = _t("Team name (2–24 characters)")
@@ -2054,7 +2079,6 @@ func _build_career() -> void:
 			amateur.add_child(cup)
 	var club := _card(contract_col, "CURRENT CONTRACT", "TEAM / ROLE / COACH TRUST", 0)
 	club.name = "CyberContract"
-	contract_col.move_child(club.get_parent().get_parent(),0)
 	if deal.is_empty():
 		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
 	else:
@@ -2085,8 +2109,7 @@ func _build_career() -> void:
 			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", false)
 		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
 			_career_button(club, "RENEW CONTRACT", "renew")
-	var career_market_row := CyberDesign.row(page_container, CyberDesign.width(self)>=880.0)
-	var market := CyberDesign.accent_card(self,career_market_row,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
+	var market := CyberDesign.accent_card(self,market_col,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
 	market.name = "CyberTransferInbox"
 	for offer in ProCareer.offers(career):
 		var tag: String = offer["tag"]
@@ -2109,7 +2132,7 @@ func _build_career() -> void:
 		_career_button(market,"DECLINE ALL OPPORTUNITIES","decline")
 	else:
 		_career_line(market,"No active offers. Scouts evaluate your performances regularly.")
-	var gates := CyberDesign.accent_card(self,career_market_row,"SCOUT REPORT","ELO IS ONLY ONE OF EIGHT FACTORS")
+	var gates := CyberDesign.accent_card(self,scout_col,"SCOUT REPORT","ELO IS ONLY ONE OF EIGHT FACTORS")
 	gates.name = "CyberScouts"
 	for i in range(3):
 		var report := ProCareer.assessment(career,i)
@@ -2132,6 +2155,7 @@ func _build_career() -> void:
 		_career_line(inbox, InterfaceUI.event_text(str(s["events"][i]),ui_language))
 	if s["events"].is_empty():
 		_career_line(inbox, "No messages yet.")
+	page_container.move_child(summary.get_parent().get_parent(),page_container.get_child_count()-1)
 
 func _set_preferred_role(role: String) -> void:
 	if match_busy or activity_busy or not role in Roles.ROLES:
@@ -2298,10 +2322,25 @@ func _refresh_clock() -> void:
 		clock_label.text = Calendar.clock_text(int(s["minute"]))
 	if is_instance_valid(cyber_energy_label):
 		cyber_energy_label.text = "%s %d%%" % [_t("ENERGY"), int(s["energy"])]
+	if is_instance_valid(cyber_energy_bar):
+		cyber_energy_bar.value = float(s["energy"])
+	var motivation: float = float(DynamicCareer.state(career)["motivation"])
 	if is_instance_valid(cyber_motivation_label):
-		cyber_motivation_label.text = "%s %.0f%%" % [_t("MOTIVATION"), float(DynamicCareer.state(career)["motivation"])]
+		cyber_motivation_label.text = "%s %.0f%%" % [_t("MOTIVATION"), motivation]
+	if is_instance_valid(cyber_motivation_bar):
+		cyber_motivation_bar.value = motivation
 	if is_instance_valid(cyber_balance_label):
 		cyber_balance_label.text = "$%d" % int(ContractData.state(career)["balance"])
+	if is_instance_valid(cyber_notices):
+		var social: Dictionary = career.get("faceit_social",{})
+		var pending := 0
+		if FaceitAccounts.signed_in(career):
+			pending = social.get("invites",[]).size()
+			var requests: Dictionary = social.get("friend_requests",{})
+			for entry in requests.values():
+				if entry is Dictionary and entry.get("status","")=="INCOMING":
+					pending += 1
+		cyber_notices.text = _t("NOTIFICATIONS") + (" %d" % pending if pending>0 else "")
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
@@ -2861,7 +2900,7 @@ func _aim_enter_cup() -> void:
 		_save_faceit_social()
 
 
-func _build_dynamic_career(parent: Control) -> void:
+func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_parent: Control) -> void:
 	var d := DynamicCareer.state(career)
 	var ps := ContractData.state(career)
 	var form := Form.ensure(career)
@@ -2877,13 +2916,15 @@ func _build_dynamic_career(parent: Control) -> void:
 	CyberDesign.metric(self,counts,"BREAKTHROUGHS",str(int(d["breakthroughs"])),CyberDesign.GREEN)
 	CyberDesign.metric(self,counts,"CRISES",str(int(d["crises"])),CyberDesign.RED)
 	CyberDesign.metric(self,counts,"COMEBACKS",str(int(d["comebacks"])),CyberDesign.VIOLET)
-	var timeline := CyberDesign.accent_card(self,parent,"CAREER TIMELINE","",CyberDesign.PINK)
-	for index in range(mini(5,d["events"].size())):
+	CyberDesign.separator(card)
+	card.add_child(_label("CAREER TIMELINE",13,CyberDesign.PINK,true))
+	var timeline := card
+	for index in range(mini(4,d["events"].size())):
 		var entry: Dictionary = d["events"][index]
 		_career_line(timeline,"%s %d · %s · %s" % [_t("DAY"),entry["day"],_t(str(entry["kind"])),str(entry.get("detail",""))])
 	if d["events"].is_empty():
 		_career_line(timeline,"No messages yet.")
-	var goals := CyberDesign.accent_card(self,parent,"PERSONAL GOAL","",CyberDesign.VIOLET)
+	var goals := CyberDesign.accent_card(self,goal_parent,"PERSONAL GOAL","",CyberDesign.VIOLET)
 	goals.name = "CyberPersonalGoal"
 	var goal: Dictionary = d["goal"]
 	if goal.get("status","")=="ACTIVE":
@@ -2904,7 +2945,7 @@ func _build_dynamic_career(parent: Control) -> void:
 				continue
 			_career_button(actions,_t(str(DynamicCareer.GOAL_DESCRIPTIONS[kind])),"dynamic_goal",str(kind))
 	_career_line(goals,"%s: %d · %s: %d" % [_t("GOAL COMPLETED"),d["completed"],_t("GOAL MISSED"),d["failed"]])
-	var transfer := CyberDesign.accent_card(self,parent,"TRANSFER REQUEST")
+	var transfer := CyberDesign.accent_card(self,transfer_parent,"TRANSFER REQUEST")
 	transfer.name = "CyberTransferRequest"
 	var request: Dictionary = d["request"]
 	if not request.is_empty():
@@ -2925,7 +2966,7 @@ func _build_dynamic_career(parent: Control) -> void:
 func _cyber_band() -> int:
 	var width := CyberDesign.width(self)
 	var band := 0
-	for boundary in [740.0,760.0,850.0,880.0,1000.0,1150.0,1370.0]:
+	for boundary in [740.0,760.0,850.0,880.0,1000.0,1150.0,1240.0,1370.0]:
 		if width >= float(boundary):
 			band += 1
 	return band
@@ -2936,8 +2977,8 @@ func _cyber_resize() -> void:
 	var available := get_viewport_rect().size.x
 	if is_instance_valid(cyber_balance_label):
 		cyber_balance_label.visible = available >= 1120.0
-	if is_instance_valid(cyber_motivation_label):
-		cyber_motivation_label.visible = available >= 930.0
+	if is_instance_valid(cyber_motivation_group):
+		cyber_motivation_group.visible = available >= 1030.0
 	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:

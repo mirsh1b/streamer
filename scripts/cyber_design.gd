@@ -149,3 +149,44 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 		var detail: Label = ui._label(description, 12, MUTED, false)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(detail)
+
+
+static var _neon_theme: Theme
+
+static func page_theme() -> Theme:
+	if _neon_theme != null:
+		return _neon_theme
+	var skin := BaseUI.make_theme().duplicate() as Theme
+	for kind in ["Button","OptionButton","LineEdit","CheckButton","Label","PopupMenu","ItemList"]:
+		skin.set_color("font_color",kind,WHITE)
+		skin.set_color("font_hover_color",kind,CYAN)
+		skin.set_color("font_pressed_color",kind,CYAN)
+		skin.set_color("font_disabled_color",kind,MUTED.darkened(0.35))
+	for kind in ["Button","OptionButton"]:
+		skin.set_stylebox("normal",kind,BaseUI.surface(ALT,LINE,5))
+		skin.set_stylebox("hover",kind,BaseUI.surface(ALT.lightened(0.05),CYAN,5))
+		skin.set_stylebox("pressed",kind,BaseUI.surface(Color("#12323d"),CYAN,5))
+		skin.set_stylebox("focus",kind,BaseUI.surface(Color.TRANSPARENT,VIOLET,5))
+	skin.set_stylebox("normal","LineEdit",BaseUI.surface(BG,LINE,5))
+	skin.set_stylebox("focus","LineEdit",BaseUI.surface(BG,CYAN,5))
+	skin.set_stylebox("panel","ItemList",BaseUI.surface(BG,LINE,5))
+	skin.set_stylebox("selected","ItemList",BaseUI.surface(Color("#12323d"),CYAN.darkened(0.25),4))
+	skin.set_stylebox("selected_focus","ItemList",BaseUI.surface(Color("#12323d"),CYAN,4))
+	skin.set_stylebox("panel","PopupMenu",panel(VIOLET))
+	skin.set_stylebox("hover","PopupMenu",BaseUI.surface(Color("#12323d"),CYAN,4))
+	for kind in ["HScrollBar","VScrollBar"]:
+		skin.set_stylebox("scroll",kind,BaseUI.surface(BG,LINE.darkened(0.4),3))
+		skin.set_stylebox("grabber",kind,BaseUI.surface(LINE,LINE,3))
+		skin.set_stylebox("grabber_highlight",kind,BaseUI.surface(CYAN.darkened(0.42),CYAN,3))
+		skin.set_stylebox("grabber_pressed",kind,BaseUI.surface(CYAN.darkened(0.25),CYAN,3))
+	_neon_theme = skin
+	return _neon_theme
+
+static var _profile_icon: Texture2D
+
+static func profile_icon() -> Texture2D:
+	if _profile_icon == null:
+		var image := Image.new()
+		if image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="#d6e8f6" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21V18Q4 13 12 13T20 18V21Z"/></g></svg>') == OK:
+			_profile_icon = ImageTexture.create_from_image(image)
+	return _profile_icon

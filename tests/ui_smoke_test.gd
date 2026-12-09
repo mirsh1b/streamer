@@ -38,6 +38,11 @@ func _run() -> void:
 	var overview_box := game.get("page_container") as Control
 	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
 		assert(overview_box.find_child(panel_name,true,false)!=null, "Missing dashboard panel: "+panel_name)
+	assert((game.get("cyber_energy_bar") as ProgressBar).value == float(game.get("career")["calendar"]["energy"]))
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/neon-overview.png") == OK)
 	game.set("match_pacing_scale", 0.05)
 	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 	for size in sizes:

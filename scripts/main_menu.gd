@@ -50,7 +50,7 @@ func _ready() -> void:
 	ui_scale = float(prefs["scale"])
 	animate_pages = bool(prefs["animations"])
 	get_window().content_scale_factor = ui_scale
-	theme = InterfaceUI.make_theme()
+	theme = preload("res://scripts/cyber_design.gd").page_theme()
 	_build_shell()
 	_show_view("HOME")
 

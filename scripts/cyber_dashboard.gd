@@ -12,7 +12,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const AccountModel = preload("res://scripts/faceit_accounts.gd")
 const Stats = preload("res://scripts/career_stats.gd")
 const Graph = preload("res://scripts/elo_graph.gd")
-const SocialUI = preload("res://scripts/faceit_ui.gd")
+const ModerationModel = preload("res://scripts/faceit_moderation.gd")
 
 static func jump(ui, parent: Control, title: String, page: String, primary: bool = false) -> void:
 	parent.add_child(ui._button(title, Callable(ui, "_show_page").bind(page), primary))
@@ -186,7 +186,7 @@ static func live_list(ui, parent: Control, detailed: bool = false) -> void:
 
 static func friends(ui, parent: Control) -> void:
 	var s := Rules.social(ui.career)
-	var contacts: Array = SocialUI._contacts(ui,s,World.live_ids(ui.career)) if AccountModel.signed_in(ui.career) else []
+	var contacts: Array = _contact_preview(ui,s) if AccountModel.signed_in(ui.career) else []
 	var online := 0
 	for contact in contacts:
 		online+=int(contact["status"] in ["ONLINE","PARTY","IN MATCH"])
@@ -238,7 +238,13 @@ static func social_events(ui, parent: Control) -> void:
 	var s := Rules.social(ui.career)
 	var card := Design.accent_card(ui,parent,"REQUESTS & REACTIONS","",Design.PINK)
 	card.name = "CyberSocialEvents"
-	Design.metric(ui,card,"INVITATIONS",str(s["invites"].size()),Design.PINK)
+	var pending := 0
+	for request in s.get("friend_requests",{}).values():
+		if request is Dictionary and request.get("status","")=="INCOMING":
+			pending += 1
+	var counts := Design.row(card,true,4)
+	Design.metric(ui,counts,"FRIEND REQUESTS",str(pending),Design.PINK)
+	Design.metric(ui,counts,"INVITATIONS",str(s["invites"].size()),Design.CYAN)
 	card.add_child(ui._button("INVITATIONS",Callable(ui,"_set_social_tab").bind("INVITES"),false))
 	var count := 0
 	for entry in s.get("dialogue_feed",[]):
@@ -252,3 +258,36 @@ static func social_events(ui, parent: Control) -> void:
 		if count>=3:
 			break
 	card.add_child(ui._button("MESSAGES",Callable(ui,"_set_social_tab").bind("MESSAGES"),true))
+
+
+static func _contact_preview(ui, social: Dictionary) -> Array:
+	var contacts: Array = []
+	var c: Dictionary = ui.career
+	var live := World.live_ids(c)
+	var hour := Rules.queue_hour(c)
+	var day := int(c.get("day",1))
+	for raw in social["friends"]:
+		var id := str(raw)
+		if id in social["blocked"]:
+			continue
+		var p := World.profile(c,id)
+		if p.is_empty():
+			continue
+		var status := "OFFLINE"
+		if ModerationModel.banned(c,id):
+			status = "BANNED"
+		elif ui.party_ids.has(id):
+			status = "PARTY"
+		elif live.has(AccountModel.owner_id(id)):
+			status = "IN MATCH"
+		elif id in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(id,day,hour):
+			status = "ONLINE"
+		var bond: Dictionary = social.get("bonds",{}).get(id,{})
+		contacts.append({"id":id,"name":str(p.get("name",id)),"elo":int(p.get("elo",650)),"status":status,"favorite":bool(bond.get("favorite",false)),"priority":0 if status=="PARTY" else (1 if status=="ONLINE" else (2 if status=="IN MATCH" else 3))})
+	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if bool(a["favorite"]) != bool(b["favorite"]):
+			return bool(a["favorite"])
+		if int(a["priority"]) != int(b["priority"]):
+			return int(a["priority"]) < int(b["priority"])
+		return str(a["name"]) < str(b["name"]))
+	return contacts
