@@ -49,6 +49,7 @@ var incident_history: Array = []
 var incident_seed: int = 0
 var incident_pending: Dictionary = {}
 var incident_career: Dictionary = {}
+var interactive_incidents := false
 
 # The synchronous career path and the live room both drive this same state machine.
 func simulate_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Dictionary = {}) -> Dictionary:
@@ -68,6 +69,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	incident_history = []
 	incident_pending = {}
 	incident_career = {}
+	interactive_incidents = false
 	lobby = lobby.duplicate(true)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
@@ -644,11 +646,11 @@ func _check_incident() -> void:
 	if not incident_pending.is_empty(): return
 	var events: Array = result.get("incidents",[])
 	var board: Array = result.get("scoreboard",[])
-	var found := Incidents.candidate(board,[score[0],score[1]],result["rounds"].size(),incident_seed,events,true)
+	var found := Incidents.candidate(board,[score[0],score[1]],result["rounds"].size(),incident_seed,events,interactive_incidents)
 	if found.is_empty(): return
 	var speaker := str(found["speaker"])
 	var target := str(found["target"])
-	if speaker=="you" or target=="you":
+	if interactive_incidents and (speaker=="you" or target=="you"):
 		incident_pending = found
 		return
 	resolve_incident(found,Incidents.automatic(found,incident_seed))
