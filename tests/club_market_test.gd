@@ -41,6 +41,7 @@ func _initialize() -> void:
 	c["preferred_role"]="ENTRY"
 	c["role_skills"]["ENTRY"]=1.0
 	ps["confidence"]=40
+	c["day"]=5
 	Pro._update_selection(c)
 	assert(int(ps["bench_since"])>0)
 	c["role_skills"]["ENTRY"]=100.0
@@ -48,7 +49,15 @@ func _initialize() -> void:
 	ps["confidence"]=100
 	Pro._update_selection(c)
 	assert(int(ps["bench_since"])==0)
-	assert(Market.lineup(c,"POL",true)[0]["id"]=="you")
+	var five := Market.lineup(c,"POL",true)
+	assert(five[0]["id"]=="you")
+	var lobby := {"ours":five,"theirs":Market.lineup(c,"LBC",false)}
+	Market.prepare_lobby(lobby,"MIRAGE")
+	assert(lobby["role_plan_ours"]["roles"]["you"]=="ENTRY")
+	var occupied := {}
+	for member in five:
+		assert(not occupied.has(member["role"]))
+		occupied[member["role"]]=true
 	c["day"]=100
 	Market.advance(c)
 	used.clear()

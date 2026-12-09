@@ -42,6 +42,10 @@ static func build(ui) -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(info)
 		ui._career_line(info,"CASH $%d · DAILY WAGES $%d" % [b["cash"],Market.wage_bill(c,tag)],true)
+		if int(b["cash"]) < 0:
+			ui._career_line(info,"FINANCIAL DEFICIT — new signings blocked.",true)
+		var projected := Market.SPONSOR[int(b["tier"])]-Market.OPERATIONS[int(b["tier"])]-Market.wage_bill(c,tag)
+		ui._career_line(info,"Projected 7-day operating balance: $%d (excluding transfers and prizes)" % (projected*7))
 		ui._career_line(info,"SPONSORS $%d · PRIZES $%d · WAGES PAID $%d · OPERATIONS $%d" % [b["sponsor"],b["prizes"],b["wages"],b["operations"]])
 		ui._career_line(info,"TRANSFER IN $%d · TRANSFER OUT $%d · BONUSES $%d" % [b["transfer_in"],b["transfer_out"],b["bonuses"]])
 		var starters := {}

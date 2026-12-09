@@ -108,6 +108,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var board: Array = []
 		if not player_tag.is_empty():
 			var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
+			Market.prepare_lobby(lobby,map_name)
 			var result := Sim.new().simulate_match(c, map_name, int(rng.randi()), lobby)
 			a_score = int(result["our_score"])
 			b_score = int(result["enemy_score"])

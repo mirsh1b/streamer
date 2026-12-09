@@ -375,11 +375,13 @@ static func _update_selection(c: Dictionary) -> void:
 		return
 	World.ensure_world(c)
 	var contest := Market.competition(c,str(deal["tag"]))
-	if int(s["bench_since"]) == 0 and (int(s["confidence"]) <= 25 or (int(s["confidence"]) < 65 and float(contest["best"])-float(contest["score"]) > 8.0)):
+	var gap := float(contest["best"])-float(contest["score"])
+	var grace := int(c["day"])-int(deal.get("start",0)) < 3
+	if int(s["bench_since"]) == 0 and (int(s["confidence"]) <= 25 or (not grace and (gap > 12.0 or (int(s["confidence"]) < 65 and gap > 6.0)))):
 		s["bench_since"] = int(c["day"])
 		var rivals: Array = contest["rivals"]
 		note(c,"Lost %s starting spot to %s." % [contest["role"],str(rivals[0]["name"]) if not rivals.is_empty() else "the reserve"])
-	elif int(s["bench_since"]) > 0 and int(s["confidence"]) >= 55 and float(contest["score"]) >= minf(100.0,float(contest["best"])+2.0):
+	elif int(s["bench_since"]) > 0 and int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-2.0:
 		s["bench_since"] = 0
 		note(c,"Won back the starting spot in " + str(contest["role"]))
 
@@ -469,6 +471,9 @@ static func renew(c: Dictionary) -> bool:
 	var deal: Dictionary = s["contract"]
 	if deal.is_empty() or not s["loan"].is_empty() or int(s["confidence"]) < 55 or int(deal["end"]) - int(c["day"]) > 14 or int(c["day"]) >= int(deal["end"]):
 		return false
+	if not Market.affordable(c,str(deal["tag"]),0,0,int(deal.get("win_bonus",0))):
+		note(c,"Club cannot fund a contract extension.")
+		return false
 	deal["end"] = int(deal["end"]) + int(deal["duration"])
 	note(c, "Contract extended with %s." % deal["tag"])
 	return true
@@ -510,7 +515,9 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var enemy_players := lineup(c, theirs, false)
 	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players)}
 	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-	var result := MatchSimulator.new().simulate_match(c, maps[int(c["day"]) % maps.size()], seed_value, lobby)
+	var map_name: String = maps[int(c["day"]) % maps.size()]
+	Market.prepare_lobby(lobby,map_name)
+	var result := MatchSimulator.new().simulate_match(c,map_name,seed_value,lobby)
 	result["opponent"] = theirs["name"]
 	if not trial_match:
 		Market.record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(c["day"]))

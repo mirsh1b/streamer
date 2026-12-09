@@ -57,7 +57,7 @@ static func state(c: Dictionary) -> Dictionary:
 			var roster: Array = []
 			var previous: Array = life.get("clubs",{}).get(tag,{}).get("roster",[])
 			for i in range(maxi(6,previous.size())):
-				var role: String = Roles.ROLES[i % 5]
+				var role: String = Roles.ROLES[i % 5] if i < 5 else Roles.ROLES[posmod(str(tag).hash()+i,5)]
 				var p: Dictionary = {}
 				if i < previous.size():
 					p = index.get(str(previous[i]),{})
@@ -200,9 +200,48 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 			continue
 		var p := _profile(c,str(d["id"]))
 		if not p.is_empty():
-			result.append(p.duplicate(true))
+			var fill := p.duplicate(true)
+			var assigned: Array = []
+			for member in result:
+				assigned.append(str(member.get("role","")))
+			for role in Roles.ROLES:
+				if not role in assigned:
+					fill["role"] = role
+					break
+			result.append(fill)
 			used[p["id"]] = true
 	return result
+
+# Official club roles are selected by the coach, not renegotiated as in FACEIT.
+static func prepare_lobby(lobby: Dictionary, map_name: String) -> void:
+	for side in ["ours","theirs"]:
+		var team: Array = lobby.get(side,[])
+		if team.size() != 5:
+			return
+		var roles := {}
+		var ct := {}
+		var used: Array = []
+		var positions := Roles.positions(map_name).duplicate()
+		for p in team:
+			var id := str(p["id"])
+			var role := str(p.get("role",p.get("preferred_role","ENTRY")))
+			if role in used or not role in Roles.ROLES:
+				for fallback in Roles.ROLES:
+					if not fallback in used:
+						role = fallback
+						break
+			used.append(role)
+			var position := Roles.preferred_ct(map_name,role)
+			if not position in positions:
+				position = str(positions[0])
+			positions.erase(position)
+			p["role"] = role
+			p["role_skill"] = Roles.skill(p,role)
+			p["ct_position"] = position
+			roles[id] = role
+			ct[id] = position
+		lobby["role_plan_"+side] = {"roles":roles,"ct":ct,"friction":0.0,"chat":[],"map":map_name,"commitment":0.0,"reactions":{}}
+
 
 static func strength(c: Dictionary, tag: String) -> float:
 	var five := lineup(c,tag,false)
@@ -238,7 +277,7 @@ static func free_agents(c: Dictionary) -> Array:
 			used[d["id"]] = true
 	var pool: Array = []
 	for p in c.get("faceit_players",[]):
-		if not used.has(p["id"]) and int(p["elo"]) >= 1400:
+		if not used.has(p["id"]) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
