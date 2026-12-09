@@ -96,8 +96,8 @@ func _initialize() -> void:
 		print("OVR_INDIVIDUAL ",JSON.stringify(row))
 	var low_team := float(team_rows[0]["win_pct"])
 	var high_team := float(team_rows[team_rows.size()-1]["win_pct"])
-	var low_player := individual_rows[0]
-	var high_player := individual_rows[individual_rows.size()-1]
+	var low_player: Dictionary = individual_rows[0]
+	var high_player: Dictionary = individual_rows[individual_rows.size()-1]
 	assert(low_team <= 25.0 and high_team >= 80.0 and high_team-low_team >= 55.0,"Full-team OVR gap must decide most maps.")
 	assert(float(high_player["kills_per_map"]) >= float(low_player["kills_per_map"])*1.4,"A 99 OVR player must materially outperform a 34 OVR player.")
 	assert(float(high_player["rating"])-float(low_player["rating"]) >= 0.30,"Individual rating must clearly reflect OVR.")
