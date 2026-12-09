@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ContractData = preload("res://scripts/career_contract_data.gd")
+
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -104,11 +106,11 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
 			var start := stamp(c)
-			var before := int(Pro.state(c)["matches"])
+			var before := int(ContractData.state(c)["matches"])
 			var reserve := Cups.player_reserve(c, int(c["day"]))
 			var allowed := not occupied and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES
 			Cups.advance(c, allowed)
-			var played := maxi(0, int(Pro.state(c)["matches"]) - before)
+			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played

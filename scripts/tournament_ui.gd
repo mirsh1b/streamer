@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ContractData = preload("res://scripts/career_contract_data.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -13,7 +15,7 @@ static func build(ui) -> void:
 	var s := Cups.state(c)
 	ui._add_page_header("COMPETITION / EU CIRCUIT", "Tournament centre", "One circuit. Three tiers. Group matches are BO1; the top two clubs reach a BO3 final.")
 	var overview: VBoxContainer = ui._card(ui.page_container, "YOUR TOURNAMENT CAREER", "", 0)
-	_line(ui, overview, "%s   ·   TITLES %d   ·   PERSONAL PRIZE $%d" % [Pro.status(c), s["player_titles"], s["player_prize"]], ui.ACCENT)
+	_line(ui, overview, "%s   ·   TITLES %d   ·   PERSONAL PRIZE $%d" % [ContractData.status(c), s["player_titles"], s["player_prize"]], ui.ACCENT)
 	_line(ui, overview, "Next competition day: %d  ·  Cups run automatically at 18:00 on scheduled career days." % Cups.upcoming(c), ui.MUTED)
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
@@ -69,7 +71,7 @@ static func clubs(ui) -> void:
 		column.add_child(ui._label("%d POINTS  ·  %d TITLES  ·  %d/%d SERIES WON  ·  $%d PRIZE" % [team["points"], team["titles"], team["wins"], team["series"], team["prize"]], 12, ui.MUTED, false))
 		var roster := HFlowContainer.new()
 		card.add_child(roster)
-		var active: Dictionary = Pro.state(ui.career)["contract"]
-		for p in Pro.lineup(ui.career, Pro.team(team["tag"]), str(active.get("tag", "")) == str(team["tag"]) and int(Pro.state(ui.career)["bench_since"]) == 0):
+		var active: Dictionary = ContractData.state(ui.career)["contract"]
+		for p in Pro.lineup(ui.career, Pro.team(team["tag"]), str(active.get("tag", "")) == str(team["tag"]) and int(ContractData.state(ui.career)["bench_since"]) == 0):
 			roster.add_child(ui._profile_button(str(p["id"]), str(p["name"]), 26, 0))
 	ui.page_container.add_child(ui._button("VIEW TOURNAMENTS", Callable(ui, "_show_page").bind("TOURNAMENTS"), true))

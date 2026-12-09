@@ -432,15 +432,23 @@ func _recent_script_error() -> String:
 	var log := FileAccess.open(path, FileAccess.READ)
 	if log == null:
 		return ""
-	log.seek(maxi(0, log.get_length() - 16000))
+	log.seek(maxi(0, log.get_length() - 131072))
 	var lines := log.get_as_text().split("\n")
 	log.close()
+	var candidates: Array[int] = []
+	for i in range(lines.size()):
+		var entry := str(lines[i])
+		if entry.contains("Parse Error:") or entry.contains("Compile Error:") or entry.contains("Parser Error:"):
+			candidates.append(i)
 	for i in range(lines.size() - 1, -1, -1):
+		if str(lines[i]).contains("SCRIPT ERROR:") and not candidates.has(i):
+			candidates.append(i)
+	for i in candidates:
 		var line := str(lines[i]).strip_edges()
-		if line.contains("SCRIPT ERROR:"):
+		if not line.is_empty():
 			var detail := line
 			for j in range(i + 1, mini(i + 4, lines.size())):
-				if str(lines[j]).contains(".gd:"):
+				if str(lines[j]).contains(".gd:") or str(lines[j]).contains(".gd") and str(lines[j]).contains("at:"):
 					detail += " " + str(lines[j]).strip_edges()
 					break
 			return "\n" + detail.left(360)

@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ContractData = preload("res://scripts/career_contract_data.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -49,8 +51,8 @@ static func build(ui) -> void:
 		ui._career_line(info,"SPONSORS $%d · PRIZES $%d · WAGES PAID $%d · OPERATIONS $%d" % [b["sponsor"],b["prizes"],b["wages"],b["operations"]])
 		ui._career_line(info,"TRANSFER IN $%d · TRANSFER OUT $%d · BONUSES $%d" % [b["transfer_in"],b["transfer_out"],b["bonuses"]])
 		var starters := {}
-		var human: Dictionary = Pro.state(c)["contract"]
-		var include: bool = str(human.get("tag", "")) == tag and int(Pro.state(c)["bench_since"]) == 0
+		var human: Dictionary = ContractData.state(c)["contract"]
+		var include: bool = str(human.get("tag", "")) == tag and int(ContractData.state(c)["bench_since"]) == 0
 		for p in Market.lineup(c,tag,include):
 			starters[p["id"]] = true
 		if include:

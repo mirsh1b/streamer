@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ContractData = preload("res://scripts/career_contract_data.gd")
+
 const Data = preload("res://scripts/game_data.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -82,7 +84,7 @@ static func standings(event: Dictionary) -> Array:
 	return tags
 
 static func _starter(c: Dictionary, a: String, b: String, day: int) -> String:
-	var p := Pro.state(c)
+	var p := ContractData.state(c)
 	var contract: Dictionary = p["contract"]
 	var tag := str(contract.get("tag", ""))
 	if (tag == a or tag == b) and int(p["bench_since"]) == 0 and day < int(contract.get("end", 0)) and day >= int(contract.get("start", 0)):
@@ -124,10 +126,10 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			board = result["scoreboard"]
 			result["opponent"] = second["name"]
 			Pro.record(c, false, result)
-			var career_state := Pro.state(c)
+			var career_state := ContractData.state(c)
 			career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
-			if not Pro.state(c)["history"].is_empty():
-				Pro.state(c)["history"][0]["tournament"] = event["name"]
+			if not ContractData.state(c)["history"].is_empty():
+				ContractData.state(c)["history"][0]["tournament"] = event["name"]
 		else:
 			var chance := clampf(0.5 + (Market.strength(c,a)-Market.strength(c,b)) * 0.035, 0.2, 0.8)
 			var won := rng.randf() < chance
@@ -189,7 +191,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 		# A player receives one share only if he represented this club in the event.
 		if played_tags.has(tag):
 			var personal := roundi(prize * 0.15)
-			var p := Pro.state(c)
+			var p := ContractData.state(c)
 			p["balance"] = int(p["balance"]) + personal
 			Market.post(c,tag,"bonuses",-personal)
 			s["player_prize"] = int(s["player_prize"]) + personal
@@ -231,7 +233,7 @@ static func upcoming(c: Dictionary) -> int:
 	return int(s["next_start"])
 
 static func player_reserve(c: Dictionary, day: int) -> int:
-	var ps := Pro.state(c)
+	var ps := ContractData.state(c)
 	var deal: Dictionary = ps["contract"]
 	var tag := str(deal.get("tag", ""))
 	if tag.is_empty() or int(ps["bench_since"]) > 0 or day >= int(deal.get("end", 0)):

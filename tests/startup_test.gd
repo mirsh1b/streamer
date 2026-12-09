@@ -5,11 +5,17 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const ContractData = preload("res://scripts/career_contract_data.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	assert(Pro.can_instantiate(), "Professional operations script failed to compile.")
+	var contract_probe := {"day": 7, "pro_career": {"balance": 777, "contract": {"tag": "POL"}}}
+	assert(int(Pro.state(contract_probe)["balance"]) == 777)
+	assert(ContractData.status(contract_probe) == "POL / STARTER")
+	assert(int(Pro.state(contract_probe)["contract"]["end"]) > 7)
 	# Check every dependency before touching even the isolated test saves.
 	var directory := DirAccess.open("res://scripts")
 	assert(directory != null)

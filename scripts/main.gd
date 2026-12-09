@@ -1,5 +1,7 @@
 extends Control
 
+const ContractData = preload("res://scripts/career_contract_data.gd")
+
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -148,7 +150,7 @@ func _ready() -> void:
 	FaceitRules.social(career)
 	FaceitRules.sync_season(career)
 	startup_stage = "Restoring professional contract data"
-	ProCareer.state(career)
+	ContractData.state(career)
 	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
@@ -183,6 +185,9 @@ func _initialize_career_market() -> void:
 		push_warning("Club market is incomplete; career remains open. Market data will be retried on access.")
 		return
 	print("Restoring scouting offers")
+	if not ProCareer.can_instantiate():
+		push_error("pro_career.gd failed to compile; contract data retained. Inspect the first parse error.")
+		return
 	ProCareer.scout(career)
 	print("Club market and scouting ready")
 
@@ -272,7 +277,7 @@ func _build_shell() -> void:
 	side_column.add_child(spacer)
 
 	var footer_card := _card(side_column, "PLAYER STATUS", "", 84)
-	career_status_label = _label(ProCareer.status(career), 13, ACCENT, true)
+	career_status_label = _label(ContractData.status(career), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
 	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
 	menu_button.custom_minimum_size.y = 37
@@ -443,7 +448,7 @@ func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), GameData.tier_for_elo(int(career.get("elo", 650)))]
 	day_top_label.text = "%s %02d" % [_t("DAY"), int(career.get("day", 1))]
 	_refresh_clock()
-	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ProCareer.status(career)]
+	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ContractData.status(career)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
@@ -489,7 +494,7 @@ func _build_overview() -> void:
 	var nickname := _label(str(career.get("player_name", "ROOKIE")), 27, TEXT, true)
 	nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity_text.add_child(nickname)
-	identity_text.add_child(_badge(ProCareer.status(career), ACCENT_DARK, ACCENT))
+	identity_text.add_child(_badge(ContractData.status(career), ACCENT_DARK, ACCENT))
 	identity_text.add_child(_label("%s  /  %s" % [FaceitRules.label(int(career["elo"])), str(career["preferred_role"])], 13, MUTED, true))
 	intro.add_child(_button("ENTER FACEIT HUB   →", Callable(self, "_show_page").bind("FACEIT"), true))
 	intro.add_child(_button("CAREER & TRANSFERS   →", Callable(self, "_show_page").bind("CAREER"), false))
@@ -684,7 +689,7 @@ func _build_faceit() -> void:
 
 
 func _build_roster() -> void:
-	if not ProCareer.state(career)["contract"].is_empty():
+	if not ContractData.state(career)["contract"].is_empty():
 		_build_career()
 		return
 	_add_page_header("TEAM / TEMPORARY STACK", "Five players. One shared goal.", "Your first lineup is a pickup squad. Develop your own level, then earn the attention of established teams.")
@@ -755,8 +760,8 @@ func _build_pro_scene() -> void:
 			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
 			var roster_flow := HFlowContainer.new()
 			tier_card.add_child(roster_flow)
-			var contract: Dictionary = ProCareer.state(career)["contract"]
-			var own_club := str(contract.get("tag", "")) == str(team["tag"]) and int(ProCareer.state(career)["bench_since"]) == 0
+			var contract: Dictionary = ContractData.state(career)["contract"]
+			var own_club := str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
 			for member in ProCareer.lineup(career,team,own_club):
 				roster_flow.add_child(_profile_button(str(member["id"]),str(member["name"]),24,0))
 			_add_rule(tier_card)
@@ -1661,12 +1666,12 @@ func _career_action(action: String, tag: String = "") -> void:
 	if match_busy or activity_busy:
 		return
 	if action == "amateur_map":
-		var amateur: Dictionary = ProCareer.state(career)["amateur"]
-		if amateur.is_empty() or not ProCareer.state(career)["contract"].is_empty() or int(career["day"]) < int(amateur["next_day"]):
+		var amateur: Dictionary = ContractData.state(career)["amateur"]
+		if amateur.is_empty() or not ContractData.state(career)["contract"].is_empty() or int(career["day"]) < int(amateur["next_day"]):
 			return
 	if action in ["trial_match", "official"]:
 		var kind := "TRIAL" if action == "trial_match" else "OFFICIAL"
-		var ps := ProCareer.state(career)
+		var ps := ContractData.state(career)
 		var deal: Dictionary = ps["trial"] if action == "trial_match" else ps["contract"]
 		if deal.is_empty() or (action == "trial_match" and bool(deal.get("offer", false))) or (action == "official" and int(ps["bench_since"]) > 0):
 			return
@@ -1727,7 +1732,7 @@ func _career_line(parent: Control, value: String, strong: bool = false) -> void:
 
 
 func _build_career() -> void:
-	var s := ProCareer.state(career)
+	var s := ContractData.state(career)
 	var deal: Dictionary = s["contract"]
 	var trial: Dictionary = s["trial"]
 	var day := int(career["day"])
@@ -1867,7 +1872,7 @@ func _t(value: String) -> String:
 func _build_inbox() -> void:
 	_add_page_header("NOTIFICATIONS", "Career inbox", "Recent match results and club messages.")
 	var club := _card(page_container, "CLUB INBOX", "", 0)
-	var state := ProCareer.state(career)
+	var state := ContractData.state(career)
 	for i in range(mini(12, state["events"].size())):
 		_career_line(club, str(state["events"][i]))
 	if state["events"].is_empty():
@@ -2161,7 +2166,7 @@ func _build_calendar() -> void:
 	grid.columns = 7 if size.x >= 1450.0 else 4
 	grid.add_theme_constant_override("h_separation", 6)
 	week.add_child(grid)
-	var ps := ProCareer.state(career)
+	var ps := ContractData.state(career)
 	var cups := Tournaments.state(career)
 	for i in range(7):
 		var day := week_start + i
