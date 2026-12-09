@@ -1087,6 +1087,30 @@ const VERIFIED = {
     "ru": "Марсело Сеспедес стал частью нового проекта FURIA летом 2023 года. Вместе с FalleN пришёл в состав, который перестраивал систему вокруг опытного ядра KSCERATO и yuurih.",
     "en": "Marcelo Cespedes joined FURIA's new project in summer 2023. Alongside FalleN he entered a roster rebuilding its system around the established core of KSCERATO and yuurih.",
     "source": "https://www.hltv.org/news/36586/stat-check-fallens-furia-project"
+  },
+  "npc_0106": {
+    "name": "nicx",
+    "ru": "Ник Ли вошёл в обновлённый состав Complexity в январе 2025 года. Вместе с Cxzi, Grim, JT и hallzerk провёл 79 карт до августа того же года.",
+    "en": "Nick Lee joined Complexity's rebuilt roster in January 2025. Alongside Cxzi, Grim, JT and hallzerk he played 79 maps through August of that year.",
+    "source": "https://www.hltv.org/stats/teams/lineups/5005/complexity"
+  },
+  "npc_0618": {
+    "name": "aliStair",
+    "ru": "Алистер Джонстон стал одним из героев финала ESL Challenger Atlanta 2024. На решающей Dust2 помог FlyQuest победить BIG, переломив важный раунд четырьмя убийствами.",
+    "en": "Alistair Johnston was one of the heroes of the ESL Challenger Atlanta 2024 final. On the deciding Dust2 he helped FlyQuest beat BIG with a pivotal four-kill round.",
+    "source": "https://www.hltv.org/news/39992/flyquest-defeat-big-to-win-esl-challenger-atlanta"
+  },
+  "npc_0620": {
+    "name": "dexter",
+    "ru": "Кристофер Нонг возглавил австралийский состав FlyQuest, выигравший ESL Challenger Atlanta 2024. Эта победа прервала многолетнюю серию без международных трофеев австралийской сцены.",
+    "en": "Christopher Nong captained FlyQuest to the ESL Challenger Atlanta 2024 title. The victory ended a long international trophy drought for Australian Counter-Strike.",
+    "source": "https://www.hltv.org/news/39992/flyquest-defeat-big-to-win-esl-challenger-atlanta"
+  },
+  "npc_0621": {
+    "name": "Liazz",
+    "ru": "Джей Трегиллгас выступал за FlyQuest на победном ESL Challenger Atlanta 2024. В финале против BIG нанёс в среднем 78,1 урона за раунд.",
+    "en": "Jay Tregillgas represented FlyQuest at its victorious ESL Challenger Atlanta 2024 campaign. In the final against BIG he averaged 78.1 damage per round.",
+    "source": "https://www.hltv.org/matches/2376312/flyquest-vs-big-esl-challenger-atlanta-2024"
   }
 }
 const CUSTOM_FICTION = {
