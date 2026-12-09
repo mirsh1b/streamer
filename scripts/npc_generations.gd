@@ -65,6 +65,17 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	var result := {}
 	for id in external:
 		result[Accounts.owner_id(str(id))] = true
+	# Do not retire a person in an active DM session, human match or duel.
+	var dm: Dictionary = c.get("cybershoke",{})
+	for id in dm.get("ids",{}):
+		if str(id)!="you": result[Accounts.owner_id(str(id))] = true
+	var human: Dictionary = c.get("shared_faceit_queue",{}).get("human",{})
+	for id in human.get("ids",[])+human.get("party",[]):
+		result[Accounts.owner_id(str(id))] = true
+	var now := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	for person in c.get("faceit_players",[]):
+		if int(person.get("npc_activity",{}).get("aim_until",-1))>now:
+			result[str(person["id"])] = true
 	var cup: Dictionary = c.get("aim_hub", {}).get("cup", {})
 	if cup.get("status", "") == "ACTIVE":
 		for id in cup.get("remaining", []):

@@ -1074,7 +1074,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng)
 
-static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> void:
+static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
 	var minute := int(career.get("calendar",{}).get("minute",0)) if end_minute < 0 else end_minute
 	var by_id := {}
@@ -1086,12 +1086,12 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
 		var owner := Accounts.owner_id(id)
-		if not by_id.has(owner): return
+		if not by_id.has(owner): return false
 		var record: Dictionary = Accounts.alias_record(career,id) if id!=owner else by_id[owner]
-		if record.is_empty() or records.has(owner): return
+		if record.is_empty() or records.has(owner): return false
 		records[owner] = record
 		teams[int(row["team"])].append(record)
-	if teams[0].size()!=5 or teams[1].size()!=5: return
+	if teams[0].size()!=5 or teams[1].size()!=5: return false
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
@@ -1120,3 +1120,4 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	Chemistry.record(career,result,day)
 	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng)
 	Moderation.observe_result(career, result, false)
+	return true

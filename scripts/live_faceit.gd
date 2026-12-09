@@ -274,7 +274,14 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 				var began := int(game.get("started_at",ended-1))
 				var played_day := floori(float(began)/1440.0)+1
 				var end_minute := ended-(played_day-1)*1440
-				World.settle_live(career,match_engine.result,played_day,end_minute)
+				if not World.settle_live(career,match_engine.result,played_day,end_minute):
+					# Preserve the room for diagnosis rather than count an unapplied result.
+					var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
+					recovery.append(game)
+					s["recovery_rooms"] = recovery.slice(maxi(0,recovery.size()-20))
+					active.erase(game)
+					simulators.erase(str(game["id"]))
+					continue
 				_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
 				game["ended_at"] = ended
 				game["finished"] = true

@@ -47,8 +47,10 @@ func advance(minutes: int, occupied: bool, excluded: Array) -> void:
 		own_removed+=int(c.get("faceit_season",{}).get("last_reset",0))
 
 func _live_segment(start: int, minutes: int, excluded: Array) -> void:
-	DM.advance(c,start,minutes,excluded)
-	live.advance(c,start,minutes,excluded)
+	var dm_occupied := DM.advance(c,start,minutes,excluded)
+	var reserved := excluded.duplicate()
+	reserved.append_array(dm_occupied)
+	live.advance(c,start,minutes,reserved)
 
 func ledger() -> int:
 	var total := int(c["elo"])
