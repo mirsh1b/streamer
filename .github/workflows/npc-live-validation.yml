@@ -21,6 +21,13 @@ on:
       - 'tests/npc_activity_test.gd'
       - 'tests/live_faceit_test.gd'
       - 'tests/faceit_rules_test.gd'
+      - 'tests/friendship_test.gd'
+      - 'tests/tournaments_test.gd'
+      - 'tests/smoke_test.gd'
+      - 'tests/calendar_test.gd'
+      - 'tests/world_prehistory_test.gd'
+      - 'scripts/soundtrack.gd'
+      - 'tests/audio_shutdown_test.gd'
       - 'tests/presence_consistency_test.gd'
       - 'tests/mixed_party_test.gd'
       - 'scripts/match_simulator.gd'
@@ -33,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test]
+        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -63,3 +70,38 @@ jobs:
           name: ${{ matrix.test }}
           path: test-output/*.log
           if-no-files-found: ignore
+
+  gui-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [audio_shutdown_test, menu_test, ui_smoke_test, release_ui_benchmark]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import project
+        run: godot --headless --path . --import
+      - name: Run graphical regression
+        env:
+          TEST: ${{ matrix.test }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 720s xvfb-run -a -s "-screen 0 3840x2160x24" godot --verbose --rendering-method gl_compatibility --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
+          grep -F 'PASS:' "test-output/$TEST.log"
+          if [[ "$TEST" == audio_shutdown_test ]] && grep -E 'ObjectDB instances were leaked|resources still in use at exit' "test-output/$TEST.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-${{ matrix.test }}
+          path: |
+            test-output/*.log
+            test-output/*.png

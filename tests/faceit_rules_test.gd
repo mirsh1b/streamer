@@ -121,8 +121,15 @@ func _initialize() -> void:
 	career["elo"] = 3000
 	assert(Rules.season_gain(career, World.player_profile(career))==0)
 	# Use a compatible rating for the roster/vote test, independent of NPC schedules.
+	# Explicit cold party ratings: generated starter Elo varies with engine changes.
+	var social_fixture := Rules.social(career)
+	for id in friends:
+		Accounts.owner(career,str(id))["elo"] = 1200
+		var relation := Rules.Dialogue.bond(social_fixture,str(id))
+		relation["trust"] = 40
+		relation["tension"] = 0
 	career["elo"] = 700
-	assert(not Rules.validate_party(career,friends).is_empty(), "Low-Elo player cannot queue with an incompatible party.")
+	assert(not Rules.validate_party(career,friends).is_empty(), "Low-Elo player cannot queue with an incompatible cold party.")
 	career["elo"] = 1000
 	career["calendar"] = {"minute":19*60}
 	assert(Rules.validate_party(career,friends).is_empty(), "Compatible party fixture must pass anti-boosting.")

@@ -83,6 +83,8 @@ func _initialize() -> void:
 	assert(wide_count > 0, "Wide matchmaking should be possible.")
 	assert(FaceitWorld.reward(1800, 2000, true) > FaceitWorld.reward(2000, 1800, true))
 	var party := ["npc_0000", "npc_0001", "npc_0002"]
+	for id in party:
+		FaceitWorld.profile(world_career,id)["elo"] = 1200
 	assert(FaceitWorld.make_lobby(world_career, party, "ANCIENT", 77).is_empty(), "High-Elo player must not boost starter friends.")
 	# Return from the elite matchmaking probe to an Elo compatible with the party.
 	world_career["elo"] = 1000

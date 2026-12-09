@@ -28,9 +28,11 @@ var allow_audio := true
 var audio_available := true
 var player: AudioStreamPlayer
 var persist_timer: Timer
+var _closing := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
 	player = AudioStreamPlayer.new()
 	player.name = "BackgroundMusic"
 	add_child(player)
@@ -65,6 +67,24 @@ func save_preferences() -> bool:
 	if not ok:
 		push_warning("Music preferences could not be saved.")
 	return ok
+
+# Stop playback while the audio server is still processing frames.
+func shutdown() -> void:
+	if _closing:
+		return
+	_closing = true
+	if is_instance_valid(player):
+		player.stop()
+		player.stream = null
+	if is_instance_valid(persist_timer) and not persist_timer.is_stopped():
+		persist_timer.stop()
+		save_preferences()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _closing:
+		shutdown()
+		await get_tree().create_timer(0.2).timeout
+		get_tree().quit()
 
 func _exit_tree() -> void:
 	if is_instance_valid(persist_timer) and not persist_timer.is_stopped():
@@ -134,7 +154,7 @@ func _on_finished() -> void:
 		next_track()
 
 func _start_track() -> void:
-	if not allow_audio or not enabled or not is_instance_valid(player):
+	if _closing or not allow_audio or not enabled or not is_instance_valid(player):
 		return
 	# Imported WAV streams are loaded on demand, not all held in memory.
 	var path: String = TRACKS[track_index]["path"]
