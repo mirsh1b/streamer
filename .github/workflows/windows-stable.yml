@@ -1,136 +1,138 @@
 name: Windows Stable game
 on:
   workflow_run:
-    workflows: ["Godot validation"]
+    workflows: ["Windows EXE - every patch"]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-stable.yml']
+  workflow_dispatch:
 permissions:
-  contents: read
+  actions: read
+  contents: write
 concurrency:
   group: next-round-windows-stable
   cancel-in-progress: false
+
 jobs:
-  build:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      ready: ${{ steps.gate.outputs.ready }}
-      sha: ${{ steps.gate.outputs.sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-      - name: Verify tested commit
-        id: gate
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f export_presets.cfg ]; then echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git fetch origin main
-          git merge-base --is-ancestor HEAD origin/main
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: chickensoft-games/setup-godot@v2
-        if: steps.gate.outputs.ready == 'true'
-        with:
-          version: 4.7.2
-          use-dotnet: false
-          include-templates: true
-      - name: Export verified Windows game
-        if: steps.gate.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/nr-dist"
-          godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-dist/import.log"
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/nr-dist/import.log"; then exit 1; fi
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-dist/world-bake.log"
-          grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-dist/world-bake.log"
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/nr-dist/world-bake.log"; then exit 1; fi
-          godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-dist/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-dist/export.log"
-          test -s "$RUNNER_TEMP/nr-dist/NextRound.exe"
-          test -s "$RUNNER_TEMP/nr-dist/NextRound.pck"
-          python - <<'PY'
-          import hashlib, json, pathlib, os, subprocess
-          dest=pathlib.Path(os.environ["RUNNER_TEMP"])/"nr-dist"
-          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-          notes=subprocess.check_output(["git","log","-8","--format=%s"],text=True).strip()
-          files={}
-          for name in ("NextRound.exe","NextRound.pck"):
-              p=dest/name
-              with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
-              files[name]={"size":p.stat().st_size,"sha256":digest}
-          (dest/"manifest.json").write_text(json.dumps({"commit":sha,"notes":notes,"files":files},ensure_ascii=False),encoding="utf-8")
-          PY
-      - uses: actions/upload-artifact@v4
-        if: steps.gate.outputs.ready == 'true'
-        with:
-          name: NextRoundStable
-          path: ${{ runner.temp }}/nr-dist/
-          if-no-files-found: error
-  windows-smoke:
-    if: needs.build.outputs.ready == 'true'
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: NextRoundStable
-          path: dist
-      - name: Smoke test exported game
-        shell: pwsh
-        run: |
-          $log = Join-Path $PWD "game-windows.log"
-          $p = Start-Process -FilePath "$PWD/dist/NextRound.exe" -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory "$PWD/dist" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
-          if (!(Test-Path $log)) { throw "No runtime log" }
-          Get-Content $log
-          if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Packed game script error" }
-          if (!(Select-String -Path $log -Pattern 'NEXT ROUND BUILD')) { throw "Main menu did not initialize" }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: game-windows-log
-          path: game-windows.log
   publish:
-    needs: [build, windows-smoke]
-    if: needs.build.outputs.ready == 'true'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: NextRoundStable
-          path: dist
-      - name: Publish exact tested version, without downgrading latest
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Choose newest successful Windows build on main
+        id: candidate
         shell: bash
         run: |
           set -euo pipefail
-          sha=$(git rev-parse HEAD)
-          tag="nr-game-$sha"
-          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          if [[ "$latest" == nr-game-* ]]; then
-            previous=$(printf '%s' "$latest" | cut -c9-)
-            if [ "$previous" != "$sha" ] && git merge-base --is-ancestor "$sha" "$previous"; then
+          git fetch origin main
+          # Each successful run includes BOTH export and actual Windows startup.
+          # Re-select on every invocation, so an older delayed event cannot downgrade.
+          candidates=$(gh api "repos/$GH_REPO/actions/workflows/windows-every-patch.yml/runs?branch=main&status=success&per_page=50" --jq '.workflow_runs[] | select(.head_branch=="main" and .conclusion=="success" and .head_repository.full_name==.repository.full_name) | [.id,.head_sha] | @tsv')
+          mkdir -p "$RUNNER_TEMP/nr-publish"
+          while IFS=$'\t' read -r run sha; do
+            [[ "$run" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            git merge-base --is-ancestor "$sha" origin/main || continue
+            # Explicitly verify the two jobs, rather than trusting a skipped job.
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="success") | .name] | join(",")')
+            [[ ",$jobs," == *,export,* && ",$jobs," == *,windows-smoke,* ]] || continue
+            if ! gh run download "$run" --name "NextRound-Windows-$sha" --dir "$RUNNER_TEMP/nr-publish"; then
+              rm -f "$RUNNER_TEMP/nr-publish/NextRound.exe" "$RUNNER_TEMP/nr-publish/manifest.json"
+              continue
+            fi
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            echo "Using Windows-tested artifact $run at $sha"
+            exit 0
+          done <<< "$candidates"
+          echo "::error::No downloadable Windows-tested main artifact found"
+          exit 1
+      - name: Verify artifact and prepare backwards-compatible launcher assets
+        env:
+          SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, pathlib, shutil, struct, subprocess
+
+          dest = pathlib.Path(os.environ["RUNNER_TEMP"]) / "nr-publish"
+          exe = dest / "NextRound.exe"
+          original = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+          sha = os.environ["SOURCE_SHA"]
+          assert original["commit"] == sha and original["standalone"] is True
+          def info(path):
+              with path.open("rb") as f:
+                  return {"size": path.stat().st_size, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
+          assert info(exe) == original["files"]["NextRound.exe"], "Artifact hash mismatch"
+          with exe.open("rb") as f:
+              assert f.read(2) == b"MZ"
+              f.seek(0x3c)
+              pe = struct.unpack("<I", f.read(4))[0]
+              f.seek(pe)
+              assert f.read(4) == b"PE\0\0" and struct.unpack("<H", f.read(2))[0] == 0x8664
+              # Godot appends the embedded PCK length and GDPC marker.
+              f.seek(-12, 2)
+              length = struct.unpack("<Q", f.read(8))[0]
+              assert f.read(4) == b"GDPC"
+              start = exe.stat().st_size - 12 - length
+              assert 0 < start and 4 < length < 4_000_000_000
+              f.seek(start)
+              assert f.read(4) == b"GDPC"
+              f.seek(start)
+              with (dest / "NextRound.pck").open("wb") as out:
+                  remaining = length
+                  while remaining:
+                      chunk = f.read(min(remaining, 1024 * 1024))
+                      assert chunk, "Truncated embedded pack"
+                      out.write(chunk)
+                      remaining -= len(chunk)
+          notes = subprocess.check_output(["git", "log", "-8", "--format=%s", sha], text=True).strip()
+          manifest = {"commit": sha, "notes": notes, "channel": "windows-smoke-tested",
+                      "files": {name: info(dest / name) for name in ("NextRound.exe", "NextRound.pck")}}
+          (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+          print("PASS: verified exact Windows-tested EXE and extracted matching PCK", sha)
+          PY
+      - name: Publish immutable game release and advance launcher pointer
+        env:
+          SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          SOURCE_RUN: ${{ steps.candidate.outputs.run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/nr-publish"
+          tag="nr-game-$SOURCE_SHA"
+          # Do not use a prerelease or a draft as the launcher's latest release.
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' 2>/dev/null || true)
+          if [[ "$latest" =~ ^nr-game-([0-9a-f]{40})$ ]]; then
+            previous="${BASH_REMATCH[1]}"
+            if [ "$previous" != "$SOURCE_SHA" ] && git -C "$GITHUB_WORKSPACE" merge-base --is-ancestor "$SOURCE_SHA" "$previous"; then
               echo "Newer tested game is already published; skipping older build."
               exit 0
             fi
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then exit 0; fi
-            gh release upload "$tag" dist/NextRound.exe dist/NextRound.pck dist/manifest.json --clobber
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
+              gh release upload "$tag" NextRound.exe NextRound.pck manifest.json --clobber
+            else
+              # Never replace the payload of an already published version.
+              for name in NextRound.exe NextRound.pck manifest.json; do
+                gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$name"
+              done
+              gh release edit "$tag" --latest
+              exit 0
+            fi
           else
-            short=$(git rev-parse --short HEAD)
-            gh release create "$tag" dist/NextRound.exe dist/NextRound.pck dist/manifest.json --draft --target "$sha" --title "NEXT ROUND Stable $short" --notes "Passed Godot validation and exported Windows startup smoke test. Commit: $sha."
+            gh release create "$tag" NextRound.exe NextRound.pck manifest.json --draft --target "$SOURCE_SHA" --title "NEXT ROUND ${SOURCE_SHA:0:7}" --notes "Automatically published from successful Windows export and Windows startup smoke test (Actions run $SOURCE_RUN). Full gameplay validation is independent; this is not a claim that every gameplay test passed. Commit: $SOURCE_SHA."
           fi
-          gh release edit "$tag" --draft=false --latest
+          gh release edit "$tag" --draft=false --prerelease=false --latest
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,url
+          echo "Launcher manifest: https://github.com/$GH_REPO/releases/latest/download/manifest.json" >> "$GITHUB_STEP_SUMMARY"
