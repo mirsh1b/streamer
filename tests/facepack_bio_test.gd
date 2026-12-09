@@ -28,6 +28,9 @@ func _initialize() -> void:
 	assert(Art.character_texture("npc_0030")==null)
 	assert(Art.character_texture("npc_alt_0000_1")==null)
 	assert(Bio.describe({"id":"npc_0023"},"ru")["kind"]=="VERIFIED")
+	var verified_ru := {}
+	var verified_en := {}
+	var min_real_length := 10000
 	var fictional_ru := {}
 	var fictional_en := {}
 	var factual_count := 0
@@ -44,18 +47,30 @@ func _initialize() -> void:
 		if is_real:
 			assert(ru["kind"] in ["VERIFIED","REFERENCE"])
 			if ru["kind"]=="VERIFIED":
-				assert(not str(ru["source"]).is_empty())
+				var entry: Dictionary = Bio.VERIFIED[id]
+				var expected := str(Nicknames.NAMES[slot]) if slot < Streamers.BASE_POPULATION else str(Streamers.lookup_profile(id).get("name",""))
+				assert(str(entry["name"]).to_lower()==expected.to_lower(),"Biography identity mismatch: "+id)
+				assert(str(ru["source"]).begins_with("https://") and ru["source"]==en["source"])
+				assert(not verified_ru.has(ru["text"]) and not verified_en.has(en["text"]),"Duplicate real biography: "+id)
+				assert(Bio.describe({"id":id,"is_alias":true},"ru")["kind"]=="PRIVATE")
+				assert(Bio.describe({"id":id,"is_alias":true},"en")["kind"]=="PRIVATE")
+				verified_ru[ru["text"]]=true
+				verified_en[en["text"]]=true
+				min_real_length=mini(min_real_length,str(ru["text"]).length())
 				factual_count += 1
 			else:
 				assert(str(ru["text"]).contains("NEXT ROUND"))
 				reference_count += 1
 		else:
 			assert(ru["kind"]=="FICTION")
+			assert(str(ru["text"]).length()>=120 and str(en["text"]).length()>=120,"Fictional lore too short: "+id)
 			assert(not fictional_ru.has(ru["text"]) and not fictional_en.has(en["text"]))
 			fictional_ru[ru["text"]] = true
 			fictional_en[en["text"]] = true
 	assert(factual_count+reference_count+fictional_ru.size()==Streamers.TOTAL)
 	assert(factual_count==396 and reference_count==0 and fictional_ru.size()==634)
+	assert(Bio.VERIFIED.size()==396 and verified_ru.size()==396 and verified_en.size()==396)
+	print("BIOGRAPHY AUDIT: 396 stable identities, unique bilingual texts, HTTPS sources, alias privacy; shortest real RU text=",min_real_length)
 	assert(Bio.describe({"id":"npc_9000999"},"ru")["kind"]=="FICTION")
 	assert(Bio.describe({"id":"npc_alt_0000_1"},"en")["kind"]=="PRIVATE")
 	print("LORE COVERAGE: ",factual_count," verified, ",reference_count," reference, ",fictional_ru.size()," distinct fictional")
