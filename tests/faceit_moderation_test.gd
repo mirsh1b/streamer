@@ -20,7 +20,10 @@ func _initialize() -> void:
 	assert(not Accounts.can_investigate(c, id, "ASK"))
 	assert(Accounts.investigate_method(c, id, "HISTORY"))
 	assert(not Accounts.investigate_method(c, id, "STYLE"))
-	Rules.set_friend(c, id, true)
+	social["shared_matches"][id] = {"played":6,"wins":5,"recent":[],"conflicts":0}
+	social["bonds"][id] = {"trust":85}
+	social["friend_requests"][id] = {"status":"INCOMING","due":int(c["day"])+3}
+	assert(Rules.respond_friend(c,id,true))
 	for day in range(2, 60):
 		if not str(Accounts.investigation(c, id)["revealed"]).is_empty():
 			break
