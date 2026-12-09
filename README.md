@@ -159,3 +159,7 @@ Separate from annual professional awards. Every 182 days the season leaderboard 
 ## Compact desktop interface
 
 The shared UI now uses shorter navigation, compact cards, smaller margins and denser tables. The career overview places form/condition and Elo trend side by side. Interface settings support 70–120% scaling, with 90% as the default. Old scale preferences are reduced by ten percentage points on first migration; career save files and progression are unchanged.
+
+## Dynamic Career
+
+The Transfers page tracks motivation, career crises, breakthroughs and recoveries. Motivation influences human match power (−7 to +3) and training efficiency (65–115%). Pick one 14-day goal; recovery actions restore motivation twice per day, while comeback goals require strong competitive performances. Transfer requests resolve after three days, can be withdrawn, and approved requests reduce club-paid buyout by 35% and allow lower-tier scouting. Trial, bench, loan, release and signing events are recorded in the career inbox. The original contract ledger and save slots are preserved. Run `godot --headless --path . --script res://tests/dynamic_career_test.gd`.

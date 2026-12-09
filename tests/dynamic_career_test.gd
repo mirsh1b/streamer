@@ -5,6 +5,8 @@ const Ledger = preload("res://scripts/career_contract_data.gd")
 
 func _initialize() -> void:
 	var c := {"day":10,"player_name":"Probe","skill":50.0}
+	assert(is_zero_approx(D.modifier(c)))
+	assert(not c.has("dynamic_career"), "Match power lookup must not mutate career.")
 	var s := D.state(c)
 	assert(D.choose_goal(c,"DEVELOPMENT"))
 	assert(not D.choose_goal(c,"FACEIT FORM"))
@@ -31,6 +33,9 @@ func _initialize() -> void:
 	D.tick(c)
 	assert(D.transfer_approved(c))
 	assert(D.transfer_fee(c)==650)
+	assert(D.withdraw_request(c))
+	assert(D.transfer_fee(c)==1000)
+	assert(not D.request_transfer(c))
 	D.released(c,"POL","test")
 	ps["contract"]={}
 	assert(not D.transfer_approved(c))

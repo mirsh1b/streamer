@@ -20,6 +20,10 @@ const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color("#73a1c8"), Color("#bfa769")]
 const RU := {
+	"Complete 5 training sessions": "Выполни 5 тренировок",
+	"4 FACEIT matches with rating 1.05+": "4 матча FACEIT с рейтингом 1.05+",
+	"3 trial or official maps with rating 1.00+": "3 карты просмотра или официалки с рейтингом 1.00+",
+	"4 competitive maps with rating 1.05+": "4 соревновательные карты с рейтингом 1.05+",
 	"DYNAMIC CAREER": "ДИНАМИКА КАРЬЕРЫ",
 	"MOTIVATION": "МОТИВАЦИЯ",
 	"MATCH POWER": "ВЛИЯНИЕ НА МАТЧ",

@@ -2067,7 +2067,7 @@ func _train_role(role: String) -> void:
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal: Dictionary = Roles.player_data(career)
 	Roles.train(personal,role,2.4 * DynamicCareer.training_factor(career))
-	Attributes.train_role(career, role)
+	Attributes.train_role(career, role, DynamicCareer.training_factor(career))
 	Form.update(career,"TRAIN",int(career["day"]))
 	ProCareer.tick(career, 6)
 	DynamicCareer.activity(career, "TRAINING")
@@ -2666,6 +2666,7 @@ func _build_dynamic_career(parent: Control) -> void:
 	var goal: Dictionary = d["goal"]
 	if goal.get("status","")=="ACTIVE":
 		_career_line(card,"%s · %s · %d/%d · %s %d" % [_t("PERSONAL GOAL"),_t(str(goal["kind"])),goal["progress"],goal["target"],_t("DAY"),goal["deadline"]],true)
+		_career_line(card, _t(str(DynamicCareer.GOAL_DESCRIPTIONS.get(str(goal["kind"]), ""))))
 		card.add_child(_progress(100.0*float(goal["progress"])/maxf(1.0,float(goal["target"])),ACCENT))
 	else:
 		if not goal.is_empty():
@@ -2678,7 +2679,7 @@ func _build_dynamic_career(parent: Control) -> void:
 				continue
 			if kind=="COMEBACK" and d["phase"]!="CAREER CRISIS" and int(ps["bench_since"])==0 and int(d["released_day"])==0:
 				continue
-			_career_button(actions,_t(str(kind))+" · "+str(DynamicCareer.TARGETS[kind]),"dynamic_goal",str(kind))
+			_career_button(actions,_t(str(DynamicCareer.GOAL_DESCRIPTIONS[kind])),"dynamic_goal",str(kind))
 	_career_line(card,"%s: %d · %s: %d" % [_t("GOAL COMPLETED"),d["completed"],_t("GOAL MISSED"),d["failed"]])
 	var request: Dictionary = d["request"]
 	if not request.is_empty():

@@ -265,12 +265,12 @@ static func _record_peak(data: Dictionary) -> void:
 		data["peak_reached_age"] = int(data["age"])
 		data["peak_age"] = clampi(int(data["age"]), 22, 25)
 
-static func train_role(profile: Dictionary, role: String) -> void:
+static func train_role(profile: Dictionary, role: String, intensity: float = 1.0) -> void:
 	if not ROLE_KEYS.has(role):
 		return
 	var data := ensure(profile)
 	_note_training(data, 0.8)
-	_improve(data, ROLE_KEYS[role], 0.72)
+	_improve(data, ROLE_KEYS[role], 0.72 * clampf(intensity, 0.65, 1.15))
 	profile["skill"] = overall(data)
 
 static func train_npc(profile: Dictionary, role: String, gain: float) -> void:

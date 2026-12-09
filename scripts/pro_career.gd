@@ -223,8 +223,9 @@ static func coach_talk(c: Dictionary, constructive: bool) -> bool:
 	s["coach_relation"] = clampi(int(s["coach_relation"]) + (7 if constructive else -15),0,100)
 	s["professionalism"] = clampf(float(s["professionalism"]) + (2.0 if constructive else -8.0),0.0,100.0)
 	s["confidence"] = clampi(int(s["confidence"]) + (5 if constructive else -12),0,100)
-	if int(s["confidence"]) <= 25:
+	if int(s["confidence"]) <= 25 and int(s["bench_since"]) == 0:
 		s["bench_since"] = int(c["day"])
+		DynamicCareer.event(c, "BENCHED", str(s["contract"]["tag"]))
 	note(c, "Constructive coach meeting." if constructive else "Public disagreement with coach.")
 	return true
 
@@ -616,5 +617,6 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	s["confidence"] = clampi(int(s["confidence"]) + change, 0, 100)
 	if int(s["confidence"]) <= 25 and int(s["bench_since"]) == 0:
 		s["bench_since"] = int(c["day"])
+		DynamicCareer.event(c, "BENCHED", str(deal["tag"]))
 		note(c, "Coach benched you. Train or perform well in FACEIT to regain trust.")
 	_update_selection(c)

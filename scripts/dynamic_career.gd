@@ -4,6 +4,7 @@ const Ledger = preload("res://scripts/career_contract_data.gd")
 const ConditionModel = preload("res://scripts/player_form.gd")
 const GOALS = ["DEVELOPMENT", "FACEIT FORM", "PRO FORM", "COMEBACK"]
 const TARGETS = {"DEVELOPMENT": 5, "FACEIT FORM": 4, "PRO FORM": 3, "COMEBACK": 4}
+const GOAL_DESCRIPTIONS = {"DEVELOPMENT": "Complete 5 training sessions", "FACEIT FORM": "4 FACEIT matches with rating 1.05+", "PRO FORM": "3 trial or official maps with rating 1.00+", "COMEBACK": "4 competitive maps with rating 1.05+"}
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("dynamic_career", {}) if c.get("dynamic_career", {}) is Dictionary else {}
@@ -14,6 +15,12 @@ static func state(c: Dictionary) -> Dictionary:
 		var fallback = defaults[key]
 		if not s.has(key) or (not (old is int or old is float) if fallback is int or fallback is float else typeof(old) != typeof(fallback)):
 			s[key] = fallback
+	var goal: Dictionary = s["goal"]
+	if goal.get("status", "") == "ACTIVE" and (not str(goal.get("kind", "")) in GOALS or not (goal.get("target") is int or goal.get("target") is float) or not (goal.get("progress") is int or goal.get("progress") is float) or not (goal.get("deadline") is int or goal.get("deadline") is float)):
+		s["goal"] = {}
+	var request: Dictionary = s["request"]
+	if request.get("status", "") in ["PENDING", "APPROVED"] and (not request.has("club") or not request.has("expires") or not request.has("decision_day")):
+		s["request"] = {}
 	c["dynamic_career"] = s
 	return s
 
@@ -35,10 +42,18 @@ static func _phase(c: Dictionary, next_phase: String) -> void:
 		s["crises"] = int(s["crises"])+1
 	elif next_phase == "BREAKTHROUGH":
 		s["breakthroughs"] = int(s["breakthroughs"])+1
+		# Scouts may review an emerging player earlier, but normal eligibility still applies.
+		var ps := Ledger.state(c)
+		ps["next_scout"] = mini(int(ps["next_scout"]), int(c.get("day", 1)) + 1)
 	event(c,next_phase)
 
 static func modifier(c: Dictionary) -> float:
-	return clampf((float(state(c)["motivation"])-70.0)*0.10,-7.0,3.0)
+	# Simulation is a read-only consumer, including spectator replay.
+	var raw = c.get("dynamic_career", {})
+	var motivation: float = 70.0
+	if raw is Dictionary and (raw.get("motivation") is int or raw.get("motivation") is float):
+		motivation = float(raw["motivation"])
+	return clampf((motivation-70.0)*0.10,-7.0,3.0)
 
 static func training_factor(c: Dictionary) -> float:
 	return clampf(0.65+float(state(c)["motivation"])*0.005,0.65,1.15)
@@ -160,8 +175,7 @@ static func activity(c: Dictionary, kind: String) -> void:
 		if int(s["recovery_count"])<2:
 			s["recovery_count"]=int(s["recovery_count"])+1
 			_motivate(s,3.0 if kind=="REST" else 4.0)
-			if float(s["motivation"])>=50.0:
-				_goal_step(c,"COMEBACK")
+			# Rest helps motivation; a comeback goal still requires good competitive maps.
 	_evaluate(c)
 
 static func released(c: Dictionary, tag: String, reason: String) -> void:
