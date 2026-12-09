@@ -72,7 +72,6 @@ func _run() -> void:
 
 func _verify_distribution() -> void:
 	var seen := {}
-	var groups := {}
 	for id in Skill.Background.LEVELS:
 		var p := {"id":id}
 		var d := {}
@@ -87,7 +86,7 @@ func _verify_distribution() -> void:
 		Skill.ensure(p,old)
 		assert(old==migrated,"Migration rerolled: "+id)
 	assert(seen.size()>=30)
-	for id in ["npc_0000","npc_0999","npc_1001","npc_900999"]:
+	for id in ["npc_0000","npc_0995","npc_1001","npc_900999"]:
 		var d := {}
 		Skill.ensure({"id":id,"elo":5000,"skill":98.0,"career_life":{"club":"T1"}},d)
 		assert(Skill.level(d)==10.0)

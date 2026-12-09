@@ -11,6 +11,7 @@ on:
       - 'scripts/npc_match_batch.gd'
       - 'tests/match_style_test.gd'
       - 'scripts/pro_game_skill.gd'
+      - 'scripts/pro_game_background.gd'
       - 'tests/pro_game_skill_test.gd'
       - 'tests/pro_career_test.gd'
       - 'scripts/pro_career.gd'
