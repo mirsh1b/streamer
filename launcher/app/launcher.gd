@@ -366,8 +366,17 @@ func update_available() -> bool:
 	return online and U.valid(remote) and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 
 func refresh() -> void:
-	installed_label.text = str(local.get("commit","Не установлена")).left(14)
-	available_label.text = str(remote.get("commit","—")).left(12)
+	# Short IDs are presentation only; equality still uses the complete SHA.
+	var installed_ok := U.valid(local)
+	var remote_ok := online and U.valid(remote)
+	var same_build := installed_ok and remote_ok and local["commit"] == remote["commit"]
+	installed_label.text = str(local["commit"]).left(12) if installed_ok else "Не установлена"
+	available_label.text = str(remote["commit"]).left(12) if remote_ok else "—"
+	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	available_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	installed_label.tooltip_text = str(local["commit"]) if installed_ok else ""
+	available_label.tooltip_text = (("Актуальная версия · " if same_build else "Доступная сборка · ") + str(remote["commit"])) if remote_ok else "Проверка релиза недоступна"
+	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
 	self_button.text = "↻  Установить лаунчер v%d" % int(self_remote["number"]) if self_available() else "↻  Обновить лаунчер"
@@ -553,12 +562,24 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 				range_successes += 1
 				return true
 		DirAccess.remove_absolute(path)
-	http.download_file = path
-	http.timeout = 1800.0
-	http.body_size_limit = size
-	if http.request(url)!=OK: return false
-	var response: Array = await http.request_completed
-	return response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200 and file_matches(path,size,digest)
+	# Retry transient transport failures once; never accept an invalid checksum.
+	for attempt in range(2):
+		DirAccess.remove_absolute(path)
+		http.download_file = path
+		http.timeout = 1800.0
+		http.body_size_limit = size
+		if http.request(url,PackedStringArray(["Accept-Encoding: identity"]))!=OK: return false
+		var response: Array = await http.request_completed
+		var code := int(response[1])
+		if response[0]==HTTPRequest.RESULT_SUCCESS and code==200:
+			return file_matches(path,size,digest)
+		var transient := code==0 or code==408 or code==429 or (code>=500 and code<=599) or code==200
+		if not transient or attempt==1: return false
+		downloading = false
+		details.text = "Сбой сети · повторная попытка"
+		await get_tree().create_timer(1.0).timeout
+		downloading = true
+	return false
 
 func check_remote() -> bool:
 	if busy or _game_running(): return false
@@ -568,7 +589,7 @@ func check_remote() -> bool:
 	http.download_file = ""
 	http.timeout = 20.0
 	http.body_size_limit = 1048576
-	var err := http.request(_release_base() + "latest/download/manifest.json",PackedStringArray(["Accept: application/json"]))
+	var err := http.request(_release_base() + "latest/download/manifest.json",PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
 	var ok := false
 	var missing := false
 	if err == OK:
@@ -583,7 +604,7 @@ func check_remote() -> bool:
 	if not ok: remote = {}
 	busy = false
 	if ok:
-		status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Готово к запуску" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
+		status.text = "Версия зафиксирована · обновление по выбору" if not pinned_commit.is_empty() else ("Установлена актуальная версия" if remote.get("commit") == local.get("commit") else "Доступна проверенная сборка")
 	elif missing and local.is_empty(): status.text = "Стабильная сборка ещё не опубликована"
 	else: status.text = "Релиз недоступен" if local.is_empty() else "Офлайн · можно запустить установленную версию"
 	refresh()
