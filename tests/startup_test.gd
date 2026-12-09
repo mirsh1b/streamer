@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MENU_PATH := "res://scenes/menu.tscn"
+const BuildInfo = preload("res://scripts/build_info.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -11,6 +12,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	print("STARTUP REGRESSION: ", BuildInfo.diagnostic())
 	assert(Pro.can_instantiate(), "Professional operations script failed to compile.")
 	var contract_probe := {"day": 7, "pro_career": {"balance": 777, "contract": {"tag": "POL"}}}
 	assert(int(Pro.state(contract_probe)["balance"]) == 777)

@@ -1,0 +1,52 @@
+name: Startup diagnostic
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official engine
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p test-output
+          curl --fail --location --retry 2 -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-engine
+          chmod +x /tmp/godot-engine/Godot_v4.7.2-stable_linux.x86_64
+          echo /tmp/godot-engine >> "$GITHUB_PATH"
+      - name: Verify script import and saved career startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot_bin=Godot_v4.7.2-stable_linux.x86_64
+          "$godot_bin" --version | tee test-output/engine.log
+          timeout 90s "$godot_bin" --headless --editor --path . --quit 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+          timeout 120s "$godot_bin" --headless --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
+          grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
+      - name: Report first failure
+        if: always()
+        shell: bash
+        run: |
+          echo '### Startup diagnostic' >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          for file in test-output/*.log; do
+            [ -f "$file" ] || continue
+            echo "#### $file" >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+            head -c 10000 "$file" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-diagnostic
+          path: test-output/*.log
+          if-no-files-found: ignore

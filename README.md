@@ -138,3 +138,8 @@ Season boundaries are processed before new-day NPC matches. The calendar records
 
 ## Aim Hub
 Independent 1v1 rating, rifle/pistol/AWP mechanics, eight-player weekly cups, calendar energy and save persistence.
+
+
+## Startup diagnostics
+
+The main menu footer displays the build ID (NR-2026.12.09-R4), Godot version, and a short hash of the career script. If the error line refers to a different source revision, close Godot and open a fresh checkout of main. The project keeps saves in user://, outside the source directory. On Windows, run `powershell -NoProfile -File tools/verify_startup.ps1` from the project directory (select the Godot executable when prompted). It imports the project and runs the isolated startup regression, writing test-output/startup-local.log. The test does not overwrite your real career slots. The independent Startup diagnostic GitHub workflow downloads the official engine directly and captures the import and startup logs.

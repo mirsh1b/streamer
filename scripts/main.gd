@@ -1,5 +1,7 @@
 extends Control
 
+const BuildInfo = preload("res://scripts/build_info.gd")
+
 const ContractData = preload("res://scripts/career_contract_data.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -143,6 +145,7 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 
 func _ready() -> void:
+	print("Career startup: ", BuildInfo.diagnostic())
 	career = SaveManager.load_career()
 	if career.is_empty():
 		startup_stage = "Save could not be read; original files retained"

@@ -3,6 +3,7 @@ extends Control
 const Settings = preload("res://scripts/game_settings.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
+const BuildInfo = preload("res://scripts/build_info.gd")
 const BG := Color("#090e17")
 const PANEL := Color("#121e2c")
 const LINE := Color("#293748")
@@ -179,7 +180,10 @@ func _build_shell() -> void:
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 18)
 	body.add_child(content)
-	frame.add_child(_label("NEXT ROUND     //     THE ROAD TO PRO STARTS HERE", 12, MUTED))
+	var build_label := _label(BuildInfo.diagnostic(), 12, MUTED, true)
+	build_label.tooltip_text = ProjectSettings.globalize_path("res://")
+	frame.add_child(build_label)
+	print("NEXT ROUND BUILD: ", BuildInfo.diagnostic(), " | project: ", ProjectSettings.globalize_path("res://"))
 
 
 func _show_view(view: String) -> void:
@@ -483,7 +487,7 @@ func _career_compile_diagnostic() -> String:
 func _load_failed(reason: String) -> void:
 	transitioning = false
 	SaveManager.leave_slot()
-	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + " Career files retained."
+	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + "\nCareer files retained.\n" + BuildInfo.diagnostic()
 	push_error(status)
 	_show_view("SLOTS")
 
