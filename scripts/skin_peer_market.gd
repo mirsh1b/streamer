@@ -6,9 +6,12 @@ const History = preload("res://scripts/skin_market_history.gd")
 static var _metadata: Dictionary = {}
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
+const MAX_PLAYER_LISTINGS := 10
+const LISTING_DAYS := 14
 
 static func init(s: Dictionary,day: int) -> void:
 	if not s.get("listings") is Dictionary: s["listings"]={}
+	if not s.get("player_listings") is Dictionary: s["player_listings"]={}
 	if not s.get("friend_offer") is Dictionary: s["friend_offer"]={}
 	if not s.has("offer_next"): s["offer_next"]=day+14
 	if not s.has("direct_count"): s["direct_count"]=0
@@ -70,7 +73,9 @@ static func _credit(c: Dictionary,s: Dictionary,id: String,delta: int) -> void:
 
 static func _remove(s: Dictionary,owner: String,id: String,received: int) -> void:
 	_ids(s,owner).erase(id)
-	if owner=="you": return
+	if owner=="you":
+		s["player_listings"].erase(id)
+		return
 	var f: Dictionary = s["npc"][owner]
 	f["sold_skin"]=int(f["sold_skin"])+received
 	f["value"]=maxi(0,int(f["value"])-quote(s,id))
@@ -142,6 +147,7 @@ static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: Rand
 
 static func index(s: Dictionary,active: Dictionary,day: int,liquidate: Callable = Callable()) -> Dictionary:
 	var out := {}
+	prune_player_listings(s,day)
 	var rows: Dictionary = s["listings"]
 	for raw in rows.keys():
 		var owner := str(raw)
@@ -196,12 +202,62 @@ static func listings(c: Dictionary,owner: String = "") -> Array:
 		if not q.is_empty(): result.append(q)
 	return result
 
+# A separate bounded map supports several player listings without changing
+# the NPC one-listing-per-owner index. Posting never transfers ownership.
+static func player_listing_valid(s: Dictionary,id: String,day: int) -> bool:
+	var raw: Variant = s.get("player_listings",{}).get(id,{})
+	if not raw is Dictionary: return false
+	var l: Dictionary = raw
+	return id in s.get("own",[]) and int(l.get("price",0))>0 and day<int(l.get("expires",0))
+
+static func player_listing(c: Dictionary,id: String) -> Dictionary:
+	if not _main(c): return {}
+	var s: Dictionary = c.get("skin_market",{})
+	if not player_listing_valid(s,id,int(c.get("day",1))): return {}
+	return s["player_listings"][id].duplicate()
+
+static func player_listings(c: Dictionary) -> Array:
+	var out: Array=[]
+	if not _main(c): return out
+	for raw in c.get("skin_market",{}).get("player_listings",{}):
+		var q := player_listing(c,str(raw))
+		if not q.is_empty(): out.append(q)
+	out.sort_custom(func(a,b): return int(a["expires"])<int(b["expires"]) if int(a["expires"])!=int(b["expires"]) else str(a["id"])<str(b["id"]))
+	return out
+
+static func prune_player_listings(s: Dictionary,day: int) -> void:
+	var listings: Dictionary = s["player_listings"]
+	for raw in listings.keys():
+		if not player_listing_valid(s,str(raw),day): listings.erase(raw)
+
+static func post_player_listing(c: Dictionary,id: String,amount: int) -> bool:
+	if not _main(c): return false
+	var s: Dictionary = c.get("skin_market",{})
+	var market_price := quote(s,id)
+	if market_price<=0 or not id in s.get("own",[]) or amount<maxi(1,ceili(float(market_price)*0.95)) or amount>floori(float(market_price)*1.5): return false
+	var day := int(c.get("day",1))
+	var current := player_listing(c,id)
+	if not current.is_empty(): return false
+	if player_listings(c).size()>=MAX_PLAYER_LISTINGS: return false
+	s=_market().state(c)
+	prune_player_listings(s,day)
+	s["player_listings"][id]={"id":id,"price":amount,"created":day,"expires":day+LISTING_DAYS}
+	return true
+
+static func cancel_player_listing(c: Dictionary,id: String) -> bool:
+	if player_listing(c,id).is_empty(): return false
+	var s: Dictionary = c["skin_market"]
+	s["player_listings"].erase(id)
+	return true
+
 static func match_listing(c: Dictionary,s: Dictionary,f: Dictionary,buyer: String,id: String,day: int,by_item: Dictionary) -> bool:
 	var candidates: Array = by_item.get(id,[])
-	if candidates.is_empty(): return false
 	var best := ""
 	var best_price := 2147483647
-	var offset := posmod(hash(buyer+str(day)),candidates.size())
+	if _main(c) and not _blocked(c,buyer) and player_listing_valid(s,id,day):
+		best="you"
+		best_price=int(s["player_listings"][id]["price"])
+	var offset := posmod(hash(buyer+str(day)),maxi(1,candidates.size()))
 	# Bounded selection, not all-pairs NPC matching.
 	for i in range(mini(6,candidates.size())):
 		var owner := str(candidates[(offset+i)%candidates.size()])

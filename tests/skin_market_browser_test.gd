@@ -77,6 +77,17 @@ func _run() -> void:
 	search.text=""
 	search.text_changed.emit(search.text)
 	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()==1)
+	var listing_action := page.find_child("SkinMarketListAction",true,false) as Button
+	assert(listing_action!=null)
+	listing_action.pressed.emit()
+	page.call("_post_listing")
+	(page.get("listing_dialog") as ConfirmationDialog).hide()
+	assert(c["skin_market"]["player_listings"].has(key))
+	page.call("_view","my_listings")
+	var cancel := page.find_child("SkinCancel_"+key,true,false) as Button
+	assert(cancel!=null)
+	cancel.pressed.emit()
+	assert(c["skin_market"]["player_listings"].is_empty() and key in c["skin_market"]["own"])
 	page.call("_view","peer")
 	assert(page.get("market_view")=="peer")
 	page.call("_view","offers")

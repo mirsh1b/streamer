@@ -54,6 +54,9 @@ var wide_layout := false
 var compact_layout := false
 var pending_amount := -1
 var pending_mode := ""
+var listing_dialog: ConfirmationDialog
+var listing_price: SpinBox
+var listing_id := ""
 var texture_paths: Dictionary = {}
 const KINDS := ["","rifle","awp","pistol","smg","heavy","knife","gloves"]
 
@@ -100,7 +103,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	if not embedded: ui._pause_clock(false)
 	var memory: Dictionary = ui.get_meta("skin_market_view_state",{}) if embedded else {}
 	market_view = str(memory.get("view","market" if embedded else "inventory"))
-	if not market_view in ["market","inventory","peer","offers","history"]: market_view="market"
+	if not market_view in ["market","inventory","peer","offers","history","my_listings"]: market_view="market"
 	layout_width = ui.get_viewport_rect().size.x
 	if not embedded: layout_width = minf(layout_width,1080.0)
 	wide_layout = embedded and layout_width>=1200.0
@@ -151,6 +154,11 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		peer_button.name="SkinMarketPeer"
 		view_buttons["peer"]=peer_button
 		nav.add_child(peer_button)
+		var my_lots := Button.new()
+		my_lots.name="SkinMarketMyListings"
+		my_lots.pressed.connect(func(): _view("my_listings"))
+		view_buttons["my_listings"]=my_lots
+		nav.add_child(my_lots)
 		inbox_button = Button.new()
 		inbox_button.pressed.connect(func(): _view("offers"))
 		inbox_button.name="SkinMarketOffers"
@@ -333,12 +341,29 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	confirm.cancel_button_text=loc("Отмена","Cancel")
 	confirm.confirmed.connect(_trade)
 	add_child(confirm)
+	listing_dialog=ConfirmationDialog.new()
+	listing_dialog.title=loc("Выставить предмет","List an item")
+	listing_dialog.ok_button_text=loc("Выставить","List item")
+	listing_dialog.cancel_button_text=loc("Отмена","Cancel")
+	listing_dialog.confirmed.connect(_post_listing)
+	add_child(listing_dialog)
+	var listing_box := VBoxContainer.new()
+	listing_dialog.add_child(listing_box)
+	listing_box.add_child(_label(loc("Цена лота, $ · 14 игровых дней","Listing price, $ · 14 game days"),14,INK))
+	listing_price=SpinBox.new()
+	listing_price.name="SkinMarketListingPrice"
+	listing_price.step=1
+	listing_price.custom_minimum_size.x=290
+	listing_box.add_child(listing_price)
+	var listing_note := _label(loc("Предмет останется в инвентаре до покупки. Продажа не гарантирована.","Item stays in your inventory until bought. A sale is not guaranteed."),12,MUTED)
+	listing_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	listing_box.add_child(listing_note)
 	refresh()
 	set_process(embedded)
 
 func _process(_delta: float) -> void:
 	if not embedded or not is_instance_valid(ui) or not is_instance_valid(confirm): return
-	if int(ui.career.get("day",1))!=last_day and not confirm.visible and not ui.match_busy and not ui.activity_busy and not ui.planner_running:
+	if int(ui.career.get("day",1))!=last_day and not confirm.visible and not listing_dialog.visible and not ui.match_busy and not ui.activity_busy and not ui.planner_running:
 		refresh()
 
 func _view(next: String) -> void:
@@ -386,17 +411,22 @@ func refresh() -> void:
 		list.remove_child(child)
 		child.queue_free()
 	if is_instance_valid(inbox_button): inbox_button.text=loc("Предложения (%d)","Offers (%d)") % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
+	if view_buttons.has("my_listings"): view_buttons["my_listings"].text=loc("Мои лоты (%d)","My listings (%d)")%Peer.player_listings(ui.career).size()
 	var catalogue_view := market_view in ["inventory","market"]
 	inspection_panel.visible=catalogue_view
 	facet_panel.visible=catalogue_view
 	sort_picker.visible=catalogue_view
-	query.visible=market_view not in ["offers","history"]
+	query.visible=market_view not in ["offers","history","my_listings"]
 	stock_picker.visible=market_view=="market"
 	affordable_picker.visible=market_view=="market"
 	favorite_picker.visible=owns()
 	if embedded and not owns():
 		finance_label.text=loc("Просмотр каталога. Сделки доступны только с основного аккаунта.","Browse the catalogue. Trading requires the main account.")
 		finance_label.visible=true
+	if market_view=="my_listings":
+		_refresh_my_listings()
+		_remember()
+		return
 	if market_view=="history":
 		_refresh_history()
 		_remember()
@@ -542,6 +572,14 @@ func _show_item(ids: Array) -> void:
 		inspector_footer.add_child(action)
 		if market_view=="inventory":
 			inspector_footer.add_child(_label(loc("Мгновенная продажа · комиссия 5%","Instant sale · 5% fee"),12,MUTED))
+			var lot := Peer.player_listing(ui.career,id)
+			var listing_button := Button.new()
+			listing_button.name="SkinMarketListAction"
+			listing_button.text=loc("Выставить на продажу","List for sale") if lot.is_empty() else loc("Снять лот · $%d","Cancel listing · $%d")%int(lot["price"])
+			listing_button.custom_minimum_size.y=34
+			if lot.is_empty(): listing_button.pressed.connect(_open_listing.bind(id))
+			else: listing_button.pressed.connect(_cancel_listing.bind(id))
+			inspector_footer.add_child(listing_button)
 		elif action.disabled:
 			var reason := loc("Уже в коллекции","Already owned") if ids.has(id) else (loc("Нет в наличии","Sold out") if Market.stock(ui.career,id)<=0 else loc("Недостаточно денег","Insufficient funds"))
 			inspector_footer.add_child(_label(reason,12,MUTED))
@@ -587,7 +625,7 @@ func _trade() -> void:
 		return
 	var market := Market.state(ui.career)
 	var previous := {}
-	for key in ["own","stock","flow","recent","player_history"]:
+	for key in ["own","stock","flow","recent","player_history","player_listings"]:
 		previous[key] = market[key].duplicate(true)
 	for key in ["treasury","volume","transactions"]:
 		previous[key] = market[key]
@@ -761,7 +799,7 @@ func _settle_peer() -> void:
 	var old_npc: Dictionary = market["npc"][owner].duplicate(true)
 	var old_listing: Dictionary = market["listings"].get(owner,{}).duplicate(true)
 	var before := {}
-	for key in ["own","recent","friend_offer","player_history"]: before[key]=market[key].duplicate(true)
+	for key in ["own","recent","friend_offer","player_history","player_listings"]: before[key]=market[key].duplicate(true)
 	for key in ["transactions","volume","direct_count","direct_volume"]: before[key]=market[key]
 	var cash := Market.wallet(ui.career)
 	var ok := false
@@ -974,3 +1012,76 @@ func _refresh_history() -> void:
 			detail.add_child(other)
 		var amount := _label((loc("Оборот $%d","Volume $%d") if not swap.is_empty() else ("−$%d" if received else "+$%d"))%int(entry.get("amount",0)),16,INK if not swap.is_empty() else (Color("#f08484") if received else ACCENT))
 		row.add_child(amount)
+
+func _open_listing(id: String) -> void:
+	if not owns() or not _peer_allowed() or not id in Market.inventory(ui.career,person): return
+	if Peer.player_listings(ui.career).size()>=Peer.MAX_PLAYER_LISTINGS:
+		message.text=loc("Достигнут лимит: 10 активных лотов.","Limit reached: 10 active listings.")
+		return
+	ui._pause_clock(false)
+	listing_id=id
+	var price := Market.price(ui.career,id)
+	listing_price.min_value=maxi(1,ceili(float(price)*0.95))
+	listing_price.max_value=floori(float(price)*1.5)
+	listing_price.value=price
+	listing_dialog.title=loc("Выставить: ","List: ")+str(Market.item(id).get("name",id))
+	listing_dialog.popup_centered()
+
+func _post_listing() -> void:
+	if not owns() or not _peer_allowed() or listing_id.is_empty(): return
+	var id := listing_id
+	listing_id=""
+	var market := Market.state(ui.career)
+	var old: Dictionary=market["player_listings"].duplicate(true)
+	var ok := Peer.post_player_listing(ui.career,id,roundi(listing_price.value))
+	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+		market["player_listings"]=old
+		ok=false
+	message.text=loc("Лот опубликован на 14 дней.","Listing posted for 14 days.") if ok else loc("Не удалось выставить предмет.","Could not post listing.")
+	refresh()
+
+func _cancel_listing(id: String) -> void:
+	if not owns() or not _peer_allowed(): return
+	var market := Market.state(ui.career)
+	var old: Dictionary=market["player_listings"].duplicate(true)
+	var ok := Peer.cancel_player_listing(ui.career,id)
+	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+		market["player_listings"]=old
+		ok=false
+	message.text=loc("Лот снят. Предмет в инвентаре.","Listing cancelled. Item remains in inventory.") if ok else loc("Лот недоступен или сохранение не удалось.","Listing unavailable or save failed.")
+	refresh()
+
+func _refresh_my_listings() -> void:
+	var rows := Peer.player_listings(ui.career) if owns() else []
+	_page(rows.size())
+	_empty_peer(loc("Твои активные объявления · %d / %d. NPC покупают их только при наличии денег и интереса.","Your active listings · %d / %d. NPCs buy only if interested and able to afford them.")%[rows.size(),Peer.MAX_PLAYER_LISTINGS])
+	if rows.is_empty():
+		_empty_peer(loc("Нет объявлений. Выбери предмет в инвентаре и нажми «Выставить на продажу».","No listings. Select an inventory item and choose List for sale."))
+		return
+	for q in rows:
+		var id := str(q["id"])
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel",_surface(PANEL,EDGE,8,10))
+		list.add_child(panel)
+		var row := HBoxContainer.new()
+		panel.add_child(row)
+		var preview := TextureRect.new()
+		preview.texture=_skin_texture(id)
+		preview.custom_minimum_size=Vector2(90,60)
+		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(preview)
+		var detail := VBoxContainer.new()
+		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(detail)
+		var title := _label(str(Market.item(id).get("name",id)),15,INK)
+		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(title)
+		var info := _label(loc("Лот $%d · Рынок $%d · ещё %d дн.","Ask $%d · Market $%d · %d days left")%[int(q["price"]),Market.price(ui.career,id),maxi(0,int(q["expires"])-int(ui.career.get("day",1)))],12,MUTED)
+		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(info)
+		var button := Button.new()
+		button.text=loc("Снять","Cancel")
+		button.name="SkinCancel_"+id
+		button.pressed.connect(_cancel_listing.bind(id))
+		row.add_child(button)

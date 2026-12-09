@@ -99,5 +99,52 @@ func _initialize() -> void:
 	assert(key in g["ids"] and not key in f["ids"] and s["stock"]==stock)
 	assert(Market.wallet(c)+int(f["balance"])+int(g["balance"])==total)
 	assert(int(s["direct_count"])==4)
+	_test_player_listing()
 	print("PASS: peer trade cash conservation, negotiation, barter, friend expiry, alias privacy, duplicate prevention")
 	quit()
+
+func _test_player_listing() -> void:
+	var p := {"id":"npc_listing_buyer","name":"Buyer","elo":2200}
+	var c := {"day":10,"pro_career":{"balance":500000},"faceit_players":[p]}
+	Market.bootstrap(c,10)
+	var s := Market.state(c)
+	var f := Market.finance(c,p)
+	f["balance"]=500000
+	f["opening"]=500000
+	var id := str(Catalog.ITEMS[0]["id"])
+	assert(Market.buy(c,id))
+	var price := Market.price(c,id)
+	var ask := ceili(float(price)*0.95)
+	var cash := Market.wallet(c)
+	var stock: Dictionary = s["stock"].duplicate()
+	var treasury := int(s["treasury"])
+	assert(not Peer.post_player_listing(c,id,1))
+	assert(Peer.post_player_listing(c,id,ask))
+	assert(not Peer.post_player_listing(c,id,ask))
+	assert(Market.wallet(c)==cash and id in s["own"])
+	assert(Peer.player_listings(c).size()==1)
+	c["faceit_accounts"]={"active":"alt"}
+	assert(Peer.player_listings(c).is_empty() and not Peer.match_listing(c,s,f,p["id"],id,10,{}))
+	c["faceit_accounts"]={"active":"main"}
+	c["day"]=24
+	assert(Peer.player_listing(c,id).is_empty())
+	Peer.prune_player_listings(s,24)
+	assert(id in s["own"] and s["player_listings"].is_empty())
+	assert(Peer.post_player_listing(c,id,ask))
+	assert(Peer.cancel_player_listing(c,id))
+	assert(Peer.post_player_listing(c,id,ask))
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
+	assert(int(Peer.player_listing(restored,id)["price"])==ask)
+	var old_cash := int(f["balance"])
+	assert(Peer.match_listing(c,s,f,p["id"],id,24,{}))
+	assert(Market.wallet(c)==cash+ask and int(f["balance"])==old_cash-ask)
+	assert(not id in s["own"] and id in f["ids"] and s["player_listings"].is_empty())
+	assert(s["stock"]==stock and int(s["treasury"])==treasury)
+	assert(not Peer.match_listing(c,s,f,p["id"],id,24,{}))
+	assert(str(s["player_history"][0]["seller"])=="you")
+	# Instant sale removes a listed item too.
+	var other := str(Catalog.ITEMS[1]["id"])
+	assert(Market.buy(c,other))
+	assert(Peer.post_player_listing(c,other,Market.price(c,other)))
+	assert(Market.sell(c,other))
+	assert(Peer.player_listing(c,other).is_empty())

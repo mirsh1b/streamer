@@ -133,6 +133,7 @@ static func sell(c: Dictionary, id: String) -> bool:
 	pro["balance"] = wallet(c)+price
 	ids.erase(id)
 	s["own"] = ids
+	s["player_listings"].erase(id)
 	_record(s,int(c.get("day",1)),"you",id,price,false)
 	return true
 
