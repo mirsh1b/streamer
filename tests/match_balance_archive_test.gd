@@ -54,6 +54,13 @@ func _initialize() -> void:
 	Archive.prune(c)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(Archive.resolve(restored,str(row["id"]),row)["scoreboard"].size()==10)
+	var rival: Dictionary = result["scoreboard"][5].duplicate()
+	rival["profile_match_id"] = id
+	rival["map"] = result["map"]
+	rival["score"] = "%d:%d"%[result["enemy_score"],result["our_score"]]
+	assert(Archive.resolve(restored,str(rival["id"]),rival)==Archive.resolve(restored,str(row["id"]),row))
+	rival["score"] = "999:999"
+	assert(Archive.resolve(restored,str(rival["id"]),rival).is_empty())
 	assert(Archive.resolve(restored,"not-a-participant",row).is_empty())
 	var missing := row.duplicate()
 	missing.erase("profile_match_id")

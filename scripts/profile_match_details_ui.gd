@@ -23,7 +23,7 @@ static func _pass(node: Control) -> void:
 
 # Full-width hit target with the existing thumbnail, result and metrics.
 static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry: Dictionary,index: int) -> void:
-	var b: Button = ui._button("",Callable(open).bind(ui,profile,entry),false)
+	var b: Button = ui._button("",func(): open(ui,profile,entry),false)
 	b.name = "ProfileMatchRow%d"%index
 	b.custom_minimum_size = Vector2(0,32)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -50,6 +50,7 @@ static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: 
 		if int(a.get("damage",0))!=int(b.get("damage",0)): return int(a.get("damage",0))>int(b.get("damage",0))
 		return str(a.get("id",""))<str(b.get("id","")))
 	var grid := GridContainer.new()
+	grid.name = "ProfileMatchTeam%d"%side
 	grid.columns = 7
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",5)
@@ -71,7 +72,7 @@ static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: 
 		_label(ui,grid,"%.2f"%float(p["rating"]) if p.has("rating") else "—",13,tint,true)
 
 static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
-	var old := ui.get_node_or_null("ProfileMatchDetails")
+	var old: Node = ui.get_node_or_null("ProfileMatchDetails")
 	if is_instance_valid(old): return
 	var id := str(profile["id"])
 	var card := Archive.resolve(ui.career,id,entry)
@@ -80,7 +81,10 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 	window.title = loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
 	window.transient = true
 	window.exclusive = true
-	window.close_requested.connect(window.queue_free)
+	window.visible = false
+	window.close_requested.connect(func():
+		window.hide()
+		window.queue_free())
 	ui.add_child(window)
 	var scroll := ScrollContainer.new()
 	window.add_child(scroll)
@@ -123,8 +127,10 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 		body.add_child(HSeparator.new())
 		_label(ui,body,loc(ui,"СОПЕРНИКИ","OPPONENTS"),13,RED if won else GREEN,true)
 		_table(ui,body,card["scoreboard"],1-side,id,rounds)
-	var close: Button = ui._button(loc(ui,"Закрыть","Close"),Callable(window,"queue_free"),false)
+	var close: Button = ui._button(loc(ui,"Закрыть","Close"),func():
+		window.hide()
+		window.queue_free(),false)
 	close.custom_minimum_size.y = 32
 	body.add_child(close)
-	var viewport := ui.get_viewport_rect().size
+	var viewport: Vector2 = ui.get_viewport_rect().size
 	window.popup_centered(Vector2i(mini(760,int(viewport.x)-40),mini(600,int(viewport.y)-40)))
