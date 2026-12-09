@@ -29,6 +29,19 @@ func _run() -> void:
 	_assert_single_header(game)
 	assert(mem["tabs"].has("skins"))
 	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
+	assert(browser.call("visible_sites").size()==5)
+	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
+	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5)
+	var before_route: Dictionary = mem["tabs"]["home"].duplicate(true)
+	var drag_target := browser.find_child("BrowserTab_faceit",true,false) as Button
+	var drag_payload := {"browser":browser,"site":"skins"}
+	assert(drag_target.call("_can_drop_data",Vector2.ZERO,drag_payload))
+	drag_target.call("_drop_data",Vector2.ZERO,drag_payload)
+	await process_frame
+	assert(mem["order"].find("skins")+1==mem["order"].find("faceit"))
+	assert(mem["active"]=="home" and mem["tabs"]["home"]==before_route)
+	assert(not browser.call("move_tab","skins","faceit",false))
+	assert(not browser.call("move_tab","missing","faceit",false))
 	for site in ["team","scene","messages","market","skins","settings"]:
 		browser.call("open_site",site)
 		_assert_single_header(game)
@@ -76,6 +89,7 @@ func _run() -> void:
 	browser.call("_address_entered","https://example.com/")
 	assert(game.get("active_page")=="TRAINING")
 	game.set("match_busy",true)
+	assert(not browser.call("move_tab","faceit","home",false))
 	browser.call("open_site","aim")
 	assert(game.get("active_page")=="TRAINING")
 	game.set("match_busy",false)
@@ -84,9 +98,11 @@ func _run() -> void:
 	browser.call("close_site","market")
 	assert(not mem["tabs"].has("market") and mem["active"]=="home")
 	assert(game.get("active_page")=="TRAINING")
+	var custom_order: Array = mem["order"].duplicate()
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	await process_frame
 	browser = game.get("browser_shell") as Control
+	assert(mem["order"]==custom_order)
 	assert(mem["tabs"].has("faceit") and game.get("active_page")=="TRAINING")
 	_assert_single_header(game)
 	assert(int(game.get("career")["day"])==day)

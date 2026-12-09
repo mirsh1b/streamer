@@ -85,11 +85,14 @@ func _run() -> void:
 	c["faceit_social"] = saved_social
 	assert(browser.get("career_status").text.contains("63%"))
 	assert(int(c["day"])==day and int(c["elo"])==elo)
+	assert(browser.call("move_tab","skins","faceit",false))
+	var custom_order: Array = mem["order"].duplicate()
 	browser.call("flush_memory")
 	assert(FileAccess.file_exists(path+Browser.MEMORY_SUFFIX))
 	assert(not FileAccess.file_exists(path+Browser.MEMORY_SUFFIX+".tmp"))
 	var loaded := Browser.read_memory(path+Browser.MEMORY_SUFFIX)
 	assert(not loaded["tabs"].has("market"))
+	assert(loaded["order"]==custom_order)
 	var corrupted := {"version":1,"order":["aim","faceit","faceit","unknown"],"tabs":{"aim":{"history":[{"page":"AIM","workspace":false,"fields":{"aim_mode":"BOGUS","match_busy":true,"aim_history_page":-10}}],"index":9999},"faceit":{"history":[{"page":"TRAINING","workspace":true,"fields":{}}],"index":0}}}
 	var repaired := Browser.sanitize_memory(corrupted)
 	assert(repaired["order"]==["aim"])
@@ -108,6 +111,7 @@ func _run() -> void:
 	browser = game.get("browser_shell") as Control
 	mem = game.get("browser_state")
 	assert(game.get("active_page")=="OVERVIEW")
+	assert(mem["order"]==custom_order)
 	assert(not mem["tabs"].has("market"))
 	assert(mem["tabs"].has("skins"))
 	browser.call("open_site","faceit")

@@ -24,6 +24,15 @@ const VIEW_ENUMS := {"cs_update_tab":["NOTES","META"],"faceit_tab":["PLAY","ACCO
 const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
+const MAX_VISIBLE_TABS := 5
+const SITE_GROUPS := [
+	["Карьера","Career",["home","team","scene"]],
+	["Соревнования","Competition",["faceit"]],
+	["Тренировки","Training",["aim","cybershoke"]],
+	["Общение","Social",["messages","mail"]],
+	["Торговля","Trading",["market","skins"]],
+	["Система","System",["settings"]]
+]
 const BG := Color("#111318")
 const PANEL := Color("#1c2028")
 const BORDER := Color("#343b47")
@@ -38,6 +47,8 @@ var back: Button
 var forward: Button
 var reload: Button
 var add: MenuButton
+var overflow: MenuButton
+var _overflow_sites: Array = []
 var hint: Label
 var _restoring := false
 var _signature := ""
@@ -52,6 +63,23 @@ var social_notification_button: Button
 var go_button: Button
 var skin_shortcut: Button
 var _hint_error := false
+
+# Native drag-and-drop changes only tab order, never the active route.
+class TabButton extends Button:
+	var browser: Control
+	var site_id: String
+	func _get_drag_data(_position: Vector2) -> Variant:
+		if disabled or not is_instance_valid(browser) or browser.call("_busy"):
+			return null
+		var preview := Label.new()
+		preview.text = text
+		set_drag_preview(preview)
+		return {"browser":browser,"site":site_id}
+	func _can_drop_data(_position: Vector2, data: Variant) -> bool:
+		return is_instance_valid(browser) and not disabled and not browser.call("_busy") and data is Dictionary and data.get("browser")==browser and data.get("site") is String and data.get("site")!=site_id
+	func _drop_data(position: Vector2, data: Variant) -> void:
+		if _can_drop_data(position,data):
+			browser.call_deferred("move_tab",str(data["site"]),site_id,position.x>=size.x*0.5)
 
 func tr_ui(ru: String, en: String) -> String:
 	return ru if game.get("ui_language")=="ru" else en
@@ -74,9 +102,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	_ensure("cybershoke")
 	# Existing browser memories gain a dedicated skin site without resetting tabs.
 	_ensure("skins")
-	state["order"].erase("skins")
-	var skin_position: int = state["order"].find("cybershoke")+1
-	state["order"].insert(clampi(skin_position,0,state["order"].size()),"skins")
+	# Preserve custom tab order on rebuild and reload.
 	_ensure("cs-updates")
 	state["order"].erase("cs-updates")
 	state["order"].insert(state["order"].find("cybershoke")+1,"cs-updates")
@@ -105,10 +131,18 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation",3)
 	tab_scroll.add_child(tabs)
+	overflow = MenuButton.new()
+	overflow.name = "BrowserOverflow"
+	overflow.custom_minimum_size = Vector2(70,34)
+	overflow.tooltip_text = tr_ui("Остальные открытые вкладки","Other open tabs")
+	top.add_child(overflow)
+	overflow.get_popup().id_pressed.connect(func(i: int):
+		if i>=0 and i<_overflow_sites.size():
+			open_site(str(_overflow_sites[i])))
 	add = MenuButton.new()
 	add.name = "BrowserNewTab"
 	add.text = "+"
-	add.tooltip_text = tr_ui("Открыть сайт","Open site")
+	add.tooltip_text = tr_ui("Каталог сайтов","Site directory")
 	add.custom_minimum_size = Vector2(34,34)
 	top.add_child(add)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
@@ -119,10 +153,20 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	skin_shortcut.add_theme_stylebox_override("normal",SharedUI.surface(Color("#22301d"),Color("#779d36"),6))
 	top.add_child(skin_shortcut)
 	var popup := add.get_popup()
-	var keys := SITES.keys()
-	for i in range(keys.size()):
-		popup.add_item(_title(keys[i]),i)
-	popup.id_pressed.connect(func(i: int): open_site(str(keys[i])))
+	var keys: Array = []
+	for group in SITE_GROUPS:
+		for id in group[2]:
+			if SITES.has(id) and not keys.has(id):
+				popup.add_item(tr_ui(str(group[0]),str(group[1]))+" · "+_title(id),keys.size())
+				keys.append(id)
+	# Future sites remain reachable even if uncategorized.
+	for id in SITES:
+		if not keys.has(id):
+			popup.add_item(_title(id),keys.size())
+			keys.append(id)
+	popup.id_pressed.connect(func(i: int):
+		if i>=0 and i<keys.size():
+			open_site(str(keys[i])))
 	var row := HBoxContainer.new()
 	stack.add_child(row)
 	back = _button("←",tr_ui("Назад","Back"),go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
@@ -165,8 +209,9 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	stack.add_child(hint)
 	_update(true)
 
-func _button(value: String, tip: String, action: Callable, selected: bool = false) -> Button:
-	var button := Button.new()
+func _button(value: String, tip: String, action: Callable, selected: bool = false, button: Button = null) -> Button:
+	if button==null:
+		button = Button.new()
 	button.text = value
 	button.tooltip_text = tip
 	button.custom_minimum_size = Vector2(34,30)
@@ -198,6 +243,26 @@ func _ensure(site: String) -> void:
 	if not state["tabs"].has(site):
 		state["tabs"][site] = {"history":[_default(site)],"index":0}
 		state["order"].append(site)
+
+# Keep a contiguous window containing the active site, without deleting hidden histories.
+func visible_sites() -> Array:
+	var order: Array = state["order"]
+	var active_index := order.find(state["active"])
+	var start := clampi(active_index-MAX_VISIBLE_TABS+1,0,maxi(0,order.size()-MAX_VISIBLE_TABS))
+	return order.slice(start,start+MAX_VISIBLE_TABS)
+
+func move_tab(source: String, target: String, after: bool = false) -> bool:
+	var order: Array = state["order"]
+	if _busy() or source==target or not order.has(source) or not order.has(target):
+		return false
+	var previous := order.duplicate()
+	order.erase(source)
+	order.insert(order.find(target)+(1 if after else 0),source)
+	if order==previous:
+		return false
+	_update()
+	_schedule_memory()
+	return true
 
 func _busy() -> bool:
 	return bool(game.get("match_busy")) or bool(game.get("activity_busy")) or bool(game.get("planner_running"))
@@ -484,12 +549,26 @@ func _update(force: bool = false) -> void:
 		for child in tabs.get_children():
 			tabs.remove_child(child)
 			child.queue_free()
+		var visible_order := visible_sites()
+		_overflow_sites.clear()
+		var hidden_menu := overflow.get_popup()
+		hidden_menu.clear()
 		for id in state["order"]:
+			if not visible_order.has(id):
+				hidden_menu.add_item(_title(id),_overflow_sites.size())
+				_overflow_sites.append(id)
+		overflow.visible = not _overflow_sites.is_empty()
+		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
+		skin_shortcut.visible = not visible_order.has("skins")
+		for id in visible_order:
 			var tab_row := HBoxContainer.new()
 			tab_row.add_theme_constant_override("separation",0)
 			tabs.add_child(tab_row)
-			var button := _button(_title(id),_title(id),open_site.bind(id),site==id)
-			button.custom_minimum_size = Vector2(104,34)
+			var draggable := TabButton.new()
+			draggable.browser = self
+			draggable.site_id = str(id)
+			var button := _button(_title(id),_title(id)+" — "+tr_ui("перетащи для изменения порядка","drag to reorder"),open_site.bind(id),site==id,draggable)
+			button.custom_minimum_size = Vector2(74,34)
 			button.icon = Art.nav_icon(str(SITES[id][0]))
 			button.add_theme_constant_override("icon_max_width",16)
 			if site==id:
@@ -500,7 +579,7 @@ func _update(force: bool = false) -> void:
 				button.add_theme_color_override("font_color",accent)
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
-			if id!="home":
+			if id!="home" and site==id:
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
 				close.custom_minimum_size = Vector2(24,34)
 				close.name = "BrowserClose_"+str(id)
@@ -521,6 +600,7 @@ func _set_enabled() -> void:
 	forward.disabled = busy or int(tab["index"])>=tab["history"].size()-1
 	reload.disabled = busy
 	add.disabled = busy
+	overflow.disabled = busy
 	address.editable = not busy
 	go_button.disabled = busy
 	skin_shortcut.disabled = busy
