@@ -311,6 +311,9 @@ func _run() -> void:
 	assert(is_instance_valid(season_button) and not season_button.disabled)
 	season_button.pressed.emit()
 	_assert_page_theme(game,"FACEIT_SEASON")
+	_press_named(game.get("page_container"),"FaceitSeasonBack")
+	assert(game.get("find_match_button")!=null)
+	_press_named(game.get("faceit_sidebar"),"FaceitNavFACEIT_SEASON")
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	_assert_page_theme(game,"FACEIT_SEASON")
 	assert(game.get("faceit_workspace"))
@@ -354,6 +357,15 @@ func _run() -> void:
 	var map_buttons: Array = game.get("map_cards")
 	map_buttons[2].pressed.emit()
 	assert(game.get("selected_map") == "ANCIENT" and map_buttons[2].button_pressed)
+	game.set("activity_busy",true)
+	game.call("_show_page","FACEIT")
+	assert((game.get("map_picker_ref") as OptionButton).disabled)
+	for map_button in game.get("map_cards"):
+		assert(map_button.disabled)
+	game.call("_on_map_selected",0)
+	assert(game.get("selected_map")=="ANCIENT","Busy map selection changed")
+	game.set("activity_busy",false)
+	game.call("_show_page","FACEIT")
 	game.call("_exit_faceit_workspace")
 	game.call("_open_profile", "npc_0000")
 	await create_timer(0.25).timeout
@@ -421,7 +433,7 @@ func _run() -> void:
 	await process_frame
 	assert(UIStrings.layout_defects(social_box).is_empty(),"Rebuilt friend details have collapsed labels.")
 	for tab in ["INVITES","MESSAGES","COMMUNITY","FILTERS","FRIENDS"]:
-		game.call("_set_social_tab",tab)
+		_press_named(social_box,"SocialTab"+tab)
 		await process_frame
 		await process_frame
 		assert(str(game.get("social_tab")) == tab)
@@ -436,7 +448,7 @@ func _run() -> void:
 	root.size = Vector2i(1280,720)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	for tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
-		game.call("_set_social_tab",tab)
+		_press_named(social_box,"SocialTab"+tab)
 		await process_frame
 		await process_frame
 		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
@@ -569,6 +581,14 @@ func _run() -> void:
 	assert(maxi(int(last_match["our_score"]), int(last_match["enemy_score"])) >= 13)
 	assert(game.get("room_open"), "Completed match room must remain visible.")
 	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)
+	var report_target := str(last_match["lobby"]["theirs"][0]["id"])
+	_press_named(game.get("page_container"),"FaceitReport_"+report_target)
+	_assert_page_theme(game,"PROFILE")
+	assert(game.get("profile_tab")=="SOCIAL" and game.get("profile_id")==report_target)
+	assert(game.get("page_container").find_child("FaceitReportReason",true,false)!=null,"Report action did not open the report form.")
+	_press_named(game.get("page_container"),"ProfileBack")
+	_assert_page_theme(game,"FACEIT")
+	assert(game.get("room_open"),"Returning from report form lost the matchroom")
 	assert(last_match["lobby"]["ours"][1]["id"] == "npc_0000" and last_match["lobby"]["ours"][2]["id"] == "npc_0001")
 	assert(career["faceit_players"].size() == 1030)
 	assert(career["faceit_history"].size() == 1)
@@ -625,7 +645,9 @@ func _run() -> void:
 	var live_games: Array = live.top_games(career)
 	assert(live_games.size() == 5)
 	var watched: Dictionary = live_games[0]
-	game.call("_watch_live", str(watched["id"]))
+	_press_named(game.get("page_container"),"FaceitWatch_"+str(watched["id"]))
+	assert(game.get("live_watch")==str(watched["id"]))
+	_assert_page_theme(game,"LIVE")
 	game.set("clock_running", false)
 	var live_friend := str(watched["lobby"]["ours"][0]["id"])
 	game.call("_set_friend", live_friend, true)

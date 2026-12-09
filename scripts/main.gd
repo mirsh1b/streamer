@@ -3164,7 +3164,10 @@ func _build_live_matches() -> void:
 			var card := FaceitPortal.panel(self,page_container,str(lobby["map"])+" · "+("FINAL" if bool(game.get("finished",false)) else "LIVE"))
 			FaceitPortal.line(self,card,"%s  %d : %d  %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,FaceitPortal.WHITE,true)
 			FaceitPortal.line(self,card,"%.0f / %.0f AVG ELO" % [float(lobby["our_avg"]),float(lobby["enemy_avg"])],12,FaceitPortal.MUTED)
-			card.add_child(FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"]))))
+			var watch := FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"])))
+			watch.name = "FaceitWatch_" + str(game["id"])
+			watch.disabled = match_busy or activity_busy
+			card.add_child(watch)
 		return
 	var workspace := CyberDesign.row(page_container, CyberDesign.width(self)>=850.0)
 	var dashboard = _cyber_dashboard()
