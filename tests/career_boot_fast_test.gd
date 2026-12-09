@@ -3,6 +3,7 @@ extends SceneTree
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const Parties = preload("res://scripts/npc_parties.gd")
 
 # The real menu-to-career path, without generating thousands of prehistory maps.
 # Uses only a temporary save directory, not the user's career slots.
@@ -102,6 +103,20 @@ func _run() -> void:
 	await process_frame
 	assert(Rules.Followers.follows(c,"npc_0031",Rules.Followers.key(c,"you")))
 	print("PASS: actual career incoming/outgoing tabs and profile follow button")
+	var first := World.profile(c,"npc_0031")
+	var second := World.profile(c,"npc_0039")
+	for i in range(10): Parties.interact(first,second,int(c["day"]),2,true,true)
+	game.call("_open_profile","npc_0031","CAREER")
+	await process_frame
+	await process_frame
+	var bond_link := body.find_child("NPCBond_npc_0039",true,false) as Button
+	assert(bond_link!=null and bond_link.is_visible_in_tree())
+	bond_link.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("profile_id")=="npc_0039" and game.get("profile_tab")=="CAREER")
+	assert(body.find_child("NPCBond_npc_0031",true,false)!=null)
+	print("PASS: clickable reciprocal NPC career relationships")
 	# Real engine result rendered through the live matchroom, without settling
 	# a match into the test save. Verify geometry, not only node existence.
 	game.set("clock_running",false)

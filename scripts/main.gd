@@ -1952,7 +1952,7 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if match_busy or activity_busy:
 		return
 	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
-	if requested_tab in ["FACEIT","SOCIAL"]:
+	if requested_tab in ["FACEIT","SOCIAL","CAREER"]:
 		profile_tab = requested_tab
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return

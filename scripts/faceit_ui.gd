@@ -735,7 +735,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 		var state := str(bond["status"])
 		var status := ("Друг" if ru else "Friend") if state=="FRIEND" else (("Бывший друг" if ru else "Former friend") if state=="FORMER" else ("Знакомый" if ru else "Contact"))
 		if state=="FRIEND" and int(bond["trust"])>=80: status="Близкий друг" if ru else "Close friend"
-		var link: Button=ui._button(str(entry["name"])+" · "+status,Callable(ui,"_open_profile").bind(str(entry["id"])))
+		var link: Button=ui._button(str(entry["name"])+" · "+status,Callable(ui,"_open_profile").bind(str(entry["id"]),"CAREER"))
 		link.name="NPCBond_"+str(entry["id"])
 		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		row.add_child(link)

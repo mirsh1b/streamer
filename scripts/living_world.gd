@@ -343,7 +343,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		s["mixes"][id] = {"name": name, "roster": roster, "created": day, "maps": 0, "wins": 0}
 		s["created"] = int(s["created"]) + 1
 
-static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}) -> void:
+static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}, tree: SceneTree = null) -> void:
 	var ids: Array = s["mixes"].keys()
 	var jobs: Array = []
 	var fixtures: Array = []
@@ -361,7 +361,12 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		jobs.append(Batch.job(aa, bb, map_name, int(rng.randi())))
 		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})
-	var results: Array = Batch.new().run(jobs)
+	var batch := Batch.new()
+	var results: Array = []
+	if tree!=null:
+		results=await batch.run_cooperative(jobs,tree)
+	else:
+		results=batch.run(jobs)
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
 		var fixture: Dictionary = fixtures[n]
@@ -380,7 +385,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			Form.update(person,"MATCH",day,float(row["rating"]),won==(int(row["team"])==0),int(result["round_count"]),true)
 		social_match(fixture["aa"], fixture["bb"], won, rng,c,day)
 
-static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
+static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree = null) -> void:
 	var s := ensure(c)
 	Market.state(c)
 	if day <= int(s["last_day"]):
@@ -434,7 +439,10 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 		Schema.prune_npc_contacts(by_id)
 	if day % 7 == 0:
 		_review_mixes(s, by_id, day, rng, c)
-		_mix_fixtures(s, by_id, day, rng,c)
+		if tree!=null:
+			await _mix_fixtures(s,by_id,day,rng,c,tree)
+		else:
+			_mix_fixtures(s,by_id,day,rng,c)
 	social_day(c,day)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1

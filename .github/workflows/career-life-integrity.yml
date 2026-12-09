@@ -2,7 +2,7 @@ name: Career life integrity
 on:
   push:
     branches: [main]
-    paths: ['tests/career_life_integrity_test.gd','.github/workflows/career-life-integrity.yml']
+    paths: ['tests/career_life_integrity_test.gd','scripts/living_world.gd','scripts/npc_activity.gd','scripts/save_schema.gd','scripts/faceit_ui.gd','.github/workflows/career-life-integrity.yml']
   workflow_dispatch:
 permissions:
   contents: read

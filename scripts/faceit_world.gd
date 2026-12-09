@@ -707,7 +707,11 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
 	for day in range(int(s["last_day"]) + 1, today + 1):
-		Life.daily(career, day, live_ids(career) + (excluded if day == today else []))
+		var reserved := live_ids(career) + (excluded if day==today else [])
+		if tree!=null:
+			await Life.daily(career,day,reserved,tree)
+		else:
+			Life.daily(career,day,reserved)
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
 		if tree!=null:
