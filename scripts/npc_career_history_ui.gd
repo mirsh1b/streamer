@@ -5,40 +5,103 @@ const INK := Color("#dbe6f2")
 const MUTED := Color("#9aa9bb")
 const GREEN := Color("#bcf06a")
 const RED := Color("#f27479")
+const PAGE_SIZE := 6
 
 static func words(ui,en: String,ru: String) -> String:
 	return ru if ui.ui_language=="ru" else en
 
-static func line(ui,parent: Control,text: String,tint: Color=INK) -> void:
-	var label: Label = ui._label(text,13,tint,false)
+static func line(ui,parent: Control,text: String,tint: Color=INK, font_size: int=13, strong: bool=false) -> Label:
+	var label: Label = ui._label(text,font_size,tint,strong)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
+	return label
 
-static func build(ui,parent: Control,p: Dictionary) -> void:
+static func _metric(ui, parent: Control, heading: String, value: String, hint: String="") -> void:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 100
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",1)
+	parent.add_child(box)
+	line(ui,box,heading,MUTED,11)
+	var label := line(ui,box,value,INK,20,true)
+	label.tooltip_text=hint
+	label.mouse_filter=Control.MOUSE_FILTER_PASS
+
+static func build(ui,parent: Control,p: Dictionary,honors: Callable=Callable()) -> void:
 	var report := Chronicle.report(ui.career,p)
-	var root: VBoxContainer = ui._card(parent,words(ui,"CAREER CHRONICLE","ХРОНИКА КАРЬЕРЫ"),words(ui,"Recorded history only","Только фактически сохранённые данные"),0)
+	var root: VBoxContainer = ui._card(parent,words(ui,"CAREER CHRONICLE","ХРОНИКА КАРЬЕРЫ"),"",0)
 	root.name = "NPCCareerChronicle"
+	root.add_theme_constant_override("separation",6)
 	var summary := HFlowContainer.new()
+	summary.add_theme_constant_override("h_separation",12)
+	summary.add_theme_constant_override("v_separation",4)
 	root.add_child(summary)
-	ui._add_stat_card(summary,words(ui,"EARNED SALARY","ЗАРАБОТАНО"),"$%d" % int(report["wages"]),words(ui,"Recorded club wages","Начисленная зарплата"))
-	ui._add_stat_card(summary,words(ui,"PRIZE PAYOUTS","ПРИЗОВЫЕ"),"$%d" % int(report["prizes"]),words(ui,"Recorded payouts","Учтённые выплаты"))
-	ui._add_stat_card(summary,"OVR","%.1f" % float(p.get("skill",0.0)),words(ui,"Current","Текущий"))
-	ui._add_stat_card(summary,"ELO",str(int(p.get("elo",0))),words(ui,"Current","Текущий"))
-	line(ui,root,words(ui,"Tracking since day %d. Earlier missing OVR, wages and teams are not estimated.","Учёт с игрового дня %d. Недостающие старые OVR, зарплаты и команды не выдумываются.") % int(report["since"]),MUTED)
+	_metric(ui,summary,"ELO",str(int(p.get("elo",0))))
+	_metric(ui,summary,"OVR","%.1f" % float(p.get("skill",0.0)))
+	_metric(ui,summary,words(ui,"SALARY","ЗАРПЛАТА"),"$%d" % int(report["wages"]),words(ui,"All recorded club wages","Все учтённые начисления зарплаты"))
+	_metric(ui,summary,words(ui,"PRIZES","ПРИЗОВЫЕ"),"$%d" % int(report["prizes"]),words(ui,"All recorded prize payouts","Все учтённые призовые выплаты"))
+	var note := line(ui,root,words(ui,"Tracking since day %d · earlier unknown values omitted","Учёт с дня %d · неизвестные старые данные не включены") % int(report["since"]),MUTED,11)
+	note.tooltip_text=words(ui,"Earlier missing OVR, wages and teams are not estimated.","Недостающие старые OVR, зарплаты и команды не выдумываются.")
+	note.mouse_filter=Control.MOUSE_FILTER_PASS
+	root.add_child(HSeparator.new())
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation",4)
+	tabs.add_theme_constant_override("v_separation",4)
+	root.add_child(tabs)
+	var body := VBoxContainer.new()
+	body.name="ChronicleBody"
+	body.add_theme_constant_override("separation",5)
+	root.add_child(body)
+	var options := {"OVERVIEW":words(ui,"Progress","Динамика"),"TEAMS":words(ui,"Teams","Команды"),"MATCHES":words(ui,"Best matches","Лучшие матчи"),"PHASES":words(ui,"Form cycles","Подъёмы и спады"),"HONORS":words(ui,"Honors","Награды")}
+	var buttons := {}
+	var group := ButtonGroup.new()
+	for key in options:
+		var section := str(key)
+		var button: Button = ui._button(str(options[key]),func(): _render(ui,body,report,honors,section,0),false)
+		button.name="ChronicleTab"+section
+		button.toggle_mode=true
+		button.button_group=group
+		button.custom_minimum_size.y=28
+		tabs.add_child(button)
+		buttons[key]=button
+	buttons["OVERVIEW"].set_pressed_no_signal(true)
+	_render(ui,body,report,honors,"OVERVIEW",0)
+
+static func _render(ui,body: VBoxContainer,report: Dictionary,honors: Callable,section: String,page: int) -> void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	body.set_meta("section",section)
+	body.set_meta("page",page)
+	match section:
+		"OVERVIEW": _overview(ui,body,report)
+		"TEAMS": _list(ui,body,report,honors,section,page,report["teams"].duplicate())
+		"MATCHES": _list(ui,body,report,honors,section,page,report["best"].duplicate())
+		"PHASES": _list(ui,body,report,honors,section,page,report["phases"].duplicate())
+		"HONORS":
+			if honors.is_valid(): honors.call(body)
+			else: line(ui,body,words(ui,"No recorded awards.","Нет записанных наград."),MUTED)
+
+static func _overview(ui,body: Control,report: Dictionary) -> void:
 	var points: Array = report["samples"]
 	var charts := HFlowContainer.new()
-	charts.add_theme_constant_override("h_separation",8)
-	root.add_child(charts)
+	charts.add_theme_constant_override("h_separation",12)
+	charts.add_theme_constant_override("v_separation",6)
+	body.add_child(charts)
 	for column in [1,2]:
-		var card: VBoxContainer = ui._card(charts,"ELO" if column==1 else "OVR",words(ui,"Career progression","Динамика за карьеру"),0)
+		var chart_box := VBoxContainer.new()
+		chart_box.custom_minimum_size.x=238
+		chart_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		chart_box.add_theme_constant_override("separation",2)
+		charts.add_child(chart_box)
+		line(ui,chart_box,"ELO" if column==1 else "OVR",INK,14,true)
 		var graph := Graph.new()
-		(card.get_parent().get_parent() as Control).custom_minimum_size.x = 280
-		graph.name = "CareerEloGraph" if column==1 else "CareerOvrGraph"
+		graph.name="CareerEloGraph" if column==1 else "CareerOvrGraph"
 		graph.setup(points,column,str(ui.ui_language))
-		card.add_child(graph)
-		var known: Array = points.filter(func(row): return float(row[column])>=0.0)
+		chart_box.add_child(graph)
+		var known: Array=points.filter(func(row): return float(row[column])>=0.0)
 		if known.size()<2:
-			line(ui,card,words(ui,"More recorded days are needed for a trend.","Для графика нужно больше сохранённых дней."),MUTED)
+			line(ui,chart_box,words(ui,"Not enough recorded days","Мало сохранённых дней"),MUTED,11)
 		else:
 			var divisor := 1.0 if column==1 else 10.0
 			var best := -INF
@@ -47,10 +110,9 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 				best=maxf(best,float(row[column])/divisor)
 				worst=minf(worst,float(row[column])/divisor)
 			var delta := (float(known[-1][column])-float(known[0][column]))/divisor
-			line(ui,card,words(ui,"Recorded peak %.1f · low %.1f · change %+.1f","Пик %.1f · минимум %.1f · изменение %+.1f") % [best,worst,delta],GREEN if delta>=0 else RED)
-	var trend: VBoxContainer = ui._card(root,words(ui,"RECENT PROGRESSION","ДИНАМИКА ЗА ПОСЛЕДНИЕ 28 ДНЕЙ"),"",0)
-	var current: Array = points[-1]
-	var previous: Array = []
+			line(ui,chart_box,words(ui,"Peak %.1f · low %.1f · %+.1f","Пик %.1f · мин. %.1f · %+.1f") % [best,worst,delta],GREEN if delta>=0 else RED,11)
+	var current: Array=points[-1]
+	var previous: Array=[]
 	for sample in points:
 		if int(sample[0])>=int(current[0])-28 and float(sample[2])>=0.0:
 			previous=sample
@@ -58,29 +120,66 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	if not previous.is_empty() and int(previous[0])<int(current[0]):
 		var ovr_delta := (float(current[2])-float(previous[2]))/10.0
 		var elo_delta := int(current[1])-int(previous[1])
-		line(ui,trend,words(ui,"Over %d recorded days: OVR %+.1f · ELO %+d","За %d записанных дней: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED)
+		line(ui,body,words(ui,"Last %d recorded days: OVR %+.1f · ELO %+d","За %d записанных дней: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED,12)
 	else:
-		line(ui,trend,words(ui,"Not enough recorded days yet.","Пока недостаточно данных."),MUTED)
-	var teams: VBoxContainer = ui._card(root,words(ui,"TEAM HISTORY","ИСТОРИЯ КОМАНД"),"",0)
-	var rows: Array = report["teams"]
-	for i in range(rows.size()-1,-1,-1):
-		var row: Array = rows[i]
-		var until := int(rows[i+1][0]) if i+1<rows.size() else int(report["day"])
-		var name := str(row[1])
-		if name.is_empty(): name=words(ui,"Free agent","Свободный агент")
-		line(ui,teams,"%s · %s %d–%d" % [name,words(ui,"days","дни"),int(row[0]),until])
-	var phases: Array = report["phases"]
-	if not phases.is_empty():
-		var timeline: VBoxContainer = ui._card(root,words(ui,"CAREER FORM CYCLES","ПОДЪЁМЫ И СПАДЫ"),"",0)
-		for i in range(phases.size()-1,-1,-1):
-			var row = phases[i]
+		line(ui,body,words(ui,"Recent trend: not enough recorded days.","Динамика за 28 дней: пока мало данных."),MUTED,12)
+
+static func _list(ui,body: VBoxContainer,report: Dictionary,honors: Callable,section: String,page: int,rows: Array) -> void:
+	if rows.is_empty():
+		line(ui,body,words(ui,"No recorded entries yet.","Пока нет записей."),MUTED)
+		return
+	if section!="MATCHES": rows.reverse()
+	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
+	page=clampi(page,0,pages-1)
+	var start := page*PAGE_SIZE
+	var finish := mini(rows.size(),start+PAGE_SIZE)
+	for i in range(start,finish):
+		var row = rows[i]
+		var item: Label
+		if section=="MATCHES":
+			if not row is Dictionary: continue
+			var date := words(ui,"Unknown date","Дата неизвестна") if int(row["day"])==-999999 else words(ui,"Day","День")+" "+str(int(row["day"]))
+			item=line(ui,body,"%02d  ·  %s  ·  %s %s %s  ·  %d/%d/%d  ·  %.2f" % [i+1,date,str(row["source"]),str(row["map"]),str(row["score"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],INK)
+		else:
 			if not row is Array or row.size()!=2: continue
-			var end := int(phases[i+1][0]) if i+1<phases.size() else int(report["day"])
+			var until := int(rows[i-1][0]) if i>0 else int(report["day"])
 			var value := str(row[1])
-			var title := words(ui,"Slump","Кризис мотивации") if value=="SETBACK" else (words(ui,"Focused","Подъём") if value=="FOCUSED" else words(ui,"Stable","Стабильный период"))
-			line(ui,timeline,"%s · %s %d–%d" % [title,words(ui,"days","дни"),int(row[0]),end],RED if value=="SETBACK" else (GREEN if value=="FOCUSED" else MUTED))
-	var matches: VBoxContainer = ui._card(root,words(ui,"CAREER BEST MATCHES","ЛУЧШИЕ МАТЧИ КАРЬЕРЫ"),words(ui,"Top 10 recorded ratings","Топ-10 по рейтингу"),0)
-	if report["best"].is_empty(): line(ui,matches,words(ui,"No recorded maps yet.","Пока нет записанных матчей."),MUTED)
-	for row in report["best"]:
-		var date := words(ui,"Unknown date","Дата неизвестна") if int(row["day"])==-999999 else words(ui,"Day","День")+" "+str(int(row["day"]))
-		line(ui,matches,"%s · %s %s %s · %d/%d/%d · %.2f" % [date,str(row["source"]),str(row["map"]),str(row["score"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],GREEN)
+			var title := value
+			var color := INK
+			if section=="TEAMS":
+				if value.is_empty(): title=words(ui,"Free agent","Свободный агент")
+			else:
+				title=words(ui,"Slump","Кризис мотивации") if value=="SETBACK" else (words(ui,"Focused","Подъём") if value=="FOCUSED" else words(ui,"Stable","Стабильный период"))
+				color=RED if value=="SETBACK" else (GREEN if value=="FOCUSED" else MUTED)
+			item=line(ui,body,"%s %d–%d  ·  %s" % [words(ui,"Days","Дни"),int(row[0]),until,title],color)
+		item.name="ChronicleRecord"+str(i)
+		item.custom_minimum_size.y=22
+	if pages>1:
+		var pager:=HBoxContainer.new()
+		body.add_child(pager)
+		var prev: Button=ui._button("‹",func(): _render(ui,body,report,honors,section,page-1),false)
+		prev.name="ChroniclePrev"
+		prev.disabled=page==0
+		pager.add_child(prev)
+		line(ui,pager,"%d / %d · %d %s" % [page+1,pages,rows.size(),words(ui,"entries","записей")],MUTED,12)
+		var next: Button=ui._button("›",func(): _render(ui,body,report,honors,section,page+1),false)
+		next.name="ChronicleNext"
+		next.disabled=page>=pages-1
+		pager.add_child(next)
+
+static func details(ui,parent: Control) -> VBoxContainer:
+	var content:=VBoxContainer.new()
+	content.name="ChronicleProfileDetails"
+	content.add_theme_constant_override("separation",6)
+	var toggle: Button=ui._button(words(ui,"Show profile details","Подробности профиля")+"  ▾",func():
+		content.visible=not content.visible
+	,false)
+	toggle.name="ChronicleDetailsToggle"
+	toggle.toggle_mode=true
+	toggle.toggled.connect(func(open: bool):
+		toggle.text=words(ui,"Hide profile details","Скрыть подробности профиля")+"  ▴" if open else words(ui,"Show profile details","Подробности профиля")+"  ▾"
+	)
+	parent.add_child(toggle)
+	parent.add_child(content)
+	content.hide()
+	return content

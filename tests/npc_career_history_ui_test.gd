@@ -27,6 +27,8 @@ func _run() -> void:
 	p["skill"]=46.0
 	for key in p["development"]["attributes"]: p["development"]["attributes"][key]=46.0
 	H.match_result(p,{"rating":2.1,"map":"MIRAGE","score":"13:9","kills":32,"deaths":12,"assists":7},29,"FACEIT")
+	for i in range(9): H.match_result(p,{"rating":1.0+i*0.05,"map":"NUKE","score":"13:8","kills":20+i,"deaths":12,"assists":4},20+i,"FACEIT")
+	p["career_chronicle"]["phases"]=[[1,"FOCUSED"],[15,"SETBACK"],[24,"NORMAL"]]
 	game.call("_open_career_page","FACEIT")
 	game.call("_open_profile",str(p["id"]))
 	game.call("_set_profile_tab","CAREER")
@@ -37,22 +39,41 @@ func _run() -> void:
 	assert(panel.find_child("CareerEloGraph",true,false)!=null)
 	assert(panel.find_child("CareerOvrGraph",true,false)!=null)
 	var scroll := game.get("page_scroll") as ScrollContainer
-	var outer := panel.get_parent().get_parent() as Control
-	outer.hide()
-	scroll.scroll_vertical=0
-	for frame in range(5): await process_frame
-	await RenderingServer.frame_post_draw
-	assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle-before.png")==OK)
-	outer.show()
 	scroll.scroll_vertical=0
 	for frame in range(5): await process_frame
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle.png")==OK)
 	assert(not scroll.get_h_scroll_bar().visible)
-	scroll.scroll_vertical=roundi(outer.position.y+400.0)
+	var body := panel.find_child("ChronicleBody",true,false) as VBoxContainer
+	assert(body.get_meta("section")=="OVERVIEW")
+	for section in ["TEAMS","MATCHES","PHASES","HONORS"]:
+		var tab := panel.find_child("ChronicleTab"+section,true,false) as Button
+		assert(is_instance_valid(tab) and tab.is_visible_in_tree())
+		tab.pressed.emit()
+		await process_frame
+		assert(body.get_meta("section")==section and body.get_child_count()>0)
+		if section=="MATCHES":
+			assert(body.find_child("ChronicleRecord0",true,false)!=null)
+			(body.find_child("ChronicleNext",true,false) as Button).pressed.emit()
+			await process_frame
+			assert(body.get_meta("page")==1 and body.find_child("ChronicleRecord9",true,false)!=null)
+			(body.find_child("ChroniclePrev",true,false) as Button).pressed.emit()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle-details.png")==OK)
+	var toggle := game.find_child("ChronicleDetailsToggle",true,false) as Button
+	var details := game.find_child("ChronicleProfileDetails",true,false) as Control
+	assert(not details.visible)
+	toggle.pressed.emit()
+	assert(details.visible)
+	toggle.pressed.emit()
+	assert(not details.visible)
+	(panel.find_child("ChronicleTabOVERVIEW",true,false) as Button).pressed.emit()
+	root.size=Vector2i(1280,720)
 	for frame in range(5): await process_frame
+	assert(not scroll.get_h_scroll_bar().visible)
 	await RenderingServer.frame_post_draw
-	assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle-details.png")==OK)
+	assert(root.get_texture().get_image().save_png("res://test-output/npc-chronicle-1280.png")==OK)
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	for frame in range(3): await process_frame
 	assert(game.find_child("NPCCareerChronicle",true,false)!=null)

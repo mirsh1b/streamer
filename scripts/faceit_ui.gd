@@ -801,8 +801,14 @@ static func profile(ui) -> void:
 		follower_row.add_child(follow)
 	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
-	if id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day")):
-		ChronicleUI.build(ui,ui.page_container,p)
+	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or p.has("retired_day"))
+	var profile_content: Control = ui.page_container
+	if compact_history:
+		ChronicleUI.build(ui,ui.page_container,p,func(panel: Control):
+			AwardsUI.profile(ui,panel,id)
+			FaceitSeasonUI.profile(ui,panel,id)
+		)
+		profile_content=ChronicleUI.details(ui,ui.page_container)
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.
 	var columns := HFlowContainer.new()
@@ -810,7 +816,7 @@ static func profile(ui) -> void:
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("h_separation",10)
 	columns.add_theme_constant_override("v_separation",10)
-	ui.page_container.add_child(columns)
+	profile_content.add_child(columns)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 340
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -860,9 +866,10 @@ static func profile(ui) -> void:
 		var life: Dictionary = p.get("career_life", {})
 		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
 		ProfileLayout.history(ui,right,p)
-		var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
-		AwardsUI.profile(ui,honors,id)
-		FaceitSeasonUI.profile(ui,honors,id)
+		if not compact_history:
+			var honors: VBoxContainer = ui._card(profile_content,"CAREER HONORS","",0)
+			AwardsUI.profile(ui,honors,id)
+			FaceitSeasonUI.profile(ui,honors,id)
 		return
 	if id!="you":
 		var person := Accounts.owner(ui.career,id)
@@ -906,10 +913,11 @@ static func profile(ui) -> void:
 		"CAREER":
 			ProfileLayout.career(ui,right,p)
 			if not bool(p.get("is_alias",false)):
-				_life_profile(ui,ui.page_container,p)
-			var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
-			AwardsUI.profile(ui,honors,id)
-			FaceitSeasonUI.profile(ui,honors,id)
+				_life_profile(ui,profile_content,p)
+			if not compact_history:
+				var honors: VBoxContainer = ui._card(profile_content,"CAREER HONORS","",0)
+				AwardsUI.profile(ui,honors,id)
+				FaceitSeasonUI.profile(ui,honors,id)
 		"SOCIAL":
 			_profile_social(ui,right,p,id)
 			if id!="you" and Accounts.encountered(ui.career,id):

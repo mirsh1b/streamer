@@ -10,7 +10,7 @@ func setup(data: Array, metric: int, language: String) -> void:
 	column = metric
 	ru = language=="ru"
 	tint = Color("#65d9e3") if metric==1 else Color("#bcf06a")
-	custom_minimum_size = Vector2(0,160)
+	custom_minimum_size = Vector2(0,116)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_redraw()
@@ -37,8 +37,8 @@ func _draw() -> void:
 	var top := 10.0
 	var bottom := maxf(top+1,size.y-25)
 	var font := ThemeDB.fallback_font
-	for i in range(5):
-		var ratio := float(i)/4.0
+	for i in range(3):
+		var ratio := float(i)/2.0
 		var y := lerpf(bottom,top,ratio)
 		draw_line(Vector2(left,y),Vector2(right,y),Color("#354353"),1)
 		draw_string(font,Vector2(2,y+4),str(roundi(lerpf(low,high,ratio))),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9aa9bb"))
