@@ -431,11 +431,19 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		ui.social_drafts[id] = value
 		send.disabled = not message.editable or value.strip_edges().is_empty())
 	message.text_submitted.connect(func(_value: String): _submit_message(ui,id,message))
-	var quick := HFlowContainer.new()
+	var quick := VBoxContainer.new()
+	quick.name = "SocialSuggestedReplies"
+	quick.add_theme_constant_override("separation",4)
 	panel.add_child(quick)
-	for phrase in ["ку","го фейсит?","как турнир?","как тренироваться?"]:
-		var text: String = phrase if ui.ui_language=="ru" else str({"ку":"hey","го фейсит?":"FACEIT party?","как турнир?":"How's the tournament?","как тренироваться?":"Any training advice?"}[phrase])
-		var suggestion: Button = ui._button(text,Callable(ui,"_send_social_message").bind(id,text),false)
+	quick.add_child(ui._label("Что написать?" if ui.ui_language=="ru" else "Suggested messages",12,MUTED,true))
+	var options := Rules.message_suggestions(ui.career,id,ui.ui_language)
+	for i in range(options.size()):
+		var phrase := str(options[i]["text"])
+		var suggestion: Button = ui._button(phrase,Callable(ui,"_send_social_message").bind(id,phrase),false)
+		suggestion.name = "SocialSuggestedMessage%d" % i
+		suggestion.tooltip_text = phrase
+		suggestion.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		suggestion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		suggestion.disabled = not message.editable
 		quick.add_child(suggestion)
 	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))

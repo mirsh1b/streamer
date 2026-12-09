@@ -105,6 +105,9 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("serial",0))>int(b.get("serial",0)))
 	return entries.slice(0,60)
 
+static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,language: String) -> Array:
+	return Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,thread_messages(s,id),int(c.get("day",1)),language)
+
 static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
@@ -120,8 +123,8 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var serial := int(s["dialogue_serial"])+1
 	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
 	var feed: Array = s["dialogue_feed"]
-	var outgoing := {"id":id,"source":"PLAYER","text":value,"minute":now,"serial":serial}
-	var incoming := {"id":id,"source":"DIRECT","reply":answer,"minute":now,"serial":serial+1}
+	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":Chat.topic(value),"minute":now,"serial":serial}
+	var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":Chat.topic(value),"minute":now,"serial":serial+1}
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)

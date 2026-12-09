@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const D = preload("res://scripts/social_dialogue.gd")
 const Chat = preload("res://scripts/npc_chat_personality.gd")
+const Situations = preload("res://scripts/npc_dialogue_situations.gd")
 
 func _initialize() -> void:
 	for lang in ["en", "ru"]:
@@ -14,6 +15,35 @@ func _initialize() -> void:
 				assert(not seen.has(line), "Duplicate dialogue: " + line)
 				seen[line] = true
 		assert(seen.size() == 6144)
+	# Exhaustively exercise each authored topic / real presence / tone.
+	var situations := 0
+	for key in Situations.TOPICS:
+		for lang in ["ru","en"]:
+			for phrase in Situations.TOPICS[key][lang]:
+				assert(Situations.classify(phrase)==key,"Wrong topic: "+str(phrase))
+		for status in Situations.CONTEXTS:
+			for tone in Situations.TONES:
+				var answer := Situations.compose(key,status,"",tone,0,50.0,true)
+				assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
+				assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
+				assert(str(answer["ru"]).contains(str(Situations.TONES[tone][0])))
+				situations += 1
+	assert(situations==Situations.SITUATION_COUNT and situations>=5000)
+	for status in Situations.CONTEXTS:
+		for lang in ["ru","en"]:
+			for relationship in [{"trust":10,"tension":65},{"trust":40,"tension":0},{"trust":90,"tension":0}]:
+				var history := [{"source":"PLAYER","text":"го фейсит?","topic":"PLAY","serial":19}]
+				var choices := Situations.suggestions("npc_900002",status,relationship,true,50.0,history,2,lang)
+				assert(choices.size()==3)
+				assert(choices==Situations.suggestions("npc_900002",status,relationship,true,50.0,history,2,lang))
+				var topics := {}
+				for choice in choices:
+					assert(not topics.has(choice["topic"]))
+					assert(Situations.classify(choice["text"])==choice["topic"])
+					if status not in ["ONLINE","PARTY"]:
+						assert(choice["topic"]!="PLAY")
+					topics[choice["topic"]]=true
+	print("PASS: ",situations," dialogue situations and contextual three-choice suggestions")
 	var c := Data.fresh_career()
 	var s := Rules.social(c)
 	var id := "npc_0000"

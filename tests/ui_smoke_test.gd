@@ -505,6 +505,10 @@ func _run() -> void:
 	assert(game.get("social_tab")=="MESSAGES")
 	var dm_input := social_box.find_child("SocialMessageInput",true,false) as LineEdit
 	assert(dm_input!=null and dm_input.editable)
+	for suggestion_index in range(3):
+		var suggestion := social_box.find_child("SocialSuggestedMessage%d" % suggestion_index,true,false) as Button
+		assert(suggestion!=null and not suggestion.disabled and not suggestion.text.is_empty())
+	assert(social_box.find_child("SocialSuggestedMessage3",true,false)==null)
 	dm_input.text = "го фейсит?"
 	dm_input.text_changed.emit(dm_input.text)
 	assert(not (social_box.find_child("SocialSendMessage",true,false) as Button).disabled)

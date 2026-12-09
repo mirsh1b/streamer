@@ -4,6 +4,7 @@ extends RefCounted
 # Public interviews inform a small set of curated communication styles.
 const Names = preload("res://scripts/npc_nicknames.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
+const Situations = preload("res://scripts/npc_dialogue_situations.gd")
 const ARCHETYPES := ["CALM","COMPETITIVE","WARM","RESERVED","ANALYTICAL","IMPULSIVE","LOYAL","AMBITIOUS"]
 const CURATED := {
 	"deko":["IMPULSIVE",28,55,78],
@@ -46,16 +47,7 @@ static func _has(text: String, words: Array) -> bool:
 	return false
 
 static func topic(raw: String) -> String:
-	var s := raw.to_lower()
-	if _has(s,["извини","сорян","прости","sorry","my bad"]): return "APOLOGY"
-	if _has(s,["нахуй","пошел","пошёл","долбо","идиот","fuck you","idiot"]): return "INSULT"
-	if _has(s,["катк","пати","фейс","фэйс","faceit","дуо","го играть","го кс","queue","play together","party","stack"]): return "PLAY"
-	if _has(s,["турнир","мейджор","major","tournament","буткемп","bootcamp"]): return "EVENT"
-	if _has(s,["трен","аим","aim","practice","training","как ап","как улучш","совет","advice"]): return "TRAIN"
-	if _has(s,["красав","красава","молодец","легенд","respect","gg","nice game","хорошо сыграл"]): return "PRAISE"
-	if _has(s,["команд","team","контракт","roster","трансфер"]): return "TEAM"
-	if _has(s,["привет","здар","здаров","салам","hello","hey","hi","ку","как дела"]): return "HELLO"
-	return "OTHER"
+	return Situations.classify(raw)
 
 static func _pair(ru: String,en: String) -> Dictionary:
 	return {"ru":ru,"en":en}
@@ -79,49 +71,15 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 		return _pair("Я увидел. Не закидывай сообщениями, отвечу позже.","I saw it. Please stop flooding my chat.")
 	if key=="INSULT":
 		return _pair("нормально общайся, потом поговорим" if terse else "Давай без оскорблений. Так разговор не получится.","Talk normally first." if terse else "No insults, please. We can talk later.")
-	if status not in ["ONLINE","PARTY"]:
-		var reasons := {"IN TOURNAMENT":["турнир","a tournament"],"PREPARING FOR TOURNAMENT":["подготовка к турниру","tournament prep"],"TEAM MATCH DAY":["командный матч","a team match"],"TEAM PRACTICE":["пракки","team practice"],"TRAINING":["тренировка","practice"],"IN MATCH":["катка","a match"],"STREAMING":["стрим","a stream"],"SLEEPING":["отдыхаю","resting"],"AT SCHOOL":["учёба","school"],"AT WORK":["работа","work"],"RECOVERING":["отдыхаю","recovering"],"ON BREAK":["перерыв","a break"],"DAY OFF":["выходной","my day off"],"FACEIT LIMIT REACHED":["накатался сегодня","done for today"],"WEEKLY FACEIT LIMIT":["лимит на неделю","weekly limit"],"RETIRED":["уже не играю","retired"],"BANNED":["бан на фейсите","FACEIT suspension"]}
-		var reason: Array = reasons.get(status,["не у компа","away from my PC"])
-		var ru := str(reason[0])
-		var en := str(reason[1])
-		if not detail.is_empty() and status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT"]:
-			ru += " ("+detail+")"
-			en += " ("+detail+")"
-		if name=="deko" and hard:
-			return _pair(_pick(["да бля, занят щас, "+ru,"ёпта, не до каток, "+ru,"да отстань пока, "+ru,"да пошёл ты нахуй, ёпта, я занят — "+ru] if repeat_count>=2 or tension>=45 else ["да бля, занят щас, "+ru,"ёпта, не до каток, "+ru,"не сейчас, "+ru],seed),_pick(["I'm fucking busy, "+en,"Not now, "+en,"Leave it for later, "+en],seed))
-		if tone=="ANALYTICAL":
-			if name=="jame": return _pair("сейчас "+ru+". Не вижу смысла отвлекаться, напиши позже","Busy with "+en+". Let’s focus on that first.")
-			return _pair(_pick(["Сейчас "+ru+". Сначала закончу, потом обсудим.","У меня "+ru+". Напиши после.","Не могу отвлекаться: "+ru],seed),"Busy with "+en+". Let's discuss it afterwards.")
-		if tone=="WARM" or warmth>=65.0:
-			return _pair(_pick(["бро, щас "+ru+", давай позже)","сорян, "+ru+", потом спишемся","не могу пока, "+ru+" :)"],seed) if name=="m0nesy" or name=="strogo" else _pick(["Привет! Сейчас "+ru+", напиши чуть позже.","Извини, у меня "+ru+".","Пока занят: "+ru+". Давай потом!"],seed),"Hey! Busy with "+en+", message me later.")
-		if name=="donk": return _pair(_pick(["щас "+ru+", потом","не, "+ru,"позже, щас "+ru],seed),"Busy with "+en+", later.")
-		if name=="s1mple": return _pair(_pick(["не до фейсита, "+ru,"щас "+ru+", потом напиши","сначала "+ru+", потом остальное"],seed),"Not now, "+en+".")
-		if terse: return _pair("не могу щас, "+ru,"Not now, "+en)
-		return _pair("Сейчас "+ru+", освобожусь — поговорим.","Busy with "+en+". We can talk when I'm free.")
-	match key:
-		"APOLOGY":
-			return _pair("ладно, забыли" if terse else "Всё нормально, бывает. Главное — нормально общаться дальше.","All good." if terse else "It's fine. Let's move on.")
-		"PLAY":
-			if warmth<34.0: return _pair("не, пока соло катаю" if terse else "Сегодня лучше сыграю один. Может, в другой раз.","Solo queue for now.")
-			if tone=="COMPETITIVE" or tone=="AMBITIOUS": return _pair("можно, только нормально по ролям и без тильта","Maybe. Clear roles and no tilting.")
-			return _pair("го, кинь инвайт, если по эло проходим","Sure, send an invite if our Elo fits.")
-		"EVENT":
-			return _pair("надо готовиться, результат покажет игра" if terse else "Готовимся к следующим играм. Посмотрим, что получится.","Preparing for the next games. We'll see how it goes.")
-		"TRAIN":
-			if tone in ["ANALYTICAL","AMBITIOUS","COMPETITIVE"]: return _pair("смотри демки, разбирай ошибки и не просто набивай часы","Review demos and mistakes; don't just grind hours.")
-			return _pair("потрень стабильность, потом уже смотри на эло","Work on consistency first, then worry about Elo.")
-		"PRAISE":
-			return _pair(_pick(["спс","спасибо, стараюсь","норм, ещё работать надо"] if terse else ["Спасибо! Приятно слышать.","спс брат)","Спасибо, удачи и тебе."],seed),_pick(["Thanks.","Appreciate it.","Thanks, good luck too."],seed))
-		"TEAM":
-			return _pair("по составу надо смотреть роли и результаты, не только эло","Roster decisions depend on roles and results, not only Elo.")
-		"HELLO":
-			if name=="deko": return _pair(_pick(["ку, чё хотел","здаров, чё как","ну привет"],seed),"Hey, what's up?")
-			if name=="donk": return _pair("ку, норм","Hey, all good.")
-			if name=="m0nesy": return _pair("привет бро) всё норм, ты как?","Hey bro, all good, you?")
-			if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.","Hey! I'm good, thanks.")
-			if name=="jame": return _pair("привет. что хотел обсудить?","Hi. What would you like to discuss?")
-			if name=="ropz": return _pair("привет, всё нормально","Hi, all good.")
-			if name=="sh1ro": return _pair("привет, норм, разбираем игру","Hi, good, reviewing our game.")
-			return _pair(_pick(["ку","привет","здаров, чё хотел"] if terse else ["Привет! Как дела?","Йо, как катки?","Здорово, что нового?"],seed),_pick(["Hey.","Hi, how's it going?","Hey, how are the games?"],seed))
-		_:
-			return _pair(_pick(["чё именно?","не понял, уточни","и что ты предлагаешь?"] if terse else ["Расскажи подробнее, что имеешь в виду?","Хм, уточни, о чём речь.","Понял. А что именно хочешь обсудить?"],seed),_pick(["What exactly?","Can you clarify?","What do you mean?"],seed))
+	# Keep the named fictional personas, but use the topic-aware engine for
+	# every ordinary response, including messages sent while busy.
+	if name=="deko" and hard and status not in ["ONLINE","PARTY"] and key=="PLAY":
+		var context: Array = Situations.CONTEXTS.get(status,Situations.CONTEXTS["OFFLINE"])
+		var reason := str(context[0])+(" ("+detail+")" if not detail.is_empty() else "")
+		return _pair(_pick(["да бля, занят щас, "+reason,"ёпта, не до каток, "+reason,"да отстань пока, "+reason],seed),"Not now, "+str(context[1])+((" ("+detail+")") if not detail.is_empty() else ""))
+	if key=="HELLO" and status=="ONLINE" and warmth>=30.0:
+		if name=="m0nesy": return _pair("привет бро) всё норм, ты как?","Hey bro, all good, you?")
+		if name=="donk": return _pair("ку, норм, ты как?","Hey, all good, you?")
+		if name=="deko": return _pair("ку, чё хотел","Hey, what's up?")
+		if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.","Hey! I'm good, thanks.")
+	return Situations.compose(key,status,detail,tone,seed,warmth,friend)

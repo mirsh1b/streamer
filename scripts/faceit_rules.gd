@@ -418,6 +418,11 @@ static func availability_reason(c: Dictionary, id: String) -> String:
 static func can_message(c: Dictionary,id: String) -> bool:
 	return Accounts.signed_in(c) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
 
+static func message_suggestions(c: Dictionary,id: String,language: String) -> Array:
+	if not can_message(c,id):
+		return []
+	return Dialogue.suggestions(c,social(c),id,presence(c,id),Respect.score(c,{},-1,true),language)
+
 static func send_message(c: Dictionary,id: String,value: String) -> bool:
 	if not can_message(c,id):
 		return false
