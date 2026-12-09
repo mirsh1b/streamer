@@ -262,6 +262,7 @@ func _trade() -> void:
 		ui.career["pro_career"]["balance"] = cash
 		ok = false
 	message.text = loc("Операция сохранена.","Transaction saved.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")
+	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	refresh()
 
 func _page(count: int) -> void:
@@ -437,6 +438,7 @@ func _settle_peer() -> void:
 		ui.career["pro_career"]["balance"]=cash
 		ok=false
 	message.text=loc("Сделка сохранена.","Trade saved.") if ok else loc("Сделка недоступна или сохранение не удалось.","Trade unavailable or save failed.")
+	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	if ok and market_view=="offers": page_index=0
 	refresh()
 

@@ -57,6 +57,24 @@ func _initialize() -> void:
 	assert(s["stock"]==stock and int(s["treasury"])==treasury)
 	assert(not Peer.accept_swap(c,p["id"],first,second,int(swap["net"])))
 	f["wish"]=first
+	# Natural generation on a trusted friendship, no more than one offer,
+	# and a cooldown that survives decline and repeated daily ticks.
+	s["offer_next"]=2
+	var generated := {}
+	for day in range(2,366):
+		c["day"]=day
+		Peer.daily_offer(c,s,{p["id"]:p,buyer["id"]:buyer},day)
+		generated=Peer.friend_offer(c)
+		if not generated.is_empty(): break
+	assert(not generated.is_empty() and generated["kind"]=="BUY")
+	var offered_day := int(generated["created"])
+	assert(int(s["offer_next"])>=offered_day+28)
+	assert(Peer.decline_friend(c))
+	for day in range(offered_day,offered_day+28):
+		c["day"]=day
+		Peer.daily_offer(c,s,{p["id"]:p,buyer["id"]:buyer},day)
+		assert(Peer.friend_offer(c).is_empty())
+	c["day"]=1
 	s["friend_offer"]={"owner":p["id"],"name":p["name"],"id":first,"kind":"BUY","created":1,"expires":8}
 	var offer := Peer.friend_offer(c)
 	assert(not offer.is_empty())
