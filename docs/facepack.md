@@ -13,7 +13,7 @@ The downloader uses only the explicit Commons file manifest, stores per-photo at
 
 Biography data is in scripts/player_bio.gd and scripts/player_lore_catalog.gd. VERIFIED contains individually sourced real-world text. REFERENCE combines public reference data (from data/real_player_birthdays_sources.json and the existing streamer catalogue) with explicitly labelled simulation roles; it does not invent real-life events. FICTION uses stable ID-specific story combinations, plus four custom biographies. Real-world source dates are not treated as current Elo or team membership. All 1030 original players have bilingual text; future generations also receive a stable fictional biography. Alternate accounts remain private. Optional portrait downloads are manual-only during the lore pass.
 
-Lore coverage: 136 individually sourced biographies, 260 reference-based profiles, 634 fictional biographies (4 custom, 630 distinct generated combinations). Latest pass added 36 factual profiles covering B8, Legacy, 3DMAX, SAW, international roster transfers and former professionals who also stream. All source links refer to historical career facts, not simulated results. Photos and artwork were unchanged in this pass.
+Lore coverage: 181 individually sourced biographies, 215 reference-based profiles, 634 fictional biographies (4 custom, 630 distinct generated combinations). Latest pass added 45 factual profiles covering HEROIC, Complexity, FlyQuest, TYLOO, Lynn Vision, MIBR, Imperial, BIG, FURIA and GamerLegion. Historical sources are linked per entry; photos and artwork were unchanged in this pass.
 
 ## Bundled 2D portrait pack
 
