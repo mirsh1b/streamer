@@ -86,5 +86,51 @@ func _initialize() -> void:
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(Mod.banned(restored, "you"))
 	assert(not Mod.banned(restored, "you", day + 10))
+	# Actual losses, duplicate claims, wrong teams, wins and account switching.
+	var refund := Data.fresh_career()
+	World.ensure_world(refund)
+	var target := str(Accounts.state(refund)["npc"].keys()[0])
+	var other := str(Accounts.state(refund)["npc"].keys()[1])
+	var match_lobby := {"ours":[{"id":"you"}],"theirs":[{"id":target},{"id":other}]}
+	refund["elo"] = 400
+	refund["matches"] = 1
+	refund["match_archive"] = [{"number":1,"delta":-7}]
+	Mod.record_player_loss(refund,match_lobby,{"won":false,"elo_delta":-7})
+	Mod.record_player_loss(refund,match_lobby,{"won":false,"elo_delta":-7})
+	refund["matches"] = 2
+	Mod.record_player_loss(refund,match_lobby,{"won":true,"elo_delta":25})
+	refund["matches"] = 3
+	Mod.record_player_loss(refund,{"ours":[{"id":"you"},{"id":target}],"theirs":[]},{"won":false,"elo_delta":-25})
+	assert(Mod.state(refund)["loss_ledger"].size()==2)
+	assert(Mod._submit(refund,"you:main",target,"SMURFING",1))
+	assert(Mod._submit(refund,"you:main",other,"SMURFING",1))
+	for accused in [target,other]:
+		assert(Mod._submit(refund,"npc_0001",accused,"SMURFING",2))
+		assert(Mod._submit(refund,"npc_0002",accused,"SMURFING",2))
+	assert(Mod._submit(refund,"you:main",target,"CHEATING",1))
+	assert(Mod._submit(refund,"npc_0001",target,"CHEATING",2))
+	assert(Mod._submit(refund,"npc_0002",target,"CHEATING",2))
+	assert(Accounts.create(refund,"Refund_Alt"))
+	var alt_elo := int(refund["elo"])
+	# Persist pending claims and then review on another account.
+	refund = JSON.parse_string(JSON.stringify(refund))
+	Mod.review(refund,4)
+	assert(int(refund["elo"])==alt_elo)
+	assert(int(Accounts.primary(refund,"elo",0))==407)
+	assert(int(Mod.state(refund)["total_refunded_elo"])==7)
+	assert(Accounts.switch(refund,"main"))
+	assert(int(refund["elo"])==407 and int(refund["match_archive"][0]["elo_refunded"])==7)
+	assert(int(refund["matches"])==3)
+	Mod.review(refund,5)
+	assert(int(refund["elo"])==407)
+	var credited := 0
+	for item in Mod.personal_cases(refund):
+		credited += int(item["elo_refund"])
+	assert(credited==7)
+	var mail_count := 0
+	for message in refund["player_mail"]["messages"]:
+		if message["subject"]=="FACEIT_ELO_REFUND": mail_count += 1
+	assert(mail_count==1)
+	print("PASS: exact FACEIT Elo refund, save/reload, account isolation and no double compensation")
 	print("PASS: staged investigation, report cooldown, independent reporters, delayed review, rare sanction rate, ban enforcement, account switching and save.")
 	quit()

@@ -600,6 +600,7 @@ const RU := {
 	"PENDING": "НА ПРОВЕРКЕ",
 	"BANNED": "ЗАБАНЕН",
 	"NO_ACTION": "БЕЗ САНКЦИЙ",
+	"CONFIRMED": "ЖАЛОБА ПОДТВЕРЖДЕНА",
 	"INSUFFICIENT": "НЕДОСТАТОЧНО ДОКАЗАТЕЛЬСТВ",
 	"SENT REPORT": "ОТПРАВЛЕНА ЖАЛОБА",
 	"REPORT AGAINST YOU": "ЖАЛОБА НА ТЕБЯ",

@@ -18,6 +18,7 @@ static func subject(ui,m: Dictionary) -> String:
 		"NETWORK_MIX": return loc(ui,"Invitation to a FACEIT mix","Приглашение в FACEIT-микс")
 		"CONTRACT_OFFER": return loc(ui,"First-team contract offer","Предложение контракта")
 		"EXPIRY_REMINDER": return loc(ui,"Offer expires tomorrow","Срок предложения истекает завтра")
+		"FACEIT_ELO_REFUND": return loc(ui,"FACEIT: Elo returned","FACEIT: возврат ELO")
 		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
 		"DM_PRO_ONLINE": return loc(ui,"Pro players online in DM","Профессионалы онлайн на DM")
 		"MEDICAL_INJURY": return loc(ui,"Injury report","Травма игрока")
@@ -171,6 +172,9 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 		"MEDICAL_RECOVERED": content=loc(ui,"The injury no longer affects your performance.","Травма больше не влияет на твою эффективность.")
 		"DM_PRO_ONLINE": content=loc(ui,"At the time of this notice, %s were training on %s. Open CYBERSHOKE to check current availability.","На момент уведомления %s тренировались на %s. Откройте CYBERSHOKE, чтобы проверить актуальный состав.")%[str(selected.get("detail","")),str(selected.get("tag",""))]
 		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
+		"FACEIT_ELO_REFUND":
+			var terms: Dictionary = selected.get("terms", {})
+			content = loc(ui,"Report #%d confirmed. +%d ELO returned to %s for %d match(es). No match results have been changed.","Жалоба №%d подтверждена. +%d ELO возвращено на аккаунт %s за %d матч(ей). Результаты матчей не изменены.") % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
 		"SALARY": content=loc(ui,"Salary credited: $%s.","Начислена зарплата: $%s.")%str(selected["detail"])
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)
 	var text: Label=ui._label(content,15,ui.TEXT,false)

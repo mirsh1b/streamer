@@ -2,6 +2,7 @@ extends RefCounted
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const Mail = preload("res://scripts/player_mail.gd")
 const REASONS := ["SMURFING", "ACCOUNT BUYING", "TOXICITY", "CHEATING", "GRIEFING"]
 const BAN_CHANCE := 0.005
 const MIN_REPORTERS := 3
@@ -11,7 +12,7 @@ const MAX_LOG := 120
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("faceit_moderation", {}) if c.get("faceit_moderation", {}) is Dictionary else {}
-	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0}
+	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0, "loss_ledger": {}, "total_refunded_elo": 0}
 	for key in defaults:
 		if not s.has(key) or not Schema.compatible(s[key], defaults[key]):
 			s[key] = defaults[key]
@@ -63,6 +64,77 @@ static func _can_submit(c: Dictionary, reporter: String, target: String, reason:
 			return false
 	return true
 
+# Record the real, floor-adjusted loss once per account/match. Never infer
+# lost Elo from performance or from the nominal matchmaking delta.
+static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Dictionary) -> void:
+	var lost := -int(result.get("elo_delta", 0))
+	if bool(result.get("won", false)) or lost <= 0 or int(c.get("matches", 0)) <= 0:
+		return
+	var account := Accounts.active_id(c)
+	var match_number := int(c["matches"])
+	var key := "%s:%d" % [account, match_number]
+	var ledger: Dictionary = state(c)["loss_ledger"]
+	if ledger.has(key):
+		return
+	var opponents: Array = []
+	var teammates: Array = []
+	for p in lobby.get("theirs", []):
+		var id := str(p.get("id", ""))
+		if not id.is_empty() and id != "you": opponents.append(id)
+	for p in lobby.get("ours", []):
+		var id := str(p.get("id", ""))
+		if not id.is_empty() and id != "you": teammates.append(id)
+	ledger[key] = {"account": account, "match": match_number, "day": int(c.get("day", 1)), "lost": lost, "opponents": opponents, "teammates": teammates, "refunded": false}
+
+static func _eligible_losses(c: Dictionary, account: String, target: String, reason: String, day: int) -> Array:
+	# A smurf/cheater on the opposing team or an account buyer/griefer on
+	# the player's team may invalidate a loss. Toxicity alone does not.
+	var side := "opponents" if reason in ["SMURFING", "CHEATING"] else ("teammates" if reason in ["ACCOUNT BUYING", "GRIEFING"] else "")
+	var keys: Array = []
+	if side.is_empty(): return keys
+	var ledger: Dictionary = state(c)["loss_ledger"]
+	for key in ledger:
+		var loss: Dictionary = ledger[key]
+		var age := day-int(loss.get("day", 0))
+		if str(loss.get("account", "")) == account and age >= 0 and age <= REPORT_COOLDOWN and not bool(loss.get("refunded", false)) and target in loss.get(side, []):
+			keys.append(key)
+	return keys
+
+static func _refund_confirmed(c: Dictionary, item: Dictionary, day: int) -> void:
+	var s := state(c)
+	var ledger: Dictionary = s["loss_ledger"]
+	var accounts := Accounts.state(c)
+	var refunds := {}
+	for report in item["reports"]:
+		var reporter := str(report.get("reporter", ""))
+		if not reporter.begins_with("you:"): continue
+		var account := reporter.trim_prefix("you:")
+		if not accounts["own"].has(account): continue
+		var data: Dictionary = c if account == str(accounts["active"]) else accounts["own"][account]["data"]
+		var amount := 0
+		var count := 0
+		for key in report.get("loss_keys", []):
+			if not ledger.has(key): continue
+			var loss: Dictionary = ledger[key]
+			if str(loss.get("account", "")) != account or bool(loss.get("refunded", false)): continue
+			var points := maxi(0, int(loss.get("lost", 0)))
+			if points == 0: continue
+			loss["refunded"] = true
+			loss["case"] = int(item["number"])
+			amount += points
+			count += 1
+			for row in data.get("match_archive", []):
+				if int(row.get("number", -1)) == int(loss["match"]):
+					row["elo_refunded"] = points
+					break
+		if amount <= 0: continue
+		data["elo"] = int(data.get("elo", 650)) + amount
+		data["peak_elo"] = maxi(int(data.get("peak_elo", 650)), int(data["elo"]))
+		s["total_refunded_elo"] = int(s["total_refunded_elo"]) + amount
+		refunds[account] = int(refunds.get(account, 0)) + amount
+		Mail.send(c, "faceit-refund:%d:%s" % [int(item["number"]),account], "INFO", "FACEIT", "FACEIT_ELO_REFUND", "", "", 0, day, {"elo":amount,"matches":count,"account":str(accounts["own"][account]["name"]),"case":int(item["number"])})
+	item["refunds"] = refunds
+
 static func _submit(c: Dictionary, reporter: String, target: String, reason: String, day: int, evidence: bool = false) -> bool:
 	if not _can_submit(c, reporter, target, reason, day):
 		return false
@@ -76,7 +148,10 @@ static func _submit(c: Dictionary, reporter: String, target: String, reason: Str
 	var reports: Array = item["reports"]
 	if reports.size() >= 16:
 		return false
-	reports.append({"reporter": reporter, "day": day, "evidence": evidence})
+	var report := {"reporter": reporter, "day": day, "evidence": evidence}
+	if reporter.begins_with("you:"):
+		report["loss_keys"] = _eligible_losses(c, reporter.trim_prefix("you:"), target, reason, day)
+	reports.append(report)
 	s["total_reports"] = int(s["total_reports"]) + 1
 	return true
 
@@ -184,8 +259,10 @@ static func review(c: Dictionary, day: int) -> void:
 		var reason := str(item["reason"])
 		var confirmed := reporters.size() >= MIN_REPORTERS and days.size() >= 2 and _verified(c, target, reason)
 		var sanction := confirmed and not banned(c, target, day) and rng.randf() < BAN_CHANCE
-		item["status"] = "BANNED" if sanction else ("NO_ACTION" if confirmed else "INSUFFICIENT")
+		item["status"] = "BANNED" if sanction else ("CONFIRMED" if confirmed else "INSUFFICIENT")
 		item["closed"] = day
+		if confirmed:
+			_refund_confirmed(c, item, day)
 		if sanction:
 			s["bans"][identity(target)] = day + rng.randi_range(3, 7)
 			s["total_bans"] = int(s["total_bans"]) + 1
@@ -193,6 +270,12 @@ static func review(c: Dictionary, day: int) -> void:
 		log.push_front(item.duplicate(true))
 		while log.size() > MAX_LOG:
 			log.pop_back()
+	# The report window is seven days, plus three days for review. Keep a
+	# generous margin for delayed review; records cannot be reused afterward.
+	var ledger: Dictionary = s["loss_ledger"]
+	for key in ledger.keys():
+		if day-int(ledger[key].get("day", day))>21:
+			ledger.erase(key)
 	for id in s["bans"].keys():
 		if int(s["bans"][id]) <= day:
 			s["bans"].erase(id)
@@ -213,6 +296,6 @@ static func personal_cases(c: Dictionary) -> Array:
 			if report["reporter"] == id:
 				outgoing = true
 		if outgoing or item["target"] == id:
-			result.append({"number": item["number"], "target": item["target"], "reason": item["reason"], "status": item["status"], "due": item["due"], "outgoing": outgoing})
+			result.append({"number": item["number"], "target": item["target"], "reason": item["reason"], "status": item["status"], "due": item["due"], "outgoing": outgoing, "elo_refund": int(item.get("refunds", {}).get(Accounts.active_id(c), 0))})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["number"]) > int(b["number"]))
 	return result.slice(0, 15)

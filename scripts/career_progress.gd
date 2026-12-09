@@ -52,6 +52,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	career["history"] = history
 	Respect.refresh_ladder(career)
 	FaceitRules.after_match(career, result)
+	Moderation.record_player_loss(career, pending_lobby, result)
 	Moderation.observe_result(career, result)
 	career["last_match"] = result
 	CareerStats.record(career, result)
