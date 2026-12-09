@@ -1,5 +1,6 @@
 extends SceneTree
 const News = preload("res://scripts/personal_news.gd")
+const Journal = preload("res://scripts/personal_news_data.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -62,6 +63,43 @@ func _run() -> void:
 		filter.pressed.emit()
 		await process_frame
 		assert(game.get_meta("news_filter")==key)
+	var initial := News.collect(career)
+	var first: Dictionary = initial[Journal.featured(career,initial)]
+	var key := str(first["key"])
+	var bookmark := body.find_child("NewsBookmark",true,false) as Button
+	assert(bookmark!=null and bookmark.is_visible_in_tree())
+	bookmark.pressed.emit()
+	await process_frame
+	assert(Journal.saved(career,key))
+	var saved_tab := body.find_child("NewsFilter_SAVED",true,false) as Button
+	saved_tab.pressed.emit()
+	await process_frame
+	assert(News.collect(career,"SAVED").size()==1)
+	var details := body.find_child("NewsDetails",true,false) as Button
+	details.pressed.emit()
+	await process_frame
+	assert(Journal.read(career,key))
+	for dialog in game.find_children("*","AcceptDialog",false,false):
+		dialog.hide()
+		dialog.queue_free()
+	var unread := body.find_child("NewsFilter_UNREAD",true,false) as Button
+	unread.pressed.emit()
+	await process_frame
+	assert(News.collect(career,"UNREAD").all(func(row): return row["key"]!=key))
+	var all := body.find_child("NewsFilter_ALL",true,false) as Button
+	all.pressed.emit()
+	await process_frame
+	var next := body.find_child("NewsNext",true,false) as Button
+	if next!=null:
+		next.pressed.emit()
+		await process_frame
+		assert(int(game.get_meta("news_page"))==1)
+		var previous := body.find_child("NewsPrevious",true,false) as Button
+		previous.pressed.emit()
+		await process_frame
+		assert(int(game.get_meta("news_page"))==0)
+	var restored: Dictionary = saves.load_career()
+	assert(Journal.saved(restored,key) and Journal.read(restored,key))
 	var action := body.find_child("NewsMail_%d"%int(message["id"]),true,false) as Button
 	assert(action!=null and action.is_visible_in_tree())
 	action.pressed.emit()

@@ -1,4 +1,5 @@
 extends RefCounted
+const PersonalNewsData = preload("res://scripts/personal_news_data.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 
@@ -219,6 +220,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			else:
 				World.advance_world(c,excluded)
 			Pro.tick(c)
+			PersonalNewsData.capture(c)
 		Aim.sync_cups(c)
 		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
 			await tree.process_frame

@@ -1,4 +1,5 @@
 extends RefCounted
+const PersonalNewsData = preload("res://scripts/personal_news_data.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const MuseumAccounts = preload("res://scripts/faceit_accounts.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -59,6 +60,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	DynamicCareer.match_result(career, "FACEIT", float(result["player_rating"]), bool(result["won"]))
 	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
 	FaceitRules.sync_season(career)
+	PersonalNewsData.capture(career)
 
 # Shared permanent training settlement for manual and scheduled activities.
 static func apply_training(career: Dictionary, category: String) -> void:

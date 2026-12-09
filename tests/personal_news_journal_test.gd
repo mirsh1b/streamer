@@ -1,0 +1,71 @@
+extends SceneTree
+const News = preload("res://scripts/personal_news_data.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _match(number: int,day: int,elo: int,delta: int) -> Dictionary:
+	return {"number":number,"day":day,"elo":elo,"delta":delta,"kills":30,"deaths":10,"assists":3,"map":"MIRAGE","score":"13:6","won":delta>0}
+
+func _find(rows: Array,key: String) -> Dictionary:
+	for row in rows:
+		if row["key"]==key: return row
+	return {}
+
+func _run() -> void:
+	var c := {"day":12,"player_name":"NewsJournalQA","elo":1010,"matches":1,"faceit_players":[{"id":"friend","name":"Friend","matches":20,"history":[{"day":11,"kills":41,"map":"NUKE"},{"day":12,"kills":39,"map":"MIRAGE"}]}],"faceit_social":{"friends":["friend"],"rivals":{"friend":{"played":3,"name":"Friend","recent":[{"day":12,"remark":"REVENGE","known":true,"kills":5,"deaths":2,"map":"MIRAGE","score":"13:7"}]}}},"match_archive":[_match(1,12,1010,25)],"career_museum":{"unlocked":{"FIRST_CONTRACT":{"day":9,"detail":"Club"}}},"tournaments":{"archive":[{"finished":true,"start":8,"edition":2,"tier":"T3","name":"Challenger Cup","champion":"Club","matches":[{"player_tag":"Club"}],"mvp":{"id":"friend","name":"Friend","rating":1.32}},{"finished":false,"start":9,"edition":3,"champion":"Never"}]},"annual_awards":{"years":{"2026":{"year":2026,"top":[{"id":"you","name":"NewsJournalQA","rank":5,"rating":1.15}]}}}}
+	var original := c.duplicate(true)
+	var live := News.collect(c)
+	assert(c==original)
+	assert(_find(live,"museum:FIRST_CONTRACT")["day"]==9)
+	assert(_find(live,"cup:T3:2:8")["data"]["personal_win"])
+	assert(_find(live,"year:2026:you")["day"]==0)
+	assert(_find(live,"rival:friend:3")["data"]["kills"]==5)
+	assert(_find(live,"npc-match:friend:11:19")["data"]["kills"]==41)
+	News.capture(c)
+	assert(News.toggle_saved(c,_find(live,"npc-match:friend:11:19")))
+	News.mark_read(c,[_find(live,"npc-match:friend:11:19")])
+	c["faceit_players"][0]["history"].pop_front()
+	c["faceit_players"][0]["history"].append({"day":12,"kills":36})
+	c["faceit_players"][0]["matches"]=21
+	News.capture(c)
+	assert(not _find(News.collect(c,"CONTACTS"),"npc-match:friend:12:20").is_empty())
+	assert(not _find(News.collect(c,"SAVED"),"npc-match:friend:11:19").is_empty())
+	assert(_find(News.collect(c,"UNREAD"),"npc-match:friend:11:19").is_empty())
+	c["faceit_social"]["muted"]=["friend"]
+	assert(_find(News.collect(c,"CONTACTS"),"rival:friend:3").is_empty())
+	c["faceit_social"]["muted"]=[]
+	# Repeated ELO crossing is never reported as a new first achievement.
+	c["match_archive"]=[_match(2,13,985,-25),_match(3,14,1010,25)]
+	c["day"]=14
+	News.capture(c)
+	assert(_find(News.collect(c,"PERSONAL"),"match:3")["milestone"]==0)
+	assert(_find(News.collect(c,"PERSONAL"),"match:1")["milestone"]==1000)
+	# One saved mail persists as a snapshot even after the inbox evicts it.
+	c["player_mail"]={"messages":[{"id":7,"day":14,"kind":"OFFER","subject":"CONTRACT_OFFER","sender":"Club","expires":15}]}
+	var letter := _find(News.collect(c,"PERSONAL"),"mail:7")
+	assert(News.toggle_saved(c,letter))
+	c["player_mail"]["messages"]=[]
+	assert(_find(News.collect(c,"PERSONAL"),"mail:7").is_empty())
+	assert(_find(News.collect(c,"SAVED"),"mail:7")["mail_missing"])
+	# Replay 500 day boundaries of a high-volume feed without running 500 full careers.
+	var started := Time.get_ticks_usec()
+	for day in range(15,515):
+		c["day"]=day
+		c["match_archive"]=[_match(day,day,1010+day,25)]
+		c["club_market"]={"news":[{"day":day,"kind":"TRANSFER","id":"friend","from":"A","to":"B"},{"day":day,"kind":"SIGN","id":"newcomer","from":"FREE","to":"B"}]}
+		News.capture(c)
+		assert(c["personal_news"]["archive"].size()<=News.ARCHIVE_LIMIT)
+		assert(News.collect(c).size()<=News.LIMIT)
+	assert(News.saved(c,"npc-match:friend:11:19"))
+	assert(c["personal_news"]["elo_crossings"]["1000"]==1)
+	print("PASS: 500 daily journal cycles, capped archive, stable milestones and bookmarked articles; %d ms"%((Time.get_ticks_usec()-started)/1000))
+	var saved := JSON.parse_string(JSON.stringify(c)) as Dictionary
+	assert(News.saved(saved,"npc-match:friend:11:19") and News.read(saved,"npc-match:friend:11:19"))
+	assert(_find(News.collect(saved,"SAVED"),"mail:7")["mail_missing"])
+	var empty := {"personal_news":{"archive":{"bad":{"key":"bad","category":"PERSONAL","source":"MATCH","day":1,"data":{}}}}}
+	assert(News.collect(empty).is_empty())
+	News.capture(empty)
+	assert(empty["personal_news"]["archive"].is_empty())
+	print("PASS: journal JSON round trip, malformed snapshot isolation, mute policy and saved-mail provenance")
+	quit()

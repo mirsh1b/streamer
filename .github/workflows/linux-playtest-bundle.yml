@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/linux-playtest-bundle.yml'
       - 'scripts/personal_news.gd'
+      - 'scripts/personal_news_data.gd'
       - 'scripts/skin_*.gd'
       - 'tools/fetch_skin_art.py'
 
