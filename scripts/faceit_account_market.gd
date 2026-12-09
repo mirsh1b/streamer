@@ -57,14 +57,14 @@ static func can_buy(c: Dictionary, owner: String, price: int, account_count: int
 
 static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) -> Dictionary:
 	var count := owned.size()
-	var cash := int(wallet.get("balance",0))
-	var available := int(wallet.get("available",0))
+	# Registration may use only spendable cash, never the protected wallet reserve.
+	var available := maxi(0,int(wallet.get("available",wallet.get("balance",0))))
 	if count==0:
-		return {"kind":"REENTER" if cash>=REGISTRATION else "SAVE", "budget":cash,"registration_cost":REGISTRATION}
+		return {"kind":"REENTER" if available>=REGISTRATION else "SAVE", "budget":available,"registration_cost":REGISTRATION}
 	# Stable low-frequency interest, not a transaction or a guaranteed buyer.
 	var roll := posmod(hash(str(p.get("id",""))+"/account-intent/"+str(day/7)),1000)
 	var style := str(wallet.get("style","BALANCED"))
-	var urgency := cash<int(wallet.get("reserve",0))/2
+	var urgency := available<int(wallet.get("reserve",0))/2
 	if roll<(45 if urgency else 8):
 		var best := {}
 		var best_price := 0
