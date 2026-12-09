@@ -60,6 +60,11 @@ static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
 	var today := life_roll(p,day,"mode/"+mode,101)
 	return 0.60+0.004*float(personal)+0.006*float(today)
 
+static func rating_reaction(p: Dictionary, day: int) -> String:
+	var state: Dictionary = p.get("ranked_psychology",{})
+	if day>int(state.get("until",0)): return ""
+	return str(state.get("reaction",""))
+
 static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var kind := category(p)
 	var base := float({"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}.get(kind,22))
@@ -68,12 +73,14 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")
 	if marathon(p,day):
 		chance *= 1.6
+	if rating_reaction(p,day)=="CHASE": chance *= 1.35
 	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
 
 static func day_type(p: Dictionary, day: int) -> String:
 	var kind := category(p)
 	if day==1 and str(p.get("id","")) in STARTER_IDS:
 		return "NORMAL"
+	if rating_reaction(p,day)=="CHASE": return "LATE NIGHT"
 	var weekday := posmod(day-1,7)<5
 	var chance := _roll(p,day,"exception-v2")
 	if kind in PRO_KINDS:
@@ -264,6 +271,7 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 		return false
 	var kind := category(p)
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
+	if rating_reaction(p,day)=="TRAIN": chance += 25
 	chance = clampi(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day),5,95)
 	return _roll(p,day,"training")<chance
 
@@ -324,6 +332,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	if not reserved.is_empty():
 		return reserved
 	var kind := category(p)
+	if rating_reaction(p,day)=="REST": return "RECOVERING"
 	if personal_day_off(p,day):
 		return "OFFLINE"
 	if not background and personal_busy(p,day,minute):
