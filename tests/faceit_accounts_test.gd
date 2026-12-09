@@ -55,7 +55,11 @@ func _initialize() -> void:
 	Rules.social(c)["rivals"][id] = {"played": 1, "wins": 0}
 	assert(Accounts.investigate(c, id, false))
 	assert(not Accounts.investigate(c, id, false))
-	Rules.set_friend(c, id, true)
+	var social := Rules.social(c)
+	social["shared_matches"][id] = {"played":6,"wins":5,"recent":[],"conflicts":0}
+	social["bonds"][id] = {"trust":85}
+	social["friend_requests"][id] = {"status":"INCOMING","due":int(c["day"])+3}
+	assert(Rules.respond_friend(c,id,true))
 	var found := not str(Accounts.investigation(c, id)["revealed"]).is_empty()
 	for day in range(2, 31):
 		if found:
@@ -65,7 +69,9 @@ func _initialize() -> void:
 		found = not str(Accounts.investigation(c, id)["revealed"]).is_empty()
 	assert(found and Accounts.investigation(c, id)["revealed"] == owner_id)
 	Rules.set_friend(c, owner_id, true)
-	var lobby := World.make_lobby(c, [id, owner_id], "MIRAGE", 42, -1)
+	assert(not Rules.is_friend(c,owner_id))
+	assert(World.make_lobby(c,[id,owner_id],"MIRAGE",42,-1).is_empty())
+	var lobby := World.make_lobby(c, [id], "MIRAGE", 42, -1)
 	assert(lobby["ours"].size() == 5 and lobby["theirs"].size() == 5)
 	var seen := {}
 	for member in lobby["ours"] + lobby["theirs"]:
