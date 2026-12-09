@@ -527,9 +527,13 @@ func check_self(manual: bool = false) -> bool:
 	var err := http.request(_release_base()+SelfUpdate.POINTER,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))
 	if err==OK:
 		var response: Array = await http.request_completed
+		if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200:
+			log_download("Проверка лаунчера: HTTP %d, result %d"%[response[1],response[0]])
 		if response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200:
 			var parsed = JSON.parse_string(response[3].get_string_from_utf8())
 			if SelfUpdate.valid(parsed): self_remote = parsed
+			else: log_download("Проверка лаунчера: некорректный манифест")
+	else: log_download("Проверка лаунчера: ошибка запроса %d"%err)
 	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
 	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
 		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
@@ -581,6 +585,8 @@ func install_self() -> bool:
 		DirAccess.remove_absolute(part)
 		busy = false
 		status.text = "Обновление лаунчера не прошло проверку"
+		log_download("Самообновление: проверка файла не пройдена · версия %s"%str(m.get("number","?")))
+		show_download_log()
 		if not last_download_error.is_empty(): details.text = last_download_error
 		refresh()
 		return false
@@ -592,6 +598,8 @@ func install_self() -> bool:
 		DirAccess.remove_absolute(part)
 		busy = false
 		status.text = "Не удалось заменить лаунчер · проверь папку"
+		log_download("Самообновление: не удалось запустить замену EXE")
+		show_download_log()
 		refresh()
 		return false
 	return true
@@ -613,20 +621,23 @@ func show_download_log() -> void:
 	var all := FileAccess.get_file_as_string(DOWNLOAD_LOG) if FileAccess.file_exists(DOWNLOAD_LOG) else "Загрузок пока не было"
 	if FileAccess.file_exists(GAME_LOG):
 		all+="\n--- Лог запуска игры ---\n"+FileAccess.get_file_as_string(GAME_LOG).right(65536)
-	var lines := all.strip_edges().split("\n")
-	var recent := PackedStringArray()
-	for i in range(maxi(0,lines.size()-12),lines.size()):
-		recent.append(lines[i])
 	var dialog := AcceptDialog.new()
 	dialog.title = "Диагностика загрузки и запуска"
-	dialog.dialog_text = "\n".join(recent)
+	var viewer := TextEdit.new()
+	viewer.editable = false
+	viewer.custom_minimum_size = Vector2(820,380)
+	viewer.text = all
+	dialog.add_child(viewer)
 	dialog.add_button("Копировать все",true,"copy")
+	dialog.add_button("Открыть папку логов",true,"folder")
 	dialog.custom_action.connect(func(action: StringName):
-		if action==&"copy": DisplayServer.clipboard_set(all))
+		if action==&"copy": DisplayServer.clipboard_set(all)
+		elif action==&"folder": OS.shell_open(ProjectSettings.globalize_path("user://")))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(850,420))
+	dialog.popup_centered(Vector2i(850,460))
+	viewer.set_caret_line(maxi(0,viewer.get_line_count()-1))
 
 func transfer_error(result: int, code: int) -> String:
 	if code>=400: return "HTTP %d" % code
@@ -1020,6 +1031,8 @@ func launch_installed() -> void:
 		launch_worker=null
 		launching=false
 		status.text="Не удалось начать проверку игры"
+		log_download("Запуск: ошибка создания потока проверки %d"%err)
+		show_download_log()
 		refresh()
 		return
 	while launch_worker.is_alive(): await get_tree().process_frame
@@ -1046,6 +1059,7 @@ func launch_installed() -> void:
 		status.text="Не удалось запустить EXE"
 		details.text="Открой папку игры или нажми «Логи»"
 		log_download("Запуск: OS.create_process вернул %d · %s"%[game_pid,path])
+		show_download_log()
 	refresh()
 
 func repair_files() -> void:
@@ -1336,3 +1350,5 @@ func _process(_delta: float) -> void:
 			details.text="Можно играть без обновления" if was_cancelled or (was_ready and code==0) else (failure if not failure.is_empty() else "Код %d · нажми «Логи»"%code)
 			details.tooltip_text=details.text
 			refresh()
+			if not was_cancelled and (not was_ready or code!=0):
+				show_download_log()
