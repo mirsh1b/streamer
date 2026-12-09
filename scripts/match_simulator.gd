@@ -207,10 +207,12 @@ func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 	elif mode != "SAVE":
 		var role: String = result["scoreboard"][i]["role"]
 		var force := mode == "FORCE"
-		if p["weapon"] == "PISTOL" or p["weapon"] == "SMG":
-			if role == "AWP" and int(p["money"]) >= 5600 and _spend(p, 4750):
-				p["weapon"] = "AWP"
-			elif int(p["money"]) >= (2700 if force else FULL_BUY_CASH) and _spend(p, 2700):
+		# A sniper can upgrade a saved rifle on a full buy. No free AWP or
+		# sale/refund: replacing the previous weapon costs the full price.
+		if role == "AWP" and p["weapon"] != "AWP" and int(p["money"]) >= 5600 and _spend(p,4750):
+			p["weapon"] = "AWP"
+		elif p["weapon"] == "PISTOL" or p["weapon"] == "SMG":
+			if int(p["money"]) >= (2700 if force else FULL_BUY_CASH) and _spend(p, 2700):
 				p["weapon"] = "RIFLE"
 			elif (force or int(p["money"]) >= 2400) and _spend(p, 1250):
 				p["weapon"] = "SMG"

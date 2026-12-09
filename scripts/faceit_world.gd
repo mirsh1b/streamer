@@ -6,6 +6,7 @@ const Balance = preload("res://scripts/elo_balance.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Headshots = preload("res://scripts/match_performance.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -430,18 +431,18 @@ static func match_stats(lobby: Dictionary, result: Dictionary, rng: RandomNumber
 		var individual_kills := _allocate(team, kills, rounds * 5, rng, true)
 		var individual_deaths := _allocate(team, deaths, rounds, rng, false)
 		for i in range(5):
-			out[team[i]["id"]] = {"won": bool(result["won"]) == is_ours, "kills": individual_kills[i], "deaths": individual_deaths[i], "headshots": roundi(float(individual_kills[i]) * rng.randf_range(0.32, 0.68))}
+			out[team[i]["id"]] = {"won": bool(result["won"]) == is_ours, "kills": individual_kills[i], "deaths": individual_deaths[i], "headshots": Headshots.aggregate_headshots(team[i],int(individual_kills[i]),rng)}
 	return out
 
-# Background matches use an aggregate approximation; played matches retain round-event data.
-static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int, deaths: int, rounds: int) -> Dictionary:
+# Legacy aggregate helper; current background matches use the full round engine.
+static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int, deaths: int, rounds: int, profile: Dictionary = {}) -> Dictionary:
 	var assists := roundi(float(rounds) * rng.randf_range(0.12, 0.35))
 	var damage := roundi(float(kills) * rng.randf_range(75.0, 100.0) + float(assists) * rng.randf_range(12.0, 30.0) + float(rounds) * rng.randf_range(2.0, 10.0))
 	var survival := clampf(1.0 - float(deaths) / maxf(1.0, rounds), 0.0, 1.0)
 	var impact := 1.0 - exp(-float(kills + assists) / maxf(1.0, rounds))
 	var kas := survival + (1.0 - survival) * impact
 	var rating := snappedf(clampf(0.55 + float(kills) / maxf(1.0, rounds) * 0.75 - float(deaths) / maxf(1.0, rounds) * 0.32 + float(assists) / maxf(1.0, rounds) * 0.25 + kas * 0.45, 0.25, 2.5), 0.01)
-	return {"won": won, "kills": kills, "deaths": deaths, "headshots": roundi(float(kills) * rng.randf_range(0.35, 0.65)), "rounds": rounds, "damage": damage, "rating": rating}
+	return {"won": won, "kills": kills, "deaths": deaths, "headshots": Headshots.aggregate_headshots(profile,kills,rng), "rounds": rounds, "damage": damage, "rating": rating}
 
 static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)

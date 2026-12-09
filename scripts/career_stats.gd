@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const Headshots = preload("res://scripts/match_performance.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
@@ -40,7 +41,7 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 	var players: Array[Dictionary] = []
 	for i in range(10):
 		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
-		players.append({"id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "role": ROLES[i % 5], "team": 0 if i < 5 else 1, "kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0})
+		players.append({"id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "role": str(profile.get("role",profile.get("preferred_role",career.get("preferred_role",ROLES[i%5]) if i==0 else ROLES[i%5]))), "team": 0 if i < 5 else 1, "kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0})
 	var skill := clampf(float(career.get("skill", 34.0)), 0.0, 100.0)
 	var rounds: Array = result["rounds"]
 	for round_data in rounds:
@@ -73,7 +74,8 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 				rk[shooter] += 1
 				rd[victim] = 1
 				players[shooter]["damage"] += rng.randi_range(70, 100)
-				if rng.randf() < (0.32 + skill * 0.003 if shooter == 0 else 0.44):
+				var shooting_profile: Dictionary = profiles[shooter] if profiles.size()==10 else {"skill":skill if shooter==0 else 55.0,"role":players[shooter]["role"]}
+				if rng.randf() < Headshots.aggregate_headshot_chance(shooting_profile):
 					players[shooter]["headshots"] += 1
 				if rng.randf() < 0.38:
 					var helper := start + (shooter - start + rng.randi_range(1, 4)) % 5

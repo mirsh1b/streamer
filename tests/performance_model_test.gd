@@ -15,6 +15,12 @@ func _initialize() -> void:
 	assert(P.contact_weight("ENTRY",0,false,"FAST")>P.contact_weight("SUPPORT",0,false,"FAST"))
 	assert(P.trade_chance(0.8,90.0,4)>P.trade_chance(0.8,20.0,4))
 	assert(P.duel_chance(1000.0,0.0,0.0)<1.0)
+	# Pure weapon checks plus a real saved-rifle purchase regression.
+	var elite := {"aim":100.0,"crosshair":100.0}
+	assert(P.headshot_chance(elite,"AWP",35.0)<=0.08)
+	assert(P.headshot_chance(a,"AWP",0.0)<P.headshot_chance(a,"RIFLE",0.0))
+	assert(P.headshot_chance(a,"PISTOL",0.0)>P.headshot_chance(a,"RIFLE",0.0))
+	assert(P.aggregate_headshot_chance({"skill":85.0,"role":"AWP"})<P.aggregate_headshot_chance({"skill":85.0,"role":"RIFLER"}))
 	var c := D.fresh_career()
 	var data := A.ensure(c)
 	var sim := S.new()
@@ -34,6 +40,14 @@ func _initialize() -> void:
 	for i in range(5):
 		unique[probe["scoreboard"][i]["role"]] = true
 	assert(unique.size() == 5)
+	var sniper := S.new()
+	sniper.start_match(c,"MIRAGE",42)
+	sniper.players[0].merge({"saved":true,"weapon":"RIFLE","money":6000,"armor":true},true)
+	var upgrade := sniper._buy(0,"AUTO",false,true)
+	assert(upgrade["weapon"]=="AWP" and int(upgrade["spent"])>=4750)
+	assert(int(upgrade["cash_after_buy"])>=0)
+	sniper.players[0].merge({"saved":true,"weapon":"RIFLE","money":900,"armor":true},true)
+	assert(sniper._buy(0,"SAVE",false,true)["weapon"]=="RIFLE")
 	var one := S.new().simulate_match(c,"MIRAGE",42)
 	var two := S.new().simulate_match(c,"MIRAGE",42)
 	assert(one["rounds"]==two["rounds"] and one["scoreboard"]==two["scoreboard"])

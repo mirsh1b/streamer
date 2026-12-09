@@ -33,10 +33,37 @@ static func contact_weight(role: String, step: int, ct: bool, tactic: String) ->
 static func trade_chance(cohesion: float, communication: float, remaining: int) -> float:
 	return clampf((0.07+cohesion*0.17+communication*0.0015)*minf(1.0,float(remaining)/3.0),0.03,0.42)
 
+# Probability that a registered kill is a headshot, not shot accuracy.
+# AWP kills are predominantly torso shots; pistol/rifle kills can still be HS.
 static func headshot_chance(a: Dictionary, weapon: String, condition: float) -> float:
-	if weapon=="AWP":
-		return clampf(0.06+float(a.get("aim",34.0))*0.001+condition*0.0007,0.03,0.22)
-	return clampf(0.18+float(a.get("aim",34.0))*0.003+float(a.get("crosshair",34.0))*0.0018+condition*0.0015,0.12,0.75)
+	var aim := clampf(float(a.get("aim",34.0)),0.0,100.0)
+	var crosshair := clampf(float(a.get("crosshair",34.0)),0.0,100.0)
+	var form := clampf(condition,-60.0,35.0)
+	match weapon:
+		"AWP":
+			return clampf(0.012+aim*0.00035+crosshair*0.00018+form*0.0003,0.01,0.08)
+		"PISTOL":
+			return clampf(0.24+aim*0.0028+crosshair*0.0018+form*0.0015,0.18,0.73)
+		"SMG":
+			return clampf(0.14+aim*0.0021+crosshair*0.0014+form*0.0015,0.10,0.55)
+		_:
+			return clampf(0.18+aim*0.0028+crosshair*0.0016+form*0.0015,0.12,0.67)
+
+# Legacy aggregate results lack weapon events. Estimate a role-specific weapon mix
+# only for newly reconstructed entries, never rewrite recorded historical kills.
+static func aggregate_headshot_chance(profile: Dictionary) -> float:
+	var base := float(profile.get("skill",34.0))
+	var attributes: Dictionary = profile.get("development",{}).get("attributes",{"aim":base,"crosshair":base})
+	var role := str(profile.get("role",profile.get("preferred_role","RIFLER")))
+	var awp_share := 0.50 if role=="AWP" else 0.0
+	return awp_share*headshot_chance(attributes,"AWP",0.0) + (0.75-awp_share)*headshot_chance(attributes,"RIFLE",0.0) + 0.15*headshot_chance(attributes,"PISTOL",0.0) + 0.10*headshot_chance(attributes,"SMG",0.0)
+
+static func aggregate_headshots(profile: Dictionary, kills: int, rng: RandomNumberGenerator) -> int:
+	var chance := aggregate_headshot_chance(profile)
+	var count := 0
+	for i in range(maxi(0,kills)):
+		count += int(rng.randf()<chance)
+	return count
 
 static func duel_chance(first: float, second: float, numbers: float) -> float:
 	return clampf(0.5+(first-second)/155.0+numbers*0.025,0.18,0.82)
