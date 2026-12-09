@@ -75,10 +75,12 @@ func _run() -> void:
 	c["faceit_social"]["friend_requests"] = {"npc_0001":{"status":"INCOMING"}}
 	c["faceit_accounts"]["signed_in"] = true
 	browser.call("refresh_status")
-	assert(browser.get("notification_button").text.ends_with("(3)"))
+	assert(browser.get("notification_button").text.ends_with("(1)"))
+	assert(browser.get("social_notification_button").visible and browser.get("social_notification_button").text.ends_with("(2)"))
 	c["player_mail"]["messages"][0]["read"] = true
 	browser.call("refresh_status")
-	assert(browser.get("notification_button").text.ends_with("(2)"))
+	assert(not browser.get("notification_button").text.contains("("))
+	assert(browser.get("social_notification_button").text.ends_with("(2)"))
 	c["player_mail"] = saved_mail
 	c["faceit_social"] = saved_social
 	assert(browser.get("career_status").text.contains("63%"))

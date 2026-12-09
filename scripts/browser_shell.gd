@@ -46,6 +46,7 @@ var _last_scheduled := ""
 var _persist_timer: Timer
 var career_status: Label
 var notification_button: Button
+var social_notification_button: Button
 var go_button: Button
 var _hint_error := false
 
@@ -129,10 +130,15 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_row.add_child(career_status)
-	notification_button = _button(tr_ui("Уведомления","Notifications"),tr_ui("Входящие и приглашения","Inbox and invitations"),open_inbox)
+	notification_button = _button(tr_ui("Почта","Mail"),tr_ui("Входящие письма","Inbox"),open_inbox)
 	notification_button.name = "BrowserNotifications"
 	notification_button.custom_minimum_size.y = 25
 	status_row.add_child(notification_button)
+	social_notification_button = _button(tr_ui("Приглашения","Invitations"),tr_ui("Заявки и приглашения FACEIT","FACEIT requests and invitations"),open_social_invites)
+	social_notification_button.name = "BrowserSocialNotifications"
+	social_notification_button.custom_minimum_size.y = 25
+	status_row.add_child(social_notification_button)
+	social_notification_button.hide()
 	hint = Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color",MUTED)
@@ -308,6 +314,15 @@ func open_inbox() -> void:
 	game.set("faceit_workspace",false)
 	game.call("_show_page","INBOX")
 
+func open_social_invites() -> void:
+	if _busy():
+		return
+	game.set("faceit_workspace",false)
+	var c: Dictionary = game.get("career")
+	var social: Dictionary = c.get("faceit_social",{})
+	game.set("social_tab","INVITES" if not social.get("invites",[]).is_empty() else "INCOMING")
+	game.call("_show_page","SOCIAL")
+
 func refresh_status() -> void:
 	if not is_instance_valid(career_status):
 		return
@@ -329,12 +344,15 @@ func refresh_status() -> void:
 		for letter in mailbox["messages"]:
 			if letter is Dictionary and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)):
 				pending += 1
+	notification_button.text = tr_ui("Почта","Mail")+(" (%d)"%pending if pending>0 else "")
+	var social_pending := 0
 	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
-		pending += social.get("invites",[]).size()
+		social_pending += social.get("invites",[]).size()
 		for entry in social.get("friend_requests",{}).values():
 			if entry is Dictionary and entry.get("status","")=="INCOMING":
-				pending += 1
-	notification_button.text = tr_ui("Уведомления","Notifications")+(" (%d)"%pending if pending>0 else "")
+				social_pending += 1
+	social_notification_button.visible = social_pending>0
+	social_notification_button.text = tr_ui("Приглашения","Invitations")+" (%d)"%social_pending
 
 # UI-only state is small, slot-local and never writes/overwrites the career.
 # Reject malformed/foreign routes instead of replaying arbitrary properties.
@@ -478,6 +496,7 @@ func _set_enabled() -> void:
 	address.editable = not busy
 	go_button.disabled = busy
 	notification_button.disabled = busy
+	social_notification_button.disabled = busy
 	for node in tabs.find_children("*","Button",true,false):
 		node.disabled = busy
 

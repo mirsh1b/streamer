@@ -2785,7 +2785,7 @@ func _mail_save() -> void:
 		mail_notice = "Не удалось поставить сохранение в очередь." if ui_language=="ru" else "Could not queue save."
 
 func _mail_open(id: int) -> void:
-	if match_busy or activity_busy or planner_running: return
+	if id!=0 and (match_busy or activity_busy or planner_running): return
 	mail_selected=id
 	mail_notice=""
 	var m := PlayerMail.find(career,id)
@@ -2844,59 +2844,12 @@ func _mail_action(action: String,id: int) -> void:
 
 func _build_inbox() -> void:
 	ProCareer.offers(career)
-	_add_page_header("ПОЧТА" if ui_language=="ru" else "MAIL", "Почта игрока" if ui_language=="ru" else "Player mailbox", "Приглашения, контракты и личные сообщения." if ui_language=="ru" else "Invitations, contracts and personal messages.")
+	var heading := _label("Почта" if ui_language=="ru" else "Mail",24,TEXT,true)
+	heading.name = "MailPageTitle"
+	page_container.add_child(heading)
 	if not mail_notice.is_empty():
 		page_container.add_child(_label(mail_notice,14,ACCENT,true))
 	MailUI.build(self,page_container)
-	var other := _label("Другие уведомления" if ui_language=="ru" else "Other notifications",18,TEXT,true)
-	page_container.add_child(other)
-	var club := _card(page_container, "CLUB INBOX", "", 0)
-	var dynamic_news: Array = DynamicCareer.state(career)["events"]
-	for index in range(mini(5, dynamic_news.size())):
-		var entry: Dictionary = dynamic_news[index]
-		_career_line(club, "%s %d · %s · %s" % [_t("DAY"), entry["day"], _t(str(entry["kind"])), str(entry.get("detail", ""))])
-	var award_news := _card(page_container, "AWARDS", "", 0)
-	var news: Array = Awards.state(career)["news"]
-	for index in range(mini(8, news.size())):
-		var item: Dictionary = news[index]
-		var label_text := "%s · %s · %d" % [_t("TOURNAMENT MVP" if item["kind"] == "MVP" else ("PLAYER OF THE YEAR" if item["kind"] == "YEAR" else "HALL OF FAME")), item["name"], item["year"]]
-		if item["kind"] == "MVP":
-			label_text += " · " + str(item["event"])
-		_career_line(award_news, label_text)
-	award_news.add_child(_button("AWARDS", Callable(self, "_show_page").bind("AWARDS"), false))
-	var state := ContractData.state(career)
-	for i in range(mini(12, state["events"].size())):
-		_career_line(club, InterfaceUI.event_text(str(state["events"][i]),ui_language))
-	if state["events"].is_empty():
-		club.add_child(_label("No messages yet.", 14, MUTED, false))
-	club.add_child(_button("OPEN TRANSFERS", Callable(self, "_show_page").bind("CAREER"), true))
-	var social := _card(page_container, "SOCIAL INVITES", "", 0)
-	var social_state := FaceitRules.social(career)
-	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
-	for raw in social_state["invites"].slice(0,5):
-		var id := str(raw)
-		var p := FaceitWorld.profile(career,id)
-		var presence := FaceitRules.presence(career,id,party_ids)
-		social.add_child(_label(str(p.get("name",id))+" · "+FaceitUI.presence_text(self,id,presence),12,FaceitUI.presence_color(presence),false))
-	social.add_child(_button("OPEN SOCIAL", Callable(self, "_set_social_tab").bind("INVITES"), false))
-	var followed_games: Array = live_world.state(career)["follow_news"]
-	if not followed_games.is_empty():
-		var live_news := _card(page_container,"LIVE NOTIFICATIONS","",0)
-		for index in range(mini(8,followed_games.size())):
-			var item: Dictionary = followed_games[index]
-			var text := _label("%s · %s · %s" % [Calendar.date_text(int(item["day"])),str(item["name"]),str(item["map"])],13,TEXT,false)
-			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			live_news.add_child(text)
-			if not live_world.find_game(career,str(item["id"])).is_empty():
-				live_news.add_child(_button("WATCH",Callable(self,"_watch_live").bind(str(item["id"])),false))
-	var results := _card(page_container, "RECENT RESULTS", "", 0)
-	var history: Array = career.get("history", [])
-	for i in range(history.size() - 1, maxi(-1, history.size() - 11), -1):
-		var item: Dictionary = history[i]
-		results.add_child(_label("%s  ·  %s  ·  %s ELO  ·  %s" % [_t("VICTORY" if bool(item["won"]) else "DEFEAT"), str(item["score"]), _signed(int(item["elo_delta"])), str(item["opponent"])], 14, ACCENT if bool(item["won"]) else RED, false))
-	if history.is_empty():
-		results.add_child(_label("No recent results.", 14, MUTED, false))
-	results.add_child(_button("OPEN STATISTICS", Callable(self, "_show_page").bind("STATS"), false))
 
 
 func _build_menu() -> void:
@@ -3029,18 +2982,10 @@ func _refresh_clock() -> void:
 	if is_instance_valid(cyber_balance_label):
 		cyber_balance_label.text = "$%d" % int(ContractData.state(career)["balance"])
 	if is_instance_valid(cyber_notices):
-		var social: Dictionary = career.get("faceit_social",{})
 		var unread := PlayerMail.unread(career)
-		var pending := unread
-		if FaceitAccounts.signed_in(career):
-			pending += social.get("invites",[]).size()
-			var requests: Dictionary = social.get("friend_requests",{})
-			for entry in requests.values():
-				if entry is Dictionary and entry.get("status","")=="INCOMING":
-					pending += 1
-		cyber_notices.text = str(pending) if pending>0 else ""
-		cyber_notices.tooltip_text = ("Почта и уведомления" if ui_language=="ru" else "Mail and notifications") + (" · %d" % pending if pending>0 else "")
-		cyber_notices.custom_minimum_size.x = 54 if pending>0 else 38
+		cyber_notices.text = str(unread) if unread>0 else ""
+		cyber_notices.tooltip_text = ("Почта" if ui_language=="ru" else "Mail") + (" · %d" % unread if unread>0 else "")
+		cyber_notices.custom_minimum_size.x = 54 if unread>0 else 38
 		var mail_nav := nav_buttons.get("INBOX") as Button
 		if is_instance_valid(mail_nav):
 			mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
