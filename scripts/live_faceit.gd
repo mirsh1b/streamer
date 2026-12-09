@@ -16,7 +16,7 @@ var simulators: Dictionary = {}
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
-	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1})
+	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0})
 	s["carry"] = clampi(int(s["carry"]),0,ROUND_MINUTES-1)
 	career["live_faceit"] = s
 	return s
@@ -32,14 +32,21 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		return
 	s["last_spawn"] = absolute
 	World.ensure_world(career)
-	var busy := World.live_ids(career)
+	var busy := {}
+	for id in World.live_ids(career):
+		busy[id] = true
 	var excluded_owners := {}
 	for id in excluded:
 		excluded_owners[Accounts.owner_id(str(id))] = true
-	var candidates: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool:
-		return not busy.has(p["id"]) and not excluded_owners.has(p["id"]) and not Moderation.banned(career, str(p["id"]), day) and Rules.online_at(str(p["id"]), day, hour) and Activity.can_play(career,p,day,at))
-	var rare: Array = candidates.filter(func(p: Dictionary) -> bool: return World.potential_account_buyer(p))
-	candidates = candidates.filter(func(p: Dictionary) -> bool: return not World.potential_account_buyer(p))
+	var candidates: Array = []
+	var rare: Array = []
+	for p in career["faceit_players"]:
+		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Rules.online_at(str(p["id"]),day,hour) or not Activity.can_play(career,p,day,at):
+			continue
+		if World.potential_account_buyer(p):
+			rare.append(p)
+		else:
+			candidates.append(p)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	var started := 0
 	while active.size() < target and candidates.size() >= 10 and started < 2:
@@ -62,9 +69,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		for i in range(10):
 			var selected: Dictionary = special if i == 9 and not special.is_empty() else pool.pop_at(rng.randi_range(0,pool.size()-1))
 			candidates.erase(selected)
-			var p: Dictionary = selected.duplicate(true)
+			# Omit historical rows before copying the lobby snapshot.
+			var input: Dictionary = selected.duplicate()
+			input.erase("history")
+			var p := input.duplicate(true)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
-			p.erase("history")
 			if i % 2 == 0:
 				ours.append(p)
 			else:
@@ -116,6 +125,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 			if match_engine.finished:
 				var ended := start+elapsed
 				World.settle_live(career, match_engine.result,floori(float(ended)/1440.0)+1,ended%1440)
+				_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
 				game["ended_at"] = ended
 				game["finished"] = true
 				active.erase(game)
@@ -126,6 +136,25 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 		var now := start + elapsed
 		ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440)
 
+
+# Count only actually completed maps, never queued or replayed matches.
+func _record_completion(s: Dictionary, day: int, rounds: int) -> void:
+	var days: Dictionary = s["daily_completed"]
+	var key := str(day)
+	var entry: Dictionary = days.get(key,{"maps":0,"rounds":0}) if days.get(key,{}) is Dictionary else {"maps":0,"rounds":0}
+	entry["maps"] = int(entry.get("maps",0))+1
+	entry["rounds"] = int(entry.get("rounds",0))+rounds
+	days[key] = entry
+	s["completed_maps"] = int(s["completed_maps"])+1
+	s["completed_rounds"] = int(s["completed_rounds"])+rounds
+	for old_day in days.keys():
+		if str(old_day).is_valid_int() and int(old_day)<day-30:
+			days.erase(old_day)
+
+func daily_counts(career: Dictionary, day: int) -> Dictionary:
+	var s := state(career)
+	var entry = s["daily_completed"].get(str(day),{})
+	return entry if entry is Dictionary else {}
 
 func top_games(career: Dictionary) -> Array:
 	var games: Array = state(career)["active"].duplicate()

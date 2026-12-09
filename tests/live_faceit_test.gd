@@ -41,6 +41,9 @@ func _initialize() -> void:
 	var own_matches := int(c["matches"])
 	live.advance(c, 1149, 150)
 	assert(not live.state(c)["recent"].is_empty())
+	var counts := live.daily_counts(c,1)
+	assert(int(counts["maps"])>0 and int(counts["rounds"])>=13*int(counts["maps"]))
+	assert(int(live.state(c)["completed_maps"])==int(counts["maps"]))
 	assert(live.top_games(c).size() <= Live.LIMIT)
 	assert(int(c["elo"]) == own_elo and int(c["matches"]) == own_matches)
 	var completed: Dictionary = live.state(c)["recent"][0]

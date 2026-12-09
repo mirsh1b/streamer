@@ -3407,6 +3407,13 @@ func _build_live_matches() -> void:
 		for p in pending_lobby.get(side, []):
 			reserved.append(str(p["id"]))
 	# Opening the spectator view never starts new matches.
+	var day := int(career["day"])
+	var live_counts := live_world.daily_counts(career,day)
+	var background: Dictionary = career.get("background_simulation",{})
+	var daily_background := int(background.get("last_maps",0)) if int(background.get("last_day",-1))==day else 0
+	var daily_live := int(live_counts.get("maps",0))
+	var summary := "NPC сегодня: %d матчей · Live %d · фоновые %d" if ui_language=="ru" else "NPC today: %d maps · Live %d · background %d"
+	page_container.add_child(_label(summary % [daily_live+daily_background,daily_live,daily_background],13,MUTED,true))
 	if not live_watch.is_empty():
 		var game := live_world.find_game(career, live_watch)
 		controls.add_child(_button("BACK TO LIVE MATCHES", Callable(self, "_open_live_list"), false))
