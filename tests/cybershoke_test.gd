@@ -109,7 +109,7 @@ func _run() -> void:
 	var wins := 0
 	for i in range(10000):
 		wins += int(rng.randf()<DM.hit_chance(85.0,35.0))
-	assert(wins>8800 and wins<9500)
+	assert(wins>7000 and wins<7700)
 	var peak := 0
 	var night := 0
 	for i in range(3):

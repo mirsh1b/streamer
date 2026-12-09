@@ -281,8 +281,15 @@ static func _window_variation(id: String,stability: float,end: int) -> float:
 static func _weighted_index(prefix: Array[float],value: float) -> int:
 	return clampi(prefix.bsearch(value,false),0,prefix.size()-1)
 
-static func hit_chance(p: float, other: float) -> float:
-	return clampf(1.0/(1.0+exp((other-p)/17.0)),0.08,0.92)
+static func hit_chance(p: float, other: float, population: int = CAPACITY) -> float:
+	# Clear encounters reward mechanics; messy encounters are less predictable
+	# (spawn timing, existing damage, awkward angles, third-party fights).
+	# Even 1v1 DM has uneven spawns. More opponents increase uncertainty.
+	var gap := p-other
+	var clear := 1.0/(1.0+exp(-gap/25.0))
+	var messy := 1.0/(1.0+exp(-gap/110.0))
+	var contested := lerpf(0.45,0.55,clampf(float(population-2)/18.0,0.0,1.0))
+	return lerpf(clear,messy,contested)
 
 static func npc_weapon(p: Dictionary) -> String:
 	var data := Attributes.ensure(p)
@@ -815,7 +822,12 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		total_weight += weight
 		prefix.append(total_weight)
 	var density := clampf(float(n-1)/13.0,0.16,1.0)
-	for i in range(roundi(float(n*minutes)*density)):
+	# Preserve the old expected event rate (3.5 kills per contact group),
+	# but draw a fresh pairing for each death rather than 2–5 consecutive
+	# kills from one selected opponent. Fractional events are unbiased.
+	var expected := float(n*minutes)*density*3.5
+	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
+	for i in range(events):
 		# Draw two distinct players with tempo-weighted contact probability.
 		# The server still produces the same number of events; kills and deaths
 		# remain conserved, and aggressive players expose themselves as well.
@@ -829,20 +841,19 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			b = (a+1)%n
 		var one: Dictionary = rows[a]
 		var two: Dictionary = rows[b]
-		var chance := hit_chance(float(fluctuating[one["id"]]),float(fluctuating[two["id"]]))
-		for shot in range(rng.randi_range(2,5)):
-			var winner: Dictionary = one if rng.randf()<chance else two
-			var loser: Dictionary = two if winner==one else one
-			counts[winner["id"]][0] += 1
-			counts[loser["id"]][1] += 1
-			counts[winner["id"]][2] += int(rng.randf()<float(winner["hs_rate"]))
-			if connected and (winner["id"]=="you" or loser["id"]=="you"):
-				var other: Dictionary = loser if winner["id"]=="you" else winner
-				var contact := str(other["id"])
-				var encounter: Dictionary = encounters.get(contact,{"wins":0,"losses":0})
-				var result_key := "wins" if winner["id"]=="you" else "losses"
-				encounter[result_key] = int(encounter[result_key])+1
-				encounters[contact] = encounter
+		var chance := hit_chance(float(fluctuating[one["id"]]),float(fluctuating[two["id"]]),n)
+		var winner: Dictionary = one if rng.randf()<chance else two
+		var loser: Dictionary = two if winner==one else one
+		counts[winner["id"]][0] += 1
+		counts[loser["id"]][1] += 1
+		counts[winner["id"]][2] += int(rng.randf()<float(winner["hs_rate"]))
+		if connected and (winner["id"]=="you" or loser["id"]=="you"):
+			var other: Dictionary = loser if winner["id"]=="you" else winner
+			var contact := str(other["id"])
+			var encounter: Dictionary = encounters.get(contact,{"wins":0,"losses":0})
+			var result_key := "wins" if winner["id"]=="you" else "losses"
+			encounter[result_key] = int(encounter[result_key])+1
+			encounters[contact] = encounter
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		for i in range(3):

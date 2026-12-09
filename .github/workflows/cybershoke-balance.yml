@@ -7,6 +7,7 @@ on:
       - 'tests/cybershoke_balance_audit.gd'
       - 'tests/cybershoke_endurance_test.gd'
       - 'tests/cybershoke_recovery_test.gd'
+      - 'tests/cybershoke_kd_test.gd'
       - '.github/workflows/cybershoke-balance.yml'
   workflow_dispatch:
 jobs:
@@ -30,6 +31,13 @@ jobs:
           timeout 720s godot --headless --path . --script res://tests/cybershoke_balance_audit.gd 2>&1 | tee test-output/dm-balance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-balance.log; then exit 1; fi
           grep -F 'PASS: expanded DM balance audit' test-output/dm-balance.log
+      - name: Validate realistic K/D on sparse and full servers
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s godot --headless --path . --script res://tests/cybershoke_kd_test.gd 2>&1 | tee test-output/dm-kd.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-kd.log; then exit 1; fi
+          grep -F 'PASS: sparse and full-server K/D' test-output/dm-kd.log
       - name: Validate 365-day practice and alerts
         shell: bash
         run: |
