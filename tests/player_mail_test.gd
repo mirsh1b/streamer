@@ -91,13 +91,28 @@ func _run() -> void:
 	await press("MailOpen_"+str(offer["id"]))
 	await press("MailArchive")
 	assert(not offer["archived"])
+	# Exercise the real contract action, not merely the presence of its button.
+	var deal := Pro.terms("LBC")
+	deal["expires"]=111
+	deal["win_bonus"]=1
+	p["offers"]=[deal]
+	Mail.sync(c)
+	var signing := letter(c,"OFFER","LBC")
+	assert(not signing.is_empty())
+	game.call("_show_page","INBOX")
+	await process_frame
+	await process_frame
 	await press("MailFilter_ALL")
+	await press("MailOpen_"+str(signing["id"]))
+	await press("MailAccept")
+	assert(signing["status"]=="ACCEPTED" and p["contract"]["tag"]=="LBC","Signing from mailbox did not create contract")
 	await press("MailReadAll")
 	assert(Mail.unread(c)==0)
 	assert(saves.call("save_career",c))
 	var loaded: Dictionary=saves.call("load_career")
 	assert(Mail.find(loaded,int(a["id"]))["status"]=="ACCEPTED")
 	assert(Mail.unread(loaded)==0)
+	assert(Pro.state(loaded)["contract"]["tag"]=="LBC" and Mail.find(loaded,int(signing["id"]))["status"]=="ACCEPTED")
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
