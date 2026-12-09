@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Stats = preload("res://scripts/pro_stats.gd")
+const ProfileLayout = preload("res://scripts/profile_layout.gd")
+const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const BG := Color("#252e38")
@@ -440,8 +442,11 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	details.add_child(heading)
 	if not roster_entry.is_empty():
 		details.add_child(ui._label(loc(ui,"Current team: ","Текущая команда: ")+str(roster_entry["team"])+" · "+str(roster_entry["role"]),13,BLUE,false))
+	var identity := World.profile(ui.career,id)
 	if played.is_empty():
 		details.add_child(ui._label(loc(ui,"No official maps recorded yet.","Официальных карт пока нет."),14,MUTED,false))
+		if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
+			ProfileLayout.biography_content(ui,panel(ui,body),identity)
 		return
 	var latest: Array = played[0]["row"]
 	details.add_child(ui._label(loc(ui,"Last recorded: ","Последняя запись: ")+Calendar.date_text(int(played[0]["match"]["day"]))+" · "+str(latest[Stats.ROLE]),12,MUTED,false))
@@ -463,6 +468,8 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		metric.add_child(ui._label(str(spec[0]),11,MUTED,true))
 		metric.add_child(ui._label(str(spec[1]),22,WHITE,true))
+	if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
+		ProfileLayout.biography_content(ui,panel(ui,body),identity)
 	var form := panel(ui,body,loc(ui,"RECENT FORM · LAST 10 MAPS","ФОРМА · ПОСЛЕДНИЕ 10 КАРТ"))
 	var flow := HFlowContainer.new()
 	form.add_child(flow)

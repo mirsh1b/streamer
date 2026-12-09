@@ -97,14 +97,6 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if not bool(p.get("is_alias",false)):
 		var birth := Time.get_datetime_dict_from_unix_time(Attributes.EPOCH+(int(development.get("birth_day",1))-1)*86400)
 		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
-	if not ui.faceit_workspace and not bool(p.get("is_alias",false)):
-		var biography := Bio.describe(p,str(ui.ui_language))
-		label(ui,panel,localized_text(ui,"BIOGRAPHY","БИОГРАФИЯ"),12,CYAN,true)
-		var bio_label := label(ui,panel,str(biography["text"]),13,WHITE)
-		bio_label.name = "PlayerBiography"
-		bio_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bio_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bio_label.tooltip_text = str(biography.get("source",""))
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	panel.add_child(rating_row)
@@ -133,6 +125,52 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
 		gauges.add_child(gauge)
 	label(ui,panel,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
+
+# The biography is a separate, compact, responsive card. Keep live stats and
+# the lifetime chronicle independent of this static background information.
+static func biography_content(ui, panel: VBoxContainer, p: Dictionary) -> void:
+	var biography := Bio.describe(p,str(ui.ui_language))
+	var kind := str(biography.get("kind","PRIVATE"))
+	panel.name = "PlayerBiographyCard"
+	panel.set_meta("biography_id",str(p.get("id","")))
+	panel.set_meta("biography_kind",kind)
+	var heading := HFlowContainer.new()
+	heading.add_theme_constant_override("h_separation",8)
+	panel.add_child(heading)
+	label(ui,heading,localized_text(ui,"ABOUT PLAYER","ОБ ИГРОКЕ"),15,WHITE,true)
+	var category := ""
+	match kind:
+		"VERIFIED": category = localized_text(ui,"Real biography","Реальная биография")
+		"REFERENCE": category = localized_text(ui,"Reference / game profile","Справка / игровой образ")
+		"FICTION": category = localized_text(ui,"Game lore","Игровая история")
+		"PLAYER": category = localized_text(ui,"Your career","Твоя карьера")
+		_: category = localized_text(ui,"Private","Не раскрыта")
+	var tag := label(ui,heading,category,11,MUTED)
+	tag.name = "BiographyKind"
+	var body := label(ui,panel,str(biography.get("text","")),14,WHITE)
+	body.name = "PlayerBiography"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = 0
+	var source := str(biography.get("source",""))
+	if not source.is_empty() and kind in ["VERIFIED","REFERENCE"]:
+		var link := LinkButton.new()
+		link.name = "BiographySource"
+		link.text = localized_text(ui,"Source ↗","Источник ↗")
+		link.tooltip_text = source
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		link.add_theme_font_size_override("font_size",12)
+		link.add_theme_color_override("font_color",CYAN)
+		# Only open explicit HTTPS URLs from the curated local catalogue.
+		if source.begins_with("https://"):
+			link.pressed.connect(func(): OS.shell_open(source))
+			panel.add_child(link)
+
+static func biography(ui, parent: Control, p: Dictionary) -> void:
+	if p.is_empty() or bool(p.get("is_alias",false)) or str(p.get("id","")).begins_with("npc_alt_"):
+		return
+	var panel: VBoxContainer = ui._card(parent,"","",0)
+	biography_content(ui,panel,p)
 
 static func attributes(ui, parent: Control, development: Dictionary, p: Dictionary) -> void:
 	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),localized_text(ui,"REAL SKILL / 0–100","РЕАЛЬНЫЕ НАВЫКИ / 0–100"),0)

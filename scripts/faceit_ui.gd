@@ -823,6 +823,9 @@ static func profile(ui) -> void:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
+	# Above secondary reputation and activity panels; in FACEIT this is the
+	# first card of the right column, so the existing match list stays intact.
+	ProfileLayout.biography(ui,right if ui.faceit_workspace else left,p)
 	var respect := Respect.breakdown(ui.career,p,-1,true)
 	var respect_card: VBoxContainer = ui._card(left,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
 	respect_card.add_child(ui._label("%.0f / 100 · %s" % [float(respect["score"]),Respect.tier(float(respect["score"]),ui.ui_language)],19,WHITE,true))
