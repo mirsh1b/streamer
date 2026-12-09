@@ -8,6 +8,7 @@ on:
       - 'scripts/skin_market_ui.gd'
       - 'tests/cybershoke_test.gd'
       - 'tests/cybershoke_session_test.gd'
+      - 'tests/cybershoke_pro_rarity_test.gd'
       - 'tests/cybershoke_ui_test.gd'
       - '.github/workflows/cybershoke-validation.yml'
   workflow_dispatch:
@@ -45,6 +46,13 @@ jobs:
           timeout 150s godot --headless --path . --script res://tests/cybershoke_session_test.gd 2>&1 | tee test-output/dm-sessions.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/dm-sessions.log; then exit 1; fi
           grep -F 'PASS: varied sustained DM sessions' test-output/dm-sessions.log
+      - name: Validate rare professional DM attendance
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s godot --headless --path . --script res://tests/cybershoke_pro_rarity_test.gd 2>&1 | tee test-output/dm-pro-rarity.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-pro-rarity.log; then exit 1; fi
+          grep -F 'PASS: rare professional public DM' test-output/dm-pro-rarity.log
       - name: Graphical CYBERSHOKE playtest
         shell: bash
         run: |
