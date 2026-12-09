@@ -35,6 +35,9 @@ static func deathmatch(c: Dictionary,id: String) -> Dictionary:
 		if not subset.is_empty():
 			by_weapon[weapon] = _dm_total(subset)
 	var personal: Dictionary = DM.personal(c) if id=="you" else {}
+	var cumulative: Dictionary = s.get("npc_totals",{}).get(id,{})
+	if not cumulative.is_empty():
+		by_weapon = cumulative.get("weapons",{})
 	var best: Dictionary = s.get("records",{}).get(id,{})
 	var live := {}
 	for index in range(s.get("servers",[]).size()):
@@ -47,7 +50,7 @@ static func deathmatch(c: Dictionary,id: String) -> Dictionary:
 		if not live.is_empty(): break
 	var recent := windows.duplicate()
 	recent.reverse()
-	return {"summary":personal if id=="you" else _dm_total(windows),"personal":id=="you","weapons":by_weapon,"recent":recent,"best":best,"live":live}
+	return {"summary":personal if id=="you" else (cumulative if not cumulative.is_empty() else _dm_total(windows)),"personal":id=="you","cumulative":not cumulative.is_empty(),"weapons":by_weapon,"recent":recent,"best":best,"live":live}
 
 # Legacy recent results are displayed from the two existing logs. New ranked
 # duels have a per-identity bounded archive, written when their Elo is settled.

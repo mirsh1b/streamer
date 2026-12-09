@@ -81,6 +81,8 @@ static func state(c: Dictionary) -> Dictionary:
 	_migrate_records(s)
 	if not s.get("comparison_samples") is Dictionary:
 		s["comparison_samples"] = {}
+	if not s.get("npc_totals") is Dictionary:
+		s["npc_totals"] = {}
 	if not s.get("legends") is Dictionary:
 		s["legends"] = {}
 	if not s.get("program") is Dictionary:
@@ -998,6 +1000,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			encounters[contact] = encounter
 	for p in rows:
 		var count: Array = counts[p["id"]]
+		_record_npc_combat(s,p,count,minutes,floori(float(maxi(0,end-1))/1440.0)+1)
 		for i in range(3):
 			var key := str(["k","d","hs"][i])
 			p[key] = int(p[key])+int(count[i])
@@ -1035,6 +1038,24 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			_refresh_power(profile,p)
 	if connected:
 		active["encounters"] = encounters
+
+# Exact cumulative combat totals, independent of the bounded comparison
+# windows. Track each simulated slice exactly once, never on a UI refresh.
+static func _record_npc_combat(s: Dictionary,p: Dictionary,count: Array,minutes: int,day: int) -> void:
+	var id := str(p["id"])
+	if id=="you" or minutes<=0: return
+	var totals: Dictionary = s["npc_totals"]
+	var total: Dictionary = totals.get(id,{"since":day,"minutes":0,"k":0,"d":0,"hs":0,"weapons":{}})
+	var weapon := str(p["weapon"])
+	var weapon_totals: Dictionary = total["weapons"].get(weapon,{"minutes":0,"k":0,"d":0,"hs":0})
+	for i in range(3):
+		var key := str(["k","d","hs"][i])
+		total[key] = int(total[key])+int(count[i])
+		weapon_totals[key] = int(weapon_totals[key])+int(count[i])
+	total["minutes"] = int(total["minutes"])+minutes
+	weapon_totals["minutes"] = int(weapon_totals["minutes"])+minutes
+	total["weapons"][weapon] = weapon_totals
+	totals[id] = total
 
 static func _reset_sample(p: Dictionary) -> void:
 	for key in ["sample_k","sample_d","sample_hs","sample_minutes","sample_density","sample_opposition"]:

@@ -200,5 +200,15 @@ func _run() -> void:
 		high += absf(DM.variation(rng,90.0))
 	assert(low>high*1.5)
 	print("PASS: DM specialization, weapon weights, consistency, cents and legacy plans; aim/IGL power=",aim_power,"/",igl_power)
+	# New profile counters must never include the human or replay history.
+	var ledger := {"npc_totals":{}}
+	var participant := {"id":"qa_dm","weapon":"AK-47"}
+	DM._record_npc_combat(ledger,participant,[10,5,4],3,7)
+	DM._record_npc_combat(ledger,participant,[6,2,3],3,7)
+	DM._record_npc_combat(ledger,{"id":"you","weapon":"AK-47"},[99,0,99],3,7)
+	var total: Dictionary = ledger["npc_totals"]["qa_dm"]
+	assert(total["minutes"]==6 and total["k"]==16 and total["d"]==7 and total["hs"]==7)
+	assert(total["weapons"]["AK-47"]["k"]==16 and not ledger["npc_totals"].has("you"))
+	print("PASS: cumulative NPC combat statistics")
 	print("PASS: cap=20, unique NPCs, shared presence, reserve slots, balance, 30 min K/D=",result["k"],"/",result["d"],", energy=90, gain=",result["gain"],", records=",DM.records(c).size(),", 85 vs 35 OVR duel wins=",wins,"/10000; evening/night target=",peak,"/",night)
 	quit()

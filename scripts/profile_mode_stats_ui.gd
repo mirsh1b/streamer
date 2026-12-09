@@ -152,8 +152,12 @@ static func _dm(ui,parent: Control,id: String) -> void:
 		var banner := card(ui,parent,loc(ui,"● СЕЙЧАС НА DM","● LIVE ON DM"),GREEN)
 		note(ui,banner,"%s · %s · %d K / %d D"%[live["map"],live["weapon"],live["k"],live["d"]],WHITE)
 	if minutes>0:
-		metrics(ui,parent,[["K/D",ratio(k,d)],["HS%",pct(int(s.get("hs",0)),k)],[loc(ui,"Убийств / мин","Kills / min"),"%.2f"%(float(k)/minutes)],[loc(ui,"Убийства","Kills"),str(k)],[loc(ui,"Время, мин","Minutes"),str(minutes)],[loc(ui,"Сессии","Sessions") if report["personal"] else loc(ui,"Отрезки по 15 мин","15-min windows"),str(s.get("sessions",0) if report["personal"] else s.get("windows",0))]],PURPLE)
-		note(ui,parent,loc(ui,"Сохранённые завершённые сессии." if report["personal"] else "Выборка последних сохранённых 15-минутных отрезков с достаточным онлайном, не вся карьера.","Recorded completed sessions." if report["personal"] else "Recent recorded 15-minute windows with sufficient population, not lifetime totals."))
+		var sixth := [loc(ui,"Сессии","Sessions"),str(s.get("sessions",0))] if report["personal"] else ([loc(ui,"С игрового дня","Since career day"),str(s.get("since",0))] if report["cumulative"] else [loc(ui,"Отрезки по 15 мин","15-min windows"),str(s.get("windows",0))])
+		metrics(ui,parent,[["K/D",ratio(k,d)],["HS%",pct(int(s.get("hs",0)),k)],[loc(ui,"Убийств / мин","Kills / min"),"%.2f"%(float(k)/minutes)],[loc(ui,"Убийства","Kills"),str(k)],[loc(ui,"Время, мин","Minutes"),str(minutes)],sixth],PURPLE)
+		if report["cumulative"]:
+			note(ui,parent,loc(ui,"Все боевые минуты с начала учёта. Старые 15-минутные отрезки доступны ниже и не суммируются повторно.","All combat minutes since tracking began. Older 15-minute samples below are not double-counted."))
+		else:
+			note(ui,parent,loc(ui,"Сохранённые завершённые сессии." if report["personal"] else "Выборка последних сохранённых 15-минутных отрезков с достаточным онлайном, не вся карьера.","Recorded completed sessions." if report["personal"] else "Recent recorded 15-minute windows with sufficient population, not lifetime totals."))
 	else:
 		note(ui,parent,loc(ui,"Пока нет завершённых измерений DM.","No completed DM samples yet."))
 	var best: Dictionary = report["best"]
@@ -165,7 +169,7 @@ static func _dm(ui,parent: Control,id: String) -> void:
 		var v: Dictionary = report["weapons"][weapon]
 		rows.append([weapon,str(v["minutes"]),ratio(int(v["k"]),int(v["d"])),pct(int(v["hs"]),int(v["k"])),"%.2f"%(float(v["k"])/maxf(1.0,float(v["minutes"])))])
 	if not rows.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Оружие · сохранённая выборка","Weapons · recorded sample"),PURPLE),[loc(ui,"Оружие","Weapon"),loc(ui,"Мин","Min"),"K/D","HS%","K/min"],rows)
+		table(ui,card(ui,parent,loc(ui,"Оружие · весь учёт","Weapons · cumulative") if report["cumulative"] else loc(ui,"Оружие · сохранённая выборка","Weapons · recorded sample"),PURPLE),[loc(ui,"Оружие","Weapon"),loc(ui,"Мин","Min"),"K/D","HS%","K/min"],rows)
 	rows = []
 	for v in report["recent"].slice(0,6):
 		rows.append([loc(ui,"День %d","Day %d")%int(v[0]),DM.MAPS[int(v[1])],str(v[2]),"%d/%d"%[v[5],v[6]],pct(int(v[7]),int(v[5]))])
