@@ -21,6 +21,7 @@ static func build(ui) -> void:
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
 	advance.disabled = ui.match_busy or ui.activity_busy
 	overview.add_child(advance)
+	overview.add_child(ui._button("AWARDS", Callable(ui, "_show_page").bind("AWARDS"), false))
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):
 			var card: VBoxContainer = ui._card(ui.page_container, Cups.TITLES[i].to_upper(), "T%d  /  START DAY %d" % [3-i, s["next_start"]], 0)
@@ -45,6 +46,9 @@ static func build(ui) -> void:
 			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % ["FINAL BO3" if m["final"] else "GROUP BO1", m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), "  ·  YOU PLAYED" if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
 		if bool(e["finished"]):
 			_line(ui, card, "CHAMPION: " + str(Pro.team(e["champion"])["name"]), ui.ACCENT)
+			if e.has("mvp"):
+				var mvp: Dictionary = e["mvp"]
+				card.add_child(ui._profile_button(str(mvp["id"]), "MVP: %s · %.2f RTG" % [mvp["name"], mvp["rating"]], 30, 0))
 		else:
 			for i in range(Cups.PAIRS.size()):
 				if i >= e["matches"].size():

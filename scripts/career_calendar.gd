@@ -9,6 +9,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Cups = preload("res://scripts/tournaments.gd")
+const Awards = preload("res://scripts/annual_awards.gd")
 const MORNING := 480
 const NIGHT := 1380
 const CUP_TIME := 1080
@@ -139,6 +140,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
+			Awards.close_before(c, int(c["day"]))
 			Attributes.sync_age(c, int(c["day"]))
 			var age := int(Attributes.ensure(c)["age"])
 			if age > previous_age:

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const AwardsUI = preload("res://scripts/awards_ui.gd")
+
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -206,6 +208,8 @@ static func profile(ui) -> void:
 	var development := Attributes.ensure(p)
 	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))
 	attribute_panel(ui, ui.page_container, development)
+	var honors_card: VBoxContainer = ui._card(ui.page_container, "CAREER HONORS", "", 0)
+	AwardsUI.profile(ui, honors_card, id)
 	condition_card(ui,ui.page_container,p,id=="you")
 	role_card(ui, ui.page_container, p, id=="you")
 	var cards := GridContainer.new()

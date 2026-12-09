@@ -552,7 +552,32 @@ const RU := {
 	"CAREER PEAK OVR": "ЛУЧШИЙ OVR",
 	"TRAINING SESSIONS": "ТРЕНИРОВОК",
 	"SESSIONS PER DAY": "НАГРУЗКА В ДЕНЬ",
-	"BIRTHDAY": "ДЕНЬ РОЖДЕНИЯ"
+	"BIRTHDAY": "ДЕНЬ РОЖДЕНИЯ",
+	"AWARDS": "НАГРАДЫ",
+	"PRO SCENE / AWARDS": "ПРО-СЦЕНА / НАГРАДЫ",
+	"Awards & Hall of Fame": "Награды и зал славы",
+	"Annual rankings are earned in completed official tournaments. T1 results matter most.": "Годовой рейтинг учитывает завершённые официальные турниры. Результаты T1 наиболее важны.",
+	"AWARD YEAR": "ГОД НАГРАД",
+	"LIVE RACE": "ТЕКУЩАЯ ГОНКА",
+	"FINAL RESULTS": "ИТОГИ ГОДА",
+	"TOP 20 PLAYERS OF THE YEAR": "ТОП-20 ИГРОКОВ ГОДА",
+	"12 MAPS / 3 CUPS REQUIRED": "ОТ 12 КАРТ И 3 КУБКОВ",
+	"Not enough completed tournament maps yet.": "Пока недостаточно сыгранных турнирных карт.",
+	"PLAYER OF THE YEAR": "ИГРОК ГОДА",
+	"CURRENT LEADER": "ТЕКУЩИЙ ЛИДЕР",
+	"ANNUAL HONORS": "ЕЖЕГОДНЫЕ НАГРАДЫ",
+	"Annual awards are finalized on January 1.": "Итоги года подводятся 1 января.",
+	"BEST YOUNG PLAYER": "ЛУЧШИЙ МОЛОДОЙ ИГРОК",
+	"TEAM OF THE YEAR": "КОМАНДА ГОДА",
+	"TOURNAMENT MVP": "MVP ТУРНИРА",
+	"MOST RECENT 20": "ПОСЛЕДНИЕ 20",
+	"No tracked tournament awards yet.": "Пока нет зафиксированных турнирных наград.",
+	"HALL OF FAME": "ЗАЛ СЛАВЫ",
+	"Legends: two #1 awards; or five Top 20 years with two Top 5s; or three Top 20 years, six T1 MVPs and three T1 titles.": "Легенды: два первых места года; или пять попаданий в топ-20, из них два в топ-5; или три топ-20, шесть MVP T1 и три титула T1.",
+	"No legends inducted yet.": "В зал славы пока никто не вошёл.",
+	"YOUR CAREER HONORS": "ВАШИ НАГРАДЫ",
+	"CAREER HONORS": "НАГРАДЫ КАРЬЕРЫ",
+	"TITLES": "ТИТУЛОВ"
 }
 
 static func translate(value: String, language: String) -> String:

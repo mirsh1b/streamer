@@ -8,6 +8,7 @@ const Market = preload("res://scripts/club_market.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Life = preload("res://scripts/living_world.gd")
+const Awards = preload("res://scripts/annual_awards.gd")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const INTERVAL := 14
 const PURSES := [6000, 30000, 120000]
@@ -136,10 +137,10 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 			var loser_score := rng.randi_range(5, 11)
 			a_score = 13 if won else loser_score
 			b_score = loser_score if won else 13
-		var form_board: Array = board.duplicate()
-		if form_board.is_empty():
-			for npc in ours + theirs:
-				form_board.append({"id":npc["id"],"rating":-1.0})
+		if board.is_empty():
+			board = Awards.npc_board(ours, theirs, a_score > b_score, rng)
+		Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
+		var form_board: Array = board
 		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
 		Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
 		Life.record_pro(c, a, ours, a_score > b_score, board)
@@ -199,6 +200,7 @@ static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: D
 			if tag == champion and e["tier"] == "T1":
 				p["t1_titles"] = int(p["t1_titles"])+1
 			Pro.note(c, "%s / %s: tournament prize $%d." % [e["name"], tag, personal])
+	Awards.complete_event(c, e, int(e["start"]) + 3)
 	s["archive"].push_front(e.duplicate(true))
 	while s["archive"].size() > 30:
 		s["archive"].pop_back()
@@ -223,6 +225,8 @@ static func advance(c: Dictionary, allow_player: bool = true) -> void:
 				_record(s, event, result)
 				_finish(c, s, event, result)
 		s["last_day"] = day
+		# Direct catch-up simulations also close old award years, in calendar order.
+		Awards.close_before(c, day)
 
 static func upcoming(c: Dictionary) -> int:
 	var s := state(c)

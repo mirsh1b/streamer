@@ -34,6 +34,9 @@ const FaceitUI = preload("res://scripts/faceit_ui.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Tournaments = preload("res://scripts/tournaments.gd")
 const TournamentUI = preload("res://scripts/tournament_ui.gd")
+const Awards = preload("res://scripts/annual_awards.gd")
+const AwardsUI = preload("res://scripts/awards_ui.gd")
+var awards_year := 0
 const LiveFaceit = preload("res://scripts/live_faceit.gd")
 
 const BG := InterfaceUI.BG
@@ -162,6 +165,7 @@ func _ready() -> void:
 	ContractData.state(career)
 	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)
+	Awards.close_before(career, int(career["day"]))
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	startup_stage = "Preparing interface"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
@@ -271,7 +275,8 @@ func _build_shell() -> void:
 		{"id": "LIVE", "label": "LIVE MATCHES"},
 		{"id": "INBOX", "label": "10   INBOX"},
 		{"id": "MENU", "label": "11   INTERFACE"},
-		{"id": "CALENDAR", "label": "CALENDAR"}
+		{"id": "CALENDAR", "label": "CALENDAR"},
+		{"id": "AWARDS", "label": "AWARDS"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
@@ -421,6 +426,9 @@ func _show_page(page_id: String) -> void:
 		"TOURNAMENTS":
 			top_title.text = "TOURNAMENT CENTRE"
 			TournamentUI.build(self)
+		"AWARDS":
+			top_title.text = "AWARDS"
+			AwardsUI.build(self)
 		"MARKET":
 			top_title.text = "CLUB MARKET"
 			ClubMarketUI.build(self)
@@ -1891,6 +1899,15 @@ func _t(value: String) -> String:
 func _build_inbox() -> void:
 	_add_page_header("NOTIFICATIONS", "Career inbox", "Recent match results and club messages.")
 	var club := _card(page_container, "CLUB INBOX", "", 0)
+	var award_news := _card(page_container, "AWARDS", "", 0)
+	var news: Array = Awards.state(career)["news"]
+	for index in range(mini(8, news.size())):
+		var item: Dictionary = news[index]
+		var label_text := "%s · %s · %d" % [_t("TOURNAMENT MVP" if item["kind"] == "MVP" else ("PLAYER OF THE YEAR" if item["kind"] == "YEAR" else "HALL OF FAME")), item["name"], item["year"]]
+		if item["kind"] == "MVP":
+			label_text += " · " + str(item["event"])
+		_career_line(award_news, label_text)
+	award_news.add_child(_button("AWARDS", Callable(self, "_show_page").bind("AWARDS"), false))
 	var state := ContractData.state(career)
 	for i in range(mini(12, state["events"].size())):
 		_career_line(club, str(state["events"][i]))
