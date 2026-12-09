@@ -271,3 +271,7 @@ Use `Start-Verified.cmd` on Windows instead of opening the project directly. Cho
 The normal verified launch also opens a minimal existing career and exercises all four AIM tabs, avoiding the expensive prehistory generation. The full new-career test remains opt-in via `-Deep`. Compilation rejects new compile-time image or audio preloads in production scripts.
 
 NPC fatigue now has independent deterministic overnight recovery (6–9 hours, 36–54 points), once per simulated day, including players who cannot enter FACEIT. Short NPC training adds seven fatigue points and is skipped for occupied players. Existing saves receive a one-time recovery for accumulated severe exhaustion; player-controlled sleep is unchanged. Profile freshness is explicitly 100 minus fatigue.
+
+## NPC activity and LIVE scheduling
+
+NPCs use person-level daily/weekly FACEIT limits based on club tier, streamer/grinder/talent/casual/veteran category. Live, background and player match settlements debit the same ledger, including aliases. LIVE uses varied Elo bands, a 15-minute spawn interval, up to two starts per interval, time-of-day capacity (0–8) and 15–90 minute post-match cooldowns. Club cup days are reserved conservatively. Opening LIVE does not create games. Background maps remain a daily batch with shared quota, not an hourly spectator feed; no historical counts are fabricated during migration.

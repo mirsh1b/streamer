@@ -182,11 +182,11 @@ static func live_list(ui, parent: Control, detailed: bool = false) -> void:
 		var watch: Button = ui._button("WATCH",Callable(ui,"_watch_live").bind(str(game["id"])),true)
 		box.add_child(watch)
 		count+=1
-		if count>=5:
+		if count>= (8 if detailed else 5):
 			break
 		Design.separator(card)
 	if count==0:
-		card.add_child(ui._label("No active matches. Open LIVE to load the feed.",12,Design.MUTED,false))
+		card.add_child(ui._label("No active matches. Continue time to see new games.",12,Design.MUTED,false))
 	if not detailed:
 		jump(ui,card,"ALL LIVE MATCHES","LIVE")
 

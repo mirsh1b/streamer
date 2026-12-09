@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Prehistory = preload("res://scripts/world_prehistory.gd")
@@ -409,7 +410,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)):
+		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Activity.can_account(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -433,13 +434,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
 	var hour := Rules.queue_hour(career)
 	var day := int(career.get("day", 1))
+	var minute := int(career.get("calendar",{}).get("minute",hour*60))
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.online_at(id, day, hour)):
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.available(career,id,day,minute)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
@@ -610,6 +612,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				if record.is_empty():
 					continue
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
@@ -644,7 +647,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		persons[p["id"]] = p
 		if excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
 			continue
-		if Form.background_rest(p,day):
+		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)
 		else:
 			players.append(Accounts.background_profile(career, p, day, aliases))
@@ -703,6 +706,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			_append(record, entry, int(deltas[id]))
+			Activity.record(person,day,0,true)
 			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
 			Roles.experience(person, str(entry["role"]), 0.1)
 			if int(record["matches"]) % 20 == 0:
@@ -778,7 +782,9 @@ static func live_ids(career: Dictionary) -> Array:
 	return ids
 
 
-static func settle_live(career: Dictionary, result: Dictionary) -> void:
+static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> void:
+	var day := int(career["day"]) if end_day < 0 else end_day
+	var minute := int(career.get("calendar",{}).get("minute",0)) if end_minute < 0 else end_minute
 	var by_id := {}
 	for p in career["faceit_players"]:
 		by_id[p["id"]] = p
@@ -799,7 +805,8 @@ static func settle_live(career: Dictionary, result: Dictionary) -> void:
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
 		_append(by_id[id], entry, int(deltas.get(id, 0)))
-		Form.update(by_id[id],"MATCH",int(career["day"]),float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
+		Activity.record(by_id[id],day,minute)
+		Form.update(by_id[id],"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
 	Moderation.observe_result(career, result, false)

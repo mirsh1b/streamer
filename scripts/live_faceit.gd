@@ -1,43 +1,57 @@
 extends RefCounted
 const Schema = preload("res://scripts/save_schema.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
-const LIMIT := 5
+const LIMIT := 8
+const RECENT_LIMIT := 20
+const SPAWN_INTERVAL := 15
 const ROUND_MINUTES := 3
 var simulators: Dictionary = {}
 
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
-	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0})
+	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1})
 	s["carry"] = clampi(int(s["carry"]),0,ROUND_MINUTES-1)
 	career["live_faceit"] = s
 	return s
 
 
-func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> void:
+func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1) -> void:
 	var s := state(career)
 	var active: Array = s["active"]
-	if active.size() >= LIMIT:
+	var at := hour*60 if minute < 0 else minute
+	var absolute := (day-1)*1440+at
+	var target := 0 if hour < 10 else (2 if hour < 16 else (4 if hour < 18 else (LIMIT if hour < 23 else 2)))
+	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
+	s["last_spawn"] = absolute
 	World.ensure_world(career)
 	var busy := World.live_ids(career)
 	var excluded_owners := {}
 	for id in excluded:
 		excluded_owners[Accounts.owner_id(str(id))] = true
 	var candidates: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool:
-		return not busy.has(p["id"]) and not excluded_owners.has(p["id"]) and not Moderation.banned(career, str(p["id"]), day) and Rules.online_at(str(p["id"]), day, hour))
+		return not busy.has(p["id"]) and not excluded_owners.has(p["id"]) and not Moderation.banned(career, str(p["id"]), day) and Rules.online_at(str(p["id"]), day, hour) and Activity.can_play(career,p,day,at))
 	var rare: Array = candidates.filter(func(p: Dictionary) -> bool: return World.potential_account_buyer(p))
 	candidates = candidates.filter(func(p: Dictionary) -> bool: return not World.potential_account_buyer(p))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-	while active.size() < LIMIT and candidates.size() >= 10:
+	var started := 0
+	while active.size() < target and candidates.size() >= 10 and started < 2:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
-		var center := World.average(candidates.slice(0, 10))
+		# Rotate across the rating ladder; every fourth lobby highlights elite Elo.
+		var anchor := rng.randi_range(0,candidates.size()-1)
+		if int(s["serial"]) % 4 == 0:
+			anchor = rng.randi_range(0,mini(60,candidates.size()-1))
+		var center := float(candidates[anchor]["elo"])
+		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
+		var pool: Array = candidates.slice(0,mini(30,candidates.size()))
 		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
 		var special: Dictionary = {}
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
@@ -46,7 +60,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> vo
 		var ours: Array = []
 		var theirs: Array = []
 		for i in range(10):
-			var selected: Dictionary = special if i == 9 and not special.is_empty() else candidates.pop_front()
+			var selected: Dictionary = special if i == 9 and not special.is_empty() else pool.pop_at(rng.randi_range(0,pool.size()-1))
+			candidates.erase(selected)
 			var p: Dictionary = selected.duplicate(true)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
 			p.erase("history")
@@ -59,6 +74,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> vo
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name}
 		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
+		active.back()["started_at"] = absolute
+		started += 1
 
 
 func engine(game: Dictionary) -> Simulator:
@@ -81,7 +98,7 @@ func match_result(game: Dictionary) -> Dictionary:
 func advance(career: Dictionary, start: int, minutes: int, excluded: Array = []) -> void:
 	var s := state(career)
 	var elapsed := 0
-	ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded)
+	ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
 	while elapsed < maxi(0, minutes):
 		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))
 		s["carry"] = int(s["carry"]) + step
@@ -97,15 +114,17 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 				match_engine.play_round()
 			game["rounds"] = match_engine.result["rounds"].size()
 			if match_engine.finished:
-				World.settle_live(career, match_engine.result)
+				var ended := start+elapsed
+				World.settle_live(career, match_engine.result,floori(float(ended)/1440.0)+1,ended%1440)
+				game["ended_at"] = ended
 				game["finished"] = true
 				active.erase(game)
 				recent.push_front(game)
-				while recent.size() > 5:
+				while recent.size() > RECENT_LIMIT:
 					var old: Dictionary = recent.pop_back()
 					simulators.erase(str(old["id"]))
 		var now := start + elapsed
-		ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded)
+		ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440)
 
 
 func top_games(career: Dictionary) -> Array:

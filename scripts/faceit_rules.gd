@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
@@ -789,12 +790,15 @@ static func queue_hour(career: Dictionary) -> int:
 		return clampi(floori(float(career["calendar"]["minute"]) / 60.0), 0, 23)
 	return clampi(int(social(career)["queue_hour"]), 0, 23)
 
+static func available(career: Dictionary, id: String, day: int, minute: int) -> bool:
+	return online_at(id,day,floori(float(minute)/60.0)) and Activity.can_account(career,id,day,minute)
+
 static func online_count(career: Dictionary) -> int:
 	var count := 0
 	var hour := queue_hour(career)
 	var day := int(career.get("day", 1))
 	for p in career.get("faceit_players", []):
-		count += int(online_at(str(p["id"]), day, hour))
+		count += int(online_at(str(p["id"]), day, hour) and Activity.can_play(career,p,day,int(career.get("calendar",{}).get("minute",hour*60))))
 	return count
 
 static func role_coverage(team: Array) -> int:

@@ -12,9 +12,9 @@ func _initialize() -> void:
 	Rules.social(c)["queue_hour"] = 19
 	var live := Live.new()
 	live.ensure(c, 1, 19, ["npc_0000"])
-	assert(live.top_games(c).size() == 5)
+	assert(live.top_games(c).size() > 0 and live.top_games(c).size() <= 2)
 	var seen := World.live_ids(c)
-	assert(seen.size() == 50 and not seen.has("npc_0000"))
+	assert(seen.size() == live.top_games(c).size()*10 and not seen.has("npc_0000"))
 	var unique := {}
 	for id in seen:
 		assert(not unique.has(id))
@@ -41,7 +41,7 @@ func _initialize() -> void:
 	var own_matches := int(c["matches"])
 	live.advance(c, 1149, 150)
 	assert(not live.state(c)["recent"].is_empty())
-	assert(live.top_games(c).size() == 5)
+	assert(live.top_games(c).size() <= Live.LIMIT)
 	assert(int(c["elo"]) == own_elo and int(c["matches"]) == own_matches)
 	var completed: Dictionary = live.state(c)["recent"][0]
 	var friend_id := str(completed["lobby"]["ours"][0]["id"])

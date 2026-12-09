@@ -3395,7 +3395,7 @@ func _toggle_live_clock() -> void:
 
 
 func _build_live_matches() -> void:
-	_add_page_header("FACEIT / LIVE" if faceit_workspace else "NEXT ROUND / LIVE", "LIVE MATCHES", "Watch five high-rated NPC lobbies. Three game minutes per round; no personal ELO changes.")
+	_add_page_header("FACEIT / LIVE" if faceit_workspace else "NEXT ROUND / LIVE", "LIVE MATCHES", "Watch ongoing NPC matches. The feed follows game time and player availability.")
 	var controls := HFlowContainer.new()
 	page_container.add_child(controls)
 	if not faceit_workspace:
@@ -3406,7 +3406,7 @@ func _build_live_matches() -> void:
 	for side in ["ours", "theirs"]:
 		for p in pending_lobby.get(side, []):
 			reserved.append(str(p["id"]))
-	live_world.ensure(career, int(career["day"]), FaceitRules.queue_hour(career), reserved)
+	# Opening the spectator view never starts new matches.
 	if not live_watch.is_empty():
 		var game := live_world.find_game(career, live_watch)
 		controls.add_child(_button("BACK TO LIVE MATCHES", Callable(self, "_open_live_list"), false))
@@ -3451,7 +3451,10 @@ func _build_live_matches() -> void:
 			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
 		return
 	if faceit_workspace:
-		for game in live_world.top_games(career):
+		var games := live_world.top_games(career)
+		if games.is_empty():
+			page_container.add_child(_label("No active matches. Continue time to see new games.",14,MUTED,false))
+		for game in games:
 			var lobby: Dictionary = game["lobby"]
 			var result: Dictionary = live_world.match_result(game)
 			var card := FaceitPortal.panel(self,page_container,str(lobby["map"])+" · "+("FINAL" if bool(game.get("finished",false)) else "LIVE"))

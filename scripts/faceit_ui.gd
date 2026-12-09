@@ -138,7 +138,7 @@ static func _social_status(ui, id: String, live: Variant) -> String:
 		return "PARTY"
 	if live.has(Accounts.owner_id(id)):
 		return "IN MATCH"
-	if id in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(id, int(ui.career["day"]), Rules.queue_hour(ui.career)):
+	if Rules.available(ui.career,id,int(ui.career["day"]),int(ui.career.get("calendar",{}).get("minute",Rules.queue_hour(ui.career)*60))):
 		return "ONLINE"
 	return "OFFLINE"
 

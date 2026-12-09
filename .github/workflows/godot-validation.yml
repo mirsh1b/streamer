@@ -117,6 +117,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/annual_awards_test.gd
       - name: Validate tournaments and unified EU circuit
         run: timeout 90s godot --headless --path . --script res://tests/tournaments_test.gd
+      - name: Validate NPC activity and shared match quotas
+        run: timeout 90s godot --headless --path . --script res://tests/npc_activity_test.gd
       - name: Validate live NPC matches and save replay
         run: timeout 90s godot --headless --path . --script res://tests/live_faceit_test.gd
       - name: Validate mandatory breaks and sleep recovery
