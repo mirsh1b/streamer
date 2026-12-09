@@ -5,6 +5,7 @@ const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
+const Portal = preload("res://scripts/faceit_portal.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -430,8 +431,8 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
-	ProfileLayout.tab_bar(ui)
 	if p.is_empty():
+		ProfileLayout.tab_bar(ui)
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
 	var recent := World.stats(p)
@@ -442,6 +443,8 @@ static func profile(ui) -> void:
 			rank = i+1
 			break
 	var development := Attributes.ensure(p)
+	Portal.profile_banner(ui,p,rank)
+	ProfileLayout.tab_bar(ui)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.

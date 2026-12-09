@@ -114,6 +114,24 @@ func _run() -> void:
 	assert(button != null and not button.disabled)
 	assert(button.size.x > 100.0 and button.size.y >= 43.0)
 	assert(game.get("map_cards").size() == 5)
+	assert((game.get("page_container") as Control).find_child("FaceitPortalBanner",true,false)!=null)
+	game.call("_set_faceit_tab","ACCOUNTS")
+	await process_frame
+	assert((game.get("page_container") as Control).find_child("FaceitAccountPicker",true,false)!=null)
+	game.call("_faceit_sign_out")
+	await process_frame
+	assert(game.get("find_match_button")==null)
+	game.call("_faceit_sign_in_input","main",null)
+	await process_frame
+	assert(game.get("find_match_button")!=null)
+	game.call("_set_faceit_tab","AVATARS")
+	await process_frame
+	assert((game.get("page_container") as Control).find_child("FaceitAvatarPicker",true,false)!=null)
+	game.call("_faceit_set_avatar",4)
+	assert(int(game.get("career")["faceit_accounts"]["own"]["main"]["avatar_choice"])==4)
+	game.call("_set_faceit_tab","PLAY")
+	await process_frame
+	button = game.get("find_match_button") as Button
 	var map_buttons: Array = game.get("map_cards")
 	map_buttons[2].pressed.emit()
 	assert(game.get("selected_map") == "ANCIENT" and map_buttons[2].button_pressed)
@@ -274,6 +292,9 @@ func _run() -> void:
 	assert(game.get("room_result")["rounds"][0]["buy_mode"] == "SAVE")
 	assert(game.get("room_result")["rounds"][0]["tactic"] == "FAST")
 	assert(game.get("room_cells").size() == 10, "All players must have live scoreboard rows.")
+	assert((game.get("page_container") as Control).find_child("FaceitRoomOverview",true,false)!=null)
+	assert((game.get("page_container") as Control).find_child("FaceitTeam0",true,false)!=null)
+	assert((game.get("page_container") as Control).find_child("FaceitTeam1",true,false)!=null)
 	assert((game.get("room_timeline") as GridContainer).get_child_count() >= 24)
 	assert(int(game.get("room_timeline_round")) == int(game.get("room_round")))
 	assert(game.get("room_cells")[0][0] is Button, "Player identity must use avatar profile button.")

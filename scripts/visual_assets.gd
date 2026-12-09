@@ -27,8 +27,8 @@ static func _texture(key: String, source: String) -> Texture2D:
 		_cache.erase(_order.pop_front())
 	return texture
 
-static func avatar(id: String) -> Texture2D:
-	var key := "avatar:" + id
+static func portrait(id: String) -> Texture2D:
+	var key := "portrait:" + id
 	if _cache.has(key):
 		return _cache[key]
 	var rng := _rng(id)
@@ -64,6 +64,83 @@ static func avatar(id: String) -> Texture2D:
 		svg += '<rect x="40" y="55" width="20" height="13" rx="4" stroke="#20252c" stroke-width="2" fill="none"/><rect x="68" y="55" width="20" height="13" rx="4" stroke="#20252c" stroke-width="2" fill="none"/><path d="M60 59H68" stroke="#20252c" stroke-width="2"/>'
 	svg += '</svg>'
 	return _texture(key, svg)
+
+# All avatars are original, local SVG art. Five distinct styles, stable per public account.
+# The unique identity tiles also distinguish NPCs whose colors/shapes happen to match.
+static func avatar(id: String, choice: int = -1) -> Texture2D:
+	var selected := posmod(id.hash(),30) if choice < 0 else posmod(choice,30)
+	var key := "avatar_v2:" + id + ":" + str(selected)
+	if _cache.has(key):
+		return _cache[key]
+	var rng := _rng(id + "/" + str(selected))
+	var family := selected % 5
+	var ink: String = COLORS[rng.randi_range(0,COLORS.size()-1)]
+	var hair: String = HAIR[rng.randi_range(0,HAIR.size()-1)]
+	var skin: String = SKINS[rng.randi_range(0,SKINS.size()-1)]
+	var bg: String = ["#161e32","#27182c","#192a26","#30241d","#1c2035"][rng.randi_range(0,4)]
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'
+	svg += '<rect width="128" height="128" rx="8" fill="%s"/><path d="M0 94L94 0H128V35L35 128H0Z" fill="%s" opacity=".22"/><circle cx="64" cy="58" r="44" fill="none" stroke="%s" stroke-width="2" opacity=".65"/>' % [bg,ink,ink]
+	if family == 0:
+		# Anime-inspired male portrait: angular fringe, eyes, jacket and high contrast.
+		svg += '<path d="M12 128V111L45 88H83L116 111V128Z" fill="#222632"/><path d="M42 89L64 106L86 89L77 77H51Z" fill="%s"/><path d="M32 43Q32 17 64 17Q96 17 96 43L89 75L64 93L39 75Z" fill="%s"/><path d="M25 51L30 21L53 8L78 15L99 32L102 52L84 35L72 50L66 32L48 46L41 34Z" fill="%s"/><path d="M39 54L55 52L57 62L41 64ZM71 52L89 54L87 64L71 62Z" fill="#f3f5f8"/><path d="M47 54V63M79 54V63" stroke="%s" stroke-width="7"/><path d="M40 49L56 52M71 52L89 49" stroke="%s" stroke-width="3"/><path d="M59 77L69 77M64 62L61 70L66 70" fill="none" stroke="#6b4140" stroke-width="2"/><path d="M29 128L45 95L64 109L83 95L99 128" fill="none" stroke="%s" stroke-width="4"/>' % [skin,skin,hair,ink,hair,ink]
+	elif family == 1:
+		# Animal mascot: fox/cat with a colored sports crest.
+		var fur: String = ["#ed9357","#e4d7b9","#7fa3c9","#b899df","#a4d5bb"][rng.randi_range(0,4)]
+		svg += '<path d="M21 20L47 36L64 30L81 36L107 20L99 73L64 106L29 73Z" fill="%s" stroke="#151820" stroke-width="5"/><path d="M29 33L43 44L33 58ZM99 33L85 44L95 58Z" fill="%s"/><path d="M34 59L57 53L64 68L71 53L94 59L82 81L64 93L46 81Z" fill="#f4eee1"/><path d="M38 61L54 64M74 64L90 61" stroke="#1b2029" stroke-width="5" stroke-linecap="round"/><path d="M57 78L71 78L64 85Z" fill="#1b2029"/>' % [fur,ink]
+	elif family == 2:
+		# Geometric esports emblem, individual palette and angular silhouette.
+		var tilt := rng.randi_range(-12,12)
+		svg += '<g transform="rotate(%d 64 64)"><path d="M64 12L109 35L109 82L64 109L19 82L19 35Z" fill="#11151d" stroke="%s" stroke-width="5"/><path d="M64 26L94 47L80 50L89 78L64 99L39 78L48 50L34 47Z" fill="%s"/><path d="M39 44L64 59L89 44L64 81Z" fill="#f4f6fc"/></g>' % [tilt,ink,ink]
+	elif family == 3:
+		# Pixel-art avatar (integer rectangles, no image files).
+		for y in range(10):
+			for x in range(10):
+				var color_value := bg
+				if y in [1,2,3] and x>=2 and x<=7:
+					color_value = hair
+				elif y>=3 and y<=6 and x>=2 and x<=7:
+					color_value = skin
+				elif y>=7 and x>=1 and x<=8:
+					color_value = ink
+				if y==4 and x in [3,6]:
+					color_value = "#121621"
+				if y==6 and x in [4,5]:
+					color_value = "#744744"
+				svg += '<rect x="%d" y="%d" width="10" height="10" fill="%s"/>' % [14+x*10,8+y*10,color_value]
+	else:
+		# Sci-fi helmet / cyberpunk avatar.
+		svg += '<path d="M25 45L40 19H88L103 45V82L82 108H46L25 82Z" fill="#293340" stroke="%s" stroke-width="4"/><path d="M31 49L44 36H84L97 49L91 70H37Z" fill="#101620"/><path d="M39 53L58 58L70 58L89 53L87 64H41Z" fill="%s"/><path d="M44 76L64 85L84 76L79 95H49Z" fill="#141b25"/><path d="M51 88H77" stroke="%s" stroke-width="3"/>' % [ink,ink,ink]
+	var fingerprint := posmod(id.hash(),1048576)
+	if id.begins_with("npc_") and id.trim_prefix("npc_").is_valid_int():
+		fingerprint = int(id.trim_prefix("npc_"))
+	elif id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()==4:
+			fingerprint = 1024 + int(parts[2])*4 + int(parts[3])
+	svg += '<rect x="4" y="115" width="120" height="9" rx="2" fill="#10141c" opacity=".94"/>'
+	for bit in range(20):
+		if (fingerprint & (1 << bit)) != 0:
+			svg += '<rect x="%d" y="117" width="4" height="5" fill="%s"/>' % [6+bit*6,ink]
+	for bit in range(5):
+		if (selected & (1 << bit)) != 0:
+			svg += '<rect x="%d" y="5" width="4" height="4" fill="%s"/>' % [5+bit*6,ink]
+	svg += '</svg>'
+	return _texture(key,svg)
+
+static func account_avatar(c: Dictionary, id: String, account_id: String = "") -> Texture2D:
+	if id!="you":
+		return avatar(id)
+	var state_value: Variant = c.get("faceit_accounts",{})
+	var state: Dictionary = state_value if state_value is Dictionary else {}
+	var key := str(state.get("active","main")) if account_id.is_empty() else account_id
+	var own: Dictionary = state.get("own",{})
+	var record: Dictionary = own.get(key,{})
+	var choice := clampi(int(record.get("avatar_choice",-1)),-1,29)
+	return avatar("you:"+str(c.get("player_name","ROOKIE"))+":"+key,choice)
+
+static func faceit_banner() -> Texture2D:
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="144" viewBox="0 0 320 144"><rect width="320" height="144" fill="#151416"/><path d="M0 144L126 0H160L30 144ZM182 144L306 0H320V34L225 144Z" fill="#fc5a19" opacity=".12"/><path d="M65 0L12 61L45 144M275 0L310 83L266 144" stroke="#7b351c" fill="none" stroke-width="2"/><path d="M160 9L219 40L219 104L160 135L101 104L101 40Z" fill="#0c0c0e" stroke="#a43c12" stroke-width="5"/><path d="M160 24L204 48V96L160 120L116 96V48Z" fill="#1f1b1b" stroke="#ff641d" stroke-width="2"/><path d="M131 55L187 39L174 104L161 76Z" fill="#ff641d"/></svg>'
+	return _texture("faceit_banner_v2",svg)
 
 static func logo(tag: String) -> Texture2D:
 	var key := "logo:" + tag

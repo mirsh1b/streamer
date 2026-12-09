@@ -14,6 +14,7 @@ const LivingWorld = preload("res://scripts/living_world.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
+const FaceitPortal = preload("res://scripts/faceit_portal.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
@@ -113,6 +114,7 @@ var ladder_page := 0
 var vote_map: OptionButton
 var profile_id := "you"
 var profile_tab := "ATTRIBUTES"
+var faceit_tab := "PLAY"
 var profile_return := "LADDER"
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
@@ -381,6 +383,9 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 func _show_page(page_id: String) -> void:
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	if page_id=="SOCIAL" and not FaceitAccounts.signed_in(career):
+		page_id = "FACEIT"
+		faceit_tab = "ACCOUNTS"
 	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
@@ -391,6 +396,10 @@ func _show_page(page_id: String) -> void:
 	active_page = page_id
 	if page_container == null:
 		return
+	if page_id in ["FACEIT","PROFILE"]:
+		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
+	else:
+		page_scroll.remove_theme_stylebox_override("panel")
 
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
@@ -541,7 +550,7 @@ func _build_overview() -> void:
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation", 14)
 	intro.add_child(identity)
-	identity.add_child(VisualAssets.view(VisualAssets.avatar("you"), Vector2(58, 58)))
+	identity.add_child(VisualAssets.view(VisualAssets.account_avatar(career,"you"), Vector2(58, 58)))
 	var identity_text := VBoxContainer.new()
 	identity_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.add_child(identity_text)
@@ -634,13 +643,23 @@ func _build_faceit() -> void:
 	if room_open:
 		_build_match_room()
 		return
-	_add_page_header("COMPETITIVE / FACEIT", "Prove it in the server.", "Queue solo or in a five-player party. Matchmaking expands its ELO range over time.")
+	FaceitPortal.header(self)
+	if not FaceitAccounts.signed_in(career) or faceit_tab=="ACCOUNTS":
+		FaceitPortal.accounts(self)
+		return
+	if faceit_tab=="AVATARS":
+		FaceitPortal.avatars(self)
+		return
+	if faceit_tab=="REPORTS":
+		FaceitUI.moderation_center(self,page_container)
+		return
 
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 15)
+	var top_row := HFlowContainer.new()
+	top_row.add_theme_constant_override("h_separation",10)
+	top_row.add_theme_constant_override("v_separation",10)
 	page_container.add_child(top_row)
 
-	var queue_card := _card(top_row, "MATCHMAKING", "STANDARD 5V5  ·  SOLO / PARTY", 275)
+	var queue_card := FaceitPortal.panel(self,top_row,"MATCHMAKING · STANDARD 5V5",340)
 	queue_card.add_child(_label(FaceitAccounts.nickname(career) + " · " + _t("ACTIVE"), 14, ACCENT, true))
 	queue_card.add_child(_label("FIRST TO 13", 25, TEXT, true))
 	queue_card.add_child(_label("MR12 regulation · side switch · overtime at 12:12", 12, MUTED, false))
@@ -668,7 +687,8 @@ func _build_faceit() -> void:
 	queue_card.add_child(_button("CHANGE ROLE / TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 	FaceitUI.party(self, queue_card)
 	var searching := match_busy and pending_lobby.is_empty()
-	find_match_button = _button("CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"), Callable(self, "_cancel_search") if searching else Callable(self, "_run_match"), not searching)
+	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
+	find_match_button.custom_minimum_size.y = 46
 	find_match_button.name = "FindMatch"
 	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career, "FACEIT").is_empty())
 	queue_card.add_child(find_match_button)
@@ -680,8 +700,18 @@ func _build_faceit() -> void:
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	queue_card.add_child(match_status_label)
 
-	var rank_card := _card(top_row, "YOUR LADDER", "PERSONAL RATING", 275)
-	rank_card.add_child(_label(str(int(career.get("elo", 650))), 39, ACCENT, true))
+	var rank_card := FaceitPortal.panel(self,top_row,"YOUR LADDER · EU",300)
+	rank_card.add_child(_label(str(int(career.get("elo", 650)))+" ELO", 39, FACEIT_ORANGE, true))
+	var active_profile := FaceitWorld.player_profile(career)
+	var stats := FaceitWorld.stats(active_profile)
+	var position := 0
+	var table := FaceitWorld.account_ladder(career)
+	for i in range(table.size()):
+		if table[i]["id"]=="you":
+			position = i+1
+			break
+	rank_card.add_child(_label("EU #%d · %d MATCHES" % [position,int(active_profile["matches"])],14,TEXT,true))
+	rank_card.add_child(_label("WR %.0f%% · K/D %.2f · RATING %s" % [float(stats["winrate"]),float(stats["kd"]),"%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],12,MUTED,true))
 	rank_card.add_child(_label(FaceitRules.label(int(career["elo"])) + "  /  " + GameData.tier_for_elo(int(career["elo"])), 15, FACEIT_ORANGE, true))
 	rank_card.add_child(_progress(_tier_progress(), ACCENT))
 	var target: Dictionary = GameData.next_target(int(career.get("elo", 650)))
@@ -697,11 +727,9 @@ func _build_faceit() -> void:
 	rank_card.add_child(_button("MATCH HISTORY", Callable(self, "_show_page").bind("STATS"), false))
 	FaceitUI.season_summary(self, rank_card)
 	rank_card.add_child(_button("MY PROFILE", Callable(self, "_open_profile").bind("you"), false))
-	FaceitUI.accounts(self, page_container)
-	FaceitUI.moderation_center(self, page_container)
 	_build_map_cards()
 	var last_match: Dictionary = career.get("last_match", {})
-	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
+	var report := FaceitPortal.panel(self,page_container,"MATCH REPORT · LATEST RESULT")
 	if last_match.is_empty():
 		report.add_child(_label("No matches played yet.", 16, TEXT, true))
 		report.add_child(_label("Start your first 5v5 to generate a live scoreline, round timeline and match rating.", 12, MUTED, false))
@@ -906,6 +934,8 @@ func _train(category: String) -> void:
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
+	if not FaceitAccounts.signed_in(career):
+		return
 	if match_busy or activity_busy:
 		return
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
@@ -926,6 +956,10 @@ func _toggle_party(enabled: bool, id: String) -> void:
 
 
 func _run_match() -> void:
+	if not FaceitAccounts.signed_in(career):
+		faceit_tab = "ACCOUNTS"
+		_show_page("FACEIT")
+		return
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
 	for id in party_ids:
@@ -1463,6 +1497,8 @@ func _open_profile(id: String) -> void:
 
 
 func _set_friend(id: String, enabled: bool) -> void:
+	if not FaceitAccounts.signed_in(career):
+		return
 	if match_busy or activity_busy or id == "you" or FaceitWorld.profile(career, id).is_empty():
 		return
 	FaceitRules.set_friend(career, id, enabled)
@@ -1502,6 +1538,10 @@ func _finish_match(result: Dictionary) -> void:
 
 
 func _open_previous_room() -> void:
+	if not FaceitAccounts.signed_in(career):
+		faceit_tab = "ACCOUNTS"
+		_show_page("FACEIT")
+		return
 	if match_busy or activity_busy:
 		return
 	room_details_open = false
@@ -1582,6 +1622,7 @@ func _build_match_room() -> void:
 	_build_round_timeline(page_container)
 	if match_busy:
 		_build_match_controls()
+	FaceitPortal.room_overview(self,lobby,match_busy)
 	_build_live_board()
 	if not match_busy:
 		var action := HBoxContainer.new()
@@ -1678,14 +1719,14 @@ func _refresh_map_cards() -> void:
 		var button := map_cards[i]
 		var chosen: bool = VisualAssets.MAPS[i] == selected_map
 		button.set_pressed_no_signal(chosen)
-		button.add_theme_stylebox_override("normal", _make_style(PANEL_ALT if chosen else PANEL, ACCENT if chosen else LINE, 8))
-		button.add_theme_stylebox_override("pressed", _make_style(ACCENT_DARK, ACCENT, 8))
-		button.add_theme_color_override("font_pressed_color", ACCENT)
+		button.add_theme_stylebox_override("normal", _make_style(Color("#30221d") if chosen else Color("#202022"), FACEIT_ORANGE if chosen else Color("#414143"), 5))
+		button.add_theme_stylebox_override("pressed", _make_style(Color("#39251c"), FACEIT_ORANGE, 5))
+		button.add_theme_color_override("font_pressed_color", FACEIT_ORANGE)
 		button.disabled = match_busy
 
 
 func _build_map_cards() -> void:
-	var card := _card(page_container, "MAP POOL", "PREFERRED MAP / FINAL MAP DECIDED BY VOTE", 0)
+	var card := FaceitPortal.panel(self,page_container,"MAP POOL · FINAL MAP DECIDED BY VOTE")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
 	card.add_child(row)
@@ -1715,7 +1756,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	var button := _button("", Callable(self, "_open_profile").bind(identity), false)
 	# Nicknames are user data, not translation keys.
 	button.text = title
-	button.icon = VisualAssets.avatar(identity if not identity.is_empty() else title)
+	button.icon = VisualAssets.account_avatar(career,identity if not identity.is_empty() else title)
 	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", icon_size)
 	var width := min_width if min_width > 0 else maxi(76, icon_size + 15 + title.length() * 8)
@@ -2554,6 +2595,98 @@ func _rate_teammate(id: String, positive: bool) -> void:
 		_save_faceit_social()
 
 
+func _set_faceit_tab(tab: String) -> void:
+	if match_busy or activity_busy or room_open or not tab in ["PLAY","ACCOUNTS","AVATARS","REPORTS"]:
+		return
+	faceit_tab = tab
+	_show_page("FACEIT")
+	page_scroll.set_deferred("scroll_vertical",0)
+
+
+func _faceit_sign_in_input(id: String, pin: LineEdit) -> void:
+	if match_busy or activity_busy or room_open:
+		return
+	var code := pin.text if is_instance_valid(pin) else ""
+	if FaceitAccounts.sign_in(career,id,code):
+		_faceit_account_changed("ACCOUNT UPDATED")
+	else:
+		social_notice = FaceitPortal.words(self,"Sign-in failed: check the local PIN.","Вход не выполнен: проверь локальный PIN.")
+		faceit_tab = "ACCOUNTS"
+		_show_page("FACEIT")
+
+
+func _faceit_create_input(entry: LineEdit) -> void:
+	if match_busy or activity_busy or room_open or not is_instance_valid(entry):
+		return
+	if FaceitAccounts.create(career,entry.text):
+		FaceitAccounts.sign_in(career,FaceitAccounts.active_id(career))
+		_faceit_account_changed("ACCOUNT UPDATED")
+	else:
+		social_notice = FaceitPortal.words(self,"Registration failed: nickname is invalid, taken or the limit is reached.","Регистрация не удалась: ник занят, недопустим или достигнут лимит.")
+		_show_page("FACEIT")
+
+
+func _faceit_rename_input(entry: LineEdit) -> void:
+	if match_busy or activity_busy or room_open or not FaceitAccounts.signed_in(career) or not is_instance_valid(entry):
+		return
+	_account_action("rename",entry.text)
+
+
+func _faceit_sign_out() -> void:
+	if match_busy or activity_busy or room_open:
+		return
+	FaceitAccounts.sign_out(career)
+	party_ids.clear()
+	clock_running = false
+	faceit_tab = "ACCOUNTS"
+	social_notice = ""
+	if not SaveManager.save_career(career):
+		social_notice = "SAVE FAILED — progress is only in memory."
+	_show_page("FACEIT")
+
+
+func _faceit_pin_input(old_pin: LineEdit, new_pin: LineEdit) -> void:
+	if match_busy or activity_busy or room_open or not is_instance_valid(old_pin) or not is_instance_valid(new_pin):
+		return
+	var ok := FaceitAccounts.set_local_pin(career,old_pin.text,new_pin.text)
+	if ok:
+		social_notice = FaceitPortal.words(self,"Local PIN updated.","Локальный PIN обновлён.")
+		if not SaveManager.save_career(career):
+			social_notice = "SAVE FAILED — progress is only in memory."
+	else:
+		social_notice = FaceitPortal.words(self,"Incorrect current PIN or invalid new PIN.","Неверный текущий PIN или недопустимый новый PIN.")
+	_show_page("FACEIT")
+
+
+func _faceit_set_avatar(choice: int) -> void:
+	if match_busy or activity_busy or room_open:
+		return
+	if FaceitAccounts.set_avatar(career,choice):
+		if not SaveManager.save_career(career):
+			social_notice = "SAVE FAILED — progress is only in memory."
+		_show_page("FACEIT")
+
+
+func _faceit_account_changed(notice: String) -> void:
+	clock_running = false
+	party_ids.clear()
+	pending_lobby = {}
+	room_result = {}
+	social_contact_id = ""
+	social_tab = "FRIENDS"
+	social_filter = ""
+	social_status_filter = 0
+	social_show_inquiry = false
+	FaceitRules.social(career)
+	FaceitRules.sync_season(career)
+	match_status = ""
+	social_notice = notice
+	faceit_tab = "PLAY"
+	if not SaveManager.save_career(career):
+		social_notice = "SAVE FAILED — progress is only in memory."
+	_show_page("FACEIT")
+
+
 func _account_action(action: String, value: String) -> void:
 	if match_busy or activity_busy or room_open:
 		return
@@ -2561,9 +2694,11 @@ func _account_action(action: String, value: String) -> void:
 	var ok := false
 	match action:
 		"create": ok = FaceitAccounts.create(career, value)
-		"switch": ok = FaceitAccounts.switch(career, value)
+		"switch": ok = FaceitAccounts.sign_in(career, value)
 		"rename": ok = FaceitAccounts.rename_first(career, value)
 	if ok:
+		FaceitAccounts.state(career)["signed_in"] = true
+		faceit_tab = "PLAY"
 		party_ids.clear()
 		pending_lobby = {}
 		room_result = {}

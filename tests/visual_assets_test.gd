@@ -13,6 +13,20 @@ func _initialize() -> void:
 	assert(a != null and b != null)
 	assert(a == Art.avatar("npc_0000"))
 	assert(a.get_image().get_data() != b.get_image().get_data())
+	var avatar_images := {}
+	for i in range(1000):
+		var texture := Art.avatar("npc_%04d" % i)
+		assert(texture != null)
+		var digest := texture.get_image().get_data().hex_encode().sha256_text()
+		assert(not avatar_images.has(digest),"Duplicate NPC avatar")
+		avatar_images[digest] = true
+	assert(Art.faceit_banner()!=null)
+	var variants := {}
+	for i in range(30):
+		var variant := Art.avatar("you:test:main",i)
+		var digest := variant.get_image().get_data().hex_encode().sha256_text()
+		assert(not variants.has(digest))
+		variants[digest] = true
 	var images := {}
 	for map_name in Art.MAPS:
 		var tex := Art.map_art(map_name)
@@ -26,7 +40,7 @@ func _initialize() -> void:
 			for nickname in team["players"]:
 				assert(not Profiles.find(c, "", nickname).is_empty())
 	var p := Profiles.find(c, "npc_0000")
-	assert(int(p["rank"]) > 0 and p["player"]["name"] == "f0x")
+	assert(int(p["rank"]) > 0 and p["player"]["id"] == "npc_0000" and p["player"]["name"] == World.profile(c,"npc_0000")["name"])
 	assert(Profiles.find(c, "you")["player"]["name"] == "ROOKIE")
 	assert(Profiles.find(c, "missing").is_empty())
 	print("PASS: deterministic male portraits, team logos, map artwork and persistent player profiles.")

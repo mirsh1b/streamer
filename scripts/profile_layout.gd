@@ -64,7 +64,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation",10)
 	panel.add_child(identity)
-	identity.add_child(Art.view(Art.avatar(id),Vector2(112,112)))
+	identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(112,112)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)

@@ -3,6 +3,7 @@ extends RefCounted
 const Schema = preload("res://scripts/save_schema.gd")
 const LIMIT := 3
 const START_ELO := 650
+const AVATAR_CHOICES := 30
 const NPC_INITIAL := 24
 const NPC_LIMIT := 40
 const NPC_MATCH_CHANCE := 0.035
@@ -148,6 +149,70 @@ static func create(c: Dictionary, raw: String) -> bool:
 	var id := "alt_%d" % s["own"].size()
 	s["own"][id] = {"name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
 	return switch(c, id)
+
+# This is a local simulated platform session, not a real FACEIT login.
+# Existing saves keep their currently selected account; no external credentials.
+static func signed_in(c: Dictionary) -> bool:
+	return bool(state(c).get("signed_in",true))
+
+static func sign_out(c: Dictionary) -> void:
+	state(c)["signed_in"] = false
+
+static func _valid_pin(pin: String) -> bool:
+	if pin.length() < 4 or pin.length() > 8:
+		return false
+	for i in range(pin.length()):
+		if pin.unicode_at(i) < 48 or pin.unicode_at(i) > 57:
+			return false
+	return true
+
+static func _pin_hash(salt: String, pin: String) -> String:
+	return (salt + ":" + pin).sha256_text()
+
+static func sign_in(c: Dictionary, id: String, pin: String = "") -> bool:
+	var s := state(c)
+	if not s["own"].has(id):
+		return false
+	var account: Dictionary = s["own"][id]
+	var digest := str(account.get("pin_digest",""))
+	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt","")),pin) != digest:
+		return false
+	if id != str(s["active"]) and not switch(c,id):
+		return false
+	s["signed_in"] = true
+	return true
+
+static func set_local_pin(c: Dictionary, old_pin: String, new_pin: String) -> bool:
+	if not signed_in(c):
+		return false
+	var s := state(c)
+	var account: Dictionary = s["own"][s["active"]]
+	var digest := str(account.get("pin_digest",""))
+	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt","")),old_pin) != digest:
+		return false
+	if not new_pin.is_empty() and not _valid_pin(new_pin):
+		return false
+	if new_pin.is_empty():
+		account.erase("pin_digest")
+		account.erase("pin_salt")
+	else:
+		var salt := ("%s/%s/%d" % [c.get("player_name",""),s["active"],Time.get_ticks_usec()]).sha256_text()
+		account["pin_salt"] = salt
+		account["pin_digest"] = _pin_hash(salt,new_pin)
+	return true
+
+static func avatar_choice(c: Dictionary, id: String = "") -> int:
+	var s := state(c)
+	var key := str(s["active"]) if id.is_empty() else id
+	var account: Dictionary = s["own"].get(key,{})
+	return clampi(int(account.get("avatar_choice",-1)),-1,AVATAR_CHOICES-1)
+
+static func set_avatar(c: Dictionary, choice: int) -> bool:
+	if not signed_in(c) or choice < 0 or choice >= AVATAR_CHOICES:
+		return false
+	var s := state(c)
+	s["own"][s["active"]]["avatar_choice"] = choice
+	return true
 
 static func owner_id(id: String) -> String:
 	# npc_alt_0123_1 -> npc_0123. No aliases are ever added to the identity database.
