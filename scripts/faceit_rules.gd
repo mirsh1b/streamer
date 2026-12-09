@@ -15,7 +15,8 @@ const SEASON_DAYS := 182
 const SEASON_RESET_THRESHOLD := 3000
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const SERVERS = ["EU CENTRAL"]
-const SEARCH_RANGES = [100, 200, 400, 800, 1600, 999999]
+const SEARCH_RANGES = [100, 400, 1000, 2000, 3500, 999999]
+const NIGHT_SEARCH_RANGES = [2000, 3500, 999999]
 const REGIONS = ["ALL"]
 const COMMUNITIES = ["OPEN MIX", "TACTICAL HUB", "NIGHT OWLS"]
 
@@ -959,6 +960,12 @@ static func online_at(id: String, day: int, hour: int) -> bool:
 	var bucket := absi(("%s:%d" % [id, day]).hash()) % 100
 	var limit := 75 if hour>=17 and hour<=23 else (48 if hour>=10 else (40 if hour<3 else 32))
 	return bucket < limit
+
+static func night_queue(hour: int) -> bool:
+	return hour >= 22 or hour < 8
+
+static func search_ranges(career: Dictionary) -> Array:
+	return NIGHT_SEARCH_RANGES if night_queue(queue_hour(career)) else SEARCH_RANGES
 
 static func queue_hour(career: Dictionary) -> int:
 	if career.get("calendar", {}) is Dictionary and career.get("calendar", {}).has("minute"):

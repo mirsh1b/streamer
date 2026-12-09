@@ -77,7 +77,7 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		cost = AIM_ENERGY
 		if int(s["aim"]) >= (MAX_AIM_CUP if cup else MAX_AIM):
 			return "Daily aim duel limit reached."
-	if minute < MORNING or minute + duration > NIGHT:
+	if kind != "FACEIT" and (minute < MORNING or minute + duration > NIGHT):
 		return "Not enough time today. Rest or advance to morning."
 	if int(s["energy"]) < cost:
 		return "Not enough energy. Take a break or sleep."

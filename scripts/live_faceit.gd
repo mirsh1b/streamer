@@ -115,7 +115,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var center := float(chosen["elo"])
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
-		var pool: Array = candidates.slice(0,mini(30,candidates.size()))
+		var wide_queue := Rules.night_queue(hour) or rng.randf() < 0.15
+		var pool: Array = candidates.duplicate() if wide_queue else candidates.slice(0,mini(30,candidates.size()))
 		if not chosen in pool:
 			pool[pool.size()-1] = chosen
 		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
@@ -150,6 +151,17 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 				ours.append(p)
 			else:
 				theirs.append(p)
+		if wide_queue:
+			# Keep broad individual ratings while balancing the two teams.
+			var mixed_players := ours + theirs
+			mixed_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
+			ours.clear()
+			theirs.clear()
+			for member in mixed_players:
+				if theirs.size() >= 5 or (ours.size() < 5 and World.average(ours)*ours.size() <= World.average(theirs)*theirs.size()):
+					ours.append(member)
+				else:
+					theirs.append(member)
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]

@@ -121,6 +121,13 @@ jobs:
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT season Top 20 archives
         run: timeout 90s godot --headless --path . --script res://tests/faceit_season_awards_test.gd
+      - name: Validate wide Elo and night matchmaking
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --script res://tests/faceit_queue_test.gd 2>&1 | tee test-output/faceit-queue.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/faceit-queue.log; then exit 1; fi
+          grep -F 'PASS: night mixed lobbies=' test-output/faceit-queue.log
       - name: Validate FACEIT 2.0 rules
         run: timeout 90s godot --headless --path . --script res://tests/faceit_rules_test.gd
       - name: Validate tournament MVP, annual awards and Hall of Fame

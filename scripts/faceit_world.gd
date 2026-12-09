@@ -488,7 +488,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			return {}
 		wide = search_range >= 400
 		if search_range >= 999999:
-			pool = candidates.slice(0, mini(candidates.size(), 80))
+			pool = candidates.duplicate()
 	var picked: Array = []
 	# Exactly one rare roll per successful ordinary lobby; never roll per slot.
 	if allow_rare and not rare_candidates.is_empty():

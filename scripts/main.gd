@@ -217,7 +217,7 @@ var room_timeline: GridContainer
 var room_timeline_round := -1
 var room_details_open := false
 const SEARCH_MIN_SECONDS := 4
-const SEARCH_MAX_SECONDS := 8
+const SEARCH_STEP_SECONDS := 2
 const ACCEPT_SECONDS := 15
 const WARMUP_SECONDS := 4.0
 const ROUND_SECONDS := 1.0
@@ -939,7 +939,8 @@ func _build_faceit_queue(parent: Control) -> void:
 		var sleep := _button("END DAY / SLEEP",Callable(self,"_calendar_sleep"),false)
 		sleep.disabled = activity_busy
 		recovery.add_child(sleep)
-	match_status_label = _label(match_status if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча"),12,MUTED,false)
+	match_status_label = _label(InterfaceUI.event_text(match_status,ui_language) if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча"),13,TEXT,true)
+	match_status_label.name = "FaceitQueueStatus"
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(match_status_label)
 
@@ -1250,26 +1251,22 @@ func _run_match() -> void:
 	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
-	_show_page("FACEIT")
+	var ranges := FaceitRules.search_ranges(career)
 	var elapsed := 0
-	for radius in FaceitRules.SEARCH_RANGES:
+	_update_queue_status(int(ranges[0]), elapsed)
+	_show_page("FACEIT")
+	for stage in range(ranges.size()):
+		var radius := int(ranges[stage])
 		if token != queue_generation or not match_busy:
 			return
-		match_status = _t("Searching · ELO ±%d") % int(radius) if int(radius) < 999999 else "Searching · open range"
-		if is_instance_valid(match_status_label):
-			match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
-		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-		elapsed += 1
-		if int(radius) == 100:
-			for tick in range(SEARCH_MIN_SECONDS-1):
-				await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-				if token != queue_generation or not match_busy:
-					return
-				elapsed += 1
-				if is_instance_valid(match_status_label):
-					match_status_label.text = _t("Searching · ELO ±100 · %ds") % elapsed
-		if token != queue_generation or not match_busy:
-			return
+		_update_queue_status(radius, elapsed)
+		var wait_seconds := SEARCH_MIN_SECONDS if stage == 0 else SEARCH_STEP_SECONDS
+		for tick in range(wait_seconds):
+			await get_tree().create_timer(1.0 * match_pacing_scale).timeout
+			if token != queue_generation or not match_busy:
+				return
+			elapsed += 1
+			_update_queue_status(radius, elapsed)
 		pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map, -1, int(radius))
 		if pending_lobby.get("ours", []).size() == 5 and pending_lobby.get("theirs", []).size() == 5:
 			if active_page == "FACEIT":
@@ -1277,8 +1274,14 @@ func _run_match() -> void:
 			_offer_match(token)
 			return
 	_cancel_search()
-	match_status = "Matchmaking failed. Ready to retry."
+	match_status = "Not enough available players. Try again later."
 	_show_page(active_page)
+
+
+func _update_queue_status(radius: int, elapsed: int) -> void:
+	match_status = "Searching · ELO ±%d · %ds" % [radius,elapsed] if radius < 999999 else "Searching · open range · %ds" % elapsed
+	if is_instance_valid(match_status_label):
+		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
 
 
 func _offer_match(token: int) -> void:
