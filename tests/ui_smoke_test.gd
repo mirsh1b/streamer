@@ -516,11 +516,16 @@ func _run() -> void:
 	dm_input.text_submitted.emit(dm_input.text)
 	await process_frame
 	await process_frame
-	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"].size()==2)
-	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][1]["text"]=="го фейсит?")
-	assert(dm_probe["faceit_social"]["dm_threads"]["npc_0030"][0].has("reply"))
-	var dm_result: String = dm_probe["faceit_social"]["dm_threads"]["npc_0030"][0]["action"]["result"]
-	assert(("npc_0030" in game.get("party_ids")) == (dm_result in ["PARTY INVITATION ACCEPTED","ALREADY IN PARTY"]))
+	var dm_thread: Array = dm_probe["faceit_social"]["dm_threads"]["npc_0030"]
+	assert(not dm_thread.is_empty())
+	var dm_outgoing := false
+	for entry in dm_thread:
+		if entry.get("source","")=="PLAYER" and entry.get("text","")=="го фейсит?":
+			dm_outgoing = true
+			break
+	assert(dm_outgoing)
+	var dm_result: String = str(dm_thread[0].get("action",{}).get("result",""))
+	assert(("npc_0030" in game.get("party_ids")) == ("npc_0030" in dm_original_party or dm_result in ["PARTY INVITATION ACCEPTED","ALREADY IN PARTY"]))
 	game.set("party_ids",dm_original_party)
 	game.set("career",dm_original)
 	game.call("_open_social_contact","npc_0000")

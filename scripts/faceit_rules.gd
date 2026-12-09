@@ -488,12 +488,18 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	if value.strip_edges().is_empty() or not can_message(c,id):
 		return false
 	var status := presence(c,id,party)
+	var s := social(c)
+	var was_friend: bool = id in s["friends"]
 	var action := {}
-	if Dialogue.Chat.Situations.party_intent(value) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
-		action = {"type":"PARTY","result":chat_party(c,id,party)}
-	elif Dialogue.Chat.Situations.friend_intent(value) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
-		action = {"type":"FRIEND","result":request_friend(c,id)}
-	return Dialogue.send_text(c,social(c),id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true),action)
+	if Dialogue.can_chat_action(c,s,id,status) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
+		if Dialogue.Chat.Situations.party_intent(value):
+			action = {"type":"PARTY","result":chat_party(c,id,party)}
+		elif Dialogue.Chat.Situations.friend_intent(value):
+			action = {"type":"FRIEND","result":request_friend(c,id)}
+	var sent := Dialogue.send_text(c,s,id,value,status,presence_detail(c,id,status),Respect.score(c,{},-1,true),action)
+	if was_friend and not id in s["friends"]:
+		party.erase(id)
+	return sent
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:
 	var reason := party_reason(c,id,true)

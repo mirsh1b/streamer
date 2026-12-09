@@ -500,9 +500,12 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		parent.add_child(ui._label("No messages yet.",12,MUTED,false))
 		return
 	messages.reverse()
+	var profiles := {}
 	for msg in messages:
 		var sender := str(msg["id"])
-		var p := World.profile(ui.career,sender)
+		if not profiles.has(sender):
+			profiles[sender] = World.profile(ui.career,sender)
+		var p: Dictionary = profiles[sender]
 		if p.is_empty():
 			continue
 		var row := VBoxContainer.new()
@@ -1075,7 +1078,7 @@ static func conversation(ui, parent: Control) -> void:
 			card.add_child(buttons)
 			for action in Dialogue.ACTIONS:
 				var button: Button = ui._button(action, Callable(ui, "_social_action").bind(id, action), action == "CHECKIN")
-				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id)
+				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id) or Rules.presence(ui.career,id,ui.party_ids) not in ["ONLINE","PARTY"]
 				buttons.add_child(button)
 			card.add_child(ui._label("One conversation action per in-game hour.", 11, MUTED, false))
 			if Accounts.encountered(ui.career, id):

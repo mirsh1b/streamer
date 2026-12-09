@@ -1876,7 +1876,7 @@ func _match_friend_action(id: String) -> void:
 	social_notice = message
 	match_friend_notice = str(profile.get("name",id)) + " · " + _t(message)
 	# The running match commits once at completion; don't save a partial match.
-	if not match_busy and not SaveManager.save_career(career):
+	if not match_busy and not SaveManager.queue_social_save(career):
 		match_friend_notice += " · " + _t("SAVE FAILED")
 	_refresh_match_friend_buttons()
 
@@ -2751,7 +2751,7 @@ func _enter_qualification() -> void:
 		_save_faceit_social()
 
 func _save_faceit_social() -> void:
-	var saved: bool = SaveManager.save_career(career)
+	var saved: bool = SaveManager.queue_social_save(career)
 	_show_page(active_page)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
@@ -2866,7 +2866,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	else:
 		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
 	Aim.expire(career)
-	SocialDialogue.tick(career, FaceitRules.social(career))
+	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
 	_refresh_clock()
@@ -2898,7 +2898,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	excluded.append_array(party_ids)
 	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment"))
 	Aim.expire(career)
-	SocialDialogue.tick(career,FaceitRules.social(career))
+	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 
 
@@ -3734,8 +3734,12 @@ func _send_social_message(id: String,value: String) -> void:
 	if match_busy or activity_busy or not FaceitRules.can_message(career,id):
 		return
 	var before := party_ids.size()
+	var was_friend := FaceitRules.is_friend(career,id)
 	if FaceitRules.send_message(career,id,value,party_ids):
-		if party_ids.size()>before:
+		if was_friend and not FaceitRules.is_friend(career,id):
+			social_notice = "FRIENDSHIP ENDED"
+			social_tab = "MESSAGES"
+		elif party_ids.size()>before:
 			social_notice = "PARTY INVITATION ACCEPTED"
 		social_drafts.erase(id)
 		social_contact_id = id
@@ -3744,7 +3748,7 @@ func _send_social_message(id: String,value: String) -> void:
 func _social_action(id: String, action: String) -> void:
 	if match_busy or activity_busy:
 		return
-	if FaceitRules.is_friend(career,id) and SocialDialogue.contact(career, FaceitRules.social(career), id, action):
+	if FaceitRules.presence(career,id,party_ids) in ["ONLINE","PARTY"] and FaceitRules.is_friend(career,id) and SocialDialogue.contact(career, FaceitRules.social(career), id, action):
 		_save_faceit_social()
 
 

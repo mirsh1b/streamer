@@ -13,6 +13,8 @@ var active_slot := 0
 var _slot_summary_cache: Dictionary = {}
 var _autosave_thread := Thread.new()
 var _autosave_path := ""
+var _pending_social_snapshot: Dictionary = {}
+var _pending_social_path := ""
 
 
 func _read(path: String) -> Dictionary:
@@ -129,14 +131,28 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 func queue_autosave(career: Dictionary) -> bool:
 	if not _readable(career):
 		return false
+	_finish_autosave(false)
 	if _autosave_thread.is_started():
-		if _autosave_thread.is_alive():
-			return false
-		_finish_autosave(false)
-	_autosave_path = save_path
-	_slot_summary_cache.erase(_autosave_path)
+		return false
+	return _start_autosave(save_path,career.duplicate(true))
+
+# Social clicks must not wait for disk I/O. Keep only the newest owned
+# snapshot while a write is in flight; slot switches and explicit saves drain it.
+func queue_social_save(career: Dictionary) -> bool:
+	if not _readable(career):
+		return false
+	_finish_autosave(false)
 	var snapshot: Dictionary = career.duplicate(true)
-	var absolute := ProjectSettings.globalize_path(_autosave_path)
+	if _autosave_thread.is_started():
+		_pending_social_snapshot = snapshot
+		_pending_social_path = save_path
+		return true
+	return _start_autosave(save_path,snapshot)
+
+func _start_autosave(path: String, snapshot: Dictionary) -> bool:
+	_autosave_path = path
+	_slot_summary_cache.erase(path)
+	var absolute := ProjectSettings.globalize_path(path)
 	var error := _autosave_thread.start(Callable(self,"_write_disk").bind(absolute,snapshot),Thread.PRIORITY_LOW)
 	if error!=OK:
 		_autosave_path = ""
@@ -144,15 +160,25 @@ func queue_autosave(career: Dictionary) -> bool:
 	return true
 
 func _finish_autosave(wait: bool) -> bool:
-	if not _autosave_thread.is_started():
-		return true
-	if not wait and _autosave_thread.is_alive():
+	if _autosave_thread.is_started() and not wait and _autosave_thread.is_alive():
 		return false
-	var saved := bool(_autosave_thread.wait_to_finish())
-	_slot_summary_cache.erase(_autosave_path)
-	if not saved:
-		push_warning("Background career save failed: "+_autosave_path)
-	_autosave_path = ""
+	var saved := true
+	if _autosave_thread.is_started():
+		saved = bool(_autosave_thread.wait_to_finish())
+		_slot_summary_cache.erase(_autosave_path)
+		if not saved:
+			push_warning("Background career save failed: "+_autosave_path)
+		_autosave_path = ""
+	if not _pending_social_snapshot.is_empty():
+		var pending := _pending_social_snapshot
+		var path := _pending_social_path
+		_pending_social_snapshot = {}
+		_pending_social_path = ""
+		if not _start_autosave(path,pending):
+			# Thread startup failure is exceptional; preserve the latest snapshot.
+			saved = _write_disk(ProjectSettings.globalize_path(path),pending) and saved
+		elif wait:
+			saved = _finish_autosave(true) and saved
 	return saved
 
 func _process(_delta: float) -> void:

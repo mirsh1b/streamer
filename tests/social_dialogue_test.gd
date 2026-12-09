@@ -92,11 +92,14 @@ func _initialize() -> void:
 	var deko := "npc_900002"
 	var z := "npc_0035"
 	assert(D.style(deko)=="IMPULSIVE" and D.style(z)=="CALM")
-	assert(D.send_text(c,s,deko,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
-	assert(s["dialogue_feed"][0]["reply"]["ru"].contains("Test Cup"))
-	assert(s["dialogue_feed"][1]["text"]=="го фейсит?")
-	assert(D.send_text(c,s,z,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
-	assert(s["dialogue_feed"][0]["reply"]["ru"]!=s["dialogue_feed"][2]["reply"]["ru"])
+	# Authored responses remain contextual, even if a busy NPC does not send one.
+	var cup_reply := Chat.reply(deko,"го фейсит?","IN TOURNAMENT","Test Cup",D.bond(s,deko),0.0,false,0,1)
+	assert(str(cup_reply["ru"]).contains("Test Cup"))
+	var other_reply := Chat.reply(z,"го фейсит?","IN TOURNAMENT","Test Cup",D.bond(s,z),0.0,false,0,1)
+	assert(cup_reply["ru"]!=other_reply["ru"])
+	assert(D.send_text(c,s,deko,"го фейсит?","SLEEPING","",0.0))
+	assert(s["dialogue_feed"][0]["text"]=="го фейсит?")
+	assert(D.thread_messages(s,deko).size()==1)
 	assert(D.send_text(c,s,deko,"привет","ONLINE","",0.0))
 	assert(not D.send_text(c,s,id,"привет","ONLINE","",0.0))
 	var chat_save: Dictionary = JSON.parse_string(JSON.stringify(c))
@@ -105,9 +108,9 @@ func _initialize() -> void:
 	assert(Chat.topic("сорян")=="APOLOGY")
 	for i in range(200):
 		D.emit(c,s,other,"WIN","MATCH")
-	assert(D.thread_messages(s,deko).size()==4)
-	for i in range(40):
-		assert(D.send_text(c,s,deko,"го фейсит?","IN TOURNAMENT","Test Cup",0.0))
+	assert(D.thread_messages(s,deko).size()==3)
+	for i in range(80):
+		assert(D.send_text(c,s,deko,"го фейсит?","SLEEPING","",0.0))
 	assert(D.thread_messages(s,deko).size()==60)
 	assert(s["dialogue_feed"].size()==160)
 	Rules.set_restriction(c,deko,"blocked",true)
@@ -139,10 +142,21 @@ func _initialize() -> void:
 	action_c["tournaments"]={"events":[{"name":"TEST CUP","teams":["TEST_CLUB"],"start":1}],"archive":[]}
 	assert(Rules.send_message(action_c,"npc_0000","го фейсит?",room))
 	assert(room.is_empty())
-	assert(action_s["dm_threads"]["npc_0000"][0]["action"]["result"]=="IN TOURNAMENT")
-	assert(action_s["dm_threads"]["npc_0000"][0]["reply"]["ru"].contains("TEST CUP"))
+	assert(action_s["dm_threads"]["npc_0000"][0]["source"]=="PLAYER")
+	assert(not action_s["dm_threads"]["npc_0000"][0].has("action"))
 	assert(Rules.send_message(action_c,"npc_0000","го фейсит завтра?",room))
 	assert(not action_s["dm_threads"]["npc_0000"][0].has("action"))
+	var friend_online := false
+	for candidate_day in range(2,30):
+		action_c["day"] = candidate_day
+		for minute in range(0,1440,60):
+			action_c["calendar"]["minute"] = minute
+			if Rules.presence(action_c,"npc_0030")=="ONLINE":
+				friend_online = true
+				break
+		if friend_online:
+			break
+	assert(friend_online)
 	assert(Rules.send_message(action_c,"npc_0030","добавь меня в друзья",room))
 	assert(action_s["friend_requests"]["npc_0030"]["status"]=="PENDING")
 	assert(not "npc_0030" in action_s["friends"])
@@ -172,7 +186,7 @@ func _initialize() -> void:
 	assert(Rules.validate_party(action_c,room).is_empty())
 	assert(int(action_s["requeue_until"]["npc_0030"])>D.minute(action_c))
 	var restored_action: Dictionary = JSON.parse_string(JSON.stringify(action_c))
-	assert(Rules.social(restored_action)["dm_threads"]["npc_0000"][1]["text"]=="го фейсит завтра?")
+	assert(Rules.social(restored_action)["dm_threads"]["npc_0000"][0]["text"]=="го фейсит завтра?")
 	print("PASS: real chat party join, duplicate, busy refusal, future intent, friend request and temporary guest consent")
 	print("PASS: 6144 distinct legacy lines, direct text, named styles, busy replies, block and persistence")
 	quit()

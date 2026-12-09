@@ -1,5 +1,6 @@
 extends RefCounted
 const Chat = preload("res://scripts/npc_chat_personality.gd")
+const Policy = preload("res://scripts/social_message_policy.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -108,50 +109,67 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,language: String) -> Array:
 	return Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,thread_messages(s,id),int(c.get("day",1)),language)
 
+# Chat actions must not execute while the NPC is unable to respond, or
+# when the player is flooding the conversation.
+static func can_chat_action(c: Dictionary,s: Dictionary,id: String,status: String) -> bool:
+	var now := minute(c)
+	var relation := bond(s,id)
+	return status in ["ONLINE","PARTY"] and now>=int(relation.get("silence_until",-1)) and Policy.recent_count(thread_messages(s,id),now)<3
+
 static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {}) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
 		return false
 	var now := minute(c)
 	var relation := bond(s,id)
-	var count := 0
-	for entry in thread_messages(s,id):
-		if now-int(entry.get("minute",now))>15:
-			break
-		if entry.get("id","")==id and entry.get("source","")=="PLAYER":
-			count += 1
+	var history := thread_messages(s,id)
+	var count := Policy.recent_count(history,now)
 	var serial := int(s["dialogue_serial"])+1
-	var answer := Chat.reply(id,value,status,detail,relation,authority,id in s["friends"],count,serial)
-	if not action.is_empty():
-		answer = Chat.party_reply_text(id,str(action["result"]),status,detail,serial) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial)
+	var allowed := Policy.allow_reply(id,status,now,history,relation)
+	var friend: bool = id in s["friends"]
+	var removed := Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"])
+	var answer := {}
+	var topic := Chat.topic(value)
+	if removed:
+		Policy.end_friendship(s,id,now,relation)
+		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
+		if style(id)=="IMPULSIVE":
+			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
+	elif allowed:
+		for attempt in range(6):
+			var candidate := Chat.reply(id,value,status,detail,relation,authority,friend,count,serial+attempt)
+			if not action.is_empty():
+				candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)
+			if not Policy.recently_replied(history,candidate) or not action.is_empty():
+				answer = candidate
+				break
 	var feed: Array = s["dialogue_feed"]
-	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":Chat.topic(value),"minute":now,"serial":serial}
-	var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":Chat.topic(value),"minute":now,"serial":serial+1}
-	if not action.is_empty():
-		incoming["action"] = action.duplicate(true)
+	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial}
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)
-	thread.push_front(incoming)
+	feed.push_front(outgoing)
+	s["dialogue_serial"] = serial
+	if not answer.is_empty():
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1}
+		if not action.is_empty() and not removed:
+			incoming["action"] = action.duplicate(true)
+		thread.push_front(incoming)
+		feed.push_front(incoming)
+		s["dialogue_serial"] = serial+1
 	threads[id] = thread.slice(0,60)
 	s["dm_threads"] = threads
-	feed.push_front(outgoing)
-	feed.push_front(incoming)
-	s["dialogue_serial"] = serial+1
 	relation["last_contact"] = now
 	relation["messages"] = int(relation["messages"])+1
-	# No trust farming by sending the same message repeatedly.
-	if now-int(relation.get("last_action",-10000))>=60:
-		var topic := Chat.topic(value)
+	# No trust farming from repeated messages, or while the NPC is ignoring chat.
+	if count<3 and allowed and not removed and now-int(relation.get("last_action",-10000))>=60:
 		if topic=="INSULT":
 			adjust(s,id,-3,0,6)
 		elif topic=="APOLOGY":
 			adjust(s,id,2,0,-6)
-		elif topic=="PRAISE" and id in s["friends"]:
+		elif topic=="PRAISE" and friend:
 			adjust(s,id,1,0,-1)
 		relation["last_action"] = now
-	elif count==3:
-		adjust(s,id,-1,0,3)
 	while feed.size()>160:
 		feed.pop_back()
 	return true
@@ -193,7 +211,7 @@ static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionar
 		return {}
 	return emit(c, s, id, intent, "MATCH")
 
-static func tick(c: Dictionary, s: Dictionary) -> bool:
+static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()) -> bool:
 	var now := minute(c)
 	if now - int(s["last_social_tick"]) < 60:
 		return false
@@ -204,8 +222,10 @@ static func tick(c: Dictionary, s: Dictionary) -> bool:
 	for id in s["friends"]:
 		if id in s["blocked"] or id in s["muted"]:
 			continue
+		if not status_for.is_valid() or str(status_for.call(str(id))) not in ["ONLINE","PARTY"]:
+			continue
 		var value := bond(s, str(id))
-		if now - int(value["last_contact"]) < 1440 or absi(("%s:%d" % [id, floori(float(now) / 60.0)]).hash()) % 100 >= 4:
+		if now<int(value.get("silence_until",-1)) or now - int(value["last_contact"]) < 1440 or absi(("%s:%d" % [id, floori(float(now) / 60.0)]).hash()) % 100 >= 4:
 			continue
 		s["last_unsolicited"] = now
 		emit(c, s, str(id), "CHECKIN", "FRIEND")
