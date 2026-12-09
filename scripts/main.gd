@@ -968,6 +968,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 			party_ids.append(id)
 	elif not enabled:
 		party_ids.erase(id)
+		FaceitRules.social(career)["requeue_until"].erase(id)
 	_save_faceit_social()
 
 
@@ -1566,7 +1567,7 @@ func _respond_invite(id: String, accept: bool) -> void:
 		var candidate := party_ids.duplicate()
 		if not candidate.has(id):
 			candidate.append(id)
-		var reason := FaceitRules.validate_party(career,candidate)
+		var reason := FaceitRules.validate_party(career,candidate,id)
 		if reason.is_empty() and (Moderation.banned(career,id) or FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or (not id in FaceitRules.STARTER_FRIENDS and not FaceitRules.online_at(id,int(career["day"]),FaceitRules.queue_hour(career)))):
 			reason = "PLAYER UNAVAILABLE"
 		if not reason.is_empty():
