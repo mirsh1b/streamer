@@ -25,7 +25,7 @@ Run from a terminal:
 godot --headless --path . --script res://tests/smoke_test.gd
 ```
 
-The smoke test simulates 500 matches and checks match completion, score validity, round-log integrity, overtime termination, winner calculation and T3/T2/T1 rating thresholds.
+The smoke test simulates 500 matches and checks first-to-13 completion, halftime side swaps, 12:12 overtime, win-by-two overtime results, round-log integrity, T3/T2/T1 thresholds, training impact and career save/load.
 
 ## Current scope
 
