@@ -3,6 +3,7 @@ extends RefCounted
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Mail = preload("res://scripts/player_mail.gd")
+const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const REASONS := ["SMURFING", "ACCOUNT BUYING", "TOXICITY", "CHEATING", "GRIEFING"]
 const BAN_CHANCE := 0.005
 const MIN_REPORTERS := 3
@@ -84,7 +85,7 @@ static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Diction
 	for p in lobby.get("ours", []):
 		var id := str(p.get("id", ""))
 		if not id.is_empty() and id != "you": teammates.append(id)
-	ledger[key] = {"account": account, "match": match_number, "day": int(c.get("day", 1)), "lost": lost, "opponents": opponents, "teammates": teammates, "refunded": false}
+	ledger[key] = {"account": account, "match": match_number, "day": int(c.get("day", 1)), "lost": lost, "opponents": opponents, "teammates": teammates, "cheating_opponents": opponents.filter(func(id): return result.get("anticheat_evidence",{}).has(id)), "refunded": false}
 
 static func _eligible_losses(c: Dictionary, account: String, target: String, reason: String, day: int) -> Array:
 	# A smurf/cheater on the opposing team or an account buyer/griefer on
@@ -105,7 +106,19 @@ static func _refund_confirmed(c: Dictionary, item: Dictionary, day: int) -> void
 	var ledger: Dictionary = s["loss_ledger"]
 	var accounts := Accounts.state(c)
 	var refunds := {}
-	for report in item["reports"]:
+	var claims: Array = item["reports"].duplicate(true)
+	if item["reason"]=="CHEATING":
+		var by_account := {}
+		for key in ledger:
+			var loss: Dictionary = ledger[key]
+			if loss.get("refunded",false) or not item["target"] in loss.get("cheating_opponents",[]): continue
+			var account := str(loss["account"])
+			if not by_account.has(account): by_account[account]=[]
+			by_account[account].append(key)
+		claims.clear()
+		for account in by_account:
+			claims.append({"reporter":"you:"+str(account),"loss_keys":by_account[account]})
+	for report in claims:
 		var reporter := str(report.get("reporter", ""))
 		if not reporter.begins_with("you:"): continue
 		var account := reporter.trim_prefix("you:")
@@ -169,6 +182,8 @@ static func _verified(c: Dictionary, target: String, reason: String) -> bool:
 			var id := target.trim_prefix("you:")
 			return id != "main" and int(Accounts.primary(c, "elo", 650)) >= 1500 and int(Accounts.primary(c, "elo", 650)) - int(Accounts.value(c, id, "elo", 650)) >= 400
 		return not Accounts.alias_record(c, target).is_empty()
+	if reason == "CHEATING":
+		return AntiCheat.confirmed(c,target,int(c.get("day",1)))
 	if reason == "ACCOUNT BUYING":
 		var p := Accounts.owner(c, target)
 		return target == identity(target) and bool(p.get("account_buyer", false))
@@ -224,6 +239,8 @@ static func observe_result(c: Dictionary, result: Dictionary, human_match: bool 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%d/%s/%d/%s" % [int(c.get("day", 1)), Accounts.active_id(c), int(c.get("matches", 0)), str(result.get("map", ""))]).hash()
 	var day := int(c.get("day", 1))
+	var token := "player:%s:%d" % [Accounts.active_id(c),int(c.get("matches",0))] if human_match else "live:%d:%s:%s" % [day,str(result.get("seed",0)),str(group.map(func(p): return p.get("id","")))]
+	observe_anticheat(c,result,day,token)
 	observe(c, group, rows, day, rng, human_match)
 	if human_match:
 		# Role conflict can provoke reports; it is not proof of actual toxicity.
@@ -233,6 +250,20 @@ static func observe_result(c: Dictionary, result: Dictionary, human_match: bool 
 			var reaction: Dictionary = reactions.get(id, {})
 			if id != "you" and bool(reaction.get("role_conflict", false)) and float(reaction.get("stress", 0.0)) > 2.0 and rng.randf() < 0.04:
 				_submit(c, id, account_key(c, "you"), "TOXICITY", day)
+
+static func observe_anticheat(c: Dictionary, result: Dictionary, day: int, token: String) -> void:
+	var evidence: Dictionary = result.get("anticheat_evidence",{})
+	if evidence.is_empty(): return
+	AntiCheat.collect(c,evidence,day,token)
+	for id in evidence:
+		var s := state(c)
+		var key := _case_key(str(id),"CHEATING")
+		if s["cases"].has(key) and s["cases"][key]["status"]=="PENDING": continue
+		if not AntiCheat.confirmed(c,str(id),day): continue
+		if banned(c,str(id),day): continue
+		if not s["cases"].has(key) and s["cases"].size()>=MAX_CASES: continue
+		s["serial"]=int(s["serial"])+1
+		s["cases"][key]={"number":s["serial"],"target":id,"reason":"CHEATING","opened":day,"due":day+2,"reports":[],"status":"PENDING","closed":0,"automatic":true}
 
 static func review(c: Dictionary, day: int) -> void:
 	var s := state(c)
@@ -257,14 +288,24 @@ static func review(c: Dictionary, day: int) -> void:
 		rng.seed = ("%s/%d/%d" % [key, int(item["number"]), day]).hash()
 		var target := str(item["target"])
 		var reason := str(item["reason"])
-		var confirmed := reporters.size() >= MIN_REPORTERS and days.size() >= 2 and _verified(c, target, reason)
-		var sanction := confirmed and not banned(c, target, day) and rng.randf() < BAN_CHANCE
+		var cheating := reason=="CHEATING"
+		var confirmed := AntiCheat.confirmed(c,target,day) if cheating else reporters.size() >= MIN_REPORTERS and days.size() >= 2 and _verified(c, target, reason)
+		if cheating and not confirmed and day<int(item["opened"])+7:
+			item["due"]=day+1
+			continue
+		var sanction := confirmed and not banned(c, target, day) and (cheating or rng.randf() < BAN_CHANCE)
 		item["status"] = "BANNED" if sanction else ("CONFIRMED" if confirmed else "INSUFFICIENT")
 		item["closed"] = day
 		if confirmed:
 			_refund_confirmed(c, item, day)
 		if sanction:
-			s["bans"][identity(target)] = day + rng.randi_range(3, 7)
+			var duration := rng.randi_range(3,7)
+			if cheating:
+				var person := Accounts.owner(c,target)
+				duration=AntiCheat.convict(c,person,target,day)
+				if duration<=0: duration=45
+			s["bans"][identity(target)] = day + duration
+			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
 		var log: Array = s["log"]
 		log.push_front(item.duplicate(true))
@@ -295,7 +336,8 @@ static func personal_cases(c: Dictionary) -> Array:
 		for report in item["reports"]:
 			if report["reporter"] == id:
 				outgoing = true
-		if outgoing or item["target"] == id:
-			result.append({"number": item["number"], "target": item["target"], "reason": item["reason"], "status": item["status"], "due": item["due"], "outgoing": outgoing, "elo_refund": int(item.get("refunds", {}).get(Accounts.active_id(c), 0))})
+		var refund := int(item.get("refunds",{}).get(Accounts.active_id(c),0))
+		if outgoing or item["target"]==id or refund>0:
+			result.append({"number":item["number"],"target":item["target"],"reason":item["reason"],"status":item["status"],"due":item["due"],"opened":item.get("opened",0),"closed":item.get("closed",0),"ban_days":item.get("ban_days",0),"outgoing":outgoing,"elo_refund":refund,"automatic":bool(item.get("automatic",false))})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["number"]) > int(b["number"]))
-	return result.slice(0, 15)
+	return result.slice(0, 120)
