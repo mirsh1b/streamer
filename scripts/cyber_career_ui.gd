@@ -1,0 +1,155 @@
+extends RefCounted
+
+const Design = preload("res://scripts/cyber_design.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Awards = preload("res://scripts/annual_awards.gd")
+const AwardsUI = preload("res://scripts/awards_ui.gd")
+const Pro = preload("res://scripts/pro_career.gd")
+const Market = preload("res://scripts/club_market.gd")
+const Dynamic = preload("res://scripts/dynamic_career.gd")
+const Strings = preload("res://scripts/interface_ui.gd")
+const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY"]
+
+static func loc(ui, en: String, ru: String) -> String:
+	return ru if ui.ui_language == "ru" else en
+
+static func tabs(ui) -> HFlowContainer:
+	var bar := HFlowContainer.new()
+	bar.name = "CyberCareerTabs"
+	bar.add_theme_constant_override("h_separation",5)
+	bar.add_theme_constant_override("v_separation",5)
+	ui.page_container.add_child(bar)
+	var labels := [loc(ui,"Dynamics & transfers","Динамика и трансферы"),loc(ui,"Progress & reputation","Прогресс и репутация"),loc(ui,"Achievements","Достижения"),loc(ui,"Career history","История карьеры")]
+	for i in range(TABS.size()):
+		var key: String = TABS[i]
+		var button: Button = Button.new()
+		button.text = labels[i]
+		button.custom_minimum_size.y = 31
+		button.focus_mode = Control.FOCUS_ALL
+		button.name = "CareerTab"+key
+		button.set_meta("career_tab",key)
+		button.toggle_mode = true
+		button.pressed.connect(func(): select_tab(ui,bar,key))
+		bar.add_child(button)
+	return bar
+
+static func frame(body: Control) -> Control:
+	return body.get_parent().get_parent() as Control
+
+static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summary: Control, amateur: Control, history: Control, results: Control, timeline: Control) -> void:
+	top.name = "CareerDynamicsGroup"
+	market.name = "CareerTransfersGroup"
+	summary.name = "CareerProgressGroup"
+	amateur.name = "CareerAmateurGroup"
+	history.name = "CareerHistoryGroup"
+	results.name = "CareerResultsGroup"
+	timeline.name = "CareerTimelineGroup"
+	var honors := Design.accent_card(ui,ui.page_container,loc(ui,"CAREER ACHIEVEMENTS","ДОСТИЖЕНИЯ КАРЬЕРЫ"),"",Design.GOLD)
+	frame(honors).name = "CareerHonorsGroup"
+	var own := Awards.honors(ui.career,"you")
+	var metrics := GridContainer.new()
+	metrics.columns = 2 if Design.width(ui)<740.0 else 4
+	honors.add_child(metrics)
+	Design.metric(ui,metrics,"MVP",str(own.get("mvps",0)),Design.GOLD)
+	Design.metric(ui,metrics,loc(ui,"Titles","Титулы"),str(own.get("titles",0)),Design.CYAN)
+	Design.metric(ui,metrics,loc(ui,"Top 20","Топ-20"),str(own.get("top20",0)),Design.PINK)
+	Design.metric(ui,metrics,loc(ui,"Best player","Игрок года"),str(own.get("number_one",0)),Design.VIOLET)
+	AwardsUI.profile(ui,honors,"you")
+	honors.add_child(ui._button(loc(ui,"OPEN AWARDS","ОТКРЫТЬ НАГРАДЫ"),Callable(ui,"_show_page").bind("AWARDS"),true))
+	var transfers := Design.accent_card(ui,ui.page_container,loc(ui,"TRANSFER HISTORY","ИСТОРИЯ ТРАНСФЕРОВ"),"",Design.VIOLET)
+	frame(transfers).name = "CareerTransferHistoryGroup"
+	# The canonical ledger is passed by the caller through metadata, not reconstructed.
+	var rows: Array = ui.get_meta("career_transfer_rows",[])
+	if rows.is_empty():
+		transfers.add_child(ui._label(loc(ui,"No completed transfers yet.","Завершённых трансферов пока нет."),13,Design.MUTED,false))
+	for e in rows:
+		if not e is Dictionary:
+			continue
+		var text := loc(ui,"Day %d · %s → %s · $%d","День %d · %s → %s · $%d") % [int(e.get("day",0)),str(e.get("from","—")),str(e.get("to","—")),int(e.get("fee",0))]
+		var label: Label = ui._label(text,13,Design.WHITE,false)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		transfers.add_child(label)
+	select_tab(ui,bar,str(ui.get_meta("cyber_career_tab","DYNAMICS")))
+
+static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
+	if not key in TABS:
+		key = "DYNAMICS"
+	ui.set_meta("cyber_career_tab",key)
+	for b in bar.get_children():
+		if b is Button:
+			var selected: bool = str(b.get_meta("career_tab",""))==key
+			b.set_pressed_no_signal(selected)
+			Design.action(b,selected,Design.PINK if selected else Design.CYAN)
+	var states := {"CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key in ["DYNAMICS","HISTORY"],"CareerResultsGroup":key in ["DYNAMICS","HISTORY"],"CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerTransferHistoryGroup":key=="HISTORY"}
+	for node_name in states:
+		var node := ui.page_container.find_child(node_name,true,false) as Control
+		if node != null:
+			node.visible = bool(states[node_name])
+	ui.page_scroll.set_deferred("scroll_vertical",0)
+
+static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: int) -> void:
+	var team := Pro.team(str(deal["tag"]),ui.career)
+	var line := Design.row(parent,true,6)
+	line.add_child(Art.view(Art.logo(str(deal["tag"])),Vector2(42,42)))
+	var info := Design.column(line)
+	var name_label: Label = ui._label(str(team.get("name",deal["tag"])),16,Design.WHITE,true)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(name_label)
+	info.add_child(ui._label("%s · %s" % [str(deal["tier"]),loc(ui,"BENCHED","ЗАПАС") if int(s["bench_since"])>0 else loc(ui,"STARTER","ОСНОВА")],11,Design.MUTED,false))
+	Design.separator(parent)
+	_value(ui,parent,loc(ui,"Contract expires","Контракт до"),loc(ui,"Day %d (%d left)","День %d (осталось %d)") % [int(deal["end"]),maxi(0,int(deal["end"])-day)])
+	_value(ui,parent,loc(ui,"Weekly salary","Зарплата в неделю"),"$%d" % (int(deal["daily"])*7),Design.WHITE)
+	_value(ui,parent,loc(ui,"Win bonus / map","Бонус за победу / карта"),"$%d" % int(deal.get("win_bonus",0)),Design.GREEN)
+	_value(ui,parent,loc(ui,"Buyout","Выкуп"),"$%d" % int(deal["buyout"]),Design.GOLD)
+	Design.meter(ui,parent,loc(ui,"Coach trust","Доверие"),float(s["confidence"]),Design.CYAN)
+	Design.meter(ui,parent,loc(ui,"Coach relation","Отношения"),float(s["coach_relation"]),Design.PINK)
+
+static func _value(ui,parent: Control,title: String,value: String,tint: Color = Design.WHITE) -> void:
+	var row := Design.row(parent,true,5)
+	var heading: Label = ui._label(title,12,Design.MUTED,false)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(heading)
+	var number: Label = ui._label(value,12,tint,true)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(number)
+
+static func offer(ui, parent: Control, offer_data: Dictionary, s: Dictionary) -> void:
+	var tag := str(offer_data["tag"])
+	var card := Design.accent_card(ui,parent,"","",Design.PINK)
+	var row := Design.row(card,true,6)
+	row.add_child(Art.view(Art.logo(tag),Vector2(34,34)))
+	var info := Design.column(row)
+	var title: Label = ui._label(str(Pro.team(tag,ui.career).get("name",tag)),14,Design.WHITE,true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(title)
+	info.add_child(ui._badge(loc(ui,"CONTRACT","КОНТРАКТ")+" · "+str(offer_data["tier"]),Design.ALT,Design.PINK))
+	_value(ui,card,loc(ui,"Salary / week","Зарплата / нед."),"$%d" % (int(offer_data["daily"])*7))
+	_value(ui,card,loc(ui,"Bonus / win","Бонус / победа"),"$%d" % int(offer_data.get("win_bonus",0)),Design.GREEN)
+	_value(ui,card,loc(ui,"Term / expires","Срок / до дня"),"%d / %d" % [int(offer_data["duration"]),int(offer_data["expires"])])
+	_value(ui,card,loc(ui,"Negotiations / buyout","Переговоры / выкуп"),"%d/3 · $%d" % [int(offer_data["rounds"]),int(offer_data["buyout"])])
+	var actions := HFlowContainer.new()
+	card.add_child(actions)
+	if int(offer_data["rounds"])<3:
+		ui._career_button(actions,loc(ui,"+15% salary","+15% зарплаты"),"negotiate_salary",tag)
+		ui._career_button(actions,loc(ui,"+25% bonus","+25% бонуса"),"negotiate_bonus",tag)
+	if s["loan"].is_empty() and Market.affordable(ui.career,tag,int(offer_data["daily"]),Dynamic.transfer_fee(ui.career),int(offer_data.get("win_bonus",0))):
+		ui._career_button(actions,loc(ui,"ACCEPT CONTRACT","ПРИНЯТЬ"),"sign",tag,true)
+	else:
+		ui._career_line(card,"Transfer currently unavailable: budget or active loan.")
+
+static func result_row(ui,parent: Control,entry: Dictionary) -> void:
+	var row := Design.row(parent,true,6)
+	var won := bool(entry.get("won",false))
+	row.add_child(ui._badge(loc(ui,"W","П") if won else loc(ui,"L","Пор."),Design.ALT,Design.GREEN if won else Design.RED))
+	row.add_child(ui._label(str(entry.get("day",0)),11,Design.MUTED,false))
+	row.add_child(Art.view(Art.logo(str(entry.get("tag",""))),Vector2(21,21)))
+	var names: Label = ui._label("%s — %s" % [str(entry.get("tag","—")),str(entry.get("opponent","—"))],12,Design.WHITE,true)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(names)
+	row.add_child(ui._label(str(entry.get("score","—")),14,Design.CYAN if won else Design.RED,true))
+	var detail: Label = ui._label("%s · %s · %.2f" % [loc(ui,"Trial","Просмотр") if bool(entry.get("trial",false)) else loc(ui,"Official","Офиц."),str(entry.get("map","—")),float(entry.get("rating",0))],11,Design.MUTED,false)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(detail)
+	Design.separator(parent)

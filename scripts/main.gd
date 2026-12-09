@@ -2,6 +2,7 @@ extends Control
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
 const CyberDashboard = preload("res://scripts/cyber_dashboard.gd")
+const CyberCareer = preload("res://scripts/cyber_career_ui.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
@@ -2089,6 +2090,7 @@ func _build_career() -> void:
 	var trial: Dictionary = s["trial"]
 	var day := int(career["day"])
 	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
+	var tabs := CyberCareer.tabs(self)
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 0)
 	summary.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
@@ -2134,45 +2136,37 @@ func _build_career() -> void:
 		_career_line(club, "Free agent. Play FACEIT, develop skill and earn an invitation.", true)
 	else:
 		var team := ProCareer.team(str(deal["tag"]), career)
-		club.add_child(VisualAssets.view(VisualAssets.logo(str(deal["tag"])), Vector2(60, 60)))
-		_career_line(club, _t("%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING") % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
-		_career_line(club, _t("Coach trust %d / 100  ·  Club buyout $%d") % [int(s["confidence"]), int(deal["buyout"])])
-		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
-		_career_line(club,_t("Win bonus $%d / map · Coach relationship %d / 100") % [int(deal.get("win_bonus",0)),int(s["coach_relation"])])
-		ClubMarketUI.competition(self,club,str(deal["tag"]))
+		CyberCareer.contract(self,club,deal,s,day)
+		var details := VBoxContainer.new()
+		details.visible = false
+		var toggle_details := _button(CyberCareer.loc(self,"CONTRACT DETAILS","ПОДРОБНОСТИ КОНТРАКТА"),func(): details.visible = not details.visible,false)
+		club.add_child(toggle_details)
+		club.add_child(details)
+		ClubMarketUI.competition(self,details,str(deal["tag"]))
 		if not s["loan"].is_empty():
-			_career_line(club,_t("ON LOAN FROM %s · return day %d") % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
+			_career_line(details,_t("ON LOAN FROM %s · return day %d") % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
 		if int(s["last_coach_day"]) != day:
-			_career_button(club,"DISCUSS DEVELOPMENT WITH COACH","coach_support")
-			_career_button(club,"CHALLENGE COACH DECISION","coach_conflict")
+			_career_button(details,"DISCUSS DEVELOPMENT WITH COACH","coach_support")
+			_career_button(details,"CHALLENGE COACH DECISION","coach_conflict")
 		for loan_tag in ProCareer.loan_options(career):
-			_career_button(club,"REQUEST LOAN TO "+str(loan_tag),"loan",str(loan_tag))
-		club.add_child(_label("STARTING FIVE", 12, MUTED, true))
+			_career_button(details,"REQUEST LOAN TO "+str(loan_tag),"loan",str(loan_tag))
+		details.add_child(_label("STARTING FIVE", 12, MUTED, true))
 		var lineup_flow := HFlowContainer.new()
-		club.add_child(lineup_flow)
+		details.add_child(lineup_flow)
 		for p in ProCareer.lineup(career, team, int(s["bench_since"]) == 0):
 			lineup_flow.add_child(_profile_button(str(p["id"]), str(p["name"]), 32, 0))
 		if int(s["bench_since"]) > 0:
-			_career_line(club, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
-			club.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
+			_career_line(details, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
+			details.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 		else:
 			club.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), true))
 			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", false)
 		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
-			_career_button(club, "RENEW CONTRACT", "renew")
+			_career_button(details, "RENEW CONTRACT", "renew")
 	var market := CyberDesign.accent_card(self,market_col,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
 	market.name = "CyberTransferInbox"
 	for offer in ProCareer.offers(career):
-		var tag: String = offer["tag"]
-		_career_line(market,_t("%s · %s · $%d/week + $%d/win · %d days · expires day %d") % [tag,offer["tier"],int(offer["daily"])*7,offer["win_bonus"],offer["duration"],offer["expires"]],true)
-		_career_line(market,_t("Negotiation attempts %d / 3 · Buyout $%d") % [offer["rounds"],offer["buyout"]])
-		if int(offer["rounds"]) < 3:
-			_career_button(market,"REQUEST +15% SALARY","negotiate_salary",tag)
-			_career_button(market,"REQUEST +25% WIN BONUS","negotiate_bonus",tag)
-		if s["loan"].is_empty() and ClubMarket.affordable(career,tag,int(offer["daily"]),DynamicCareer.transfer_fee(career),int(offer.get("win_bonus",0))):
-			_career_button(market,"ACCEPT CONTRACT — "+tag,"sign",tag,true)
-		else:
-			_career_line(market,"Transfer currently unavailable: budget or active loan.")
+		CyberCareer.offer(self,market,offer,s)
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
 		_career_line(market,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
 		_career_button(market,"PLAY TRIAL MAP","trial_match","",true)
@@ -2198,7 +2192,7 @@ func _build_career() -> void:
 	var results := _card(history_row, "RECENT TEAM RESULTS", "OFFICIAL MAPS AND TRIALS", 0)
 	for i in range(mini(8, s["history"].size())):
 		var entry: Dictionary = s["history"][i]
-		_career_line(results, "%s  %s  %s vs %s  ·  %s  ·  %s  ·  rating %.2f" % ["TRIAL" if entry["trial"] else "OFFICIAL", entry["tag"], entry["score"], entry["opponent"], entry["map"], "W" if entry["won"] else "L", float(entry["rating"])])
+		CyberCareer.result_row(self,results,entry)
 	if s["history"].is_empty():
 		_career_line(results, "No team matches yet.")
 	var inbox := _card(history_row, "CAREER TIMELINE", "LATEST MESSAGES", 0)
@@ -2207,6 +2201,8 @@ func _build_career() -> void:
 	if s["events"].is_empty():
 		_career_line(inbox, "No messages yet.")
 	page_container.move_child(summary.get_parent().get_parent(),page_container.get_child_count()-1)
+	set_meta("career_transfer_rows",s.get("transfer_history",[]))
+	CyberCareer.groups(self,tabs,career_top,career_market_row,CyberCareer.frame(summary),CyberCareer.frame(amateur),history_row,CyberCareer.frame(results),CyberCareer.frame(inbox))
 
 func _set_preferred_role(role: String) -> void:
 	if match_busy or activity_busy or not role in Roles.ROLES:
