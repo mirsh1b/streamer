@@ -13,6 +13,13 @@ func frames() -> void:
 func verify(id: String, kind: String, language: String, shot: String) -> void:
 	await frames()
 	var page: Control = game.get("page_container")
+	# Profile biographies now live on the local About tab; HLTV keeps its own layout.
+	if game.get("active_page")=="PROFILE":
+		var tabs := page.find_child("Profile"+str(game.get("profile_tab"))+"ViewTabs",true,false) as TabContainer
+		assert(tabs!=null and tabs.is_visible_in_tree() and tabs.get_tab_count()>1,"Missing profile tabs: "+id)
+		tabs.current_tab=1
+		await frames()
+		page=game.get("page_container")
 	var card := page.find_child("PlayerBiographyCard",true,false) as Control
 	assert(card != null and card.is_visible_in_tree(),"Biography card missing: "+id)
 	assert(card.get_meta("biography_id")==id and card.get_meta("biography_kind")==kind)
@@ -55,8 +62,10 @@ func _run() -> void:
 	assert(current_scene!=menu and current_scene!=null)
 	game=current_scene as Control
 	assert(bool(game.get("startup_complete")))
+	game.set("clock_running",false)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.mode=Window.MODE_WINDOWED
+	root.content_scale_size=Vector2i.ZERO
 	root.size=Vector2i(1280,720)
 	await frames()
 	var browser := game.get("browser_shell") as Control
@@ -79,6 +88,9 @@ func _run() -> void:
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	root.size=Vector2i(1920,1080)
 	await frames()
+	# The preference change rebuilds the shell, so the former browser is freed.
+	browser=game.get("browser_shell") as Control
+	assert(is_instance_valid(browser))
 	browser.call("open_site","home")
 	game.call("_open_profile","npc_0030")
 	await verify("npc_0030","VERIFIED","en","lore-career-real-1920")
@@ -103,11 +115,15 @@ func _run() -> void:
 	assert(not target.is_empty())
 	var target_id := str(target["id"])
 	await verify(target_id,str(Bio.describe({"id":target_id},"en")["kind"]),"en","lore-hltv-1920")
+	portal=game.get("page_container").find_child("ProStatisticsPortal",true,false) as Control
+	assert(is_instance_valid(portal))
 	var back := portal.find_child("HLTVBack",true,false) as Button
 	assert(back!=null)
 	back.pressed.emit()
 	await frames()
 	assert(game.get("page_container").find_child("PlayerBiographyCard",true,false)==null)
+	var restored := game.get("page_container").find_child("HLTVPlayer_"+target_id,true,false) as Button
+	assert(restored!=null and restored.is_visible_in_tree(),"HLTV Back did not restore roster")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

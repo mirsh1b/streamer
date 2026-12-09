@@ -40,6 +40,7 @@ func _run() -> void:
 	var game := current_scene
 	assert(bool(game.get("startup_complete")))
 	assert(int(game.get("career")["elo"])==1550)
+	game.set("clock_running",false)
 	var body := game.get("page_container") as Control
 	assert(body!=null and body.get_child_count()>0)
 	game.call("_show_page","AIM")
@@ -109,13 +110,29 @@ func _run() -> void:
 	game.call("_open_profile","npc_0031","CAREER")
 	await process_frame
 	await process_frame
+	var details := body.find_child("ChronicleDetailsToggle",true,false) as Button
+	assert(details!=null and details.is_visible_in_tree() and not details.disabled)
+	assert(not details.button_pressed,"Career details must start collapsed")
+	details.button_pressed=true
+	await process_frame
+	await process_frame
 	var bond_link := body.find_child("NPCBond_npc_0039",true,false) as Button
-	assert(bond_link!=null and bond_link.is_visible_in_tree())
+	assert(bond_link!=null and bond_link.is_visible_in_tree() and not bond_link.disabled)
 	bond_link.pressed.emit()
 	await process_frame
 	await process_frame
 	assert(game.get("profile_id")=="npc_0039" and game.get("profile_tab")=="CAREER")
-	assert(body.find_child("NPCBond_npc_0031",true,false)!=null)
+	details=body.find_child("ChronicleDetailsToggle",true,false) as Button
+	assert(details!=null and details.is_visible_in_tree() and not details.disabled)
+	details.button_pressed=true
+	await process_frame
+	await process_frame
+	var reciprocal := body.find_child("NPCBond_npc_0031",true,false) as Button
+	assert(reciprocal!=null and reciprocal.is_visible_in_tree() and not reciprocal.disabled)
+	reciprocal.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("profile_id")=="npc_0031" and game.get("profile_tab")=="CAREER")
 	print("PASS: clickable reciprocal NPC career relationships")
 	# Real engine result rendered through the live matchroom, without settling
 	# a match into the test save. Verify geometry, not only node existence.
