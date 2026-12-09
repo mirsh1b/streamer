@@ -954,7 +954,12 @@ static func profile(ui) -> void:
 		if str(ui.profile_tab)=="ATTRIBUTES":
 			maps_index=captions.size()
 			captions.append("Карты" if ui.ui_language=="ru" else "Maps")
+		var scout_index := -1
+		if id!="you" and str(ui.profile_tab) in ["FACEIT","ATTRIBUTES"]:
+			scout_index = captions.size()
+			captions.append("Навыки игрока" if ui.ui_language=="ru" else "Scouting")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
+		if scout_index>=0: _scouted_attributes(ui,views[scout_index],p,development,id)
 		overview=views[0]
 		about=RuntimeUI.bounded_list(views[1],280,"ProfileAboutList")
 		analysis=RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
@@ -1097,8 +1102,11 @@ static func profile(ui) -> void:
 				account_inquiry(ui,extra,id,false)
 				report_panel(ui,extra,id)
 		_:
-			ProfileLayout.role_radar(ui,extra,p)
-			ProfileLayout.attributes(ui,right,development,p)
+			if id=="you":
+				ProfileLayout.role_radar(ui,extra,p)
+				ProfileLayout.attributes(ui,right,development,p)
+			else:
+				_scouted_attributes(ui,right,p,development,id)
 			ProfileLayout.history(ui,analysis,p)
 			ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
@@ -1107,12 +1115,34 @@ static func profile(ui) -> void:
 				profile_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				columns.add_child(profile_side)
 				Portal.profile_sidebar(ui,profile_side)
-			ProfileLayout.map_knowledge(ui,maps,development)
+			if id=="you": ProfileLayout.map_knowledge(ui,maps,development)
 			# Keep the existing role training and rest actions available to the controlled player.
 			if id=="you":
 				role_card(ui,training,p,true)
 				condition_card(ui,training,p,true)
 
+
+static func _scouted_attributes(ui,parent: Control,p: Dictionary,development: Dictionary,id: String) -> void:
+	var social := Rules.social(ui.career)
+	var together := int(social.get("shared_matches",{}).get(id,{}).get("played",0))
+	var against := int(social.get("rivals",{}).get(id,{}).get("played",0))
+	var count := together+against
+	var ru: bool = ui.ui_language=="ru"
+	var card: VBoxContainer = ui._card(parent,"СКАУТИНГ" if ru else "SCOUTING","",0)
+	card.add_child(ui._label(("Изученность: %d%% · Вместе: %d · Против: %d" if ru else "Knowledge: %d%% · Together: %d · Against: %d")%[mini(100,count*5),together,against],15,WHITE,true))
+	card.add_child(ui._label("Играй вместе или против игрока, чтобы уточнить оценку." if ru else "Play with or against this player to improve estimates.",13,MUTED,false))
+	var keys := Attributes.MECHANICS+Attributes.MENTAL
+	var names := ["Стрельба","Реакция","Контроль спрея","Передвижение","Прицеливание","Понимание игры","Позиционирование","Гранаты","Коммуникация","Клатчи"] if ru else ["Aim","Reaction","Spray","Movement","Crosshair","Game sense","Positioning","Utility","Communication","Clutch"]
+	var values: Dictionary = development.get("attributes",{})
+	for i in range(keys.size()):
+		var caption: String = names[i]
+		var threshold := 1+i
+		var shown := "—"
+		if count>=threshold and values.has(keys[i]):
+			var actual := float(values[keys[i]])
+			var spread := maxi(0,20-count)
+			shown = str(roundi(actual)) if spread==0 else "%d–%d"%[maxi(0,floori(actual-spread)),mini(100,ceili(actual+spread))]
+		card.add_child(ui._label(caption+"   "+shown,14,WHITE if shown!="—" else MUTED,true))
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
 	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
