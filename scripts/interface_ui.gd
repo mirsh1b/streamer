@@ -1,4 +1,5 @@
 extends RefCounted
+const ListPager = preload("res://scripts/paged_list.gd")
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
@@ -1515,23 +1516,18 @@ static func layout_defects(node: Node) -> PackedStringArray:
 # Do not let a wide table increase the minimum width of the whole page.
 # Bounded data panes keep page navigation and primary actions stationary.
 # Only the data list scrolls, never the surrounding headers or buttons.
-static func bounded_list(parent: Control, height: float, key: String = "") -> VBoxContainer:
-	var scroll := ScrollContainer.new()
-	if not key.is_empty():
-		scroll.name = key
-	scroll.custom_minimum_size.y = maxf(100.0,height)
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	parent.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",5)
-	scroll.add_child(body)
+static func bounded_list(parent: Control, height: float, key: String = "", start_latest: bool = false) -> VBoxContainer:
+	var pager := ListPager.new()
+	if not key.is_empty(): pager.name = key
+	var body := pager.setup(height,start_latest)
+	parent.add_child(pager)
 	return body
+
 
 static func workspace_tabs(ui,parent: Control,key: String,captions: Array) -> Array[VBoxContainer]:
 	var tabs := TabContainer.new()
 	tabs.name = key+"Tabs"
+	tabs.use_hidden_tabs_for_min_size = false
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(tabs)
 	var pages: Array[VBoxContainer] = []

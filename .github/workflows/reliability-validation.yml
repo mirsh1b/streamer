@@ -9,6 +9,12 @@ on:
       - 'scripts/main.gd'
       - 'scripts/cyber_dashboard.gd'
       - 'scripts/soundtrack.gd'
+      - 'scripts/paged_list.gd'
+      - 'scripts/interface_ui.gd'
+      - 'scripts/profile_layout.gd'
+      - 'scripts/faceit_ui.gd'
+      - 'tests/paged_list_test.gd'
+      - 'tests/late_career_storage_test.gd'
       - 'tests/reliability_*.gd'
       - '.github/workflows/reliability-validation.yml'
   workflow_dispatch:
@@ -33,6 +39,10 @@ jobs:
           godot --headless --path . --editor --import --quit 2>&1 | tee test-output/reliability-import.log
           timeout 45s godot --headless --path . --script res://tests/reliability_patch_test.gd 2>&1 | tee test-output/reliability-save.log
           timeout 240s xvfb-run -a -s '-screen 0 1920x1080x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/reliability_ui_test.gd 2>&1 | tee test-output/reliability-ui.log
+          timeout 45s godot --headless --path . --script res://tests/paged_list_test.gd 2>&1 | tee test-output/reliability-pagination.log
+          timeout 90s godot --headless --path . --script res://tests/late_career_storage_test.gd 2>&1 | tee test-output/reliability-ten-year.log
+          grep -F 'PASS pagination' test-output/reliability-pagination.log
+          grep -F 'PASS ten-year storage' test-output/reliability-ten-year.log
           grep -F 'PASS legacy migration' test-output/reliability-save.log
           grep -F 'PASS real career retry while paused' test-output/reliability-ui.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/reliability-*.log; then exit 1; fi

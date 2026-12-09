@@ -1,0 +1,168 @@
+extends VBoxContainer
+
+# Paginate real controls rather than clipping or recreating them.
+# An oversized individual card stays accessible; callers split long content.
+var body: VBoxContainer
+var nav: HBoxContainer
+var previous: Button
+var next: Button
+var counter: Label
+var page := 0
+var page_count := 1
+var _budget := 160.0
+var _latest := false
+var _first := true
+var _queued := false
+var _updating := false
+var _pages: Array = []
+var _rows: Array[Control] = []
+
+func setup(height: float, start_latest: bool = false) -> VBoxContainer:
+	_budget = maxf(64.0,height-34.0)
+	_latest = start_latest
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation",4)
+	body = VBoxContainer.new()
+	body.name = "PageRows"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",5)
+	add_child(body)
+	nav = HBoxContainer.new()
+	nav.name = "PageNavigation"
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(nav)
+	previous = Button.new()
+	previous.name = "ListPrevious"
+	previous.text = "‹"
+	previous.custom_minimum_size = Vector2(30,26)
+	previous.pressed.connect(func(): select_page(page-1))
+	nav.add_child(previous)
+	counter = Label.new()
+	counter.name = "ListPageCounter"
+	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nav.add_child(counter)
+	next = Button.new()
+	next.name = "ListNext"
+	next.text = "›"
+	next.custom_minimum_size = Vector2(30,26)
+	next.pressed.connect(func(): select_page(page+1))
+	nav.add_child(next)
+	nav.hide()
+	body.child_entered_tree.connect(_watch_row)
+	body.child_order_changed.connect(_schedule)
+	resized.connect(_schedule)
+	visibility_changed.connect(_schedule)
+	_schedule()
+	return body
+
+func _watch_row(node: Node) -> void:
+	if node is Control:
+		if not node.minimum_size_changed.is_connected(_schedule):
+			node.minimum_size_changed.connect(_schedule)
+	_schedule()
+
+func _schedule() -> void:
+	if _queued or _updating or is_queued_for_deletion():
+		return
+	_queued = true
+	_rebuild.call_deferred()
+
+func _rebuild() -> void:
+	_queued = false
+	if not is_inside_tree() or not is_instance_valid(body) or not is_visible_in_tree() or is_queued_for_deletion():
+		return
+	_updating = true
+	_rows.clear()
+	_pages.clear()
+	var current: Array[Control] = []
+	var used := 0.0
+	var gap := float(body.get_theme_constant("separation"))
+	for node in body.get_children():
+		if not node is Control or node.is_queued_for_deletion(): continue
+		var row := node as Control
+		_rows.append(row)
+		var height := row.get_combined_minimum_size().y
+		if not current.is_empty() and used+gap+height>_budget:
+			_pages.append(current)
+			current = []
+			used = 0.0
+		used += (gap if not current.is_empty() else 0.0)+height
+		current.append(row)
+	if not current.is_empty(): _pages.append(current)
+	page_count = maxi(1,_pages.size())
+	if _latest or (_first and not _rows.is_empty()):
+		page = page_count-1 if _latest else 0
+		_first = false
+	_apply_page(clampi(page,0,page_count-1))
+	_updating = false
+
+func select_page(index: int) -> void:
+	if _pages.is_empty(): return
+	_latest = false
+	_updating = true
+	_apply_page(clampi(index,0,page_count-1))
+	_updating = false
+
+func _apply_page(index: int) -> void:
+	page = index
+	var shown: Array = _pages[page] if not _pages.is_empty() else []
+	for row in _rows:
+		if is_instance_valid(row): row.visible = row in shown
+	nav.visible = page_count>1
+	previous.disabled = page==0
+	next.disabled = page>=page_count-1
+	counter.text = "%d / %d" % [page+1,page_count]
+	body.queue_sort()
+	queue_sort()
+	var ancestor := get_parent()
+	while ancestor!=null and not ancestor is ScrollContainer:
+		ancestor=ancestor.get_parent()
+	if ancestor is ScrollContainer: ancestor.queue_sort.call_deferred()
+
+# Preserve exact text, including whitespace, and never truncate the remainder.
+static func text_pages(text: String, limit: int = 360) -> PackedStringArray:
+	var result := PackedStringArray()
+	limit = maxi(32,limit)
+	var pos := 0
+	while pos<text.length():
+		var end := mini(text.length(),pos+limit)
+		if end<text.length():
+			var cut := end
+			while cut>pos+limit/2 and not text.substr(cut-1,1) in [" ","\n","\t"]: cut -= 1
+			if cut>pos+limit/2: end=cut
+		result.append(text.substr(pos,end-pos))
+		pos=end
+	if result.is_empty(): result.append("")
+	return result
+
+static func attach_text(parent: Control, label: Label, text: String, limit: int = 360) -> void:
+	var pages := text_pages(text,limit)
+	label.text = pages[0]
+	label.set_meta("full_text",text)
+	label.set_meta("text_pages",pages)
+	label.set_meta("text_page",0)
+	if pages.size()==1: return
+	var row := HBoxContainer.new()
+	row.name = "TextPageNavigation"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	parent.add_child(row)
+	var prev := Button.new()
+	prev.name = "TextPrevious"
+	prev.text = "‹"
+	row.add_child(prev)
+	var count := Label.new()
+	row.add_child(count)
+	var following := Button.new()
+	following.name = "TextNext"
+	following.text = "›"
+	row.add_child(following)
+	var show_page := func(index: int):
+		index = clampi(index,0,pages.size()-1)
+		label.text = pages[index]
+		label.set_meta("text_page",index)
+		count.text = "%d / %d" % [index+1,pages.size()]
+		prev.disabled = index==0
+		following.disabled = index==pages.size()-1
+	prev.pressed.connect(func(): show_page.call(int(label.get_meta("text_page"))-1))
+	following.pressed.connect(func(): show_page.call(int(label.get_meta("text_page"))+1))
+	show_page.call(0)

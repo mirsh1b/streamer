@@ -1077,23 +1077,31 @@ func _build_roster() -> void:
 	goals.add_child(_button("VIEW PRO SCENE   →", Callable(self, "_show_page").bind("SCENE"), false))
 
 
-func _fill_retired_archive(query: String, archive: ItemList, open_button: Button) -> void:
+func _fill_retired_archive(query: String, archive: ItemList, open_button: Button, page: int = 0) -> void:
 	archive.clear()
 	var needle := query.strip_edges().to_lower()
 	var rows: Array = Generations.state(career)["retired"].values()
+	rows = rows.filter(func(p): return needle.is_empty() or str(p.get("name","")).to_lower().contains(needle))
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a.get("retired_day", 0)) > int(b.get("retired_day", 0)) if int(a.get("retired_day", 0)) != int(b.get("retired_day", 0)) else str(a["id"]) < str(b["id"]))
-	for p in rows:
-		if not needle.is_empty() and not str(p["name"]).to_lower().contains(needle):
-			continue
+		return int(a.get("retired_day",0)) > int(b.get("retired_day",0)) if int(a.get("retired_day",0)) != int(b.get("retired_day",0)) else str(a["id"]) < str(b["id"]))
+	const PAGE_SIZE := 4
+	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
+	page = clampi(page,0,pages-1)
+	archive.set_meta("archive_page",page)
+	archive.set_meta("archive_pages",pages)
+	for p in rows.slice(page*PAGE_SIZE,mini(rows.size(),(page+1)*PAGE_SIZE)):
 		var index := archive.item_count
 		archive.add_item("%s · %d ELO · %s %d" % [p["name"],int(p["elo"]),_t("DAY"),int(p["retired_day"])])
 		archive.set_item_metadata(index,p["id"])
-		if archive.item_count >= 100:
-			break
-	if archive.item_count > 0:
-		archive.select(0)
+	if archive.item_count>0: archive.select(0)
 	open_button.disabled = archive.item_count==0 or match_busy or activity_busy
+	var parent := archive.get_parent()
+	var prev := parent.find_child("RetiredPrevious",true,false) as Button
+	var next := parent.find_child("RetiredNext",true,false) as Button
+	var count := parent.find_child("RetiredPageCounter",true,false) as Label
+	if prev!=null: prev.disabled=page==0
+	if next!=null: next.disabled=page>=pages-1
+	if count!=null: count.text="%d / %d · %d" % [page+1,pages,rows.size()]
 
 
 func _open_retired_archive(archive: ItemList) -> void:
@@ -1133,13 +1141,25 @@ func _build_pro_scene() -> void:
 		generations_card.add_child(search)
 		var archive := ItemList.new()
 		archive.name = "RetiredPlayerArchive"
-		archive.custom_minimum_size = Vector2(0, 130)
+		archive.auto_height = true
+		archive.max_columns = 1
 		archive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		generations_card.add_child(archive)
 		var open_archive := _button("OPEN PROFILE", Callable(self,"_open_retired_archive").bind(archive), false)
 		open_archive.name = "RetiredOpenProfile"
 		generations_card.add_child(open_archive)
 		archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
+		var archive_nav := HBoxContainer.new()
+		generations_card.add_child(archive_nav)
+		var prev := _button("‹",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))-1),false)
+		prev.name="RetiredPrevious"
+		archive_nav.add_child(prev)
+		var count := _label("",12,MUTED,true)
+		count.name="RetiredPageCounter"
+		archive_nav.add_child(count)
+		var next := _button("›",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))+1),false)
+		next.name="RetiredNext"
+		archive_nav.add_child(next)
 		search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
 		_fill_retired_archive("", archive,open_archive)
 	var current_elo := int(career.get("elo", 650))
@@ -1197,9 +1217,11 @@ func _build_pro_scene() -> void:
 	var mix_rows := InterfaceUI.bounded_list(mixes,280,"SceneMixList")
 	for id in life["mixes"]:
 		var mix: Dictionary = life["mixes"][id]
-		_career_line(mix_rows, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
+		var group := VBoxContainer.new()
+		mix_rows.add_child(group)
+		_career_line(group, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
 		var flow := HFlowContainer.new()
-		mix_rows.add_child(flow)
+		group.add_child(flow)
 		for member in mix["roster"]:
 			var p := FaceitWorld.profile(career, str(member))
 			flow.add_child(_profile_button(str(member), str(p["name"]), 24, 0))
@@ -2729,7 +2751,7 @@ func _build_career() -> void:
 	var career_market_row := CyberDesign.row(career_views[1], wide_career)
 	var market_col := CyberDesign.column(career_market_row, 1.45)
 	var transfer_col := CyberDesign.column(career_market_row, 1.0)
-	var scout_col := InterfaceUI.bounded_list(career_views[2],320,"CareerScoutList")
+	var scout_col := career_views[2]
 	_build_dynamic_career(dynamic_col,goals_col,transfer_col)
 	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
 	if deal.is_empty() and s["amateur"].is_empty():
@@ -2815,8 +2837,9 @@ func _build_career() -> void:
 		_career_line(market,"No active offers. Scouts evaluate your performances regularly.")
 	var gates := CyberDesign.accent_card(self,scout_col,"SCOUT REPORT",CyberCareer.loc(self,"Nine factors determine club interest","Интерес клубов зависит от девяти факторов"))
 	gates.name = "CyberScouts"
+	var scout_tabs := InterfaceUI.workspace_tabs(self,gates,"ScoutTier",["T3","T2","T1"])
 	for i in range(3):
-		CyberCareer.scouting(self,gates,ProCareer.TIERS[i],ProCareer.assessment(career,i))
+		CyberCareer.scouting(self,scout_tabs[i],ProCareer.TIERS[i],ProCareer.assessment(career,i))
 	var history_row := CyberDesign.row(page_container, CyberDesign.width(self)>=880.0)
 	var results := _card(history_row, "RECENT TEAM RESULTS", "OFFICIAL MAPS AND TRIALS", 0)
 	for i in range(mini(8, s["history"].size())):
@@ -3350,6 +3373,8 @@ func _process(delta: float) -> void:
 				return
 			if active_page=="TRAINING" and int(get_meta("training_clock_revision",-1))==_training_clock_revision():
 				return
+			if active_page=="CALENDAR" and int(get_meta("calendar_clock_revision",-1))==_calendar_clock_revision():
+				return
 			_show_page(active_page)
 		return
 	clock_accumulator -= interval
@@ -3629,6 +3654,11 @@ func _calendar_change_week(direction: int) -> void:
 	_show_page("CALENDAR")
 
 
+func _calendar_clock_revision() -> int:
+	# The persistent clock/condition/planner labels refresh in _refresh_clock.
+	# Rebuild only when a schedule, fixture, activity or action eligibility changes.
+	return hash([career.get("day"),Calendar.state(career).get("history",[]),Planner.state(career),planner_drafts,planner_day,calendar_week_offset,ContractData.state(career),Tournaments.state(career),Attributes.ensure(career).get("age"),Calendar.reason(career,"REST")])
+
 func _build_calendar() -> void:
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
 	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
@@ -3753,11 +3783,12 @@ func _build_calendar() -> void:
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
-	for i in range(mini(20, s["history"].size())):
-		var value = s["history"][i]
+	var history_rows := InterfaceUI.bounded_list(log,280,"CalendarActivityHistory")
+	for value in s["history"]:
 		if value is Dictionary:
-			_career_line(log, "%s  ·  %s → %s  ·  %s" % [_t(str(value.get("activity",""))), value.get("start",""), value.get("end",""), value.get("detail","")])
+			_career_line(history_rows, "%s  ·  %s → %s  ·  %s" % [_t(str(value.get("activity",""))), value.get("start",""), value.get("end",""), value.get("detail","")])
 	_finish_sections("PLAN")
+	set_meta("calendar_clock_revision",_calendar_clock_revision())
 
 
 func _open_live_list() -> void:

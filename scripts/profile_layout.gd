@@ -157,6 +157,7 @@ static func biography_content(ui, panel: VBoxContainer, p: Dictionary) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size.x = 0
+	Layout.ListPager.attach_text(panel,body,str(biography.get("text","")))
 	var source := str(biography.get("source",""))
 	if not source.is_empty() and kind in ["VERIFIED","REFERENCE"]:
 		var link := LinkButton.new()

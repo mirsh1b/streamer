@@ -24,7 +24,19 @@ func verify(id: String, kind: String, language: String, shot: String) -> void:
 	assert(card != null and card.is_visible_in_tree(),"Biography card missing: "+id)
 	assert(card.get_meta("biography_id")==id and card.get_meta("biography_kind")==kind)
 	var body := card.find_child("PlayerBiography",true,false) as Label
-	assert(body != null and body.text==Bio.describe({"id":id},language)["text"])
+	assert(body != null)
+	var expected: String = Bio.describe({"id":id},language)["text"]
+	var assembled := body.text
+	var next := card.find_child("TextNext",true,false) as Button
+	if next!=null:
+		while not next.disabled:
+			next.pressed.emit()
+			await frames()
+			assembled+=body.text
+		var prev := card.find_child("TextPrevious",true,false) as Button
+		while not prev.disabled: prev.pressed.emit()
+		await frames()
+	assert(assembled==expected,"Biography pagination lost text")
 	assert(body.autowrap_mode==TextServer.AUTOWRAP_WORD_SMART)
 	assert(body.size.x>100 and body.size.y>=body.get_line_height())
 	assert((card.find_child("BiographySource",true,false)!=null)==(kind in ["VERIFIED","REFERENCE"] and not str(Bio.describe({"id":id},language).get("source","")).is_empty()))

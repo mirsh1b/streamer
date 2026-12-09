@@ -105,11 +105,14 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(career))
+	var serialized := JSON.stringify(career)
+	var expected_digest := serialized.sha256_text()
+	file.store_string(serialized)
+	serialized = ""
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
-	if write_error != OK or _read(temp).is_empty():
+	if write_error != OK or FileAccess.get_sha256(temp)!=expected_digest or _read(temp).is_empty():
 		DirAccess.remove_absolute(temp)
 		return false
 	# Keep the last valid save even if the primary was corrupted.
@@ -138,7 +141,7 @@ func queue_autosave(career: Dictionary) -> bool:
 	if not _readable(career):
 		return false
 	_finish_autosave(false)
-	if _autosave_thread.is_started():
+	if _autosave_thread.is_started() or (has_save_failure() and not retry_due()):
 		return false
 	return _start_autosave(save_path,career.duplicate(true))
 

@@ -512,16 +512,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		suggestion.custom_minimum_size.x=0
 		suggested.add_child(suggestion)
 	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
-	var chat_scroll := ScrollContainer.new()
-	chat_scroll.name = "SocialChatHistory"
-	chat_scroll.custom_minimum_size.y = 130
-	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(chat_scroll)
-	var chat_log := VBoxContainer.new()
-	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_scroll.add_child(chat_log)
+	var chat_log := RuntimeUI.bounded_list(panel,130,"SocialChatHistory",true)
 	_social_messages(ui,chat_log,s,id,60)
-	chat_scroll.set_deferred("scroll_vertical",1000000)
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,panel,id,true)
 	RuntimeUI.stabilize_layout(panel)
@@ -1052,11 +1044,12 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
+	var rows := RuntimeUI.bounded_list(log,185,"ProfileRecentMatches")
 	for i in range(history.size()-1,maxi(-1,history.size()-21),-1):
 		var entry: Dictionary = history[i]
 		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths") or not entry.has("headshots"):
 			continue
-		log.add_child(ui._label(ui._t("%s  ·  %d K / %d D  ·  %d HS") % ["WIN" if entry["won"] else "LOSS", int(entry["kills"]), int(entry["deaths"]), int(entry["headshots"])], 13, GREEN if entry["won"] else RED, true))
+		rows.add_child(ui._label(ui._t("%s  ·  %d K / %d D  ·  %d HS") % ["WIN" if entry["won"] else "LOSS", int(entry["kills"]), int(entry["deaths"]), int(entry["headshots"])], 13, GREEN if entry["won"] else RED, true))
 
 	if history.is_empty():
 		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))
