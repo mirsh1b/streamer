@@ -363,7 +363,7 @@ func _build_shell() -> void:
 	brand_mark.custom_minimum_size = Vector2(38, 38)
 	brand_mark.add_theme_stylebox_override("panel", CyberDesign.panel(CyberDesign.PINK, true))
 	brand_row.add_child(brand_mark)
-	var brand_mark_label := _label("N", 24, CyberDesign.CYAN, true)
+	var brand_mark_label := _label("FL", 17, CyberDesign.CYAN, true)
 	brand_mark_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	brand_mark_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	brand_mark.add_child(brand_mark_label)
@@ -372,7 +372,7 @@ func _build_shell() -> void:
 	brand_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
-	brand_text.add_child(_label("NEXT ROUND", 19, CyberDesign.WHITE, true))
+	brand_text.add_child(_label("From faceit to legend", 19, CyberDesign.WHITE, true))
 	brand_text.add_child(_label("PRO CAREER SIMULATOR", 9, MUTED, true))
 
 	var brand_rule := HSeparator.new()
@@ -662,7 +662,7 @@ func _show_page(page_id: String) -> void:
 				FaceitUI.social(self)
 				# Friends remains a dedicated two-pane workspace. Live previews belong to the career hub.
 			else:
-				_add_page_header("NEXT ROUND / SOCIAL","FRIENDS","")
+				_add_page_header("From faceit to legend / SOCIAL","FRIENDS","")
 				var login := _card(page_container,"FRIENDS","",0)
 				login.add_child(_label("Sign in to FACEIT to use friends and messages." if ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
 				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))
@@ -972,7 +972,7 @@ func _build_overview() -> void:
 		for child in page_container.get_children():
 			page_container.remove_child(child)
 			child.queue_free()
-		_add_page_header("NEXT ROUND","OVERVIEW","Dashboard recovery mode. Career data is retained.")
+		_add_page_header("From faceit to legend","OVERVIEW","Dashboard recovery mode. Career data is retained.")
 		var summary := _card(page_container,"PLAYER STATUS",ContractData.status(career),0)
 		summary.add_child(_label(str(career.get("player_name","ROOKIE")),24,TEXT,true))
 		summary.add_child(_label("%d ELO · %s %d" % [int(career.get("elo",650)),_t("DAY"),int(career.get("day",1))],16,ACCENT,true))
@@ -2895,7 +2895,7 @@ func _build_inbox() -> void:
 
 
 func _build_menu() -> void:
-	_add_page_header("NEXT ROUND", "Continue your career", "Display and language preferences are stored separately from your career.")
+	_add_page_header("From faceit to legend", "Continue your career", "Display and language preferences are stored separately from your career.")
 	var menu := _card(page_container, "INTERFACE SETTINGS", "", 0)
 	menu.add_child(_button("CONTINUE CAREER", Callable(self, "_show_page").bind("OVERVIEW"), true))
 	var settings := _card(page_container, "DISPLAY & LANGUAGE", "", 0)
@@ -3691,7 +3691,7 @@ func _toggle_live_clock() -> void:
 
 
 func _build_live_matches() -> void:
-	_add_page_header("FACEIT / LIVE" if faceit_workspace else "NEXT ROUND / LIVE", "LIVE MATCHES", "Watch ongoing NPC matches. The feed follows game time and player availability.")
+	_add_page_header("FACEIT / LIVE" if faceit_workspace else "From faceit to legend / LIVE", "LIVE MATCHES", "Watch ongoing NPC matches. The feed follows game time and player availability.")
 	var controls := HFlowContainer.new()
 	page_container.add_child(controls)
 	if not faceit_workspace:

@@ -21,7 +21,7 @@ static func overview(ui) -> void:
 	var c: Dictionary = ui.career
 	var root: Control = ui.page_container
 	var width := Design.width(ui)
-	Design.header(ui, root, "NEXT ROUND / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "Career, current form and upcoming events")
+	Design.header(ui, root, "From faceit to legend / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "Career, current form and upcoming events")
 	var workspace := Design.row(root, width >= 1150.0)
 	workspace.name = "CyberOverview"
 	var center := Design.column(workspace, 2.0)

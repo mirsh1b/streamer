@@ -768,7 +768,7 @@ static func profile(ui) -> void:
 		Portal.profile_banner(ui,p,rank)
 
 	else:
-		ui._add_page_header("NEXT ROUND / PROFILE",str(p["name"]),"")
+		ui._add_page_header("From faceit to legend / PROFILE",str(p["name"]),"")
 		if Accounts.signed_in(ui.career):
 			var controls := HFlowContainer.new()
 			ui.page_container.add_child(controls)

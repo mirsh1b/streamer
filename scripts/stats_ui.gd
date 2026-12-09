@@ -250,7 +250,7 @@ static func build_stats(ui) -> void:
 	_metric(ui, cards, "PEAK ELO", str(maxi(int(career["elo"]), int(career.get("peak_elo", 650)))), "Highest recorded")
 	_metric(ui, cards, "MATCHES", str(played), "%dW / %dL" % [wins, int(career["losses"])])
 	_metric(ui, cards, "WIN RATE", Stats.percent(wins, played), "All career matches")
-	_metric(ui, cards, "RATING", Stats.ratio(float(totals["rating_sum"]), n), "NEXT ROUND rating")
+	_metric(ui, cards, "RATING", Stats.ratio(float(totals["rating_sum"]), n), "From faceit to legend rating")
 	_metric(ui, cards, "K/D", Stats.ratio(kills, deaths), "Kills per death")
 	_metric(ui, cards, "ADR", Stats.ratio(float(totals["damage"]), rounds), "Simulated damage / round")
 	_metric(ui, cards, "HEADSHOTS", Stats.percent(float(totals["headshots"]), kills), "Share of kills")
@@ -341,7 +341,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var rounds: Array = result.get("rounds", [])
 	var mvp_index := int(result.get("mvp_index", -1))
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
-	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  NEXT ROUND RATING" % [result.get("map", ""), rounds.size()], 0)
+	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  From faceit to legend RATING" % [result.get("map", ""), rounds.size()], 0)
 	var own: Dictionary = players[0]
 	card.add_child(ui._label(ui._t("YOUR PERFORMANCE  ·  %d / %d / %d  K/D/A  ·  ADR %.1f  ·  RATING %.2f") % [int(own["kills"]), int(own["deaths"]), int(own["assists"]), scoreboard_value(own, "ADR", rounds.size()), float(own["rating"])], 14, GREEN, true))
 	var controls := _row(card)

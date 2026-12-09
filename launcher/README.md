@@ -1,4 +1,4 @@
-# NEXT ROUND Launcher
+# From faceit to legend Launcher
 
 Windows x64, отдельный Godot 4.7.2 проект в launcher/app. Игровые сохранения остаются в стандартном user:// NEXT ROUND, не в каталоге лаунчера.
 - Сборка лаунчера: workflow Windows launcher, артефакт NextRoundLauncher.exe и prerelease.

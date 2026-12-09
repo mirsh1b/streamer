@@ -50,6 +50,12 @@ func _run() -> void:
 	var action := menu.find_child("PrimaryCareerAction",true,false) as Button
 	assert(shell!=null and shell.is_visible_in_tree() and shell.size.x>0.0 and shell.size.y>0.0)
 	assert(action!=null and action.is_visible_in_tree() and not action.disabled)
+	assert(root.title == "From faceit to legend")
+	assert(menu.find_child("BrandHomeSettings",true,false)!=null)
+	assert(menu.find_child("BrandHomeExit",true,false)!=null)
+	action.pressed.emit()
+	assert(menu.get("current_view")=="SLOTS")
+	menu.call("_show_view","HOME")
 	var nav: Dictionary = menu.get("nav")
 	assert(nav.size()==4)
 	for view in ["SLOTS","SETTINGS","ABOUT","HOME"]:

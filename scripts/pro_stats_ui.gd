@@ -38,7 +38,7 @@ static func build(ui) -> void:
 	root.name = "ProStatisticsPortal"
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var brand: Label = ui._label("NEXT ROUND   |   HLTV",20,WHITE,true)
+	var brand: Label = ui._label("From faceit to legend   |   HLTV",20,WHITE,true)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(brand)
 	header.add_child(ui._button(loc(ui,"PRO SCENE","ПРО-СЦЕНА"),Callable(ui,"_show_page").bind("SCENE"),false))

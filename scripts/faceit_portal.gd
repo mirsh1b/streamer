@@ -339,7 +339,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
-	line(ui,nav,"NEXT ROUND  /  CS2",10,MUTED,true)
+	line(ui,nav,"From faceit to legend  /  CS2",10,MUTED,true)
 
 	var link := orange_button(ui,words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play"),false)
 	link.name = "FaceitTopPlay"

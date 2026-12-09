@@ -176,7 +176,7 @@ static func build(ui) -> void:
 	var brand := label("AIM HUB",23,ORANGE)
 	brand.custom_minimum_size.x = 115
 	browser.add_child(brand)
-	var descriptor := label(_localized(ui,"COMPETITIVE 1V1  /  NEXT ROUND","СОРЕВНОВАТЕЛЬНЫЕ 1V1  /  NEXT ROUND"),12,MUTED)
+	var descriptor := label(_localized(ui,"COMPETITIVE 1V1  /  From faceit to legend","СОРЕВНОВАТЕЛЬНЫЕ 1V1  /  From faceit to legend"),12,MUTED)
 	descriptor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	browser.add_child(descriptor)
 	var close := action(browser,_localized(ui,"← Career","← В карьеру"),Callable(ui,"_aim_close"),false,false,34)

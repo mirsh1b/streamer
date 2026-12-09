@@ -7,12 +7,12 @@ const MainScene = "res://scenes/main.tscn"
 const WorldTask = preload("res://scripts/world_generation_task.gd")
 const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
-const BG := Color("#0b111a")
-const PANEL := Color("#141e2a")
-const LINE := Color("#293748")
+const BG := Color("#100b0d")
+const PANEL := Color("#1b1114")
+const LINE := Color("#603038")
 const TEXT := Color("#edf3fa")
-const MUTED := Color("#91a4b8")
-const LIME := Color("#64d9e3")
+const MUTED := Color("#b5a2a3")
+const LIME := Color("#ff605c")
 const ORANGE := Color("#ff904d")
 const RED := Color("#ff7781")
 
@@ -78,7 +78,7 @@ func _build_boot_notice() -> void:
 	var box := VBoxContainer.new()
 	menu_boot_notice.add_child(box)
 	var title := Label.new()
-	title.text = "NEXT ROUND"
+	title.text = "From faceit to legend"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",26)
 	box.add_child(title)
@@ -181,11 +181,11 @@ func _draw() -> void:
 	var center := Vector2(size.x * 0.79, size.y * 0.42)
 	var radius := maxf(size.x, size.y) * 0.5
 	for i in range(12, 0, -1):
-		draw_circle(center, radius * float(i) / 12.0, Color(0.07, 0.15, 0.22, 0.10))
+		draw_circle(center, radius * float(i) / 12.0, Color(0.22, 0.04, 0.06, 0.10))
 	for i in range(-3, 10):
 		var x := size.x * 0.56 + float(i) * 75.0
-		draw_line(Vector2(x, 0), Vector2(x - size.y * 0.40, size.y), Color(0.21, 0.34, 0.43, 0.12), 1.0)
-	draw_line(Vector2(size.x * 0.59, 0), Vector2(size.x * 0.35, size.y), Color(0.93, 0.26, 0.78, 0.27), 3.0)
+		draw_line(Vector2(x, 0), Vector2(x - size.y * 0.40, size.y), Color(0.43, 0.13, 0.15, 0.12), 1.0)
+	draw_line(Vector2(size.x * 0.59, 0), Vector2(size.x * 0.35, size.y), Color(0.93, 0.10, 0.13, 0.27), 3.0)
 
 
 func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
@@ -227,9 +227,9 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_color_override("font_pressed_color", BG if primary else TEXT)
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("normal", _style(LIME if primary else PANEL, LIME if primary else LINE, 8))
-	button.add_theme_stylebox_override("hover", _style(Color("#9af8ff") if primary else Color("#1b2b3d"), LIME, 8))
+	button.add_theme_stylebox_override("hover", _style(Color("#ff9b72") if primary else Color("#39171b"), LIME, 8))
 	button.add_theme_stylebox_override("pressed", _style(LIME if primary else PANEL, LIME, 8))
-	button.add_theme_stylebox_override("disabled", _style(Color("#17212e"), LINE, 8))
+	button.add_theme_stylebox_override("disabled", _style(Color("#24191c"), LINE, 8))
 	button.pressed.connect(action)
 	return button
 
@@ -269,13 +269,13 @@ func _build_shell() -> void:
 	var top := HBoxContainer.new()
 	frame.add_child(top)
 	var mark := PanelContainer.new()
-	mark.custom_minimum_size = Vector2(32, 32)
-	mark.add_theme_stylebox_override("panel", _style(Color("#142337"), Color("#ed52dd"), 5))
+	mark.custom_minimum_size = Vector2(42, 32)
+	mark.add_theme_stylebox_override("panel", _style(Color("#281316"), Color("#c42a36"), 5))
 	top.add_child(mark)
-	var monogram := _label("N", 26, LIME)
+	var monogram := _label("FL", 18, LIME)
 	monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mark.add_child(monogram)
-	top.add_child(_label("NEXT ROUND", 26, TEXT))
+	top.add_child(_label("From faceit to legend", 24, TEXT))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(space)
@@ -337,7 +337,7 @@ func _show_view(view: String) -> void:
 		var active: bool = key == view or (key == "SLOTS" and view == "CREATE")
 		item.disabled = menu_boot_pending and key!="HOME"
 		item.add_theme_color_override("font_color", LIME if active else TEXT)
-		item.add_theme_stylebox_override("normal", _style(Color("#12323d") if active else PANEL, LIME if active else LINE, 8))
+		item.add_theme_stylebox_override("normal", _style(Color("#3c151c") if active else PANEL, LIME if active else LINE, 8))
 	match view:
 		"SLOTS":
 			_build_slots()
@@ -372,7 +372,7 @@ func _header(kicker: String, heading: String, description: String) -> void:
 
 
 func _build_home() -> void:
-	_header("01 / SEASON ZERO", "YOUR NEXT ROUND.", "From anonymous rookie to the professional stage. Build a name that means something.")
+	_header("01 / SEASON ZERO", "YOUR ROAD TO LEGEND.", "From anonymous rookie to the professional stage. Build a name that means something.")
 	var hero := _panel(content, 330)
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 24)
@@ -554,7 +554,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	column.custom_minimum_size.x = minf(680.0, maxf(260.0, size.x - 72.0))
 	column.add_theme_constant_override("separation", 14)
 	margin.add_child(column)
-	column.add_child(_label("NEXT ROUND  /  WORLD ENGINE", 16, LIME))
+	column.add_child(_label("From faceit to legend  /  WORLD ENGINE", 16, LIME))
 	column.add_child(_label(_loading_text("СОЗДАНИЕ МИРА", "CREATING WORLD") if new_world else _loading_text("ЗАГРУЗКА КАРЬЕРЫ", "LOADING CAREER"), 36, TEXT, true))
 	if not nickname.is_empty():
 		column.add_child(_label(_loading_text("Карьера", "Career") + " / " + nickname, 17, MUTED, true))
@@ -572,7 +572,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_bar.max_value = 100
 	loading_bar.show_percentage = false
 	loading_bar.custom_minimum_size.y = 14
-	loading_bar.add_theme_stylebox_override("background", _style(Color("#142337"), LINE, 5))
+	loading_bar.add_theme_stylebox_override("background", _style(Color("#281316"), LINE, 5))
 	loading_bar.add_theme_stylebox_override("fill", _style(LIME, LIME, 5))
 	panel.add_child(loading_bar)
 	loading_counts = _label("", 15, MUTED, true)
@@ -904,7 +904,7 @@ func _delete_slot(slot: int) -> void:
 func _quit_prompt() -> void:
 	if transitioning:
 		return
-	_confirm("EXIT NEXT ROUND?", "Quit the game? Career progress is saved locally.", get_tree().quit)
+	_confirm("EXIT From faceit to legend?", "Quit the game? Career progress is saved locally.", get_tree().quit)
 
 
 func _option(parent: Control, title: String, choices: Array, selected: int) -> OptionButton:
@@ -1018,7 +1018,7 @@ func _restore_defaults() -> void:
 
 
 func _build_about() -> void:
-	_header("04 / NEXT ROUND", "The road to pro.", "A single-player esports career-management simulator.")
+	_header("04 / From faceit to legend", "The road to pro.", "A single-player esports career-management simulator.")
 	var panel := _panel(content)
 	panel.add_child(_label("CAREER LOOP", 18, LIME))
 	panel.add_child(_label("Develop your skills, climb the simulated FACEIT leaderboard, earn trials and join professional teams.", 19, TEXT, true))
@@ -1056,6 +1056,6 @@ class HeroArt extends Control:
 		var shape := PackedVector2Array([center + Vector2(-0.49, 0.53) * r, center + Vector2(-0.49, -0.53) * r, center + Vector2(-0.18, -0.53) * r, center + Vector2(0.28, 0.09) * r, center + Vector2(0.28, -0.53) * r, center + Vector2(0.53, -0.53) * r, center + Vector2(0.53, 0.53) * r, center + Vector2(0.23, 0.53) * r, center + Vector2(-0.22, -0.09) * r, center + Vector2(-0.22, 0.53) * r])
 		draw_colored_polygon(shape, accent)
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(16, 27), "NR / COMPETITIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a5b5c5"))
+		draw_string(font, Vector2(16, 27), "FL / COMPETITIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a5b5c5"))
 		draw_string(font, Vector2(16, h - 17), "MR12   //   5V5   //   EU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
 		draw_line(Vector2(12, h - 42), Vector2(w - 12, h - 42), Color("#304154"), 1.0)

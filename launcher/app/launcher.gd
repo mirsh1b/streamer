@@ -186,7 +186,7 @@ func build() -> void:
 	logo.polygon = PackedVector2Array([Vector2(42,94),Vector2(58,52),Vector2(79,45),Vector2(88,52),Vector2(111,28),Vector2(99,76),Vector2(79,64)])
 	logo.color = ORANGE
 	add_child(logo)
-	label("NEXT\nROUND",Rect2(117,29,150,71),29,WHITE,true)
+	label("FROM FACEIT\nTO LEGEND",Rect2(117,29,176,71),20,WHITE,true)
 	for i in range(4):
 		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
 		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
@@ -199,9 +199,12 @@ func build() -> void:
 	hero.size = Vector2(1091,334)
 	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero.stretch_mode = TextureRect.STRETCH_SCALE
-	hero.texture = load("res://hero.webp")
+	hero.texture = load("res://hero_brand.svg")
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero)
+	label("FROM FACEIT",Rect2(55,171,575,68),53,WHITE,true)
+	label("TO LEGEND",Rect2(55,240,575,86),69,Color("#ff573c"),true)
+	label("ПУТЬ КИБЕРСПОРТСМЕНА",Rect2(58,340,540,40),22,MUTED,true)
 	play = button("▶  УСТАНОВИТЬ И ИГРАТЬ",Rect2(40,471,421,74),primary,true)
 	play.name = "Play"
 	repair = button("✓  Проверить файлы",Rect2(502,483,206,49),repair_files)
@@ -294,7 +297,7 @@ func show_tab(tab: int) -> void:
 			label("Игра работает офлайн. Реальных серверов FACEIT лаунчер не использует.",Rect2(35,175,1400,45),20,MUTED,false,overlay)
 			button("Проверить обновления",Rect2(35,250,310,52),func(): show_tab(0); check_remote(),true,overlay).name = "ServicesCheck"
 		3:
-			label("Скриншоты NEXT ROUND",Rect2(35,110,1400,45),22,WHITE,true,overlay)
+			label("Скриншоты From faceit to legend",Rect2(35,110,1400,45),22,WHITE,true,overlay)
 			button("Открыть папку",Rect2(35,190,260,52),open_screenshots,false,overlay).name = "OpenScreenshots"
 			button("Снимок лаунчера",Rect2(320,190,270,52),capture_launcher,false,overlay).name = "CaptureLauncher"
 		4:
