@@ -1,5 +1,8 @@
 extends RefCounted
 const Mail = preload("res://scripts/player_mail.gd")
+const Network = preload("res://scripts/career_network.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 const Cal = preload("res://scripts/career_calendar.gd")
 const Strings = preload("res://scripts/interface_ui.gd")
 
@@ -9,7 +12,9 @@ static func loc(ui,en: String,ru: String) -> String:
 static func subject(ui,m: Dictionary) -> String:
 	match str(m.get("subject","")):
 		"WELCOME_MAIL": return loc(ui,"Welcome to your career mailbox","Добро пожаловать в карьерную почту")
-		"TRIAL_INVITE": return loc(ui,"Invitation to trial","Приглашение на просмотр")
+		"TRIAL_INVITE": return loc(ui,"Trial through a friend","Просмотр по рекомендации") if m.get("terms",{}).get("source","")=="NETWORK" else loc(ui,"Invitation to trial","Приглашение на просмотр")
+		"NETWORK_INTRO": return loc(ui,"Introduction through a friend","Знакомство через друга")
+		"NETWORK_MIX": return loc(ui,"Invitation to a FACEIT mix","Приглашение в FACEIT-микс")
 		"CONTRACT_OFFER": return loc(ui,"First-team contract offer","Предложение контракта")
 		"EXPIRY_REMINDER": return loc(ui,"Offer expires tomorrow","Срок предложения истекает завтра")
 		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
@@ -52,17 +57,21 @@ static func build(ui,parent: Control) -> void:
 	bar.add_theme_constant_override("v_separation",4)
 	box.add_child(bar)
 	var unread := Mail.unread(ui.career)
-	for spec in [["ALL","Входящие","Inbox"],["UNREAD","Непрочитанные","Unread"],["OFFERS","Предложения","Offers"],["ARCHIVE","Архив","Archive"]]:
+	for spec in [["ALL","Входящие","Inbox"],["UNREAD","Непрочитанные","Unread"],["OFFERS","Предложения","Offers"],["NETWORK","Связи","Connections"],["ARCHIVE","Архив","Archive"]]:
 		var caption := loc(ui,str(spec[2]),str(spec[1]))
 		if spec[0]=="UNREAD" and unread>0: caption += " (%d)"%unread
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
 	button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all")).disabled=unread==0 or ui.match_busy or ui.activity_busy or ui.planner_running
+	if ui.mail_filter=="NETWORK":
+		var network := Network.state(ui.career)
+		box.add_child(ui._label(loc(ui,"Introductions: %d · Mix invites: %d · Trials through friends: %d","Знакомства: %d · Приглашения в миксы: %d · Просмотры по рекомендации: %d")%[int(network["introduced"]),int(network["mix_invites"]),int(network["trial_referrals"])],13,ui.ACCENT,true))
 	var visible: Array=[]
 	for m in Mail.state(ui.career)["messages"]:
 		if not m is Dictionary: continue
 		if bool(m.get("archived",false))!=(ui.mail_filter=="ARCHIVE"): continue
 		if ui.mail_filter=="UNREAD" and bool(m.get("read",false)): continue
 		if ui.mail_filter=="OFFERS" and str(m.get("kind","")) not in ["OFFER","TRIAL"]: continue
+		if ui.mail_filter=="NETWORK" and str(m.get("kind","")) not in ["INTRO","MIX"] and m.get("terms",{}).get("source","")!="NETWORK": continue
 		visible.append(m)
 	var pages := maxi(1,ceili(float(visible.size())/12.0))
 	ui.mail_page=clampi(ui.mail_page,0,pages-1)
@@ -123,7 +132,14 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var content := ""
 	match str(selected["subject"]):
 		"WELCOME_MAIL": content=loc(ui,"Clubs will send actual trial invitations and contracts here. Check your mail after advancing time.","Сюда будут приходить реальные приглашения на просмотр и контракты клубов. Проверяй почту после перемотки времени.")
-		"TRIAL_INVITE": content=loc(ui,"We invite you to a three-map trial. Your performance will determine whether you receive a contract.","Приглашаем тебя на просмотр из трёх карт. По результатам решим, предложить ли контракт.")
+		"TRIAL_INVITE":
+			content=loc(ui,"We invite you to a three-map trial. Your performance will determine whether you receive a contract.","Приглашаем тебя на просмотр из трёх карт. По результатам решим, предложить ли контракт.")
+			if selected.get("terms",{}).get("source","")=="NETWORK":
+				content=loc(ui,"%s recommended you to our staff. ","%s порекомендовал тебя нашему тренерскому штабу. ")%str(selected["terms"].get("recommended_name",""))+content
+		"NETWORK_INTRO":
+			content=loc(ui,"%s told me about you. Let's add each other and keep in touch.","%s рассказал мне о тебе. Давай добавимся и будем на связи.")%str(selected.get("terms",{}).get("recommended_name",""))
+		"NETWORK_MIX":
+			content=loc(ui,"Want to play a FACEIT mix? Party: %s. Join when everyone is available. The normal queue rules apply.","Го сыграем FACEIT-микс? Пати: %s. Присоединяйся, когда все свободны. Действуют обычные правила поиска.")%" + ".join(PackedStringArray(selected.get("terms",{}).get("names",[])))
 		"CONTRACT_OFFER": content=loc(ui,"We would like to offer you a place in our roster. Review the current terms below.","Хотим предложить тебе место в составе. Ознакомься с условиями ниже.")
 		"EXPIRY_REMINDER": content=loc(ui,"Review your current opportunities before the deadline.","Проверь актуальные предложения до истечения срока.")
 		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
@@ -142,9 +158,32 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var actions := HFlowContainer.new()
 	detail.add_child(actions)
 	if not active.is_empty():
-		var accept := button(ui,actions,loc(ui,"Accept trial","Принять приглашение") if selected["kind"]=="TRIAL" else loc(ui,"Sign contract","Подписать контракт"),"MailAccept",Callable(ui,"_mail_action").bind("accept",int(selected["id"])),true)
+		var titles := {"TRIAL":loc(ui,"Accept trial","Принять приглашение"),"OFFER":loc(ui,"Sign contract","Подписать контракт"),"INTRO":loc(ui,"Accept friendship","Принять заявку"),"MIX":loc(ui,"Join mix","Вступить в микс")}
+		var accept := button(ui,actions,str(titles[selected["kind"]]),"MailAccept",Callable(ui,"_mail_action").bind("accept",int(selected["id"])),true)
 		var p: Dictionary=ui.career.get("pro_career",{})
-		accept.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or (not p.get("trial",{}).is_empty() if selected["kind"]=="TRIAL" else not p.get("loan",{}).is_empty())
-		button(ui,actions,loc(ui,"Decline","Отклонить"),"MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"]))).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
-		button(ui,actions,loc(ui,"Compare / negotiate","Сравнить / обсудить условия"),"MailTransfers",Callable(ui,"_show_page").bind("CAREER")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		var reason := ""
+		match str(selected["kind"]):
+			"TRIAL":
+				if not p.get("trial",{}).is_empty(): reason=loc(ui,"Trial already active","Уже идёт просмотр")
+			"OFFER":
+				if not p.get("loan",{}).is_empty(): reason=loc(ui,"Loan active","Действует аренда")
+			"INTRO":
+				reason=loc(ui,"Sign in to your main FACEIT account","Войди в основной аккаунт FACEIT") if Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career) else ui._t(Rules.friend_accept_reason(ui.career,str(selected["tag"])))
+			"MIX":
+				if not ui.party_ids.is_empty():
+					reason=loc(ui,"Leave your current party first","Сначала выйди из текущей пати")
+				else:
+					var blocked := Network.mix_reason(ui.career,active)
+					if not blocked.is_empty():
+						reason=loc(ui,"The players are unavailable or queue rules prevent joining. Try later.","Игроки заняты или правила поиска не позволяют вступить. Попробуй позже.")
+		accept.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or not reason.is_empty()
+		if not reason.is_empty():
+			var explanation: Label = ui._label(reason,12,ui.MUTED,false)
+			explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			detail.add_child(explanation)
+		button(ui,actions,loc(ui,"Decline","Отклонить"),"MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"]))).disabled=ui.match_busy or ui.activity_busy or ui.planner_running or (selected["kind"]=="INTRO" and (Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career)))
+		if selected["kind"] in ["TRIAL","OFFER"]:
+			button(ui,actions,loc(ui,"Compare / negotiate","Сравнить / обсудить условия"),"MailTransfers",Callable(ui,"_show_page").bind("CAREER")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		elif selected["kind"]=="INTRO" and Accounts.active_id(ui.career)=="main" and Accounts.signed_in(ui.career):
+			button(ui,actions,loc(ui,"Open profile","Открыть профиль"),"MailContact",Callable(ui,"_open_profile").bind(str(selected["tag"]),"SOCIAL")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 	button(ui,actions,loc(ui,"Restore","Вернуть во входящие") if bool(selected.get("archived",false)) else loc(ui,"Archive","В архив"),"MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"]))).disabled=not active.is_empty() or ui.match_busy or ui.activity_busy or ui.planner_running

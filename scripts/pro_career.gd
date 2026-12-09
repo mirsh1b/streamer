@@ -1,5 +1,6 @@
 extends RefCounted
 const Mail = preload("res://scripts/player_mail.gd")
+const Network = preload("res://scripts/career_network.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStats = preload("res://scripts/pro_stats.gd")
@@ -140,6 +141,8 @@ static func stage(c: Dictionary) -> int:
 
 static func scout(c: Dictionary) -> void:
 	var s := state(c)
+	if s["invitations"].size()+s["offers"].size()>=3:
+		return
 	var day := int(c["day"])
 	var qualification: Dictionary = c.get("faceit_social", {}).get("qualification", {})
 	var fast_track: bool = qualification.get("status", "") == "QUALIFIED" and day <= int(qualification.get("scouting_until", 0))
@@ -182,6 +185,50 @@ static func scout(c: Dictionary) -> void:
 		if fast_track and s["invitations"].size() + s["offers"].size() > count_before:
 			qualification["scouting_until"] = 0
 		return
+
+# A genuine club teammate can get a qualified or nearly qualified player a
+# three-map trial. Financial and competitive requirements remain intact.
+static func recommended_trial(c: Dictionary,sponsor: String) -> bool:
+	if Accounts.active_id(c)!="main" or not Accounts.signed_in(c) or not Network.sponsor_ready(c,Rules.social(c),sponsor):
+		return false
+	var s := state(c)
+	var day := int(c["day"])
+	if not s["trial"].is_empty() or not s["loan"].is_empty() or s["invitations"].size()+s["offers"].size()>=3:
+		return false
+	var person := Accounts.owner(c,sponsor)
+	var tag := str(person.get("career_life",{}).get("club",""))
+	if tag.is_empty() or tag==str(s["contract"].get("tag","")) or day<int(Network.state(c)["club_until"].get(tag,0)):
+		return false
+	var club: Dictionary = _market_script().state(c)["clubs"].get(tag,{})
+	if club.is_empty():
+		return false
+	var tier := int(club.get("tier",-1))
+	if tier<0 or tier>=TIERS.size():
+		return false
+	var on_roster := false
+	for deal in club.get("roster",[]):
+		if deal is Dictionary and str(deal.get("id",""))==sponsor:
+			on_roster = true
+			break
+	if not on_roster:
+		return false
+	var current_tier := TIERS.find(str(s["contract"].get("tier","")))
+	if current_tier>=0 and tier<current_tier:
+		return false
+	for item in s["invitations"]+s["offers"]:
+		if str(item.get("tag",""))==tag:
+			return false
+	var report := assessment(c,tier)
+	var exposure := int(Accounts.primary(c,"matches",0)) if tier==0 else int(s["appearances"].get(TIERS[tier-1],0))
+	if not Network.referral_ready(report,exposure,float(c["skill"]),tier,float(s["professionalism"])):
+		return false
+	if not _market_script().affordable(c,tag,int(terms(tag)["daily"]),DynamicCareer.transfer_fee(c)):
+		return false
+	s["invitations"].append({"tag":tag,"expires":day+10,"recommended_by":sponsor,"recommended_name":str(person["name"]),"source":"NETWORK"})
+	# Preserve the regular club workflow and its existing contract test.
+	note(c,"Trial invitation from %s."%tag)
+	Mail.sync(c)
+	return true
 
 static func _offer(c: Dictionary, tag: String) -> Dictionary:
 	var deal := terms(tag)
@@ -409,6 +456,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 	if not trial.is_empty() and day >= int(trial["expires"]):
 		note(c, "Trial / offer expired: %s." % trial["tag"])
 		s["trial"] = {}
+	Network.tick(c,func(sponsor: String) -> bool: return recommended_trial(c,sponsor))
 	scout(c)
 	Mail.sync(c)
 
@@ -451,6 +499,9 @@ static func start_trial(c: Dictionary, tag: String) -> bool:
 	for invitation in s["invitations"]:
 		if str(invitation["tag"]) == tag and int(c["day"]) < int(invitation["expires"]):
 			s["trial"] = {"tag": tag, "games": 0, "wins": 0, "rating_sum": 0.0, "expires": int(c["day"]) + 10, "offer": false}
+			for key in ["recommended_by","recommended_name","source"]:
+				if invitation.has(key):
+					s["trial"][key] = invitation[key]
 			s["invitations"].erase(invitation)
 			note(c, "Started a three-map trial at %s." % tag)
 			return true

@@ -1,4 +1,5 @@
 extends RefCounted
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 
 # Persistent mail is a presentation of real career events, never an independent offer generator.
 const LIMIT := 180
@@ -87,16 +88,45 @@ static func sync(c: Dictionary) -> void:
 				send(c,"reminder:"+key,"INFO",tag,"EXPIRY_REMINDER","",tag,expires)
 	# Reconcile status with authoritative career state, including choices made in Transfers.
 	for m in s["messages"]:
-		if not m is Dictionary or str(m.get("kind","")) not in ["TRIAL","OFFER"] or not str(m.get("status","")).is_empty(): continue
+		if not m is Dictionary or str(m.get("kind","")) not in ["TRIAL","OFFER","INTRO","MIX"] or not str(m.get("status","")).is_empty(): continue
 		var active := opportunity(c,m)
 		if not active.is_empty():
 			if m.get("terms",{})!=active: m["terms"]=active.duplicate(true)
 			continue
-		if int(m.get("expires",0))<=day: m["status"]="EXPIRED"
+		var resolved := network_status(c,m)
+		if not resolved.is_empty(): m["status"]=resolved
+		elif int(m.get("expires",0))<=day: m["status"]="EXPIRED"
 		else: m["status"]="CLOSED"
 
+static func _network_entry(c: Dictionary,m: Dictionary) -> Dictionary:
+	var terms: Dictionary = m.get("terms",{})
+	if m.get("kind","")=="INTRO":
+		var social: Dictionary = Accounts.primary(c,"faceit_social",{})
+		var request: Dictionary = social.get("friend_requests",{}).get(str(m.get("tag","")),{})
+		if not terms.get("network_key","").is_empty() and request.get("network_key","") == terms["network_key"]:
+			return request
+	if m.get("kind","")=="MIX":
+		var invite: Dictionary = c.get("career_network",{}).get("mix",{})
+		if not str(m.get("tag","")).is_empty() and invite.get("key","")==m["tag"]:
+			return invite
+	return {}
+
+static func network_status(c: Dictionary,m: Dictionary) -> String:
+	var entry := _network_entry(c,m)
+	var status := str(entry.get("status",""))
+	if status in ["ACCEPTED","DECLINED","EXPIRED"]:
+		return status
+	return ""
+
 static func opportunity(c: Dictionary,m: Dictionary) -> Dictionary:
-	if str(m.get("kind","")) not in ["TRIAL","OFFER"] or not str(m.get("status","")).is_empty(): return {}
+	if not str(m.get("status","")).is_empty(): return {}
+	if str(m.get("kind","")) in ["INTRO","MIX"]:
+		var entry := _network_entry(c,m)
+		var pending := "INCOMING" if m["kind"]=="INTRO" else "PENDING"
+		if entry.get("status","")==pending and int(m.get("expires",0))>int(c.get("day",1)):
+			return entry
+		return {}
+	if str(m.get("kind","")) not in ["TRIAL","OFFER"]: return {}
 	var p: Dictionary = c.get("pro_career",{})
 	var key := "invitations" if m["kind"]=="TRIAL" else "offers"
 	for entry in p.get(key,[]):

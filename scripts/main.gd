@@ -1,5 +1,6 @@
 extends Control
 const PlayerMail = preload("res://scripts/player_mail.gd")
+const CareerNetwork = preload("res://scripts/career_network.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 var mail_filter := "ALL"
 var mail_selected := 0
@@ -2826,11 +2827,26 @@ func _mail_action(action: String,id: int) -> void:
 		_mail_save()
 	else:
 		var ok := false
-		if not active.is_empty():
-			if action=="accept":
-				ok=ProCareer.start_trial(career,str(m["tag"])) if m["kind"]=="TRIAL" else ProCareer.sign(career,str(m["tag"]))
-			elif action=="decline":
-				ok=ProCareer.decline_one(career,str(m["kind"]),str(m["tag"]),int(m["expires"]))
+		var joined_mix := false
+		if not active.is_empty() and action in ["accept","decline"]:
+			match str(m["kind"]):
+				"INTRO":
+					if FaceitAccounts.active_id(career)=="main" and FaceitAccounts.signed_in(career):
+						ok=FaceitRules.respond_friend(career,str(m["tag"]),action=="accept")
+				"MIX":
+					if action=="accept" and party_ids.is_empty():
+						var members := CareerNetwork.accept_mix(career,active)
+						if not members.is_empty():
+							party_ids=members
+							ok=true
+							joined_mix=true
+					elif action=="decline":
+						ok=CareerNetwork.decline_mix(career,active)
+				"TRIAL","OFFER":
+					if action=="accept":
+						ok=ProCareer.start_trial(career,str(m["tag"])) if m["kind"]=="TRIAL" else ProCareer.sign(career,str(m["tag"]))
+					else:
+						ok=ProCareer.decline_one(career,str(m["kind"]),str(m["tag"]),int(m["expires"]))
 		if ok:
 			m["status"]="ACCEPTED" if action=="accept" else "DECLINED"
 			m["read"]=true
@@ -2838,6 +2854,11 @@ func _mail_action(action: String,id: int) -> void:
 			PlayerMail.sync(career)
 			if not SaveManager.save_career(career):
 				mail_notice="Ошибка сохранения — решение только в памяти." if ui_language=="ru" else "Save failed — decision only in memory."
+			elif joined_mix:
+				faceit_tab="PLAY"
+				section_preferences["FACEIT_HOME"]="QUEUE"
+				_show_page("FACEIT")
+				return
 		else:
 			mail_notice="Предложение недоступно или условия не выполнены." if ui_language=="ru" else "Offer unavailable or requirements not met."
 	_mail_refresh()
