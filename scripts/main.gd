@@ -43,6 +43,7 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 var aim_mode := "RIFLE"
 var aim_tab := "DUELS"
+var aim_cup_id := ""
 var aim_history_filter := "ALL"
 var aim_history_index := -1
 var aim_history_page := 0
@@ -3768,7 +3769,8 @@ func _aim_play(cup: bool = false) -> void:
 		return
 	Aim.expire(career)
 	if cup:
-		if Aim.state(career)["cup"].get("status", "") != "ACTIVE":
+		var event: Dictionary = Aim.state(career)["cup"]
+		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
 	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
@@ -3789,17 +3791,23 @@ func _aim_play(cup: bool = false) -> void:
 	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
 	aim_busy_ids.clear()
 	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
-	aim_tab = "HISTORY"
+	aim_tab = "CUPS" if cup else "HISTORY"
 	aim_history_filter = "ALL"
 	aim_history_page = 0
 	aim_history_index = 0
 	_finish_activity()
 
+func _aim_pick_cup(id: String) -> void:
+	if match_busy or activity_busy or Aim.sync_cups(career,id).is_empty():
+		return
+	aim_cup_id = id
+	_show_page("AIM")
+
 func _aim_enter_cup() -> void:
 	if match_busy or activity_busy:
 		return
-	var registration := Aim.sync_cups(career)
-	if Aim.enter_cup(career,str(registration["mode"]),randi()):
+	var registration := Aim.sync_cups(career,aim_cup_id)
+	if not registration.is_empty() and Aim.enter_cup(career,str(registration["mode"]),randi(),str(registration["id"])):
 		aim_notice = ""
 		_save_faceit_social()
 	else:
@@ -3808,7 +3816,7 @@ func _aim_enter_cup() -> void:
 func _aim_leave_cup() -> void:
 	if match_busy or activity_busy:
 		return
-	if Aim.leave_cup(career):
+	if Aim.leave_cup(career,aim_cup_id):
 		_save_faceit_social()
 
 

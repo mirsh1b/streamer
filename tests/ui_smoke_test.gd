@@ -199,17 +199,24 @@ func _run() -> void:
 	aim_probe["day"] = 1+floori(float(int(aim_probe["day"])-1)/7.0)*7
 	aim_probe["calendar"]["minute"] = 480
 	AimModel.state(aim_probe)["registration"] = {}
+	AimModel.state(aim_probe)["daily_cups"] = []
+	AimModel.state(aim_probe)["daily_cup_day"] = 0
 	AimModel.state(aim_probe)["cup"] = {}
+	game.set("aim_cup_id","")
 	game.set("career",aim_probe)
 	_career_navigation(game,"AIM")
 	_press_named(game.get("page_container"),"AimTabCUPS")
+	var daily := AimModel.daily_events(aim_probe)
+	assert(daily.size()==2)
+	var first_id := str(daily[0]["id"])
+	_press_named(game.get("page_container"),"AimCupSelect_"+str(daily[1]["id"]))
+	_press_named(game.get("page_container"),"AimCupSelect_"+first_id)
 	_press_named(game.get("page_container"),"AimCupEnter")
-	assert(AimModel.state(aim_probe)["registration"]["roster"].has("you"))
+	assert(AimModel.sync_cups(aim_probe,first_id)["roster"].has("you"))
 	_press_named(game.get("page_container"),"AimCupWithdraw")
-	assert(not AimModel.state(aim_probe)["registration"]["roster"].has("you"))
+	assert(not AimModel.sync_cups(aim_probe,first_id)["roster"].has("you"))
 	_press_named(game.get("page_container"),"AimCupEnter")
-	aim_probe["day"] = int(aim_probe["day"])+2
-	aim_probe["calendar"]["minute"] = 1080
+	aim_probe["calendar"]["minute"] = 720
 	AimModel.sync_cups(aim_probe)
 	assert(AimModel.state(aim_probe)["cup"]["status"]=="ACTIVE")
 	assert(not AimModel.cup_match(aim_probe).is_empty())

@@ -23,7 +23,7 @@ const NPC_HISTORY_LIMIT := 40
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("aim_hub", {}) if c.get("aim_hub", {}) is Dictionary else {}
-	var defaults := {"elo": 1000, "peak": 1000, "played": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "npc_delta": {}, "npc_stats": {}, "npc_history": [], "npc_last_day": 0, "registration": {}, "npc_cups": [], "cup": {}, "cups": [], "titles": 0, "prize": 0, "next_cup_day": 1, "mode_stats": {}, "serial": 0}
+	var defaults := {"elo": 1000, "peak": 1000, "played": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "npc_delta": {}, "npc_stats": {}, "npc_history": [], "npc_last_day": 0, "registration": {}, "daily_cups": [], "daily_cup_day": 0, "npc_cups": [], "cup": {}, "cups": [], "titles": 0, "prize": 0, "next_cup_day": 1, "mode_stats": {}, "serial": 0}
 	Schema.fill(s,defaults)
 	s["elo"] = clampi(int(s["elo"]),100,4000)
 	s["peak"] = maxi(int(s["elo"]),int(s["peak"]))
@@ -46,7 +46,8 @@ static func _valid_registration(reg: Dictionary) -> bool:
 		return false
 	if not reg.get("roster") is Array or not reg.get("queue") is Array or not reg.get("slots") is Array or not reg.get("bracket",{}) is Dictionary:
 		return false
-	if reg["roster"].size()>CUP_CAPACITY or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>CUP_CAPACITY:
+	var capacity := int(reg.get("capacity",8))
+	if not capacity in [4,8,16] or reg["roster"].size()>capacity or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>capacity:
 		return false
 	var seen := {}
 	for id in reg["roster"]:
@@ -63,10 +64,11 @@ static func _valid_active_cup(cup: Dictionary) -> bool:
 		if not Schema.compatible(cup.get(key),0):
 			return false
 	var stage := int(cup["stage"])
-	if stage < 0 or stage > 2 or not cup.get("mode","") in MODES or not cup.get("remaining") is Array or not cup.get("results") is Array:
+	var capacity := int(cup.get("capacity",8))
+	if not capacity in [4,8,16] or stage < 0 or stage >= rounds_for(capacity) or not cup.get("mode","") in MODES or not cup.get("remaining") is Array or not cup.get("results") is Array:
 		return false
 	var remaining: Array = cup["remaining"]
-	if remaining.size() != (8 >> stage) or remaining[0] != "you":
+	if remaining.size() != (capacity >> stage) or not remaining.has("you"):
 		return false
 	var seen := {}
 	for id in remaining:
@@ -74,6 +76,20 @@ static func _valid_active_cup(cup: Dictionary) -> bool:
 			return false
 		seen[id] = true
 	return true
+
+static func rounds_for(capacity: int) -> int:
+	return 2 if capacity==4 else (4 if capacity==16 else 3)
+
+static func prize_for(cup: Dictionary, champion: bool) -> int:
+	return int(cup.get("first_prize",200)) if champion else int(cup.get("second_prize",50))
+
+static func deadline_stamp(cup: Dictionary) -> int:
+	return int(cup.get("deadline_stamp",int(cup.get("deadline",1))*1440))
+
+static func next_opponent(cup: Dictionary) -> String:
+	var remaining: Array = cup.get("remaining",[])
+	var index := remaining.find("you")
+	return str(remaining[index ^ 1]) if index>=0 and (index ^ 1)<remaining.size() else ""
 
 static func power(p: Dictionary, mode: String) -> float:
 	return _weighted(Attributes.ensure(p)["attributes"], mode)
@@ -342,7 +358,7 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 static func expire(c: Dictionary) -> void:
 	var s := state(c)
 	var cup: Dictionary = s["cup"]
-	if cup.get("status", "") == "ACTIVE" and int(c["day"]) > int(cup["deadline"]):
+	if cup.get("status", "") == "ACTIVE" and _stamp(c)>=deadline_stamp(cup):
 		var remaining: Array = cup["remaining"]
 		var stage := int(cup["stage"])
 		# The absent player forfeits; NPC opponents still finish their bracket.
@@ -350,9 +366,10 @@ static func expire(c: Dictionary) -> void:
 		for i in range(0, remaining.size(), 2):
 			var a_id := str(remaining[i])
 			var b_id := str(remaining[i+1])
-			if a_id == "you":
-				cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "0:13", "winner": b_id, "forfeit": true})
-				winners.append(b_id)
+			if a_id == "you" or b_id == "you":
+				var winner := b_id if a_id=="you" else a_id
+				cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"0:13" if a_id=="you" else "13:0","winner":winner,"forfeit":true})
+				winners.append(winner)
 			else:
 				winners.append(_npc_cup_pair(c, cup, a_id, b_id, stage, i))
 		cup["stage"] = stage + 1
@@ -362,30 +379,34 @@ static func expire(c: Dictionary) -> void:
 static func _stamp(c: Dictionary) -> int:
 	return (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",480))
 
-static func _new_registration(c: Dictionary, week: int) -> Dictionary:
+# Two non-overlapping events per day. IDs and signup order survive save/load.
+static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = week*7919+3659
-	var queue := _cup_candidates(c,rng,CUP_CAPACITY)
-	var opens := week*7*1440+CUP_OPEN_MINUTE
+	rng.seed = day*7919+3659+index*1723
+	var capacity := [4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)]
+	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,400][posmod(day,3)])
+	var second := first/4
+	var day_start := (day-1)*1440
+	var opens := day_start+(480 if index==0 else 840)
+	var closes := day_start+(720 if index==0 else 1140)
+	var queue := _cup_candidates(c,rng,capacity)
 	var slots: Array = []
-	# A busy week can fill in under a day; a quiet week leaves space until closing.
-	var spacing := rng.randi_range(150,460)
+	# A varying signup rush can fill the bracket well before the cutoff.
+	var span := rng.randi_range(90,closes-opens-1)
 	for i in range(queue.size()):
-		slots.append(opens+mini(CUP_CLOSE_OFFSET-CUP_OPEN_MINUTE-1, i*spacing+rng.randi_range(30,120)))
-	return {"week":week,"open":opens,"close":week*7*1440+CUP_CLOSE_OFFSET,"seed":rng.randi(),"mode":MODES[week%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
+		slots.append(opens+mini(closes-opens-1,floori(float(i)*span/maxi(1,capacity-1))))
+	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
 
 static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var s := state(c)
 	var roster: Array = reg["roster"]
-	if roster.size()!=CUP_CAPACITY:
+	var capacity := int(reg.get("capacity",8))
+	if roster.size()!=capacity:
 		reg["status"] = "CANCELLED"
 		return
 	var human := roster.has("you")
-	if human:
-		roster.erase("you")
-		roster.push_front("you")
 	var start_day := floori(float(reg["close"])/1440.0)+1
-	var bracket := {"status":"ACTIVE","mode":reg["mode"],"roster":roster.duplicate(),"remaining":roster.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"seed":reg["seed"]}
+	var bracket := {"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":roster.duplicate(),"remaining":roster.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
@@ -396,29 +417,67 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 		reg["status"] = "FINISHED"
 		reg["bracket"] = bracket
 		s["npc_cups"].push_front(bracket.duplicate(true))
-		while s["npc_cups"].size()>12:
+		while s["npc_cups"].size()>24:
 			s["npc_cups"].pop_back()
 
-static func sync_cups(c: Dictionary) -> Dictionary:
+static func daily_events(c: Dictionary) -> Array:
 	expire(c)
 	var s := state(c)
 	var now := _stamp(c)
-	var week := floori(float(int(c.get("day",1))-1)/7.0)
-	var reg: Dictionary = s["registration"]
-	s["next_cup_day"] = (week+1)*7+1
-	# Resolve an older event before moving on; regular calendar ticks normally
-	# reach the exact deadline. This also handles old saves and skipped dates.
-	if not reg.is_empty() and int(reg["week"])<week:
-		_update_registration(c,reg,now)
-		# A registered player who jumped beyond the event forfeits that cup.
-		expire(c)
-		reg = {}
-	if reg.is_empty() or int(reg["week"])!=week:
-		reg = _new_registration(c,week)
-		s["registration"] = reg
-	_update_registration(c,reg,now)
-	expire(c)
-	return reg
+	var day := int(c.get("day",1))
+	var events: Array = s["daily_cups"]
+	if int(s["daily_cup_day"])!=day:
+		# Preserve a registered legacy weekly event instead of silently dropping it.
+		var old: Dictionary = s["registration"]
+		if int(s["daily_cup_day"])==0 and not old.is_empty() and old.get("roster",[]).has("you") and old.get("status","") in ["OPEN","PENDING","STARTED"]:
+			old["id"] = "legacy"
+			old["capacity"] = 8
+			if old["status"]=="STARTED" and s["cup"].get("status","")=="ACTIVE":
+				s["cup"]["id"] = "legacy"
+			events.append(old)
+		for event in events:
+			if event is Dictionary and _valid_registration(event):
+				_update_registration(c,event,now)
+				expire(c)
+		events = events.filter(func(e): return e is Dictionary and _valid_registration(e) and e.get("roster",[]).has("you") and e.get("status","") in ["OPEN","PENDING","STARTED"])
+		# Older active saves without a registration still keep their own bracket.
+		var active: Dictionary = s["cup"]
+		if active.get("status","")=="ACTIVE" and events.is_empty():
+			active["id"] = str(active.get("id","legacy"))
+			events.append({"id":active["id"],"week":0,"open":(int(active.get("start",day))-1)*1440,"close":(int(active.get("start",day))-1)*1440+1,"seed":active["seed"],"capacity":int(active.get("capacity",8)),"mode":active["mode"],"status":"STARTED","roster":active.get("roster",active["remaining"]).duplicate(),"queue":[],"slots":[],"bracket":{}})
+		events.append(_new_registration(c,day,0))
+		events.append(_new_registration(c,day,1))
+		s["daily_cups"] = events
+		s["daily_cup_day"] = day
+		s["next_cup_day"] = day+1
+	for event in events:
+		if event is Dictionary and _valid_registration(event):
+			_update_registration(c,event,now)
+			expire(c)
+	return events
+
+static func sync_cups(c: Dictionary, event_id: String = "") -> Dictionary:
+	var events := daily_events(c)
+	var selected: Dictionary = {}
+	for event in events:
+		if str(event.get("id",""))==event_id and not event_id.is_empty():
+			selected = event
+			break
+	if selected.is_empty() and event_id.is_empty():
+		for event in events:
+			if event.get("roster",[]).has("you") and event.get("status","") in ["OPEN","STARTED"]:
+				selected = event
+				break
+		if selected.is_empty():
+			for event in events:
+				if event.get("status","") in ["OPEN","PENDING"]:
+					selected = event
+					break
+		if selected.is_empty() and not events.is_empty():
+			selected = events.back()
+	if event_id.is_empty() and not selected.is_empty():
+		state(c)["registration"] = selected
+	return selected
 
 static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> void:
 	if not reg["status"] in ["PENDING","OPEN"]:
@@ -427,9 +486,10 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		return
 	reg["status"] = "OPEN"
 	var roster: Array = reg["roster"]
+	var capacity := int(reg.get("capacity",8))
 	for i in range(reg["queue"].size()):
 		var id: String = reg["queue"][i]
-		if int(reg["slots"][i])<=now and roster.size()<CUP_CAPACITY and not roster.has(id):
+		if int(reg["slots"][i])<=now and roster.size()<capacity and not roster.has(id):
 			var p := World.profile(c,id)
 			if not p.is_empty() and not p.has("retired_day") and not Moderation.banned(c,id):
 				roster.append(id)
@@ -438,39 +498,46 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		for id in roster.duplicate():
 			if id!="you" and (World.profile(c,str(id)).is_empty() or World.profile(c,str(id)).has("retired_day") or Moderation.banned(c,str(id))):
 				roster.erase(id)
-		if roster.size()<CUP_CAPACITY:
+		if roster.size()<capacity:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(reg["seed"])+9871
-			roster.append_array(_cup_candidates(c,rng,CUP_CAPACITY-roster.size(),roster))
+			roster.append_array(_cup_candidates(c,rng,capacity-roster.size(),roster))
 		_start_registered_cup(c,reg)
 
-static func entry_reason(c: Dictionary) -> String:
-	var reg := sync_cups(c)
+static func entry_reason(c: Dictionary, event_id: String = "") -> String:
+	var reg := sync_cups(c,event_id)
 	var s := state(c)
+	if reg.is_empty():
+		return "CLOSED"
 	if reg["status"]=="OPEN" and reg["roster"].has("you"):
 		return "REGISTERED"
+	if reg["status"]=="FINISHED" and reg["roster"].has("you"):
+		return "COMPLETED"
 	if s["cup"].get("status","")=="ACTIVE":
 		return "ACTIVE_CUP"
+	for other in s["daily_cups"]:
+		if other.get("id","")!=reg.get("id","") and other.get("status","")=="OPEN" and other.get("roster",[]).has("you"):
+			return "ACTIVE_CUP"
 	if reg["status"]=="PENDING":
 		return "NOT_OPEN"
 	if reg["status"]!="OPEN":
-		return "COMPLETED" if reg["roster"].has("you") and reg["status"]=="FINISHED" else "CLOSED"
-	if reg["roster"].size()>=CUP_CAPACITY:
+		return "CLOSED"
+	if reg["roster"].size()>=int(reg.get("capacity",8)):
 		return "FULL"
 	if int(s["played"])<5:
 		return "QUALIFICATION"
 	return ""
 
-static func enter_cup(c: Dictionary, mode: String, _seed_value: int) -> bool:
-	var reg := sync_cups(c)
-	if mode!=str(reg["mode"]) or not entry_reason(c).is_empty():
+static func enter_cup(c: Dictionary, mode: String, _seed_value: int, event_id: String = "") -> bool:
+	var reg := sync_cups(c,event_id)
+	if reg.is_empty() or mode!=str(reg["mode"]) or not entry_reason(c,str(reg["id"])).is_empty():
 		return false
 	reg["roster"].append("you")
 	return true
 
-static func leave_cup(c: Dictionary) -> bool:
-	var reg := sync_cups(c)
-	if reg["status"]!="OPEN" or not reg["roster"].has("you"):
+static func leave_cup(c: Dictionary, event_id: String = "") -> bool:
+	var reg := sync_cups(c,event_id)
+	if reg.is_empty() or reg["status"]!="OPEN" or not reg["roster"].has("you"):
 		return false
 	reg["roster"].erase("you")
 	_update_registration(c,reg,_stamp(c))
@@ -485,7 +552,7 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 		return
 	var runner := ""
 	for result in cup.get("results",[]):
-		if result is Dictionary and int(result.get("stage",-1))==2:
+		if result is Dictionary and int(result.get("stage",-1))==rounds_for(int(cup.get("capacity",8)))-1:
 			runner = str(result["b"] if str(result["a"])==champion else result["a"])
 			break
 	var s := state(c)
@@ -497,7 +564,7 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 			continue
 		var stats: Dictionary = s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
 		Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":rating(c,profile),"cup_prize":0,"cup_titles":0})
-		stats["cup_prize"] = int(stats["cup_prize"])+int(PRIZES[3] if id==champion else PRIZES[2])
+		stats["cup_prize"] = int(stats["cup_prize"])+prize_for(cup,id==champion)
 		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
 		s["npc_stats"][id] = stats
 	cup["npc_prizes_paid"] = true
@@ -508,10 +575,10 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	cup["status"] = status
 	cup["prize"] = prize
 	_award_npc_cup(c,cup)
-	var reg: Dictionary = s.get("registration",{})
-	if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
-		reg["status"] = "FINISHED"
-		reg["bracket"] = cup.duplicate(true)
+	for reg in s.get("daily_cups",[])+[s.get("registration",{})]:
+		if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
+			reg["status"] = "FINISHED"
+			reg["bracket"] = cup.duplicate(true)
 	s["prize"] = int(s["prize"]) + prize
 	if prize > 0:
 		var pro := Pro.state(c)
@@ -535,25 +602,35 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		var a_id := str(remaining[i])
 		var b_id := str(remaining[i+1])
 		var a: Dictionary = c if a_id == "you" else World.profile(c, a_id)
-		var b := World.profile(c, b_id)
+		var b: Dictionary = c if b_id=="you" else World.profile(c,b_id)
 		if a.is_empty() or b.is_empty():
 			_finish_cup(c, "EXPIRED", 0)
 			return {}
 		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
 		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id})
 		winners.append(a_id if result["won"] else b_id)
-		if a_id == "you":
+		if a_id=="you":
 			own = result
+		elif b_id=="you":
+			# Normalize personal history to the user's perspective.
+			own = result.duplicate(true)
+			own["a"] = "you"
+			own["b"] = a_id
+			own["name"] = str(a.get("name",a_id))
+			own["our_score"] = result["enemy_score"]
+			own["enemy_score"] = result["our_score"]
+			own["won"] = not bool(result["won"])
+			own["rounds"] = result["rounds"].map(func(w): return 1-int(w))
 	if not own.is_empty():
 		_remember(c, own, false)
 	cup["remaining"] = winners
 	cup["stage"] = stage + 1
 	if winners.size() == 1:
 		cup["champion"] = winners[0]
-		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", PRIZES[3] if winners[0] == "you" else PRIZES[stage])
+		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", prize_for(cup,winners[0]=="you"))
 	elif not "you" in winners:
 		_finish_npc_bracket(c, cup, winners)
-		_finish_cup(c, "ELIMINATED", PRIZES[stage])
+		_finish_cup(c,"ELIMINATED",0)
 	return own
 
 static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: String, stage: int, index: int) -> String:
