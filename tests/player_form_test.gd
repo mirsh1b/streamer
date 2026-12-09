@@ -11,6 +11,7 @@ const Sim = preload("res://scripts/match_simulator.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 
 func _initialize() -> void:
+	_feedback_regression()
 	# A tired NPC recovers even if excluded from FACEIT or booked for a cup.
 	var veteran := {"id":"npc_test_sleep","skill":85.0}
 	var condition := Form.ensure(veteran)
@@ -150,3 +151,30 @@ func _injury_balance_guards() -> void:
 			assert(Injuries.daily(saved,int(e["end"]),1).is_empty())
 			assert(Injuries.daily(saved,int(e["end"])+89,1).is_empty())
 	print("PASS: 400 injury episodes, duration caps, recovery, save/load, and 90-day cooldown.")
+
+# Same identity, same random stream and base ability, different streaks.
+# Temporary match feedback must never create a huge permanent skill gap.
+func _feedback_regression() -> void:
+	var total := 0.0
+	for i in range(100):
+		var hot := {"id":"npc_qa_%d"%i,"skill":85.0,"development":{"consistency":85.0}}
+		Form.ensure(hot).merge({"form":55.0,"fatigue":0.0,"confidence":50.0,"trend":0.0,"steps":0},true)
+		var cold := hot.duplicate(true)
+		for day in range(1,61):
+			Form.npc_sleep(hot,day)
+			Form.npc_sleep(cold,day)
+			Form.update(hot,"MATCH",day,1.35,true,22,true)
+			Form.update(cold,"MATCH",day,0.75,false,22,true)
+		var gap := Form.modifier(Form.ensure(hot))-Form.modifier(Form.ensure(cold))
+		assert(gap>0.0 and gap<18.0)
+		total+=gap
+		assert(float(hot["skill"])==85.0 and float(cold["skill"])==85.0)
+		# Existing careers converge too, without rewriting historical results.
+		var restored: Dictionary=JSON.parse_string(JSON.stringify(cold))
+		restored["condition"]["form"]=0.0
+		restored["condition"]["confidence"]=0.0
+		for day in range(61,81):
+			Form.npc_sleep(restored,day)
+			Form.update(restored,"MATCH",day,1.0,false,22,true)
+		assert(float(restored["condition"]["form"])>25.0)
+	print("PASS: bounded NPC form feedback; mean temporary duel-power gap ",total/100.0)

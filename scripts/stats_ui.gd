@@ -125,7 +125,7 @@ static func build_ladder(ui) -> void:
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])) if not rankings.is_empty() else "—", str(rankings[0]["name"]) if not rankings.is_empty() else "—")
-	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU RANKING / SEASON SORT SHOWS SEASON RANK", 0)
+	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU · Матчи за карьеру · WR / K/D / HS / ADR / рейтинг за последние 20 матчей" if ui.ui_language=="ru" else "EU · Career matches · WR / K/D / HS / ADR / rating: last 20 matches", 0)
 	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var controls := _row(card)
 	_picker(ui, controls, ["ALL", "ROOKIE", "SEMI-PRO", "T3", "T2", "T1", "LVL 1", "LVL 2", "LVL 3", "LVL 4", "LVL 5", "LVL 6", "LVL 7", "LVL 8", "LVL 9", "LVL 10", "ELITE"], ui.ladder_filter, func(value: String):
@@ -192,8 +192,8 @@ static func build_ladder(ui) -> void:
 				bv = float(b["matches"])
 			elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
 				var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
-				av = float(a[key]) if int(a["count"]) > 0 else -1.0
-				bv = float(b[key]) if int(b["count"]) > 0 else -1.0
+				av = float(a[key]) if int(a["count"]) > 0 and (key!="kd" or bool(a.get("kd_available",false))) else -1.0
+				bv = float(b[key]) if int(b["count"]) > 0 and (key!="kd" or bool(b.get("kd_available",false))) else -1.0
 			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
 	var page_size := 3 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
@@ -214,7 +214,11 @@ static func build_ladder(ui) -> void:
 		player_button.clip_text = true
 		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
 		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
-		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
+		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", ("%.2f" % float(entry["kd"])) if bool(entry.get("kd_available",false)) else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
+		var kd_cell := table.get_child(table.get_child_count()-4) as Label
+		if kd_cell!=null:
+			kd_cell.tooltip_text=("Последние %d матчей: %d K / %d D" if ui.ui_language=="ru" else "Last %d matches: %d K / %d D")%[int(entry["count"]),int(entry["kills"]),int(entry["deaths"])]
+			if int(entry["count"])<int(entry["sample_size"]): kd_cell.tooltip_text+="\n"+("Пропущены неполные записи." if ui.ui_language=="ru" else "Incomplete records excluded.")
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
 	var footer := _row(card)

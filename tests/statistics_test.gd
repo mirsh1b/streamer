@@ -21,6 +21,15 @@ func _initialize() -> void:
 	var detailed := FaceitWorld.stats({"history": [{"kills": 10, "deaths": 8, "damage": 1000, "rounds": 10, "rating": 1.0}, {"kills": 20, "deaths": 10, "damage": 1000, "rounds": 20, "rating": 1.4}]})
 	assert(is_equal_approx(float(detailed["adr"]), 2000.0 / 30.0))
 	assert(is_equal_approx(float(detailed["rating"]), 1.2))
+	var mixed := FaceitWorld.stats({"history":[{"kills":20,"deaths":10,"rounds":20},{"kills":99},{"kills":12,"deaths":-1},{"kills":8,"deaths":25,"rounds":20},{"kills":10,"deaths":15,"rounds":20},null]})
+	assert(int(mixed["count"])==2 and int(mixed["sample_size"])==6)
+	assert(int(mixed["kills"])==30 and int(mixed["deaths"])==25 and is_equal_approx(float(mixed["kd"]),1.2))
+	assert(not bool(FaceitWorld.stats({"history":[{"kills":5,"deaths":0}]})["kd_available"]))
+	var long_history: Array=[]
+	for i in range(5): long_history.append({"kills":40,"deaths":5})
+	for i in range(20): long_history.append({"kills":18,"deaths":20})
+	var recent_only := FaceitWorld.stats({"history":long_history})
+	assert(int(recent_only["count"])==20 and int(recent_only["kills"])==360 and int(recent_only["deaths"])==400 and is_equal_approx(float(recent_only["kd"]),0.9))
 	for i in range(205):
 		var result: Dictionary = simulator.simulate_match(career, Stats.MAPS[i % Stats.MAPS.size()], i+1)
 		var board: Array = result["scoreboard"]

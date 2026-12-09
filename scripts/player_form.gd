@@ -79,8 +79,8 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			fatigue += (7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)
 			if not npc:
 				overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
-			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
-			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
+			performance = clampf((rating-1.0)*(5.0 if npc else 11.0),-2.5 if npc else -5.0,2.5 if npc else 5.0)
+			confidence += clampf((rating-1.0)*(4.0 if npc else 9.0),-2.0 if npc else -4.0,2.0 if npc else 4.0) + ((0.4 if npc else 1.0) if won else (-0.4 if npc else -1.0))
 		"AIM_DUEL":
 			fatigue += 4.0
 			if not npc:
@@ -94,7 +94,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			performance = 1.5 if fatigue<60.0 else -2.0
 		"REST":
 			fatigue -= 32.0 if npc else 8.0
-			performance = 2.5 if npc else 0.8
+			performance = 0.8
 			confidence += (50.0-confidence)*0.04
 		"SLEEP":
 			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
@@ -113,9 +113,11 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 		s["strain"] = overload
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
+	# NPCs play many autonomous matches; weaker rating feedback prevents
+	# temporary confidence/form from outweighing permanent skill for weeks.
 	var scale := 0.25 if action=="REST" and not npc else (clampf(float(sleep_minutes)/480.0, 0.0, 1.0) if action=="SLEEP" else 1.0)
-	form += ((55.0-form)*0.09 + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
-	confidence += (50.0-confidence)*0.055
+	form += ((55.0-form)*(0.18 if npc else 0.09) + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
+	confidence += (50.0-confidence)*(0.10 if npc else 0.055)
 	s["form"] = _bound(form)
 	s["fatigue"] = fatigue
 	s["confidence"] = _bound(confidence)
