@@ -692,11 +692,17 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/statistics-1920x1080.png") == OK)
+	var live = game.get("live_world")
+	# Explicit simulated evening fixture, never created by the view itself.
+	career["calendar"]["minute"] = 19*60
+	live.ensure(career,int(career["day"]),19)
+	var old_serial := int(live.state(career)["serial"])
 	game.call("_open_live_list")
 	await process_frame
 	await process_frame
-	var live = game.get("live_world")
 	var live_games: Array = live.top_games(career)
+	assert(int(live.state(career)["serial"])==old_serial)
+	assert(game.get("page_container").find_child("LiveFilters",true,false)!=null)
 	assert(not live_games.is_empty() and live_games.size()<=8)
 	var watched: Dictionary = live_games[0]
 	_press_named(game.get("page_container"),"FaceitWatch_"+str(watched["id"]))

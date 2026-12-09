@@ -37,11 +37,18 @@ func _initialize() -> void:
 		assert(not unique.has(id))
 		unique[id] = true
 	var games := live.top_games(c)
+	var serial := int(live.state(c)["serial"])
+	live.ensure(c,1,19,["npc_0000"])
+	assert(int(live.state(c)["serial"])==serial)
+	assert(live.feed(c,"ALL").size()==games.size())
 	for i in range(1, games.size()):
 		var a: Dictionary = games[i-1]["lobby"]
 		var b: Dictionary = games[i]["lobby"]
 		assert(float(a["our_avg"]) + float(a["enemy_avg"]) >= float(b["our_avg"]) + float(b["enemy_avg"]))
 	var game: Dictionary = games[0]
+	var followed := str(game["lobby"]["ours"][0]["id"])
+	live.toggle_follow(c,followed)
+	assert(live.is_following(c,followed) and live.feed(c,"FOLLOWING").has(game))
 	live.advance(c, 1140, 9)
 	assert(int(game["rounds"]) == 3)
 	var before := live.match_result(game)
@@ -58,6 +65,7 @@ func _initialize() -> void:
 	var own_matches := int(c["matches"])
 	live.advance(c, 1149, 150)
 	assert(not live.state(c)["recent"].is_empty())
+	assert(not live.feed(c,"RECENT").is_empty())
 	var counts := live.daily_counts(c,1)
 	assert(int(counts["maps"])>0 and int(counts["rounds"])>=13*int(counts["maps"]))
 	assert(int(live.state(c)["completed_maps"])==int(counts["maps"]))

@@ -79,6 +79,7 @@ const BLUE := Color(0.30, 0.70, 0.96, 1.0)
 var career: Dictionary = {}
 var live_world := LiveFaceit.new()
 var live_watch := ""
+var live_filter := "ALL"
 var startup_complete := false
 var overview_complete := false
 var market_initialized := false
@@ -2633,6 +2634,16 @@ func _build_inbox() -> void:
 	var social_state := FaceitRules.social(career)
 	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
 	social.add_child(_button("OPEN SOCIAL", Callable(self, "_set_social_tab").bind("INVITES"), false))
+	var followed_games: Array = live_world.state(career)["follow_news"]
+	if not followed_games.is_empty():
+		var live_news := _card(page_container,"LIVE NOTIFICATIONS","",0)
+		for index in range(mini(8,followed_games.size())):
+			var item: Dictionary = followed_games[index]
+			var text := _label("%s · %s · %s" % [Calendar.date_text(int(item["day"])),str(item["name"]),str(item["map"])],13,TEXT,false)
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			live_news.add_child(text)
+			if not live_world.find_game(career,str(item["id"])).is_empty():
+				live_news.add_child(_button("WATCH",Callable(self,"_watch_live").bind(str(item["id"])),false))
 	var results := _card(page_container, "RECENT RESULTS", "", 0)
 	var history: Array = career.get("history", [])
 	for i in range(history.size() - 1, maxi(-1, history.size() - 11), -1):
@@ -3370,6 +3381,23 @@ func _open_live_list() -> void:
 	_show_page("LIVE")
 
 
+func _set_live_filter(value: String) -> void:
+	if not value in ["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"]:
+		return
+	live_filter = value
+	live_watch = ""
+	_show_page("LIVE")
+
+
+func _toggle_live_follow(id: String) -> void:
+	if match_busy or activity_busy:
+		return
+	live_world.toggle_follow(career,id)
+	if not SaveManager.save_career(career):
+		social_notice = "SAVE FAILED — progress is only in memory."
+	_show_page(active_page)
+
+
 func _watch_live(id: String) -> void:
 	if live_watch != id:
 		match_friend_notice = ""
@@ -3444,33 +3472,41 @@ func _build_live_matches() -> void:
 			var r: Dictionary = rounds[i]
 			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
 		return
-	if faceit_workspace:
-		var games := live_world.top_games(career)
-		if games.is_empty():
-			page_container.add_child(_label("No active matches. Continue time to see new games.",14,MUTED,false))
-		for game in games:
-			var lobby: Dictionary = game["lobby"]
-			var result: Dictionary = live_world.match_result(game)
-			var card := FaceitPortal.panel(self,page_container,str(lobby["map"])+" · "+("FINAL" if bool(game.get("finished",false)) else "LIVE"))
-			FaceitPortal.line(self,card,"%s  %d : %d  %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,FaceitPortal.WHITE,true)
-			FaceitPortal.line(self,card,"%.0f / %.0f AVG ELO" % [float(lobby["our_avg"]),float(lobby["enemy_avg"])],12,FaceitPortal.MUTED)
-			var watch := FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"])))
-			watch.name = "FaceitWatch_" + str(game["id"])
-			watch.disabled = match_busy or activity_busy
-			card.add_child(watch)
-		return
-	var workspace := CyberDesign.row(page_container, CyberDesign.width(self)>=850.0)
-	var dashboard = _cyber_dashboard()
-	if dashboard != null:
-		dashboard.live_list(self,workspace,true)
-		dashboard.friends(self,workspace)
-	else:
-		for game in live_world.top_games(career):
-			var lobby: Dictionary = game["lobby"]
-			var result: Dictionary = live_world.match_result(game)
-			var card := _card(workspace,str(lobby["map"]),"LIVE",0)
-			card.add_child(_label("%d : %d" % [int(result["our_score"]),int(result["enemy_score"])],20,ACCENT,true))
-			card.add_child(_button("WATCH",Callable(self,"_watch_live").bind(str(game["id"])),true))
+	var filters := HFlowContainer.new()
+	filters.name = "LiveFilters"
+	page_container.add_child(filters)
+	for key in ["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"]:
+		var tab := _button(key,Callable(self,"_set_live_filter").bind(key),live_filter==key)
+		tab.name = "LiveFilter"+key.replace(" ","")
+		filters.add_child(tab)
+	var games: Array = live_world.feed(career,live_filter)
+	var active_count := live_world.top_games(career).size()
+	page_container.add_child(_label("%s: %d · %s: %d" % [_t("LIVE MATCHES"),active_count,_t("RECENT"),live_world.state(career)["recent"].size()],12,MUTED,true))
+	if games.is_empty():
+		var empty := _label("No matching matches. Continue time or choose another filter.",14,MUTED,false)
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		page_container.add_child(empty)
+	for game in games:
+		var lobby: Dictionary = game["lobby"]
+		var result: Dictionary = live_world.match_result(game)
+		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
+		var subtitle := "%s · %.0f AVG ELO" % [_t(status),(float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0]
+		var card := _card(page_container,str(lobby["map"]),subtitle,0)
+		var score := _label("%s   %d : %d   %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,TEXT,true)
+		score.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(score)
+		var names := PackedStringArray()
+		for participant in lobby["ours"]+lobby["theirs"]:
+			if not str(participant.get("career_life",{}).get("club","")).is_empty() or FaceitRules.is_friend(career,str(participant["id"])) or live_world.is_following(career,str(participant["id"])):
+				names.append(str(participant["name"]))
+		if not names.is_empty():
+			var highlights := _label(", ".join(names),12,ACCENT,false)
+			highlights.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			card.add_child(highlights)
+		var watch := FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"]))) if faceit_workspace else _button("WATCH",Callable(self,"_watch_live").bind(str(game["id"])),true)
+		watch.name = "FaceitWatch_" + str(game["id"])
+		watch.disabled = match_busy or activity_busy
+		card.add_child(watch)
 
 
 func _choose_negotiation_style(index: int) -> void:

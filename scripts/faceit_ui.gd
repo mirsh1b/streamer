@@ -1,5 +1,6 @@
 extends RefCounted
 const Respect = preload("res://scripts/player_respect.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 const RuntimeUI = preload("res://scripts/interface_ui.gd")
 
 const AwardsUI = preload("res://scripts/awards_ui.gd")
@@ -561,6 +562,17 @@ static func profile(ui) -> void:
 		AwardsUI.profile(ui,honors,id)
 		FaceitSeasonUI.profile(ui,honors,id)
 		return
+	if id!="you":
+		var person := Accounts.owner(ui.career,id)
+		if not person.is_empty():
+			var day := int(ui.career["day"])
+			var activity_card: VBoxContainer = ui._card(left,"FACEIT ACTIVITY","",0)
+			var group := Activity.category(person)
+			activity_card.add_child(ui._label("%s · %s %d/%d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day),Activity.daily_limit(person,day)],13,WHITE,true))
+			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[group][1])],12,MUTED,false))
+			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
+			follow.disabled = ui.match_busy or ui.activity_busy
+			activity_card.add_child(follow)
 	if World.potential_account_buyer(p,recent):
 		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.localized_text(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
 	if Accounts.suspected(p,recent):

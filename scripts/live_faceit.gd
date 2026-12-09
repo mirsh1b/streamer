@@ -16,7 +16,7 @@ var simulators: Dictionary = {}
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
-	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0})
+	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0, "following": [], "follow_news": []})
 	s["carry"] = clampi(int(s["carry"]),0,ROUND_MINUTES-1)
 	career["live_faceit"] = s
 	return s
@@ -100,6 +100,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name}
 		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
+		var followed := PackedStringArray()
+		for member in ours+theirs:
+			if is_following(career,str(member["id"])):
+				followed.append(str(member["name"]))
+		if not followed.is_empty():
+			s["follow_news"].push_front({"id":id,"day":day,"name":", ".join(followed),"map":map_name})
+			while s["follow_news"].size()>30:
+				s["follow_news"].pop_back()
 		started += 1
 
 
@@ -180,6 +188,42 @@ func top_games(career: Dictionary) -> Array:
 	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["lobby"]["our_avg"]) + float(a["lobby"]["enemy_avg"]) > float(b["lobby"]["our_avg"]) + float(b["lobby"]["enemy_avg"]))
 	return games
+
+
+func is_following(career: Dictionary, id: String) -> bool:
+	return Accounts.owner_id(id) in state(career)["following"]
+
+func toggle_follow(career: Dictionary, id: String) -> void:
+	var owner := Accounts.owner_id(id)
+	var p := Accounts.owner(career,owner)
+	if p.is_empty() or owner=="you" or p.has("retired_day"):
+		return
+	var followed: Array = state(career)["following"]
+	if owner in followed:
+		followed.erase(owner)
+	elif followed.size()<40:
+		followed.append(owner)
+
+func feed(career: Dictionary, filter: String) -> Array:
+	if filter=="RECENT":
+		return state(career)["recent"].duplicate()
+	var games := top_games(career)
+	if filter=="ALL":
+		return games
+	var rows: Array = []
+	for game in games:
+		var lobby: Dictionary = game["lobby"]
+		var include := filter=="TOP ELO" and (float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0>=2500.0
+		for p in lobby["ours"]+lobby["theirs"]:
+			if filter=="FRIENDS" and Rules.is_friend(career,str(p["id"])):
+				include = true
+			if filter=="PROFESSIONALS" and not str(p.get("career_life",{}).get("club","")).is_empty():
+				include = true
+			if filter=="FOLLOWING" and is_following(career,str(p["id"])):
+				include = true
+		if include:
+			rows.append(game)
+	return rows
 
 
 func find_game(career: Dictionary, id: String) -> Dictionary:
