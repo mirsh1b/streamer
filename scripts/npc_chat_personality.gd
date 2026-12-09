@@ -5,6 +5,7 @@ extends RefCounted
 const Names = preload("res://scripts/npc_nicknames.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const Situations = preload("res://scripts/npc_dialogue_situations.gd")
+const Special = preload("res://scripts/special_npc.gd")
 const ARCHETYPES := ["CALM","COMPETITIVE","WARM","RESERVED","ANALYTICAL","IMPULSIVE","LOYAL","AMBITIOUS"]
 const CURATED := {
 	"evilarthas":["RESERVED",36,12,24],
@@ -74,8 +75,8 @@ static func party_reply_text(id: String,result: String,status: String,detail: St
 	var tone := str(traits(id)["style"])
 	var seed := (id+str(serial)+result).hash()
 	if original_name(id)=="evilarthas":
-		if result=="PARTY INVITATION ACCEPTED": return _pair("Ладно, одну сыграем. Только по делу.","Fine, one game. Keep it focused.")
-		if result=="PARTY INVITATION DECLINED": return _pair("Не, соло пойду.","Nah, I will solo queue.")
+		if result=="PARTY INVITATION ACCEPTED": return Special.voice("ACCEPT",seed)
+		if result=="PARTY INVITATION DECLINED": return Special.voice("DECLINE",seed)
 	var voice: Array = Situations.TONES.get(tone,Situations.TONES["CALM"])
 	if result=="PARTY INVITATION ACCEPTED":
 		var ru := ["го, залетел в пати","ок, я в лобби, собирай остальных","давай одну, уже в пати","я зашёл, решаем по ролям","го, готов, я в твоём лобби"]
@@ -125,11 +126,9 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 		return _pair("нормально общайся, потом поговорим" if terse else "Давай без оскорблений. Так разговор не получится.","Talk normally first." if terse else "No insults, please. We can talk later.")
 	# EvilArthas is deliberately laconic. Never promise an invitation, a win,
 	# or an online action that the real social/account system has not performed.
-	if name=="evilarthas":
-		if key=="HELLO" and status=="ONLINE":
-			return _pair("Ну, привет. Че хотел?" if warmth<65.0 else "Здорова. Нормально сыграл в прошлый раз.","Hello. What's up?" if warmth<65.0 else "Hey. Good games lately.")
-		if key=="PLAY" and status=="ONLINE":
-			return _pair("Я пока соло. По игре посмотрим.","I'm solo for now. We'll see how it goes.")
+	if name=="evilarthas" and status=="ONLINE":
+		var response := Special.voice(key,seed,warmth>=65.0)
+		if not response.is_empty(): return response
 	# Keep the named fictional personas, but use the topic-aware engine for
 	# every ordinary response, including messages sent while busy.
 	if name=="deko" and hard and status not in ["ONLINE","PARTY"] and key=="PLAY":

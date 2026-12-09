@@ -10,6 +10,7 @@ const Memories=preload("res://scripts/career_memories.gd")
 const Chemistry=preload("res://scripts/team_chemistry.gd")
 const Activity=preload("res://scripts/npc_activity.gd")
 const Art=preload("res://scripts/visual_assets.gd")
+const Chat=preload("res://scripts/npc_chat_personality.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -26,6 +27,29 @@ func _run() -> void:
 	assert(Art.character_texture(Special.ID)!=null and Art.portrait(Special.ID).get_width()==300)
 	assert(not Chemistry.willing(c,Special.ID,"npc_0000",1,1))
 	assert(Special.party_factor(90,0)>Special.party_factor(20,0))
+	for lang in ["ru","en"]:
+		var unique := {}
+		for key in Special.VOICE:
+			for n in range(6):
+				var line: String = Special.voice(str(key),n)[lang]
+				assert(not line.is_empty() and not unique.has(line))
+				unique[line]=true
+		assert(unique.size()==Special.VOICE.size()*6)
+	var cold: Dictionary={"trust":30,"tension":0}
+	var warm: Dictionary={"trust":95,"tension":0}
+	var answers := {}
+	for serial in range(50):
+		var message:=Chat.reply(Special.ID,"го faceit", "ONLINE","",cold,0.0,false,0,serial)
+		answers[message["ru"]]=true
+		assert(message["ru"] in Special.VOICE["PLAY"][0])
+		var friend_message:=Chat.reply(Special.ID,"го faceit","ONLINE","",warm,0.0,true,0,serial)
+		assert(friend_message["ru"] in Special.VOICE["PLAY_WARM"][0])
+	assert(answers.size()>=4)
+	var accepted:=Chat.party_reply_text(Special.ID,"PARTY INVITATION ACCEPTED","ONLINE","",1)
+	assert(accepted["ru"] in Special.VOICE["ACCEPT"][0])
+	var refused:=Chat.party_reply_text(Special.ID,"PARTY INVITATION DECLINED","ONLINE","",1)
+	assert(refused["ru"] in Special.VOICE["DECLINE"][0])
+	print("PASS: character dialogue ",Special.VOICE.size()*6," unique lines per language, trust and consent aware")
 	assert(Accounts.aliases_for(c,Special.ID).is_empty())
 	var before:Dictionary=p.duplicate(true)
 	var old:=c.duplicate(true)
