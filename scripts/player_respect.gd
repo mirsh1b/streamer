@@ -136,6 +136,7 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 		if parts.size()==4:
 			sanction_id = "npc_"+parts[2]
 	var penalty := 12.0 if int(bans.get(sanction_id,0))>int(c.get("day",1)) else 0.0
+	if not anonymous: penalty+=minf(60.0,30.0*float(person.get("_ac_convictions",0)))
 	if anonymous:
 		professional = 0.0
 		trophies = 0.0
