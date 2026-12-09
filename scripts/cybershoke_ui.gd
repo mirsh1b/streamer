@@ -404,6 +404,26 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		gain_line.append("%s +%.3f"%[skill_name(ui,key),float(gains.get(key,0.0))])
 	box.add_child(label(localize(ui,"Развитие: ","Skill gains: ")+" · ".join(gain_line),13,GREEN,true))
 	box.add_child(label(localize(ui,"Учитываются сохранённые сессии. Последние 20 тренировок — ниже.","Totals cover recorded sessions. Last 20 sessions below."),12,MUTED,true))
+	if not s["history"].is_empty():
+		var trend := panel(box,localize(ui,"Убийств в минуту · последние 10 сессий","Kills per minute · last 10 sessions"))
+		var bars := row(trend,5)
+		var count := mini(10,s["history"].size())
+		var peak := 1.0
+		for i in range(count):
+			var entry: Dictionary = s["history"][i]
+			peak = maxf(peak,float(entry.get("k",0))/maxf(1.0,float(entry.get("minutes",0))))
+		for i in range(count-1,-1,-1):
+			var entry: Dictionary = s["history"][i]
+			var rate := float(entry.get("k",0))/maxf(1.0,float(entry.get("minutes",0)))
+			var col := stack(bars,2)
+			col.add_child(label("%.1f"%rate,12,PURPLE))
+			var bar := ProgressBar.new()
+			bar.max_value = peak
+			bar.value = rate
+			bar.show_percentage = false
+			bar.custom_minimum_size.y = 7
+			col.add_child(bar)
+			col.add_child(label("#%d"%(int(total["sessions"])-i),11,MUTED))
 	var history := _table(box,[localize(ui,"День","Day"),localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),localize(ui,"Мин.","Min"),"K","D","K/D","HS%"],"DMHistory",220)
 	var head := history.create_item()
 	for session in s["history"]:

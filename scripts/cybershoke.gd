@@ -409,6 +409,19 @@ static func records(c: Dictionary,map_filter: String = "",weapon_filter: String 
 	return rows
 
 static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
+	# Joining halfway into a roster window can leave different sample offsets.
+	# Split at the next completed 15-minute sample rather than dropping it.
+	var cursor := end-minutes
+	while cursor<end:
+		var step := end-cursor
+		var rows: Array = state(c)["servers"][index]["rows"]
+		if rows.size()>=6:
+			for participant in rows:
+				step = mini(step,WINDOW-clampi(int(participant.get("sample_minutes",0)),0,WINDOW-1))
+		_simulate_slice(c,index,step,cursor+step)
+		cursor += step
+
+static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> void:
 	if minutes<=0:
 		return
 	var s := state(c)

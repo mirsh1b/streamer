@@ -1261,7 +1261,7 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 	var candidate := ""
 	var best := 0.0
 	for id in encounters:
-		if not encounters[id] is Dictionary or not _friend_reason(c,s,str(id)).is_empty():
+		if not encounters[id] is Dictionary or _blocked(s,str(id)) or id in s["muted"] or contact_profile(c,str(id)).is_empty():
 			continue
 		var e: Dictionary = encounters[id]
 		var wins := maxi(0,int(e.get("wins",0)))
@@ -1276,7 +1276,7 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 		contact["last_day"] = day
 		known[id] = contact
 		var rate := float(wins)/float(wins+losses)
-		if int(contact["days"])>=2 and wins>=5 and rate>=0.48:
+		if int(contact["days"])>=2 and wins>=5 and rate>=0.48 and _friend_reason(c,s,str(id)).is_empty():
 			var score := rate+minf(0.2,float(contact["days"])*0.02)
 			if score>best:
 				best = score

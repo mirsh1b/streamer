@@ -1,0 +1,97 @@
+extends SceneTree
+const DM = preload("res://scripts/cybershoke.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const Form = preload("res://scripts/player_form.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _snap(name: String) -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	assert(image!=null and not image.is_empty())
+	assert(image.save_png(ProjectSettings.globalize_path("res://test-output/"+name+".png"))==OK)
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://dm_ui_probe_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"DMProbe","elo":1550,"day":12}))
+	file.close()
+	root.mode = Window.MODE_WINDOWED
+	root.size = Vector2i(1280,720)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	var deadline := Time.get_ticks_msec()+90000
+	while not bool(game.get("startup_complete")) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(bool(game.get("startup_complete")))
+	game.set("clock_running",false)
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	await process_frame
+	var c: Dictionary = game.get("career")
+	Calendar.state(c)["minute"] = 20*60
+	Calendar.state(c)["energy"] = 100
+	Form.ensure(c)["fatigue"] = 0.0
+	game.call("_show_page","CYBERSHOKE")
+	await process_frame
+	var body := game.get("page_container") as Control
+	assert(body.find_child("DMScoreboard",true,false)!=null)
+	var count := body.find_child("DMCount0",true,false) as Label
+	assert(count!=null and count.text.contains("PRO"))
+	await _snap("dm-servers")
+	game.call("_dm_tab","RECORDS")
+	await process_frame
+	var filters := ["DMRecordMap","DMRecordWeapon","DMRecordPeriod","DMRecordLevel"]
+	for key in filters:
+		assert(body.find_child(key,true,false) is OptionButton)
+	var map_picker := body.find_child("DMRecordMap",true,false) as OptionButton
+	map_picker.select(2)
+	map_picker.item_selected.emit(2)
+	await _snap("dm-records")
+	game.call("_dm_tab","PERSONAL")
+	await process_frame
+	assert(body.find_child("DMHistory",true,false)!=null)
+	await _snap("dm-personal-empty")
+	game.call("_dm_tab","SUBSCRIPTIONS")
+	await process_frame
+	assert(body.find_child("DMPlan_PREMIUM",true,false)!=null)
+	await _snap("dm-subscriptions")
+	game.call("_dm_tab","SERVERS")
+	var index := -1
+	for i in range(DM.MAPS.size()):
+		if DM.can_join(c,i) and DM.state(c)["servers"][i]["rows"].size()>=2:
+			index = i
+			break
+	assert(index>=0)
+	game.call("_dm_select",index)
+	game.set("match_pacing_scale",0.05)
+	game.call("_dm_enter",false)
+	deadline = Time.get_ticks_msec()+90000
+	while int(DM.state(c)["session"].get("minutes",0))<15 and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(int(DM.state(c)["session"].get("minutes",0))>=15)
+	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==7)
+	await _snap("dm-connected")
+	game.call("_dm_leave")
+	deadline = Time.get_ticks_msec()+90000
+	while bool(game.get("activity_busy")) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(not bool(game.get("activity_busy")))
+	assert(DM.personal(c)["sessions"]>=1)
+	game.call("_dm_tab","PERSONAL")
+	await process_frame
+	assert(body.find_child("DMHistory",true,false)!=null)
+	await _snap("dm-personal")
+	print("PASS: actual CYBERSHOKE tabs, filters and training session")
+	game.queue_free()
+	await process_frame
+	var music := root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+	quit()

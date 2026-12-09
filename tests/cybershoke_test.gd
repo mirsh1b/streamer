@@ -124,6 +124,19 @@ func _run() -> void:
 	assert(DM.npc_minutes(npc,int(c["day"]))==mini(DM.NPC_DM_LIMIT,practice_before+15))
 	assert(DM.personal(c)["sessions"]==1 and DM.personal(c)["minutes"]==30)
 	assert(DM.personal(restored)["sessions"]==1)
+	var npc_probe := {"id":"dm_test_npc","name":"DM Test","skill":35.0,"elo":650}
+	var data := Attr.ensure(npc_probe)
+	for key in Attr.MECHANICS:
+		data["attributes"][key] = 25.0
+	var old_spray := float(data["attributes"]["spray"])
+	DM._npc_load(npc_probe,"AK-47","SPRAY",2,15,10)
+	assert(float(data["attributes"]["spray"])>old_spray)
+	assert(float(data["attributes"]["movement"])==25.0)
+	DM._npc_load(npc_probe,"AK-47","SPRAY",2,90,10)
+	var capped := float(data["attributes"]["spray"])
+	DM._npc_load(npc_probe,"AK-47","SPRAY",2,15,10)
+	assert(is_equal_approx(float(data["attributes"]["spray"]),capped))
+	assert(DM.npc_minutes(npc_probe,2)==DM.NPC_DM_LIMIT and DM.npc_minutes(npc_probe,3)==0)
 	print("PASS: NPC load and persistent personal totals")
 	print("PASS: cap=20, unique NPCs, shared presence, reserve slots, balance, 30 min K/D=",result["k"],"/",result["d"],", energy=90, gain=",result["gain"],", records=",DM.records(c).size(),", 85 vs 35 OVR duel wins=",wins,"/10000; evening/night target=",peak,"/",night)
 	quit()
