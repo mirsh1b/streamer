@@ -1,0 +1,198 @@
+extends RefCounted
+
+const Data = preload("res://scripts/game_data.gd")
+const Pro = preload("res://scripts/pro_career.gd")
+const Sim = preload("res://scripts/match_simulator.gd")
+const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
+const INTERVAL := 14
+const PURSES := [6000, 30000, 120000]
+const TITLES := ["Challenger Cup", "Masters Cup", "Premier Cup"]
+const PAIRS := [[0, 1], [1, 2], [0, 2]]
+
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c.get("tournaments", {})
+	if s.is_empty():
+		var today := int(c.get("day", 1))
+		s = {"next_start": today + 2, "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
+		for tier in Data.scene_rosters():
+			for t in tier["teams"]:
+				s["clubs"][t["tag"]] = {"points": 0, "titles": 0, "series": 0, "wins": 0, "maps_won": 0, "maps_lost": 0, "prize": 0}
+		c["tournaments"] = s
+	return s
+
+static func rankings(c: Dictionary) -> Array:
+	var s := state(c)
+	var rows: Array = []
+	for tier in Data.scene_rosters():
+		for team in tier["teams"]:
+			var row: Dictionary = s["clubs"][team["tag"]].duplicate()
+			row["tag"] = team["tag"]
+			row["name"] = team["name"]
+			row["tier"] = tier["tier"]
+			row["rating"] = team["rating"]
+			rows.append(row)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["points"]) != int(b["points"]):
+			return int(a["points"]) > int(b["points"])
+		if int(a["titles"]) != int(b["titles"]):
+			return int(a["titles"]) > int(b["titles"])
+		if int(a["rating"]) != int(b["rating"]):
+			return int(a["rating"]) > int(b["rating"])
+		return str(a["tag"]) < str(b["tag"]))
+	for i in range(rows.size()):
+		rows[i]["rank"] = i + 1
+	return rows
+
+static func _start(s: Dictionary, day: int) -> void:
+	s["edition"] = int(s["edition"]) + 1
+	s["next_start"] = day + INTERVAL
+	s["events"] = []
+	var divisions := Data.scene_rosters()
+	for i in range(divisions.size()):
+		var tags: Array = []
+		var table := {}
+		for t in divisions[i]["teams"]:
+			var tag: String = t["tag"]
+			tags.append(tag)
+			table[tag] = {"wins": 0, "losses": 0, "round_diff": 0}
+		s["events"].append({"name": TITLES[i], "tier": divisions[i]["tier"], "edition": s["edition"], "start": day, "prize": PURSES[i], "teams": tags, "table": table, "matches": [], "finalists": [], "champion": "", "runner_up": "", "finished": false})
+
+static func standings(event: Dictionary) -> Array:
+	var tags: Array = event["teams"].duplicate()
+	var table: Dictionary = event["table"]
+	tags.sort_custom(func(a: String, b: String) -> bool:
+		if int(table[a]["wins"]) != int(table[b]["wins"]):
+			return int(table[a]["wins"]) > int(table[b]["wins"])
+		if int(table[a]["round_diff"]) != int(table[b]["round_diff"]):
+			return int(table[a]["round_diff"]) > int(table[b]["round_diff"])
+		return a < b)
+	return tags
+
+static func _starter(c: Dictionary, a: String, b: String, day: int) -> String:
+	var p := Pro.state(c)
+	var contract: Dictionary = p["contract"]
+	var tag := str(contract.get("tag", ""))
+	if (tag == a or tag == b) and int(p["bench_since"]) == 0 and day < int(contract.get("end", 0)) and day >= int(contract.get("start", 0)):
+		return tag
+	return ""
+
+static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day: int, final: bool) -> Dictionary:
+	var player_tag := _starter(c, a, b, day)
+	# Orient the actual engine with the player's club on side A.
+	if player_tag == b:
+		var swap := a
+		a = b
+		b = swap
+	var first := Pro.team(a)
+	var second := Pro.team(b)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%d/%s/%s/%s" % [day, event["tier"], a, b]).hash()
+	var wins_a := 0
+	var wins_b := 0
+	var round_diff := 0
+	var maps: Array = []
+	var target := 2 if final else 1
+	while wins_a < target and wins_b < target:
+		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
+		var a_score: int
+		var b_score: int
+		if not player_tag.is_empty():
+			var ours := Pro.lineup(c, first, true)
+			var theirs := Pro.lineup(c, second, false)
+			var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs)}
+			var result := Sim.new().simulate_match(c, map_name, int(rng.randi()), lobby)
+			a_score = int(result["our_score"])
+			b_score = int(result["enemy_score"])
+			result["opponent"] = second["name"]
+			Pro.record(c, false, result)
+			if not Pro.state(c)["history"].is_empty():
+				Pro.state(c)["history"][0]["tournament"] = event["name"]
+		else:
+			var chance := clampf(0.5 + float(int(first["rating"]) - int(second["rating"])) * 0.035, 0.2, 0.8)
+			var won := rng.randf() < chance
+			var loser_score := rng.randi_range(5, 11)
+			a_score = 13 if won else loser_score
+			b_score = loser_score if won else 13
+		wins_a += int(a_score > b_score)
+		wins_b += int(b_score > a_score)
+		round_diff += a_score - b_score
+		maps.append({"map": map_name, "a": a_score, "b": b_score})
+	var winner := a if wins_a > wins_b else b
+	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": final, "player_tag": player_tag}
+
+static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
+	event["matches"].append(match_data)
+	var a: String = match_data["a"]
+	var b: String = match_data["b"]
+	var winner: String = match_data["winner"]
+	for tag in [a, b]:
+		var club: Dictionary = s["clubs"][tag]
+		club["series"] = int(club["series"]) + 1
+		club["wins"] = int(club["wins"]) + int(tag == winner)
+		club["maps_won"] = int(club["maps_won"]) + int(match_data["a_maps"] if tag == a else match_data["b_maps"])
+		club["maps_lost"] = int(club["maps_lost"]) + int(match_data["b_maps"] if tag == a else match_data["a_maps"])
+		if not bool(match_data["final"]):
+			var row: Dictionary = event["table"][tag]
+			row["wins"] = int(row["wins"]) + int(tag == winner)
+			row["losses"] = int(row["losses"]) + int(tag != winner)
+			row["round_diff"] = int(row["round_diff"]) + int(match_data["round_diff"] if tag == a else -int(match_data["round_diff"]))
+
+static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final: Dictionary) -> void:
+	var champion: String = final["winner"]
+	var runner: String = final["b"] if final["a"] == champion else final["a"]
+	e["champion"] = champion
+	e["runner_up"] = runner
+	e["finished"] = true
+	var tier_weight := Pro.TIERS.find(e["tier"]) + 1
+	var played_tags := {}
+	for m in e["matches"]:
+		if not str(m["player_tag"]).is_empty():
+			played_tags[m["player_tag"]] = true
+	for tag in e["teams"]:
+		var club: Dictionary = s["clubs"][tag]
+		var share := 0.60 if tag == champion else (0.30 if tag == runner else 0.10)
+		var prize := roundi(float(e["prize"]) * share)
+		club["prize"] = int(club["prize"]) + prize
+		club["points"] = int(club["points"]) + (100 if tag == champion else (60 if tag == runner else 25)) * tier_weight
+		if tag == champion:
+			club["titles"] = int(club["titles"]) + 1
+		# A player receives one share only if he represented this club in the event.
+		if played_tags.has(tag):
+			var personal := roundi(prize * 0.15)
+			var p := Pro.state(c)
+			p["balance"] = int(p["balance"]) + personal
+			s["player_prize"] = int(s["player_prize"]) + personal
+			s["player_titles"] = int(s["player_titles"]) + int(tag == champion)
+			Pro.note(c, "%s / %s: tournament prize $%d." % [e["name"], tag, personal])
+	s["archive"].push_front(e.duplicate(true))
+	while s["archive"].size() > 30:
+		s["archive"].pop_back()
+
+static func advance(c: Dictionary) -> void:
+	var s := state(c)
+	var today := int(c["day"])
+	for day in range(int(s["last_day"]) + 1, today + 1):
+		if day >= int(s["next_start"]):
+			_start(s, day)
+		for event in s["events"]:
+			if bool(event["finished"]):
+				continue
+			var stage := day - int(event["start"])
+			if stage >= 0 and stage < PAIRS.size():
+				var pair: Array = PAIRS[stage]
+				_record(s, event, _series(c, event, event["teams"][pair[0]], event["teams"][pair[1]], day, false))
+			elif stage == 3:
+				var ordered := standings(event)
+				event["finalists"] = ordered.slice(0, 2)
+				var result := _series(c, event, ordered[0], ordered[1], day, true)
+				_record(s, event, result)
+				_finish(c, s, event, result)
+		s["last_day"] = day
+
+static func upcoming(c: Dictionary) -> int:
+	var s := state(c)
+	var today := int(c["day"])
+	for e in s["events"]:
+		if not bool(e["finished"]):
+			return today + 1
+	return int(s["next_start"])

@@ -6,13 +6,17 @@ const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
 const SQUAD_NAMES := ["f0x", "mellow", "rune", "vex"]
-const COUNTRIES := ["FI", "SE", "PL", "DE", "UA", "FR", "DK", "CZ", "GB", "NO", "NL", "ES"]
+const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
 
 static func ensure_world(career: Dictionary) -> void:
 	var players: Array = career.get("faceit_players", [])
 	if players.size() == POPULATION:
+		if str(players[0].get("country", "")) != "EU" or not bool(career.get("single_region_migrated", false)):
+			for p in players:
+				p["country"] = "EU"
+			career["single_region_migrated"] = true
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -60,6 +64,7 @@ static func ensure_world(career: Dictionary) -> void:
 			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
 		generated.append(player)
 	career["faceit_players"] = generated
+	career["single_region_migrated"] = true
 
 static func player_profile(career: Dictionary) -> Dictionary:
 	return {"id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
@@ -174,7 +179,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			best_b = remaining
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
-	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": ["FINLAND", "GERMANY", "SWEDEN", "POLAND"][rng.randi_range(0, 3)], "wide": wide, "search_range": search_range}
+	return {"ours": _snapshot(best_a, ranks), "theirs": _snapshot(best_b, ranks), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true), "loss": reward(our_avg, enemy_avg, false), "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range}
 
 static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
@@ -316,4 +321,4 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 		return {}
 	var a := average(teams[0])
 	var b := average(teams[1])
-	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": previous["server"], "wide": true, "rematch": true}
+	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true), "loss": reward(a,b,false), "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true}

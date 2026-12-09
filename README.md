@@ -64,3 +64,7 @@ The offline hub includes levels 1–10 and Elite at 3000 ELO, expanding queue ra
 ## Interface refresh
 
 The career hub and main menu share a desktop palette and native control theme. Existing visual assets, map cards, profiles and FACEIT 2.0 systems are preserved. The hub adds a career inbox, an overview Elo graph and direct access to social and profile pages. The menu and hub support English/Russian core interface labels, 90–110% UI scale and optional transitions in a separate `user://next_round_ui.cfg`. Russian localization is partial; dynamic reports and some descriptive text remain in English. Desktop regression coverage targets 720p, 900p, 1080p, 1440p and 2160p.
+
+## EU competitive circuit
+
+All competitors share one EU ladder and one EU Central server. Country and regional ranking controls are removed; existing career ratings and histories are retained. The nine clubs compete in recurring T3 Challenger, T2 Masters and T1 Premier Cups every 14 career days. Three BO1 group matches determine two BO3 finalists. Club points, wins, titles and prizes persist in each save. Signed starters participate in scheduled matches through the match engine; other series are simulated. A participating player receives 15% of the club's prize. Tournament results do not alter FACEIT Elo.

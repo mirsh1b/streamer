@@ -43,14 +43,14 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 25
-		if table.columns == 12 or table.columns == 11:
-			var widths: Array = [48, 120, 60, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.columns == 12 else [138, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
+		if table.columns == 11:
+			var widths: Array = [48, 120, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.has_meta("ladder") else [138, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
 			var column := table.get_child_count() % table.columns
 			label.custom_minimum_size.x = float(widths[column])
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			label.tooltip_text = str(values[i])
 			label.mouse_filter = Control.MOUSE_FILTER_PASS
-			if column >= (4 if table.columns == 12 else 2):
+			if column >= (3 if table.has_meta("ladder") else 2):
 				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		table.add_child(label)
@@ -66,18 +66,14 @@ static func build_ladder(ui) -> void:
 		if entry["id"] == "you":
 			own_rank = int(entry["rank"])
 			break
-	ui._add_page_header("COMPETITIVE / GLOBAL RANKINGS", "The ladder never stands still.", "Offline fictional ladder. Other players' ratings evolve after each career day. Recent statistics cover up to 20 games.")
+	ui._add_page_header("COMPETITIVE / EU RANKINGS", "The ladder never stands still.", "Offline fictional ladder. Other players' ratings evolve after each career day. Recent statistics cover up to 20 games.")
 	var overview := _grid(ui.page_container, 4)
 	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, "of %d players" % rankings.size())
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])), str(rankings[0]["name"]))
-	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "RANK IS GLOBAL OR REGIONAL / SEASON SORT SHOWS SEASON RANK", 0)
+	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU RANKING / SEASON SORT SHOWS SEASON RANK", 0)
 	var controls := _row(card)
-	_picker(ui, controls, Rules.REGIONS, ui.ladder_region, func(value: String):
-		ui.ladder_region = value
-		ui.ladder_page = 0
-		ui._show_page("LADDER"))
 	_picker(ui, controls, ["ALL", "ROOKIE", "SEMI-PRO", "T3", "T2", "T1", "LVL 1", "LVL 2", "LVL 3", "LVL 4", "LVL 5", "LVL 6", "LVL 7", "LVL 8", "LVL 9", "LVL 10", "ELITE"], ui.ladder_filter, func(value: String):
 		ui.ladder_filter = value
 		ui.ladder_page = 0
@@ -88,7 +84,7 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"))
 	controls = _row(card)
 	var search := LineEdit.new()
-	search.placeholder_text = ui._t("Find player or country")
+	search.placeholder_text = ui._t("Find player")
 	search.text = ui.ladder_search
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.custom_minimum_size = Vector2(160, 40)
@@ -102,27 +98,21 @@ static func build_ladder(ui) -> void:
 	controls.add_child(ui._button("SEARCH", apply, false))
 	controls.add_child(ui._button("RESET", func():
 		ui.ladder_search = ""
-		ui.ladder_region = "ALL"
 		ui.ladder_filter = "ALL"
 		ui.ladder_sort = "ELO"
 		ui.ladder_page = 0
 		ui._show_page("LADDER"), false))
-	var season_rows: Array = rankings.filter(func(p: Dictionary) -> bool: return ui.ladder_region == "ALL" or p["country"] == ui.ladder_region)
+	var season_rows: Array = rankings.duplicate()
 	season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
 	var season_ranks := {}
 	for i in range(season_rows.size()):
 		season_ranks[season_rows[i]["id"]] = i+1
 	var filtered: Array = []
-	var region_rank := 0
 	for entry in rankings:
-		if ui.ladder_region != "ALL" and entry["country"] != ui.ladder_region:
-			continue
-		region_rank += 1
-		entry["region_rank"] = region_rank
 		if ui.ladder_filter != "ALL" and entry["tier"] != ui.ladder_filter and entry["level"] != ui.ladder_filter and not (ui.ladder_filter == "LVL 10" and entry["level"] == "ELITE"):
 			continue
 		var search_term: String = ui.ladder_search.to_lower()
-		if not search_term.is_empty() and not (str(entry["name"]) + " " + str(entry["country"])).to_lower().contains(search_term):
+		if not search_term.is_empty() and not str(entry["name"]).to_lower().contains(search_term):
 			continue
 		filtered.append(entry)
 	var sort_mode: String = ui.ladder_sort
@@ -145,22 +135,23 @@ static func build_ladder(ui) -> void:
 		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
 	var pages := maxi(1, ceili(float(filtered.size()) / 12.0))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
-	var table := _grid(card, 12)
+	var table := _grid(card, 11)
+	table.set_meta("ladder", true)
 	table.add_theme_constant_override("h_separation", 7)
-	_cells(ui, table, ["RANK", "PLAYER", "REGION", "LEVEL", "ELO", "SEASON", "PLAYED", "WR %", "K/D", "HS %", "ADR", "RATING"], MUTED, true)
+	_cells(ui, table, ["RANK", "PLAYER", "LEVEL", "ELO", "SEASON", "PLAYED", "WR %", "K/D", "HS %", "ADR", "RATING"], MUTED, true)
 	var offset := int(ui.ladder_page) * 12
 	for i in range(offset, mini(offset + 12, filtered.size())):
 		var entry: Dictionary = filtered[i]
 		var played := int(entry["matches"])
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE
-		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else (entry["rank"] if ui.ladder_region == "ALL" else entry["region_rank"]))], color)
+		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 31)
 		player_button.clip_text = true
 		player_button.tooltip_text = str(entry["name"])
 		table.add_child(player_button)
-		_cells(ui, table, [entry["country"], entry["level"], str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
+		_cells(ui, table, [entry["level"], str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
 	var footer := _row(card)
@@ -177,7 +168,6 @@ static func build_ladder(ui) -> void:
 	footer.add_child(next)
 	footer.add_child(ui._button("MY POSITION", func():
 		ui.ladder_filter = "ALL"
-		ui.ladder_region = "ALL"
 		ui.ladder_search = ""
 		ui.ladder_sort = "ELO"
 		ui.ladder_page = floori(float(own_rank-1) / 12.0)

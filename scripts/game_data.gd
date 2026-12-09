@@ -21,7 +21,9 @@ static func fresh_career() -> Dictionary:
 		"peak_elo": 650,
 		"pro_career": {},
 		"faceit_social": {},
-		"faceit_season": {}
+		"faceit_season": {},
+		"tournaments": {},
+		"single_region_migrated": false
 	}
 
 
@@ -52,7 +54,7 @@ static func scene_rosters() -> Array[Dictionary]:
 		{
 			"tier": "T3",
 			"threshold": 1400,
-			"subtitle": "REGIONAL CIRCUIT",
+			"subtitle": "CHALLENGER CIRCUIT",
 			"teams": [
 				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sable", "players": ["sable", "m1st", "kairo", "wisp", "nori"]},
 				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "m1st", "players": ["m1st", "sora", "daze", "orbit", "moss"]},
@@ -72,7 +74,7 @@ static func scene_rosters() -> Array[Dictionary]:
 		{
 			"tier": "T1",
 			"threshold": 2100,
-			"subtitle": "INTERNATIONAL STAGE",
+			"subtitle": "PREMIER STAGE",
 			"teams": [
 				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "kaizen", "players": ["kaizen", "vanta", "synn", "reign", "atlas"]},
 				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "vega", "players": ["vega", "fable", "kaze", "rune", "sol"]},

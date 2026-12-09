@@ -4,9 +4,9 @@ const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
 const SEASON_DAYS := 90
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-const SERVERS = ["FINLAND", "GERMANY", "SWEDEN", "POLAND"]
+const SERVERS = ["EU CENTRAL"]
 const SEARCH_RANGES = [100, 200, 400, 800, 1600, 999999]
-const REGIONS = ["ALL", "FI", "SE", "PL", "DE", "UA", "FR", "DK", "CZ", "GB", "NO", "NL", "ES"]
+const REGIONS = ["ALL"]
 
 static func level(elo: int) -> int:
 	for i in range(LEVEL_MAX.size()):
@@ -27,10 +27,11 @@ static func personality(id: String) -> String:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {})
-	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "PL", "last_invite_day": 0}
+	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0}
 	for key in defaults:
 		if not s.has(key):
 			s[key] = defaults[key]
+	s["country"] = "EU"
 	career["faceit_social"] = s
 	return s
 
@@ -94,7 +95,7 @@ static func vote(lobby: Dictionary, map_vote: String, server_vote: String, rng: 
 		if p["id"] == "you":
 			continue
 		var m: String = MAPS[absi(str(p["id"]).hash()) % MAPS.size()] if rng.randf() < 0.65 else MAPS[rng.randi_range(0, MAPS.size()-1)]
-		var server: String = {"FI":"FINLAND","SE":"SWEDEN","PL":"POLAND","DE":"GERMANY","DK":"SWEDEN","NO":"SWEDEN","UA":"POLAND","CZ":"POLAND"}.get(p.get("country", ""), "GERMANY")
+		var server: String = SERVERS[0]
 		if rng.randf() < 0.25:
 			server = SERVERS[rng.randi_range(0, SERVERS.size()-1)]
 		maps[m] += 1

@@ -13,6 +13,8 @@ const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
+const Tournaments = preload("res://scripts/tournaments.gd")
+const TournamentUI = preload("res://scripts/tournament_ui.gd")
 
 const BG := InterfaceUI.BG
 const SIDEBAR := InterfaceUI.SIDEBAR
@@ -53,10 +55,7 @@ var room_score_label: Label
 var room_phase_label: Label
 var accept_dialog: ConfirmationDialog
 var ladder_page := 0
-var ladder_region := "ALL"
-var server_vote := "GERMANY"
 var vote_map: OptionButton
-var vote_server: OptionButton
 var profile_id := "you"
 var profile_return := "LADDER"
 var ladder_filter := "ALL"
@@ -101,6 +100,7 @@ func _ready() -> void:
 	FaceitRules.sync_season(career)
 	ProCareer.state(career)
 	ProCareer.scout(career)
+	Tournaments.state(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = str(prefs["language"])
@@ -176,6 +176,7 @@ func _build_shell() -> void:
 		{"id": "LADDER", "label": "06   FACEIT LADDER"},
 		{"id": "STATS", "label": "07   STATISTICS"},
 		{"id": "CAREER", "label": "08   TRANSFERS"},
+		{"id": "TOURNAMENTS", "label": "12   TOURNAMENTS"},
 		{"id": "SOCIAL", "label": "09   SOCIAL"},
 		{"id": "INBOX", "label": "10   INBOX"},
 		{"id": "MENU", "label": "11   INTERFACE"}
@@ -309,6 +310,12 @@ func _show_page(page_id: String) -> void:
 		"STATS":
 			top_title.text = "CAREER ANALYTICS"
 			StatsUI.build_stats(self)
+		"TOURNAMENTS":
+			top_title.text = "TOURNAMENT CENTRE"
+			TournamentUI.build(self)
+		"CLUBS":
+			top_title.text = "CLUB RANKINGS"
+			TournamentUI.clubs(self)
 		"CAREER":
 			top_title.text = "CAREER & TRANSFERS"
 			_build_career()
@@ -591,8 +598,10 @@ func _build_roster() -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "A fictional competitive ecosystem with regional, advanced and international teams. Earn the rating to enter each tier.")
+	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
 
+	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
+	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = GameData.scene_rosters()
 	var tier_row := HBoxContainer.new()
@@ -653,6 +662,20 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	card.add_child(button)
 
 
+func _tournament_day() -> void:
+	if match_busy:
+		return
+	career["day"] = int(career["day"]) + 1
+	FaceitWorld.advance_world(career)
+	ProCareer.tick(career)
+	Tournaments.advance(career)
+	FaceitRules.sync_season(career)
+	var saved := SaveManager.save_career(career)
+	_show_page("TOURNAMENTS")
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+
+
 func _train(category: String) -> void:
 	if match_busy:
 		return
@@ -662,6 +685,7 @@ func _train(category: String) -> void:
 	career["day"] = int(career.get("day", 1)) + 1
 	FaceitWorld.advance_world(career)
 	ProCareer.tick(career, 6)
+	Tournaments.advance(career)
 	FaceitRules.sync_season(career)
 	var saved: bool = SaveManager.save_career(career)
 	_show_page("TRAINING")
@@ -719,7 +743,7 @@ func _run_match() -> void:
 
 
 func _offer_match(token: int) -> void:
-	match_status = "Match found · choose map and server, then accept."
+	match_status = "Match found · choose map, then accept."
 	if is_instance_valid(match_status_label):
 		match_status_label.text = match_status
 	accept_dialog = ConfirmationDialog.new()
@@ -735,12 +759,7 @@ func _offer_match(token: int) -> void:
 		vote_map.add_item(option)
 	vote_map.select(maxi(0, FaceitRules.MAPS.find(selected_map)))
 	layout.add_child(vote_map)
-	layout.add_child(_label("SERVER VOTE", 12, MUTED, true))
-	vote_server = OptionButton.new()
-	for option in FaceitRules.SERVERS:
-		vote_server.add_item(option)
-	vote_server.select(maxi(0, FaceitRules.SERVERS.find(server_vote)))
-	layout.add_child(vote_server)
+	layout.add_child(_label("SERVER  ·  EU CENTRAL", 12, MUTED, true))
 	accept_dialog.add_child(layout)
 	accept_dialog.confirmed.connect(_accept_match)
 	accept_dialog.canceled.connect(_decline_match)
@@ -762,7 +781,6 @@ func _close_accept_dialog() -> void:
 		accept_dialog.queue_free()
 	accept_dialog = null
 	vote_map = null
-	vote_server = null
 
 
 func _cancel_search() -> void:
@@ -789,11 +807,9 @@ func _accept_match() -> void:
 	var map_choice := selected_map
 	if is_instance_valid(vote_map):
 		map_choice = vote_map.get_item_text(vote_map.selected)
-	if is_instance_valid(vote_server):
-		server_vote = vote_server.get_item_text(vote_server.selected)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	FaceitRules.vote(pending_lobby, map_choice, server_vote, rng)
+	FaceitRules.vote(pending_lobby, map_choice, "EU CENTRAL", rng)
 	queue_generation += 1
 	_close_accept_dialog()
 	room_open = true
@@ -992,20 +1008,13 @@ func _respond_invite(id: String, accept: bool) -> void:
 	_show_page(active_page)
 
 
-func _set_country(country: String) -> void:
-	if match_busy or country not in FaceitWorld.COUNTRIES:
-		return
-	FaceitRules.social(career)["country"] = country
-	SaveManager.save_career(career)
-	_show_page(active_page)
-
-
 func _finish_match(result: Dictionary) -> void:
 	if pending_lobby.is_empty() or not match_busy or not room_open:
 		return
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	Tournaments.advance(career)
 	room_result = result
 	pending_lobby = {}
 	room_round = result["rounds"].size()
@@ -1099,7 +1108,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	card.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
 	card.add_child(row)
-	var nickname := _profile_button(str(p["id"]), "%s  %s%s" % [p["country"], p["name"], " · YOU" if p["id"] == "you" else ""], 36)
+	var nickname := _profile_button(str(p["id"]), "%s%s" % [p["name"], " · YOU" if p["id"] == "you" else ""], 36)
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
@@ -1361,6 +1370,7 @@ func _career_action(action: String, tag: String = "") -> void:
 			ProCareer.decline(career)
 		"renew":
 			ProCareer.renew(career)
+	Tournaments.advance(career)
 	var saved := SaveManager.save_career(career)
 	_show_page("CAREER")
 	if not saved:
@@ -1407,7 +1417,8 @@ func _build_career() -> void:
 			_career_line(club, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
 			club.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 		else:
-			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", true)
+			club.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), true))
+			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", false)
 		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
 			_career_button(club, "RENEW CONTRACT", "renew")
 	var market := _card(page_container, "TRANSFER INBOX", "INVITATIONS / TRIALS / OFFERS", 120)

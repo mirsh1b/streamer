@@ -50,14 +50,6 @@ static func social(ui) -> void:
 	ui.page_container.add_child(actions)
 	actions.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
 	actions.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), true))
-	var region: VBoxContainer = ui._card(ui.page_container, "YOUR REGION", "USED BY REGIONAL RANKINGS", 0)
-	var select := OptionButton.new()
-	for country in World.COUNTRIES:
-		select.add_item(country)
-	select.select(maxi(0, World.COUNTRIES.find(state["country"])))
-	select.disabled = ui.match_busy
-	select.item_selected.connect(func(i: int): ui._set_country(World.COUNTRIES[i]))
-	region.add_child(select)
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	if state["invites"].is_empty():
 		inbox.add_child(ui._label("No invitations. Friendly teammates may invite you after a match.", 12, MUTED, false))
@@ -111,14 +103,11 @@ static func profile(ui) -> void:
 	var elo := int(p["elo"])
 	var recent := World.stats(p)
 	var rank := 0
-	var regional_rank := 0
 	for entry in World.ladder(ui.career):
 		rank += 1
-		if entry["country"] == p["country"]:
-			regional_rank += 1
 		if entry["id"] == id:
 			break
-	ui._add_page_header("FACEIT / PLAYER PROFILE", str(p["name"]), "%s  ·  %s  ·  Global #%d  ·  %s #%d" % [p["country"], Rules.label(elo), rank, p["country"], regional_rank])
+	ui._add_page_header("FACEIT / PLAYER PROFILE", str(p["name"]), "EU  ·  %s  ·  Rank #%d" % [Rules.label(elo), rank])
 	var portrait: VBoxContainer = ui._card(ui.page_container, "PLAYER IDENTITY", "MALE COMPETITOR / FACEIT", 0)
 	var identity := HBoxContainer.new()
 	portrait.add_child(identity)
@@ -127,7 +116,7 @@ static func profile(ui) -> void:
 	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.add_child(info_column)
 	info_column.add_child(ui._label(str(p["name"]), 28, WHITE, true))
-	info_column.add_child(ui._label("%d ELO  ·  GLOBAL #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
+	info_column.add_child(ui._label("%d ELO  ·  EU #%d  ·  %s" % [elo, rank, Rules.label(elo)], 16, GREEN, true))
 	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
 	var cards := GridContainer.new()
 	cards.columns = 4
@@ -160,7 +149,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	for line in result.get("team_chat", []):
 		card.add_child(ui._label(str(line), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
-	for key in ["map_votes", "server_votes"]:
+	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
 		if not values.is_empty():
 			var parts := PackedStringArray()

@@ -21,7 +21,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -32,6 +32,12 @@ func _run() -> void:
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
 	root.size = Vector2i(1920, 1080)
+	game.call("_show_page", "TOURNAMENTS")
+	await create_timer(0.25).timeout
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/tournaments-1920x1080.png") == OK)
 	game.call("_show_page", "MENU")
 	game.call("_set_ui_preferences", "ru", 0.9, false, true)
 	await process_frame
