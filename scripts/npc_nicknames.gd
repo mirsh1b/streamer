@@ -119,8 +119,16 @@ static func migrate(career: Dictionary) -> void:
 			if record is Dictionary:
 				reserved[str(record.get("name","")).to_lower()] = true
 	reserved[str(career.get("player_name","ROOKIE")).to_lower()] = true
+	for key in ["retired", "retired_aliases"]:
+		for p in career.get("npc_generations", {}).get(key, {}).values():
+			reserved[str(p.get("name", "")).to_lower()] = true
+	for p in career.get("faceit_players", []):
+		if p.has("debut_day"):
+			reserved[str(p["name"]).to_lower()] = true
 	for p in career.get("faceit_players",[]):
 		var id := str(p["id"])
+		if p.has("debut_day"):
+			continue
 		var index := int(id.trim_prefix("npc_"))
 		var candidate := for_index(index)
 		var unique := candidate

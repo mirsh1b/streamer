@@ -215,6 +215,8 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 	return true
 
 static func party_reason(c: Dictionary, id: String) -> String:
+	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
+		return "RETIRED"
 	var s := social(c)
 	var p := contact_profile(c,id)
 	if id == "you" or p.is_empty() or _blocked(s,id) or not id in s["friends"]:
@@ -309,6 +311,10 @@ static func social(career: Dictionary) -> Dictionary:
 	s["country"] = "EU"
 	var day := int(career.get("day", 1))
 	for id in s["invites"].duplicate():
+		if career.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(str(id))):
+			s["invites"].erase(id)
+			s["invite_expiry"].erase(id)
+			continue
 		if not s["invite_expiry"].has(id):
 			s["invite_expiry"][id] = day + 3
 		if day >= int(s["invite_expiry"][id]) or id in s["blocked"]:

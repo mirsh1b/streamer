@@ -1,0 +1,64 @@
+extends SceneTree
+
+const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Life = preload("res://scripts/living_world.gd")
+const Gen = preload("res://scripts/npc_generations.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Market = preload("res://scripts/club_market.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
+const Schema = preload("res://scripts/save_schema.gd")
+
+func _ledger(c: Dictionary) -> int:
+	var total := 0
+	for p in c["faceit_players"]:
+		total += int(p["elo"])
+	for a in Accounts.state(c)["npc"].values():
+		total += int(a["elo"])
+	return total + Gen.ledger_adjustment(c)
+
+func _initialize() -> void:
+	var c := Data.fresh_career()
+	World.ensure_world(c)
+	Market.state(c)
+	var original := _ledger(c)
+	var p: Dictionary = c["faceit_players"][0]
+	var id := str(p["id"])
+	var old_name := str(p["name"])
+	var old_matches := int(p["matches"])
+	Rules.set_friend(c, id, true)
+	assert(Gen.replace(c, 0, 28))
+	assert(c["faceit_players"].size() == 1000)
+	var rookie: Dictionary = c["faceit_players"][0]
+	assert(rookie["id"] != id and rookie["population_slot"] == 0)
+	assert(int(rookie["matches"]) == 0 and int(rookie["elo"]) >= 500 and int(rookie["elo"]) <= 800)
+	assert(int(rookie["development"]["age"]) >= 16 and int(rookie["development"]["age"]) <= 19)
+	assert(World.profile(c, id)["name"] == old_name and World.profile(c,id)["matches"] == old_matches)
+	assert(World.profile(c,id).has("retired_day") and Rules.is_friend(c,id))
+	assert(World.make_lobby(c,[id],"MIRAGE",42).is_empty())
+	var retired_alias: String = str(Accounts.state(c)["npc"].keys()[0])
+	var owner := Accounts.owner_id(retired_alias)
+	for i in range(c["faceit_players"].size()):
+		if c["faceit_players"][i]["id"] == owner:
+			assert(Gen.replace(c,i,28))
+			break
+	assert(not Accounts.state(c)["npc"].has(retired_alias))
+	assert(World.profile(c,retired_alias).has("retired_day"))
+	assert(_ledger(c) == original)
+	for tag in Market.state(c)["clubs"]:
+		assert(Market.lineup(c,str(tag),false).size() == 5)
+	for active in World.account_ladder(c):
+		assert(not active.has("retired_day"))
+	var restored := Schema.normalize(JSON.parse_string(JSON.stringify(c)))
+	World.ensure_world(restored)
+	assert(restored["faceit_players"][0]["id"] == rookie["id"])
+	assert(World.profile(restored,id)["name"] == old_name)
+	assert(_ledger(restored) == original)
+	assert(Gen.retirement_probability(22,false,40.0) == 0.0)
+	assert(Gen.retirement_probability(45,true,90.0) == 1.0)
+	assert(Gen.review(restored,29) == 0)
+	var count := int(Gen.state(restored)["retired_count"])
+	Gen.state(restored)["last_review"] = 56
+	assert(Gen.review(restored,56) == 0 and Gen.state(restored)["retired_count"] == count)
+	print("PASS: new unique identities, archived profiles/aliases, stable population, roster integrity, Elo accounting and save migration.")
+	quit()

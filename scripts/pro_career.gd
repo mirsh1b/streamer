@@ -272,7 +272,7 @@ static func create_amateur(c: Dictionary, title: String) -> bool:
 	var owners := {}
 	for id in Rules.social(c)["friends"]:
 		var owner := Accounts.owner_id(str(id))
-		if not owners.has(owner) and not Rules.is_blocked(c,str(id)) and not _world_script().profile(c,str(id)).is_empty():
+		if not owners.has(owner) and not Rules.is_blocked(c,str(id)) and not _world_script().profile(c,str(id)).is_empty() and not _world_script().profile(c,str(id)).has("retired_day"):
 			roster.append(str(id))
 			owners[owner] = true
 		if roster.size() == 4:
@@ -291,7 +291,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	var ours: Array = [_world_script().player_profile(c)]
 	for id in a["roster"]:
 		var profile: Dictionary = _world_script().profile(c,str(id))
-		if profile.is_empty():
+		if profile.is_empty() or profile.has("retired_day"):
 			return false
 		ours.append(profile)
 	var theirs: Array = []

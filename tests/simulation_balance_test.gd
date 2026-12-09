@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Generations = preload("res://scripts/npc_generations.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -12,7 +13,7 @@ func _total(c: Dictionary) -> int:
 	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"])
 	for a in Accounts.state(c)["npc"].values():
 		total += int(a["elo"])
-	return total - int(Accounts.state(c)["minted_elo"]) + int(c.get("faceit_season_clock", {}).get("npc_removed", 0))
+	return total - int(Accounts.state(c)["minted_elo"]) + int(c.get("faceit_season_clock", {}).get("npc_removed", 0)) + Generations.ledger_adjustment(c)
 
 # godot --headless --path . --script res://tests/simulation_balance_test.gd -- --days=730
 func _initialize() -> void:

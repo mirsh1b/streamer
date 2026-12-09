@@ -118,6 +118,11 @@ static func valid_name(c: Dictionary, raw: String, exclude: String = "") -> bool
 	for p in s["npc"].values():
 		if str(p["name"]).nocasecmp_to(name) == 0:
 			return false
+	var generations: Dictionary = c.get("npc_generations", {})
+	for key in ["retired", "retired_aliases"]:
+		for p in generations.get(key, {}).values():
+			if str(p.get("name", "")).nocasecmp_to(name) == 0:
+				return false
 	return true
 
 static func rename_first(c: Dictionary, raw: String) -> bool:
@@ -233,10 +238,11 @@ static func owner(c: Dictionary, id: String) -> Dictionary:
 	for p in players:
 		if p["id"] == target:
 			return p
-	return {}
+	return c.get("npc_generations", {}).get("retired", {}).get(target, {})
 
 static func alias_record(c: Dictionary, id: String) -> Dictionary:
-	return state(c)["npc"].get(id, {})
+	var active: Dictionary = state(c)["npc"].get(id, {})
+	return c.get("npc_generations", {}).get("retired_aliases", {}).get(id, {}) if active.is_empty() else active
 
 static func aliases_for(c: Dictionary, id: String) -> Array:
 	var result: Array = []
@@ -313,7 +319,7 @@ static func npc_profiles(c: Dictionary) -> Array:
 	var result: Array = []
 	for id in state(c)["npc"]:
 		var p := npc_profile(c, str(id))
-		if not p.is_empty():
+		if not p.is_empty() and not p.has("retired_day"):
 			result.append(p)
 	return result
 

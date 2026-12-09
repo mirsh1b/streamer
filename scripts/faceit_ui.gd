@@ -48,7 +48,7 @@ static func party(ui, card: Control) -> void:
 		toggle.text = str(p["name"])
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
-		toggle.disabled = ui.match_busy or ui.activity_busy or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
+		toggle.disabled = ui.match_busy or ui.activity_busy or p.has("retired_day") or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
 		toggle.tooltip_text = ui._t(reason)
 		toggle.toggled.connect(ui._toggle_party.bind(id))
 		row.add_child(toggle)
@@ -119,6 +119,8 @@ static func social(ui) -> void:
 			_social_workspace(ui, state, contacts)
 
 static func _social_status(ui, id: String, live: Variant) -> String:
+	if World.profile(ui.career, id).has("retired_day"):
+		return "RETIRED"
 	if Moderation.banned(ui.career, id):
 		return "BANNED"
 	if ui.party_ids.has(id):
@@ -508,6 +510,16 @@ static func profile(ui) -> void:
 	right.size_flags_stretch_ratio = 1.2
 	columns.add_child(right)
 	ProfileLayout.hero(ui,left,p,recent,development,rank)
+	if p.has("retired_day"):
+		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
+		var retirement: VBoxContainer = ui._card(right,"CAREER ARCHIVE","Retired players retain their historical records.",0)
+		retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
+		retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
+		ProfileLayout.history(ui,right,p)
+		var honors: VBoxContainer = ui._card(ui.page_container,"CAREER HONORS","",0)
+		AwardsUI.profile(ui,honors,id)
+		FaceitSeasonUI.profile(ui,honors,id)
+		return
 	if World.potential_account_buyer(p,recent):
 		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.localized_text(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
 	if Accounts.suspected(p,recent):

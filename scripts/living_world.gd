@@ -7,6 +7,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const Generations = preload("res://scripts/npc_generations.gd")
 const YEAR := 365
 const MAX_MIXES := 24
 const TIERS := ["T3", "T2", "T1"]
@@ -257,7 +258,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			life["amateur_rating_sum"] = float(life.get("amateur_rating_sum", 0.0)) + float(row["rating"])
 		social_match(fixture["aa"], fixture["bb"], won, rng)
 
-static func daily(c: Dictionary, day: int) -> void:
+static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 	var s := ensure(c)
 	Market.state(c)
 	if day <= int(s["last_day"]):
@@ -301,6 +302,8 @@ static func daily(c: Dictionary, day: int) -> void:
 				p["preferred_role"] = best
 				_note(s, p, day, "%s switched role to %s." % [p["name"], best])
 	Market.advance(c,day)
+	if Generations.review(c, day, excluded) > 0:
+		by_id = index(c)
 	if day % 7 == 0:
 		_review_mixes(s, by_id, day, rng)
 		_mix_fixtures(s, by_id, day, rng)
