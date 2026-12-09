@@ -123,6 +123,11 @@ func setup(host: Control,p: Dictionary) -> void:
 	refresh()
 	popup_centered(Vector2i(760,640))
 
+static func filter_items(ids: Array, needle: String) -> Array:
+	var normalized := needle.strip_edges().to_lower()
+	if normalized.is_empty(): return ids.duplicate()
+	return ids.filter(func(id): return str(Market.item(str(id)).get("name","")).to_lower().contains(normalized))
+
 func refresh() -> void:
 	var ids := Market.inventory(ui.career,person)
 	summary.text = loc("Предметов: %d · Стоимость: $%d · Уважение: +%.1f","Items: %d · Value: $%d · Respect: +%.1f") % [ids.size(),Market.value(ids),Market.respect_value(Market.value(ids))]
@@ -147,7 +152,7 @@ func refresh() -> void:
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
 		shown.sort_custom(func(a,b): return int(Market.item(a)["price"])<int(Market.item(b)["price"]))
 	var needle := query.text.to_lower()
-	var filtered: Array = shown.filter(func(id): return str(Market.item(str(id)).get("name","")).to_lower().contains(needle))
+	var filtered: Array = filter_items(shown,needle)
 	var pages := maxi(1,ceili(float(filtered.size())/PAGE_SIZE))
 	page_index = clampi(page_index,0,pages-1)
 	page_label.text = "%d / %d · %d" % [page_index+1,pages,filtered.size()]

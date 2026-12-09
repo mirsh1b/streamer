@@ -2,6 +2,7 @@ extends SceneTree
 const Market = preload("res://scripts/skin_market.gd")
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const Respect = preload("res://scripts/player_respect.gd")
+const SkinUI = preload("res://scripts/skin_market_ui.gd")
 
 func _initialize() -> void:
 	assert(Catalog.ITEMS.size()==100)
@@ -9,6 +10,12 @@ func _initialize() -> void:
 	for row in Catalog.ITEMS:
 		assert(not keys.has(row["id"]) and int(row["price"])>=150)
 		keys[row["id"]] = true
+	var all_ids: Array = []
+	for row in Catalog.ITEMS: all_ids.append(str(row["id"]))
+	assert(SkinUI.filter_items(all_ids,"").size()==100)
+	assert(SkinUI.filter_items(all_ids,"  ").size()==100)
+	assert(SkinUI.filter_items(all_ids,"dragon lore").size()==1)
+	assert(SkinUI.filter_items(all_ids,"___unknown___").is_empty())
 	var id := str(Catalog.ITEMS[0]["id"])
 	var price := int(Market.item(id)["price"])
 	var c := {"day":1,"elo":650,"matches":0,"faceit_players":[],"pro_career":{"balance":price-1}}
