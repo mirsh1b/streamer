@@ -2,9 +2,11 @@ extends RefCounted
 # Fictional career-only cases. A draw is settled once, before cosmetic animation.
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const History = preload("res://scripts/skin_market_history.gd")
-const LABELS := ["Базовый","Соревновательный","Премиальный"]
-const LABELS_EN := ["Basic","Competitive","Premium"]
-const ODDS := [8000,1600,320,60,20]
+const LABELS := ["STREET","PRO","ELITE"]
+const LABELS_EN := ["STREET","PRO","ELITE"]
+const ODDS := [[9000,850,120,25,5],[8500,1200,240,50,10],[7900,1660,340,80,20]]
+const MARGIN := [1.65,1.70,1.75]
+const COLORS := ["#69bfff","#a879ef","#edc16e"]
 const MAX_DAILY := 3
 const MAX_ITEMS := 100
 static var _pools: Array = []
@@ -41,6 +43,8 @@ static func _prepare() -> void:
 static func ensure(s: Dictionary) -> void:
 	if not s.get("case_minted") is Dictionary: s["case_minted"]={}
 	if not s.get("case_last") is Dictionary: s["case_last"]={}
+	if not s.get("case_last_batch") is Array:
+		s["case_last_batch"]=[s["case_last"].duplicate(true)] if not s["case_last"].is_empty() else []
 	for key in ["case_total","case_npc","case_spent","case_player_day","case_player_count","case_player_total","case_player_spent"]:
 		if not s.has(key): s[key]=0
 
@@ -55,7 +59,7 @@ static func pool(index: int,tier: int) -> Array:
 	if index<0 or index>=3 or tier<0 or tier>=5: return []
 	return _pools[index][tier].duplicate()
 
-static func price(s: Dictionary,index: int) -> int:
+static func expected_value(s: Dictionary,index: int) -> float:
 	_prepare()
 	if index<0 or index>=3: return 0
 	var expected := 0.0
@@ -64,8 +68,25 @@ static func price(s: Dictionary,index: int) -> int:
 		if ids.is_empty(): return 0
 		var sum := 0
 		for id in ids: sum+=quote(s,str(id))
-		expected+=float(sum)/float(ids.size())*float(ODDS[tier])/10000.0
-	return maxi(250,ceili(expected*1.35/50.0)*50)
+		expected+=float(sum)/float(ids.size())*float(ODDS[index][tier])/10000.0
+	return expected
+
+static func price(s: Dictionary,index: int) -> int:
+	var expected := expected_value(s,index)
+	if expected<=0.0: return 0
+	return maxi(250,ceili(expected*float(MARGIN[index])/50.0)*50)
+
+static func loss_probability(s: Dictionary,index: int) -> float:
+	var cost := price(s,index)
+	if cost<=0: return 0.0
+	var loss := 0.0
+	for tier in range(5):
+		var ids: Array=_pools[index][tier]
+		var below := 0
+		for id in ids:
+			if quote(s,str(id))<cost: below+=1
+		loss+=float(ODDS[index][tier])*float(below)/float(ids.size())/10000.0
+	return loss
 
 static func remaining(c: Dictionary) -> int:
 	var s: Dictionary=c.get("skin_market",{})
@@ -79,8 +100,8 @@ static func _roll(index: int,rng: RandomNumberGenerator) -> Dictionary:
 	if index<0 or index>=3: return {}
 	var ticket := rng.randi_range(1,10000)
 	var tier := 0
-	while tier<4 and ticket>int(ODDS[tier]):
-		ticket-=int(ODDS[tier])
+	while tier<4 and ticket>int(ODDS[index][tier]):
+		ticket-=int(ODDS[index][tier])
 		tier+=1
 	var ids: Array=_pools[index][tier]
 	if ids.is_empty(): return {}
@@ -115,27 +136,49 @@ static func _settle(s: Dictionary,ids: Array,index: int,cost: int,rng: RandomNum
 	return out
 
 static func open_player(c: Dictionary,index: int,expected: int) -> Dictionary:
-	if not _main(c) or remaining(c)<=0 or not c.get("skin_market") is Dictionary: return {}
+	var results := open_batch(c,index,1,expected)
+	return results[0] if not results.is_empty() else {}
+
+# One purchase, one settlement, all-or-nothing. The limit and full price
+# are checked before any draw; worst-case duplicate liability is reserved.
+static func open_batch(c: Dictionary,index: int,count: int,expected: int) -> Array:
+	if count not in [1,3] or not _main(c) or remaining(c)<count or not c.get("skin_market") is Dictionary: return []
 	var s: Dictionary=c["skin_market"]
 	var cost := price(s,index)
-	if cost<=0 or cost!=expected or int(c.get("pro_career",{}).get("balance",0))<cost: return {}
-	ensure(s)
+	var cash := int(c.get("pro_career",{}).get("balance",0))
+	if cost<=0 or cost*count!=expected or cash<expected: return []
 	var ids: Array=s.get("own",[])
+	if ids.size()+count>MAX_ITEMS: return []
+	if count==3:
+		var max_payout := 0
+		for tier in range(5):
+			for raw in _pools[index][tier]:
+				max_payout=maxi(max_payout,floori(float(quote(s,str(raw)))*0.95))
+		if int(s.get("treasury",0))+cost<max_payout*count: return []
+	# No possible outcome can fail after these checks except the single-case
+	# preflight, which rejects before consuming randomness or changing state.
+	ensure(s)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var day := int(c.get("day",1))
-	var result := _settle(s,ids,index,cost,rng,day,"you")
-	if result.is_empty(): return {}
-	c["pro_career"]["balance"]=int(c["pro_career"]["balance"])-cost+int(result["payout"])
+	var results: Array=[]
+	var payout := 0
+	for i in range(count):
+		var result := _settle(s,ids,index,cost,rng,day,"you")
+		if result.is_empty(): return []
+		results.append(result)
+		payout+=int(result["payout"])
+		History.record(s,{"day":day,"owner":"you","id":result["id"],"amount":cost,"buy":true,"case":index,"payout":result["payout"]})
+	c["pro_career"]["balance"]=cash-expected+payout
 	if int(s["case_player_day"])!=day:
 		s["case_player_day"]=day
 		s["case_player_count"]=0
-	s["case_player_count"]=int(s["case_player_count"])+1
-	s["case_player_total"]=int(s["case_player_total"])+1
-	s["case_player_spent"]=int(s["case_player_spent"])+cost
-	s["case_last"]=result.duplicate(true)
-	History.record(s,{"day":day,"owner":"you","id":result["id"],"amount":cost,"buy":true,"case":index,"payout":result["payout"]})
-	return result
+	s["case_player_count"]=int(s["case_player_count"])+count
+	s["case_player_total"]=int(s["case_player_total"])+count
+	s["case_player_spent"]=int(s["case_player_spent"])+expected
+	s["case_last"]=results[-1].duplicate(true)
+	s["case_last_batch"]=results.duplicate(true)
+	return results
 
 static func open_npc(s: Dictionary,f: Dictionary,index: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
 	var cost := price(s,index)
