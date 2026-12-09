@@ -232,7 +232,7 @@ func _build_shell() -> void:
 	add_child(shell)
 
 	var sidebar := PanelContainer.new()
-	sidebar.custom_minimum_size = Vector2(194, 0)
+	sidebar.custom_minimum_size = Vector2(218, 0)
 	sidebar.add_theme_stylebox_override("panel", _make_style(SIDEBAR, LINE, 0))
 	shell.add_child(sidebar)
 
@@ -250,15 +250,15 @@ func _build_shell() -> void:
 	side_scroll.add_child(side_margin)
 
 	var side_column := VBoxContainer.new()
-	side_column.add_theme_constant_override("separation", 3)
+	side_column.add_theme_constant_override("separation", 4)
 	side_margin.add_child(side_column)
 
 	var brand_row := HBoxContainer.new()
-	brand_row.add_theme_constant_override("separation", 7)
+	brand_row.add_theme_constant_override("separation", 9)
 	side_column.add_child(brand_row)
 
 	var brand_mark := PanelContainer.new()
-	brand_mark.custom_minimum_size = Vector2(30, 30)
+	brand_mark.custom_minimum_size = Vector2(38, 38)
 	brand_mark.add_theme_stylebox_override("panel", _make_style(ACCENT, ACCENT, 9))
 	brand_row.add_child(brand_mark)
 	var brand_mark_label := _label("N", 21, BG, true)
@@ -270,39 +270,31 @@ func _build_shell() -> void:
 	brand_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
-	brand_text.add_child(_label("NEXT ROUND", 14, TEXT, true))
+	brand_text.add_child(_label("NEXT ROUND", 16, TEXT, true))
 	brand_text.add_child(_label("PRO CAREER SIMULATOR", 9, MUTED, true))
 
-	side_column.add_child(_label("YOUR CAREER", 10, FAINT, true))
-	var nav_items := [
-		{"id": "OVERVIEW", "label": "01   OVERVIEW"},
-		{"id": "FACEIT", "label": "02   FACEIT HUB"},
-		{"id": "AIM", "label": "AIM HUB"},
-		{"id": "ROSTER", "label": "03   YOUR SQUAD"},
-		{"id": "SCENE", "label": "04   PRO SCENE"},
-		{"id": "TRAINING", "label": "05   TRAINING"},
-		{"id": "LADDER", "label": "06   FACEIT LADDER"},
-		{"id": "STATS", "label": "07   STATISTICS"},
-		{"id": "CAREER", "label": "08   TRANSFERS"},
-		{"id": "TOURNAMENTS", "label": "12   TOURNAMENTS"},
-		{"id": "SOCIAL", "label": "09   FRIENDS"},
-		{"id": "LIVE", "label": "LIVE MATCHES"},
-		{"id": "INBOX", "label": "10   INBOX"},
-		{"id": "MENU", "label": "11   INTERFACE"},
-		{"id": "CALENDAR", "label": "CALENDAR"},
-		{"id": "AWARDS", "label": "AWARDS"},
-		{"id": "FACEIT_SEASON", "label": "FACEIT SEASON TOP 20"}
-	]
-	for item in nav_items:
-		var page_id: String = item["id"]
-		var nav_button := _button(str(item["label"]), Callable(self, "_show_page").bind(page_id), false)
+	var brand_rule := HSeparator.new()
+	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#294660"), Color("#294660"), 0))
+	side_column.add_child(brand_rule)
+	side_column.add_child(_label("YOUR CAREER", 11, MUTED, true))
+	var nav_items := InterfaceUI.NAV_ITEMS
+	for index in range(nav_items.size()):
+		var item: Array = nav_items[index]
+		var page_id: String = item[0]
+		var caption: String = item[2] if ui_language == "ru" else item[1]
+		var nav_button := _button("", Callable(self, "_show_page").bind(page_id), false)
+		nav_button.text = "%02d   %s" % [index + 1, caption]
+		nav_button.tooltip_text = nav_button.text
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nav_button.custom_minimum_size = Vector2(0, 28)
+		nav_button.custom_minimum_size = Vector2(0, 30)
 		nav_button.clip_text = true
 		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nav_button.add_theme_font_size_override("font_size", 12)
+		nav_button.add_theme_constant_override("h_separation", 7)
+		nav_button.add_theme_constant_override("icon_max_width", 16)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
+		_style_nav(nav_button, page_id, page_id == active_page)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -374,6 +366,18 @@ func _build_shell() -> void:
 	content_margin.add_child(page_container)
 
 
+func _style_nav(button: Button, page_id: String, selected: bool) -> void:
+	button.icon = VisualAssets.nav_icon(page_id, selected)
+	button.add_theme_stylebox_override("normal", InterfaceUI.nav_style(selected, false))
+	button.add_theme_stylebox_override("hover", InterfaceUI.nav_style(selected, true))
+	button.add_theme_stylebox_override("pressed", InterfaceUI.nav_style(true, true))
+	button.add_theme_color_override("font_color", ACCENT if selected else TEXT)
+	button.add_theme_color_override("font_hover_color", ACCENT if selected else TEXT)
+	button.add_theme_color_override("font_pressed_color", ACCENT)
+	button.add_theme_color_override("icon_normal_color", Color.WHITE)
+	button.add_theme_color_override("icon_hover_color", Color.WHITE)
+	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
+
 func _show_page(page_id: String) -> void:
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
@@ -415,10 +419,7 @@ func _show_page(page_id: String) -> void:
 	for key in nav_buttons.keys():
 		var button: Button = nav_buttons[key]
 		var is_active: bool = str(key) == page_id
-		button.add_theme_stylebox_override("normal", _make_style(PANEL_ALT if is_active else SIDEBAR, ACCENT_DARK if is_active else SIDEBAR, 9))
-		button.add_theme_stylebox_override("hover", _make_style(PANEL_ALT, LINE, 9))
-		button.add_theme_color_override("font_color", ACCENT if is_active else MUTED)
-		button.add_theme_color_override("font_hover_color", TEXT)
+		_style_nav(button, str(key), is_active)
 
 	match page_id:
 		"FACEIT":
@@ -505,8 +506,8 @@ func _return_to_menu() -> void:
 		return
 	if match_busy:
 		var notice := AcceptDialog.new()
-		notice.title = "MATCH IN PROGRESS"
-		notice.dialog_text = "Finish or decline the match before returning to the main menu."
+		notice.title = _t("MATCH IN PROGRESS")
+		notice.dialog_text = _t("Finish or decline the match before returning to the main menu.")
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)
@@ -514,8 +515,8 @@ func _return_to_menu() -> void:
 		return
 	if not SaveManager.save_career(career):
 		var notice := AcceptDialog.new()
-		notice.title = "SAVE FAILED"
-		notice.dialog_text = "Career could not be saved. Stay here and retry."
+		notice.title = _t("SAVE FAILED")
+		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)
@@ -567,7 +568,7 @@ func _build_overview() -> void:
 		target_card.add_child(_label(str(target["tier"]) + " SCENE ACCESS", 23, TEXT, true))
 		target_card.add_child(_label("%s / %s ELO" % [str(current_elo), str(int(target["elo"]))], 12, MUTED, true))
 		target_card.add_child(_progress(_tier_progress(), ACCENT))
-		target_card.add_child(_label("%d ELO TO QUALIFY" % maxi(0, int(target["elo"]) - current_elo), 11, ACCENT, true))
+		target_card.add_child(_label(_t("%d ELO TO QUALIFY") % maxi(0, int(target["elo"]) - current_elo), 11, ACCENT, true))
 
 	var stats_row := HBoxContainer.new()
 	stats_row.add_theme_constant_override("separation", 12)
@@ -657,7 +658,7 @@ func _build_faceit() -> void:
 	map_row.add_child(map_picker)
 	map_row.add_child(_label("MAP POOL  /  5 MAPS", 10, MUTED, true))
 
-	queue_card.add_child(_label("PREFERRED ROLE: %s" % career["preferred_role"], 12, ACCENT, true))
+	queue_card.add_child(_label(_t("PREFERRED ROLE: %s") % career["preferred_role"], 12, ACCENT, true))
 	queue_card.add_child(_button("CHANGE ROLE / TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
 	FaceitUI.party(self, queue_card)
 	var searching := match_busy and pending_lobby.is_empty()
@@ -682,8 +683,8 @@ func _build_faceit() -> void:
 		rank_card.add_child(_label("TOP TIER  ·  T1", 10, ACCENT, true))
 		rank_card.add_child(_label("INTERNATIONAL STAGE UNLOCKED", 11, TEXT, true))
 	else:
-		rank_card.add_child(_label("NEXT GATE  ·  %s" % str(target["tier"]), 10, MUTED, true))
-		rank_card.add_child(_label("%d ELO REQUIRED" % int(target["elo"]), 11, TEXT, true))
+		rank_card.add_child(_label(_t("NEXT GATE  ·  %s") % str(target["tier"]), 10, MUTED, true))
+		rank_card.add_child(_label(_t("%d ELO REQUIRED") % int(target["elo"]), 11, TEXT, true))
 	rank_card.add_child(_label("ELO gain/loss is based on both five-player team averages.", 10, FAINT, false))
 
 	rank_card.add_child(_button("VIEW LIVE LADDER", Callable(self, "_show_page").bind("LADDER"), false))
@@ -809,7 +810,7 @@ func _build_pro_scene() -> void:
 			team_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			team_row.add_child(team_name)
 			tier_card.add_child(team_row)
-			tier_card.add_child(_label("STAR  /  %s     TEAM RATING  %d" % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
+			tier_card.add_child(_label(_t("STAR  /  %s     TEAM RATING  %d") % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
 			var roster_flow := HFlowContainer.new()
 			tier_card.add_child(roster_flow)
 			var contract: Dictionary = ContractData.state(career)["contract"]
@@ -820,16 +821,16 @@ func _build_pro_scene() -> void:
 
 	var life := LivingWorld.ensure(career)
 	var feed := _card(page_container, "LIVING WORLD", "INDEPENDENT CAREERS / WORLD NEWS", 0)
-	_career_line(feed, "%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded" % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
+	_career_line(feed, _t("%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded") % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
 	feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
 	for event in life["events"].slice(0, 12):
-		_career_line(feed, "DAY %d  ·  %s" % [int(event["day"]), str(event["text"])])
+		_career_line(feed, _t("DAY %d  ·  %s") % [int(event["day"]), str(event["text"])])
 	if life["events"].is_empty():
 		_career_line(feed, "World events will appear as the career calendar advances.")
 	var mixes := _card(page_container, "AMATEUR TEAMS", "PLAYER-CREATED MIXES", 0)
 	for id in life["mixes"]:
 		var mix: Dictionary = life["mixes"][id]
-		_career_line(mixes, "%s  ·  %d maps / %d wins" % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
+		_career_line(mixes, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
 		var flow := HFlowContainer.new()
 		mixes.add_child(flow)
 		for member in mix["roster"]:
@@ -941,9 +942,9 @@ func _run_match() -> void:
 	for radius in FaceitRules.SEARCH_RANGES:
 		if token != queue_generation or not match_busy:
 			return
-		match_status = "Searching · ELO ±%d" % int(radius) if int(radius) < 999999 else "Searching · open range"
+		match_status = _t("Searching · ELO ±%d") % int(radius) if int(radius) < 999999 else "Searching · open range"
 		if is_instance_valid(match_status_label):
-			match_status_label.text = match_status
+			match_status_label.text = _t(match_status)
 		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
 		elapsed += 1
 		if int(radius) == 100:
@@ -953,7 +954,7 @@ func _run_match() -> void:
 					return
 				elapsed += 1
 				if is_instance_valid(match_status_label):
-					match_status_label.text = "Searching · ELO ±100 · %ds" % elapsed
+					match_status_label.text = _t("Searching · ELO ±100 · %ds") % elapsed
 		if token != queue_generation or not match_busy:
 			return
 		pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map, -1, int(radius))
@@ -970,7 +971,7 @@ func _run_match() -> void:
 func _offer_match(token: int) -> void:
 	match_status = "Match found · choose map, then accept."
 	if is_instance_valid(match_status_label):
-		match_status_label.text = match_status
+		match_status_label.text = _t(match_status)
 	accept_dialog = ConfirmationDialog.new()
 	accept_dialog.title = _t("FACEIT · MATCH FOUND")
 	accept_dialog.ok_button_text = _t("VOTE & ACCEPT")
@@ -994,7 +995,7 @@ func _offer_match(token: int) -> void:
 		if token != queue_generation or not match_busy or room_open:
 			return
 		if is_instance_valid(countdown):
-			countdown.text = "ACCEPT WITHIN %02d SECONDS" % remaining
+			countdown.text = _t("ACCEPT WITHIN %02d SECONDS") % remaining
 		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
 	if token == queue_generation and not room_open:
 		_decline_match(true)
@@ -1106,12 +1107,12 @@ func _build_role_negotiation() -> void:
 	choices.add_child(style_picker)
 	var support_picker := OptionButton.new()
 	var support_ids: Array = [""]
-	support_picker.add_item("NO SPECIFIC ALLY")
+	support_picker.add_item(_t("NO SPECIFIC ALLY"))
 	for p in pending_lobby["ours"]:
 		if p["id"] == "you":
 			continue
 		support_ids.append(str(p["id"]))
-		support_picker.add_item("BACK " + str(p["name"]))
+		support_picker.add_item(_t("BACK ") + str(p["name"]))
 	support_picker.select(maxi(0, support_ids.find(negotiation_context.get("backed_id", ""))))
 	support_picker.item_selected.connect(func(i: int): _back_teammate(str(support_ids[i])))
 	choices.add_child(support_picker)
@@ -1122,9 +1123,9 @@ func _build_role_negotiation() -> void:
 	pos.select(maxi(0,options.find(requested_ct)))
 	pos.item_selected.connect(func(i: int): _choose_ct("" if i==0 else str(options[i])))
 	choices.add_child(pos)
-	choices.add_child(_label("Assigned: %s / %s" % [role_preview["roles"]["you"],role_preview["ct"]["you"]], 16, ACCENT, true))
-	choices.add_child(_label("Friction: %.1f · disputes reduce team coordination." % float(role_preview["friction"]), 12, MUTED, false))
-	choices.add_child(_label("Team commitment: %+.2f" % float(role_preview.get("commitment", 0.0)), 12, ACCENT, true))
+	choices.add_child(_label(_t("Assigned: %s / %s") % [role_preview["roles"]["you"],role_preview["ct"]["you"]], 16, ACCENT, true))
+	choices.add_child(_label(_t("Friction: %.1f · disputes reduce team coordination.") % float(role_preview["friction"]), 12, MUTED, false))
+	choices.add_child(_label(_t("Team commitment: %+.2f") % float(role_preview.get("commitment", 0.0)), 12, ACCENT, true))
 	choices.add_child(_button("LOCK ROLES & START WARMUP", Callable(self,"_confirm_roles"), true))
 	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
 	for p in pending_lobby["ours"]:
@@ -1135,7 +1136,7 @@ func _build_role_negotiation() -> void:
 		lineup.add_child(line)
 		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
 		if not reaction.is_empty() and not FaceitRules.is_muted(career, id):
-			lineup.add_child(_label("%s · commitment %+.2f" % [reaction["state"], float(reaction["commitment"])], 11, MUTED, false))
+			lineup.add_child(_label(_t("%s · commitment %+.2f") % [reaction["state"], float(reaction["commitment"])], 11, MUTED, false))
 	var chat := _card(page_container,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
 	for line in role_preview["chat"]:
 		if FaceitRules.visible_chat(career, pending_lobby["ours"], str(line)):
@@ -1198,7 +1199,7 @@ func _wait_room(seconds: float) -> void:
 func _toggle_room_pause() -> void:
 	room_paused = not room_paused
 	if is_instance_valid(room_pause_button):
-		room_pause_button.text = "RESUME" if room_paused else "PAUSE"
+		room_pause_button.text = _t("RESUME" if room_paused else "PAUSE")
 	_update_room_score()
 
 
@@ -1246,9 +1247,9 @@ func _refresh_economy_preview() -> void:
 	var ours := room_simulator.economy_preview(0, room_buy)
 	var theirs := room_simulator.economy_preview(1)
 	if ours.is_empty() or theirs.is_empty():
-		room_economy_label.text = "MATCH COMPLETE"
+		room_economy_label.text = _t("MATCH COMPLETE")
 		return
-	room_economy_label.text = "NEXT ROUND · TEAM BANK $%d · %d/5 rifle-ready · %s\nOPPONENT · $%d · %d/5 rifle-ready · %s%s" % [int(ours["cash"]), int(ours["ready"]), str(ours["plan"]), int(theirs["cash"]), int(theirs["ready"]), str(theirs["plan"]), " · ECONOMY RESET" if bool(ours["reset"]) else ""]
+	room_economy_label.text = _t("NEXT ROUND · TEAM BANK $%d · %d/5 rifle-ready · %s\nOPPONENT · $%d · %d/5 rifle-ready · %s%s") % [int(ours["cash"]), int(ours["ready"]), str(ours["plan"]), int(theirs["cash"]), int(theirs["ready"]), str(theirs["plan"]), " · ECONOMY RESET" if bool(ours["reset"]) else ""]
 
 
 # Graphite matchroom styling is isolated from the career hub.
@@ -1418,7 +1419,7 @@ func _refresh_live_details() -> void:
 			lines.append("R%02d · %s · %d:%d · %s" % [int(entry["number"]), entry["side"], int(entry["our_score"]), int(entry["enemy_score"]), entry["note"]])
 			for event in entry.get("events", []):
 				lines.append("  " + str(event["text"]))
-		room_journal.text = "\n".join(lines) if not lines.is_empty() else "Waiting for round one..."
+		room_journal.text = "\n".join(lines) if not lines.is_empty() else _t("Waiting for round one...")
 		room_journal.set_caret_line(maxi(0, room_journal.get_line_count() - 1))
 		room_journal_round = room_round
 
@@ -1561,7 +1562,7 @@ func _build_match_room() -> void:
 		team_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		team_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(team_name)
-		var elo := _label("%.0f AVG ELO" % float(lobby.get("our_avg" if team_side == 0 else "enemy_avg",0)), 11, MUTED, false)
+		var elo := _label(_t("%.0f AVG ELO") % float(lobby.get("our_avg" if team_side == 0 else "enemy_avg",0)), 11, MUTED, false)
 		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(elo)
 	room_note_label = _label("", 11, MUTED, false)
@@ -1585,7 +1586,7 @@ func _build_match_room() -> void:
 			StatsUI.build_scoreboard(self, page_container, room_result)
 			if lobby.has("role_plan_ours"):
 				var plan := _match_panel(page_container, "ROLE REVIEW")
-				plan.add_child(_label("CT fit %.1f · T fit %.1f · team friction %.1f" % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
+				plan.add_child(_label(_t("CT fit %.1f · T fit %.1f · team friction %.1f") % [float(room_result.get("role_advantage_ct",0.0)),float(room_result.get("role_advantage_t",0.0)),float(lobby["role_plan_ours"].get("friction",0.0))],12,MUTED,false))
 	_build_round_journal()
 	if not match_busy:
 		FaceitUI.post_match(self, page_container, room_result)
@@ -1625,11 +1626,11 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(line_label)
 	if p.has("role"):
-		card.add_child(_label("%s  ·  %.1f ROLE SKILL  ·  CT %s" % [p["role"],float(p["role_skill"]),p["ct_position"]], 11, ACCENT if p["id"]=="you" else TEXT, false))
+		card.add_child(_label(_t("%s  ·  %.1f ROLE SKILL  ·  CT %s") % [p["role"],float(p["role_skill"]),p["ct_position"]], 11, ACCENT if p["id"]=="you" else TEXT, false))
 	if not match_busy:
 		var detail: Dictionary = room_result.get("player_stats", {}).get(p["id"], {})
 		if not detail.is_empty():
-			card.add_child(_label("THIS MATCH  ·  %d K / %d D  ·  %d HS" % [int(detail["kills"]), int(detail["deaths"]), int(detail["headshots"])], 10, TEXT, false))
+			card.add_child(_label(_t("THIS MATCH  ·  %d K / %d D  ·  %d HS") % [int(detail["kills"]), int(detail["deaths"]), int(detail["headshots"])], 10, TEXT, false))
 
 
 func _update_room_score() -> void:
@@ -1639,21 +1640,21 @@ func _update_room_score() -> void:
 	if room_round > 0 and room_round <= rounds.size():
 		var entry: Dictionary = rounds[room_round - 1]
 		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
-		room_phase_label.text = "ROUND %d / %s" % [room_round, entry["side"]]
+		room_phase_label.text = _t("ROUND %d / %s") % [room_round, entry["side"]]
 		if is_instance_valid(room_note_label):
 			room_note_label.text = str(entry["note"])
 			var remaining: Array = entry.get("alive_counts", [])
 			if remaining.size() == 2:
 				room_note_label.text += " · %d v %d alive" % [int(remaining[0]), int(remaining[1])]
 	if match_busy and (room_stage != "LIVE" or room_round == 0):
-		room_phase_label.text = room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE"
+		room_phase_label.text = _t(room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE")
 	if match_busy and room_paused:
-		room_phase_label.text = "PAUSED · " + room_phase_label.text.trim_prefix("PAUSED · ")
+		room_phase_label.text = _t("PAUSED · ") + room_phase_label.text.trim_prefix(_t("PAUSED · "))
 	_refresh_live_details()
 	_refresh_round_timeline()
 	_refresh_economy_preview()
 	if not match_busy:
-		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
+		room_phase_label.text = "%s  ·  %s ELO" % [_t("VICTORY" if bool(room_result["won"]) else "DEFEAT"), _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)
 
 
@@ -1738,14 +1739,14 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	panel.add_theme_stylebox_override("panel", _make_style(PANEL, LINE, 12))
+	panel.add_theme_stylebox_override("panel", InterfaceUI.card_style())
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 10)
 	margin.add_theme_constant_override("margin_right", 10)
 	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	panel.add_child(margin)
 
 	var column := VBoxContainer.new()
@@ -1951,11 +1952,11 @@ func _build_career() -> void:
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 110)
 	summary.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
-	_career_line(summary,"REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d" % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
-	_career_line(summary, "BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d" % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
+	_career_line(summary,_t("REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d") % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
+	_career_line(summary, _t("BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d") % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
-	_career_line(summary, "AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances" % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
-	_career_line(summary,"BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d" % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
+	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
+	_career_line(summary,_t("BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d") % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
 	_build_dynamic_career(page_container)
 	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
 	if deal.is_empty() and s["amateur"].is_empty():
@@ -1969,7 +1970,7 @@ func _build_career() -> void:
 		_career_line(amateur,"Requires 10 FACEIT matches and four available friends.")
 	elif not s["amateur"].is_empty():
 		var mix: Dictionary = s["amateur"]
-		_career_line(amateur,"%s · %d wins / %d maps · %d trophies · cup round %d / 3" % [mix["name"],mix["wins"],mix["matches"],mix["titles"],int(mix["cup_round"])+1],true)
+		_career_line(amateur,_t("%s · %d wins / %d maps · %d trophies · cup round %d / 3") % [mix["name"],mix["wins"],mix["matches"],mix["titles"],int(mix["cup_round"])+1],true)
 		for id in mix["roster"]:
 			var member := FaceitWorld.profile(career,str(id))
 			if not member.is_empty():
@@ -1984,13 +1985,13 @@ func _build_career() -> void:
 	else:
 		var team := ProCareer.team(str(deal["tag"]), career)
 		club.add_child(VisualAssets.view(VisualAssets.logo(str(deal["tag"])), Vector2(60, 60)))
-		_career_line(club, "%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING" % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
-		_career_line(club, "Coach trust %d / 100  ·  Club buyout $%d" % [int(s["confidence"]), int(deal["buyout"])])
+		_career_line(club, _t("%s  ·  %s  ·  $%d / WEEK  ·  %d DAYS REMAINING") % [team["name"], deal["tier"], int(deal["daily"]) * 7, int(deal["end"]) - day], true)
+		_career_line(club, _t("Coach trust %d / 100  ·  Club buyout $%d") % [int(s["confidence"]), int(deal["buyout"])])
 		club.add_child(_progress(float(s["confidence"]), ACCENT if int(s["confidence"]) >= 55 else RED))
-		_career_line(club,"Win bonus $%d / map · Coach relationship %d / 100" % [int(deal.get("win_bonus",0)),int(s["coach_relation"])])
+		_career_line(club,_t("Win bonus $%d / map · Coach relationship %d / 100") % [int(deal.get("win_bonus",0)),int(s["coach_relation"])])
 		ClubMarketUI.competition(self,club,str(deal["tag"]))
 		if not s["loan"].is_empty():
-			_career_line(club,"ON LOAN FROM %s · return day %d" % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
+			_career_line(club,_t("ON LOAN FROM %s · return day %d") % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
 		if int(s["last_coach_day"]) != day:
 			_career_button(club,"DISCUSS DEVELOPMENT WITH COACH","coach_support")
 			_career_button(club,"CHALLENGE COACH DECISION","coach_conflict")
@@ -2012,8 +2013,8 @@ func _build_career() -> void:
 	var market := _card(page_container,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",0)
 	for offer in ProCareer.offers(career):
 		var tag: String = offer["tag"]
-		_career_line(market,"%s · %s · $%d/week + $%d/win · %d days · expires day %d" % [tag,offer["tier"],int(offer["daily"])*7,offer["win_bonus"],offer["duration"],offer["expires"]],true)
-		_career_line(market,"Negotiation attempts %d / 3 · Buyout $%d" % [offer["rounds"],offer["buyout"]])
+		_career_line(market,_t("%s · %s · $%d/week + $%d/win · %d days · expires day %d") % [tag,offer["tier"],int(offer["daily"])*7,offer["win_bonus"],offer["duration"],offer["expires"]],true)
+		_career_line(market,_t("Negotiation attempts %d / 3 · Buyout $%d") % [offer["rounds"],offer["buyout"]])
 		if int(offer["rounds"]) < 3:
 			_career_button(market,"REQUEST +15% SALARY","negotiate_salary",tag)
 			_career_button(market,"REQUEST +25% WIN BONUS","negotiate_bonus",tag)
@@ -2022,7 +2023,7 @@ func _build_career() -> void:
 		else:
 			_career_line(market,"Transfer currently unavailable: budget or active loan.")
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
-		_career_line(market,"TRIAL %s · %d / 3 maps · avg %.2f · expires day %d" % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
+		_career_line(market,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
 		_career_button(market,"PLAY TRIAL MAP","trial_match","",true)
 	elif trial.is_empty():
 		for invite in s["invitations"]:
@@ -2361,7 +2362,7 @@ func _build_calendar() -> void:
 	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
 	summary.add_child(calendar_energy_bar)
 	var condition := Form.ensure(career)
-	summary.add_child(_label("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f" % [condition["form"],condition["fatigue"],condition["confidence"]],12,MUTED,true))
+	summary.add_child(_label(_t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]],12,MUTED,true))
 	summary.add_child(_label("%s %d / %d   ·   %s %d / %d" % [_t("TRAINING"), int(s["training"]), Calendar.MAX_TRAINING, _t("MATCHES"), int(s["matches"]), Calendar.MAX_MATCHES], 13, MUTED, true))
 	_refresh_clock()
 	var controls := HFlowContainer.new()
@@ -2487,7 +2488,7 @@ func _build_live_matches() -> void:
 		var card := _card(page_container, str(game["lobby"]["map"]), "FINAL" if bool(game.get("finished", false)) else "LIVE", 0)
 		card.add_child(_label("%s  %d : %d  %s" % [str(game["lobby"]["ours"][0]["name"]), int(result["our_score"]), int(result["enemy_score"]), str(game["lobby"]["theirs"][0]["name"])], 24, ACCENT, true))
 		for side in range(2):
-			card.add_child(_label("TEAM %s  ·  %.0f AVG ELO" % ["A" if side == 0 else "B", float(game["lobby"]["our_avg" if side == 0 else "enemy_avg"])], 14, TEXT, true))
+			card.add_child(_label(_t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side == 0 else "B", float(game["lobby"]["our_avg" if side == 0 else "enemy_avg"])], 14, TEXT, true))
 			for p in result["scoreboard"]:
 				if int(p["team"]) != side:
 					continue
@@ -2510,7 +2511,7 @@ func _build_live_matches() -> void:
 	for game in live_world.top_games(career):
 		var lobby: Dictionary = game["lobby"]
 		var result: Dictionary = live_world.match_result(game)
-		var card := _card(page_container, "%s  ·  %.0f AVG ELO" % [lobby["map"], (float(lobby["our_avg"]) + float(lobby["enemy_avg"])) / 2.0], "LIVE", 0)
+		var card := _card(page_container, _t("%s  ·  %.0f AVG ELO") % [lobby["map"], (float(lobby["our_avg"]) + float(lobby["enemy_avg"])) / 2.0], "LIVE", 0)
 		card.add_child(_label("%s  %d : %d  %s" % [lobby["ours"][0]["name"], int(result["our_score"]), int(result["enemy_score"]), lobby["theirs"][0]["name"]], 22, ACCENT, true))
 		card.add_child(_button("WATCH", Callable(self, "_watch_live").bind(str(game["id"])), true))
 

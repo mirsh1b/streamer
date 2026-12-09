@@ -20,6 +20,12 @@ func _run() -> void:
 	assert(float(game.get("match_pacing_scale")) == 1.0)
 	assert(is_equal_approx(root.content_scale_factor, 0.8))
 	var compact_nav: Dictionary = game.get("nav_buttons")
+	assert(compact_nav.size() == 17)
+	var nav_index := 0
+	for id in compact_nav:
+		nav_index += 1
+		var nav: Button = compact_nav[id]
+		assert(nav.text.begins_with("%02d " % nav_index) and nav.icon != null)
 	assert((compact_nav["OVERVIEW"] as Button).custom_minimum_size.y <= 30.0)
 	game.set("match_pacing_scale", 0.05)
 	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(3840, 2160)]
@@ -37,6 +43,10 @@ func _run() -> void:
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
 	game.call("_set_ui_preferences", "ru", 1.0, false, false)
+	var russian_nav: Dictionary = game.get("nav_buttons")
+	assert(russian_nav["AIM"].text == "03   АИМ 1 НА 1")
+	assert(russian_nav["LIVE"].text == "12   ТЕКУЩИЕ МАТЧИ")
+	assert(russian_nav["FACEIT_SEASON"].text == "17   ТОП-20 FACEIT")
 	for size in sizes:
 		root.size = size
 		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON"]:

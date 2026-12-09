@@ -24,7 +24,7 @@ static func build(ui) -> void:
 	overview.add_child(ui._button("AWARDS", Callable(ui, "_show_page").bind("AWARDS"), false))
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):
-			var card: VBoxContainer = ui._card(ui.page_container, Cups.TITLES[i].to_upper(), "T%d  /  START DAY %d" % [3-i, s["next_start"]], 0)
+			var card: VBoxContainer = ui._card(ui.page_container, Cups.TITLES[i].to_upper(), ui._t("T%d  /  START DAY %d") % [3-i, s["next_start"]], 0)
 			_line(ui, card, "$%d total prize  ·  Three clubs  ·  BO3 final" % Cups.PURSES[i], ui.TEXT)
 	for e in s["events"]:
 		var card: VBoxContainer = ui._card(ui.page_container, "%s  #%d" % [str(e["name"]).to_upper(), e["edition"]], "%s  /  DAY %d–%d  /  $%d PRIZE" % [e["tier"], e["start"], int(e["start"])+3, e["prize"]], 0)
@@ -38,7 +38,7 @@ static func build(ui) -> void:
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			row.add_child(label)
 			var stats: Dictionary = e["table"][tag]
-			row.add_child(ui._label("%dW / %dL   ·   %+d RD" % [stats["wins"], stats["losses"], stats["round_diff"]], 12, ui.MUTED, true))
+			row.add_child(ui._label(ui._t("%dW / %dL   ·   %+d RD") % [stats["wins"], stats["losses"], stats["round_diff"]], 12, ui.MUTED, true))
 		for m in e["matches"]:
 			var details := PackedStringArray()
 			for map in m["maps"]:
@@ -48,7 +48,7 @@ static func build(ui) -> void:
 			_line(ui, card, "CHAMPION: " + str(Pro.team(e["champion"])["name"]), ui.ACCENT)
 			if e.has("mvp"):
 				var mvp: Dictionary = e["mvp"]
-				card.add_child(ui._profile_button(str(mvp["id"]), "MVP: %s · %.2f RTG" % [mvp["name"], mvp["rating"]], 30, 0))
+				card.add_child(ui._profile_button(str(mvp["id"]), ui._t("MVP: %s · %.2f RTG") % [mvp["name"], mvp["rating"]], 30, 0))
 		else:
 			for i in range(Cups.PAIRS.size()):
 				if i >= e["matches"].size():
@@ -72,7 +72,7 @@ static func clubs(ui) -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(column)
 		column.add_child(ui._label("#%d  %s  /  %s" % [team["rank"], team["name"], team["tier"]], 17, ui.TEXT, true))
-		column.add_child(ui._label("%d POINTS  ·  %d TITLES  ·  %d/%d SERIES WON  ·  $%d PRIZE" % [team["points"], team["titles"], team["wins"], team["series"], team["prize"]], 12, ui.MUTED, false))
+		column.add_child(ui._label(ui._t("%d POINTS  ·  %d TITLES  ·  %d/%d SERIES WON  ·  $%d PRIZE") % [team["points"], team["titles"], team["wins"], team["series"], team["prize"]], 12, ui.MUTED, false))
 		var roster := HFlowContainer.new()
 		card.add_child(roster)
 		var active: Dictionary = ContractData.state(ui.career)["contract"]

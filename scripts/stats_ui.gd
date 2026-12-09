@@ -87,7 +87,7 @@ static func build_ladder(ui) -> void:
 			break
 	ui._add_page_header("COMPETITIVE / EU RANKINGS", "The ladder never stands still.", "Offline fictional ladder. Other players' ratings evolve after each career day. Recent statistics cover up to 20 games.")
 	var overview := _grid(ui.page_container, 4)
-	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, "of %d players" % rankings.size())
+	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, ui._t("of %d players") % rankings.size())
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])), str(rankings[0]["name"]))
@@ -180,7 +180,7 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"), false)
 	previous.disabled = int(ui.ladder_page) == 0
 	footer.add_child(previous)
-	footer.add_child(ui._label("PAGE %d / %d  ·  %d PLAYERS" % [int(ui.ladder_page)+1, pages, filtered.size()], 12, MUTED, true))
+	footer.add_child(ui._label(ui._t("PAGE %d / %d  ·  %d PLAYERS") % [int(ui.ladder_page)+1, pages, filtered.size()], 12, MUTED, true))
 	var next: Button = ui._button("NEXT", func():
 		ui.ladder_page += 1
 		ui._show_page("LADDER"), false)
@@ -203,7 +203,7 @@ static func build_stats(ui) -> void:
 	var assists := int(totals["assists"])
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
-	ui._add_page_header("CAREER / PERFORMANCE LAB", "Know your game.", "Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented." % [n, played])
+	ui._add_page_header("CAREER / PERFORMANCE LAB", "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
 	var trend: VBoxContainer = ui._card(ui.page_container, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
 	trend.add_child(graph)
@@ -258,7 +258,7 @@ static func build_stats(ui) -> void:
 		ui._show_page("STATS"), false)
 	prev.disabled = int(ui.stats_page) == 0
 	nav.add_child(prev)
-	nav.add_child(ui._label("PAGE %d / %d" % [int(ui.stats_page)+1, pages], 12, MUTED, true))
+	nav.add_child(ui._label(ui._t("PAGE %d / %d") % [int(ui.stats_page)+1, pages], 12, MUTED, true))
 	var next: Button = ui._button("NEXT", func():
 		ui.stats_page += 1
 		ui._show_page("STATS"), false)
@@ -306,7 +306,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
 	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  NEXT ROUND RATING" % [result.get("map", ""), rounds.size()], 0)
 	var own: Dictionary = players[0]
-	card.add_child(ui._label("YOUR PERFORMANCE  ·  %d / %d / %d  K/D/A  ·  ADR %.1f  ·  RATING %.2f" % [int(own["kills"]), int(own["deaths"]), int(own["assists"]), scoreboard_value(own, "ADR", rounds.size()), float(own["rating"])], 14, GREEN, true))
+	card.add_child(ui._label(ui._t("YOUR PERFORMANCE  ·  %d / %d / %d  K/D/A  ·  ADR %.1f  ·  RATING %.2f") % [int(own["kills"]), int(own["deaths"]), int(own["assists"]), scoreboard_value(own, "ADR", rounds.size()), float(own["rating"])], 14, GREEN, true))
 	var controls := _row(card)
 	controls.add_child(ui._label("SORT BY", 11, MUTED, true))
 	_picker(ui, controls, ["RATING", "KILLS", "DEATHS", "ASSISTS", "K/D", "ADR", "HS %", "KAS %", "MULTI"], ui.scoreboard_sort, func(value: String):
@@ -319,7 +319,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	for team_id in range(2):
 		var score: int = int(result["our_score"] if team_id == 0 else result["enemy_score"])
 		var team_title := "YOUR TEAM" if team_id == 0 else str(result.get("opponent", "OPPONENT"))
-		card.add_child(ui._label("%s  ·  %d ROUNDS WON" % [team_title, score], 14, GREEN if team_id == 0 else RED, true))
+		card.add_child(ui._label(ui._t("%s  ·  %d ROUNDS WON") % [team_title, score], 14, GREEN if team_id == 0 else RED, true))
 		var table := _grid(card, 11)
 		table.add_theme_constant_override("h_separation", 8)
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)

@@ -115,3 +115,31 @@ static func view(texture: Texture2D, dimensions: Vector2) -> TextureRect:
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+const NAV_GLYPHS := {
+	"OVERVIEW": '<path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/>',
+	"FACEIT": '<circle cx="12" cy="12" r="7"/><path d="M12 2V7M12 17V22M2 12H7M17 12H22"/>',
+	"AIM": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 1V5M12 19V23M1 12H5M19 12H23"/>',
+	"ROSTER": '<circle cx="12" cy="7" r="3"/><path d="M6 21V17Q6 13 12 13T18 17V21M3 14Q1 15 1 19M21 14Q23 15 23 19"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/>',
+	"SCENE": '<path d="M7 3H17V11Q17 16 12 16T7 11ZM7 5H3V8Q3 12 7 12M17 5H21V8Q21 12 17 12M12 16V21M7 21H17"/>',
+	"TRAINING": '<path d="M8 12H16M5 6H8V18H5ZM16 6H19V18H16ZM2 9H5V15H2ZM19 9H22V15H19Z"/>',
+	"LADDER": '<path d="M3 15H7V21H3ZM10 10H14V21H10ZM17 3H21V21H17Z"/>',
+	"STATS": '<path d="M11 3A9 9 0 1 0 21 13H11ZM14 2V10H22A8 8 0 0 0 14 2Z"/>',
+	"CAREER": '<path d="M3 7H21M17 3 21 7 17 11M21 17H3M7 13 3 17 7 21"/>',
+	"TOURNAMENTS": '<path d="M7 3H17V11Q17 16 12 16T7 11ZM7 5H3V9Q3 12 7 12M17 5H21V9Q21 12 17 12M12 16V21M7 21H17"/><path d="M10 8H14"/>',
+	"SOCIAL": '<circle cx="9" cy="7" r="4"/><path d="M2 21V17Q2 12 9 12T16 17V21M16 3Q22 4 20 10M18 13Q23 14 23 21"/>',
+	"LIVE": '<path d="M8 5 19 12 8 19Z"/><circle cx="12" cy="12" r="10"/>',
+	"INBOX": '<path d="M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM9 20Q12 23 15 20"/>',
+	"MENU": '<circle cx="12" cy="12" r="4"/><path d="M9 2H15L16 5 19 6 22 10 20 12 22 14 19 18 16 19 15 22H9L8 19 5 18 2 14 4 12 2 10 5 6 8 5Z"/>',
+	"CALENDAR": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10H21M7 2V7M17 2V7M8 14H11M14 14H17M8 17H11"/>',
+	"AWARDS": '<circle cx="12" cy="9" r="6"/><path d="M8 14 5 22 12 19 19 22 16 14"/>',
+	"FACEIT_SEASON": '<path d="M4 3Q0 14 9 19L12 21 15 19Q24 14 20 3M5 8 8 10M5 13 9 14M19 8 16 10M19 13 15 14M12 3 13 6 16 6 14 8 15 11 12 9 9 11 10 8 8 6 11 6Z"/>',
+}
+
+static func nav_icon(id: String, active: bool = false) -> Texture2D:
+	var key := "nav:" + id + (":on" if active else ":off")
+	var ink := "#c4f447" if active else "#bbd0e4"
+	var body: String = NAV_GLYPHS.get(id, NAV_GLYPHS["OVERVIEW"])
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="%s" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">%s</g></svg>' % [ink, body]
+	return _texture(key,svg)

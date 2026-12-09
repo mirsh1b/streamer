@@ -319,7 +319,7 @@ func _build_slots() -> void:
 			details.add_child(_label("No valid backup found.", 15, MUTED, true))
 		elif bool(info.get("occupied", false)):
 			details.add_child(_label(str(info["name"]), 24, TEXT, true))
-			details.add_child(_label("%d ELO  /  DAY %d  /  %d MATCHES" % [info["elo"], info["day"], info["matches"]], 15, MUTED, true))
+			details.add_child(_label(_t("%d ELO  /  DAY %d  /  %d MATCHES") % [info["elo"], info["day"], info["matches"]], 15, MUTED, true))
 		else:
 			details.add_child(_label("EMPTY SLOT", 22, TEXT))
 			details.add_child(_label("Start a new career at 650 Elo.", 15, MUTED, true))
@@ -579,14 +579,14 @@ func _build_settings() -> void:
 	vsync_toggle.text = _t("Vertical sync")
 	vsync_toggle.button_pressed = bool(settings_values["vsync"])
 	right.add_child(vsync_toggle)
-	var volume_label := _label("Master volume · %d%%" % int(settings_values["volume"]), 15, MUTED)
+	var volume_label := _label(_t("Master volume · %d%%") % int(settings_values["volume"]), 15, MUTED)
 	right.add_child(volume_label)
 	volume_slider = HSlider.new()
 	volume_slider.max_value = 100
 	volume_slider.step = 1
 	volume_slider.value = float(settings_values["volume"])
 	volume_slider.custom_minimum_size.y = 26
-	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = "Master volume · %d%%" % roundi(value))
+	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = _t("Master volume · %d%%") % roundi(value))
 	right.add_child(volume_slider)
 	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
 	panel.add_child(_label("DISPLAY & LANGUAGE", 18, LIME))
