@@ -150,3 +150,28 @@ static func cohesion(s: Dictionary, ids: Array) -> float:
 		var value := bond(s, str(id))
 		bonus += (float(value["chemistry"]) / 100.0 * 0.035) - (float(value["tension"]) / 100.0 * 0.05)
 	return clampf(bonus, -0.15, 0.14)
+
+
+# Old saves contain the rendered English text, not its variant id. Recover
+# the exact variant when possible rather than replacing a player's nickname.
+static func localize_legacy(value: String, language: String) -> String:
+	if language != "ru":
+		return value
+	var separator := value.find(": ")
+	if separator < 0:
+		return value
+	var body := value.substr(separator+2)
+	for opening in range(8):
+		var prefix := str(OPEN[0][opening])+" "
+		if not body.begins_with(prefix):
+			continue
+		for ending in range(8):
+			var suffix := " "+str(CLOSE[0][ending])
+			if not body.ends_with(suffix):
+				continue
+			var middle := body.substr(prefix.length(),body.length()-prefix.length()-suffix.length())
+			for intent in INTENTS:
+				var index: int = LINES[intent][0].find(middle)
+				if index >= 0:
+					return value.substr(0,separator+2)+render(intent,opening+8*index+64*ending,language)
+	return value

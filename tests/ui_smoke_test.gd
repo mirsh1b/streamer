@@ -1,6 +1,8 @@
 extends SceneTree
 
 const MAIN = preload("res://scenes/main.tscn")
+const UIStrings = preload("res://scripts/interface_ui.gd")
+const Chat = preload("res://scripts/social_dialogue.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const ProfileCharts = preload("res://scripts/profile_charts.gd")
 
@@ -8,6 +10,11 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	assert(UIStrings.event_text("DAY 12  ·  Trial invitation from POL.","ru") == "ДЕНЬ 12 · Приглашение на просмотр от POL.")
+	assert(UIStrings.event_text("WARMUP · 3s","ru") == "РАЗМИНКА · 3 с")
+	assert(UIStrings.event_text("Fox planted · A site","ru") == "Fox установил бомбу · плент A")
+	assert(UIStrings.event_text("Fox planted · A site","en") == "Fox planted · A site")
+	assert(Chat.localize_legacy("Fox: "+Chat.render("WIN",42),"ru") == "Fox: "+Chat.render("WIN",42,"ru"))
 	var saves := root.get_node("SaveManager")
 	var test_path := "user://ui_smoke_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path", test_path)

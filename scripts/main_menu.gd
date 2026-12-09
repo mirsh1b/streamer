@@ -346,7 +346,7 @@ func _build_create() -> void:
 	var form := _panel(content, 230)
 	form.add_child(_label("PLAYER NICKNAME", 15, LIME))
 	name_input = LineEdit.new()
-	name_input.placeholder_text = "e.g. rook1e"
+	name_input.placeholder_text = _t("e.g. rook1e")
 	name_input.max_length = 20
 	name_input.custom_minimum_size.y = 38
 	name_input.add_theme_font_size_override("font_size", 18)

@@ -1,4 +1,5 @@
 extends RefCounted
+const RuntimeUI = preload("res://scripts/interface_ui.gd")
 
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
@@ -424,7 +425,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 		if not other.is_empty():
 			card.add_child(ui._label("%s  ·  %s (%+d)" % [str(other["name"]), "FRIEND" if affinity > 0 else "RIVAL", affinity], 12, GREEN if affinity > 0 else RED, false))
 	for event in life["events"].slice(0, 5):
-		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), str(event["text"])], 12, MUTED, false))
+		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), RuntimeUI.event_text(str(event["text"]),ui.ui_language)], 12, MUTED, false))
 
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
@@ -509,7 +510,7 @@ static func profile(ui) -> void:
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
 	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
 	if id != "you":
-		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [Rules.personality(id), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
+		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [ui._t(Rules.personality(id)), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
 		var action: Button = ui._button("REMOVE FRIEND" if friend else "ADD FRIEND", Callable(ui, "_set_friend").bind(id, not friend), not friend)
 		action.disabled = ui.match_busy
@@ -564,7 +565,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		card.add_child(ui._label(ui._t("Negotiation: %s · commitment %+.2f · tension %.1f") % [plan.get("style", "BALANCED"), float(plan.get("commitment", 0.0)), float(plan["friction"])], 12, GREEN, true))
 	for line in result.get("team_chat", []):
 		if Rules.visible_chat(ui.career, result.get("lobby", {}).get("ours", []), str(line)):
-			card.add_child(ui._label(str(line), 13, MUTED, false))
+			card.add_child(ui._label(Dialogue.localize_legacy(str(line),ui.ui_language), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
@@ -590,7 +591,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool) -> voi
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation",10)
 		card.add_child(row)
-		var description: Label = ui._label("%s · %s" % [role,Roles.DESCRIPTIONS[role]],12,WHITE,true)
+		var description: Label = ui._label("%s · %s" % [ui._t(role),ui._t(str(Roles.DESCRIPTIONS[role]))],12,WHITE,true)
 		description.custom_minimum_size.x = 275
 		row.add_child(description)
 		var bar: ProgressBar = ui._progress(Roles.skill(p,role),GREEN)
@@ -750,7 +751,7 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 	var base := float(profile.get("skill",34.0))
 	var effective := Form.effective_ovr(base,state)
 	var modifier := Form.modifier(state)
-	card.add_child(ui._label(ui._t("%s · %.1f OVR / %.1f readiness · %+.1f power") % [Form.label(state),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
+	card.add_child(ui._label(ui._t("%s · %.1f OVR / %.1f readiness · %+.1f power") % [ui._t(Form.label(state)),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
 	for key in ["form","fatigue","confidence"]:
 		var row := HBoxContainer.new()
 		card.add_child(row)

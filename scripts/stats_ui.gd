@@ -206,6 +206,7 @@ static func build_stats(ui) -> void:
 	ui._add_page_header("CAREER / PERFORMANCE LAB", "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
 	var trend: VBoxContainer = ui._card(ui.page_container, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
+	graph.language = ui.ui_language
 	trend.add_child(graph)
 	graph.set_values(career.get("match_archive", []))
 	var cards := _grid(ui.page_container, 4)

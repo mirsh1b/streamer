@@ -1,4 +1,6 @@
 extends Control
+const UI = preload("res://scripts/interface_ui.gd")
+var language := "ru"
 
 var values: Array[float] = []
 
@@ -17,10 +19,10 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font: Font = UI.make_theme().default_font if UI.make_theme().default_font != null else ThemeDB.fallback_font
 	var color := Color(0.60, 0.65, 0.71)
 	if values.size() < 2:
-		draw_string(font, Vector2(16, 40), "Complete two tracked matches to see your ELO trend.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+		draw_string(font, Vector2(16, 40), UI.translate("Complete two tracked matches to see your ELO trend.",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 		return
 	var low: float = floorf(float(values.min()) / 25.0) * 25.0
 	var high: float = ceilf(float(values.max()) / 25.0) * 25.0
@@ -39,5 +41,5 @@ func _draw() -> void:
 		points.append(Vector2(x,y))
 	draw_polyline(points, Color(0.76, 0.96, 0.28), 2.5, true)
 	draw_circle(points[points.size()-1], 4.0, Color(0.76, 0.96, 0.28))
-	draw_string(font, Vector2(plot.position.x, size.y-5), "EARLIER", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
-	draw_string(font, Vector2(plot.end.x-38, size.y-5), "NOW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+	draw_string(font, Vector2(plot.position.x, size.y-5), UI.translate("EARLIER",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+	draw_string(font, Vector2(plot.end.x-38, size.y-5), UI.translate("NOW",language), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)

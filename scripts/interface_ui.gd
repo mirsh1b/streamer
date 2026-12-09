@@ -22,6 +22,70 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","NOTIFICATIONS","УВЕДОМЛЕНИЯ"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"EARLIER": "РАНЬШЕ",
+	"NOW": "СЕЙЧАС",
+	"Complete two tracked matches to see your ELO trend.": "Сыграйте два матча, чтобы увидеть динамику Elo.",
+	"AIM ARENA": "АРЕНА ВИНТОВОК",
+	"PISTOL BOX": "ПИСТОЛЕТНАЯ АРЕНА",
+	"SNIPER YARD": "СНАЙПЕРСКИЙ ДВОР",
+	"ELIMINATION": "УНИЧТОЖЕНИЕ КОМАНДЫ",
+	"DEFUSE": "БОМБА ОБЕЗВРЕЖЕНА",
+	"BOMB EXPLODED": "БОМБА ВЗОРВАЛАСЬ",
+	"TIME EXPIRED": "ВРЕМЯ ВЫШЛО",
+	"ECO UPSET": "ПОБЕДА НА ЭКО",
+	"CLUTCH": "КЛАТЧ",
+	"Round timer expired": "Время раунда вышло",
+	"CT saved equipment · bomb exploded": "Защита сохранила оружие · бомба взорвалась",
+	"Site secured · bomb exploded": "Позиция удержана · бомба взорвалась",
+	"Opening fights / space": "Первые дуэли / создание пространства",
+	"Long-range picks": "Дальние дуэли",
+	"Utility / assists": "Гранаты / помощь",
+	"Rifle duels / trades": "Дуэли / размены",
+	"Team coordination": "Координация команды",
+	"LEADS": "РУКОВОДИТ",
+	"SUPPORTS": "ПОДДЕРЖИВАЕТ",
+	"ACCEPTS": "СОГЛАСЕН",
+	"NEGOTIATES": "ОБСУЖДАЕТ",
+	"RELUCTANT": "НЕОХОТНО СОГЛАШАЕТСЯ",
+	"FRUSTRATED": "НЕДОВОЛЕН",
+	"ARGUES": "СПОРИТ",
+	"WITHDRAWS": "ОТСТРАНЯЕТСЯ",
+	"AUTO": "АВТО",
+	"FAST": "БЫСТРО",
+	"DEFAULT": "СТАНДАРТ",
+	"FULL": "ПОЛНЫЙ ЗАКУП",
+	"FORCE": "ФОРС",
+	"SAVE": "ЭКОНОМИЯ",
+	"A ANCHOR": "ОПОРНИК A",
+	"B ANCHOR": "ОПОРНИК B",
+	"CONNECTOR": "КОННЕКТОР",
+	"WINDOW": "ОКНО",
+	"SHORT": "ШОРТ",
+	"A PIT": "ЯМА A",
+	"A SITE": "ПЛЕНТ A",
+	"B SITE": "ПЛЕНТ B",
+	"ARCH": "АРКА",
+	"BANANA": "БАНАН",
+	"MID": "МИД",
+	"DONUT": "ПОНЧИК",
+	"CAVE": "ПЕЩЕРА",
+	"RAMP": "РАМПА",
+	"OUTSIDE": "УЛИЦА",
+	"SECRET": "СЕКРЕТ",
+	"CANAL": "КАНАЛ",
+	"Constructive coach meeting.": "Конструктивная встреча с тренером.",
+	"Public disagreement with coach.": "Публичный спор с тренером.",
+	"Amateur cup champion — $150 personal prize.": "Чемпион любительского кубка — личные призовые $150.",
+	"Coach restored your starting spot.": "Тренер вернул вас в основной состав.",
+	"Declined current opportunities.": "Текущие предложения отклонены.",
+	"Transfer blocked: club cannot afford the contract.": "Трансфер заблокирован: клуб не может оплатить контракт.",
+	"Club cannot fund a contract extension.": "Клуб не может оплатить продление контракта.",
+	"Coach benched you. Train or perform well in FACEIT to regain trust.": "Тренер отправил вас в запас. Тренируйтесь и хорошо играйте в FACEIT, чтобы вернуть доверие.",
+	"ROOKIE": "НОВИЧОК",
+	"AIM DUEL": "ДУЭЛЬ 1 НА 1",
+	"Unknown activity.": "Неизвестное действие.",
+	"Report a player": "Пожаловаться на игрока",
+	"MATCH CONTROL · NEXT ROUND": "УПРАВЛЕНИЕ МАТЧЕМ · СЛЕДУЮЩИЙ РАУНД",
 	"OVERVIEW": "ОБЗОР",
 	"FACEIT HUB": "FACEIT",
 	"SOCIAL": "ДРУЗЬЯ",
@@ -1080,3 +1144,53 @@ static func card_style() -> StyleBoxFlat:
 	style.shadow_size = 3
 	style.shadow_offset = Vector2(0,2)
 	return style
+
+
+# Runtime localization is presentation-only: never rewrite player IDs, saved history or simulation enums.
+const EVENT_PATTERNS := [["^(.*) defused · ([AB]) site$","$1 обезвредил бомбу · плент $2"],["^Bomb exploded · ([AB]) site$","Бомба взорвалась · плент $1"],["^(.*) planted · ([AB]) site$","$1 установил бомбу · плент $2"],["^(.*) saved (.*)$","$1 сохранил $2"],["^(.*) · flash assist on (.*)$","$1 · помощь флешкой против $2"],["^(.*) · utility damage on (.*)$","$1 · урон гранатой по $2"],["^(.*) · damage assist on (.*)$","$1 · помощь уроном по $2"],["^(.*) converted a clutch$","$1 выиграл клатч"],["^(.*) disbanded\\.$","$1: состав распущен."],["^(.*) formed (.*)\\.$","$1 создал команду $2."],["^(.*) switched role to (.*)\\.$","$1 сменил роль: $2."],["^Direct contract offer from (.*)\\.$","Прямое предложение контракта от $1."],["^Trial invitation from (.*)\\.$","Приглашение на просмотр от $1."],["^(.*) accepted your counteroffer\\.$","$1 принял встречное предложение."],["^(.*) rejected your counteroffer\\. Original terms remain\\.$","$1 отклонил встречное предложение. Условия прежние."],["^Loan to (.*) until day (\\d+)\\.$","Аренда в $1 до дня $2."],["^Founded amateur team (.*)$","Создана любительская команда $1"],["^Amateur cup map (\\d+):(\\d+)\\.$","Карта любительского кубка $1:$2."],["^Loan ended; returned to (.*)$","Аренда завершена; возврат в $1"],["^Trial / offer expired: (.*)\\.$","Срок просмотра / предложения истёк: $1."],["^Lost (.*) starting spot to (.*)\\.$","Потеряно место в основе ($1) в пользу $2."],["^Won back the starting spot in (.*)$","Возвращено место в основе: $1"],["^Started a three-map trial at (.*)\\.$","Начат просмотр из трёх карт в $1."],["^Transfer (.*) → (.*); acquiring club pays \\$(\\d+)\\.$","Трансфер $1 → $2; новый клуб платит $3 долл."],["^Signed first-team contract with (.*)\\.$","Подписан контракт основы с $1."],["^Contract extended with (.*)\\.$","Контракт с $1 продлён."],["^(.*) offered you a contract\\.$","$1 предложил контракт."],["^(.*) declined after the trial\\.$","$1 отказал после просмотра."],["^Searching · ELO ±(\\d+)$","Поиск · ELO ±$1"],["^WARMUP · (\\d+)s$","РАЗМИНКА · $1 с"],["^Match complete: (\\d+) - (\\d+)  \\|  ([+-]?\\d+) ELO$","Матч завершён: $1 — $2 | $3 ELO"]]
+const ROLE_LINES_RU := {"I can call the setup.":"Могу дать колл.","Let's organize the opening.":"Давайте организуем начало.","I'll coordinate rotations.":"Буду координировать перетяжки.","Works for me. I'll help.":"Подходит. Помогу.","Good plan. I'll cover you.":"Хороший план. Прикрою.","Let's make this work.":"Давайте сделаем это.","Fine by me.":"Меня устраивает.","Okay, locked.":"Хорошо, договорились.","Ready.":"Готов.","Can we review the setup?":"Можем обсудить расстановку?","Let's agree on the trade.":"Давайте договоримся о разменах.","Can we swap later if needed?":"Сможем потом поменяться?","Not my best spot, but okay.":"Не лучшая моя позиция, но ладно.","I would prefer something else.":"Я бы предпочёл другое.","I'll try to fill.":"Попробую закрыть позицию.","I'm not comfortable here.":"Мне здесь неудобно.","This isn't the setup I wanted.":"Это не та расстановка, которую я хотел.","We need a better plan.":"Нужен план получше.","I disagree with that call.":"Я не согласен с этим коллом.","Why are we forcing this setup?":"Зачем навязывать эту расстановку?","We should rethink these roles.":"Надо пересмотреть роли.","I'll play, but don't expect calls.":"Сыграю, но коллов не ждите.","I'm staying out of the discussion.":"Больше не участвую в споре.","Just start the match.":"Просто начинайте матч."}
+static var _event_regex: Array[RegEx] = []
+
+static func event_text(value: String, language: String) -> String:
+	if language != "ru" or value.is_empty():
+		return value
+	if RU.has(value):
+		return str(RU[value])
+	if value.begins_with("DAY "):
+		var divider := value.find("  ·  ")
+		if divider > 4 and value.substr(4, divider-4).is_valid_int():
+			return "ДЕНЬ " + value.substr(4,divider-4) + " · " + event_text(value.substr(divider+5),language)
+	for prefix in ["ECO UPSET","CLUTCH"]:
+		if value.begins_with(prefix+" · "):
+			return translate(prefix,language)+" · "+event_text(value.substr(prefix.length()+3),language)
+	for side in ["CT","T"]:
+		var prefix := side+" win · "
+		if value.begins_with(prefix):
+			return ("ЗАЩИТА" if side=="CT" else "АТАКА")+" ПОБЕДИЛА · "+event_text(value.substr(prefix.length()),language)
+	var separator := value.find(": ")
+	if separator >= 0:
+		var body := value.substr(separator+2)
+		for phrase in ROLE_LINES_RU:
+			if body.begins_with(str(phrase)+" "):
+				var assignment := body.substr(str(phrase).length()+1).split(" / CT ",false)
+				if assignment.size()==2:
+					return value.substr(0,separator+2)+str(ROLE_LINES_RU[phrase])+" "+translate(assignment[0],language)+" / защита "+translate(assignment[1].trim_suffix("."),language)+"."
+	if value.begins_with("BUY · "):
+		var parts := value.split(" · ",false)
+		if parts.size()==3:
+			var banks := parts[1].split(" vs ",false)
+			if banks.size()==2:
+				for i in range(2):
+					var bank := banks[i].split(" $",false)
+					if bank.size()==2:
+						banks[i]=translate(bank[0],language)+" $"+bank[1]
+				return "ЗАКУП · "+banks[0]+" против "+banks[1]+" · "+translate(parts[2],language)
+	if _event_regex.is_empty():
+		for pair in EVENT_PATTERNS:
+			var re := RegEx.new()
+			re.compile(str(pair[0]))
+			_event_regex.append(re)
+	for i in range(_event_regex.size()):
+		if _event_regex[i].search(value) != null:
+			return _event_regex[i].sub(value,str(EVENT_PATTERNS[i][1]))
+	return value
