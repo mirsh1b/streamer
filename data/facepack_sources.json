@@ -1,0 +1,38 @@
+[
+  {
+    "id": "npc_0030",
+    "name": "donk",
+    "file": "Team spirit 19.01.202531303 копия.jpg",
+    "author": "TS.BigFARGO",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "date": "2025-01-19"
+  },
+  {
+    "id": "npc_0031",
+    "name": "m0NESY",
+    "file": "M0nesy.png",
+    "author": "G2 Esports",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "date": "2022-03-15"
+  },
+  {
+    "id": "npc_0043",
+    "name": "s1mple",
+    "file": "Oleksandr s1mple Kostyliev (cropped).jpg",
+    "author": "Esports Kingdom",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2019-03-01"
+  },
+  {
+    "id": "npc_0011",
+    "name": "neo",
+    "file": "Filip \"NEO\" Kubski closeup.jpg",
+    "author": "SteelSeries",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2016-03-30"
+  }
+]

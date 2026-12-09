@@ -6,6 +6,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const GREEN := Color("#b9f447")
@@ -96,6 +97,14 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if not bool(p.get("is_alias",false)):
 		var birth := Time.get_datetime_dict_from_unix_time(Attributes.EPOCH+(int(development.get("birth_day",1))-1)*86400)
 		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
+	if not ui.faceit_workspace and not bool(p.get("is_alias",false)):
+		var biography := Bio.describe(p,str(ui.ui_language))
+		label(ui,panel,localized_text(ui,"BIOGRAPHY","БИОГРАФИЯ"),12,CYAN,true)
+		var bio_label := label(ui,panel,str(biography["text"]),13,WHITE)
+		bio_label.name = "PlayerBiography"
+		bio_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bio_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bio_label.tooltip_text = str(biography.get("source",""))
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	panel.add_child(rating_row)

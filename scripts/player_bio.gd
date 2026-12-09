@@ -1,0 +1,82 @@
+extends RefCounted
+
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
+const VERIFIED = {
+  "npc_0030": {
+    "name": "donk",
+    "ru": "Данил Крышковец — профессиональный игрок в Counter-Strike. В 2024 году занял первое место в рейтинге HLTV.",
+    "en": "Danil Kryshkovets is a professional Counter-Strike player. He finished first in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0031": {
+    "name": "m0NESY",
+    "ru": "Илья Осипов — профессиональный игрок в Counter-Strike. В 2024 году занял второе место в рейтинге HLTV.",
+    "en": "Ilya Osipov is a professional Counter-Strike player. He placed second in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0035": {
+    "name": "ZywOo",
+    "ru": "Матьё Эрбо — французский профессиональный игрок в Counter-Strike. К концу 2025 года четырежды возглавлял годовой рейтинг HLTV.",
+    "en": "Mathieu Herbaut is a French professional Counter-Strike player. By the end of 2025 he had topped HLTV's annual ranking four times.",
+    "source": "https://www.hltv.org/players/top20"
+  },
+  "npc_0039": {
+    "name": "NiKo",
+    "ru": "Никола Ковач — профессиональный игрок в Counter-Strike. В 2024 году занял четвёртое место в рейтинге HLTV.",
+    "en": "Nikola Kovač is a professional Counter-Strike player. He placed fourth in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0043": {
+    "name": "s1mple",
+    "ru": "Александр Костылев — украинский профессиональный игрок в Counter-Strike. Возглавлял рейтинг HLTV в 2018, 2021 и 2022 годах.",
+    "en": "Oleksandr Kostyliev is a Ukrainian professional Counter-Strike player. He topped HLTV's ranking in 2018, 2021 and 2022.",
+    "source": "https://www.hltv.org/players/top20"
+  },
+  "npc_0017": {
+    "name": "sh1ro",
+    "ru": "Дмитрий Соколов — профессиональный игрок в Counter-Strike. В 2024 году занял шестое место в рейтинге HLTV.",
+    "en": "Dmitry Sokolov is a professional Counter-Strike player. He placed sixth in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0032": {
+    "name": "flameZ",
+    "ru": "Шахар Шушан — профессиональный игрок в Counter-Strike. В 2024 году занял седьмое место в рейтинге HLTV.",
+    "en": "Shahar Shushan is a professional Counter-Strike player. He placed seventh in HLTV's 2024 ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0040": {
+    "name": "ropz",
+    "ru": "Робин Коол — профессиональный игрок в Counter-Strike. В 2023 году вошёл в тройку лучших игроков по версии HLTV.",
+    "en": "Robin Kool is a professional Counter-Strike player. He finished in HLTV's top three in 2023.",
+    "source": "https://www.hltv.org/players/top20"
+  }
+}
+const ORIGINS_RU = ["Начал играть с друзьями в школьные годы.","Попал в первые миксы через открытые любительские турниры.","Долго тренировался в одиночку, прежде чем найти постоянный состав.","Увлёкся соревновательной игрой после просмотра крупного турнира.","Первые командные матчи провёл в небольшой любительской лиге.","Собрал первый состав с товарищами по матчмейкингу.","Начал свой путь с небольшого игрового клуба.","Поначалу совмещал игру с учёбой и тренировался по вечерам."]
+const ORIGINS_EN = ["Started playing with school friends.","Entered early mixes through open amateur tournaments.","Practised alone before finding a regular roster.","Got into competitive play after watching a major tournament.","Played his first team matches in a small amateur league.","Built his first roster with matchmaking friends.","Started out in a small gaming club.","Initially balanced studies with evening practice."]
+const HABITS_RU = ["Любит пересматривать свои демки.","Собирает заметки о соперниках.","Предпочитает спокойную подготовку перед матчами.","Ставит себе небольшие цели на каждую тренировку.","Часто экспериментирует с новыми позициями.","Особенно ценит сыгранность постоянного состава.","Предпочитает тренировать слабые стороны, а не только любимые карты.","Следит за тактиками сильных команд."]
+const HABITS_EN = ["Likes reviewing his demos.","Keeps notes on opponents.","Prefers quiet preparation before matches.","Sets small goals for each practice.","Often experiments with new positions.","Values a settled roster.","Works on weaknesses rather than only favourite maps.","Follows the tactics of stronger teams."]
+const ROLE_RU = {"ENTRY":"Стремится открывать раунды и создавать пространство.","AWP":"Развивает снайперскую игру и выбор позиций.","SUPPORT":"Предпочитает помогать команде гранатами и разменами.","RIFLER":"Работает над стабильными дуэлями и контролем карты.","IGL":"Интересуется командной тактикой и решениями в раунде."}
+const ROLE_EN = {"ENTRY":"Aims to open rounds and create space.","AWP":"Develops sniper play and positioning.","SUPPORT":"Prefers supporting teammates with utility and trades.","RIFLER":"Works on consistent duels and map control.","IGL":"Focuses on team tactics and round decisions."}
+
+static func describe(p: Dictionary, language: String = "ru") -> Dictionary:
+	var ru := language == "ru"
+	var id := str(p.get("id",""))
+	if id == "you":
+		return {"kind":"PLAYER","text":"Твоя история формируется по ходу карьеры." if ru else "Your story develops as your career progresses."}
+	if bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"):
+		return {"kind":"PRIVATE","text":"Биография этого аккаунта не раскрыта." if ru else "This account has no public biography."}
+	if VERIFIED.has(id):
+		var entry: Dictionary = VERIFIED[id]
+		return {"kind":"VERIFIED","text":entry["ru" if ru else "en"],"source":entry["source"]}
+	if Nicknames.REAL_PROFILES.has(id) or not Streamers.lookup_profile(id).is_empty():
+		return {"kind":"PENDING_REAL","text":"Реальный публичный игровой профиль. Биография уточняется по открытым источникам." if ru else "Real public gaming profile. Biography awaits source verification."}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id+"/biography-v1").hash()
+	var origins: Array = ORIGINS_RU if ru else ORIGINS_EN
+	var habits: Array = HABITS_RU if ru else HABITS_EN
+	var roles: Dictionary = ROLE_RU if ru else ROLE_EN
+	var origin: String = origins[rng.randi_range(0,origins.size()-1)]
+	var habit: String = habits[rng.randi_range(0,habits.size()-1)]
+	var role: String = str(p.get("preferred_role","RIFLER"))
+	return {"kind":"FICTION","text":origin+" "+str(roles.get(role,roles["RIFLER"]))+" "+habit}

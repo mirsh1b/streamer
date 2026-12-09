@@ -27,7 +27,38 @@ static func _texture(key: String, source: String) -> Texture2D:
 		_cache.erase(_order.pop_front())
 	return texture
 
+# Optional offline facepack; never fetch images while drawing the interface.
+# Public NPC IDs are stable and alt accounts deliberately have no facepack lookup.
+static func facepack_texture(id: String) -> Texture2D:
+	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
+		return null
+	var key := "facepack:" + id
+	if _cache.has(key):
+		return _cache[key]
+	for base in ["user://facepack/","res://assets/facepack/"]:
+		var path: String = base + id + ".webp"
+		var texture: Texture2D = null
+		if base.begins_with("res://") and ResourceLoader.exists(path,"Texture2D"):
+			texture = ResourceLoader.load(path,"Texture2D") as Texture2D
+		elif FileAccess.file_exists(path):
+			var file := FileAccess.open(path,FileAccess.READ)
+			if file == null or file.get_length() > 4194304:
+				continue
+			var image := Image.new()
+			if image.load_webp_from_buffer(file.get_buffer(file.get_length())) == OK and not image.is_empty() and image.get_width() <= 2048 and image.get_height() <= 2048:
+				texture = ImageTexture.create_from_image(image)
+		if texture != null:
+			_cache[key] = texture
+			_order.append(key)
+			if _order.size() > 160:
+				_cache.erase(_order.pop_front())
+			return texture
+	return null
+
 static func portrait(id: String) -> Texture2D:
+	var photo := facepack_texture(id)
+	if photo != null:
+		return photo
 	var key := "portrait:" + id
 	if _cache.has(key):
 		return _cache[key]
@@ -68,6 +99,10 @@ static func portrait(id: String) -> Texture2D:
 # All avatars are original, local SVG art. Five distinct styles, stable per public account.
 # The unique identity tiles also distinguish NPCs whose colors/shapes happen to match.
 static func avatar(id: String, choice: int = -1) -> Texture2D:
+	if choice < 0:
+		var photo := facepack_texture(id)
+		if photo != null:
+			return photo
 	var selected := posmod(id.hash(),30) if choice < 0 else posmod(choice,30)
 	var key := "avatar_v2:" + id + ":" + str(selected)
 	if _cache.has(key):

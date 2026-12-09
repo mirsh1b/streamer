@@ -1,0 +1,16 @@
+extends SceneTree
+const Bio = preload("res://scripts/player_bio.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+func _initialize() -> void:
+	var real := Bio.describe({"id":"npc_0030"},"ru")
+	assert(real["kind"]=="VERIFIED" and not str(real["source"]).is_empty())
+	var f := {"id":"npc_0000","preferred_role":"ENTRY"}
+	assert(Bio.describe(f,"ru")==Bio.describe(f,"ru"))
+	assert(Bio.describe(f,"ru")["kind"]=="FICTION")
+	assert(Bio.describe({"id":"npc_0030","is_alias":true},"ru")["kind"]=="PRIVATE")
+	assert(Bio.describe({"id":"npc_900000"},"ru")["kind"]=="PENDING_REAL")
+	assert(Art.facepack_texture("npc_alt_0030_1")==null)
+	assert(Art.facepack_texture("npc_../../outside")==null)
+	assert(Art.avatar("npc_0000")!=null)
+	print("PASS: verified and fictional biography separation, alias privacy, optional facepack fallback")
+	quit()
