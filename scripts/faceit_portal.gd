@@ -200,9 +200,20 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		edit.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 		buttons.add_child(edit)
 	elif str(profile["id"])!="you" and Accounts.signed_in(ui.career):
-		var friend := Rules.is_friend(ui.career,str(profile["id"]))
-		var add := orange_button(ui,words(ui,"REMOVE FRIEND","УДАЛИТЬ ИЗ ДРУЗЕЙ") if friend else words(ui,"ADD FRIEND","ДОБАВИТЬ В ДРУЗЬЯ"),Callable(ui,"_set_friend").bind(str(profile["id"]),not friend),not friend)
-		add.disabled = ui.match_busy or ui.activity_busy or Rules.is_blocked(ui.career,str(profile["id"])) or (profile.has("retired_day") and not friend)
+		var id := str(profile["id"])
+		var status := Rules.friend_status(ui.career,id)
+		var friend := status == "FRIEND"
+		var reason := Rules.friend_request_reason(ui.career,id)
+		var label := "REMOVE FRIEND" if friend else ("CANCEL REQUEST" if status == "PENDING" else ("ACCEPT FRIEND REQUEST" if status == "INCOMING" else "SEND FRIEND REQUEST"))
+		var action := Callable(ui,"_set_friend").bind(id,not friend)
+		if status == "PENDING":
+			action = Callable(ui,"_cancel_friend_request").bind(id)
+		elif status == "INCOMING":
+			action = Callable(ui,"_respond_friend_request").bind(id,true)
+			reason = Rules.friend_accept_reason(ui.career,id)
+		var add := orange_button(ui,ui._t(label),action,not friend and status != "PENDING")
+		add.disabled = ui.match_busy or ui.activity_busy or (not friend and status != "PENDING" and not reason.is_empty())
+		add.tooltip_text = ui._t(reason) if not reason.is_empty() else ui._t(Rules.impression_label(ui.career,id))
 		buttons.add_child(add)
 	row.add_child(Art.view(Art.faceit_banner(),Vector2(235,132)))
 
