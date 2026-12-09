@@ -790,6 +790,21 @@ static func profile(ui) -> void:
 	respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	respect_card.add_child(respect_detail)
 	respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
+	var followers: Dictionary = Rules.Followers.graph(ui.career).get(follower_id,{})
+	if not followers.is_empty():
+		var fan_card: VBoxContainer = ui._card(left,"Последние подписчики" if ui.ui_language=="ru" else "Recent followers","",0)
+		var fan_ids := followers.keys()
+		fan_ids.sort_custom(func(a,b): return int(followers[a])>int(followers[b]))
+		for raw in fan_ids.slice(0,8):
+			var fan_id := str(raw)
+			if fan_id.begins_with("you:"):
+				# Only the active public account name may be shown here.
+				if fan_id==Rules.Followers.key(ui.career,"you"):
+					fan_card.add_child(ui._label(Accounts.nickname(ui.career),12,WHITE,false))
+				continue
+			var fan := World.profile(ui.career,fan_id)
+			if not fan.is_empty():
+				fan_card.add_child(ui._profile_button(fan_id,str(fan["name"]),24))
 	if float(respect["legacy"])>0.0:
 		respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	if p.has("retired_day"):
@@ -937,6 +952,16 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 			card.add_child(ui._label(Dialogue.localize_legacy(str(line),ui.ui_language), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
 	var state := Rules.social(ui.career)
+	var new_followers: Array = result.get("new_followers",[])
+	for follower in new_followers:
+		var id := str(follower)
+		var person := World.profile(ui.career,id)
+		if person.is_empty():
+			continue
+		var notice := HFlowContainer.new()
+		card.add_child(notice)
+		notice.add_child(ui._profile_button(id,str(person["name"]),24))
+		notice.add_child(ui._label("Подписался на тебя" if ui.ui_language=="ru" else "Followed you",12,GREEN,true))
 	var offers: Array = result.get("social_offers",[])
 	for offer in offers:
 		var id := str(offer.get("id",""))
@@ -951,7 +976,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		notice.add_child(ui._profile_button(id,str(p["name"]),24))
 		notice.add_child(ui._label("WANTS TO PLAY AGAIN" if offer.get("type","") == "PARTY" else "SENT YOU A FRIEND REQUEST",12,GREEN,true))
 		notice.add_child(ui._label(str(offer.get("reason","MADE A GOOD IMPRESSION")),11,MUTED,false))
-		notice.add_child(ui._button("INVITATIONS",Callable(ui,"_set_social_tab").bind("INVITES"),false))
+		notice.add_child(ui._button("PARTY INVITES" if offer.get("type","")=="PARTY" else "INCOMING REQUESTS",Callable(ui,"_set_social_tab").bind("INVITES" if offer.get("type","")=="PARTY" else "INCOMING"),false))
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
 		if not values.is_empty():

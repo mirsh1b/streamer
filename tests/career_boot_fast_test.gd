@@ -75,6 +75,31 @@ func _run() -> void:
 	assert((game.get("party_ids") as Array).is_empty())
 	assert(body.find_child("SocialMessageDelivery",true,false)!=null)
 	print("PASS: actual career chat UI: rookie message to m0NESY remains unread")
+	assert(Rules.request_friend(c,"npc_0031")=="FRIEND REQUEST SENT")
+	var social := Rules.social(c)
+	social["friend_requests"]["npc_0039"]={"status":"INCOMING","direction":"IN","sent":int(c["day"]),"due":int(c["day"])+3}
+	game.call("_set_social_tab","OUTGOING")
+	await process_frame
+	await process_frame
+	assert(body.find_child("SocialOutgoingRequests",true,false)!=null)
+	assert(body.find_child("RequestStatus_npc_0031",true,false)!=null)
+	assert(body.find_child("RequestStatus_npc_0039",true,false)==null)
+	game.call("_set_social_tab","INCOMING")
+	await process_frame
+	await process_frame
+	assert(body.find_child("SocialIncomingRequests",true,false)!=null)
+	assert(body.find_child("RequestStatus_npc_0039",true,false)!=null)
+	assert(body.find_child("RequestStatus_npc_0031",true,false)==null)
+	game.call("_open_profile","npc_0031")
+	await process_frame
+	await process_frame
+	assert(body.find_child("ProfileFollowers",true,false)!=null)
+	var follow := body.find_child("ProfileFollowButton",true,false) as Button
+	assert(follow!=null and not follow.disabled)
+	follow.pressed.emit()
+	await process_frame
+	assert(Rules.Followers.follows(c,"npc_0031",Rules.Followers.key(c,"you")))
+	print("PASS: actual career incoming/outgoing tabs and profile follow button")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

@@ -9,6 +9,8 @@ on:
       - 'scripts/faceit_ui.gd'
       - 'tests/career_boot_fast_test.gd'
       - 'scripts/faceit_rules.gd'
+      - 'scripts/faceit_followers.gd'
+      - 'tests/faceit_followers_test.gd'
       - 'tests/social_dialogue_test.gd'
       - '.github/workflows/dialogue-validation.yml'
   workflow_dispatch:
@@ -34,9 +36,16 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd 2>&1 | tee /tmp/dialogue.log
           grep -F 'PASS: 600 Elo rookie ignored' /tmp/dialogue.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/dialogue.log; then exit 1; fi
+      - name: Validate followers and unanswered requests
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/faceit_followers_test.gd 2>&1 | tee /tmp/followers.log
+          grep -F 'PASS: ignored star request' /tmp/followers.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/followers.log; then exit 1; fi
       - name: Boot real career and exercise chat controls
         run: |
           set -o pipefail
           timeout 180s godot --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee /tmp/chat-ui.log
           grep -F 'PASS: actual career chat UI' /tmp/chat-ui.log
+          grep -F 'PASS: actual career incoming/outgoing tabs' /tmp/chat-ui.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' /tmp/chat-ui.log; then exit 1; fi

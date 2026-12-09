@@ -145,7 +145,7 @@ static func breakdown(c: Dictionary, p: Dictionary = {}, rank: int = -1, public_
 	var followers := Followers.bonus(c,key)
 	var raw := ladder+professional+trophies+annual+amateur+conduct+followers
 	if pro_maps==0 and trophies==0.0 and annual==0.0 and legacy==0.0:
-		raw = minf(raw,FACEIT_CAP+Followers.MAX_RESPECT)
+		raw = minf(raw,FACEIT_CAP+followers)
 	var total := clampf(maxf(raw,legacy)-penalty,0.0,100.0)
 	return {"score":total,"faceit":ladder,"followers":followers,"professional":professional,"trophies":trophies,"annual":annual,"amateur":amateur,"legacy":legacy,"conduct":conduct,"penalty":penalty,"rank":rank,"best_rank":best}
 

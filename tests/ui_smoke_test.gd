@@ -787,7 +787,13 @@ func _run() -> void:
 	game.call("_set_social_tab","INVITES")
 	await process_frame
 	await process_frame
-	assert(game.get("page_container").find_child("SocialFriendRequests",true,false) != null)
+	assert(game.get("page_container").find_child("SocialInvites",true,false) != null)
+	game.call("_set_social_tab","INCOMING")
+	await process_frame
+	assert(game.get("page_container").find_child("SocialIncomingRequests",true,false)!=null)
+	game.call("_set_social_tab","OUTGOING")
+	await process_frame
+	assert(game.get("page_container").find_child("SocialOutgoingRequests",true,false)!=null)
 	game.call("_watch_live",str(watched["id"]))
 	game.set("clock_running",false)
 	game.call("_advance_clock", 3)

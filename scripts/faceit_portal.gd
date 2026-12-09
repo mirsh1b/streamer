@@ -452,6 +452,15 @@ static func _friends(ui, parent: Control) -> void:
 	var all_friends := orange_button(ui,words(ui,"ALL FRIENDS","ВСЕ ДРУЗЬЯ"),Callable(ui,"_show_page").bind("SOCIAL"),false)
 	all_friends.disabled = ui.match_busy or ui.activity_busy
 	card.add_child(all_friends)
+	var pending_in := 0
+	var pending_out := 0
+	for request in social["friend_requests"].values():
+		pending_in += int(request.get("status","")=="INCOMING")
+		pending_out += int(request.get("status","")=="PENDING")
+	for item in [["INCOMING",pending_in,"INCOMING REQUESTS"],["OUTGOING",pending_out,"OUTGOING REQUESTS"]]:
+		var request_button := orange_button(ui,ui._t(str(item[2]))+" · "+str(item[1]),Callable(ui,"_set_social_tab").bind(str(item[0])),false)
+		request_button.disabled = ui.match_busy or ui.activity_busy
+		card.add_child(request_button)
 
 static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 	var card := panel(ui,parent,words(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ"))
