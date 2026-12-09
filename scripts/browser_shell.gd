@@ -12,7 +12,7 @@ const SITES := {
 	"mail": ["INBOX", "Почта", "Mail"],
 	"team": ["CAREER", "Команды", "Teams"],
 	"market": ["MARKET", "Трансферы", "Transfers"],
-	"skins": ["SKIN_MARKET", "Скины", "Skins"],
+	"skins": ["SKIN_MARKET", "Торговая площадка", "Skin Market"],
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
@@ -49,6 +49,7 @@ var career_status: Label
 var notification_button: Button
 var social_notification_button: Button
 var go_button: Button
+var skin_shortcut: Button
 var _hint_error := false
 
 func tr_ui(ru: String, en: String) -> String:
@@ -71,10 +72,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		_ensure("home")
 	_ensure("cybershoke")
 	# Existing browser memories gain a dedicated skin site without resetting tabs.
-	if not state["tabs"].has("skins"):
-		_ensure("skins")
-		state["order"].erase("skins")
-		state["order"].insert(mini(4,state["order"].size()),"skins")
+	_ensure("skins")
+	state["order"].erase("skins")
+	var skin_position := state["order"].find("cybershoke")+1
+	state["order"].insert(clampi(skin_position,0,state["order"].size()),"skins")
 	_persist_timer = Timer.new()
 	_persist_timer.one_shot = true
 	_persist_timer.wait_time = 0.35
@@ -106,6 +107,13 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	add.tooltip_text = tr_ui("Открыть сайт","Open site")
 	add.custom_minimum_size = Vector2(34,34)
 	top.add_child(add)
+	# Visible even when the scrollable browser tabs overflow at narrow widths.
+	skin_shortcut = _button("SKIN MARKET",tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
+	skin_shortcut.name = "BrowserSkinShortcut"
+	skin_shortcut.custom_minimum_size = Vector2(124,34)
+	skin_shortcut.add_theme_color_override("font_color",Color("#b9f447"))
+	skin_shortcut.add_theme_stylebox_override("normal",SharedUI.surface(Color("#22301d"),Color("#779d36"),6))
+	top.add_child(skin_shortcut)
 	var popup := add.get_popup()
 	var keys := SITES.keys()
 	for i in range(keys.size()):
@@ -510,6 +518,7 @@ func _set_enabled() -> void:
 	add.disabled = busy
 	address.editable = not busy
 	go_button.disabled = busy
+	skin_shortcut.disabled = busy
 	notification_button.disabled = busy
 	social_notification_button.disabled = busy
 	for node in tabs.find_children("*","Button",true,false):
