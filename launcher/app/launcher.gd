@@ -1042,9 +1042,15 @@ func launch_recovery() -> void:
 		dialog.title = "Остановить зависший запуск?"
 		dialog.dialog_text = "Останови процесс только если окно игры не появилось. Если игра уже открылась, нажми «Отмена». Сохранения и файлы установки не удаляются."
 		dialog.ok_button_text = "Остановить запуск"
-		dialog.confirmed.connect(func(): _cancel_launch(target))
-		dialog.confirmed.connect(dialog.queue_free)
-		dialog.canceled.connect(dialog.queue_free)
+		# Close the modal immediately before updating the main controls.
+		# This also releases modal input capture when cancellation is fast.
+		dialog.confirmed.connect(func():
+			dialog.hide()
+			_cancel_launch(target)
+			dialog.queue_free())
+		dialog.canceled.connect(func():
+			dialog.hide()
+			dialog.queue_free())
 		add_child(dialog)
 		dialog.popup_centered(Vector2i(640,220))
 		return
@@ -1442,7 +1448,10 @@ func _process(_delta: float) -> void:
 				log_download("Запуск: Windows завершила игру "+JSON.stringify(end_record))
 				WindowsGameProcess.cleanup(launch_session)
 				launch_session=""
-			var code := int(end_record.get("code",OS.get_process_exit_code(game_pid)))
+			# Do not query an already reaped Unix child after explicit cancellation.
+			var code := int(end_record.get("code",0))
+			if end_record.is_empty() and not was_cancelled:
+				code = OS.get_process_exit_code(game_pid)
 			var failure := str(end_record.get("error",""))
 			log_download("Запуск: процесс %d завершился · код=%d · MENU READY=%s · отменён=%s"%[game_pid,code,str(was_ready),str(was_cancelled)])
 			game_pid=-1

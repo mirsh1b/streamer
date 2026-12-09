@@ -25,6 +25,14 @@ func click(id: String) -> void:
 	var b := app.find_child(id,true,false) as BaseButton
 	assert(is_instance_valid(b),"Missing button: "+id)
 	assert(b.is_visible_in_tree() and not b.disabled,"Unavailable button: "+id)
+	# Let the embedded modal's input capture and layout settle before
+	# sending the next real pointer event. Verify the signal, not just
+	# the coordinates of an attempted click.
+	await process_frame
+	await process_frame
+	var fired := [false]
+	var observe := func(): fired[0] = true
+	b.pressed.connect(observe,CONNECT_ONE_SHOT)
 	var pos := b.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
@@ -38,6 +46,7 @@ func click(id: String) -> void:
 	ev.pressed = false
 	root.push_input(ev,true)
 	await process_frame
+	assert(fired[0],"Pointer click did not activate "+id+" · status="+app.status.text)
 	if id=="Play":
 		for i in range(600):
 			if not app.launching: break
@@ -122,6 +131,8 @@ func run() -> void:
 		# Cancel dialog must never terminate anything.
 		confirm.canceled.emit()
 		await process_frame
+		await process_frame
+		assert(not is_instance_valid(confirm),"Cancel confirmation must release modal input")
 		assert(OS.is_process_running(child))
 		await click("LaunchRecovery")
 		confirm=app.find_child("ConfirmCancelLaunch",true,false) as ConfirmationDialog
@@ -130,7 +141,11 @@ func run() -> void:
 		for i in range(150):
 			if app.game_pid<0: break
 			await create_timer(0.02).timeout
-		assert(app.game_pid<0 and not OS.is_process_running(child))
+		assert(app.game_pid<0)
+		assert(not FileAccess.file_exists("/proc/%d/stat"%child),"Cancelled child still exists")
+		await process_frame
+		await process_frame
+		assert(not is_instance_valid(confirm),"Stop confirmation must release modal input")
 		assert(not app.play.disabled and app.status.text.contains("Запуск отменён"))
 		assert(U.verify(app.local),"Cancelling must not touch the installed files")
 		print("PASS: stalled launch explicit cancellation, retry and direct folder recovery")
@@ -140,7 +155,7 @@ func run() -> void:
 	assert(not app.update_available())
 	await click("CheckUpdates")
 	await idle()
-	assert(app.status.text=="Установлена актуальная версия")
+	assert(app.status.text=="Установлена актуальная версия","Check after cancellation: "+app.status.text)
 	await click("Repair")
 	assert(app.status.text.contains("SHA-256"))
 	await click("Play")
