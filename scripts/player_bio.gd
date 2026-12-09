@@ -385,6 +385,222 @@ const VERIFIED = {
     "ru": "Алексей Голубев был одним из опытных игроков состава Outsiders перед IEM Rio Major 2022. В ноябре того года выиграл Major вместе с Jame, FL1T, fame и n0rb3r7.",
     "en": "Aleksei Golubev was an experienced member of Outsiders heading into IEM Rio Major 2022. In November he won the Major alongside Jame, FL1T, fame and n0rb3r7.",
     "source": "https://www.hltv.org/news/35084/valve-release-iem-rio-major-champions-stickers-announce-new-rmr-invite-system"
+  },
+  "npc_0302": {
+    "name": "f0rest",
+    "ru": "Патрик Линдберг выступал за fnatic и SK Gaming в CS 1.6, а в CS:GO стал частью знаменитого состава Ninjas in Pyjamas с серией 87 побед на картах подряд. В 2014 году выиграл Major в Кёльне; позднее вошёл в первый класс Зала славы HLTV.",
+    "en": "Patrik Lindberg played for fnatic and SK Gaming in CS 1.6 before joining the legendary Ninjas in Pyjamas roster that won 87 consecutive maps in CS:GO. He won the 2014 Cologne Major and was later selected for HLTV's inaugural Hall of Fame class.",
+    "source": "https://www.hltv.org/news/40458/f0rest-get-right-heaton-and-potti-to-be-inducted-into-hall-of-fame"
+  },
+  "npc_0303": {
+    "name": "GeT_RiGhT",
+    "ru": "Кристофер Олесунд прошёл путь от шведской сцены CS 1.6 до доминирования в CS:GO вместе с NiP. Выиграл Major в Кёльне в 2014 году, десять медалей MVP HLTV за карьеру и дважды становился лучшим игроком года — в 2013 и 2014 годах.",
+    "en": "Christopher Alesund went from Sweden's CS 1.6 scene to dominating CS:GO with NiP. He won the 2014 Cologne Major, earned ten career HLTV MVP medals and topped the annual player ranking in 2013 and 2014.",
+    "source": "https://www.hltv.org/news/40458/f0rest-get-right-heaton-and-potti-to-be-inducted-into-hall-of-fame"
+  },
+  "npc_0304": {
+    "name": "HeatoN",
+    "ru": "Эмиль Кристенсен — один из первых мировых звёзд Counter-Strike. Выступая за NiP и SK Gaming в начале 2000-х, выиграл девять турниров CPL и золото WCG; завершил игровую карьеру в 2007 году.",
+    "en": "Emil Christensen was one of Counter-Strike's earliest international stars. Playing for NiP and SK Gaming in the early 2000s, he won nine CPL titles and WCG gold before retiring from competition in 2007.",
+    "source": "https://www.hltv.org/news/40458/f0rest-get-right-heaton-and-potti-to-be-inducted-into-hall-of-fame"
+  },
+  "npc_0306": {
+    "name": "Potti",
+    "ru": "Томми Ингемарссон основал Ninjas in Pyjamas в 2001 году и вместе с HeatoN помог шведскому Counter-Strike стать мировой силой. За карьеру выиграл девять титулов CPL и золото WCG, завершив выступления в 2006 году.",
+    "en": "Tommy Ingemarsson founded Ninjas in Pyjamas in 2001 and helped establish Sweden as a Counter-Strike powerhouse alongside HeatoN. He won nine CPL titles and WCG gold before retiring in 2006.",
+    "source": "https://www.hltv.org/news/40458/f0rest-get-right-heaton-and-potti-to-be-inducted-into-hall-of-fame"
+  },
+  "npc_0305": {
+    "name": "SpawN",
+    "ru": "Шведский ветеран CS 1.6, известный индивидуальной механикой и выступлениями за SK Gaming и Ninjas in Pyjamas. В начале 2000-х играл вместе с HeatoN и Potti; в 2026 году был номинирован в Зал славы HLTV.",
+    "en": "A Swedish CS 1.6 veteran renowned for his mechanics and spells with SK Gaming and Ninjas in Pyjamas. He played alongside HeatoN and Potti in the early 2000s and was nominated for HLTV's Hall of Fame in 2026.",
+    "source": "https://www.hltv.org/news/45912/hall-of-fame-unveiling-the-10-nominees-of-2026"
+  },
+  "npc_0307": {
+    "name": "markeloff",
+    "ru": "Егор Маркелов — снайпер золотого состава NAVI эпохи CS 1.6. В 2010 году выиграл IEM IV World Championship, ESWC и WCG; по итогам того сезона HLTV поставил его на первое место мирового рейтинга.",
+    "en": "Yegor Markelov was the AWPer of NAVI's golden CS 1.6 roster. He won the IEM IV World Championship, ESWC and WCG in 2010 and was ranked the best player of that year by HLTV.",
+    "source": "https://www.hltv.org/news/6001/top-20-players-of-2010-markeloff-1"
+  },
+  "npc_0308": {
+    "name": "Edward",
+    "ru": "Иоанн Сухарев входил в состав NAVI, который в 2010 году одержал семь турнирных побед, в том числе на IEM IV World Championship, ESWC и WCG. В индивидуальном рейтинге HLTV за этот сезон занял пятое место.",
+    "en": "Ioann Sukhariev was part of the NAVI roster that won seven events in 2010, including the IEM IV World Championship, ESWC and WCG. He finished fifth in HLTV's individual ranking that season.",
+    "source": "https://www.hltv.org/news/5961/top-20-players-of-2010-edward-5"
+  },
+  "npc_0309": {
+    "name": "Zeus",
+    "ru": "Даниил Тесленко — украинский капитан, добившийся успеха в двух поколениях Counter-Strike. После перехода из NAVI в Gambit выиграл PGL Major Krakow 2017, а в августе того же года вернулся в NAVI.",
+    "en": "Danylo Teslenko is a Ukrainian captain who succeeded across two generations of Counter-Strike. After moving from NAVI to Gambit, he won PGL Major Krakow 2017 and returned to NAVI that August.",
+    "source": "https://www.hltv.org/news/21208/natus-vincere-bring-in-zeus-and-kane-seized-returns"
+  },
+  "npc_0311": {
+    "name": "Dosia",
+    "ru": "Михаил Столяров выступал на международной сцене CS:GO, в том числе в составе Astana Dragons. Главный титул его карьеры — победа с Gambit на PGL Major Krakow 2017.",
+    "en": "Mihail Stolyarov competed internationally in CS:GO, including with Astana Dragons. His career-defining title came with Gambit at PGL Major Krakow 2017.",
+    "source": "https://www.hltv.org/player/735/dosia"
+  },
+  "npc_0312": {
+    "name": "GuardiaN",
+    "ru": "Ладислав Ковач — словацкий снайпер, проведший на соревновательной сцене почти двадцать лет. Шесть раз попадал в годовой топ-20 HLTV, достиг второго места в 2015 году и объявил о завершении карьеры в 2025-м.",
+    "en": "Ladislav Kovács is a Slovak AWPer whose competitive career spanned nearly twenty years. He made HLTV's annual top 20 six times, peaked at second in 2015 and announced his retirement in 2025.",
+    "source": "https://www.hltv.org/news/41120/guardian-announces-retirement-it-was-time-to-focus-on-something-else-in-life"
+  },
+  "npc_0313": {
+    "name": "kennyS",
+    "ru": "Кенни Шраб — французский снайпер, ставший чемпионом и MVP DreamHack Open Cluj-Napoca 2015 в составе EnVyUs. В 2017 году вошёл в звёздный состав G2, а в 2023-м объявил о завершении выступлений.",
+    "en": "Kenny Schrub is a French AWPer who won DreamHack Open Cluj-Napoca 2015 and its MVP with EnVyUs. He joined G2's French superteam in 2017 and announced his competitive retirement in 2023.",
+    "source": "https://www.hltv.org/news/36334/kennys-announces-retirement-from-competition"
+  },
+  "npc_0314": {
+    "name": "shox",
+    "ru": "Ришар Папийон выступал за ведущие французские составы, включая Titan и LDLC. В 2014 году выиграл DreamHack Winter Major с LDLC, а в 2016-м занял шестое место в рейтинге HLTV.",
+    "en": "Richard Papillon played for leading French rosters including Titan and LDLC. He won the 2014 DreamHack Winter Major with LDLC and finished sixth in HLTV's 2016 ranking.",
+    "source": "https://www.hltv.org/news/19636/top-20-players-of-2016-shox-6"
+  },
+  "npc_0315": {
+    "name": "flusha",
+    "ru": "Робин Рённквист выиграл первый Major по CS:GO — DreamHack Winter 2013 — в составе fnatic, а затем ещё два Major в 2015 году. За карьеру завоевал 22 LAN-трофея и завершил профессиональные выступления в 2023-м.",
+    "en": "Robin Rönnquist won CS:GO's inaugural Major at DreamHack Winter 2013 with fnatic, followed by two more Majors in 2015. He collected 22 LAN titles before retiring from professional competition in 2023.",
+    "source": "https://www.hltv.org/news/36876/flusha-retires-from-competitive-counter-strike"
+  },
+  "npc_0316": {
+    "name": "olofmeister",
+    "ru": "Улоф Кайбьер пришёл во fnatic из LGB в 2014 году. Вместе с командой выиграл Major в Катовице и Кёльне в 2015-м; в том же году HLTV признал его лучшим игроком мира.",
+    "en": "Olof Kajbjer joined fnatic from LGB in 2014. He won the Katowice and Cologne Majors in 2015 with the team and was named HLTV's best player of that year.",
+    "source": "https://www.hltv.org/news/34394/csgo10-the-year-of-black-and-orange-domination-2015"
+  },
+  "npc_0317": {
+    "name": "Xyp9x",
+    "ru": "Андреас Хёйслет был частью ядра Astralis с момента основания клуба. Выиграл четыре Major и множество других LAN-турниров, а в 2024 году покинул организацию после восьми лет сотрудничества.",
+    "en": "Andreas Højsleth was part of Astralis' core from the organization's founding. He won four Majors and numerous other LAN tournaments, departing in 2024 after eight years with the club.",
+    "source": "https://www.hltv.org/news/38465/xyp9x-departs-astralis"
+  },
+  "npc_0318": {
+    "name": "pashaBiceps",
+    "ru": "Ярослав Яжомбковский — участник легендарного польского состава Virtus.pro, выигравшего EMS One Katowice 2014. В том же сезоне занял третье место в индивидуальном рейтинге HLTV.",
+    "en": "Jarosław Jarząbkowski was a member of the legendary Polish Virtus.pro roster that won EMS One Katowice 2014. He finished third in HLTV's individual ranking that season.",
+    "source": "https://www.hltv.org/news/14001/top-20-players-of-2014-pasha-3"
+  },
+  "npc_0319": {
+    "name": "ScreaM",
+    "ru": "Адиль Бенрильтом — бельгийский рифлер, выступавший за ведущие франкоязычные команды Counter-Strike. После выступлений за G2 перешёл в EnVyUs в феврале 2017 года, продолжив карьеру на международной сцене.",
+    "en": "Adil Benrlitom is a Belgian rifler who represented leading French-speaking Counter-Strike teams. After playing for G2, he joined EnVyUs in February 2017 and continued competing internationally.",
+    "source": "https://www.hltv.org/news/19897/official-scream-joins-envyus"
+  },
+  "npc_0320": {
+    "name": "dupreeh",
+    "ru": "Петер Расмуссен — датский рифлер, выигравший четыре Major с Astralis и пятый с Vitality. В 2018 году стал пятым игроком мира по HLTV, а в 2025-м объявил об уходе из профессиональной игры, имея 32 турнирных титула.",
+    "en": "Peter Rasmussen is a Danish rifler who won four Majors with Astralis and a fifth with Vitality. He placed fifth in HLTV's 2018 ranking and announced his retirement in 2025 with 32 tournament titles.",
+    "source": "https://www.hltv.org/news/42034/dupreeh-announces-retirement-from-competition"
+  },
+  "npc_0321": {
+    "name": "Hiko",
+    "ru": "Спенсер Мартин выступал за Cloud9 и Team Liquid. С Liquid дошёл до полуфинала MLG Columbus Major и финала ESL One Cologne 2016; в 2020 году завершил карьеру в Counter-Strike.",
+    "en": "Spencer Martin played for Cloud9 and Team Liquid. With Liquid he reached the MLG Columbus Major semifinals and the ESL One Cologne 2016 final, retiring from Counter-Strike in 2020.",
+    "source": "https://www.hltv.org/news/29757/hiko-announces-retirement-from-counter-strike"
+  },
+  "npc_0328": {
+    "name": "n0thing",
+    "ru": "Джордан Гилберт — американский ветеран Counter-Strike, выступавший за Cloud9 в эпоху CS:GO. В 2016 году помог команде выиграть финалы ESL Pro League Season 4, победив SK Gaming.",
+    "en": "Jordan Gilbert is an American Counter-Strike veteran who represented Cloud9 in CS:GO. In 2016 he helped the team win the ESL Pro League Season 4 Finals against SK Gaming.",
+    "source": "https://www.hltv.org/player/203/n0thing"
+  },
+  "npc_0329": {
+    "name": "stewie2k",
+    "ru": "Джейк Ип — американский игрок, выигравший ELEAGUE Major Boston 2018 с Cloud9. Позже завоевал Intel Grand Slam с Liquid; к моменту ухода из соревновательного CS в 2022 году имел 12 LAN-титулов и два MVP.",
+    "en": "Jake Yip is an American player who won ELEAGUE Major Boston 2018 with Cloud9. He later won the Intel Grand Slam with Liquid; by his competitive departure in 2022, he had twelve LAN titles and two MVP medals.",
+    "source": "https://www.hltv.org/news/34312/stewie2k-leaving-competitive-cs"
+  },
+  "npc_0147": {
+    "name": "JW",
+    "ru": "Йеспер Векселль — шведский снайпер, выигравший первый Major по CS:GO с fnatic в 2013 году. В 2015 году вместе с командой победил ещё на двух Major — в Катовице и Кёльне.",
+    "en": "Jesper Wecksell is a Swedish AWPer who won CS:GO's first Major with fnatic in 2013. In 2015 he won two more Majors with the team, at Katowice and Cologne.",
+    "source": "https://www.hltv.org/news/37163/all-csgo-major-winners-in-photographs"
+  },
+  "npc_0925": {
+    "name": "KRIMZ",
+    "ru": "Фредди Юханссон пришёл во fnatic из LGB в 2014 году. В паре с olofmeister стал частью команды, выигравшей два Major подряд в 2015-м, а в 2019 году вновь вошёл в топ-20 HLTV.",
+    "en": "Freddy Johansson moved from LGB to fnatic in 2014. Alongside olofmeister he formed part of the roster that won consecutive Majors in 2015, and returned to HLTV's top 20 in 2019.",
+    "source": "https://www.hltv.org/news/28764/top-20-players-of-2019-krimz-17"
+  },
+  "npc_0779": {
+    "name": "coldzera",
+    "ru": "Марсело Давид — бразильский рифлер, ставший двукратным чемпионом Major в 2016 году. Получил MVP обоих турниров и возглавлял рейтинг HLTV два сезона подряд, в 2016 и 2017 годах.",
+    "en": "Marcelo David is a Brazilian rifler who won two Majors in 2016 and earned the MVP at both events. He topped HLTV's annual ranking in consecutive seasons, 2016 and 2017.",
+    "source": "https://www.hltv.org/news/22516/top-20-players-of-2017-coldzera-1"
+  },
+  "npc_0817": {
+    "name": "karrigan",
+    "ru": "Финн Андерсен — датский капитан, долго добивавшийся первого Major. В 2022 году привёл международный состав FaZe к победе над NAVI в финале PGL Major Antwerp, впервые завоевав главный титул Valve.",
+    "en": "Finn Andersen is a Danish captain who pursued a Major title for years. In 2022 he led FaZe's international roster to victory over NAVI in the PGL Major Antwerp final, claiming his first Valve Major.",
+    "source": "https://www.hltv.org/news/33882/faze-defeat-navi-2-0-to-win-pgl-major-antwerp"
+  },
+  "npc_0961": {
+    "name": "Snax",
+    "ru": "Януш Погожельский начал путь в польских командах ещё в 2010 году. В 2014-м выиграл домашний Major в Катовице с Virtus.pro и два сезона подряд, в 2014 и 2015 годах, занимал четвёртое место в рейтинге HLTV.",
+    "en": "Janusz Pogorzelski began competing in Polish rosters in 2010. He won the 2014 Katowice Major with Virtus.pro and finished fourth in HLTV's annual ranking in both 2014 and 2015.",
+    "source": "https://www.hltv.org/news/16833/top-20-players-of-2015-snax-4"
+  },
+  "npc_0152": {
+    "name": "jks",
+    "ru": "Джастин Сэвидж — австралийский рифлер, выигравший IEM Katowice 2022 в качестве замены в FaZe. Через год повторил успех уже в составе G2, став первым игроком, победившим на этом турнире два года подряд с разными командами.",
+    "en": "Justin Savage is an Australian rifler who won IEM Katowice 2022 as a FaZe stand-in. He repeated the achievement with G2 in 2023, becoming the first player to win consecutive editions of the event with different teams.",
+    "source": "https://www.hltv.org/news/35593/g2-lift-iem-katowice-trophy-undefeated"
+  },
+  "npc_0141": {
+    "name": "blameF",
+    "ru": "Беньямин Бремер выступал за Complexity, с которой выиграл BLAST Spring Finals 2020. Высокая индивидуальная стабильность принесла ему шестое место в рейтинге HLTV за 2020 год и тринадцатое за 2021-й.",
+    "en": "Benjamin Bremer represented Complexity, winning the BLAST Spring Finals in 2020. His individual consistency earned him sixth place in HLTV's 2020 ranking and thirteenth in 2021.",
+    "source": "https://www.hltv.org/news/33088/top-20-players-of-2021-blamef-13"
+  },
+  "npc_0673": {
+    "name": "Ax1Le",
+    "ru": "Сергей Рыхторов стал заметен в молодом составе Gambit, с которым дошёл до полуфинала Stockholm Major 2021. В 2022 году выиграл IEM Dallas с Cloud9, получил MVP турнира и занял четвёртое место в рейтинге HLTV.",
+    "en": "Sergey Rykhtorov rose to prominence with Gambit's young roster, reaching the Stockholm Major semifinals in 2021. In 2022 he won IEM Dallas with Cloud9, earned its MVP and finished fourth in HLTV's ranking.",
+    "source": "https://www.hltv.org/news/35371/top-20-players-of-2022-ax1le-4"
+  },
+  "npc_0057": {
+    "name": "headtr1ck",
+    "ru": "Даниил Валитов развивался в системе NAVI Junior. В январе 2023 года перешёл из украинской академии в основной состав шведского клуба Ninjas in Pyjamas, получив возможность выступать на международных турнирах.",
+    "en": "Daniil Valitov developed in the NAVI Junior system. In January 2023 he moved from the Ukrainian academy to the main roster of Sweden's Ninjas in Pyjamas, gaining an opportunity to compete internationally.",
+    "source": "https://www.hltv.org/news/35352/official-headtr1ck-joins-nip"
+  },
+  "npc_0125": {
+    "name": "Boombl4",
+    "ru": "Кирилл Михайлов провёл почти три года в NAVI, где выполнял капитанские обязанности. В 2021 году вместе с командой выиграл PGL Major Stockholm и третий сезон Intel Grand Slam; в мае 2022 года был выведен из основного состава.",
+    "en": "Kirill Mikhailov spent almost three years with NAVI as its in-game leader. In 2021 he won PGL Major Stockholm and the third Intel Grand Slam with the team, leaving the active roster in May 2022.",
+    "source": "https://www.hltv.org/news/33916/navi-remove-boombl4-from-active-roster"
+  },
+  "npc_0996": {
+    "name": "chopper",
+    "ru": "Леонид Вишняков присоединился к Spirit в 2019 году и стал капитаном состава, выигравшего IEM Katowice и Shanghai Major в 2024-м, а также IEM Cologne 2025. В 2026 году объявил о завершении игровой карьеры.",
+    "en": "Leonid Vishnyakov joined Spirit in 2019 and captained the roster that won IEM Katowice and the Shanghai Major in 2024, as well as IEM Cologne 2025. He announced his retirement from playing in 2026.",
+    "source": "https://www.hltv.org/news/45925/chopper-announces-retirement"
+  },
+  "npc_0014": {
+    "name": "zweih",
+    "ru": "Иван Гогин проявил себя в составе Nemiga, где провёл около года и стал одним из перспективных игроков русскоязычной сцены. Летом 2025 года перешёл в Team Spirit.",
+    "en": "Ivan Gogin made his name with Nemiga, spending about a year there and emerging as a promising player on the Russian-speaking scene. He joined Team Spirit in summer 2025.",
+    "source": "https://www.hltv.org/news/42123/official-spirit-sign-zweih"
+  },
+  "npc_0016": {
+    "name": "makazze",
+    "ru": "Прошёл международную академию NAVI Junior: после перестройки состава в 2024 году некоторое время находился в запасе, затем вернулся в основу. В 2025-м дебютировал за NAVI на IEM Cologne.",
+    "en": "He came through the international NAVI Junior academy, spending time as a substitute after the 2024 roster overhaul before reclaiming a starting spot. In 2025 he made his NAVI debut at IEM Cologne.",
+    "source": "https://www.hltv.org/news/42151/who-is-makazze-navis-new-rising-star"
+  },
+  "npc_0998": {
+    "name": "kyousuke",
+    "ru": "Молодой игрок, который привлёк внимание профессиональной сцены выступлениями за Spirit Academy. После примерно года в академии летом 2025 года подписал контракт с Falcons.",
+    "en": "A young player who attracted professional attention with his performances for Spirit Academy. After roughly a year in the academy, he signed with Falcons in summer 2025.",
+    "source": "https://www.hltv.org/news/42042/falcons-sign-kyousuke"
+  },
+  "npc_0534": {
+    "name": "REZ",
+    "ru": "Фредрик Стернер перешёл в Ninjas in Pyjamas в 2017 году и уже в дебютном сезоне получил MVP победного IEM Oakland. После длительного периода в NiP в январе 2025 года продолжил карьеру в GamerLegion.",
+    "en": "Fredrik Sterner joined Ninjas in Pyjamas in 2017 and earned the MVP of its IEM Oakland victory that year. After a long spell with NiP, he continued his career with GamerLegion in January 2025.",
+    "source": "https://www.hltv.org/news/40716/rez-joins-gamerlegion"
   }
 }
 const CUSTOM_FICTION = {
