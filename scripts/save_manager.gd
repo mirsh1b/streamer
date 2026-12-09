@@ -77,7 +77,34 @@ func load_career() -> Dictionary:
 	if parsed.is_empty() and (active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp")):
 		push_warning("Selected career is unreadable: " + save_path)
 		return {}
+	# Keep a one-time pre-migration snapshot outside the rotating .bak.
+	# Use the same recovery order as _read_recoverable and preserve exact bytes.
+	var account_state: Variant = parsed.get("faceit_accounts", {})
+	var migrated := account_state is Dictionary and bool(account_state.get("account_schema_v5", false))
+	if not parsed.is_empty() and not migrated:
+		if not _backup_before_faceit_v5(save_path):
+			push_error("Cannot protect original career before FACEIT account migration: " + save_path)
+			return {}
 	return _with_defaults(parsed)
+
+
+func _backup_before_faceit_v5(path: String) -> bool:
+	var absolute := ProjectSettings.globalize_path(path)
+	var backup := absolute + ".pre_faceit_v5.bak"
+	if FileAccess.file_exists(backup):
+		return not _read(backup).is_empty()
+	for suffix in ["", ".tmp", ".bak"]:
+		var source := absolute + str(suffix)
+		if _read(source).is_empty():
+			continue
+		var temp := backup + ".tmp"
+		if DirAccess.copy_absolute(source, temp) != OK:
+			return false
+		if FileAccess.get_sha256(source) != FileAccess.get_sha256(temp) or _read(temp).is_empty():
+			DirAccess.remove_absolute(temp)
+			return false
+		return DirAccess.rename_absolute(temp, backup) == OK
+	return false
 
 
 func _write(path: String, career: Dictionary) -> bool:
@@ -385,7 +412,7 @@ func delete_slot(slot: int) -> bool:
 				return false
 			file.store_string("1")
 			file.close()
-	for suffix in [".browser.json.tmp", ".browser.json", ".bak", ".tmp", ""]:
+	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false

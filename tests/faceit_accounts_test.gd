@@ -23,7 +23,13 @@ func _initialize() -> void:
 	c["wins"] = 40
 	c["faceit_history"] = [{"kills": 24, "deaths": 12}]
 	var main_skill := float(c["skill"])
+	c["pro_career"]["balance"] = 99
+	assert(not Accounts.create(c, "Alt_Test"))
+	assert(c["pro_career"]["balance"] == 99 and Accounts.active_id(c) == "main")
+	c["pro_career"]["balance"] = 200
 	assert(Accounts.create(c, "Alt_Test"))
+	assert(c["pro_career"]["balance"] == 100)
+	assert(Accounts.state(c)["paid_registrations"] == 1)
 	assert(c["elo"] == 650 and c["matches"] == 0 and c["faceit_history"].is_empty())
 	assert(float(c["skill"]) == main_skill and c["player_name"] == "ROOKIE")
 	assert(Rules.social(c)["friends"].is_empty())
@@ -31,9 +37,12 @@ func _initialize() -> void:
 	assert(Accounts.primary(c, "elo") == 2350)
 	assert(Accounts.primary(c, "matches") == 60)
 	assert(not Accounts.create(c, "alt_test"))
+	assert(c["pro_career"]["balance"] == 100)
 	c["elo"] = 720
 	c["matches"] = 3
 	assert(Accounts.create(c, "Third_Test"))
+	assert(c["pro_career"]["balance"] == 0)
+	assert(Accounts.state(c)["registration_income"] == 200)
 	assert(not Accounts.create(c, "Fourth_Test"))
 	assert(Accounts.switch(c, "main"))
 	assert(c["elo"] == 2350 and c["matches"] == 60 and c["wins"] == 40)
@@ -111,5 +120,45 @@ func _initialize() -> void:
 	Accounts.sign_out(saved)
 	assert(not Accounts.sign_in(saved,"alt_1",""))
 	assert(Accounts.sign_in(saved,"alt_1","1234"))
-	print("PASS: three isolated accounts, shared identity, NPC alias stats, investigation cooldown, unique lobby owners and JSON migration.")
+	# A legacy career imports its original account without charging.
+	var legacy := Data.fresh_career()
+	legacy["elo"] = 1777
+	legacy["matches"] = 12
+	legacy["pro_career"]["balance"] = 100
+	assert(Accounts.active_id(legacy) == "main")
+	assert(Accounts.primary(legacy, "elo") == 1777)
+	assert(legacy["pro_career"]["balance"] == 100)
+	assert(Accounts.state(legacy)["paid_registrations"] == 0)
+	# Explicitly empty v5 inventory represents a character without FACEIT.
+	# This is a fixture, not a sale operation (market ownership is a separate task).
+	var empty := Data.fresh_career()
+	empty["faceit_accounts"] = {"account_schema_v5": true, "own": {}, "active": "", "npc": {}, "next_alt_serial": 9}
+	empty["pro_career"]["balance"] = 99
+	assert(not Accounts.has_account(empty) and not Accounts.signed_in(empty))
+	assert(not Accounts.create(empty, "Restart_Test"))
+	var roundtrip: Dictionary = JSON.parse_string(JSON.stringify(empty))
+	roundtrip["faceit_accounts"].erase("account_schema_v4")
+	assert(not Accounts.has_account(roundtrip))
+	assert(roundtrip["faceit_accounts"]["own"].is_empty())
+	roundtrip["pro_career"]["balance"] = 100
+	assert(Accounts.create(roundtrip, "Restart_Test"))
+	assert(Accounts.active_id(roundtrip) == "alt_9" and roundtrip["elo"] == Accounts.START_ELO)
+	assert(roundtrip["pro_career"]["balance"] == 0)
+	assert(Accounts.state(roundtrip)["own"]["alt_9"]["account_uid"] == "faceit_you_alt_9")
+	# NPC registration uses the same $100 fee and real NPC finance ledger.
+	var npc_fixture := Data.fresh_career()
+	var npc := {"id": "npc_9999", "name": "Fixture_NPC", "elo": 2000, "skill": 65.0}
+	npc_fixture["faceit_players"] = [npc]
+	npc_fixture["skin_market"] = {"npc": {"npc_9999": {"balance": 99}}}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	assert(not Accounts._create_npc(npc_fixture, npc, rng, false))
+	assert(Accounts.aliases_for(npc_fixture, "npc_9999").is_empty())
+	npc_fixture["skin_market"]["npc"]["npc_9999"]["balance"] = 100
+	assert(Accounts._create_npc(npc_fixture, npc, rng, false))
+	assert(npc_fixture["skin_market"]["npc"]["npc_9999"]["balance"] == 0)
+	assert(npc_fixture["skin_market"]["npc"]["npc_9999"]["faceit_registration_spent"] == 100)
+	assert(Accounts.aliases_for(npc_fixture, "npc_9999").size() == 1)
+	assert(not Accounts._create_npc(npc_fixture, npc, rng, false))
+	print("PASS: paid registration, no implicit replacement, stable serial, three isolated accounts, shared identity, NPC alias stats, unique lobby owners and JSON migration.")
 	quit()

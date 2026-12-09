@@ -137,8 +137,10 @@ static func accounts(ui) -> void:
 	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
 	nick.max_length = 20
 	create_card.add_child(nick)
-	var create := orange_button(ui,words(ui,"REGISTER ALT ACCOUNT","СОЗДАТЬ АККАУНТ"),Callable(ui,"_faceit_create_input").bind(nick))
-	create.disabled = busy or state["own"].size()>=Accounts.LIMIT
+	var create := orange_button(ui,words(ui,"REGISTER · $100","РЕГИСТРАЦИЯ · $100"),Callable(ui,"_faceit_create_input").bind(nick))
+	create.disabled = busy or state["own"].size()>=Accounts.LIMIT or not Accounts.can_afford_registration(c)
+	if not Accounts.can_afford_registration(c):
+		line(ui,create_card,words(ui,"You need $100 to register.","Для регистрации необходимо $100."),12,MUTED)
 	create_card.add_child(create)
 	if Accounts.signed_in(c) and Accounts.active_id(c)=="main" and int(c["matches"])==0:
 		var rename := orange_button(ui,words(ui,"SET MAIN NICKNAME","ИЗМЕНИТЬ ОСНОВНОЙ НИК"),Callable(ui,"_faceit_rename_input").bind(nick),false)

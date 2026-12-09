@@ -1625,8 +1625,8 @@ static func accounts(ui, parent: Control) -> void:
 		var actions := HFlowContainer.new()
 		card.add_child(actions)
 		if state["own"].size() < Accounts.LIMIT:
-			var create: Button = ui._button("CREATE ALT ACCOUNT", func(): ui._account_action("create", entry.text), true)
-			create.disabled = ui.match_busy or ui.activity_busy or ui.room_open
+			var create: Button = ui._button("CREATE ACCOUNT · $100", func(): ui._account_action("create", entry.text), true)
+			create.disabled = ui.match_busy or ui.activity_busy or ui.room_open or not Accounts.can_afford_registration(ui.career)
 			actions.add_child(create)
 		if can_rename:
 			var rename: Button = ui._button("SET MAIN NICKNAME", func(): ui._account_action("rename", entry.text), false)

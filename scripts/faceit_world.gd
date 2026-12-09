@@ -412,7 +412,8 @@ static func player_profile(career: Dictionary) -> Dictionary:
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
-	entries.append(player_profile(career))
+	if Accounts.has_account(career):
+		entries.append(player_profile(career))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a["elo"]) == int(b["elo"]):
 			return str(a["id"]) < str(b["id"])
@@ -422,7 +423,8 @@ static func ladder(career: Dictionary) -> Array:
 static func account_ladder(career: Dictionary) -> Array:
 	# The final comparator is a total order; sorting the base ladder first is redundant.
 	var entries: Array = career.get("faceit_players", []).duplicate()
-	entries.append(player_profile(career))
+	if Accounts.has_account(career):
+		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
@@ -436,7 +438,8 @@ static func account_rank(career: Dictionary, id: String) -> int:
 	var found := false
 	var rank := 1
 	var entries: Array = career.get("faceit_players",[]).duplicate()
-	entries.append(player_profile(career))
+	if Accounts.has_account(career):
+		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
 	for p in entries:
 		var other := str(p["id"])
@@ -491,7 +494,7 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1, queued_only: bool = false, extra_excluded: Array = []) -> Dictionary:
 	ensure_world(career)
-	if Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
+	if not Accounts.has_account(career) or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:

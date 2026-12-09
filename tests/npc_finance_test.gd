@@ -44,7 +44,7 @@ func _initialize() -> void:
 	var total_value := 0
 	for p in players:
 		var f := Market.finance(c,p)
-		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])
+		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])-int(f.get("faceit_registration_spent",0))
 		assert(int(f["balance"])==expected and expected>=0)
 		assert(int(f["value"])==Market.value(f["ids"],c))
 		assert(f["ids"].size()<=100)

@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Schema = preload("res://scripts/save_schema.gd")
+const Registration = preload("res://scripts/faceit_registration.gd")
+const REGISTRATION_FEE := Registration.FEE
 const LIMIT := 3
 const START_ELO := 650
 const AVATAR_CHOICES := 30
@@ -26,24 +28,33 @@ static func _fresh() -> Dictionary:
 # is copied on switch, so gameplay and existing save code need no parallel ledger.
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("faceit_accounts", {}) if c.get("faceit_accounts", {}) is Dictionary else {}
-	if bool(s.get("account_schema_v4", false)) and s.has("own") and s["own"] is Dictionary and s["own"].has(str(s.get("active", ""))) and s.has("npc") and s["npc"] is Dictionary:
-		return s
+	var current_schema := bool(s.get("account_schema_v5", false))
+	if current_schema and bool(s.get("account_schema_v4", false)) and s.get("own") is Dictionary and s.get("npc") is Dictionary:
+		if s["own"].has(str(s.get("active", ""))) or (s["own"].is_empty() and str(s.get("active", "")).is_empty()):
+			return s
 	if not s.get("own", {}) is Dictionary:
 		s["own"] = {}
 	var own: Dictionary = s.get("own", {})
-	if not own.get("main", {}) is Dictionary or own.get("main", {}).is_empty():
+	# Only legacy careers need their historical primary account imported.
+	# An explicit empty v5 inventory is valid: never mint a replacement.
+	if not current_schema and (not own.get("main", {}) is Dictionary or own.get("main", {}).is_empty()):
 		own["main"] = {"name": str(c.get("player_name", "ROOKIE")), "created": int(c.get("day", 1)), "data": {}}
-	var active := str(s.get("active", "main"))
+	var active := str(s.get("active", "main" if not current_schema else ""))
 	if not own.has(active) or not own[active] is Dictionary:
-		if active == "main" or active.begins_with("alt_"):
+		if not current_schema and (active == "main" or active.begins_with("alt_")):
 			own[active] = {"name": str(c.get("player_name", "ROOKIE")) if active == "main" else active, "created": int(c.get("day", 1)), "data": {}}
 		else:
-			active = "main"
+			active = "main" if not current_schema and own.has("main") else ""
+	var next_serial := maxi(1, int(s.get("next_alt_serial", 1)))
 	for id in own.keys():
 		if not own[id] is Dictionary:
 			own.erase(id)
 			continue
 		var row: Dictionary = own[id]
+		var local_id := str(id)
+		if local_id.begins_with("alt_") and local_id.trim_prefix("alt_").is_valid_int():
+			next_serial = maxi(next_serial, int(local_id.trim_prefix("alt_")) + 1)
+		Schema.fill(row, {"account_uid": "faceit_you_" + local_id, "owner": "you"})
 		if not row.get("name", "") is String or str(row.get("name", "")).is_empty():
 			row["name"] = str(c.get("player_name", "ROOKIE")) if id == "main" else str(id)
 		if not (row.get("created") is int or row.get("created") is float):
@@ -60,8 +71,23 @@ static func state(c: Dictionary) -> Dictionary:
 			if not last.is_empty() and not Schema.valid_match(last):
 				row["data"]["legacy_last_match"] = last
 				row["data"]["last_match"] = {}
+	# Preserve a valid inactive snapshot if a newer save has no active slot.
+	# Never copy the stale top-level rating into an unrelated account.
+	if active.is_empty() and not own.is_empty():
+		active = str(own.keys()[0])
+		var recovered: Dictionary = own[active]["data"]
+		Schema.fill(recovered, _fresh())
+		for key in ACCOUNT_KEYS:
+			var v = recovered[key]
+			c[key] = v.duplicate(true) if v is Dictionary or v is Array else v
+		own[active]["data"] = {}
+		s["signed_in"] = false
+	if own.is_empty():
+		active = ""
+		s["signed_in"] = false
 	s["active"] = active
 	s["own"] = own
+	s["next_alt_serial"] = next_serial
 	if not s.get("npc", {}) is Dictionary or not s.has("npc"):
 		s["npc"] = {}
 	for id in s["npc"].keys():
@@ -80,6 +106,8 @@ static func state(c: Dictionary) -> Dictionary:
 				s["minted_elo"] = int(s["minted_elo"]) + int(alias.get("elo", 0))
 	s["startup_schema_v3"] = true
 	s["account_schema_v4"] = true
+	s["account_schema_v5"] = true
+	Schema.fill(s, {"registration_income": 0, "paid_registrations": 0, "next_npc_serial": {}})
 	c["faceit_accounts"] = s
 	return s
 
@@ -89,16 +117,19 @@ static func active_id(c: Dictionary) -> String:
 
 static func nickname(c: Dictionary) -> String:
 	var s := state(c)
-	return str(s["own"][s["active"]]["name"])
+	return str(s["own"].get(s["active"], {}).get("name", c.get("player_name", "ROOKIE")))
 
 static func value(c: Dictionary, id: String, key: String, fallback = null):
 	var s := state(c)
+	if not s["own"].has(id):
+		return fallback
 	if id == s["active"]:
 		return c.get(key, fallback)
 	return s["own"].get(id, {}).get("data", {}).get(key, fallback)
 
 static func primary(c: Dictionary, key: String, fallback = null):
-	return value(c, "main", key, fallback)
+	var s := state(c)
+	return value(c, "main" if s["own"].has("main") else str(s["active"]), key, fallback)
 
 static func valid_name(c: Dictionary, raw: String, exclude: String = "") -> bool:
 	var name := raw.strip_edges()
@@ -136,7 +167,8 @@ static func switch(c: Dictionary, id: String) -> bool:
 	var previous := str(s["active"])
 	if previous == id or not s["own"].has(id):
 		return false
-	s["own"][previous]["data"] = _capture(c)
+	if s["own"].has(previous):
+		s["own"][previous]["data"] = _capture(c)
 	var data: Dictionary = s["own"][id]["data"]
 	Schema.fill(data, _fresh())
 	for key in ACCOUNT_KEYS:
@@ -147,18 +179,44 @@ static func switch(c: Dictionary, id: String) -> bool:
 	s["active"] = id
 	return true
 
+static func has_account(c: Dictionary) -> bool:
+	var s := state(c)
+	return s["own"].has(str(s["active"]))
+
+static func can_afford_registration(c: Dictionary) -> bool:
+	return Registration.can_pay(c)
+
 static func create(c: Dictionary, raw: String) -> bool:
 	var s := state(c)
-	if s["own"].size() >= LIMIT or not valid_name(c, raw):
+	if s["own"].size() >= LIMIT or not valid_name(c, raw) or not Registration.can_pay(c):
 		return false
-	var id := "alt_%d" % s["own"].size()
-	s["own"][id] = {"name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
+	var serial := maxi(1, int(s.get("next_alt_serial", 1)))
+	var id := "alt_%d" % serial
+	while s["own"].has(id):
+		serial += 1
+		id = "alt_%d" % serial
+	# All checks precede the debit; insertion and switch are synchronous.
+	if not Registration.charge(c, s):
+		return false
+	s["next_alt_serial"] = serial + 1
+	var had_account: bool = s["own"].has(str(s["active"]))
+	s["own"][id] = {"account_uid": "faceit_you_" + id, "owner": "you", "name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
+	# No active account exists to snapshot after the last account was lost.
+	# Install the fresh data directly before state() can repair the selection.
+	if not had_account:
+		var data := _fresh()
+		for key in ACCOUNT_KEYS:
+			c[key] = data[key]
+		s["own"][id]["data"] = {}
+		s["active"] = id
+		s["signed_in"] = true
+		return true
 	return switch(c, id)
 
 # This is a local simulated platform session, not a real FACEIT login.
 # Existing saves keep their currently selected account; no external credentials.
 static func signed_in(c: Dictionary) -> bool:
-	return bool(state(c).get("signed_in",true))
+	return has_account(c) and bool(state(c).get("signed_in",true))
 
 static func sign_out(c: Dictionary) -> void:
 	state(c)["signed_in"] = false
@@ -256,7 +314,17 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 	var existing := aliases_for(c, str(p["id"]))
 	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
 		return false
-	var id := "npc_alt_%s_%d" % [str(p["id"]).trim_prefix("npc_"), existing.size() + 1]
+	var owner_key := str(p["id"])
+	if not established and not Registration.can_pay(c, owner_key):
+		return false
+	var serials: Dictionary = s["next_npc_serial"]
+	var serial := maxi(existing.size() + 1, int(serials.get(owner_key, 1)))
+	var prefix := "npc_alt_%s_" % owner_key.trim_prefix("npc_")
+	var id := prefix + str(serial)
+	var retired: Dictionary = c.get("npc_generations", {}).get("retired_aliases", {})
+	while s["npc"].has(id) or retired.has(id):
+		serial += 1
+		id = prefix + str(serial)
 	var name := ""
 	for attempt in range(30):
 		var candidate: String = NICK_ROOTS[rng.randi_range(0, NICK_ROOTS.size() - 1)] + NICK_ENDINGS[rng.randi_range(0, NICK_ENDINGS.size() - 1)]
@@ -267,6 +335,10 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	var elo := rng.randi_range(650, 1050) if established else START_ELO
 	var history: Array = []
+	# Historical pre-career aliases are imports, not new registrations.
+	if not established and not Registration.charge(c, s, owner_key):
+		return false
+	serials[owner_key] = serial + 1
 	s["npc"][id] = {"id": id, "owner": p["id"], "name": name, "elo": elo, "matches": history.size(), "history": history, "created": int(c.get("day", 1)), "peak_elo": elo}
 	s["minted_elo"] = int(s["minted_elo"]) + elo
 	return true
@@ -294,6 +366,9 @@ static func daily(c: Dictionary, day: int) -> void:
 	for p in c.get("faceit_players",[]):
 		var expiry := int(p.get("_ac_banned_until",0))
 		if expiry<=0 or day<expiry or bool(p.get("_ac_return_checked",false)): continue
+		# A broke NPC does not receive a free replacement after a ban.
+		if not Registration.can_pay(c, str(p["id"])):
+			continue
 		p["_ac_return_checked"]=true
 		var return_rng := RandomNumberGenerator.new()
 		return_rng.seed=("%s/%d/ac-return" % [p["id"],expiry]).hash()
@@ -308,7 +383,7 @@ static func daily(c: Dictionary, day: int) -> void:
 	# 15% chance of one new alternate registration per world week.
 	if rng.randf() >= 0.15:
 		return
-	var candidates := _candidates(c)
+	var candidates := _candidates(c).filter(func(p: Dictionary) -> bool: return Registration.can_pay(c, str(p["id"])))
 	if not candidates.is_empty():
 		_create_npc(c, candidates[rng.randi_range(0, candidates.size() - 1)], rng, false)
 
