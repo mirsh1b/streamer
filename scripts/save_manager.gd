@@ -16,7 +16,7 @@ func load_career() -> Dictionary:
 
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
-	if not parsed is Dictionary:
+	if typeof(parsed) != TYPE_DICTIONARY:
 		push_warning("Career save is invalid. Starting a fresh career.")
 		return defaults
 
