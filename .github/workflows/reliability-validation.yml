@@ -1,7 +1,7 @@
 name: Career reliability validation
 on:
   push:
-    branches: [main]
+    branches: [main, qa/full-regression-20261209]
     paths:
       - 'scripts/save_manager.gd'
       - 'scripts/save_schema.gd'

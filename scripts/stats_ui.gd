@@ -72,16 +72,8 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 	warning.mouse_filter = Control.MOUSE_FILTER_PASS
 	stack.add_child(warning)
 
-const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
-
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0, match_entry: Dictionary = {}) -> void:
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0) -> void:
 	for i in range(values.size()):
-		if i==0 and not match_entry.is_empty():
-			var b: Button = ui._button(str(values[i])+" ›",Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},match_entry),false)
-			b.custom_minimum_size.y = 23
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			table.add_child(b)
-			continue
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -161,40 +153,37 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"), false)
 	reset_button.name = "FaceitLadderReset"
 	controls.add_child(reset_button)
+	var season_rows: Array = rankings.duplicate()
+	season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
 	var season_ranks := {}
-	if ui.ladder_sort == "SEASON ELO":
-		var season_rows: Array = rankings.duplicate()
-		season_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["season_gain"]) > int(b["season_gain"]) if int(a["season_gain"]) != int(b["season_gain"]) else int(a["rank"]) < int(b["rank"]))
-		for i in range(season_rows.size()):
-			season_ranks[season_rows[i]["id"]] = i+1
+	for i in range(season_rows.size()):
+		season_ranks[season_rows[i]["id"]] = i+1
 	var filtered: Array = []
-	var search_term: String = ui.ladder_search.to_lower()
 	for entry in rankings:
 		if ui.ladder_filter != "ALL" and entry["tier"] != ui.ladder_filter and entry["level"] != ui.ladder_filter and not (ui.ladder_filter == "LVL 10" and entry["level"] == "ELITE"):
 			continue
+		var search_term: String = ui.ladder_search.to_lower()
 		if not search_term.is_empty() and not str(entry["name"]).to_lower().contains(search_term):
 			continue
 		filtered.append(entry)
 	var sort_mode: String = ui.ladder_sort
-	# The unfiltered rows are already ordered by Elo and rank; filtering preserves order.
-	if sort_mode != "ELO":
-		filtered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var av := float(a["elo"])
-			var bv := float(b["elo"])
-			if sort_mode == "SEASON ELO":
-				av = float(a["season_gain"])
-				bv = float(b["season_gain"])
-			elif sort_mode == "WIN RATE":
-				av = float(a["winrate"]) if int(a["count"]) > 0 else -1.0
-				bv = float(b["winrate"]) if int(b["count"]) > 0 else -1.0
-			elif sort_mode == "MATCHES":
-				av = float(a["matches"])
-				bv = float(b["matches"])
-			elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
-				var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
-				av = float(a[key]) if int(a["count"]) > 0 else -1.0
-				bv = float(b[key]) if int(b["count"]) > 0 else -1.0
-			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
+	filtered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var av := float(a["elo"])
+		var bv := float(b["elo"])
+		if sort_mode == "SEASON ELO":
+			av = float(a["season_gain"])
+			bv = float(b["season_gain"])
+		elif sort_mode == "WIN RATE":
+			av = float(a["winrate"]) if int(a["count"]) > 0 else -1.0
+			bv = float(b["winrate"]) if int(b["count"]) > 0 else -1.0
+		elif sort_mode == "MATCHES":
+			av = float(a["matches"])
+			bv = float(b["matches"])
+		elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
+			var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
+			av = float(a[key]) if int(a["count"]) > 0 else -1.0
+			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
+		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
 	var page_size := 3 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
@@ -303,7 +292,7 @@ static func build_stats(ui) -> void:
 	var first := archive.size() - 1 - int(ui.stats_page) * page_size
 	for i in range(first, maxi(-1, first-page_size), -1):
 		var item: Dictionary = archive[i]
-		_cells(ui, history_table, ["#%d" % int(item["number"]), item["map"], item["opponent"], "WIN" if item["won"] else "LOSS", item["score"], "%d / %d / %d" % [int(item["kills"]), int(item["deaths"]), int(item["assists"])], "%.1f" % float(item["adr"]), "%.2f" % float(item["rating"]), str(int(item["elo"])), "%+d" % int(item["delta"])], GREEN if item["won"] else RED,false,"",false,false,"",-1,0,item)
+		_cells(ui, history_table, ["#%d" % int(item["number"]), item["map"], item["opponent"], "WIN" if item["won"] else "LOSS", item["score"], "%d / %d / %d" % [int(item["kills"]), int(item["deaths"]), int(item["assists"])], "%.1f" % float(item["adr"]), "%.2f" % float(item["rating"]), str(int(item["elo"])), "%+d" % int(item["delta"])], GREEN if item["won"] else RED)
 	if archive.is_empty():
 		history_card.add_child(ui._label("Play a match to unlock detailed statistics.", 14, MUTED, false))
 	var nav := _row(history_card)

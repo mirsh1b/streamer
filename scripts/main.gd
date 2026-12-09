@@ -2264,9 +2264,9 @@ func _request_rematch() -> void:
 
 
 func _set_profile_tab(tab: String) -> void:
-	if active_page != "PROFILE" or not tab in ["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES","CHEMISTRY"]:
+	if active_page != "PROFILE" or not tab in ["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES"]:
 		return
-	if faceit_workspace and tab not in ["FACEIT","SOCIAL","MODES","CHEMISTRY"] and not (tab=="CAREER" and profile_id!="you" and not profile_id.begins_with("npc_alt_")):
+	if faceit_workspace and tab not in ["FACEIT","SOCIAL","MODES"] and not (tab=="CAREER" and profile_id!="you" and not profile_id.begins_with("npc_alt_")):
 		return
 	profile_tab = tab
 	page_scroll.set_deferred("scroll_vertical",0)
@@ -2283,7 +2283,7 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if active_page!="PROFILE":
 		profile_return_scroll = page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
 	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
-	if requested_tab in ["FACEIT","SOCIAL","CAREER","MODES","CHEMISTRY"]:
+	if requested_tab in ["FACEIT","SOCIAL","CAREER","MODES"]:
 		profile_tab = requested_tab
 	if requested_tab == "RIVAL":
 		profile_tab = "SOCIAL"
@@ -2791,9 +2791,9 @@ func _build_map_cards(parent: Control = null) -> void:
 func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "") -> Button:
 	var identity := id
 	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
-		var found := PlayerProfile.resolve_id(career,id,title)
+		var found := PlayerProfile.find(career, id, title)
 		if not found.is_empty():
-			identity = found
+			identity = str(found["player"]["id"])
 	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
 	var button := _button("", Callable(self, "_open_profile").bind(identity,requested_tab), false)
 	# Nicknames are user data, not translation keys.

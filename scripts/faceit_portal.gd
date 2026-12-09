@@ -507,8 +507,6 @@ static func _friends(ui, parent: Control) -> void:
 		request_button.disabled = ui.match_busy or ui.activity_busy
 		card.add_child(request_button)
 
-const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
-
 static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 	var card := panel(ui,parent,words(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ"))
 	var history: Array = profile.get("history",[])
@@ -518,7 +516,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
 		var item: Dictionary = history[i]
 		var row := HBoxContainer.new()
-		var detail: Dictionary = item.duplicate()
+		card.add_child(row)
 		var won := bool(item.get("won",false))
 		var map_name := str(item.get("map",""))
 		var score := str(item.get("score",""))
@@ -532,8 +530,6 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 			if int(archived.get("number",-1))==int(profile["matches"])-(history.size()-1-i) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
 				map_name = str(archived.get("map",map_name))
 				score = str(archived.get("score",score))
-				for key in ["news_match","profile_match_id","day"]:
-					if archived.has(key): detail[key] = archived[key]
 				if archived.has("delta"):
 					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
@@ -545,9 +541,6 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 		line(ui,row,"%.2f" % float(item["rating"]) if item.has("rating") else "—",12,WHITE,true)
 		if str(profile["id"])=="you":
 			line(ui,row,delta,12,Color("#61d66c") if delta.begins_with("+") else MUTED)
-		detail["map"] = map_name
-		detail["score"] = score
-		MatchDetails.wrap(ui,card,row,profile,detail,i)
 	if str(profile["id"])=="you":
 		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),Callable(ui,"_show_page").bind("STATS"),false)
 		more.disabled = ui.match_busy or ui.activity_busy
