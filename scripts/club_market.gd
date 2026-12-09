@@ -219,6 +219,9 @@ static func competition(c: Dictionary, tag: String) -> Dictionary:
 
 # Deterministic emergency stand-ins, unique across all clubs on the day.
 # No transfer, wage or roster mutation just for opening a lineup.
+static func _ac_excluded(p: Dictionary) -> bool:
+	return int(p.get("_ac_convictions",0))>0
+
 static func _medical_cover(c: Dictionary, tag: String) -> Array:
 	var clubs: Dictionary = state(c)["clubs"]
 	var day := int(c.get("day",1))
@@ -232,11 +235,11 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		for d in clubs[club_tag].get("roster",[]):
 			var id := str(d["id"])
 			assigned[id] = true
-			if index.has(id) and not Injuries.blocked(index[id],day): healthy += 1
+			if index.has(id) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day): healthy += 1
 		deficits[club_tag] = maxi(0,5-healthy)
 	var pool: Array = []
 	for p in index.values():
-		if not assigned.has(p["id"]) and not p.has("retired_day") and not Injuries.blocked(p,day):
+		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
 	for club_tag in tags:
@@ -271,7 +274,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 			if d["role"] != role or used.has(d["id"]):
 				continue
 			var p := _profile(c,str(d["id"]))
-			if p.is_empty() or Injuries.blocked(p,day):
+			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day):
 				continue
 			var score := _npc_score(p,d,c)
 			if score > best_score:
@@ -287,7 +290,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 		if used.has(d["id"]):
 			continue
 		var p := _profile(c,str(d["id"]))
-		if not p.is_empty() and not Injuries.blocked(p,day):
+		if not p.is_empty() and not _ac_excluded(p) and not Injuries.blocked(p,day):
 			var fill := p.duplicate(true)
 			var assigned: Array = []
 			for member in result:
@@ -376,7 +379,7 @@ static func free_agents(c: Dictionary) -> Array:
 			used[d["id"]] = true
 	var pool: Array = []
 	for p in c.get("faceit_players",[]):
-		if not used.has(p["id"]) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
+		if not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
@@ -488,7 +491,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 
 # Replace a retiring player before removing his identity from the active pool.
 # An emergency starter keeps every club playable even during a deficit.
-static func replace_retiree(c: Dictionary, id: String, day: int) -> bool:
+static func replace_retiree(c: Dictionary, id: String, day: int, reason: String = "RETIREMENT") -> bool:
 	var s := state(c)
 	var used := {}
 	var tag := ""
@@ -510,7 +513,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int) -> bool:
 	var candidate: Dictionary = {}
 	var best := -1.0
 	for p in c.get("faceit_players", []):
-		if used.has(p["id"]) or int(p.get("development", {}).get("age", 25)) >= 35:
+		if used.has(p["id"]) or _ac_excluded(p) or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
 		var score := Roles.skill(p, role) + float(p["skill"]) * 0.25
 		if score > best:
@@ -523,7 +526,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int) -> bool:
 	else:
 		roster[position] = _new_deal(candidate, int(b["tier"]), role, day)
 		_event(s, day, "SIGN", str(candidate["id"]), "FREE", tag)
-	_event(s, day, "RETIREMENT", id, tag, "")
+	_event(s, day, reason, id, tag, "")
 	_sync_life(c, s, day)
 	return true
 
