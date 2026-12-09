@@ -307,6 +307,13 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	var description: Label = ui._label("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f" % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
+	var growth: Label = ui._label("%s %.1f  ·  %s %d  ·  %s %.1f" % [ui._t("AGE CEILING"), Attributes.age_ceiling(development), ui._t("PROJECTED PEAK AGE"), int(development["peak_age"]), ui._t("CAREER PEAK OVR"), float(development["peak_ovr"])], 14, WHITE, true)
+	growth.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	identity.add_child(growth)
+	if bool(development["is_player"]):
+		var workload: Label = ui._label("%s %d  ·  %s %.2f" % [ui._t("TRAINING SESSIONS"), int(development["training_sessions"]), ui._t("SESSIONS PER DAY"), Attributes.training_pace(development)], 12, MUTED, false)
+		workload.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		identity.add_child(workload)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 15)

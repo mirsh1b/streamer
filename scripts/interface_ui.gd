@@ -351,7 +351,14 @@ const RU := {
 	"CLUB TOURNAMENT": "КЛУБНЫЙ ТУРНИР",
 	"MISSED CLUB MATCH": "ПРОПУЩЕН КЛУБНЫЙ МАТЧ",
 	"SIMULATE REMAINING": "СИМУЛИРОВАТЬ ОСТАВШЕЕСЯ",
-	"90 min  ·  28 energy": "90 мин · 28 энергии"
+	"90 min  ·  28 energy": "90 мин · 28 энергии",
+	"AGE": "ВОЗРАСТ",
+	"PROJECTED PEAK AGE": "ПРОГНОЗ ПИКА, ЛЕТ",
+	"AGE CEILING": "ТЕКУЩИЙ ПОТОЛОК OVR",
+	"CAREER PEAK OVR": "ЛУЧШИЙ OVR",
+	"TRAINING SESSIONS": "ТРЕНИРОВОК",
+	"SESSIONS PER DAY": "НАГРУЗКА В ДЕНЬ",
+	"BIRTHDAY": "ДЕНЬ РОЖДЕНИЯ"
 }
 
 static func translate(value: String, language: String) -> String:

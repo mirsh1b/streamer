@@ -470,6 +470,8 @@ func _build_overview() -> void:
 	var day_card := _card(hero_row, "DAILY PLAN", Calendar.stamp(career), 225)
 	var energy := int(Calendar.state(career)["energy"])
 	day_card.add_child(_label("%s: %d / 100" % [_t("ENERGY"), energy], 22, ACCENT, true))
+	var age_data := Attributes.ensure(career)
+	day_card.add_child(_label("%s %d  ·  %s %d" % [_t("AGE"), int(age_data["age"]), _t("PROJECTED PEAK AGE"), int(age_data["peak_age"])], 14, TEXT, true))
 	day_card.add_child(_progress(float(energy), ACCENT))
 	day_card.add_child(_button("OPEN CALENDAR", Callable(self, "_show_page").bind("CALENDAR"), true))
 	day_card.add_child(_button("05   TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
@@ -498,7 +500,7 @@ func _build_overview() -> void:
 	_add_stat_card(stats_row, "CURRENT ELO", str(int(career.get("elo", 650))), "Starting rating: 650")
 	_add_stat_card(stats_row, "MATCH RECORD", "%dW  /  %dL" % [wins, losses], "%d matches played" % matches)
 	_add_stat_card(stats_row, "WIN RATE", "%d%%" % roundi(win_rate), "Build consistency")
-	_add_stat_card(stats_row, "PLAYER OVR", "%d / 100" % roundi(float(career.get("skill", 34.0))), "Individual development")
+	_add_stat_card(stats_row, "PLAYER OVR", "%.1f / 99" % float(career.get("skill", 34.0)), "Individual development")
 	FaceitUI.condition_card(self,page_container,career,true)
 
 	var trend := _card(page_container, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
@@ -761,7 +763,7 @@ func _build_training() -> void:
 	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Turn practice into progress.", "Practice improves individual attributes; OVR is their average.")
 
 	var overview := _card(page_container, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 125)
-	overview.add_child(_label("%d / 100" % roundi(float(career.get("skill", 34.0))), 31, ACCENT, true))
+	overview.add_child(_label("%.1f / 99" % float(career.get("skill", 34.0)), 31, ACCENT, true))
 	overview.add_child(_progress(float(career.get("skill", 34.0)), ACCENT))
 	overview.add_child(_label("Training does not directly award ELO. It improves your performance in future matches.", 10, MUTED, false))
 
@@ -1796,6 +1798,7 @@ func _train_role(role: String) -> void:
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	var personal := Roles.player_data(career)
 	Roles.train(personal,role,2.4)
+	Attributes.train_role(career, role)
 	Form.update(career,"TRAIN",int(career["day"]))
 	ProCareer.tick(career, 6)
 	Calendar.record(career, "TRAINING", start, role)
@@ -2109,6 +2112,8 @@ func _build_calendar() -> void:
 		var events := PackedStringArray()
 		if day == int(career["day"]):
 			events.append(_t("TODAY"))
+		if day > 1 and Attributes.is_birthday(Attributes.ensure(career), day):
+			events.append(_t("BIRTHDAY"))
 		var next_cup := int(cups["next_start"])
 		if (day >= next_cup and (day - next_cup) % Tournaments.INTERVAL < 4) or (not cups["events"].is_empty() and day >= int(cups["events"][0]["start"]) and day <= int(cups["events"][0]["start"]) + 3):
 			events.append("18:00 " + _t("CUP"))

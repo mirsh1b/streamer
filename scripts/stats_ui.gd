@@ -149,7 +149,7 @@ static func build_ladder(ui) -> void:
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 31)
 		player_button.clip_text = true
-		player_button.tooltip_text = str(entry["name"])
+		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
 		table.add_child(player_button)
 		_cells(ui, table, [entry["level"], str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 	if filtered.is_empty():
