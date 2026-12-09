@@ -4,7 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 
 static func compatible(value: Variant, fallback: Variant) -> bool:
 	if fallback is int or fallback is float:
-		return value is int or value is float
+		return (value is int or value is float) and is_finite(float(value))
 	return typeof(value) == typeof(fallback)
 
 static func fill(data: Dictionary, defaults: Dictionary) -> void:
@@ -23,7 +23,7 @@ static func dictionary_rows(value: Variant) -> Array:
 # Only the identity/rating are required to recognize a career. Optional
 # ledgers added by different versions must not invalidate the entire file.
 static func readable(data: Dictionary) -> bool:
-	return data.get("player_name") is String and not str(data["player_name"]).strip_edges().is_empty() and (data.get("elo") is int or data.get("elo") is float)
+	return data.get("player_name") is String and not str(data["player_name"]).strip_edges().is_empty() and compatible(data.get("elo"),0)
 
 static func normalize(data: Dictionary) -> Dictionary:
 	var c := data.duplicate(true)
@@ -74,6 +74,17 @@ static func normalize(data: Dictionary) -> Dictionary:
 		c["npc_generations"] = {}
 	var generations: Dictionary = c.get("npc_generations", {})
 	fill(generations, {"retired": {}, "retired_aliases": {}, "news": [], "next_id": 1000, "last_review": 0, "elo_added": 0, "elo_removed": 0, "retired_count": 0, "newcomers": 0})
+	# Keep damaged archive entries separately, rather than passing null rows to
+	# profile/alias lookups or discarding their original contents.
+	var damaged: Dictionary = c.get("recovery_archive",{}) if c.get("recovery_archive",{}) is Dictionary else {}
+	for key in ["retired","retired_aliases"]:
+		var archive: Dictionary = generations[key]
+		for id in archive.keys():
+			if not archive[id] is Dictionary:
+				damaged[key+"/"+str(id)] = archive[id]
+				archive.erase(id)
+	if not damaged.is_empty():
+		c["recovery_archive"] = damaged
 	c["npc_generations"] = generations
 	c.erase("population_schema_v3")
 	c.erase("world_fields_checked_v4")
@@ -136,6 +147,13 @@ static func valid_scoreboard_row(row: Variant) -> bool:
 
 # Retain valid spectator matches independently; broken fixtures must not
 # enter the simulator or reserve players forever.
+static func live_owner(id: String) -> String:
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()==4:
+			return "npc_"+parts[2]
+	return id
+
 static func normalize_live(value: Variant) -> Dictionary:
 	var s: Dictionary = value if value is Dictionary else {}
 	fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1})
@@ -153,12 +171,12 @@ static func normalize_live(value: Variant) -> Dictionary:
 					continue
 				var conflict := false
 				for p in game["lobby"]["ours"] + game["lobby"]["theirs"]:
-					if active_players.has(str(p["id"])):
+					if active_players.has(live_owner(str(p["id"]))):
 						conflict = true
 				if conflict:
 					continue
 				for p in game["lobby"]["ours"] + game["lobby"]["theirs"]:
-					active_players[str(p["id"])] = true
+					active_players[live_owner(str(p["id"]))] = true
 			game["finished"] = key == "recent"
 			seen[id] = true
 			if id.is_valid_int():
@@ -185,7 +203,7 @@ static func valid_live_game(game: Dictionary) -> bool:
 	for p in lobby["ours"]+lobby["theirs"]:
 		if not p is Dictionary or not p.get("id") is String or not p.get("name") is String:
 			return false
-		var id := str(p["id"])
+		var id := live_owner(str(p["id"]))
 		if id == "you" or id.is_empty() or ids.has(id) or not compatible(p.get("elo"),0) or not compatible(p.get("skill"),0.0):
 			return false
 		ids[id] = true

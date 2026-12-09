@@ -41,7 +41,29 @@ func _run() -> void:
 		quit(1)
 	else:
 		print("PASS: all production scripts loaded")
+		if "--include-tests" in OS.get_cmdline_user_args() and not _check_tests():
+			quit(1)
+			return
 		quit(0)
+
+# Opt-in CI/developer gate: compile tests without executing their SceneTree.
+func _check_tests() -> bool:
+	var directory := DirAccess.open("res://tests")
+	if directory==null:
+		return false
+	var failed := PackedStringArray()
+	var checked := 0
+	for filename in directory.get_files():
+		if not filename.ends_with(".gd") or filename=="compile_all.gd":
+			continue
+		var path := "res://tests/"+filename
+		var script := ResourceLoader.load(path,"Script") as Script
+		checked += 1
+		if script==null or not script.can_instantiate():
+			failed.append(path)
+			print("TEST COMPILE FAIL: ",path)
+	print("TEST COMPILE REPORT: ",checked," scripts; ",failed.size()," failed")
+	return failed.is_empty()
 
 # Run this on every startup/compile CI check, before long world simulation.
 # A user:// copy has no imported texture and exercises the raw WebP path.

@@ -23,12 +23,16 @@ static func init_profile(p: Dictionary) -> void:
 	if p.get("preferred_role", "") == "LURK":
 		p["preferred_role"] = "RIFLER"
 	var counts: Dictionary = p.get("role_matches", {}) if p.get("role_matches", {}) is Dictionary else {}
+	for role in ROLES+["LURK"]:
+		if counts.has(role):
+			var value: Variant = counts[role]
+			counts[role] = maxi(0,int(value)) if (value is int or value is float) and is_finite(float(value)) else 0
 	if counts.has("LURK"):
 		counts["RIFLER"] = int(counts.get("RIFLER", 0)) + int(counts["LURK"])
 		counts.erase("LURK")
 	var complete: bool = ROLES.has(str(p.get("preferred_role", "")))
 	for role in ROLES:
-		if not (scores.get(role) is int or scores.get(role) is float):
+		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
 			complete = false
 	if complete:
 		_limit_existing(p,scores)
@@ -41,7 +45,7 @@ static func init_profile(p: Dictionary) -> void:
 	if not p.get("preferred_role", "") in ROLES:
 		p["preferred_role"] = main
 	for role in ROLES:
-		if not (scores.get(role) is int or scores.get(role) is float):
+		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
 			scores[role] = snappedf(clampf(base+offset, 1.0, 100.0), 0.1)
 	_limit_existing(p,scores)
@@ -49,7 +53,7 @@ static func init_profile(p: Dictionary) -> void:
 	p["role_matches"] = counts
 
 static func _limit_existing(p: Dictionary, scores: Dictionary) -> void:
-	var data: Dictionary = p.get("development",{})
+	var data: Dictionary = p.get("development",{}) if p.get("development",{}) is Dictionary else {}
 	if not data.has("talent_class") or data["talent_class"]=="PLAYER":
 		return
 	for role in ROLES:

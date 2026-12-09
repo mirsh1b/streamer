@@ -6,6 +6,8 @@ const Live = preload("res://scripts/live_faceit.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const Stats = preload("res://scripts/career_stats.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const Names = preload("res://scripts/npc_nicknames.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -52,5 +54,34 @@ func _initialize() -> void:
 	assert(int(old_stats["kills"])==25 and int(old_stats["deaths"])==0)
 	assert(Schema.detailed_archive([{"number":1,"score":"13:10"}]).is_empty())
 	assert(not Schema.valid_scoreboard_row({"id":"you","name":"Probe","rating":1.0}))
+	var injured := Data.fresh_career()
+	var repaired := Attributes.ensure(injured)
+	var preserved_aim := float(repaired["attributes"]["aim"])
+	repaired["attribute_caps"]["aim"] = null
+	repaired["attributes"]["reaction"] = INF
+	repaired["birth_day"] = INF
+	injured["career_life"] = "broken"
+	repaired = Attributes.ensure(injured)
+	assert(is_finite(float(repaired["attributes"]["reaction"])))
+	assert(is_finite(float(repaired["birth_day"])))
+	assert(Attributes.attribute_limit(repaired,"aim")==Attributes.MAX_OVR)
+	assert(float(repaired["attributes"]["aim"])==preserved_aim)
+	injured["role_matches"] = {"LURK":null,"ENTRY":INF,"RIFLER":3}
+	injured["role_skills"] = {"ENTRY":INF}
+	Roles.init_profile(injured)
+	assert(int(injured["role_matches"]["RIFLER"])==3 and int(injured["role_matches"]["ENTRY"])==0)
+	assert(is_finite(float(injured["role_skills"]["ENTRY"])))
+	var damaged := Data.fresh_career()
+	damaged["faceit_accounts"] = {"own":null,"npc":[]}
+	damaged["npc_generations"] = {"retired":{"npc_1001":null},"retired_aliases":{"npc_alt_1001_1":"broken"}}
+	damaged = Schema.normalize(damaged)
+	assert(damaged["recovery_archive"].has("retired/npc_1001"))
+	assert(damaged["npc_generations"]["retired"].is_empty())
+	Names.migrate(damaged)
+	assert(bool(damaged["nickname_pack_v3"]))
+	var alias_conflict := good.duplicate(true)
+	alias_conflict["lobby"]["ours"][1]["id"] = "npc_alt_0000_1"
+	assert(not Schema.valid_live_game(alias_conflict))
+	assert(not Schema.compatible(INF,0))
 	print("PASS: malformed nested saves, duplicate live reservations, aim bracket repair, legacy stats and incomplete replay protection.")
 	quit(0)

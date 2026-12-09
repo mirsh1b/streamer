@@ -117,16 +117,19 @@ static func migrate(career: Dictionary) -> void:
 	if bool(career.get("nickname_pack_v3",false)):
 		return
 	var reserved := {}
-	var accounts: Dictionary = career.get("faceit_accounts",{})
+	var accounts: Dictionary = career.get("faceit_accounts",{}) if career.get("faceit_accounts",{}) is Dictionary else {}
 	for group in ["own","npc"]:
-		var records: Dictionary = accounts.get(group,{})
+		var records: Dictionary = accounts.get(group,{}) if accounts.get(group,{}) is Dictionary else {}
 		for record in records.values():
 			if record is Dictionary:
 				reserved[str(record.get("name","")).to_lower()] = true
 	reserved[str(career.get("player_name","ROOKIE")).to_lower()] = true
+	var generations: Dictionary = career.get("npc_generations",{}) if career.get("npc_generations",{}) is Dictionary else {}
 	for key in ["retired", "retired_aliases"]:
-		for p in career.get("npc_generations", {}).get(key, {}).values():
-			reserved[str(p.get("name", "")).to_lower()] = true
+		var archived: Dictionary = generations.get(key,{}) if generations.get(key,{}) is Dictionary else {}
+		for p in archived.values():
+			if p is Dictionary:
+				reserved[str(p.get("name","")).to_lower()] = true
 	for p in career.get("faceit_players", []):
 		if p.has("debut_day") or bool(p.get("streamer_pack",false)):
 			reserved[str(p["name"]).to_lower()] = true

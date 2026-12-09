@@ -56,7 +56,9 @@ const NPC_LIMITS = {"ORDINARY":89.0,"PROMISING":93.0,"TALENT":97.0,"PRODIGY":98.
 const SPECIALTY_OFFSETS = [-12.0,-9.0,-7.0,-5.0,-3.0,-1.0,0.0,2.0,4.0,6.0]
 
 static func attribute_limit(data: Dictionary, key: String) -> float:
-	return float(data.get("attribute_caps",{}).get(key,MAX_OVR))
+	var caps: Dictionary = data.get("attribute_caps",{}) if data.get("attribute_caps",{}) is Dictionary else {}
+	var value: Variant = caps.get(key,MAX_OVR)
+	return clampf(float(value),1.0,100.0) if _finite_number(value) else MAX_OVR
 
 static func role_limit(data: Dictionary, preferred: bool) -> float:
 	if data.get("talent_class","PLAYER") == "PLAYER":
@@ -71,8 +73,15 @@ static func map_limit(data: Dictionary) -> float:
 	return minf(float(NPC_LIMITS.get(data.get("talent_class","ORDINARY"),89.0)),float(data.get("potential",70.0))+5.0)
 
 static func _talent_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
-	if int(data.get("talent_version", 0)) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary and data.get("attribute_caps",{}).size()==10:
-		return
+	if _finite_number(data.get("talent_version")) and int(data["talent_version"]) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary:
+		var existing_caps: Dictionary = data["attribute_caps"]
+		var valid_caps := str(data.get("talent_class","")) in ["PLAYER","ORDINARY","PROMISING","TALENT","PRODIGY"] and existing_caps.size()==10
+		for key in MECHANICS+MENTAL:
+			var cap: Variant = existing_caps.get(key)
+			if not _finite_number(cap) or float(cap)<1.0 or float(cap)>100.0:
+				valid_caps = false
+		if valid_caps:
+			return
 	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
 	if id.begins_with("npc_alt_"):
 		var parts := id.split("_")
@@ -179,13 +188,13 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 			var values: Dictionary = existing.get(group,{}) if existing.get(group,{}) is Dictionary else {}
 			var keys: Array = MECHANICS+MENTAL if group=="attributes" else MAPS
 			for key in keys:
-				if not (values.get(key) is int or values.get(key) is float):
+				if not _finite_number(values.get(key)):
 					values[key] = base
 				else:
 					values[key] = clampf(float(values[key]),0.0,100.0)
 			existing[group] = values
 		for key in ["potential","consistency","age"]:
-			if not (existing.get(key) is int or existing.get(key) is float):
+			if not _finite_number(existing.get(key)):
 				existing[key] = 60.0 if key=="consistency" else (20 if key=="age" else maxf(base,70.0))
 		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
@@ -351,7 +360,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	if bool(data.get("age_model_v1", false)):
 		var complete := true
 		for key in ["birth_day", "age_day", "training_sessions", "training_units", "training_start_day", "peak_age", "peak_ovr", "peak_reached_age", "start_ceiling", "age_exact"]:
-			if not (data.get(key) is int or data.get(key) is float):
+			if not _finite_number(data.get(key)):
 				complete = false
 		if complete and data.get("is_player") is bool:
 			return
@@ -366,7 +375,10 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 		birth_day = 1 + roundi(float(Time.get_unix_time_from_datetime_dict({"year": 2010, "month": 1, "day": 5, "hour": 0, "minute": 0, "second": 0}) - EPOCH) / 86400.0)
 	else:
 		var old_age := clampi(int(data.get("age", 21)), 16, 40)
-		birth_day = int(profile.get("career_life", {}).get("birth_day", 1 - roundi(old_age * YEAR_DAYS) - rng.randi_range(2, 350)))
+		var life: Dictionary = profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
+		var fallback_birth := 1 - roundi(old_age*YEAR_DAYS) - rng.randi_range(2,350)
+		var stored_birth: Variant = life.get("birth_day",fallback_birth)
+		birth_day = int(stored_birth) if _finite_number(stored_birth) else fallback_birth
 	data["age_model_v1"] = true
 	data["is_player"] = player
 	data["birth_day"] = birth_day
@@ -384,7 +396,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	if player:
 		data["potential"] = MAX_OVR
 	for key in ["birth_day", "peak_age", "peak_ovr", "peak_reached_age", "start_ceiling"]:
-		if preserved.get(key) is int or preserved.get(key) is float:
+		if _finite_number(preserved.get(key)):
 			data[key] = preserved[key]
 	_refresh_age(data, day, false, true)
 
