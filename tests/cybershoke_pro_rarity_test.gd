@@ -36,10 +36,13 @@ func _run() -> void:
 			new_intents += int(willing)
 			trials += 1
 			assert(willing==DM.daily_dm_intent(p,day,kind))
-	assert(new_intents>0 and float(new_intents)/trials<0.08)
-	assert(old_intents>new_intents*10)
+	assert(float(new_intents)/trials>0.08 and float(new_intents)/trials<0.28)
+	assert(old_intents>new_intents*2)
+	for kind in Activity.PRO_KINDS:
+		for p in pros:
+			assert(absi(DM.pro_dm_chance(p,kind)-int(DM.PRO_DAILY_DM_CHANCE[kind]))<=8)
 	print("DM_PRO_INTENT ",JSON.stringify({"samples":trials,"before":old_intents,"after":new_intents}))
-	# Deliberately reproduce an old save with twelve professionals in one room.
+	# Even an unusually crowded room must survive a save/load intact.
 	c["day"] = 2
 	Calendar.state(c)["minute"] = 19*60
 	var s := DM.state(c)
@@ -60,8 +63,9 @@ func _run() -> void:
 		if member["id"]==regular["id"]:
 			saved_regular = true
 			assert(member["k"]==42 and member["d"]==17)
-	assert(saved_pros<=DM.MAX_PUBLIC_PROS and saved_regular)
+	assert(saved_pros==12 and saved_regular,"Recovery must not impose a professional quota")
 	DM.sync(c,now)
+	assert(s["servers"][0]["rows"].size()==13,"Same-minute refresh must not evict professionals")
 	var occupied_samples := 0
 	var snapshots := 0
 	var pro_rooms := 0
@@ -87,7 +91,6 @@ func _run() -> void:
 					assert(not seen.has(member["id"]))
 					seen[member["id"]] = true
 					n += int(member["pro"] and member["id"]!="you")
-				assert(n<=DM.MAX_PUBLIC_PROS)
 				max_pros = maxi(max_pros,n)
 				pro_rooms += int(n>0)
 				snapshots += 1
@@ -95,7 +98,54 @@ func _run() -> void:
 				if int(Calendar.state(c)["minute"])>=18*60 and int(Calendar.state(c)["minute"])<=22*60:
 					peak_fill += server["rows"].size()
 					peak_samples += 1
-	assert(float(pro_rooms)/snapshots<0.35,"Professional encounters should be occasional")
+	# A statistical guard on the sample, not a restriction on any server.
+	assert(float(occupied_samples)>0)
+	var total_pro_minutes := 0
+	for p in pros:
+		total_pro_minutes += DM.npc_minutes(p,int(c["day"]))
+	print("DM_PRO_LAST_DAY_MINUTES ",total_pro_minutes)
+	# Exercise actual admission of two independently willing professionals,
+	# one of whom has already trained. Use an isolated roster scenario with
+	# the remaining NPCs occupied elsewhere; no changes to the admission code.
+	var found := false
+	for day in range(6,21):
+		if found: break
+		c["day"] = day
+		for p in pros:
+			Form.npc_sleep(p,day)
+		for minute in range(0,1440,DM.WINDOW):
+			if found: break
+			Calendar.state(c)["minute"] = minute
+			now = DM.stamp(c)
+			var bucket := floori(float(now)/DM.WINDOW)
+			var candidates := {}
+			for p in pros:
+				if not DM.daily_dm_intent(p,day,Activity.category(p)):
+					continue
+				if not DM.wants(c,p,day,minute,bucket) or DM._departure_bucket(c,p,now)<0:
+					continue
+				var server_index := posmod((str(p["id"])+"/dm-server").hash(),DM.MAPS.size())
+				if not candidates.has(server_index):
+					candidates[server_index] = p
+					continue
+				# A previous 15-minute session is real daily usage, not a ban.
+				p["dm_practice"] = {"day":day,"minutes":15}
+				if not DM.wants(c,p,day,minute,bucket) or DM._departure_bucket(c,p,now)<0:
+					p.erase("dm_practice")
+					continue
+				var first: Dictionary = candidates[server_index]
+				var excluded := []
+				for other in c["faceit_players"]:
+					if other["id"]!=p["id"] and other["id"]!=first["id"]:
+						excluded.append(other["id"])
+				s["servers"] = [DM.empty_server(),DM.empty_server(),DM.empty_server()]
+				s["bucket"] = -1
+				DM.sync(c,now,excluded)
+				assert(s["servers"][server_index]["rows"].size()==2,"Willing pros may share a server and rejoin after previous practice")
+				assert(s["ids"].has(p["id"]) and s["ids"].has(first["id"]))
+				found = true
+				break
+	assert(found,"Expected to find a naturally eligible repeated session and shared pro lobby")
 	print("DM_PRO_ROSTERS ",JSON.stringify({"snapshots":snapshots,"pro_rooms":pro_rooms,"max_pros":max_pros,"mean_fill":float(occupied_samples)/snapshots,"peak_mean":float(peak_fill)/maxi(1,peak_samples)}))
 	# Existing subscription rules: public vs reserve slots, actual pro alerts.
 	var notice := Data.fresh_career()
@@ -117,5 +167,5 @@ func _run() -> void:
 	ns["servers"][0]["rows"].append(DM.row(ordinary[0],"AK-47"))
 	ns["servers"][0]["rows"].append(DM.row(ordinary[1],"AK-47"))
 	assert(not DM.can_join(notice,0))
-	print("PASS: rare professional public DM, legacy roster cleanup, reserve seats and real arrival alerts")
+	print("PASS: rare professional public DM, uncapped shared lobbies, repeat sessions, reserve seats and real arrival alerts")
 	quit()

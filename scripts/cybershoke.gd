@@ -15,10 +15,9 @@ const NPC_DM_LIMIT := 90
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT"]
 const CAPACITY := 20
 const PUBLIC_CAPACITY := 18
-# Public DM is not a professional team practice server.
-const MAX_PUBLIC_PROS := 1
-const PRO_DAILY_DM_CHANCE := {"T1":3,"T2":4,"T3":5}
-const PRO_ROSTER_VERSION := 1
+# Individual preference, not a population quota. Professional schedules,
+# ordinary seat competition and fatigue determine actual attendance.
+const PRO_DAILY_DM_CHANCE := {"T1":12,"T2":16,"T3":20}
 const STEP := 3
 const WINDOW := 15
 # Prices are integer cents; the existing career wallet stores whole dollars.
@@ -119,7 +118,6 @@ static func recover(c: Dictionary) -> void:
 			s["servers"][i] = empty_server()
 			continue
 		var rows := []
-		var pro_count := 0
 		for old in server["rows"]:
 			if not old is Dictionary:
 				continue
@@ -135,12 +133,7 @@ static func recover(c: Dictionary) -> void:
 			var style := str(old.get("style","BALANCED"))
 			if style not in styles(weapon):
 				style = "BALANCED"
-			var is_pro := Activity.category(p) in Activity.PRO_KINDS
-			if is_pro and pro_count>=MAX_PUBLIC_PROS:
-				_rest_after_dm(p,valid_bucket)
-				continue
 			var clean := row(p,weapon,style)
-			pro_count += int(is_pro)
 			if old.has("departure_bucket"):
 				clean["departure_bucket"] = clampi(int(old["departure_bucket"]),valid_bucket,valid_bucket+6)
 			if old.get("rhythm") is Dictionary:
@@ -427,13 +420,16 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bo
 		return false
 	return in_window(minute,pro_window(c,p,day))
 
+# Stable differences between professional players who prefer public DM
+# and those who primarily train privately or play matches.
+static func pro_dm_chance(p: Dictionary,category: String) -> int:
+	return int(PRO_DAILY_DM_CHANCE.get(category,16))+_personal_choice(p,"dm-pro-affinity-v2",17)-8
+
 # Personal daily training intentions; not a fill-to-target population rule.
 # The same career/day/player always makes the same decisions.
 static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
-	# Rare public warm-ups for contracted professionals. Specialist bonuses
-	# apply only to ordinary players, never override this daily pro gate.
 	if category in Activity.PRO_KINDS:
-		return _personal_choice(p,"dm-pro-public-day-v1/%d"%day,100)<int(PRO_DAILY_DM_CHANCE.get(category,3))
+		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<pro_dm_chance(p,category)
 	var chance := int({"GRINDER":91,"TALENT":92,"STUDENT":72,"CASUAL":60,"STREAMER":78,"VETERAN":46,"SEMI_PRO":86}.get(category,60))
 	if specialist_bonus(p)>0.0:
 		chance = maxi(chance,94)
@@ -446,10 +442,6 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 		return false
 	var category := Activity.category(p)
 	if not daily_dm_intent(p,day,category):
-		return false
-	# A professional who already warmed up today does not start another
-	# public session. Current occupants are retained by dm_available instead.
-	if category in Activity.PRO_KINDS and npc_minutes(p,day)>0:
 		return false
 	var baseline := int({"T1":35,"T2":40,"T3":44,"GRINDER":46,"TALENT":48,"STUDENT":30,"CASUAL":25,"STREAMER":37,"VETERAN":20,"SEMI_PRO":40}.get(category,28))
 	var affinity := _personal_choice(p,"dm-affinity-v3",41)-20
@@ -537,9 +529,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	for id in excluded:
 		forbidden[str(id)] = true
 	var active: Dictionary = s["session"]
-	var migrate_pro_roster := int(s.get("pro_roster_version",0))!=PRO_ROSTER_VERSION
-	s["pro_roster_version"] = PRO_ROSTER_VERSION
-	if int(s["bucket"])==bucket and not migrate_pro_roster:
+	if int(s["bucket"])==bucket:
 		# Party membership or another activity may change without advancing time.
 		for server in s["servers"]:
 			var rows: Array = server["rows"]
@@ -563,7 +553,6 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 		var cap := CAPACITY-int(player_here)
 		var target := cap
 		var rows: Array = []
-		var pro_count := 0
 		# A queue claims the next naturally vacated eligible seat; never evict a
 		# retained occupant just to admit a subscription holder.
 		var queued := int(s["queue_server"])==index and not player_here
@@ -575,13 +564,6 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			var p: Dictionary = by_id[id]
 			if used.has(id) or rows.size()>=target:
 				if forbidden.has(id) or rows.size()>=target: _rest_after_dm(p,bucket)
-				continue
-			var category := Activity.category(p)
-			var is_pro := category in Activity.PRO_KINDS
-			# One-time migration cleans crowded legacy rosters immediately.
-			# Normal sessions are never removed merely because the day changed.
-			if is_pro and (pro_count>=MAX_PUBLIC_PROS or (migrate_pro_roster and not daily_dm_intent(p,day,category))):
-				_rest_after_dm(p,bucket)
 				continue
 			if not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
 				_rest_after_dm(p,bucket)
@@ -601,7 +583,6 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			_refresh_power(p,old)
 			# Existing occupants keep their seats; only new admissions check reserves.
 			rows.append(old)
-			pro_count += int(is_pro)
 			used[id] = true
 		var fill_target := target
 		if queued:
@@ -615,9 +596,6 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				var id := str(p["id"])
 				if used.has(id) or posmod((id+"/dm-server").hash(),3)!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
 					continue
-				var is_pro := Activity.category(p) in Activity.PRO_KINDS
-				if is_pro and pro_count>=MAX_PUBLIC_PROS:
-					continue
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
 				var departure := _departure_bucket(c,p,at)
@@ -628,7 +606,6 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				entry["joined_at"] = at
 				entry["departure_bucket"] = departure
 				rows.append(entry)
-				pro_count += int(is_pro)
 				used[id] = true
 		if player_here:
 			var own := row(World.player_profile(c),str(active["weapon"]),str(active["style"]))
