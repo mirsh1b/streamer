@@ -12,6 +12,11 @@ on:
       - 'scripts/skin_*.gd'
       - 'tools/fetch_skin_art.py'
 
+# Finish running playtests; replace only stale automatic pending requests.
+concurrency:
+  group: nr-linux-playtest-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -33,6 +38,11 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$dest"
           chmod +x "$dest/Godot_v4.7.2-stable_linux.x86_64"
           "$dest/Godot_v4.7.2-stable_linux.x86_64" --version
+      - name: Restore optional skin artwork cache
+        uses: actions/cache@v4
+        with:
+          path: assets/skins
+          key: nr-skin-art-v1-${{ hashFiles('scripts/skin_catalog.gd', 'tools/fetch_skin_art.py') }}
       - name: Cache optional original skin artwork before import
         run: python3 tools/fetch_skin_art.py
       - name: Export and smoke-test standalone PCK

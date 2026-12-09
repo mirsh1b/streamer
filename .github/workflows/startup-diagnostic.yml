@@ -2,6 +2,17 @@ name: Startup diagnostic
 on:
   push:
     branches: [main]
+    paths:
+      - 'assets/**'
+      - 'data/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'tools/fetch_skin_art.py'
+      - '.github/workflows/startup-diagnostic.yml'
+      - '.github/scripts/**'
   pull_request:
     branches: [main]
   workflow_dispatch:

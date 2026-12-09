@@ -4,6 +4,16 @@ run-name: Windows EXE / ${{ github.sha }}
 on:
   push:
     branches: [main]
+    paths:
+      - 'assets/**'
+      - 'data/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'tools/fetch_skin_art.py'
+      - '.github/workflows/windows-every-patch.yml'
   workflow_dispatch:
 
 permissions:
@@ -46,6 +56,11 @@ jobs:
           assert count == 1, "Expected exactly one Windows export preset"
           preset.write_text(text, encoding="utf-8")
           PY
+      - name: Restore optional skin artwork cache
+        uses: actions/cache@v4
+        with:
+          path: assets/skins
+          key: nr-skin-art-v1-${{ hashFiles('scripts/skin_catalog.gd', 'tools/fetch_skin_art.py') }}
       - name: Cache optional original skin artwork before import
         run: python3 tools/fetch_skin_art.py
       - name: Import and export Windows x64 EXE
