@@ -308,7 +308,7 @@ static func can_account(c: Dictionary, id: String, day: int, minute: int) -> boo
 
 static func public_status(c: Dictionary, id: String, day: int, minute: int) -> String:
 	var result := routine_status(c,Accounts.owner(c,id),day,minute)
-	if result in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] and dm_busy(c,Accounts.owner_id(id),day,minute):
+	if result not in ["INJURED","RETIRED","IN TOURNAMENT","TEAM MATCH DAY","PREPARING FOR TOURNAMENT","TEAM PRACTICE"] and dm_busy(c,Accounts.owner_id(id),day,minute):
 		return "DEATHMATCH"
 	return "PLAYER BUSY" if Accounts.owner_id(id)!=id and result in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE"] else result
 

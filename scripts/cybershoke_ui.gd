@@ -462,20 +462,12 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
 	if DM.tier(ui.career)!="FREE":
 		var breakdown := panel(root,localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
-		var totals := {}
-		for session in s["history"]:
-			if not session is Dictionary:
-				continue
-			var w := str(session.get("weapon","—"))
-			var stat: Dictionary = totals.get(w,{"k":0,"d":0,"hs":0,"minutes":0})
-			for key in ["k","d","hs","minutes"]:
-				stat[key] = int(stat[key])+int(session.get(key,0))
-			totals[w] = stat
+		var totals := DM.weapon_history(ui.career)
 		for w in totals:
 			var stat: Dictionary = totals[w]
 			breakdown.add_child(label("%s · %d min · %d/%d · %.2f K/D · %.1f K/min · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
 		if totals.is_empty():
-			breakdown.add_child(label(localize(ui,"Пока нет тренировок.","No sessions yet."),13,MUTED))
+			breakdown.add_child(label(localize(ui,"Разбивка появится после новых тренировок.","Weapon breakdown appears after new sessions."),13,MUTED))
 	var contacts: Dictionary = Rules.social(ui.career).get("dm_encounters",{})
 	var known := []
 	for id in contacts:

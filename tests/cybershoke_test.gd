@@ -57,6 +57,8 @@ func _run() -> void:
 	assert(not DM.change_loadout(c,"AWP","SPRAY"))
 	var total_before := float(Attr.ensure(c)["attributes"]["spray"])
 	for i in range(10):
+		if i==5:
+			assert(DM.change_loadout(c,"M4A1-S","SPRAY"))
 		assert(DM.train_step(c))
 		var stamp := DM.stamp(c)
 		DM.advance(c,stamp,3)
@@ -65,6 +67,11 @@ func _run() -> void:
 			assert(server["rows"].size()<=20)
 	var result := DM.finish(c)
 	assert(result["minutes"]==30 and result["energy"]==10)
+	var split: Dictionary = result["weapon_stats"]
+	assert(split["AK-47"]["minutes"]==15 and split["M4A1-S"]["minutes"]==15)
+	for key in ["k","d","hs"]:
+		assert(int(split["AK-47"][key])+int(split["M4A1-S"][key])==int(result[key]))
+	assert(DM.weapon_history(c).size()==2)
 	assert(int(Calendar.state(c)["energy"])==90)
 	assert(float(Form.ensure(c)["fatigue"])>=8.0-0.01)
 	assert(int(c["elo"])==before and int(c["matches"])==old_matches)

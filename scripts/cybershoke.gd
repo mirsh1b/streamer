@@ -410,7 +410,7 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 	var now := stamp(c)
 	_simulate(c,index,maxi(0,now-int(server["last"])),now)
 	server["last"] = now
-	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"day":int(c.get("day",1))}
+	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"day":int(c.get("day",1))}
 	server["rows"].append(row(World.player_profile(c),weapon,style))
 	return true
 
@@ -602,6 +602,14 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		else:
 			_reset_sample(p)
 		if p["id"]=="you" and connected:
+			var by_weapon: Dictionary = active.get("weapon_stats",{})
+			var weapon := str(p["weapon"])
+			var weapon_stat: Dictionary = by_weapon.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
+			for i in range(3):
+				var key := str(["k","d","hs"][i])
+				weapon_stat[key] = int(weapon_stat[key])+int(count[i])
+			by_weapon[weapon] = weapon_stat
+			active["weapon_stats"] = by_weapon
 			active["k"] = p["k"]
 			active["d"] = p["d"]
 			active["hs"] = p["hs"]
@@ -650,6 +658,12 @@ static func train_step(c: Dictionary) -> bool:
 	Calendar.add_energy(c,-1)
 	active["energy"] = int(active["energy"])+1
 	active["minutes"] = int(active["minutes"])+STEP
+	var by_weapon: Dictionary = active.get("weapon_stats",{})
+	var weapon := str(active["weapon"])
+	var weapon_stat: Dictionary = by_weapon.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
+	weapon_stat["minutes"] = int(weapon_stat["minutes"])+STEP
+	by_weapon[weapon] = weapon_stat
+	active["weapon_stats"] = by_weapon
 	var form := Form.ensure(c)
 	form["fatigue"] = minf(100.0,float(form["fatigue"])+0.8)
 	form["strain"] = minf(60.0,Form.strain(form)+0.08)
@@ -707,3 +721,19 @@ static func _update_personal(s: Dictionary,session: Dictionary) -> void:
 		total[key] = int(total.get(key,0))+int(session.get(key,0))
 	for key in session.get("gain",{}):
 		total["gain"][key] = float(total["gain"].get(key,0.0))+float(session["gain"][key])
+
+# Exact loadout splits are only available for newly recorded sessions.
+# Legacy sessions retain their aggregate scoreboard; don't invent a split.
+static func weapon_history(c: Dictionary) -> Dictionary:
+	var totals := {}
+	for session in Schema.dictionary_rows(state(c)["history"]):
+		if not session.get("weapon_stats") is Dictionary:
+			continue
+		for weapon in session["weapon_stats"]:
+			if not session["weapon_stats"][weapon] is Dictionary:
+				continue
+			var stat: Dictionary = totals.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
+			for key in ["k","d","hs","minutes"]:
+				stat[key] = int(stat[key])+int(session["weapon_stats"][weapon].get(key,0))
+			totals[weapon] = stat
+	return totals
