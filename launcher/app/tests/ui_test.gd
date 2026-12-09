@@ -250,14 +250,37 @@ func run() -> void:
 	app.last_self_check_ms=-app.SELF_CHECK_INTERVAL_MS
 	app.manifest_requests.clear()
 	await app.periodic_check()
-	assert(app.remote["commit"]=="b".repeat(40) and app.update_available())
+	assert(app.remote["commit"]=="b".repeat(40) and not app.update_available())
+	assert(app.local["commit"]=="b".repeat(40) and U.verify(app.local),"Automatic install failed")
+	assert(app.launched.size()==launches+1,"Automatic install must never launch a game")
 	assert(app.manifest_requests==["manifest.json","Проверка лаунчера"])
 	await app.periodic_check()
 	assert(app.manifest_requests==["manifest.json","Проверка лаунчера","manifest.json"])
-	assert(app.local["commit"]=="a".repeat(40),"Periodic discovery must not auto-install")
+	# A pinned rollback must survive automatic polling.
+	choose_release("a")
+	app.pinned_commit=str(app.local["commit"])
+	await app.periodic_check()
+	assert(app.local["commit"]=="b".repeat(40) and not app.update_available())
+	app.pinned_commit=""
+	# No polling or installation while a game is open.
+	app.direct_game_open=true
+	var requests: int=app.manifest_requests.size()
+	await app.periodic_check()
+	assert(app.manifest_requests.size()==requests and app.local["commit"]=="b".repeat(40))
+	app.direct_game_open=false
 	app.auto_update=false
 	await app.periodic_check()
-	assert(app.manifest_requests.size()==3,"Disabled auto-check must not poll game metadata")
-	print("PASS: game-first release polling, self-check throttle, opt-out and no unsolicited installation")
+	assert(app.manifest_requests.size()==requests,"Disabled auto-check must not poll game metadata")
+	assert(app.local["commit"]=="b".repeat(40))
+	# A damaged automatic release must preserve the working installation and back off.
+	choose_release("c")
+	app.auto_update=true
+	await app.periodic_check()
+	assert(app.local["commit"]=="b".repeat(40) and U.verify(app.local))
+	assert(app.auto_retry_at_ms>Time.get_ticks_msec())
+	var retry_at: int=app.auto_retry_at_ms
+	await app.periodic_check()
+	assert(app.auto_retry_at_ms==retry_at and app.local["commit"]=="b".repeat(40))
+	print("PASS: automatic game installation, rollback pin, running-game guard, opt-out and failed-update backoff")
 	print("PASS: all launcher buttons via pointer events, HTTP install, repair, rollback pin, corrupt release, offline play and settings")
 	quit()

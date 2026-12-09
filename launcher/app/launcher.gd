@@ -14,6 +14,8 @@ var remote: Dictionary = {}
 var busy := false
 var online := false
 var auto_update := true
+var auto_retry_at_ms := 0
+const AUTO_INSTALL_RETRY_MS := 300000
 var game_pid := -1
 # ShellExecute fallback has no Godot-owned process handle. Lock patching until
 # the player explicitly confirms that the game is closed.
@@ -175,7 +177,15 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 func periodic_check() -> void:
 	if busy or _game_running(): return
 	# Prioritize the game pointer; self-update metadata is independent.
-	if auto_update: await check_remote()
+	if auto_update:
+		var found := await check_remote()
+		# Only install a verified published release, never while a game runs.
+		# Manual checks remain discovery-only; an opted-out or pinned user
+		# retains the exact installed version. Failed downloads back off.
+		if found and auto_update and not busy and not _game_running() and update_available() and Time.get_ticks_msec()>=auto_retry_at_ms:
+			var target := str(pending_patch.get("commit",remote.get("commit","")))
+			await update_game()
+			auto_retry_at_ms=0 if str(local.get("commit",""))==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 	if busy or _game_running(): return
 	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
 		await check_self()
@@ -425,7 +435,7 @@ func show_tab(tab: int) -> void:
 		4:
 			var toggle := CheckButton.new()
 			toggle.name = "AutoCheck"
-			toggle.text = "Проверять обновления при запуске и раз в минуту"
+			toggle.text = "Автоматически проверять и устанавливать обновления игры"
 			toggle.position = Vector2(35,110)
 			toggle.button_pressed = auto_update
 			toggle.toggled.connect(func(value): auto_update=value; _save_settings(); tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check") == value else "Ошибка записи настроек")

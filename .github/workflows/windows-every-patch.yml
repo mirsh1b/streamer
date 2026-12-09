@@ -14,6 +14,7 @@ on:
       - 'export_presets.cfg'
       - 'tools/fetch_skin_art.py'
       - '.github/workflows/windows-every-patch.yml'
+      - '.github/workflows/windows-stable.yml'
   workflow_dispatch:
   schedule:
     - cron: '5,20,35,50 * * * *'
@@ -74,6 +75,10 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/world-bake.log"
           grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-logs/world-bake.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/nr-logs/world-bake.log"; then exit 1; fi
+          # Verify the save migration before distributing a new executable.
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-role-audit" timeout 300s godot --headless --path . --script res://tests/role_system_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/role-audit.log"
+          grep -F 'PASS: 1001 NPCs audited' "$RUNNER_TEMP/nr-logs/role-audit.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/role-audit.log"; then exit 1; fi
           godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-patch/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-logs/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/nr-logs/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/nr-patch/NextRound.exe"
