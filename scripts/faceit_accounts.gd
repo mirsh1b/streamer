@@ -226,39 +226,129 @@ static func suspected(p: Dictionary, recent: Dictionary) -> bool:
 	# Observable signal, including talented legitimate newcomers; not an identity claim.
 	return p.get("id", "you") != "you" and int(p.get("elo", 0)) <= 1800 and int(p.get("matches", 0)) <= 100 and int(recent.get("count", 0)) >= 5 and float(recent.get("kd", 0.0)) >= 1.35 and float(recent.get("rating", -1.0)) >= 1.20
 
+const INVESTIGATION_METHODS := ["HISTORY", "STYLE", "CONTACTS", "ASK"]
+const CLUE_LABELS := {"HISTORY": "Recent results and account activity", "STYLE": "Role and play-style similarities", "CONTACTS": "Shared competitive contacts", "ASK": "Private conversation"}
+
 static func investigation(c: Dictionary, id: String) -> Dictionary:
 	var social: Dictionary = c.get("faceit_social", {})
 	var investigations: Dictionary = social.get("account_investigations", {})
 	social["account_investigations"] = investigations
 	c["faceit_social"] = social
 	if not investigations.has(id):
-		investigations[id] = {"last_day": -100, "attempts": 0, "revealed": "", "reply": ""}
-	return investigations[id]
+		investigations[id] = {}
+	var info: Dictionary = investigations[id]
+	var defaults := {"last_day": -100, "attempts": 0, "revealed": "", "reply": "", "confidence": 0, "clues": {}, "candidates": [], "log": [], "last_method": "", "findings": {}}
+	for key in defaults:
+		if not info.has(key):
+			info[key] = defaults[key]
+	if not str(info["revealed"]).is_empty():
+		info["confidence"] = 100
+	return info
 
 static func encountered(c: Dictionary, id: String) -> bool:
 	var social: Dictionary = c.get("faceit_social", {})
 	return int(social.get("shared_matches", {}).get(id, {}).get("played", 0)) > 0 or int(social.get("rivals", {}).get(id, {}).get("played", 0)) > 0
 
-static func investigate(c: Dictionary, id: String, direct: bool) -> bool:
+static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 	var social: Dictionary = c.get("faceit_social", {})
-	if id == "you" or not encountered(c, id) or id in social.get("blocked", []):
+	if id == "you" or not encountered(c, id) or id in social.get("blocked", []) or not method in INVESTIGATION_METHODS:
 		return false
-	if direct and (not id in social.get("friends", []) or id in social.get("muted", [])):
+	if method in ["ASK", "CONTACTS"] and (not id in social.get("friends", []) or id in social.get("muted", [])):
 		return false
 	var info := investigation(c, id)
-	var day := int(c.get("day", 1))
-	if day <= int(info["last_day"]) or not str(info["revealed"]).is_empty():
+	return int(c.get("day", 1)) > int(info["last_day"]) and str(info["revealed"]).is_empty()
+
+# A shortlist deliberately contains plausible unrelated players. It is not proof.
+static func _shortlist(c: Dictionary, id: String, rng: RandomNumberGenerator) -> Array:
+	var record := alias_record(c, id)
+	var person := owner(c, id)
+	if person.is_empty():
+		return []
+	var candidates: Array = []
+	for p in c.get("faceit_players", []):
+		if p["id"] == person["id"] or p["id"] == id or int(p["elo"]) < 1500:
+			continue
+		if str(p.get("preferred_role", "")) == str(person.get("preferred_role", "")) and absf(float(p["skill"]) - float(person["skill"])) <= 14.0:
+			candidates.append(str(p["id"]))
+	var result: Array = []
+	if not record.is_empty():
+		result.append(str(record["owner"]))
+	while result.size() < 3 and not candidates.is_empty():
+		result.append(candidates.pop_at(rng.randi_range(0, candidates.size() - 1)))
+	result.sort()
+	return result
+
+static func _finding(c: Dictionary, id: String, method: String) -> String:
+	var p := npc_profile(c, id)
+	if p.is_empty():
+		p = owner(c, id)
+	var history: Array = p.get("history", [])
+	var kills := 0
+	var deaths := 0
+	for row in history:
+		kills += int(row.get("kills", 0))
+		deaths += int(row.get("deaths", 0))
+	match method:
+		"HISTORY":
+			return "%d ELO · %d matches · %.2f K/D" % [int(p.get("elo", 650)), int(p.get("matches", 0)), float(kills) / maxf(1.0, deaths)]
+		"STYLE":
+			return "%s · %.0f OVR" % [str(p.get("preferred_role", "")), float(p.get("skill", 0))]
+		"CONTACTS":
+			var count := 0
+			for contact in p.get("career_life", {}).get("relations", {}):
+				if contact in c.get("faceit_social", {}).get("friends", []):
+					count += 1
+			return str(count)
+	return ""
+
+static func investigate_method(c: Dictionary, id: String, method: String) -> bool:
+	if not can_investigate(c, id, method):
 		return false
+	var social: Dictionary = c["faceit_social"]
+	var info := investigation(c, id)
+	var day := int(c.get("day", 1))
 	info["last_day"] = day
+	info["last_method"] = method
 	info["attempts"] = int(info["attempts"]) + 1
 	var record := alias_record(c, id)
 	var trust := int(social.get("bonds", {}).get(id, {}).get("trust", 40))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = ("%s:%s:%d:%d" % [active_id(c), id, day, int(info["attempts"])]).hash()
-	var chance := clampf(0.10 + float(trust) * 0.006, 0.10, 0.70) if direct else 0.30
-	if not record.is_empty() and rng.randf() < chance:
-		info["revealed"] = record["owner"]
-		info["reply"] = "MAIN_DISCLOSED" if direct else "MAIN_FOUND"
+	rng.seed = ("%s:%s:%d:%d:%s" % [active_id(c), id, day, int(info["attempts"]), method]).hash()
+	var confidence := int(info["confidence"])
+	var reply := "NO_MATCH"
+	if method == "ASK":
+		var chance := clampf(0.08 + float(trust) * 0.006 + float(confidence) * 0.002, 0.08, 0.76)
+		if not record.is_empty() and rng.randf() < chance:
+			info["revealed"] = record["owner"]
+			reply = "MAIN_DISCLOSED"
+		else:
+			reply = ["REFUSED", "EVASIVE", "NOT_MY_ALT"][rng.randi_range(0, 2)] if not record.is_empty() else "NOT_MY_ALT"
 	else:
-		info["reply"] = "REFUSED" if direct else "NO_MATCH"
+		var chance := {"HISTORY": 0.72, "STYLE": 0.58, "CONTACTS": 0.48}
+		var found := rng.randf() < float(chance[method]) if not record.is_empty() else rng.randf() < 0.12
+		if found:
+			var clues: Dictionary = info["clues"]
+			var previous := int(clues.get(method, 0))
+			var gain := 24 if previous == 0 else (12 if previous == 1 else 4)
+			clues[method] = previous + 1
+			info["findings"][method] = _finding(c, id, method)
+			confidence = mini(95 if not record.is_empty() else 35, confidence + gain)
+			reply = "CLUE_FOUND"
+			if method in ["STYLE", "CONTACTS"] and info["candidates"].is_empty():
+				info["candidates"] = _shortlist(c, id, rng)
+			if not record.is_empty() and clues.size() >= 2 and confidence >= 65 and rng.randf() < 0.40:
+				info["revealed"] = record["owner"]
+				reply = "MAIN_FOUND"
+	if not str(info["revealed"]).is_empty():
+		confidence = 100
+		info["candidates"] = [info["revealed"]]
+	info["confidence"] = confidence
+	info["reply"] = reply
+	var log: Array = info["log"]
+	log.push_front({"day": day, "method": method, "reply": reply, "confidence": confidence})
+	while log.size() > 12:
+		log.pop_back()
 	return true
+
+static func investigate(c: Dictionary, id: String, direct: bool) -> bool:
+	return investigate_method(c, id, "ASK" if direct else "HISTORY")

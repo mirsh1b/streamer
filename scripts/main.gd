@@ -8,6 +8,7 @@ const LivingWorld = preload("res://scripts/living_world.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
@@ -633,6 +634,7 @@ func _build_faceit() -> void:
 	FaceitUI.season_summary(self, rank_card)
 	rank_card.add_child(_button("MY PROFILE", Callable(self, "_open_profile").bind("you"), false))
 	FaceitUI.accounts(self, page_container)
+	FaceitUI.moderation_center(self, page_container)
 	_build_map_cards()
 	var last_match: Dictionary = career.get("last_match", {})
 	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
@@ -844,7 +846,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
 		var starter := id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
 		var online := starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
-		var busy := FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id))
+		var busy := FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or Moderation.banned(career, id)
 		for member in party_ids:
 			if FaceitAccounts.owner_id(str(member)) == FaceitAccounts.owner_id(id):
 				busy = true
@@ -862,6 +864,10 @@ func _run_match() -> void:
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
 	for id in party_ids:
+		if Moderation.banned(career, str(id)):
+			match_status = "A party member is suspended from FACEIT."
+			_show_page("FACEIT")
+			return
 		if FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(str(id))):
 			match_status = _t("A party member is in a live match. Advance time or watch them finish.")
 			_show_page("FACEIT")
@@ -2317,10 +2323,17 @@ func _account_action(action: String, value: String) -> void:
 	_show_page("FACEIT")
 
 
-func _account_investigate(id: String, direct: bool) -> void:
+func _account_investigate(id: String, method: String) -> void:
 	if match_busy or activity_busy:
 		return
-	if FaceitAccounts.investigate(career, id, direct):
+	if FaceitAccounts.investigate_method(career, id, method):
+		_save_faceit_social()
+
+
+func _submit_faceit_report(id: String, reason: String) -> void:
+	if match_busy or activity_busy:
+		return
+	if Moderation.submit_player(career, id, reason):
 		_save_faceit_social()
 
 

@@ -13,6 +13,7 @@ static func fresh_career() -> Dictionary:
 		"day": 1,
 		"live_faceit": {},
 		"faceit_accounts": {},
+		"faceit_moderation": {},
 		"account_buyers_initialized": false,
 		"living_world": {},
 		"history": [],

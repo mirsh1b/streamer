@@ -7,6 +7,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const GREEN := Color(0.76, 0.96, 0.28)
@@ -257,6 +258,10 @@ static func profile(ui) -> void:
 		_life_profile(ui, ui.page_container, p)
 	if id != "you" and Accounts.encountered(ui.career, id):
 		account_inquiry(ui, ui.page_container, id, false)
+		report_panel(ui, ui.page_container, id)
+	if Moderation.banned(ui.career, id):
+		var suspension: VBoxContainer = ui._card(ui.page_container, "FACEIT MODERATION", "", 0)
+		suspension.add_child(ui._label(ui._t("FACEIT matchmaking suspended.") + " · " + ui._t("UNTIL DAY") + " %d" % Moderation.ban_until(ui.career, id), 13, RED, true))
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):
@@ -280,6 +285,12 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 				parts.append("%s %d" % [option, int(values[option])])
 			card.add_child(ui._label("  ·  ".join(parts), 12, WHITE, false))
 	if not lobby.is_empty():
+		var reports: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Select a player to open their report form.", 0)
+		var row := HFlowContainer.new()
+		reports.add_child(row)
+		for p in lobby.get("ours", []) + lobby.get("theirs", []):
+			if p["id"] != "you":
+				row.add_child(ui._profile_button(str(p["id"]), str(p["name"]), 22))
 		card.add_child(ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true))
 	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_show_page").bind("SOCIAL"), false))
 
@@ -507,18 +518,85 @@ static func accounts(ui, parent: Control) -> void:
 static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> void:
 	var info := Accounts.investigation(ui.career, id)
 	var card: VBoxContainer = ui._card(parent, "ACCOUNT INVESTIGATION", "IDENTITY CLUES", 0)
+	var confidence := int(info["confidence"])
+	card.add_child(ui._label(ui._t("EVIDENCE STRENGTH") + " · %d / 100" % confidence, 15, GREEN if confidence == 100 else Color("#f4bd63"), true))
+	var meter := ProgressBar.new()
+	meter.max_value = 100
+	meter.value = confidence
+	meter.show_percentage = false
+	card.add_child(meter)
+	var responses := {"NO_MATCH": "No reliable account link found.", "REFUSED": "NPC: I prefer not to discuss my main account.", "EVASIVE": "NPC: Why do you need to know? Just play.", "NOT_MY_ALT": "NPC: This is my account. Nothing to share.", "CLUE_FOUND": "Possible connection found. More evidence needed.", "MAIN_FOUND": "Linked main account confirmed.", "MAIN_DISCLOSED": "NPC shared his main account."}
+	if not str(info["reply"]).is_empty():
+		card.add_child(ui._label(str(responses.get(info["reply"], "")), 13, WHITE, false))
 	if not str(info["revealed"]).is_empty():
 		var main := World.profile(ui.career, str(info["revealed"]))
 		if not main.is_empty():
 			card.add_child(ui._label("Linked main account confirmed.", 13, GREEN, true))
 			card.add_child(ui._profile_button(str(main["id"]), "%s · %d ELO" % [main["name"], int(main["elo"])], 32))
-		return
-	var responses := {"NO_MATCH": "No reliable account link found.", "REFUSED": "NPC: I prefer not to discuss my main account.", "MAIN_FOUND": "Linked main account confirmed.", "MAIN_DISCLOSED": "NPC shared his main account."}
-	if not str(info["reply"]).is_empty():
-		card.add_child(ui._label(str(responses.get(info["reply"], "")), 12, MUTED, false))
-	var action: Button = ui._button("ASK ABOUT MAIN" if direct else "SEARCH FOR MAIN ACCOUNT", Callable(ui, "_account_investigate").bind(id, direct), false)
-	action.disabled = ui.match_busy or ui.activity_busy or int(info["last_day"]) >= int(ui.career["day"]) or Rules.is_blocked(ui.career, id) or (direct and Rules.is_muted(ui.career, id))
-	card.add_child(action)
-	if not direct and Rules.is_friend(ui.career, id):
-		card.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
-	card.add_child(ui._label("One attempt per game day. A failed search is not proof.", 11, MUTED, false))
+	else:
+		for method in Accounts.INVESTIGATION_METHODS:
+			if info["clues"].has(method):
+				card.add_child(ui._label("✓ " + ui._t(Accounts.CLUE_LABELS[method]), 12, GREEN, false))
+				var finding := str(info["findings"].get(method, ""))
+				if not finding.is_empty():
+					card.add_child(ui._label(ui._t("Shared known contacts") + ": " + finding if method == "CONTACTS" else finding, 11, MUTED, false))
+		if not info["candidates"].is_empty():
+			card.add_child(ui._label("POSSIBLE MAIN ACCOUNTS — UNCONFIRMED", 12, MUTED, true))
+			for candidate in info["candidates"]:
+				var p := World.profile(ui.career, str(candidate))
+				if not p.is_empty():
+					card.add_child(ui._profile_button(str(p["id"]), "%s · %d ELO" % [p["name"], int(p["elo"])], 24))
+		var labels := {"HISTORY": "ANALYZE MATCH HISTORY", "STYLE": "COMPARE PLAY STYLE", "CONTACTS": "ASK MUTUAL CONTACTS", "ASK": "ASK ABOUT MAIN"}
+		for method in (["CONTACTS", "ASK"] if direct else ["HISTORY", "STYLE"]):
+			var action: Button = ui._button(str(labels[method]), Callable(ui, "_account_investigate").bind(id, str(method)), false)
+			action.disabled = ui.match_busy or ui.activity_busy or not Accounts.can_investigate(ui.career, id, str(method))
+			card.add_child(action)
+		if not direct and Rules.is_friend(ui.career, id):
+			card.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
+		elif not direct and not Rules.is_blocked(ui.career, id):
+			card.add_child(ui._button("ADD FRIEND", Callable(ui, "_set_friend").bind(id, true), false))
+		card.add_child(ui._label("One attempt per game day. A failed search is not proof.", 11, MUTED, false))
+	for entry in info["log"].slice(0, 5):
+		card.add_child(ui._label("%s %d · %s · %s" % [ui._t("DAY"), int(entry["day"]), ui._t(Accounts.CLUE_LABELS.get(entry["method"], "")), ui._t(str(responses.get(entry["reply"], "")))], 11, MUTED, false))
+
+static func report_panel(ui, parent: Control, id: String) -> void:
+	var card: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Reports are reviewed. Suspicion alone is not proof.", 0)
+	var picker := OptionButton.new()
+	for reason in Moderation.REASONS:
+		picker.add_item(ui._t(reason))
+	card.add_child(picker)
+	var available := false
+	for index in range(Moderation.REASONS.size()):
+		var reason: String = Moderation.REASONS[index]
+		if not Moderation.can_report(ui.career, id, reason):
+			picker.set_item_disabled(index, true)
+		elif not available:
+			picker.select(index)
+			available = true
+	var submit: Button = ui._button("SUBMIT REPORT", func(): ui._submit_faceit_report(id, Moderation.REASONS[picker.selected]), false)
+	submit.disabled = ui.match_busy or ui.activity_busy or not available
+	picker.item_selected.connect(func(index: int): submit.disabled = ui.match_busy or ui.activity_busy or not Moderation.can_report(ui.career, id, Moderation.REASONS[index]))
+	card.add_child(submit)
+	if not available:
+		card.add_child(ui._label("Report unavailable: recent match required or cooldown active.", 11, MUTED, false))
+	for item in Moderation.personal_cases(ui.career):
+		if item["target"] == id and bool(item["outgoing"]):
+			card.add_child(ui._label("#%d · %s · %s" % [int(item["number"]), ui._t(str(item["reason"])), ui._t(str(item["status"]))], 12, MUTED, false))
+
+static func moderation_center(ui, parent: Control) -> void:
+	var card: VBoxContainer = ui._card(parent, "FACEIT MODERATION", "REPORT CENTER", 0)
+	var expiry := Moderation.ban_until(ui.career, "you")
+	if expiry > 0:
+		card.add_child(ui._label(ui._t("FACEIT matchmaking suspended.") + " · " + ui._t("UNTIL DAY") + " %d" % expiry, 15, RED, true))
+	else:
+		card.add_child(ui._label("No active matchmaking suspension.", 12, GREEN, true))
+	var cases := Moderation.personal_cases(ui.career)
+	if cases.is_empty():
+		card.add_child(ui._label("No reports for this account.", 12, MUTED, false))
+	for item in cases:
+		var outgoing := bool(item["outgoing"])
+		var p := World.profile(ui.career, str(item["target"])) if outgoing else {}
+		var name := str(p.get("name", item["target"])) if outgoing else Accounts.nickname(ui.career)
+		card.add_child(ui._label("#%d · %s · %s · %s · %s" % [int(item["number"]), ui._t("SENT REPORT" if outgoing else "REPORT AGAINST YOU"), name, ui._t(str(item["reason"])), ui._t(str(item["status"]))], 12, MUTED, false))
+		if item["status"] == "PENDING":
+			card.add_child(ui._label(ui._t("REVIEW DAY") + " %d" % int(item["due"]), 11, MUTED, false))

@@ -9,6 +9,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
@@ -209,6 +210,8 @@ static func reward(ours: float, theirs: float, won: bool) -> int:
 
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
 	ensure_world(career)
+	if Moderation.banned(career, "you"):
+		return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
 		rng.seed = seed_value
@@ -223,7 +226,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if live.has(id):
+		if live.has(id) or Moderation.banned(career, str(id)):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -251,7 +254,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and (search_range < 0 or Rules.online_at(id, day, hour)):
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.online_at(id, day, hour)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
@@ -435,6 +438,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	for day in range(int(s["last_day"]) + 1, today + 1):
 		Life.daily(career, day)
 		Accounts.daily(career, day)
+		Moderation.review(career, day)
 		_background_day(career, excluded if day == today else [], day)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int) -> void:
@@ -449,7 +453,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 	var aliases := Accounts.aliases_by_owner(career)
 	for p in career["faceit_players"]:
 		persons[p["id"]] = p
-		if excluded_owners.has(p["id"]):
+		if excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
 			continue
 		if Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)
@@ -486,6 +490,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
+		var report_rows := {}
 		var rounds := rng.randi_range(16, 24)
 		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
 		var b_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
@@ -496,6 +501,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 			for i in range(5):
 				var entry := _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds)
 				var id := str(team[i]["id"])
+				report_rows[id] = entry
 				var person: Dictionary = persons[Accounts.owner_id(id)]
 				var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 				_append(record, entry, int(deltas[id]))
@@ -503,6 +509,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 				Roles.experience(person, str(person["preferred_role"]), 0.1)
 				if int(record["matches"]) % 20 == 0:
 					Attributes.practice(person, Attributes.MAPS[rng.randi_range(0, 4)], str(person["preferred_role"]), 1.0, true)
+		Moderation.observe(career, group, report_rows, day, rng, false)
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":
@@ -515,7 +522,7 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 	return {}
 
 static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
-	if previous.is_empty():
+	if previous.is_empty() or Moderation.banned(career, "you"):
 		return {}
 	var by_id := {}
 	var ranks := {}
@@ -531,7 +538,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 			var owner := Accounts.owner_id(id)
 			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
 				return {}
-			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or live_ids(career).has(owner):
+			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or live_ids(career).has(owner) or Moderation.banned(career, id):
 				return {}
 			used[owner] = true
 			teams[side].append(by_id[id])
@@ -579,3 +586,4 @@ static func settle_live(career: Dictionary, result: Dictionary) -> void:
 		Form.update(by_id[id],"MATCH",int(career["day"]),float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
+	Moderation.observe_result(career, result, false)

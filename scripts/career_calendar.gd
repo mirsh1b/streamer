@@ -1,6 +1,7 @@
 extends RefCounted
 
 const World = preload("res://scripts/faceit_world.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
@@ -49,6 +50,8 @@ static func minutes_to_morning(c: Dictionary) -> int:
 	return MORNING - minute if minute < MORNING else 1440 - minute + MORNING
 
 static func reason(c: Dictionary, kind: String) -> String:
+	if kind == "FACEIT" and Moderation.banned(c, "you"):
+		return "FACEIT matchmaking suspended."
 	var s := state(c)
 	var minute := int(s["minute"])
 	var duration := TRAIN_MINUTES if kind == "TRAINING" else (REST_MINUTES if kind == "REST" else MATCH_RESERVE)
