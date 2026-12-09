@@ -8,6 +8,8 @@ const LIMIT := 24
 const NEUTRAL := 50.0
 const VERSION := 1
 const MAX_COUNT := 1000000
+const BALANCE_VERSION := 2
+const BALANCE_KEY := "team_chemistry_balance_version"
 
 static func _dict(v: Variant) -> Dictionary:
 	return v if v is Dictionary else {}
@@ -35,9 +37,11 @@ static func row(c: Dictionary,a: String,b: String) -> Array:
 static func score(v: Array,day: int) -> float:
 	if not valid_record(v): return NEUTRAL
 	var games := float(v[0])
-	var evidence := (float(v[6])-50.0)*0.75
-	var experience := minf(13.0,games*0.55)
-	var confidence := minf(1.0,games/8.0)
+	var quality := float(v[6])
+	var evidence := (quality-50.0)*1.10
+	# Familiarity cannot turn persistently poor cooperation into a buff.
+	var experience := minf(8.0,games*0.4)*clampf((quality-35.0)/15.0,0.0,1.0)
+	var confidence := minf(1.0,games/12.0)
 	var age := maxi(0,day-int(v[5])-30)
 	var retention := 1.0/(1.0+float(age)/90.0)
 	return snappedf(clampf(NEUTRAL+(experience+evidence)*confidence*retention,25.0,85.0),0.1)
@@ -114,6 +118,25 @@ static func _store(graph: Dictionary,a: String,b: String,v: Array,day: int) -> v
 	graph[a][b]=v
 	graph[b][a]=v.duplicate()
 
+# Expected counts per alive-teammate death opportunity, calibrated against
+# real neutral 5v5 maps. Shrink short/low-contact maps toward neutral. Winning
+# alone does not establish coordination; long maps do not farm raw assists.
+static func observed(opportunities: float,trades: float,assists: float) -> float:
+	var denom := maxf(0.0,opportunities)+12.0
+	var trade_signal := clampf((trades-opportunities*0.035)/denom*220.0,-18.0,24.0)
+	var assist_signal := clampf((assists-opportunities*0.27)/denom*90.0,-20.0,22.0)
+	return clampf(50.0+trade_signal+assist_signal,0.0,100.0)
+
+# Optional parties are less attractive for repeatedly unsuccessful pairs.
+# A deterministic, symmetric roll still permits reconciliation and variety.
+# Official lineups and random matchmaking are NOT blocked by this preference.
+static func willing(c: Dictionary,a: String,b: String,day: int,session: int) -> bool:
+	var v := row(c,a,b)
+	if v.is_empty() or int(v[0])<8 or score(v,day)>=43.0: return true
+	var ids := [a,b]
+	ids.sort()
+	return posmod(("%s/%s/%d/%d/chemistry-retry"%[ids[0],ids[1],day,session]).hash(),100)<25
+
 # Only completed maps are recorded, once, on the owning thread.
 static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 	if bool(result.get("chemistry_recorded",false)): return
@@ -122,6 +145,7 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 	var evidence: Variant = result.get("chemistry_evidence")
 	if not ids is Array or ids.size()!=10 or not evidence is Array or evidence.size()!=20: return
 	var at := int(c.get("day",1)) if day<0 else day
+	if int(c.get(BALANCE_KEY,0))<BALANCE_VERSION: normalize(c)
 	var graph := _dict(c.get(FIELD))
 	c[FIELD]=graph
 	for e in evidence:
@@ -138,17 +162,17 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		var v := row(c,a,b).duplicate()
 		if v.is_empty(): v=[0,0,0,0,0,at,50.0]
 		var won := bool(result.get("won",false))==(i<5)
-		var observed := 50.0
-		if opportunities>0: observed+=clampf((float(trades)/float(opportunities)-0.07)*145.0,-15.0,25.0)
-		observed+=clampf((float(assists)-1.0)*5.0,-8.0,18.0)
-		observed+=3.0 if won else -3.0
+		var evidence := observed(opportunities,trades,assists)
+		# Do not resurrect all stale coordination after a single reunion map.
+		var age := maxi(0,at-int(v[5])-30)
+		var prior := 50.0+(float(v[6])-50.0)/(1.0+float(age)/90.0)
 		v[0]=mini(MAX_COUNT,int(v[0])+1)
 		v[1]=mini(int(v[0]),int(v[1])+int(won))
 		v[2]=mini(MAX_COUNT,int(v[2])+trades)
 		v[3]=mini(MAX_COUNT,int(v[3])+assists)
 		v[4]=mini(MAX_COUNT,int(v[4])+opportunities)
 		v[5]=maxi(int(v[5]),at)
-		v[6]=snappedf(lerpf(float(v[6]),clampf(observed,0.0,100.0),0.14),0.1)
+		v[6]=snappedf(lerpf(prior,evidence,0.16),0.1)
 		_store(graph,a,b,v,at)
 	result["chemistry_recorded"]=true
 
@@ -161,6 +185,7 @@ static func prune(c: Dictionary,day: int) -> void:
 			if not valid_record(v) or day-int(v[5])>365: _unlink(graph,str(a),str(b))
 
 static func normalize(c: Dictionary) -> void:
+	var migrate := int(c.get(BALANCE_KEY,0))<BALANCE_VERSION
 	var raw := _dict(c.get(FIELD))
 	var clean := {}
 	for a in raw:
@@ -172,9 +197,15 @@ static func normalize(c: Dictionary) -> void:
 			# JSON loads all numbers as floats; restore the canonical counter types.
 			var v: Array=links[b].duplicate()
 			for i in range(6): v[i]=int(v[i])
+			# Recalibrate legacy inflated assist evidence from retained real totals.
+			# Counters, last match date and identities are preserved exactly.
+			if migrate:
+				var maps := maxf(1.0,float(v[0]))
+				v[6]=observed(float(v[4])/maps,float(v[2])/maps,float(v[3])/maps)
 			v[6]=snappedf(float(v[6]),0.1)
 			_store(clean,a,b,v,int(c.get("day",1)))
 	c[FIELD]=clean
+	c[BALANCE_KEY]=BALANCE_VERSION
 
 static func partners(c: Dictionary,id: String,day: int) -> Array:
 	var out: Array=[]

@@ -5,6 +5,10 @@ on:
     paths:
       - 'scripts/match_performance.gd'
       - 'scripts/match_simulator.gd'
+      - 'scripts/team_chemistry.gd'
+      - 'scripts/npc_parties.gd'
+      - 'tests/team_chemistry_balance_test.gd'
+      - 'tests/team_chemistry_test.gd'
       - 'scripts/cs_meta.gd'
       - 'tests/cs_meta_schedule_test.gd'
       - 'tests/cs_meta_engine_test.gd'
@@ -32,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test, cs_meta_schedule_test, cs_meta_engine_test]
+        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test, cs_meta_schedule_test, cs_meta_engine_test, team_chemistry_test, team_chemistry_balance_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

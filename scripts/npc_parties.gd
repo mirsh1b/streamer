@@ -163,6 +163,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var affinity := Chemistry.score(chemistry,day)
 			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person) and int(row["cooldown"])<=day
 			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
+			if not Chemistry.willing(c,id,member,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			ranked.append({"id":member,"score":score})
 		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
@@ -174,7 +175,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var allowed := true
 			for existing in group:
 				var row := bond(existing,person)
-				if not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0:
+				if not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
 					allowed=false
 					break
 			if not allowed:

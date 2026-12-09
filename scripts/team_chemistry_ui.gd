@@ -191,4 +191,4 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		position.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var next:=button(nav,"→","ChemistryNext",select.bind(ui,id,str(candidates[mini(last,candidates.size()-1)]["id"])))
 		next.disabled=last>=candidates.size()
-	label(parent,loc(ui,"Как растёт: совместные карты, размены, помощь и победы. После 30 дней без совместной игры показатель постепенно возвращается к 50. Сыгранность не равна дружбе.","How it grows: shared maps, trades, assists and wins. After 30 days apart it gradually returns to 50. Chemistry is separate from friendship."),11,MUTED,true)
+	label(parent,loc(ui,"Химия зависит от эффективности разменов и помощи, а не только числа побед. Слабые пары реже собирают пати. После 30 дней без игры показатель возвращается к 50.","Chemistry depends on effective trades and support, not just wins. Weak pairs party less often. After 30 days apart it gradually returns to 50."),11,MUTED,true)
