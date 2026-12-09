@@ -530,6 +530,10 @@ func _build_shell() -> void:
 
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
+	# Each button owns its overrides; unchanged selection does not need new StyleBoxes.
+	var signature := "%s:%s" % [page_id,str(selected)]
+	if str(button.get_meta("career_nav_style",""))==signature: return
+	button.set_meta("career_nav_style",signature)
 	button.icon = CyberDesign.profile_icon() if page_id=="PROFILE" else VisualAssets.nav_icon("STATS" if page_id=="PRO_STATS" else page_id, false)
 	button.add_theme_stylebox_override("normal", CyberDesign.navigation(selected, false))
 	button.add_theme_stylebox_override("hover", CyberDesign.navigation(selected, true))
@@ -3327,7 +3331,9 @@ func _refresh_time_controls() -> void:
 		var failed := SaveManager.has_save_failure()
 		if failed:
 			status += " · " + ("СБОЙ СОХР." if ui_language=="ru" else "SAVE ERROR")
-		global_clock_status.add_theme_color_override("font_color",Color("#ff646c") if failed else TEXT)
+		var status_color := Color("#ff646c") if failed else TEXT
+		if not global_clock_status.has_theme_color_override("font_color") or global_clock_status.get_theme_color("font_color")!=status_color:
+			global_clock_status.add_theme_color_override("font_color",status_color)
 		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
 	for index in range(clock_toggle_buttons.size()-1,-1,-1):

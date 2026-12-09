@@ -762,12 +762,7 @@ static func profile(ui) -> void:
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
 	var recent := World.stats(p)
-	var ladder := World.account_ladder(ui.career)
-	var rank := 0
-	for i in range(ladder.size()):
-		if str(ladder[i]["id"]) == id:
-			rank = i+1
-			break
+	var rank := World.account_rank(ui.career,id)
 	var development := Attributes.ensure(p)
 	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL"))
 	if ui.faceit_workspace:

@@ -386,6 +386,24 @@ static func account_ladder(career: Dictionary) -> Array:
 		return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	return entries
 
+# One profile rank is an order statistic, not a full sorted leaderboard.
+static func account_rank(career: Dictionary, id: String) -> int:
+	var target := profile(career,id)
+	if target.is_empty(): return 0
+	var elo := int(target["elo"])
+	var found := false
+	var rank := 1
+	var entries: Array = career.get("faceit_players",[]).duplicate()
+	entries.append(player_profile(career))
+	entries.append_array(Accounts.npc_profiles(career))
+	for p in entries:
+		var other := str(p["id"])
+		if other==id:
+			found = true
+		elif int(p["elo"])>elo or (int(p["elo"])==elo and other<id):
+			rank+=1
+	return rank if found else 0
+
 static func stats(profile: Dictionary) -> Dictionary:
 	var history: Array = profile.get("history", [])
 	var count := mini(20, history.size())
