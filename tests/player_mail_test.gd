@@ -71,6 +71,15 @@ func _run() -> void:
 	var count := Mail.state(flood)["messages"].size()
 	Mail.sync(flood)
 	assert(Mail.state(flood)["messages"].size()==count)
+	# Flood past the dedup index limit too. No duplicate actionable mail.
+	for i in range(Mail.LIMIT*5):
+		Mail.send(flood,"index-flood:%d"%i,"INFO","Test","NOTICE")
+	Mail.sync(flood)
+	var copies := 0
+	for m in Mail.state(flood)["messages"]:
+		if m["kind"]=="TRIAL" and m["tag"]=="POL":
+			copies+=1
+	assert(copies==1,"Duplicate active invitation after dedup index pruning")
 	var before: int = Mail.state(c)["messages"].size()
 	Mail.sync(c)
 	assert(Mail.state(c)["messages"].size()==before,"Duplicate mail")

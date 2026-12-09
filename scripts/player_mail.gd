@@ -71,15 +71,18 @@ static func sync(c: Dictionary) -> void:
 			var key := opportunity_key(kind,tag,expires)
 			# Older builds could evict an active letter but retain its seen key.
 			# Restore the missing letter once, without duplicating valid ones.
-			if s["seen"].has(key):
-				var found := false
-				for m in s["messages"]:
-					if m is Dictionary and str(m.get("kind",""))==kind and str(m.get("tag",""))==tag and int(m.get("expires",0))==expires and str(m.get("status","")).is_empty():
-						found = true
-						break
-				if not found:
-					s["seen"].erase(key)
-			send(c,key,kind,tag,str(spec[2]),"",tag,expires,-1,entry)
+			var found := false
+			for m in s["messages"]:
+				if m is Dictionary and str(m.get("kind",""))==kind and str(m.get("tag",""))==tag and int(m.get("expires",0))==expires and str(m.get("status","")).is_empty():
+					found = true
+					break
+			if found:
+				# The bounded seen index may already have evicted this key.
+				# The existing actionable letter is authoritative.
+				s["seen"][key] = day
+			else:
+				s["seen"].erase(key)
+				send(c,key,kind,tag,str(spec[2]),"",tag,expires,-1,entry)
 			if expires-day==1:
 				send(c,"reminder:"+key,"INFO",tag,"EXPIRY_REMINDER","",tag,expires)
 	# Reconcile status with authoritative career state, including choices made in Transfers.
