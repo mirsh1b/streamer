@@ -23,13 +23,14 @@ func measure(name: String,shot: bool=false) -> void:
 	await settle()
 	var scroll := game.get("page_scroll") as ScrollContainer
 	var bar := scroll.get_v_scroll_bar()
-	var extra := maxi(0,ceili(bar.max_value-bar.page))
+	var vertical := bar.visible
+	var extra := maxi(0,ceili(bar.max_value-bar.page)) if vertical else 0
 	var horizontal := scroll.get_h_scroll_bar().visible
 	var box := game.get("page_container") as Control
 	var defects := UI.layout_defects(box)
 	screens+=1
 	print("LAYOUT ",root.size.x,"x",root.size.y," ",name," | extra=",extra," | horizontal=",horizontal," | labels=",defects.size())
-	if extra>2 or horizontal or not defects.is_empty():
+	if vertical or horizontal or not defects.is_empty():
 		overflow.append("%s %s: %dpx, horizontal=%s, labels=%d"%[str(root.size),name,extra,str(horizontal),defects.size()])
 	if shot and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
@@ -116,7 +117,19 @@ func _run() -> void:
 		await press("AimBrowserClose")
 		for page in ["LADDER","STATS","FACEIT_SEASON","PRO_STATS","OVERVIEW","TRAINING","CAREER","SOCIAL","PROFILE","INBOX","CALENDAR","LIVE","TOURNAMENTS","CLUBS","MARKET","SCENE","AWARDS","ROSTER","MENU"]:
 			await visit(page)
-			await measure(page.to_lower(),page in ["STATS","PRO_STATS","CAREER"])
+			if page=="OVERVIEW":
+				var tabs := game.find_child("CyberOverview",true,false) as TabContainer
+				assert(tabs!=null and tabs.get_tab_count()==3)
+				for index in range(tabs.get_tab_count()):
+					tabs.current_tab=index
+					await measure("overview-tab-%d"%index,true)
+				await visit("OVERVIEW")
+				tabs=game.find_child("CyberOverview",true,false) as TabContainer
+				assert(tabs!=null and tabs.current_tab==2,"Overview tab selection must survive a page refresh")
+				tabs.current_tab=0
+				await settle()
+			else:
+				await measure(page.to_lower(),page in ["STATS","PRO_STATS","CAREER"])
 			if page=="STATS":
 				for section in ["DETAILS","RECORDS","MAPS","ARCHIVE","LAST"]:
 					await press("PageSection_"+section)
@@ -130,7 +143,10 @@ func _run() -> void:
 	print("AUDIT: ",screens," screens; ",overflow.size()," with remaining overflow or label defects")
 	for issue in overflow:
 		print("REMAINING ",issue)
-	print("PASS: compact workspace navigation and measured layout audit")
+	if overflow.is_empty():
+		print("PASS: compact workspace navigation and measured layout audit")
+	else:
+		push_error("Compact workspace audit failed: %d layouts require scrolling or contain label defects" % overflow.size())
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")
@@ -139,4 +155,4 @@ func _run() -> void:
 	if music!=null and music.has_method("shutdown"):
 		music.call("shutdown")
 		await create_timer(0.2).timeout
-	quit()
+	quit(0 if overflow.is_empty() else 1)

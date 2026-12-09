@@ -23,27 +23,44 @@ static func overview(ui) -> void:
 	var root: Control = ui.page_container
 	var width := Design.width(ui)
 	Design.header(ui, root, "From faceit to legend / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "")
-	var workspace := Design.row(root, width >= 1150.0)
-	workspace.name = "CyberOverview"
-	var center := Design.column(workspace, 2.0)
-	var rail := Design.column(workspace, 1.0)
-	var pair := Design.row(center, width >= 740.0)
+	var tabs := TabContainer.new()
+	tabs.name = "CyberOverview"
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.use_hidden_tabs_for_min_size = false
+	root.add_child(tabs)
+	var pages: Array[VBoxContainer] = []
+	var captions := ["Обзор", "Матчи и статистика", "Эфир и друзья"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Live & friends"]
+	for caption in captions:
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 8)
+		tabs.add_child(page)
+		tabs.set_tab_title(pages.size(), caption)
+		pages.append(page)
+	var wide := width >= 740.0
+	var pair := Design.row(pages[0], wide)
 	identity(ui, pair)
 	phase(ui, pair)
-	var analytics := Design.row(center, width >= 740.0)
+	var analytics := Design.row(pages[0], wide)
 	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
 	trend.name = "CyberElo"
 	var graph := Graph.new()
 	graph.language = str(ui.ui_language)
 	trend.add_child(graph)
 	graph.set_values(c.get("match_archive", []))
-	graph.custom_minimum_size.y = 90
 	today(ui, analytics)
-	var bottom := Design.row(center, width >= 740.0)
-	results(ui, bottom)
-	statistics(ui, bottom)
-	live_list(ui, rail, false)
-	friends(ui, rail)
+	var matches := Design.row(pages[1], wide)
+	results(ui, matches)
+	statistics(ui, matches)
+	var social := Design.row(pages[2], wide)
+	live_list(ui, social, false)
+	friends(ui, social)
+	tabs.current_tab = clampi(int(ui.get_meta("cyber_overview_tab", 0)), 0, pages.size() - 1)
+	tabs.tab_changed.connect(func(index: int): ui.set_meta("cyber_overview_tab", index))
+	var scroll: ScrollContainer = ui.page_scroll
+	# Re-sort after the tab minimum size changes; otherwise a previous tall layout
+	# can leave a stale scroll range even when the new content already fits.
+	tabs.minimum_size_changed.connect(scroll.queue_sort)
+	scroll.queue_sort.call_deferred()
 
 static func identity(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
