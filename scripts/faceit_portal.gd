@@ -522,9 +522,10 @@ static func dashboard(ui) -> void:
 	main.name = "FaceitPortalBanner"
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation",10)
-	ui._section_bar("FACEIT_HOME",[["QUEUE","Играть","Play"],["STATS","Статистика","Statistics"],["FRIENDS","Друзья","Friends"]],"QUEUE")
+	ui._section_bar("FACEIT_HOME",[["QUEUE","Играть","Play"],["STATS","Статистика","Statistics"],["MATCHES","Матчи","Matches"],["FRIENDS","Друзья","Friends"]],"QUEUE")
 	ui._section_content("QUEUE").add_child(main)
 	var stats_page: VBoxContainer = ui._section_content("STATS")
+	var matches_page: VBoxContainer = ui._section_content("MATCHES")
 	var friends_page: VBoxContainer = ui._section_content("FRIENDS")
 	var nav := HBoxContainer.new()
 	main.add_child(nav)
@@ -539,7 +540,10 @@ static func dashboard(ui) -> void:
 	nav.add_child(filler)
 	line(ui,nav,"5v5",13,MUTED,true)
 
-	var queue := panel(ui,main,words(ui,"MATCH TYPE   ·   COMPETITIVE 5V5","ТИП МАТЧА   ·   СОРЕВНОВАТЕЛЬНЫЙ 5V5"))
+	var play_row := _flow(main)
+	var queue := panel(ui,play_row,words(ui,"COMPETITIVE 5V5","СОРЕВНОВАТЕЛЬНЫЙ 5V5"),265)
+	var queue_frame := queue.get_parent().get_parent() as Control
+	queue_frame.size_flags_stretch_ratio = 1.0
 	queue.name = "FaceitMatchSettings"
 	ui._build_faceit_queue(queue)
 	var strip := HBoxContainer.new()
@@ -570,7 +574,9 @@ static func dashboard(ui) -> void:
 	track.disabled = ui.match_busy or ui.activity_busy
 	form.add_child(track)
 
-	var party := panel(ui,main)
+	var party := panel(ui,play_row,"",510)
+	var party_frame := party.get_parent().get_parent() as Control
+	party_frame.size_flags_stretch_ratio = 2.0
 	party.name = "FaceitPartyCard"
 	ui._build_faceit_party(party)
 	ui._build_map_cards(main)
@@ -595,7 +601,7 @@ static func dashboard(ui) -> void:
 		_trend(ui,perf,profile)
 	else:
 		line(ui,perf,words(ui,"Statistics unlock after your first completed match.","Статистика появится после первого завершённого матча."),12,MUTED)
-	_history_list(ui,stats_page,profile)
+	_history_list(ui,matches_page,profile)
 	_friends(ui,friends_page)
 	# Keep the latest-match link visible on the Play tab without the full history.
 	if not last.get("lobby",{}).is_empty():

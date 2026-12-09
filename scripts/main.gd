@@ -4218,7 +4218,8 @@ func _cyber_band() -> int:
 	for boundary in [740.0,750.0,760.0,850.0,880.0,950.0,1000.0,1100.0,1150.0,1240.0,1370.0]:
 		if width >= float(boundary):
 			band += 1
-	return band
+	var height := get_viewport_rect().size.y
+	return band*3+(0 if height<820.0 else (1 if height<1000.0 else 2))
 
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
@@ -4228,7 +4229,7 @@ func _cyber_resize() -> void:
 		cyber_balance_label.visible = available >= 1120.0
 	if is_instance_valid(cyber_motivation_group):
 		cyber_motivation_group.visible = available >= 1030.0
-	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON"] or match_busy or activity_busy:
+	if not startup_complete or cyber_resize_queued or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"] or match_busy or activity_busy:
 		return
 	if _cyber_band() != cyber_layout_band:
 		cyber_resize_queued = true
@@ -4240,7 +4241,7 @@ func _can_refresh_page() -> bool:
 
 func _cyber_reflow() -> void:
 	cyber_resize_queued = false
-	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON"]:
+	if not startup_complete or match_busy or activity_busy or active_page not in ["OVERVIEW","CAREER","SOCIAL","LIVE","PROFILE","STATS","TRAINING","AIM","MARKET","TOURNAMENTS","AWARDS","CALENDAR","CLUBS","LADDER","SCENE","ROSTER","FACEIT_SEASON","FACEIT","PRO_STATS","INBOX"]:
 		return
 	if CyberDesign.enabled(active_page) and not _can_refresh_page():
 		return

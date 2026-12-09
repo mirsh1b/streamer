@@ -11,7 +11,7 @@ const WHITE := Color("#eef4fa")
 const MUTED := Color("#a5b8ca")
 const GREEN := Color("#8bd59a")
 const RED := Color("#ec9a9a")
-const PAGE_SIZE := 50
+const PAGE_SIZE := 8
 const HISTORY_SIZE := 20
 
 static func loc(ui,en: String,ru: String) -> String:

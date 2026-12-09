@@ -189,14 +189,15 @@ static func build_ladder(ui) -> void:
 			av = float(a[key]) if int(a["count"]) > 0 else -1.0
 			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
 		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
-	var pages := maxi(1, ceili(float(filtered.size()) / 12.0))
+	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else (9 if ui.get_viewport_rect().size.y<1000.0 else 12)
+	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)
 	table.set_meta("ladder", true)
 	table.add_theme_constant_override("h_separation", 7)
 	_cells(ui, table, ["RANK", "PLAYER", "LEVEL", "ELO", "SEASON", "PLAYED", "WR %", "K/D", "HS %", "ADR", "RATING"], MUTED, true)
-	var offset := int(ui.ladder_page) * 12
-	for i in range(offset, mini(offset + 12, filtered.size())):
+	var offset := int(ui.ladder_page) * page_size
+	for i in range(offset, mini(offset + page_size, filtered.size())):
 		var entry: Dictionary = filtered[i]
 		var played := int(entry["matches"])
 		var has_stats := int(entry["count"]) > 0
@@ -226,7 +227,7 @@ static func build_ladder(ui) -> void:
 		ui.ladder_filter = "ALL"
 		ui.ladder_search = ""
 		ui.ladder_sort = "ELO"
-		ui.ladder_page = floori(float(own_rank-1) / 12.0)
+		ui.ladder_page = floori(float(own_rank-1) / float(page_size))
 		ui._show_page("LADDER"), true))
 
 static func build_stats(ui) -> void:
@@ -240,12 +241,19 @@ static func build_stats(ui) -> void:
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
 	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
-	var trend: VBoxContainer = ui._card(ui.page_container, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
+	ui._section_bar("PERSONAL_STATS",[["SUMMARY","Обзор","Overview"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"],["ARCHIVE","Матчи","Matches"],["LAST","Последний матч","Last match"]],"SUMMARY")
+	var summary: VBoxContainer=ui._section_content("SUMMARY")
+	var detail: VBoxContainer=ui._section_content("DETAILS")
+	var records: VBoxContainer=ui._section_content("RECORDS")
+	var map_page: VBoxContainer=ui._section_content("MAPS")
+	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
+	var last_page: VBoxContainer=ui._section_content("LAST")
+	var trend: VBoxContainer = ui._card(summary, "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
 	graph.language = ui.ui_language
 	trend.add_child(graph)
 	graph.set_values(career.get("match_archive", []))
-	var cards := _grid(ui.page_container, 4 if Design.width(ui)>=740.0 else 2)
+	var cards := _grid(summary, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, cards, "ELO", str(int(career["elo"])), "Current ladder rating")
 	_metric(ui, cards, "PEAK ELO", str(maxi(int(career["elo"]), int(career.get("peak_elo", 650)))), "Highest recorded")
 	_metric(ui, cards, "MATCHES", str(played), "%dW / %dL" % [wins, int(career["losses"])])
@@ -254,6 +262,7 @@ static func build_stats(ui) -> void:
 	_metric(ui, cards, "K/D", Stats.ratio(kills, deaths), "Kills per death")
 	_metric(ui, cards, "ADR", Stats.ratio(float(totals["damage"]), rounds), "Simulated damage / round")
 	_metric(ui, cards, "HEADSHOTS", Stats.percent(float(totals["headshots"]), kills), "Share of kills")
+	cards = _grid(detail, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, cards, "KILLS", str(kills), "Personal eliminations")
 	_metric(ui, cards, "DEATHS", str(deaths), "Personal deaths")
 	_metric(ui, cards, "ASSISTS", str(assists), "Team support")
@@ -262,6 +271,7 @@ static func build_stats(ui) -> void:
 	_metric(ui, cards, "DPR", Stats.ratio(deaths, rounds), "Deaths per round")
 	_metric(ui, cards, "APR", Stats.ratio(assists, rounds), "Assists per round")
 	_metric(ui, cards, "MULTI-KILLS", str(int(totals["multi"])), "2+ kills in a round")
+	cards = _grid(records, 4 if Design.width(ui)>=740.0 else 2)
 	_metric(ui, cards, "CT WIN RATE", Stats.percent(float(totals["ct_wins"]), float(totals["ct_rounds"])), "Round wins on CT")
 	_metric(ui, cards, "T WIN RATE", Stats.percent(float(totals["t_wins"]), float(totals["t_rounds"])), "Round wins on T")
 	_metric(ui, cards, "ROUND WIN RATE", Stats.percent(float(totals["round_wins"]), rounds), "%d rounds tracked" % rounds)
@@ -270,7 +280,7 @@ static func build_stats(ui) -> void:
 	_metric(ui, cards, "BEST RATING", "%.2f" % float(totals["best_rating"]) if n > 0 else "—", "Single match record")
 	_metric(ui, cards, "OVERTIMES", str(int(totals["overtimes"])), "Matches beyond MR12")
 	_metric(ui, cards, "CURRENT STREAK", "%+d" % int(career["streak"]), "Consecutive wins / losses")
-	var map_card: VBoxContainer = ui._card(ui.page_container, "MAP PERFORMANCE", "TRACKED MATCHES BY MAP", 0)
+	var map_card: VBoxContainer = ui._card(map_page, "MAP PERFORMANCE", "TRACKED MATCHES BY MAP", 0)
 	var map_table := _grid(map_card, 9)
 	_cells(ui, map_table, ["MAP", "PLAYED", "W", "WIN %", "K/D", "ADR", "RATING", "CT %", "T %"], MUTED, true)
 	var maps: Dictionary = career.get("map_stats", {})
@@ -278,13 +288,14 @@ static func build_stats(ui) -> void:
 		var d := Stats.safe_stats(maps.get(map_name, {}))
 		_cells(ui, map_table, [map_name, str(int(d["matches"])), str(int(d["wins"])), Stats.percent(d["wins"], d["matches"]), Stats.ratio(d["kills"], d["deaths"]), Stats.ratio(d["damage"], d["rounds"]), Stats.ratio(d["rating_sum"], d["matches"]), Stats.percent(d["ct_wins"], d["ct_rounds"]), Stats.percent(d["t_wins"], d["t_rounds"])])
 	var archive := Schema.detailed_archive(career.get("match_archive", []))
-	var history_card: VBoxContainer = ui._card(ui.page_container, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
+	var history_card: VBoxContainer = ui._card(archive_page, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
 	var history_table := _grid(history_card, 10)
 	_cells(ui, history_table, ["MATCH", "MAP", "OPPONENT", "RESULT", "SCORE", "K / D / A", "ADR", "RATING", "ELO", "CHANGE"], MUTED, true)
-	var pages := maxi(1, ceili(float(archive.size()) / 12.0))
+	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 12)
+	var pages := maxi(1, ceili(float(archive.size()) / float(page_size)))
 	ui.stats_page = clampi(int(ui.stats_page), 0, pages-1)
-	var first := archive.size() - 1 - int(ui.stats_page) * 12
-	for i in range(first, maxi(-1, first-12), -1):
+	var first := archive.size() - 1 - int(ui.stats_page) * page_size
+	for i in range(first, maxi(-1, first-page_size), -1):
 		var item: Dictionary = archive[i]
 		_cells(ui, history_table, ["#%d" % int(item["number"]), item["map"], item["opponent"], "WIN" if item["won"] else "LOSS", item["score"], "%d / %d / %d" % [int(item["kills"]), int(item["deaths"]), int(item["assists"])], "%.1f" % float(item["adr"]), "%.2f" % float(item["rating"]), str(int(item["elo"])), "%+d" % int(item["delta"])], GREEN if item["won"] else RED)
 	if archive.is_empty():
@@ -301,7 +312,8 @@ static func build_stats(ui) -> void:
 		ui._show_page("STATS"), false)
 	next.disabled = int(ui.stats_page) >= pages-1
 	nav.add_child(next)
-	build_scoreboard(ui, ui.page_container, career.get("last_match", {}))
+	build_scoreboard(ui, last_page, career.get("last_match", {}))
+	ui._finish_sections("SUMMARY")
 
 static func scoreboard_value(p: Dictionary, key: String, rounds: int) -> float:
 	match key:

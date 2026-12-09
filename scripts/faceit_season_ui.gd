@@ -24,7 +24,15 @@ static func build(ui) -> void:
 		ui.faceit_award_season = current
 	var number: int = ui.faceit_award_season
 	ui._add_page_header("FACEIT / SEASON AWARDS", "FACEIT Season Top 20", "Final Elo before reset decides the ranking. At least 10 season matches are required. Separate from professional awards.")
-	var overview: VBoxContainer = ui._card(ui.page_container, "FACEIT SEASON", "", 0)
+	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
+	back.name = "FaceitSeasonBack"
+	back.disabled = ui.match_busy or ui.activity_busy
+	ui.page_container.add_child(back)
+	ui._section_bar("FACEIT_SEASON_VIEW",[["TOP","Топ-20","Top 20"],["MINE","Мой результат","My result"],["ARCHIVE","Архив","Archive"]],"TOP")
+	var top_page: VBoxContainer=ui._section_content("TOP")
+	var own_page: VBoxContainer=ui._section_content("MINE")
+	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
+	var overview: VBoxContainer = ui._card(top_page, "FACEIT SEASON", "", 0)
 	var picker := OptionButton.new()
 	picker.name = "FaceitSeasonPicker"
 	for option in choices:
@@ -53,13 +61,17 @@ static func build(ui) -> void:
 		_line(ui, overview, "%s · %s %d" % [ui._t("FINAL RESULTS"), ui._t("DAY"), int(archive.get("end_day", 0))], ui.ACCENT)
 		if bool(archive.get("partial", false)):
 			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
-	var top: VBoxContainer = ui._card(ui.page_container, "FACEIT SEASON TOP 20", "", 0)
+	var top: VBoxContainer = ui._card(top_page, "FACEIT SEASON TOP 20", "", 0)
 	if rows.is_empty():
 		_line(ui, top, ui._t("No eligible accounts yet."), ui.MUTED)
 	else:
 		var leader: Dictionary = rows[0]
 		_line(ui, top, "%s · %s · %d ELO" % [ui._t("CURRENT LEADER" if number == current else "FACEIT SEASON WINNER"), leader["name"], leader["elo"]], ui.ACCENT)
-	for index in range(mini(20, rows.size())):
+	var limit := mini(20,rows.size())
+	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else (9 if ui.get_viewport_rect().size.y<1000.0 else 12)
+	var pages := maxi(1,ceili(float(limit)/float(page_size)))
+	var page := clampi(int(ui.get_meta("season_top_page",0)),0,pages-1)
+	for index in range(page*page_size,mini(limit,(page+1)*page_size)):
 		var p: Dictionary = rows[index]
 		var line := HBoxContainer.new()
 		top.add_child(line)
@@ -81,17 +93,22 @@ static func build(ui) -> void:
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(value)
-	var mine: VBoxContainer = ui._card(ui.page_container, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
+	var pager := HBoxContainer.new()
+	top.add_child(pager)
+	var previous: Button=ui._button("PREVIOUS",func(): ui.set_meta("season_top_page",page-1); ui._show_page("FACEIT_SEASON"),false)
+	previous.disabled=page==0
+	pager.add_child(previous)
+	pager.add_child(ui._label("%d / %d"%[page+1,pages],12,ui.MUTED,true))
+	var next: Button=ui._button("NEXT",func(): ui.set_meta("season_top_page",page+1); ui._show_page("FACEIT_SEASON"),false)
+	next.disabled=page>=pages-1
+	pager.add_child(next)
+	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	if personal.is_empty():
 		_line(ui, mine, ui._t("Not eligible or not tracked in this season."), ui.MUTED)
 	else:
 		_line(ui, mine, "#%d · %d ELO · %+d · %d %s" % [personal["rank"], personal["elo"], personal["gain"], personal["played"], ui._t("MATCHES")], ui.ACCENT)
 	profile(ui, mine, "you")
-	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
-	back.name = "FaceitSeasonBack"
-	back.disabled = ui.match_busy or ui.activity_busy
-	mine.add_child(back)
-	var personal_archive: VBoxContainer = ui._card(ui.page_container, "PERSONAL SEASON ARCHIVE", "", 0)
+	var personal_archive: VBoxContainer = ui._card(archive_page, "PERSONAL SEASON ARCHIVE", "", 0)
 	var history: Array = Rules.sync_season(c)["archive"]
 	if history.is_empty():
 		_line(ui, personal_archive, ui._t("No completed seasons yet."), ui.MUTED)
@@ -100,6 +117,7 @@ static func build(ui) -> void:
 		_line(ui, personal_archive, "%s %d · %+d ELO · #%d · %d %s · %s" % [ui._t("SEASON"),int(entry["number"]),int(entry.get("delta",0)),int(entry.get("rank",0)),int(entry.get("matches",0)),ui._t("MATCHES"),ui._t(str(entry.get("reward","")))],ui.TEXT)
 		if entry.has("reset_elo"):
 			_line(ui,personal_archive,"%d → %d ELO" % [int(entry["elo"]),int(entry["reset_elo"])],ui.MUTED)
+	ui._finish_sections("TOP")
 
 static func profile(ui, parent: Control, id: String) -> void:
 	var h := Awards.honors(ui.career, id)

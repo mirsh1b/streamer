@@ -35,7 +35,7 @@ static func party(ui, card: Control) -> void:
 	header.add_child(ui._label(Portal.words(ui,"Online: ","В сети: ")+str(Rules.online_count(ui.career)),12,GREEN,true))
 	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
 	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
-	card.add_child(browse)
+	header.add_child(browse)
 	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
 	var roster := HBoxContainer.new()
 	roster.name = "FaceitPartySlots"
@@ -51,21 +51,21 @@ static func party(ui, card: Control) -> void:
 		var occupied := id=="you" or not profile.is_empty()
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(76,112)
+		tile.custom_minimum_size = Vector2(72,94)
 		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#25201c") if occupied else Color("#181818"),Portal.ORANGE if occupied else Color("#303030"),8))
 		roster.add_child(tile)
 		var content := VBoxContainer.new()
 		content.add_theme_constant_override("separation",4)
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_child(content)
-		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(48,48)) if occupied else null
+		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(36,36)) if occupied else null
 		if occupied:
 			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			content.add_child(picture)
 		else:
 			var invite := Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
 			invite.name = "FaceitEmptySlot"+str(i)
-			invite.custom_minimum_size = Vector2(0,48)
+			invite.custom_minimum_size = Vector2(0,36)
 			invite.add_theme_font_size_override("font_size",32)
 			invite.disabled = ui.match_busy or ui.activity_busy
 			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
@@ -109,7 +109,7 @@ static func party(ui, card: Control) -> void:
 	var invitations: Button = Portal.orange_button(ui,ui._t("FRIENDS & INVITATIONS (%d)") % (state["invites"].size()+_open_request_count(state)),Callable(ui,"_set_social_tab").bind("INVITES"),false)
 	invitations.name = "FaceitPartyInvitations"
 	invitations.disabled = ui.match_busy or ui.activity_busy
-	card.add_child(invitations)
+	row.add_child(invitations)
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
