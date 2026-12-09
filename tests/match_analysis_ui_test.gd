@@ -31,7 +31,38 @@ func _run() -> void:
 	assert(not game.get("pending_lobby").is_empty())
 	game.call("_accept_match")
 	assert(game.get("role_selecting"))
-	game.call("_confirm_roles")
+	var roles_body: Control=game.get("page_container")
+	var seed_before: int=game.get("negotiation_context")["seed"]
+	var role_choice:=roles_body.find_child("RoleChoice_AWP",true,false) as Button
+	assert(role_choice!=null and role_choice.is_visible_in_tree())
+	role_choice.pressed.emit()
+	await process_frame
+	assert(game.get("requested_role")=="AWP")
+	var ct:=roles_body.find_child("RoleCTPosition",true,false) as OptionButton
+	assert(ct!=null and ct.item_count>1)
+	ct.select(1)
+	ct.item_selected.emit(1)
+	await process_frame
+	assert(not str(game.get("requested_ct")).is_empty())
+	var approach:=roles_body.find_child("RoleApproach",true,false) as OptionButton
+	approach.select(2)
+	approach.item_selected.emit(2)
+	await process_frame
+	assert(game.get("negotiation_context")["style"]=="TEAM FIRST")
+	var support:=roles_body.find_child("RoleSupport",true,false) as OptionButton
+	support.select(1)
+	support.item_selected.emit(1)
+	await process_frame
+	assert(not str(game.get("negotiation_context")["backed_id"]).is_empty())
+	var insist:=roles_body.find_child("RoleInsist",true,false) as CheckButton
+	insist.button_pressed=true
+	await process_frame
+	assert(game.get("role_preview")["roles"]["you"]=="AWP")
+	assert(game.get("negotiation_context")["seed"]==seed_before)
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	var confirm:= (game.get("fixed_page_bar") as Control).find_child("ConfirmMatchRoles",true,false) as Button
+	assert(confirm!=null and confirm.is_visible_in_tree())
+	confirm.pressed.emit()
 	await process_frame
 	var fixed: Control=game.get("fixed_page_bar")
 	assert(fixed.find_child("PageSection_ANALYSIS",true,false)==null,"Do not analyze an unfinished match")
@@ -52,6 +83,18 @@ func _run() -> void:
 	var body: Control=game.get("page_container")
 	var card:=body.find_child("MatchAnalysis",true,false) as Control
 	assert(card!=null and card.is_visible_in_tree())
+	var details:=body.find_child("AnalysisDetails",true,false) as Control
+	var toggle:=body.find_child("AnalysisDetailsToggle",true,false) as Button
+	assert(details!=null and toggle!=null and not details.visible)
+	toggle.pressed.emit()
+	await process_frame
+	assert(details.visible)
+	for rec in report["recommendations"]:
+		var action:=body.find_child("AnalysisTraining_"+str(rec["focus"]).replace(" ","_"),true,false) as Button
+		assert(action!=null and action.is_visible_in_tree())
+	toggle.pressed.emit()
+	await process_frame
+	assert(not details.visible)
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw

@@ -1582,72 +1582,120 @@ func _set_insist(value: bool) -> void:
 
 
 func _build_role_negotiation(parent: Control) -> void:
+	var ru := ui_language == "ru"
 	var map_name: String = pending_lobby["map"]
-	_add_page_header("FACEIT / PRE-MATCH", "Who goes where?", "%s · Negotiate your T role and CT position before warmup." % map_name)
+	var hero := _card(parent, "", "", 0)
+	var headline := HBoxContainer.new()
+	hero.add_child(headline)
+	headline.add_child(VisualAssets.view(VisualAssets.map_art(map_name), Vector2(92, 48)))
+	var title := VBoxContainer.new()
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	headline.add_child(title)
+	title.add_child(_label("РАСПРЕДЕЛЕНИЕ РОЛЕЙ" if ru else "ROLE SELECTION", 21, TEXT, true))
+	title.add_child(_label(map_name + " · " + ("Согласуй позиции до разминки" if ru else "Agree positions before warmup"), 13, MUTED, false))
+	var assigned := _label(("Тебе назначено: %s / %s" if ru else "Assigned to you: %s / %s") % [_t(str(role_preview["roles"]["you"])), _t(str(role_preview["ct"]["you"]))], 19, ACCENT, true)
+	assigned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero.add_child(assigned)
 	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation",8)
-	row.add_theme_constant_override("v_separation",6)
+	row.add_theme_constant_override("h_separation", 10)
+	row.add_theme_constant_override("v_separation", 8)
 	parent.add_child(row)
-	var choices := _card(row, "YOUR REQUEST", "CHOOSE A ROLE AND CT POSITION", 0)
-	(choices.get_parent().get_parent() as Control).custom_minimum_size.x = 290
+	var choices := _card(row, "ТВОЙ ВЫБОР" if ru else "YOUR CHOICE", "", 0)
+	(choices.get_parent().get_parent() as Control).custom_minimum_size.x = 320
+	choices.add_child(_label("T · Роль / навык" if ru else "T · Role / skill", 13, MUTED, true))
 	var personal: Dictionary = Roles.player_data(career)
-	var picker := OptionButton.new()
+	var buttons := HFlowContainer.new()
+	buttons.add_theme_constant_override("h_separation", 5)
+	buttons.add_theme_constant_override("v_separation", 5)
+	choices.add_child(buttons)
 	for role in Roles.ROLES:
-		picker.add_item("%s  ·  %.1f / 100" % [_t(role), Roles.skill(personal,role)])
-	picker.select(Roles.ROLES.find(requested_role))
-	picker.item_selected.connect(func(i: int): _choose_match_role(Roles.ROLES[i]))
-	choices.add_child(picker)
+		var button := _button("%s\n%.1f" % [_t(role), Roles.skill(personal, role)], _choose_match_role.bind(role), role == requested_role)
+		button.name = "RoleChoice_" + str(role)
+		button.custom_minimum_size = Vector2(100, 54)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = _t(role) + " · " + ("Навык роли" if ru else "Role skill")
+		buttons.add_child(button)
+	choices.add_child(_label("CT · Позиция" if ru else "CT · Position", 13, MUTED, true))
+	var pos := OptionButton.new()
+	pos.name = "RoleCTPosition"
+	pos.custom_minimum_size.y = 34
+	var options: Array = ["AUTO"] + Roles.positions(map_name)
+	for option in options:
+		pos.add_item(_t(option))
+	pos.select(maxi(0, options.find(requested_ct)))
+	pos.item_selected.connect(func(i: int): _choose_ct("" if i == 0 else str(options[i])))
+	choices.add_child(pos)
 	var insist := CheckButton.new()
+	insist.name = "RoleInsist"
 	insist.text = _t("Insist on my requested role")
 	insist.button_pressed = insist_role
 	insist.toggled.connect(_set_insist)
 	choices.add_child(insist)
-	choices.add_child(_label("NEGOTIATION APPROACH", 12, MUTED, true))
+	choices.add_child(_label("Подход к переговорам" if ru else "Negotiation approach", 13, MUTED, true))
 	var style_picker := OptionButton.new()
+	style_picker.name = "RoleApproach"
 	for style in Negotiation.STYLES:
 		style_picker.add_item(_t(style))
 	style_picker.select(maxi(0, Negotiation.STYLES.find(negotiation_context.get("style", "BALANCED"))))
 	style_picker.item_selected.connect(_choose_negotiation_style)
 	choices.add_child(style_picker)
+	choices.add_child(_label("Кого поддержать" if ru else "Back a teammate", 13, MUTED, true))
 	var support_picker := OptionButton.new()
+	support_picker.name = "RoleSupport"
 	var support_ids: Array = [""]
 	support_picker.add_item(_t("NO SPECIFIC ALLY"))
 	for p in pending_lobby["ours"]:
 		if p["id"] == "you":
 			continue
 		support_ids.append(str(p["id"]))
-		support_picker.add_item(_t("BACK ") + str(p["name"]))
+		support_picker.add_item(str(p["name"]))
 	support_picker.select(maxi(0, support_ids.find(negotiation_context.get("backed_id", ""))))
 	support_picker.item_selected.connect(func(i: int): _back_teammate(str(support_ids[i])))
 	choices.add_child(support_picker)
-	var pos := OptionButton.new()
-	var options: Array = ["AUTO"] + Roles.positions(map_name)
-	for option in options:
-		pos.add_item(_t(option))
-	pos.select(maxi(0,options.find(requested_ct)))
-	pos.item_selected.connect(func(i: int): _choose_ct("" if i==0 else str(options[i])))
-	choices.add_child(pos)
-	choices.add_child(_label(_t("Assigned: %s / %s") % [_t(str(role_preview["roles"]["you"])),_t(str(role_preview["ct"]["you"]))], 16, ACCENT, true))
-	choices.add_child(_label(_t("Friction: %.1f · disputes reduce team coordination.") % float(role_preview["friction"]), 12, MUTED, false))
-	choices.add_child(_label(_t("Team commitment: %+.2f") % float(role_preview.get("commitment", 0.0)), 12, ACCENT, true))
-	var confirm := _button("LOCK ROLES & START WARMUP",Callable(self,"_confirm_roles"),true)
-	confirm.name = "ConfirmMatchRoles"
-	fixed_page_bar.add_child(confirm)
-	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
-	(lineup.get_parent().get_parent() as Control).custom_minimum_size.x = 300
+	var lineup := _card(row, "ПЛАН КОМАНДЫ" if ru else "TEAM PLAN", "", 0)
+	(lineup.get_parent().get_parent() as Control).custom_minimum_size.x = 340
+	var mood := _label(("Напряжение %.1f  ·  Настрой %+.2f" if ru else "Friction %.1f  ·  Commitment %+.2f") % [float(role_preview["friction"]), float(role_preview.get("commitment", 0.0))], 13, MUTED, false)
+	mood.tooltip_text = _t("Friction: %.1f · disputes reduce team coordination.") % float(role_preview["friction"])
+	mood.mouse_filter = Control.MOUSE_FILTER_PASS
+	lineup.add_child(mood)
 	for p in pending_lobby["ours"]:
 		var id: String = p["id"]
 		var role: String = role_preview["roles"][id]
-		var line := _label("%s · %s → %s (%.1f) / %s · %s %.0f" % [p["name"],p["preferred_role"],role,Roles.skill(p,role),role_preview["ct"][id],"Уважение" if ui_language=="ru" else "Respect",float(p.get("respect",0.0))], 12, ACCENT if id=="you" else TEXT, false)
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lineup.add_child(line)
+		var member := HBoxContainer.new()
+		member.name = "RoleMember_" + id
+		member.add_theme_constant_override("separation", 8)
+		lineup.add_child(member)
+		member.add_child(VisualAssets.view(VisualAssets.portrait(id), Vector2(34, 34)))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 2)
+		member.add_child(info)
+		var nick := _label(str(p["name"]) + (" · " + ("ТЫ" if ru else "YOU") if id == "you" else ""), 14, ACCENT if id == "you" else TEXT, true)
+		nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nick.autowrap_mode = TextServer.AUTOWRAP_OFF
+		info.add_child(nick)
+		var preference := _t(str(p["preferred_role"]))
+		var role_name := _t(role)
+		var assignment := _label("%s  ·  CT %s  ·  %.1f" % [role_name if p["preferred_role"] == role else preference + " → " + role_name, _t(str(role_preview["ct"][id])), Roles.skill(p, role)], 12, MUTED, false)
+		assignment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		assignment.tooltip_text = ("Уважение %.0f" if ru else "Respect %.0f") % float(p.get("respect", 0.0))
+		assignment.mouse_filter = Control.MOUSE_FILTER_PASS
+		info.add_child(assignment)
 		var reaction: Dictionary = role_preview.get("reactions", {}).get(id, {})
 		if not reaction.is_empty() and not FaceitRules.is_muted(career, id):
-			lineup.add_child(_label(_t("%s · commitment %+.2f") % [_t(str(reaction["state"])), float(reaction["commitment"])], 11, MUTED, false))
-	var chat := _card(parent,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
+			var state := str(reaction["state"])
+			var color := Color("#78d7a2") if state in ["LEADS", "SUPPORTS", "ACCEPTS"] else (Color("#f0bf72") if state in ["NEGOTIATES", "RELUCTANT"] else Color("#f18181"))
+			var reaction_label := _label(_t(state), 12, color, true)
+			reaction_label.tooltip_text = _t("%s · commitment %+.2f") % [_t(state), float(reaction["commitment"])]
+			reaction_label.mouse_filter = Control.MOUSE_FILTER_PASS
+			member.add_child(reaction_label)
+	var confirm := _button("LOCK ROLES & START WARMUP", Callable(self, "_confirm_roles"), true)
+	confirm.name = "ConfirmMatchRoles"
+	fixed_page_bar.add_child(confirm)
+	var chat := _card(parent, "ОБЩЕНИЕ КОМАНДЫ" if ru else "TEAM CHAT", "", 0)
 	for line in role_preview["chat"]:
 		if FaceitRules.visible_chat(career, pending_lobby["ours"], str(line)):
-			chat.add_child(_label(InterfaceUI.event_text(str(line),ui_language),12,MUTED,false))
+			chat.add_child(_label(InterfaceUI.event_text(str(line), ui_language), 13, MUTED, false))
 
 
 func _confirm_roles() -> void:

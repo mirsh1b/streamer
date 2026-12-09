@@ -186,12 +186,36 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 			if row is Dictionary and row.get("id","")=="you" and row.get("playing_style","") in PerformanceModel.STYLES:
 				_line(ui,card,_text(ui,"Стиль: ","Style: ")+PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.ACCENT)
 				break
-	_line(ui,card,_text(ui,"Разобрано раундов: %d / %d. Только события симулятора.","Rounds analyzed: %d / %d. Actual simulator events only.") % [report["valid"],report["total"]],ui.MUTED,12)
+	_line(ui,card,_text(ui,"Разобрано %d / %d раундов","%d / %d rounds analyzed") % [report["valid"],report["total"]],ui.MUTED,12)
 	if report["valid"] == 0:
 		_line(ui,card,_text(ui,"Нет журнала раундов. Для этого матча анализ недоступен.","No usable round ledger. Analysis unavailable for this match."),ui.MUTED)
 		return
 	var m: Dictionary = report["metrics"]
 	var openings: int = m["opening_win"] + m["opening_loss"]
+	var overview := HFlowContainer.new()
+	overview.add_theme_constant_override("h_separation", 8)
+	overview.add_theme_constant_override("v_separation", 6)
+	card.add_child(overview)
+	var tiles := [
+		[_text(ui,"Первые дуэли","Openings"), "%d / %d" % [m["opening_win"], openings], _text(ui,"Победы / попытки","Wins / attempts")],
+		[_text(ui,"Размены","Trades"), str(m["trade_kills"]), _text(ui,"Твоих разменов","Trade kills")],
+		[_text(ui,"Клатчи","Clutches"), "%d / %d" % [m["clutch_win"], m["clutch_size"]-m["clutch_save"]], _text(ui,"Победы / без сейвов","Wins / contested")],
+		[_text(ui,"Гранаты","Utility"), str(m["utility_assists"]), _text(ui,"Ассисты гранатами","Utility assists")]
+	]
+	for tile in tiles:
+		var metric: VBoxContainer = ui._card(overview, "", "", 0)
+		(metric.get_parent().get_parent() as Control).custom_minimum_size.x = 130
+		_line(ui,metric,str(tile[0]),ui.MUTED,12)
+		_line(ui,metric,str(tile[1]),ui.TEXT,24)
+		_line(ui,metric,str(tile[2]),ui.MUTED,11)
+	var details := VBoxContainer.new()
+	details.name = "AnalysisDetails"
+	details.hide()
+	var toggle: Button = ui._button(_text(ui,"Подробнее о раундах","Round details"), func(): pass, false)
+	toggle.name = "AnalysisDetailsToggle"
+	toggle.pressed.connect(func():
+		details.visible = not details.visible
+		toggle.text = _text(ui,"Свернуть подробности","Hide details") if details.visible else _text(ui,"Подробнее о раундах","Round details"))
 	var facts := [
 		[_text(ui,"Первые дуэли","Opening duels"),_text(ui,"%d побед / %d поражений (участие в %d раундах)","%d wins / %d losses (in %d rounds)") % [m["opening_win"],m["opening_loss"],openings]],
 		[_text(ui,"Результат первых дуэлей","Opening impact"),_text(ui,"После твоего первого фрага команда выиграла %d из %d раундов; после первой смерти — %d из %d.","Team won %d of %d rounds after your opening kill; %d of %d after your opening death.") % [m["opening_converted"],m["opening_win"],m["opening_recovered"],m["opening_loss"]]],
@@ -202,18 +226,20 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе; в %d случаях твоя смерть сравняла число живых игроков.","%d deaths with a numbers advantage; %d of them equalized alive player counts.") % [m["advantage_deaths"],m["advantage_equalized"]]]
 	]
 	for fact in facts:
-		card.add_child(ui._label(str(fact[0]),15,ui.TEXT,true))
-		_line(ui,card,str(fact[1]),ui.MUTED)
+		details.add_child(ui._label(str(fact[0]),14,ui.TEXT,true))
+		_line(ui,details,str(fact[1]),ui.MUTED)
 	if openings >= 4 and m["opening_win"] > m["opening_loss"]:
 		_line(ui,card,_text(ui,"Сильная сторона: чаще выигрывал первые дуэли, чем проигрывал.","Strength: won more opening duels than lost."),ui.ACCENT)
 	if m["clutch_win"] > 0:
-		_line(ui,card,_text(ui,"Выигранные клатчи — раунды: ","Won clutches — rounds: ")+_rounds_text(report["evidence"]["clutch_win"]),ui.ACCENT)
-	_line(ui,card,_text(ui,"Позиционирование: движок не хранит координаты. Смерть без размена или при преимуществе — повод разобрать раунд, а не доказанная ошибка позиции.","Positioning: no spatial telemetry. Untraded or advantage deaths are review cues, not proven positioning errors."),ui.MUTED,12)
+		_line(ui,details,_text(ui,"Выигранные клатчи — раунды: ","Won clutches — rounds: ")+_rounds_text(report["evidence"]["clutch_win"]),ui.ACCENT)
+	_line(ui,details,_text(ui,"Позиционирование: движок не хранит координаты. Смерть без размена или при преимуществе — повод разобрать раунд, а не доказанная ошибка позиции.","Positioning: no spatial telemetry. Untraded or advantage deaths are review cues, not proven positioning errors."),ui.MUTED,12)
 	var recs: Array = report["recommendations"]
 	if recs.is_empty():
 		_line(ui,card,_text(ui,"Недостаточно данных или нет повторяющихся проблем по заданным критериям. Не назначаем тренировку наугад.","Insufficient evidence or no repeated pattern under the review rules. No arbitrary training recommendation."),ui.MUTED)
+		card.add_child(toggle)
+		card.add_child(details)
 		return
-	var training: VBoxContainer = ui._card(parent,_text(ui,"Что потренировать","Suggested practice"),"",0)
+	var training: VBoxContainer = ui._card(card,_text(ui,"Что потренировать","Suggested practice"),"",0)
 	var names := {"AIM":"AIM LAB","TEAM PLAY":"TEAM PLAY LAB","CLUTCH":"CLUTCH LAB","GAME SENSE":"DEMO REVIEW"}
 	var reasons := {
 		"opening_loss": [_text(ui,"Проигранные первые дуэли","Lost opening duels"),_text(ui,"Отработай первый выстрел и наведение. Исход дуэли зависит также от соперника и закупки.","Practice first-shot accuracy and crosshair placement. Opponents and equipment also affect outcomes.")],
@@ -221,14 +247,19 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 		"clutch_loss": [_text(ui,"Проигранные ситуации 1v1–1v2 без сейва","Lost 1v1–1v2 situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play.")],
 		"advantage_equalized": [_text(ui,"Смерти, сравнявшие число живых игроков","Deaths that equalized alive player counts"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates.")]
 	}
-	for rec in recs:
+	for i in range(recs.size()):
+		var rec: Dictionary = recs[i]
+		var target: VBoxContainer = training if i == 0 else details
 		var focus := str(rec["focus"])
 		var reason: Array = reasons[rec["reason"]]
-		training.add_child(ui._label(str(names[focus]),16,ui.TEXT,true))
-		_line(ui,training,"%s: %d / %d" % [reason[0],rec["count"],rec["sample"]],ui.ACCENT)
-		_line(ui,training,str(reason[1]),ui.MUTED,13)
-		_line(ui,training,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,12)
-		var button: Button = ui._button(_text(ui,"К тренировке","Open training"),Callable(ui,"_open_analysis_training").bind(focus),false)
+		target.add_child(ui._label(str(names[focus]),16,ui.TEXT,true))
+		_line(ui,target,"%s: %d / %d" % [reason[0],rec["count"],rec["sample"]],ui.ACCENT)
+		_line(ui,target,str(reason[1]),ui.MUTED,13)
+		_line(ui,target,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,12)
+		var button: Button = ui._button(_text(ui,"К тренировке","Open training"),Callable(ui,"_open_analysis_training").bind(focus),i == 0)
 		button.name = "AnalysisTraining_"+focus.replace(" ","_")
 		button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-		training.add_child(button)
+		target.add_child(button)
+
+	card.add_child(toggle)
+	card.add_child(details)
