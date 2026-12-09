@@ -48,7 +48,8 @@ static func tab_bar(ui) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation",5)
 	row.add_theme_constant_override("v_separation",5)
-	ui.page_container.add_child(row)
+	row.name = "ProfileTabs"
+	ui.fixed_page_bar.add_child(row)
 	var back: Button = ui._button("‹ "+localized_text(ui,"BACK","НАЗАД"),Callable(ui,"_show_page").bind(ui.profile_return),false)
 	back.name = "ProfileBack"
 	back.disabled = ui.match_busy or ui.activity_busy

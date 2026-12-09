@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Rules = preload("res://scripts/faceit_rules.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Sim = preload("res://scripts/match_simulator.gd")
 
 # The real menu-to-career path, without generating thousands of prehistory maps.
 # Uses only a temporary save directory, not the user's career slots.
@@ -100,6 +102,76 @@ func _run() -> void:
 	await process_frame
 	assert(Rules.Followers.follows(c,"npc_0031",Rules.Followers.key(c,"you")))
 	print("PASS: actual career incoming/outgoing tabs and profile follow button")
+	# Real engine result rendered through the live matchroom, without settling
+	# a match into the test save. Verify geometry, not only node existence.
+	game.set("clock_running",false)
+	var lobby := World.make_lobby(c,[],"MIRAGE",731,-1)
+	assert(not lobby.is_empty())
+	var sim := Sim.new()
+	var result := sim.start_match(c,"MIRAGE",731,lobby)
+	sim.play_round("BALANCED","AUTO")
+	game.set("room_result",result)
+	game.set("room_open",true)
+	game.set("match_busy",true)
+	game.set("room_round",1)
+	game.set("room_stage","LIVE")
+	game.set("section_preferences",{"MATCH":"BOARD"})
+	var scroll := game.get("page_scroll") as ScrollContainer
+	for resolution in [Vector2i(1920,1080),Vector2i(1280,720)]:
+		root.size=resolution
+		await process_frame
+		game.call("_show_page","FACEIT")
+		for frame in range(4):
+			await process_frame
+		var fixed := game.get("fixed_page_bar") as Control
+		assert(fixed.is_visible_in_tree() and not scroll.is_ancestor_of(fixed))
+		assert(scroll.size.y>180.0,"Pinned controls collapsed content at "+str(resolution))
+		for name in ["RoomTimeSpeed","RoomPause","RoomSimulateRemaining","PageSection_EVENTS"]:
+			var action := fixed.find_child(name,true,false) as Control
+			assert(action!=null and action.is_visible_in_tree())
+			assert(action.get_global_rect().end.y<=scroll.get_global_rect().position.y+1.0,"Action not pinned: "+name)
+		var board := body.find_child("FaceitLiveBoard",true,false) as Control
+		assert(board!=null and board.is_visible_in_tree())
+		assert(not scroll.get_h_scroll_bar().visible)
+		var cells: Array = game.get("room_cells")
+		assert(cells.size()==10)
+		var bottom := 0.0
+		for row in cells:
+			var player: Control = row[0]
+			assert(player.is_visible_in_tree())
+			bottom=maxf(bottom,player.get_global_rect().end.y)
+		print("MATCH GEOMETRY ",resolution," board_bottom=",bottom," viewport_bottom=",scroll.get_global_rect().end.y," board_height=",board.size.y," viewport_height=",scroll.size.y)
+		assert(bottom<=scroll.get_global_rect().end.y+2.0,"Scoreboard extends below visible viewport at "+str(resolution))
+		var events := fixed.find_child("PageSection_EVENTS",true,false) as Button
+		events.pressed.emit()
+		await process_frame
+		assert(not board.is_visible_in_tree())
+		assert((game.get("room_journal") as TextEdit).is_visible_in_tree())
+		assert((game.get("room_journal") as TextEdit).text.contains("R01"))
+		(fixed.find_child("PageSection_BOARD",true,false) as Button).pressed.emit()
+		await process_frame
+		assert(board.is_visible_in_tree())
+		if DisplayServer.get_name()!="headless":
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("res://test-output/compact-match-%dx%d.png" % [resolution.x,resolution.y])==OK)
+	game.set("match_busy",false)
+	game.set("room_open",false)
+	game.call("_show_page","FACEIT")
+	await process_frame
+	await process_frame
+	var find := body.find_child("FindMatch",true,false) as Button
+	assert(find!=null and find.is_visible_in_tree())
+	assert(find.get_global_rect().end.y<=scroll.get_global_rect().end.y)
+	game.call("_open_career_page","TRAINING")
+	await process_frame
+	await process_frame
+	assert((body.find_child("TrainingStart_AIM",true,false) as Button).is_visible_in_tree())
+	game.call("_open_career_page","CALENDAR")
+	await process_frame
+	await process_frame
+	assert((body.find_child("CalendarStartSimulation",true,false) as Button).is_visible_in_tree())
+	print("PASS: fixed match controls, all ten visible players at 1920x1080 and 1280x720, live tab updates, queue and career sections")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

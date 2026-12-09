@@ -187,7 +187,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	card.name = "FaceitProfileBanner"
 	var row := HBoxContainer.new()
 	card.add_child(row)
-	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(132,132)))
+	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(88,88)))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
@@ -216,7 +216,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		add.disabled = ui.match_busy or ui.activity_busy or (not friend and status != "PENDING" and not reason.is_empty())
 		add.tooltip_text = ui._t(reason) if not reason.is_empty() else ui._t(Rules.impression_label(ui.career,id))
 		buttons.add_child(add)
-	row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(300,132)))
+	row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(200,88)))
 
 static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
 	var layout := HFlowContainer.new()
@@ -518,7 +518,10 @@ static func dashboard(ui) -> void:
 	main.name = "FaceitPortalBanner"
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation",10)
-	ui.page_container.add_child(main)
+	ui._section_bar("FACEIT_HOME",[["QUEUE","Играть","Play"],["STATS","Статистика","Statistics"],["FRIENDS","Друзья","Friends"]],"QUEUE")
+	ui._section_content("QUEUE").add_child(main)
+	var stats_page: VBoxContainer = ui._section_content("STATS")
+	var friends_page: VBoxContainer = ui._section_content("FRIENDS")
 	var nav := HBoxContainer.new()
 	main.add_child(nav)
 	line(ui,nav,"CS2  ·  EU",14,WHITE,true)
@@ -538,7 +541,7 @@ static func dashboard(ui) -> void:
 	var strip := HBoxContainer.new()
 	strip.name = "FaceitSkillStrip"
 	strip.add_theme_constant_override("separation",8)
-	main.add_child(strip)
+	stats_page.add_child(strip)
 	var season := Rules.sync_season(c)
 	var season_card := panel(ui,strip,words(ui,"SEASON RANKING","РЕЙТИНГ СЕЗОНА"))
 	line(ui,season_card,"#%d  ·  %+d ELO" % [int(season["number"]),int(c["elo"])-int(season["own_start"])],20,WHITE,true)
@@ -567,7 +570,7 @@ static func dashboard(ui) -> void:
 	party.name = "FaceitPartyCard"
 	ui._build_faceit_party(party)
 	ui._build_map_cards(main)
-	var tiles := _flow(main)
+	var tiles := _flow(stats_page)
 	var latest := panel(ui,tiles,words(ui,"LATEST MATCH","ПОСЛЕДНИЙ МАТЧ"),190)
 	var last: Dictionary = c.get("last_match",{})
 	if last.is_empty():
@@ -588,8 +591,14 @@ static func dashboard(ui) -> void:
 		_trend(ui,perf,profile)
 	else:
 		line(ui,perf,words(ui,"Statistics unlock after your first completed match.","Статистика появится после первого завершённого матча."),12,MUTED)
-	_history_list(ui,main,profile)
-	_friends(ui,main)
+	_history_list(ui,stats_page,profile)
+	_friends(ui,friends_page)
+	# Keep the latest-match link visible on the Play tab without the full history.
+	if not last.get("lobby",{}).is_empty():
+		var recent_match := orange_button(ui,words(ui,"OPEN LAST MATCH","ПОСЛЕДНИЙ МАТЧ")+" · %d:%d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))],Callable(ui,"_open_previous_room"),false)
+		recent_match.disabled = ui.match_busy or ui.activity_busy
+		main.add_child(recent_match)
+	ui._finish_sections("QUEUE")
 
 static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dictionary, rank: int) -> void:
 	var card := panel(ui,parent,words(ui,"CURRENT GAME","СЕЙЧАС ИГРАЕТ В"))

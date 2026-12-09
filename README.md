@@ -314,3 +314,5 @@ Friends has separate incoming/outgoing tabs, distinct party invites, retained re
 
 ## Compact match and career navigation
 Matchroom score, tabs and live controls are pinned outside page scrolling. The scoreboard is the default, with separate teams, rounds, advanced statistics and post-match tabs; all match nodes stay live while hidden. Role confirmation stays pinned. Queue controls lead the FACEIT dashboard; training and calendar use dedicated sections, the live feed uses a responsive grid, and the friend composer precedes history. AIM no longer forces an oversized outer minimum height. Long data lists retain scrolling.
+
+The FACEIT dashboard has Play, Statistics and Friends sections; profile and social navigation remain pinned while long tables scroll. The fast career geometry regression renders a real simulated round and checks all ten player rows at 1920×1080 and 1280×720. Calendar week selection opens the plan editor; automatic redraws do not intentionally reset the current scroll position.

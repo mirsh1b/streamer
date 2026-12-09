@@ -852,7 +852,7 @@ func _section_content(id: String) -> VBoxContainer:
 	page_sections[id]=section
 	return section
 
-func _select_page_section(id: String) -> void:
+func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 	if not page_sections.has(id):
 		return
 	if section_key=="CALENDAR" and planner_running and id!="PLAN":
@@ -870,8 +870,9 @@ func _select_page_section(id: String) -> void:
 			FaceitPortal.decorate_button(self,button,key==id)
 		elif CyberDesign.enabled(active_page):
 			CyberDesign.action(button,key==id)
-	page_scroll.scroll_vertical = 0
-	page_scroll.set_deferred("scroll_vertical",0)
+	if reset_scroll:
+		page_scroll.scroll_vertical = 0
+		page_scroll.set_deferred("scroll_vertical",0)
 
 func _finish_sections(default_section: String) -> void:
 	var selected := str(section_preferences.get(section_key,default_section))
@@ -879,7 +880,7 @@ func _finish_sections(default_section: String) -> void:
 		selected = default_section
 	if section_key=="CALENDAR" and planner_running:
 		selected = "PLAN"
-	_select_page_section(selected)
+	_select_page_section(selected,false)
 
 func _faceit_jump_to(anchor: String) -> void:
 	var target := page_container.find_child(anchor,true,false) as Control
@@ -1313,6 +1314,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 
 
 func _run_match() -> void:
+	section_preferences["FACEIT_HOME"]="QUEUE"
 	if not FaceitAccounts.signed_in(career):
 		faceit_tab = "ACCOUNTS"
 		_show_page("FACEIT")
@@ -1495,10 +1497,12 @@ func _set_insist(value: bool) -> void:
 func _build_role_negotiation(parent: Control) -> void:
 	var map_name: String = pending_lobby["map"]
 	_add_page_header("FACEIT / PRE-MATCH", "Who goes where?", "%s · Negotiate your T role and CT position before warmup." % map_name)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",8)
+	row.add_theme_constant_override("v_separation",6)
 	parent.add_child(row)
 	var choices := _card(row, "YOUR REQUEST", "CHOOSE A ROLE AND CT POSITION", 0)
+	(choices.get_parent().get_parent() as Control).custom_minimum_size.x = 290
 	var personal: Dictionary = Roles.player_data(career)
 	var picker := OptionButton.new()
 	for role in Roles.ROLES:
@@ -1543,6 +1547,7 @@ func _build_role_negotiation(parent: Control) -> void:
 	confirm.name = "ConfirmMatchRoles"
 	fixed_page_bar.add_child(confirm)
 	var lineup := _card(row, "TEAM PLAN", "PREFERENCE / ASSIGNMENT / CT POSITION", 0)
+	(lineup.get_parent().get_parent() as Control).custom_minimum_size.x = 300
 	for p in pending_lobby["ours"]:
 		var id: String = p["id"]
 		var role: String = role_preview["roles"][id]
@@ -1635,7 +1640,7 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 	parent.add_child(group)
 	group.add_child(_label(heading, 10, MUTED, true))
 	var option := OptionButton.new()
-	option.custom_minimum_size.y = 36
+	option.custom_minimum_size.y = 30
 	for value in choices:
 		option.add_item(_t(str(value)))
 	option.select(maxi(0, current))
@@ -1646,6 +1651,8 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 
 func _build_match_controls(parent: Control) -> void:
 	var box := _match_panel(parent)
+	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_top",4)
+	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_bottom",4)
 	var controls := HFlowContainer.new()
 	controls.add_theme_constant_override("h_separation",6)
 	controls.add_theme_constant_override("v_separation",3)
@@ -1658,11 +1665,13 @@ func _build_match_controls(parent: Control) -> void:
 		room_buy = MatchSimulator.BUY_MODES[i]
 		_refresh_economy_preview())
 	room_pause_button = _button("RESUME" if room_paused else "PAUSE", Callable(self, "_toggle_room_pause"), false)
+	room_pause_button.name = "RoomPause"
 	room_pause_button.disabled = room_quick_sim
 	var actions := HBoxContainer.new()
 	controls.add_child(actions)
 	actions.add_child(room_pause_button)
 	var simulate := _button("SIMULATE REMAINING", Callable(self, "_simulate_remaining"), false)
+	simulate.name = "RoomSimulateRemaining"
 	simulate.disabled = room_quick_sim
 	actions.add_child(simulate)
 	room_economy_label = _label("", 12, TEXT, false)
@@ -1867,7 +1876,9 @@ func _request_rematch() -> void:
 	var previous: Dictionary = room_result.get("lobby", {})
 	var next := FaceitWorld.rematch(career, previous, true)
 	if next.is_empty():
-		page_container.add_child(_label("REMATCH UNAVAILABLE — players may be resting or unavailable.", 13, RED, true))
+		var warning := _label("REMATCH UNAVAILABLE — players may be resting or unavailable.",13,RED,true)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fixed_page_bar.add_child(warning)
 		return
 	room_open = false
 	match_busy = true
@@ -2122,7 +2133,8 @@ func _build_match_room() -> void:
 	summary.add_child(right)
 	room_phase_label = _label("MATCH FOUND",12,FACEIT_ORANGE,true)
 	room_phase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	header.add_child(room_phase_label)
+	room_phase_label.custom_minimum_size.x = 100
+	summary.add_child(room_phase_label)
 	var options := [["BOARD","Счёт","Scoreboard"],["OVERVIEW","Составы","Teams"],["EVENTS","Раунды","Rounds"]]
 	if not match_busy:
 		options.append(["STATS","Статистика","Advanced stats"])
@@ -2145,7 +2157,7 @@ func _build_match_room() -> void:
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board.add_child(room_note_label)
 	var overview := _section_content("OVERVIEW")
-	var match_side: VBoxContainer = FaceitPortal.room_overview(self,lobby,match_busy,overview)
+	FaceitPortal.room_overview(self,lobby,match_busy,overview)
 	var events := _section_content("EVENTS")
 	_build_round_timeline(events)
 	_build_round_journal(events)
@@ -3255,6 +3267,7 @@ func _select_planner_day(day: int) -> void:
 	if match_busy or activity_busy:
 		return
 	_pause_clock(false)
+	section_preferences["CALENDAR"]="PLAN"
 	planner_day = maxi(int(career["day"]),day)
 	calendar_week_offset = floori(float(planner_day-1)/7.0)-floori(float(int(career["day"])-1)/7.0)
 	_show_page("CALENDAR")
@@ -3392,6 +3405,7 @@ func _calendar_change_week(direction: int) -> void:
 	if match_busy or activity_busy or planner_running:
 		return
 	var earliest := -floori(float(int(career["day"])-1)/7.0)
+	section_preferences["CALENDAR"]="WEEK"
 	calendar_week_offset = 0 if direction==0 else clampi(calendar_week_offset+direction,earliest,522)
 	_pause_clock(false)
 	_show_page("CALENDAR")

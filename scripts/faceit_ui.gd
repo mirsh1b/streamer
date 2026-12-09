@@ -132,7 +132,7 @@ static func social(ui) -> void:
 	ui._add_page_header("FACEIT / SOCIAL", "Friends", "")
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
-	ui.page_container.add_child(tabs)
+	ui.fixed_page_bar.add_child(tabs)
 	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
 		var key := str(item[0])
 		var title: String = ui._t(str(item[1]))
