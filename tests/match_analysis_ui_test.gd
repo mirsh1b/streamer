@@ -138,12 +138,16 @@ func _run() -> void:
 	chemistry_button.pressed.emit()
 	await process_frame
 	await process_frame
-	var dialog:=game.find_child("ChemistryDialog",true,false) as AcceptDialog
+	var dialog:=game.find_child("ChemistryDialog",true,false) as Window
 	assert(dialog!=null and dialog.visible)
+	var close:=dialog.find_child("ChemistryClose",true,false) as Button
+	assert(close!=null and close.is_visible_in_tree() and not close.disabled)
+	assert(dialog.size.y<=470 and dialog.size.x<=640)
+	assert(Rect2(Vector2.ZERO,Vector2(dialog.size)).encloses(close.get_global_rect()))
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/match-analysis-chemistry.png")==OK)
-	dialog.confirmed.emit()
+	close.pressed.emit()
 	await process_frame
 	game.queue_free()
 	await process_frame
