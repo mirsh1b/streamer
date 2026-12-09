@@ -26,8 +26,21 @@ static func overall(data: Dictionary) -> float:
 
 # Lazy migration keeps old save files, old tests and standalone lineups compatible.
 static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
-	var existing: Dictionary = profile.get("development", {})
+	var existing: Dictionary = profile.get("development", {}) if profile.get("development", {}) is Dictionary else {}
 	if not existing.is_empty():
+		var base := clampf(float(profile.get("skill",34.0)),0.0,100.0)
+		for group in ["attributes","maps"]:
+			var values: Dictionary = existing.get(group,{}) if existing.get(group,{}) is Dictionary else {}
+			var keys: Array = MECHANICS+MENTAL if group=="attributes" else MAPS
+			for key in keys:
+				if not (values.get(key) is int or values.get(key) is float):
+					values[key] = base
+				else:
+					values[key] = clampf(float(values[key]),0.0,100.0)
+			existing[group] = values
+		for key in ["potential","consistency","age"]:
+			if not (existing.get(key) is int or existing.get(key) is float):
+				existing[key] = 60.0 if key=="consistency" else (20 if key=="age" else maxf(base,70.0))
 		_age_schema(existing, profile, identity)
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
@@ -149,7 +162,6 @@ static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: 
 
 static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
 	var data := ensure(profile)
-	# Existing Living World birthdays are authoritative; keep both views in sync.
 	var life: Dictionary = profile.get("career_life", {})
 	if not bool(data["is_player"]) and life.has("birth_day") and int(life["birth_day"]) != int(data["birth_day"]):
 		data["birth_day"] = int(life["birth_day"])

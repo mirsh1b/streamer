@@ -22,7 +22,7 @@ func _check(c: Dictionary) -> bool:
 	for kind in ["clubs", "mixes"]:
 		for tag in state[kind]:
 			var roster: Array = state[kind][tag]["roster"]
-			if not _require(roster.size() == 5, "Invalid roster size"):
+			if not _require((roster.size() >= 5 and roster.size() <= 7) if kind=="clubs" else roster.size()==5, "Invalid roster size"):
 				return false
 			for id in roster:
 				if not _require(index.has(id) and not assigned.has(id), "Missing or duplicate roster identity"):

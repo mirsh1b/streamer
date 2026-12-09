@@ -30,7 +30,7 @@ func _initialize() -> void:
 			for purchase in entry["purchases"]:
 				assert(int(purchase["cash_before"]) - int(purchase["spent"]) == int(purchase["cash_after_buy"]))
 				assert(int(purchase["cash_after_buy"]) >= 0 and int(purchase["cash_end"]) <= 16000)
-				assert(int(purchase["utility"]) <= 2)
+				assert(int(purchase["utility"]) <= (3 if board[int(purchase["player"])]["role"]=="SUPPORT" else 2))
 				if n == 1 or n == 13:
 					assert(int(purchase["cash_before"]) == 800 and purchase["weapon"] == "PISTOL")
 				if n >= 25 and (n - 25) % 3 == 0:

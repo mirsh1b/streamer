@@ -109,3 +109,7 @@ All nine clubs use six initially contracted persistent FACEIT NPC IDs, with one 
 ## Release checks
 
 Russian defaults for new UI preferences, English remains selectable. Shared Cyrillic font with Segoe UI on Windows and fallbacks. Release endurance checks 10,000 seeded matches in ten shards, 3,653 days of career calendar progression, annual reloads, three-slot recovery and both languages in UI smoke. Target-PC FPS and memory still require measurement.
+
+## Simulation foundation
+
+The pure match performance module centralizes weapon-specific mechanics, role contact frequency, decision power, headshot and duel probabilities. Match input snapshots isolate running matches from career changes. Partial attribute profiles are repaired while preserving valid values. Performance model revision 3 may change old deterministic spectator replays.
