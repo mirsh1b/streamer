@@ -39,6 +39,12 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 var aim_mode := "RIFLE"
+var aim_tab := "DUELS"
+var aim_history_filter := "ALL"
+var aim_history_index := -1
+var aim_history_page := 0
+var aim_return_page := "OVERVIEW"
+var aim_notice := ""
 var aim_opponent := ""
 var aim_busy_ids: Array = []
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
@@ -514,6 +520,10 @@ func _show_page(page_id: String) -> void:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
+	if page_id == "AIM" and changed_page:
+		aim_return_page = active_page if not active_page.is_empty() else "OVERVIEW"
+		clock_running = false
+		clock_accumulator = 0.0
 	active_page = page_id
 	if page_container == null:
 		return
@@ -2515,6 +2525,14 @@ func _refresh_clock() -> void:
 		calendar_energy_bar.value = float(s["energy"])
 	_refresh_time_controls()
 
+	if active_page == "AIM" and is_instance_valid(page_container):
+		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
+		if is_instance_valid(aim_energy):
+			aim_energy.text = ("Энергия %d/100" if ui_language=="ru" else "Energy %d/100") % int(s["energy"])
+		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
+		if is_instance_valid(aim_progress):
+			aim_progress.value = float(activity_progress)
+
 
 func _prune_guest_party() -> void:
 	for member in party_ids.duplicate():
@@ -2668,7 +2686,7 @@ func _timed_activity(kind: String, minutes: int) -> void:
 	activity_busy = true
 	activity_name = kind
 	activity_progress = 0
-	_show_page("CALENDAR")
+	_show_page("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR")
 	var remaining := minutes
 	while remaining > 0:
 		await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale)).timeout
@@ -3099,11 +3117,42 @@ func _social_filter_changed(value: String) -> void:
 func _apply_social_filter(_value: String = "") -> void:
 	_show_page("SOCIAL")
 
+func _aim_switch_tab(tab: String) -> void:
+	if match_busy or activity_busy or not tab in ["DUELS","CUPS","HISTORY","LADDER"]:
+		return
+	aim_tab = tab
+	page_scroll.set_deferred("scroll_vertical",0)
+	_show_page("AIM")
+
+func _aim_close() -> void:
+	if match_busy or activity_busy:
+		return
+	_show_page(aim_return_page if aim_return_page != "AIM" else "OVERVIEW")
+
+func _aim_filter_history(index: int) -> void:
+	var filters := ["ALL","RIFLE","PISTOL","AWP"]
+	if index < 0 or index >= filters.size():
+		return
+	aim_history_filter = filters[index]
+	aim_history_index = -1
+	aim_history_page = 0
+	_show_page("AIM")
+
+func _aim_pick_history(index: int) -> void:
+	aim_history_index = index
+	_show_page("AIM")
+
+func _aim_history_turn(delta: int) -> void:
+	aim_history_page = maxi(0,aim_history_page+delta)
+	aim_history_index = -1
+	_show_page("AIM")
+
 func _aim_select_mode(index: int) -> void:
 	if match_busy or activity_busy or index < 0 or index >= Aim.MODES.size():
 		return
 	aim_mode = Aim.MODES[index]
 	aim_opponent = ""
+	aim_notice = ""
 	_show_page("AIM")
 
 func _aim_find() -> void:
@@ -3111,6 +3160,7 @@ func _aim_find() -> void:
 		return
 	var ids := Aim.opponents(career, 1, randi(), aim_mode)
 	aim_opponent = str(ids[0]) if not ids.is_empty() else ""
+	aim_notice = ("Соперники сейчас недоступны." if ui_language=="ru" else "No available opponents right now.") if ids.is_empty() else ""
 	_show_page("AIM")
 
 func _aim_play(cup: bool = false) -> void:
@@ -3139,6 +3189,10 @@ func _aim_play(cup: bool = false) -> void:
 	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
 	aim_busy_ids.clear()
 	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
+	aim_tab = "HISTORY"
+	aim_history_filter = "ALL"
+	aim_history_page = 0
+	aim_history_index = 0
 	_finish_activity()
 
 func _aim_enter_cup() -> void:
