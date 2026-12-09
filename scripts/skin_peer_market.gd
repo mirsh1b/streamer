@@ -146,7 +146,7 @@ static func index(s: Dictionary,active: Dictionary,day: int) -> Dictionary:
 			var key := str(l.get("id",""))
 			if not f.is_empty() and key in f.get("ids",[]) and day>=int(l.get("expires",0)):
 				var scarce := int(s["stock"].get(key,0))<=2
-				var surplus := f["ids"].size()>=int(f.get("collection_goal",10))
+				var surplus: bool = f["ids"].size()>=int(f.get("collection_goal",10))
 				var urgent := int(f["balance"])<int(f.get("reserve",0))
 				var profitable := int(f.get("costs",{}).get(key,0))<=floori(float(quote(s,key))*0.95)
 				if (scarce or surplus or urgent) and (profitable or surplus or urgent or f["style"]!="TRADER"):
