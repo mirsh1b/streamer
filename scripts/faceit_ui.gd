@@ -663,6 +663,7 @@ static func _social_requests(ui,state: Dictionary,direction: String) -> void:
 			card.add_child(ui._label(("Завершено: день %d" if ui.ui_language=="ru" else "Resolved: day %d") % int(entry["resolved"]),11,MUTED,false))
 
 static func _social_invites(ui, state: Dictionary) -> void:
+	if state["invites"].is_empty() and not state["duel_offers"].is_empty(): ui.set_meta("SocialOffer",1)
 	var views := RuntimeUI.workspace_tabs(ui,ui.page_container,"SocialOffer",["Пати (%d)"%state["invites"].size(),"1×1 (%d)"%state["duel_offers"].size()] if ui.ui_language=="ru" else ["Party (%d)"%state["invites"].size(),"1v1 (%d)"%state["duel_offers"].size()])
 	var inbox: VBoxContainer = ui._card(views[0], "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
 	inbox.name = "SocialInvites"
@@ -1285,7 +1286,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		notice.add_child(ui._profile_button(id,str(p["name"]),24))
 		notice.add_child(ui._label(("ВЫЗВАЛ НА 1×1" if ui.ui_language=="ru" else "CHALLENGED YOU TO 1V1") if kind=="DUEL" else ("WANTS TO PLAY AGAIN" if kind=="PARTY" else "SENT YOU A FRIEND REQUEST"),12,GREEN,true))
 		notice.add_child(ui._label(str(offer.get("reason","MADE A GOOD IMPRESSION")),11,MUTED,false))
-		notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_set_social_tab").bind("INVITES" if kind in ["PARTY","DUEL"] else "INCOMING"),false))
+		notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
 		if not values.is_empty():

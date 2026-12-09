@@ -4647,6 +4647,10 @@ func _aim_find() -> void:
 	_save_faceit_social()
 	if active_page=="AIM": _show_page("AIM")
 
+func _open_duel_offers() -> void:
+	set_meta("SocialOffer",1)
+	_set_social_tab("INVITES")
+
 func _respond_duel_offer(id: String,accept: bool) -> void:
 	if match_busy or activity_busy or planner_running: return
 	if not accept:

@@ -336,6 +336,7 @@ func open_social_invites() -> void:
 	var c: Dictionary = game.get("career")
 	var social: Dictionary = c.get("faceit_social",{})
 	game.set("social_tab","INVITES" if not social.get("invites",[]).is_empty() or not social.get("duel_offers",{}).is_empty() else "INCOMING")
+	if social.get("invites",[]).is_empty() and not social.get("duel_offers",{}).is_empty(): game.set_meta("SocialOffer",1)
 	game.call("_show_page","SOCIAL")
 
 func refresh_status() -> void:

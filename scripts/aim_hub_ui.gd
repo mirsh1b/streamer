@@ -681,7 +681,7 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	detail.add_child(label(_localized(ui,"Victory","Победа") if bool(last.get("won",false)) else _localized(ui,"Defeat","Поражение"),17,tint))
 	if int(last.get("best_of",1))==3:
 		line(detail,_localized(ui,"Final · BO3","Финал · BO3"),_localized(ui,"Map %d · series %s","Карта %d · серия %s") % [int(last.get("series_map",1)),str(last.get("series_score",""))],ORANGE)
-	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else _localized(ui,"Cup • unchanged","Кубок • без изменений"),tint)
+	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else (_localized(ui,"Friendly duel • unchanged","Товарищеская дуэль • без изменений") if bool(last.get("friendly_challenge",false)) else _localized(ui,"Cup • unchanged","Кубок • без изменений")),tint)
 	line(detail,_localized(ui,"Round wins / losses","Раунды: победы / поражения"),"%d / %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))])
 	line(detail,_localized(ui,"Day","День"),str(int(last.get("day",1))))
 	detail.add_child(label(_localized(ui,"ROUND TIMELINE","ХРОНОЛОГИЯ РАУНДОВ"),13,MUTED))

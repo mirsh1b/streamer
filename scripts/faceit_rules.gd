@@ -1315,7 +1315,7 @@ static func decline_duel_offer(c: Dictionary,id: String) -> bool:
 static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomNumberGenerator, rival: bool = false) -> void:
 	var s := social(career)
 	var day := int(career["day"])
-	if _blocked(s,id) or id in s["muted"] or int(s["social_offer_count"]) >= 2 or day < int(s["invite_cooldown"].get(id,0)):
+	if _blocked(s,id) or id in s["muted"] or int(s["social_offer_count"]) >= 2 or day < int(s["invite_cooldown"].get(id,0)) or s["duel_offers"].has(id) or day<int(s["opponent_contact_until"].get(id,0)):
 		return
 	var current := _memory(career,s,id)
 	var interest := _interest(career,s,id)

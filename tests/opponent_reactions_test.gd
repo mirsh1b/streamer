@@ -75,5 +75,9 @@ func _initialize() -> void:
 	assert(Rules.social(restored)["duel_offers"].has(id))
 	Rules.set_restriction(restored,id,"blocked",true)
 	assert(not Rules.social(restored)["duel_offers"].has(id))
+	var restored_state := Rules.social(c)
+	restored_state["duel_offers"][id]={"expires":int(c["day"])+1,"mode":"RIFLE"}
+	c["day"]+=1
+	assert(not Rules.social(c)["duel_offers"].has(id))
 	print("PASS opponent party, real unranked duel, no repeat reward, weak match gate, persistent invitations, block")
 	quit()

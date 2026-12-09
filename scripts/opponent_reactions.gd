@@ -24,7 +24,7 @@ static func standout(result: Dictionary) -> Dictionary:
 	var row: Dictionary = {}
 	for p in result.get("scoreboard",[]):
 		if p.get("id","")=="you": row=p; break
-	var rounds := result.get("rounds",[]).size()
+	var rounds: int = result.get("rounds",[]).size()
 	if row.is_empty() or rounds<12: return {}
 	var kills := int(row.get("kills",0))
 	var deaths := int(row.get("deaths",0))
