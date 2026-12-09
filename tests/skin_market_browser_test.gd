@@ -40,8 +40,23 @@ func _run() -> void:
 	assert(page.find_child("SkinMarketGrid",true,false).get_child_count()>0)
 	var c: Dictionary = game.get("career")
 	var key := str(Catalog.ITEMS[0]["id"])
-	c["pro_career"]["balance"]=Market.price(c,key)+10000
-	assert(Market.buy(c,key))
+	var quote := Market.price(c,key)
+	c["pro_career"]["balance"]=quote+10000
+	search.text=str(Market.item(key)["name"])
+	search.text_changed.emit(search.text)
+	var action := page.find_child("SkinMarketTradeAction",true,false) as Button
+	assert(action!=null and not action.disabled)
+	action.pressed.emit()
+	c["skin_market"]["prices"][key]=quote+1
+	page.call("_trade")
+	assert(Market.wallet(c)==quote+10000 and not key in c["skin_market"]["own"])
+	c["skin_market"]["prices"][key]=quote
+	page.call("refresh")
+	action=page.find_child("SkinMarketTradeAction",true,false) as Button
+	action.pressed.emit()
+	page.call("_trade")
+	(page.get("confirm") as ConfirmationDialog).hide()
+	assert(Market.wallet(c)==10000 and key in c["skin_market"]["own"])
 	page.call("_view","history")
 	assert(page.get("market_view")=="history" and c["skin_market"]["player_history"].size()>0)
 	page.call("_view","market")

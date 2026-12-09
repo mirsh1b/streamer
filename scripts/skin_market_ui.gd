@@ -40,6 +40,7 @@ var last_day := -1
 var page_grid: GridContainer
 var facet_panel: PanelContainer
 var inspection_panel: PanelContainer
+var inspector_footer: VBoxContainer
 var rarity_picker: OptionButton
 var price_min: SpinBox
 var price_max: SpinBox
@@ -218,7 +219,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation",12)
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	if embedded: body.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y-330.0,300.0,610.0)
+	if embedded: body.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y-440.0,280.0,660.0)
 	root.add_child(body)
 	facet_panel=PanelContainer.new()
 	facet_panel.name="SkinMarketFilters"
@@ -268,11 +269,15 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	reset.text=loc("Сбросить фильтры","Reset filters")
 	reset.pressed.connect(_reset_filters)
 	facets.add_child(reset)
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(center)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	center.add_child(scroll)
 	inspection_panel=PanelContainer.new()
 	inspection_panel.name="SkinMarketInspectorPanel"
 	inspection_panel.add_theme_stylebox_override("panel",_surface(PANEL,EDGE,10,12))
@@ -284,17 +289,23 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	var inspect_scroll := ScrollContainer.new()
 	inspect_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	inspect_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	inspection_panel.add_child(inspect_scroll)
+	var inspect_stack := VBoxContainer.new()
+	inspect_stack.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	inspection_panel.add_child(inspect_stack)
+	inspect_stack.add_child(inspect_scroll)
 	inspector=VBoxContainer.new()
 	inspector.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	inspector.add_theme_constant_override("separation",8)
 	inspect_scroll.add_child(inspector)
+	inspector_footer=VBoxContainer.new()
+	inspector_footer.add_theme_constant_override("separation",4)
+	inspect_stack.add_child(inspector_footer)
 	list=VBoxContainer.new()
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation",8)
 	scroll.add_child(list)
 	var paging := HBoxContainer.new()
-	root.add_child(paging)
+	center.add_child(paging)
 	prev_button = Button.new()
 	prev_button.text = "‹"
 	prev_button.pressed.connect(func():
@@ -433,7 +444,7 @@ func refresh() -> void:
 	var grid := GridContainer.new()
 	grid.name="SkinMarketGrid"
 	var available := layout_width-(200.0 if wide_layout else 0.0)-(310.0 if not compact_layout else 0.0)-70.0
-	grid.columns=clampi(floori(available/165.0),2,4 if layout_width>=1550.0 else 3)
+	grid.columns=clampi(floori(available/200.0),2,4 if layout_width>=1850.0 else 3)
 	page_grid=grid
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
@@ -474,9 +485,10 @@ func _skin_texture(id: String) -> Texture2D:
 	return load(path) as Texture2D if not path.is_empty() else null
 
 func _show_item(ids: Array) -> void:
-	for child in inspector.get_children():
-		inspector.remove_child(child)
-		child.queue_free()
+	for target in [inspector,inspector_footer]:
+		for child in target.get_children():
+			target.remove_child(child)
+			child.queue_free()
 	if selected_id.is_empty():
 		inspector.add_child(_label(loc("Выбери предмет","Select an item"),16,MUTED))
 		return
@@ -515,7 +527,7 @@ func _show_item(ids: Array) -> void:
 		chart.setup(samples)
 		inspector.add_child(chart)
 	else:
-		var note := _label(loc("График появится после двух завершённых игровых дней. Старые цены не выдумываются.","Chart appears after two completed game days. No invented past prices."),12,MUTED)
+		var note := _label(loc("История начнёт отображаться после двух завершённых игровых дней.","History appears after two completed game days."),12,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		inspector.add_child(note)
 	if owns():
@@ -527,12 +539,12 @@ func _show_item(ids: Array) -> void:
 		action.add_theme_color_override("font_color",Color("#11170a"))
 		action.disabled=market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
 		action.pressed.connect(_confirm.bind(id))
-		inspector.add_child(action)
+		inspector_footer.add_child(action)
 		if market_view=="inventory":
-			inspector.add_child(_label(loc("Мгновенная продажа · комиссия 5%","Instant sale · 5% fee"),12,MUTED))
+			inspector_footer.add_child(_label(loc("Мгновенная продажа · комиссия 5%","Instant sale · 5% fee"),12,MUTED))
 		elif action.disabled:
 			var reason := loc("Уже в коллекции","Already owned") if ids.has(id) else (loc("Нет в наличии","Sold out") if Market.stock(ui.career,id)<=0 else loc("Недостаточно денег","Insufficient funds"))
-			inspector.add_child(_label(reason,12,MUTED))
+			inspector_footer.add_child(_label(reason,12,MUTED))
 	if market_view=="market":
 		inspector.add_child(HSeparator.new())
 		inspector.add_child(_label(loc("Предложения от игроков","Player offers"),15,INK))
@@ -844,7 +856,7 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	var row := Market.item(id)
 	var tile := Button.new()
 	tile.name="SkinTile_"+id
-	tile.custom_minimum_size=Vector2(130,166)
+	tile.custom_minimum_size=Vector2(145,182)
 	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var selected := id==selected_id
@@ -866,7 +878,7 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	content.offset_bottom=-8
 	var picture := TextureRect.new()
 	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	picture.custom_minimum_size.y=76
+	picture.custom_minimum_size.y=96
 	picture.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
