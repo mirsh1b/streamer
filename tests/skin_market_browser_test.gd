@@ -11,7 +11,7 @@ func _run() -> void:
 	saves.set("save_path",path)
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	assert(file!=null)
-	file.store_string(JSON.stringify({"player_name":"SkinBrowserQA","elo":1550,"day":12}))
+	file.store_string(JSON.stringify({"player_name":"SkinBrowserQA","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
 	file.close()
 	root.size=Vector2i(1280,720)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control

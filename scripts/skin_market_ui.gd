@@ -58,7 +58,7 @@ const KINDS := ["","rifle","awp","pistol","smg","heavy","knife","gloves"]
 
 static func open_profile(host,p: Dictionary) -> void:
 	if host.match_busy or host.activity_busy or host.room_open or host.planner_running: return
-	if host.get_node_or_null("SkinCollection") != null: return
+	if host.get_node_or_null("SkinCollection") != null or host.get_node_or_null("PlayerRoleChoice") != null: return
 	var window := Window.new()
 	window.name = "SkinCollection"
 	window.title = "SKIN / MARKET · Инвентарь" if host.ui_language=="ru" else "SKIN / MARKET · Inventory"
