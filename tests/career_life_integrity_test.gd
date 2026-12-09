@@ -1,0 +1,28 @@
+extends SceneTree
+const Activity = preload("res://scripts/npc_activity.gd")
+const Schema = preload("res://scripts/save_schema.gd")
+const Parties = preload("res://scripts/npc_parties.gd")
+
+func _initialize() -> void:
+	var p := {"id":"npc_0101"}
+	var sum := 0
+	var phases := {}
+	for day in range(1,169):
+		var focus := Activity.training_focus(p,day)
+		assert(focus in [-1,0,1])
+		sum+=focus
+		phases[focus]=int(phases.get(focus,0))+1
+	assert(sum==0 and phases[-1]==56 and phases[0]==56 and phases[1]==56)
+	var a := {"id":"a","career_life":{"relations":{"b":9,"retired":5,"a":8},"social_bonds":{"b":{"trust":120,"tension":null,"games":5,"wins":99,"status":"FRIEND"},"retired":{},"a":{}}}}
+	var b := {"id":"b","career_life":{"relations":{"a":9},"social_bonds":{"a":{"trust":120,"tension":null,"games":5,"wins":99,"status":"FRIEND"}}}}
+	var c := Schema.normalize({"player_name":"LifeProbe","elo":1500,"faceit_players":[a,b]})
+	var players: Array=c["faceit_players"]
+	var life: Dictionary=players[0]["career_life"]
+	assert(life["relations"].size()==1 and life["social_bonds"].size()==1)
+	assert(life["social_bonds"]["b"]["wins"]==5 and life["social_bonds"]["b"]["tension"]==0)
+	assert(Parties.friends(players[0],players[1]))
+	assert(Parties.bond(players[0],players[1])["trust"]==100)
+	Schema.prune_npc_contacts({"a":players[0]})
+	assert(life["social_bonds"].is_empty() and life["relations"].is_empty())
+	print("PASS: balanced NPC career focus, corrupt relationship migration and retired contact cleanup")
+	quit()

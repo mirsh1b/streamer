@@ -164,6 +164,13 @@ static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0,
 	var result := commitment(c,Accounts.owner(c,id),day,minute,background)
 	return "PLAYER BUSY" if not result.is_empty() and Accounts.owner_id(id)!=id else result
 
+# One low, normal and high focus phase per 168-day cycle. The identity
+# offset prevents the whole ladder from improving or stagnating together.
+static func training_focus(p: Dictionary,day: int) -> int:
+	var phase := personal_roll(p,"career-focus-phase",3)
+	var offset := personal_roll(p,"career-focus-offset",56)
+	return posmod(floori(float(day+offset-1)/56.0)+phase,3)-1
+
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	if not commitment(c,p,day,0,true).is_empty():
 		return false
@@ -171,6 +178,7 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 		return false
 	var kind := category(p)
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
+	chance = clampi(chance+training_focus(p,day)*10,10,95)
 	return _roll(p,day,"training")<chance
 
 # Fictional, stable individual queue schedules with overnight wraparound.

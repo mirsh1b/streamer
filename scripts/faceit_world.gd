@@ -787,9 +787,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var deltas := Balance.npc_deltas(a, b, int(result["elo_delta"]))
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
-		Life.social_match(aa, bb, won, rng)
+		Life.social_match(aa, bb, won, rng,career,day)
 		if not group_parties[n].is_empty():
-			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons)
+			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
 		var report_rows := {}
 		var rounds := int(result["round_count"])
 		round_total += rounds
@@ -904,7 +904,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 			if by_id.has(id):
 				teams[side].append(by_id[id])
 	if not teams[0].is_empty() and not teams[1].is_empty():
-		Life.social_match(teams[0],teams[1],won,rng)
+		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> void:

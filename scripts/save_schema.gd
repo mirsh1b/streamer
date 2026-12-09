@@ -47,6 +47,9 @@ static func normalize(data: Dictionary) -> Dictionary:
 		p["elo"] = maxi(400, int(p["elo"]))
 		p["history"] = dictionary_rows(p["history"])
 		players.append(p)
+	var identities := {}
+	for p in players: identities[str(p["id"])]=p
+	normalize_npc_contacts(identities)
 	c["faceit_players"] = players
 	# A complete match report is needed for replay. Incomplete legacy reports
 	# are retained separately, and the career's counters/history remain intact.
@@ -255,3 +258,37 @@ static func normalize_mail(value: Variant,day: int) -> Dictionary:
 	for k in s["salary_by_club"].keys():
 		if not compatible(s["salary_by_club"][k],0): s["salary_by_club"].erase(k)
 	return s
+
+# Active contacts never refer to a recycled population slot. Archived NPC
+# profiles remain untouched, including their career and relationship history.
+static func prune_npc_contacts(by_id: Dictionary) -> void:
+	for id in by_id:
+		var life: Dictionary = by_id[id].get("career_life",{})
+		for key in ["relations","social_bonds"]:
+			var records = life.get(key,{})
+			if not records is Dictionary: continue
+			for other in records.keys():
+				if other==id or not by_id.has(other): records.erase(other)
+
+static func normalize_npc_contacts(by_id: Dictionary) -> void:
+	prune_npc_contacts(by_id)
+	for id in by_id:
+		var life: Dictionary = by_id[id]["career_life"]
+		# Empty life is initialized by LivingWorld, not by the save schema.
+		if life.is_empty(): continue
+		fill(life,{"relations":{},"social_bonds":{}})
+		for other in life["relations"].keys():
+			var raw = life["relations"][other]
+			if not compatible(raw,0) or int(raw)==0: life["relations"].erase(other)
+			else: life["relations"][other]=clampi(int(raw),-10,10)
+		for other in life["social_bonds"].keys():
+			var row = life["social_bonds"][other]
+			if not row is Dictionary:
+				life["social_bonds"].erase(other)
+				continue
+			fill(row,{"trust":40,"tension":0,"games":0,"wins":0,"conflicts":0,"last_day":0,"cooldown":0,"since":0,"status":"CONTACT"})
+			for field in ["games","conflicts","last_day","cooldown","since"]: row[field]=maxi(0,int(row[field]))
+			row["trust"]=clampi(int(row["trust"]),0,100)
+			row["tension"]=clampi(int(row["tension"]),0,100)
+			row["wins"]=clampi(int(row["wins"]),0,int(row["games"]))
+			if row["status"] not in ["CONTACT","FRIEND","FORMER"]: row["status"]="CONTACT"

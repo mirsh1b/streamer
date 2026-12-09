@@ -203,27 +203,34 @@ static func _link(a: Dictionary, b: Dictionary, delta: int) -> void:
 		ar[bid] = score
 		br[aid] = score
 
-static func social_match(a: Array, b: Array, won: bool, rng: RandomNumberGenerator) -> void:
+static func social_match(a: Array, b: Array, won: bool, rng: RandomNumberGenerator, c: Dictionary = {}, day: int = -1) -> void:
+	if a.is_empty() or b.is_empty(): return
 	for team in [a, b]:
 		var other: Array = b if team == a else a
 		for i in range(team.size()):
 			var teammate: Dictionary = team[(i + 1) % team.size()]
 			if rng.randf() < 0.35:
-				_link(team[i], teammate, 1 if won == (team == a) or rng.randf() < 0.55 else -1)
+				var delta := 1 if won == (team == a) or rng.randf() < 0.55 else -1
+				if c.is_empty(): _link(team[i],teammate,delta)
+				else: _social_link(c,team[i],teammate,delta,day if day>=0 else int(c.get("day",1)))
 			if rng.randf() < 0.20:
-				_link(team[i], other[rng.randi_range(0, other.size() - 1)], -1 if rng.randf() < 0.7 else 1)
+				var opponent: Dictionary = other[rng.randi_range(0,other.size()-1)]
+				var delta := -1 if rng.randf()<0.7 else 1
+				if c.is_empty(): _link(team[i],opponent,delta)
+				else: _social_link(c,team[i],opponent,delta,day if day>=0 else int(c.get("day",1)))
 
 static func _social_link(c: Dictionary, a: Dictionary, b: Dictionary, delta: int, day: int, played: bool=false, won: bool=false) -> void:
 	var event := NPCParties.interact(a,b,day,delta,played,won)
 	if delta!=0:
 		_link(a,b,delta)
 	if event in ["FRIEND","FORMER"]:
-		var state := ensure(c)
+		var state: Dictionary = c.get("living_world",{})
+		if not state.get("events") is Array: return
 		var message := "%s added %s to friends." if event=="FRIEND" else "%s removed %s from friends."
 		_note(state,a,day,message % [a["name"],b["name"]])
 		_note(state,b,day,message % [b["name"],a["name"]])
 
-static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, known_players: Dictionary = {}) -> void:
+static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, known_players: Dictionary = {}, day: int = -1) -> void:
 	if lobby.get("party_groups",[]).is_empty():
 		return
 	var by_id := index(c) if known_players.is_empty() else known_players
@@ -236,15 +243,15 @@ static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: Random
 		var victory := won == own.has(str(group[0]))
 		for i in range(group.size()):
 			for j in range(i+1,group.size()):
-				var a := str(group[i])
-				var b := str(group[j])
+				var a := Schema.live_owner(str(group[i]))
+				var b := Schema.live_owner(str(group[j]))
 				if not by_id.has(a) or not by_id.has(b):
 					continue
 				var person: Dictionary = by_id[a]
 				var mate: Dictionary = by_id[b]
 				var stress := float(posmod((a+"/"+b).hash(),100))/100.0
 				var delta := 1 if victory else (-2 if rng.randf()<0.12+stress*0.18 else 0)
-				_social_link(c,person,mate,delta,int(c.get("day",1)),true,victory)
+				_social_link(c,person,mate,delta,day if day>=0 else int(c.get("day",1)),true,victory)
 
 # Sparse, deterministic social activity. Preserve close friendships and let
 # acquaintances slowly grow or former friends reconcile after cooling down.
@@ -289,6 +296,7 @@ static func _dissolve(s: Dictionary, by_id: Dictionary, id: String, day: int) ->
 		return
 	var mix: Dictionary = s["mixes"][id]
 	for member in mix["roster"]:
+		if not by_id.has(member): continue
 		var p: Dictionary = by_id[member]
 		p["career_life"]["mix"] = ""
 		_note(s, p, day, "%s disbanded." % mix["name"])
@@ -299,7 +307,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 	for id in s["mixes"].keys():
 		var mix: Dictionary = s["mixes"][id]
 		var members: Array = mix["roster"]
-		if members.size() != 5 or (day - int(mix["created"]) >= 21 and rng.randf() < 0.10):
+		if members.size() != 5 or not members.all(func(member: Variant) -> bool: return by_id.has(member)) or (day - int(mix["created"]) >= 21 and rng.randf() < 0.10):
 			_dissolve(s, by_id, str(id), day)
 	if s["mixes"].size() >= MAX_MIXES:
 		return
@@ -335,7 +343,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		s["mixes"][id] = {"name": name, "roster": roster, "created": day, "maps": 0, "wins": 0}
 		s["created"] = int(s["created"]) + 1
 
-static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator) -> void:
+static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}) -> void:
 	var ids: Array = s["mixes"].keys()
 	var jobs: Array = []
 	var fixtures: Array = []
@@ -370,7 +378,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			life["amateur_maps"] = int(life.get("amateur_maps", 0)) + 1
 			life["amateur_rating_sum"] = float(life.get("amateur_rating_sum", 0.0)) + float(row["rating"])
 			Form.update(person,"MATCH",day,float(row["rating"]),won==(int(row["team"])==0),int(result["round_count"]),true)
-		social_match(fixture["aa"], fixture["bb"], won, rng)
+		social_match(fixture["aa"], fixture["bb"], won, rng,c,day)
 
 static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 	var s := ensure(c)
@@ -423,9 +431,10 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 	Market.advance(c,day)
 	if Generations.review(c, day, excluded) > 0:
 		by_id = index(c)
+		Schema.prune_npc_contacts(by_id)
 	if day % 7 == 0:
 		_review_mixes(s, by_id, day, rng, c)
-		_mix_fixtures(s, by_id, day, rng)
+		_mix_fixtures(s, by_id, day, rng,c)
 	social_day(c,day)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1
