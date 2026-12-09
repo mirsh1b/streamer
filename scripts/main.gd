@@ -1526,8 +1526,32 @@ func _run_match() -> void:
 				_show_page("FACEIT")
 			_offer_match(token)
 			return
+	# Keep searching against the actual simulated population. Advance in small
+	# occupied intervals so live matches finish and daily schedules progress.
+	pending_lobby = {}
+	var waited_minutes := 0
+	while waited_minutes<60:
+		await get_tree().create_timer(2.0 * match_pacing_scale).timeout
+		if token!=queue_generation or not match_busy:
+			return
+		if not Calendar.reason(career,"FACEIT").is_empty():
+			break
+		_advance_clock(3,true,queued_party)
+		waited_minutes += 3
+		if token!=queue_generation or not match_busy:
+			return
+		match_status = ("Поиск · ожидание игроков · %d игровых мин" if ui_language=="ru" else "Searching · waiting for players · %d career min")%waited_minutes
+		if is_instance_valid(match_status_label):
+			match_status_label.text = match_status
+		pending_lobby = FaceitWorld.make_lobby(career,queued_party,queued_map,-1,int(ranges[-1]))
+		if pending_lobby.get("ours",[]).size()==5 and pending_lobby.get("theirs",[]).size()==5:
+			if active_page=="FACEIT":
+				_show_page("FACEIT")
+			_offer_match(token)
+			return
+		pending_lobby = {}
 	_cancel_search()
-	match_status = "Not enough available players. Try again later."
+	match_status = "Поиск завершён: нет подходящего матча." if ui_language=="ru" else "Search ended: no suitable match."
 	_show_page(active_page)
 
 
