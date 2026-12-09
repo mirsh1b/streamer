@@ -2,6 +2,7 @@ extends SceneTree
 
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Balance = preload("res://scripts/elo_balance.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Cups = preload("res://scripts/tournaments.gd")
@@ -35,8 +36,12 @@ func _initialize() -> void:
 	_check(c)
 	var p: Dictionary = World.profile(c, "npc_0000")
 	var before := int(p["matches"])
+	var initial := Balance.snapshot(c["faceit_players"])
 	c["day"] = 2
 	World.advance_world(c)
+	var daily := Balance.snapshot(c["faceit_players"])
+	assert(int(initial["total_elo"]) == int(daily["total_elo"]), "Daily background Elo must be conserved.")
+	print("BALANCE day 2: ", daily)
 	assert(int(p["matches"]) in [before,before+1])
 	assert(int(p["condition"]["steps"]) == 1)
 	var after := int(p["matches"])

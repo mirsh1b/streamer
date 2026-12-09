@@ -3,10 +3,32 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Balance = preload("res://scripts/elo_balance.gd")
 
 func _initialize() -> void:
 	var career := Data.fresh_career()
 	World.ensure_world(career)
+	assert(Balance.snapshot(career["faceit_players"])["bands"] == Balance.TARGET)
+	var existing: Dictionary = career["faceit_players"][0]
+	existing["elo"] = 1234
+	World.ensure_world(career)
+	assert(int(existing["elo"]) == 1234, "Existing career must not be reseeded.")
+	existing["elo"] = 740
+	var winners: Array = []
+	var losers: Array = []
+	for i in range(5):
+		winners.append({"id": "w%d" % i, "elo": 600})
+		losers.append({"id": "l%d" % i, "elo": 400 if i == 0 else 410})
+	for delta in [25, -25, 1, -1]:
+		var changes := Balance.npc_deltas(winners, losers, delta)
+		var total := 0
+		for p in winners + losers:
+			var change := int(changes[p["id"]])
+			total += change
+			assert(int(p["elo"]) + change >= 400)
+		assert(total == 0, "NPC-only Elo must be conserved.")
+	assert(int(Balance.npc_deltas(winners, losers, 25)["w0"]) == 8)
+	print("BALANCE initial bands: ", Balance.snapshot(career["faceit_players"]))
 	assert(Rules.level(500)==1 and Rules.level(501)==2)
 	assert(Rules.level(750)==2 and Rules.level(751)==3)
 	assert(Rules.level(2000)==9 and Rules.level(2001)==10)

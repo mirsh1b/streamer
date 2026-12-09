@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Balance = preload("res://scripts/elo_balance.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -50,6 +51,7 @@ static func ensure_world(career: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
+	var pro_tiers := {}
 	for nickname in SQUAD_NAMES:
 		names.append(nickname)
 	for division in GameData.scene_rosters():
@@ -57,6 +59,7 @@ static func ensure_world(career: Dictionary) -> void:
 			for nickname in team["players"]:
 				if not names.has(str(nickname)):
 					names.append(str(nickname))
+					pro_tiers[str(nickname)] = str(division["tier"])
 	var used := {}
 	for nickname in names:
 		used[nickname] = true
@@ -68,23 +71,10 @@ static func ensure_world(career: Dictionary) -> void:
 			used[candidate] = true
 			names.append(candidate)
 	var generated: Array = []
+	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
 	for i in range(POPULATION):
-		var elo: int
-		if i < 4:
-			elo = [740, 670, 790, 710][i]
-		elif i < 45:
-			elo = rng.randi_range(1900, 3200)
-		else:
-			var percentile := float(i - 45) / float(POPULATION - 46)
-			# Long high-Elo tail; most players cluster in levels 3–8.
-			if percentile < 0.015:
-				elo = rng.randi_range(3000, 4200)
-			elif percentile < 0.13:
-				elo = rng.randi_range(2001, 2999)
-			else:
-				elo = clampi(roundi(rng.randfn(1160.0, 390.0)), 400, 2000)
-		elo = maxi(FLOOR, elo)
-		var skill := clampf(25.0 + float(elo - FLOOR) / 55.0 + rng.randf_range(-6.0, 6.0), 15.0, 99.0)
+		var elo := int(ratings[i])
+		var skill := clampf(Balance.baseline_skill(elo) + rng.randf_range(-6.0, 6.0), 15.0, 98.0)
 		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": rng.randi_range(20, 2500), "history": []}
 		for j in range(20):
 			var kills := clampi(roundi(rng.randfn(13.0 + skill * 0.09, 5.0)), 0, 40)
@@ -432,9 +422,13 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 		var theirs := average(b)
 		var performance_gap := 0.0
 		for i in range(5):
-			performance_gap += Life.strength(a[i]) - Life.strength(b[i])
+			# Elo expectation already includes rating; use only ability above/below that expectation.
+			var a_residual := Form.effective_ovr(float(a[i]["skill"]), Form.ensure(a[i])) - Balance.baseline_skill(int(a[i]["elo"]))
+			var b_residual := Form.effective_ovr(float(b[i]["skill"]), Form.ensure(b[i])) - Balance.baseline_skill(int(b[i]["elo"]))
+			performance_gap += a_residual - b_residual
 		var won := rng.randf() < clampf(expected(ours, theirs) + performance_gap / 650.0, 0.12, 0.88)
 		var delta := reward(ours, theirs, won)
+		var deltas := Balance.npc_deltas(a, b, delta)
 		Life.social_match(a, b, won, rng)
 		var rounds := rng.randi_range(16, 24)
 		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
@@ -445,7 +439,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
 			for i in range(5):
 				var entry := _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds)
-				_append(team[i], entry, delta if is_ours else -delta)
+				_append(team[i], entry, int(deltas[str(team[i]["id"])]))
 				Form.update(team[i],"MATCH",day,float(entry["rating"]),bool(entry["won"]),rounds,true)
 				Roles.experience(team[i], str(team[i]["preferred_role"]), 0.1)
 				if int(team[i]["matches"]) % 20 == 0:
@@ -498,6 +492,13 @@ static func settle_live(career: Dictionary, result: Dictionary) -> void:
 	for p in career["faceit_players"]:
 		by_id[p["id"]] = p
 	var delta := int(result["elo_delta"])
+	var teams := [[], []]
+	for row in result["scoreboard"]:
+		var id := str(row["id"])
+		if by_id.has(id):
+			teams[int(row["team"])].append(by_id[id])
+	# A complete spectator lobby has ten persistent NPCs.
+	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
 		if not by_id.has(id):
@@ -506,7 +507,7 @@ static func settle_live(career: Dictionary, result: Dictionary) -> void:
 		var side_a := int(row["team"]) == 0
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
-		_append(by_id[id], entry, delta if side_a else -delta)
+		_append(by_id[id], entry, int(deltas.get(id, 0)))
 		Form.update(by_id[id],"MATCH",int(career["day"]),float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
 		Roles.experience(by_id[id], str(row["role"]), 0.1)
 		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)

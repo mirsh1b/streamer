@@ -113,3 +113,9 @@ Russian defaults for new UI preferences, English remains selectable. Shared Cyri
 ## Simulation foundation
 
 The pure match performance module centralizes weapon-specific mechanics, role contact frequency, decision power, headshot and duel probabilities. Match input snapshots isolate running matches from career changes. Partial attribute profiles are repaired while preserving valid values. Performance model revision 3 may change old deterministic spectator replays.
+
+## Simulation balance (phase 1)
+
+New careers seed 1,000 NPCs into exact initial Elo bands: 180 (400–799), 290 (800–1199), 250 (1200–1599), 150 (1600–1999), 85 (2000–2499), 35 (2500–2999), 10 (3000+). Named professionals draw from the appropriate higher bands; the four original friends retain their original ratings. Existing saves are not reseeded. Starting ability follows a shared Elo-to-skill baseline with individual variation. Background win probability uses ability relative to rating instead of counting Elo twice. NPC-only background and spectator matches conserve Elo, even at the 400 floor; player-involved matches retain their existing K=50 behavior. The starting distribution is not an enforced quota and can evolve naturally.
+
+Existing FACEIT and living-world CI tests check initial bands, floor settlement, save compatibility and daily conservation. For a longer diagnostic run, use `godot --headless --path . --script res://tests/simulation_balance_test.gd -- --days=730`. It reports actual rating bands, mean and median Elo, max, floor population and mean skill at monthly intervals; a 30-day run is the default. This is a world-only stress test, not a full player-career or club-economy simulation.
