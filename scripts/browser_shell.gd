@@ -14,7 +14,13 @@ const SITES := {
 	"settings": ["MENU", "Настройки", "Settings"]
 }
 const ROUTES := {"OVERVIEW":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"home","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
-const VIEW_FIELDS := ["faceit_tab","aim_tab","social_tab","social_contact_id","profile_id","profile_tab","profile_return","ladder_filter","ladder_sort","ladder_search","ladder_page","stats_page"]
+const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_mode":"RIFLE","aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0}
+const VIEW_FIELDS := {"FACEIT":["faceit_tab"],"AIM":["aim_tab","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"]}
+const VIEW_ENUMS := {"faceit_tab":["PLAY","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"social_tab":["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
+const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
+const Calendar = preload("res://scripts/career_calendar.gd")
+const MEMORY_SUFFIX := ".browser.json"
+const MEMORY_VERSION := 1
 const BG := Color("#111318")
 const PANEL := Color("#1c2028")
 const BORDER := Color("#343b47")
@@ -34,6 +40,14 @@ var hint: Label
 var _restoring := false
 var _signature := ""
 var _last_busy := false
+var _memory_path := ""
+var _last_written := ""
+var _last_scheduled := ""
+var _persist_timer: Timer
+var career_status: Label
+var notification_button: Button
+var go_button: Button
+var _hint_error := false
 
 func tr_ui(ru: String, en: String) -> String:
 	return ru if game.get("ui_language")=="ru" else en
@@ -41,10 +55,23 @@ func tr_ui(ru: String, en: String) -> String:
 func setup(ui: Control, memory: Dictionary) -> void:
 	game = ui
 	state = memory
+	var saves := get_node_or_null("/root/SaveManager")
+	if saves!=null:
+		_memory_path = str(saves.get("save_path"))+MEMORY_SUFFIX
 	if state.is_empty():
-		state.merge({"tabs":{},"order":[],"active":"home"})
-		for site in ["home","faceit","aim","team","messages","market"]:
-			_ensure(site)
+		var loaded := read_memory(_memory_path)
+		state.merge(loaded if not loaded.is_empty() else {"tabs":{},"order":[],"active":"home","aim_return":"home"})
+		# Always enter a loaded career on its overview, but keep the other sites.
+		state["active"] = "home"
+		if loaded.is_empty():
+			for site in ["home","faceit","aim","team","messages","market"]:
+				_ensure(site)
+		_ensure("home")
+	_persist_timer = Timer.new()
+	_persist_timer.one_shot = true
+	_persist_timer.wait_time = 0.35
+	_persist_timer.timeout.connect(flush_memory)
+	add_child(_persist_timer)
 	name = "BrowserShell"
 	theme = SharedUI.make_theme()
 	add_theme_constant_override("separation",0)
@@ -88,7 +115,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	address.placeholder_text = "next-round.local/faceit"
 	address.text_submitted.connect(_address_entered)
 	row.add_child(address)
-	row.add_child(_button("↗",tr_ui("Перейти","Go"),func(): _address_entered(address.text)))
+	go_button = _button("↗",tr_ui("Перейти","Go"),func(): _address_entered(address.text))
+	go_button.name = "BrowserGo"
+	row.add_child(go_button)
+	address.text_changed.connect(func(_value: String): _hint_error=false; hint.hide())
 	var bookmarks := ScrollContainer.new()
 	bookmarks.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	bookmarks.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -99,7 +129,22 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		var link := _button(_title(site),_title(site),open_site.bind(site))
 		link.name = "BrowserBookmark_"+site
 		links.add_child(link)
+	var status_row := HFlowContainer.new()
+	status_row.add_theme_constant_override("h_separation",8)
+	stack.add_child(status_row)
+	career_status = Label.new()
+	career_status.name = "BrowserCareerStatus"
+	career_status.add_theme_font_size_override("font_size",12)
+	career_status.add_theme_color_override("font_color",INK)
+	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_row.add_child(career_status)
+	notification_button = _button(tr_ui("Уведомления","Notifications"),tr_ui("Входящие и приглашения","Inbox and invitations"),open_inbox)
+	notification_button.name = "BrowserNotifications"
+	notification_button.custom_minimum_size.y = 25
+	status_row.add_child(notification_button)
 	hint = Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color",MUTED)
 	hint.hide()
 	stack.add_child(hint)
@@ -134,10 +179,11 @@ func _busy() -> bool:
 	return bool(game.get("match_busy")) or bool(game.get("activity_busy")) or bool(game.get("planner_running"))
 
 func _snapshot() -> Dictionary:
+	var page := str(game.get("active_page"))
 	var values := {}
-	for field in VIEW_FIELDS:
+	for field in VIEW_FIELDS.get(page,[]):
 		values[field] = game.get(field)
-	return {"page":str(game.get("active_page")),"workspace":bool(game.get("faceit_workspace")),"fields":values}
+	return {"page":page,"workspace":bool(game.get("faceit_workspace")),"fields":values}
 
 func _route_site(route: Dictionary) -> String:
 	if route["workspace"]:
@@ -151,6 +197,8 @@ func observe() -> void:
 	var route := _snapshot()
 	var site := _route_site(route)
 	_ensure(site)
+	if site=="aim" and state["active"]!="aim":
+		state["aim_return"] = state["active"]
 	state["active"] = site
 	var tab: Dictionary = state["tabs"][site]
 	var current: Dictionary = tab["history"][tab["index"]]
@@ -158,19 +206,29 @@ func observe() -> void:
 	if current["page"]==route["page"] and current["workspace"]==route["workspace"] and (route["page"]!="PROFILE" or current["fields"].get("profile_id","you")==route["fields"].get("profile_id","you")):
 		tab["history"][tab["index"]] = route
 	else:
+		_hint_error = false
 		tab["history"] = tab["history"].slice(0,int(tab["index"])+1)
 		tab["history"].append(route)
 		if tab["history"].size()>40:
 			tab["history"].pop_front()
 		tab["index"] = tab["history"].size()-1
 	_update()
+	_schedule_memory()
 
 func open_site(site: String) -> void:
 	if _busy() or not SITES.has(site):
 		return
 	_ensure(site)
+	if site=="aim" and state["active"]!="aim":
+		state["aim_return"] = state["active"]
 	state["active"] = site
 	_restore()
+
+func leave_aim() -> void:
+	if _busy():
+		return
+	var target := str(state.get("aim_return","home"))
+	open_site(target if target!="aim" and state["tabs"].has(target) else "home")
 
 func close_site(site: String) -> void:
 	if _busy() or site=="home" or not state["tabs"].has(site):
@@ -182,6 +240,7 @@ func close_site(site: String) -> void:
 		_restore()
 	else:
 		_update()
+	_schedule_memory()
 
 func go(step: int) -> void:
 	if _busy():
@@ -201,35 +260,163 @@ func _restore() -> void:
 	var route: Dictionary = tab["history"][tab["index"]]
 	_restoring = true
 	game.set("faceit_workspace",bool(route["workspace"]))
-	for field in route["fields"]:
-		game.set(field,route["fields"][field])
+	for field in VIEW_FIELDS.get(route["page"],[]):
+		game.set(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
 	game.call("_show_page",str(route["page"]))
 	_restoring = false
 	tab["history"][tab["index"]] = _snapshot()
+	_hint_error = false
 	_update()
+	_schedule_memory()
 
 func _address_entered(raw: String) -> void:
 	if _busy():
 		return
-	var value := raw.strip_edges().to_lower().trim_prefix("https://").trim_prefix("http://").trim_prefix("next-round.local/").trim_suffix("/")
+	var value := raw.strip_edges().to_lower().trim_suffix("/")
+	# Only the explicit local host or a short local route is accepted.
+	if value.begins_with("https://next-round.local/") or value.begins_with("http://next-round.local/"):
+		value = value.split("://",false,1)[1]
+	if value.begins_with("next-round.local/"):
+		value = value.trim_prefix("next-round.local/")
 	var parts := value.split("/",false)
-	if parts.is_empty() or not SITES.has(parts[0]) or parts.size()>2:
-		hint.text = tr_ui("Это игровой браузер. Выбери сайт из закладок.","This is a game browser. Choose a site from bookmarks.")
-		hint.show()
+	if value.contains(":") or parts.is_empty() or not SITES.has(parts[0]) or parts.size()>2:
+		_show_error(tr_ui("Это игровой браузер. Выбери сайт из закладок.","This is a game browser. Choose a site from bookmarks."))
 		return
 	var site := str(parts[0])
+	var page := str(SITES[site][0]) if parts.size()==1 else str(parts[1]).to_upper()
+	if not ROUTES.has(page) or (ROUTES[page]!=site and not (site=="faceit" and page in FACEIT_ROUTES)):
+		_show_error(tr_ui("Страница не найдена","Page not found"))
+		return
+	_hint_error = false
 	address.release_focus()
-	if parts.size()==1:
-		open_site(site)
-	else:
-		var page := str(parts[1]).to_upper()
-		if not ROUTES.has(page) or (ROUTES[page]!=site and not (site=="faceit" and page in ["PROFILE","SOCIAL"])):
-			hint.text = tr_ui("Страница не найдена","Page not found")
-			hint.show()
-			return
-		game.set("faceit_workspace",site=="faceit")
-		game.call("_show_page",page)
-	address.release_focus()
+	# Typing a root URL opens that root; clicking a tab resumes its last page.
+	game.set("faceit_workspace",site=="faceit")
+	if page=="FACEIT":
+		game.set("room_open",false)
+	for field in VIEW_FIELDS.get(page,[]):
+		game.set(field,VIEW_DEFAULTS[field])
+	game.call("_show_page",page)
+	_update()
+
+func _show_error(message: String) -> void:
+	_hint_error = true
+	hint.text = message
+	hint.show()
+
+func open_inbox() -> void:
+	if _busy():
+		return
+	game.set("faceit_workspace",false)
+	game.call("_show_page","INBOX")
+
+func refresh_status() -> void:
+	if not is_instance_valid(career_status):
+		return
+	var c: Dictionary = game.get("career")
+	if c.is_empty():
+		return
+	var calendar: Dictionary = c.get("calendar",{})
+	var pro: Dictionary = c.get("pro_career",{})
+	var dynamic: Dictionary = c.get("dynamic_career",{})
+	var contract: Dictionary = pro.get("contract",{})
+	var team := str(contract.get("tag",tr_ui("Без команды","Free agent")))
+	career_status.text = "%s  ·  %d ELO  ·  %s  ·  $%d  ·  %s %d%%  ·  %s %d%%  ·  %s %d, %s" % [str(c.get("player_name","ROOKIE")),int(c.get("elo",650)),team,int(pro.get("balance",0)),tr_ui("Энергия","Energy"),int(calendar.get("energy",100)),tr_ui("Мотивация","Motivation"),int(dynamic.get("motivation",70)),tr_ui("День","Day"),int(c.get("day",1)),Calendar.clock_text(int(calendar.get("minute",480)))]
+	var social: Dictionary = c.get("faceit_social",{})
+	var pending := 0
+	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
+		pending = social.get("invites",[]).size()
+		for entry in social.get("friend_requests",{}).values():
+			if entry is Dictionary and entry.get("status","")=="INCOMING":
+				pending += 1
+	pending += pro.get("invitations",[]).size()+pro.get("offers",[]).size()
+	notification_button.text = tr_ui("Уведомления","Notifications")+(" (%d)"%pending if pending>0 else "")
+
+# UI-only state is small, slot-local and never writes/overwrites the career.
+# Reject malformed/foreign routes instead of replaying arbitrary properties.
+static func sanitize_memory(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or raw.get("version")!=MEMORY_VERSION or not raw.get("tabs") is Dictionary or not raw.get("order") is Array:
+		return {}
+	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home"}
+	for site in raw["order"]:
+		if not site is String or not SITES.has(site) or result["tabs"].has(site):
+			continue
+		var saved: Variant = raw["tabs"].get(site)
+		if not saved is Dictionary or not saved.get("history") is Array:
+			continue
+		var history: Array = []
+		var index := 0
+		var raw_index: Variant = saved.get("index",0)
+		var old_index := clampi(int(raw_index),0,1000000) if (raw_index is int or raw_index is float) and is_finite(float(raw_index)) else 0
+		var routes: Array = saved["history"]
+		for n in range(maxi(0,routes.size()-40),routes.size()):
+			var route: Variant = routes[n]
+			if not route is Dictionary or not route.get("page") is String or not route.get("workspace") is bool:
+				continue
+			var page: String = route["page"]
+			var workspace: bool = route["workspace"]
+			if not ROUTES.has(page) or (workspace and (site!="faceit" or not page in FACEIT_ROUTES)) or (not workspace and (ROUTES[page]!=site or page=="FACEIT")):
+				continue
+			var fields := {}
+			var saved_fields: Variant = route.get("fields",{})
+			if saved_fields is Dictionary:
+				for field in VIEW_FIELDS.get(page,[]):
+					var value: Variant = saved_fields.get(field,VIEW_DEFAULTS[field])
+					var fallback: Variant = VIEW_DEFAULTS[field]
+					if fallback is int and (value is int or value is float) and is_finite(float(value)):
+						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field=="aim_history_index" else 0,4 if field=="social_status_filter" else 10000)
+					elif fallback is String and value is String:
+						if VIEW_ENUMS.has(field) and not value in VIEW_ENUMS[field]:
+							continue
+						if field=="profile_return" and (not ROUTES.has(value) or value=="PROFILE" or (workspace and not value in FACEIT_ROUTES)):
+							continue
+						fields[field] = value.left(200)
+			history.append({"page":page,"workspace":workspace,"fields":fields})
+			if n<=old_index:
+				index = history.size()-1
+		if not history.is_empty():
+			result["tabs"][site] = {"history":history,"index":index}
+			result["order"].append(site)
+	if result["tabs"].is_empty():
+		return {}
+	var previous: Variant = raw.get("aim_return","home")
+	if previous is String and previous!="aim" and result["tabs"].has(previous):
+		result["aim_return"] = previous
+	return result
+
+static func read_memory(path: String) -> Dictionary:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file==null or file.get_length()>262144:
+		return {}
+	return sanitize_memory(JSON.parse_string(file.get_as_text()))
+
+func _schedule_memory() -> void:
+	if is_instance_valid(_persist_timer) and not _memory_path.is_empty():
+		var signature := JSON.stringify(state)
+		if signature!=_last_scheduled:
+			_last_scheduled = signature
+			_persist_timer.start()
+
+func flush_memory() -> void:
+	if _memory_path.is_empty() or state.is_empty():
+		return
+	var payload := state.duplicate(true)
+	payload["version"] = MEMORY_VERSION
+	var serialized := JSON.stringify(payload)
+	if serialized==_last_written or serialized.length()>262144:
+		return
+	var temp := _memory_path+".tmp"
+	var file := FileAccess.open(temp,FileAccess.WRITE)
+	if file==null:
+		return
+	file.store_string(serialized)
+	file.close()
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(_memory_path))==OK:
+		_last_written = serialized
+
+func _exit_tree() -> void:
+	flush_memory()
 
 func _update(force: bool = false) -> void:
 	if not is_instance_valid(tabs):
@@ -264,11 +451,13 @@ func _update(force: bool = false) -> void:
 				close.custom_minimum_size = Vector2(24,34)
 				close.name = "BrowserClose_"+str(id)
 				tab_row.add_child(close)
-	if not address.has_focus():
+	if not address.has_focus() and not _hint_error:
 		address.text = "next-round.local/"+site
 		if route["page"]!=SITES[site][0]:
 			address.text += "/"+str(route["page"]).to_lower()
-	hint.hide()
+	if not _hint_error:
+		hint.hide()
+	refresh_status()
 	_set_enabled()
 
 func _set_enabled() -> void:
@@ -279,6 +468,8 @@ func _set_enabled() -> void:
 	reload.disabled = busy
 	add.disabled = busy
 	address.editable = not busy
+	go_button.disabled = busy
+	notification_button.disabled = busy
 	for node in tabs.find_children("*","Button",true,false)+links.find_children("*","Button",true,false):
 		node.disabled = busy
 

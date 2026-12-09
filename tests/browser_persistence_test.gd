@@ -1,0 +1,122 @@
+extends SceneTree
+
+const Browser = preload("res://scripts/browser_shell.gd")
+const Data = preload("res://scripts/game_data.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _fixture(path: String, nickname: String) -> Control:
+	var saves := root.get_node("SaveManager")
+	saves.set("save_path",path)
+	if not FileAccess.file_exists(path):
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		assert(file!=null)
+		file.store_string(JSON.stringify({"player_name":nickname,"elo":1550,"day":12}))
+		file.close()
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	return game
+
+func _run() -> void:
+	root.mode = Window.MODE_WINDOWED
+	root.size = Vector2i(1280,720)
+	var folder := "user://browser_persistence_%d" % Time.get_ticks_usec()
+	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))==OK)
+	var path := folder.path_join("career_1.json")
+	var game := _fixture(path,"BrowserQA")
+	await process_frame
+	var browser := game.get("browser_shell") as Control
+	var mem: Dictionary = game.get("browser_state")
+	var day := int(game.get("career")["day"])
+	var elo := int(game.get("career")["elo"])
+	browser.call("open_site","faceit")
+	game.call("_show_page","LADDER")
+	game.set("ladder_search","deko")
+	game.call("_show_page","LADDER")
+	browser.call("open_site","aim")
+	game.call("_aim_close")
+	assert(game.get("active_page")=="LADDER" and game.get("faceit_workspace"))
+	assert(game.get("ladder_search")=="deko")
+	browser.call("_address_entered","https://faceit")
+	assert(game.get("active_page")=="LADDER")
+	assert(browser.get("hint").visible)
+	browser.call("_address_entered","https://next-round.local/faceit")
+	assert(game.get("active_page")=="FACEIT")
+	assert(not browser.get("hint").visible)
+	browser.call("go",-1)
+	assert(game.get("active_page")=="LADDER" and game.get("ladder_search")=="deko")
+	browser.call("open_site","aim")
+	game.set("aim_tab","HISTORY")
+	game.call("_show_page","AIM")
+	browser.call("close_site","market")
+	browser.call("open_inbox")
+	assert(game.get("active_page")=="INBOX" and not game.get("faceit_workspace"))
+	for busy in ["match_busy","activity_busy","planner_running"]:
+		game.set(busy,true)
+		await process_frame
+		assert(browser.get("notification_button").disabled and browser.get("go_button").disabled)
+		browser.call("open_site","faceit")
+		browser.call("open_inbox")
+		assert(game.get("active_page")=="INBOX")
+		game.set(busy,false)
+		await process_frame
+		assert(not browser.get("notification_button").disabled)
+	var c: Dictionary = game.get("career")
+	c["calendar"]["energy"] = 63
+	browser.call("refresh_status")
+	assert(browser.get("career_status").text.contains("63%"))
+	assert(int(c["day"])==day and int(c["elo"])==elo)
+	browser.call("flush_memory")
+	assert(FileAccess.file_exists(path+Browser.MEMORY_SUFFIX))
+	assert(not FileAccess.file_exists(path+Browser.MEMORY_SUFFIX+".tmp"))
+	var loaded := Browser.read_memory(path+Browser.MEMORY_SUFFIX)
+	assert(not loaded["tabs"].has("market"))
+	var corrupted := {"version":1,"order":["aim","faceit","faceit","unknown"],"tabs":{"aim":{"history":[{"page":"AIM","workspace":false,"fields":{"aim_mode":"BOGUS","match_busy":true,"aim_history_page":-10}}],"index":9999},"faceit":{"history":[{"page":"TRAINING","workspace":true,"fields":{}}],"index":0}}}
+	var repaired := Browser.sanitize_memory(corrupted)
+	assert(repaired["order"]==["aim"])
+	var fields: Dictionary = repaired["tabs"]["aim"]["history"][0]["fields"]
+	assert(not fields.has("aim_mode") and not fields.has("match_busy") and int(fields["aim_history_page"])==0)
+	assert(Browser.sanitize_memory({"version":1,"tabs":null,"order":[]}).is_empty())
+	game.queue_free()
+	await process_frame
+	game = _fixture(path,"BrowserQA")
+	await process_frame
+	browser = game.get("browser_shell") as Control
+	mem = game.get("browser_state")
+	assert(game.get("active_page")=="OVERVIEW")
+	assert(not mem["tabs"].has("market"))
+	browser.call("open_site","faceit")
+	assert(game.get("active_page")=="LADDER" and game.get("faceit_workspace") and game.get("ladder_search")=="deko")
+	browser.call("open_site","aim")
+	assert(game.get("aim_tab")=="HISTORY")
+	game.call("_set_ui_preferences","en",1.0,false,false)
+	await process_frame
+	browser = game.get("browser_shell") as Control
+	assert(browser.get("career_status").text.contains("Energy"))
+	browser.call("open_inbox")
+	assert(game.get("active_page")=="INBOX")
+	game.queue_free()
+	await process_frame
+	game = _fixture(folder.path_join("career_2.json"),"OtherSlot")
+	await process_frame
+	mem = game.get("browser_state")
+	assert(mem["tabs"].has("market"))
+	assert(mem["tabs"]["faceit"]["history"].size()==1)
+	game.queue_free()
+	await process_frame
+	var saves := root.get_node("SaveManager")
+	saves.set("slot_directory",folder)
+	saves.call("leave_slot")
+	assert(saves.call("delete_slot",1))
+	assert(not FileAccess.file_exists(path+Browser.MEMORY_SUFFIX))
+	assert(FileAccess.file_exists(folder.path_join("career_2.json")))
+	print("PASS: root URL, AIM return, busy guards, status, invalid route rejection, persistence, language rebuild and slot isolation")
+	var music := root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+		await create_timer(0.2).timeout
+	quit()

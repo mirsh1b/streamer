@@ -3083,6 +3083,8 @@ func _refresh_clock() -> void:
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
+	if is_instance_valid(browser_shell):
+		browser_shell.refresh_status()
 
 	if active_page == "AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
@@ -4059,7 +4061,10 @@ func _aim_switch_tab(tab: String) -> void:
 func _aim_close() -> void:
 	if match_busy or activity_busy:
 		return
-	_show_page(aim_return_page if aim_return_page != "AIM" else "OVERVIEW")
+	if is_instance_valid(browser_shell):
+		browser_shell.leave_aim()
+	else:
+		_show_page(aim_return_page if aim_return_page != "AIM" else "OVERVIEW")
 
 func _aim_filter_history(index: int) -> void:
 	var filters := ["ALL","RIFLE","PISTOL","AWP"]

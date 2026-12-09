@@ -330,6 +330,10 @@ func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
 	if fresh.get("world_prehistory", {}).is_empty():
 		push_error("Initial match history could not be generated; no slot was written.")
 		return false
+	for suffix in [".browser.json.tmp", ".browser.json"]:
+		var stale := ProjectSettings.globalize_path(path + suffix)
+		if FileAccess.file_exists(stale) and DirAccess.remove_absolute(stale) != OK:
+			return false
 	if not _write(path, fresh):
 		return false
 	return open_slot(slot)
@@ -350,7 +354,7 @@ func delete_slot(slot: int) -> bool:
 				return false
 			file.store_string("1")
 			file.close()
-	for suffix in [".bak", ".tmp", ""]:
+	for suffix in [".browser.json.tmp", ".browser.json", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false
