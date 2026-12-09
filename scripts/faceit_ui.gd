@@ -192,23 +192,30 @@ static func profile(ui) -> void:
 			rank = i+1
 			break
 	var development := Attributes.ensure(p)
-	var compact := float(ui.get_viewport_rect().size.x) < 1200.0
-	var columns: BoxContainer = VBoxContainer.new() if compact else HBoxContainer.new()
-	columns.add_theme_constant_override("separation",10)
+	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
+	# Flow layout responds to the actual page width (not the whole window).
+	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.
+	var columns := HFlowContainer.new()
+	columns.name = "ProfileColumns"
+	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("h_separation",10)
+	columns.add_theme_constant_override("v_separation",10)
 	ui.page_container.add_child(columns)
 	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 320
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 0.9
 	columns.add_child(left)
 	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 410
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.2
 	columns.add_child(right)
 	ProfileLayout.hero(ui,left,p,recent,development,rank)
 	if World.potential_account_buyer(p,recent):
-		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.tr(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
+		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.localized_text(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
 	if Accounts.suspected(p,recent):
-		ProfileLayout.label(ui,left,ProfileLayout.tr(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
+		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
 	if Moderation.banned(ui.career,id):
 		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+str(Moderation.ban_until(ui.career,id)),12,RED,true)
 	match str(ui.profile_tab):

@@ -32,6 +32,8 @@ func _center_text(value: String, point: Vector2, font_size: int, color: Color) -
 	draw_string(font, point - Vector2(width * 0.5, 0), value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func _draw() -> void:
+	if size.x <= 1.0 or size.y <= 1.0:
+		return
 	if mode == "RADAR":
 		_radar()
 	elif mode == "TREND":
@@ -60,7 +62,12 @@ func _radar() -> void:
 		polygon.append(center + axes[i] * radius * clampf(values[i] / 100.0, 0.0, 1.0))
 		var label := captions[i] if i < captions.size() else ""
 		_center_text(label, center + axes[i] * (radius + 18.0) + Vector2(0, 4), 10, MUTED)
-	draw_colored_polygon(polygon, Color(CYAN, 0.18))
+	# Zero-valued or collinear samples cannot form a triangulable area.
+	var area := 0.0
+	for i in range(polygon.size()):
+		area += polygon[i].cross(polygon[(i+1)%polygon.size()])
+	if absf(area) > 0.01:
+		draw_colored_polygon(polygon, Color(CYAN, 0.18))
 	polygon.append(polygon[0])
 	draw_polyline(polygon, CYAN, 2.0, true)
 	for i in range(5):
@@ -80,7 +87,7 @@ func _gauge() -> void:
 
 func _trend() -> void:
 	if values.is_empty():
-		_center_text(captions[0] if not captions.is_empty() else "NO DATA", size * 0.5, 11, MUTED)
+		_center_text(captions[0] if not captions.is_empty() else "NO DATA", size * 0.5, 10, MUTED)
 		return
 	var left := 34.0
 	var right := maxf(left + 1.0, size.x - 12.0)
@@ -103,7 +110,11 @@ func _trend() -> void:
 		var area := points.duplicate()
 		area.append(Vector2(points[-1].x, bottom))
 		area.append(Vector2(points[0].x, bottom))
-		draw_colored_polygon(area, Color(CYAN, 0.12))
+		var extent := 0.0
+		for point in points:
+			extent = maxf(extent,bottom-point.y)
+		if extent > 0.01:
+			draw_colored_polygon(area, Color(CYAN, 0.12))
 		draw_polyline(points, CYAN, 2.0, true)
 	for point in points:
 		draw_circle(point, 2.3, CYAN, true, -1.0, true)

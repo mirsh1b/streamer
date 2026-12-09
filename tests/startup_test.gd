@@ -8,6 +8,9 @@ const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const ContractData = preload("res://scripts/career_contract_data.gd")
 
+const ProfileLayout = preload("res://scripts/profile_layout.gd")
+const ProfileCharts = preload("res://scripts/profile_charts.gd")
+
 func _initialize() -> void:
 	call_deferred("_run")
 

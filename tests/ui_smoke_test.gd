@@ -1,6 +1,8 @@
 extends SceneTree
 
 const MAIN = preload("res://scenes/main.tscn")
+const ProfileLayout = preload("res://scripts/profile_layout.gd")
+const ProfileCharts = preload("res://scripts/profile_charts.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -99,10 +101,15 @@ func _run() -> void:
 	game.call("_open_profile", "npc_0000")
 	await create_timer(0.25).timeout
 	assert(game.get("active_page") == "PROFILE" and game.get("profile_id") == "npc_0000")
+	assert(ProfileLayout.can_instantiate(), "Profile layout must compile independently.")
+	assert(ProfileCharts.can_instantiate(), "Profile charts must compile independently.")
+	assert(ProfileLayout.localized_text(game,"TEST","ТЕСТ") == "TEST")
 	var profile_box := game.get("page_container") as Control
 	assert(profile_box.find_child("ProfileIdentity",true,false)!=null)
 	assert(profile_box.find_child("ProfileAttributes",true,false)!=null)
 	assert(profile_box.find_child("ProfileComparison",true,false)!=null)
+	assert(profile_box.find_child("ProfileColumns",true,false) is HFlowContainer)
+	assert(profile_box.find_child("RatingTrend",true,false)!=null)
 	for tab in ["FACEIT","CAREER","SOCIAL","ATTRIBUTES"]:
 		game.call("_set_profile_tab",tab)
 		await process_frame
@@ -114,6 +121,13 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/player-profile-1920x1080.png") == OK)
+	root.size = Vector2i(1280,720)
+	await process_frame
+	await process_frame
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible, "Profile must adapt after resizing.")
+	root.size = Vector2i(1920,1080)
+	await process_frame
+	await process_frame
 	game.call("_show_page", "FACEIT")
 	await process_frame
 	await process_frame
