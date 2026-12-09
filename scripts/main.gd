@@ -2020,14 +2020,20 @@ func _show_incident_dialog() -> void:
 	shade.add_child(center)
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(620,0)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.add_theme_stylebox_override("panel",_make_style(Color("#161b26"),Color("#e47143"),14))
 	center.add_child(frame)
 	var pad := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,18)
 	frame.add_child(pad)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(610,0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pad.add_child(scroll)
 	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = 570
 	body.add_theme_constant_override("separation",10)
-	pad.add_child(body)
+	scroll.add_child(body)
 	var ru := ui_language=="ru"
 	var map_name := str(room_result.get("map","MIRAGE"))
 	body.add_child(_label("FACEIT  /  "+map_name.to_upper()+"  /  "+(("РАУНД %d" if ru else "ROUND %d")%int(incident_event["round"])),13,FACEIT_ORANGE,true))
@@ -2079,9 +2085,9 @@ func _show_incident_dialog() -> void:
 		var key := str(actions[i])
 		var details: Array = descriptors[key] if ru else english[key]
 		var choice := Button.new()
-		choice.custom_minimum_size = Vector2(560,64)
+		choice.custom_minimum_size = Vector2(550,64)
 		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		choice.clip_text = false
+		choice.clip_text = true
 		choice.text = "%d   %s\n%s" % [i+1,MatchIncidents.answer(key,int(incident_event["variant"])+i*31,ui_language),str(details[1])]
 		choice.tooltip_text = str(details[0])+" · "+str(details[1])
 		choice.add_theme_font_size_override("font_size",13)
