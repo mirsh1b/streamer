@@ -346,6 +346,9 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
 		return "RETIRED"
+	var reservation := Activity.commitment_for(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60)))
+	if not reservation.is_empty():
+		return reservation
 	var s := social(c)
 	var p := contact_profile(c,id)
 	var guest: bool = Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
@@ -362,6 +365,9 @@ static func party_invite_reason(c: Dictionary, id: String) -> String:
 	var reason := party_reason(c,id)
 	if not reason.is_empty():
 		return reason
+	var status := Activity.public_status(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60)))
+	if status!="ONLINE":
+		return status
 	if Dialogue.minute(c) < int(social(c)["party_cooldown"].get(id,0)):
 		return "PARTY INVITE COOLDOWN"
 	return ""
@@ -882,7 +888,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var p := contact_profile(career,id)
 	var compatible: bool = not p.is_empty() and _gap(career,p) <= party_gap(career)
 	var bond := Dialogue.bond(s,id)
-	var can_requeue: bool = not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
+	var can_requeue: bool = Activity.commitment_for(career,id,day,int(career.get("calendar",{}).get("minute",queue_hour(career)*60))).is_empty() and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1

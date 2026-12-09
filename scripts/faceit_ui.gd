@@ -54,7 +54,7 @@ static func party(ui, card: Control) -> void:
 		if p.is_empty():
 			continue
 		var toggle := CheckButton.new()
-		toggle.text = str(p["name"])
+		toggle.text = str(p["name"]) + " · " + ui._t(_social_status(ui,id,World.live_ids(ui.career)))
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
 		toggle.disabled = ui.match_busy or ui.activity_busy or p.has("retired_day") or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
@@ -135,13 +135,17 @@ static func _social_status(ui, id: String, live: Variant) -> String:
 		return "RETIRED"
 	if Moderation.banned(ui.career, id):
 		return "BANNED"
+	var day := int(ui.career["day"])
+	var minute := int(ui.career.get("calendar",{}).get("minute",Rules.queue_hour(ui.career)*60))
+	var reserved := Activity.commitment_for(ui.career,id,day,minute)
+	if not reserved.is_empty():
+		return reserved
 	if ui.party_ids.has(id):
 		return "PARTY"
 	if live.has(Accounts.owner_id(id)):
 		return "IN MATCH"
-	if Rules.available(ui.career,id,int(ui.career["day"]),int(ui.career.get("calendar",{}).get("minute",Rules.queue_hour(ui.career)*60))):
-		return "ONLINE"
-	return "OFFLINE"
+	var status := Activity.public_status(ui.career,id,day,minute)
+	return "OFFLINE" if status=="ONLINE" and not Rules.available(ui.career,id,day,minute) else status
 
 static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	var contacts: Array = []
@@ -279,6 +283,9 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),ui._t(status)],12,GREEN if status in ["ONLINE","PARTY"] else MUTED,true)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(subtitle)
+	if status=="IN TOURNAMENT":
+		var event := Activity.tournament(ui.career,Accounts.owner(ui.career,id),int(ui.career["day"]))
+		identity.add_child(ui._label(event,12,GREEN,true))
 	var actions := HFlowContainer.new()
 	panel.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
@@ -507,6 +514,10 @@ static func profile(ui) -> void:
 	var development := Attributes.ensure(p)
 	if ui.faceit_workspace:
 		Portal.profile_banner(ui,p,rank)
+		if id!="you":
+			var status := _social_status(ui,id,World.live_ids(ui.career))
+			var detail := Activity.tournament(ui.career,Accounts.owner(ui.career,id),int(ui.career["day"])) if status=="IN TOURNAMENT" else ""
+			ui.page_container.add_child(ui._label(ui._t(status)+(" · "+detail if not detail.is_empty() else ""),13,GREEN,true))
 	else:
 		ui._add_page_header("NEXT ROUND / PROFILE",str(p["name"]),"")
 		if Accounts.signed_in(ui.career):

@@ -441,7 +441,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and (search_range < 0 or Rules.available(career,id,day,minute)):
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,Accounts.owner(career,id),day,minute).is_empty() and (search_range < 0 or Rules.available(career,id,day,minute)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
@@ -646,6 +646,8 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	for p in career["faceit_players"]:
 		persons[p["id"]] = p
 		if excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
+			continue
+		if not Activity.commitment(career,p,day,0,true).is_empty():
 			continue
 		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Activity = preload("res://scripts/npc_activity.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -135,7 +136,7 @@ static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	return false
 
 static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -1) -> float:
-	if p.has("retired_day"):
+	if p.has("retired_day") or not Activity.commitment(c,p,int(c.get("day",1)) if day<0 else day,0,true).is_empty():
 		return 0.0
 	var group := activity_group(c,p)
 	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.13,"T2":0.045,"T1":0.012} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.06,"T2":0.012,"T1":0.002}
@@ -183,7 +184,7 @@ static func eligible_players(c: Dictionary) -> Array:
 	var day := int(c["day"])
 	for p in c.get("faceit_players", []):
 		var id := str(p["id"])
-		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Rules.online_at(id, day, hour):
+		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Rules.available(c,id,day,int(c.get("calendar",{}).get("minute",hour*60))):
 			continue
 		pool.append(p)
 	return pool
@@ -269,7 +270,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
 		var id := str(player["id"])
-		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Rules.online_at(id,day,NPC_DUEL_HOUR):
+		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Rules.available(c,id,day,NPC_DUEL_HOUR*60):
 			continue
 		unavailable[id] = true
 		if rng.randf()>=activity_weight(c,player,false,day):
@@ -349,7 +350,7 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 	if not mode in MODES or id == "you":
 		return {}
 	var p := World.profile(c, id)
-	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id):
+	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id) or not Activity.commitment_for(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0))).is_empty():
 		return {}
 	var result := simulate(c, p, mode, seed_value)
 	_remember(c, result, true)

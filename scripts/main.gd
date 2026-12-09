@@ -1,4 +1,5 @@
 extends Control
+const NPCActivity = preload("res://scripts/npc_activity.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
@@ -2827,7 +2828,11 @@ func _refresh_clock() -> void:
 func _prune_guest_party() -> void:
 	for member in party_ids.duplicate():
 		var id := str(member)
-		if not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
+		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
+		if not reservation.is_empty():
+			party_ids.erase(id)
+			social_notice = _t(reservation)
+		elif not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
 			party_ids.erase(id)
 
 
@@ -3772,7 +3777,7 @@ func _aim_play(cup: bool = false) -> void:
 		var event: Dictionary = Aim.state(career)["cup"]
 		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
 			return
-	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
+	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.available(career,aim_opponent,int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
 		_show_page("AIM")
 		return
