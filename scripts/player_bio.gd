@@ -2239,6 +2239,18 @@ const VERIFIED = {
     "ru": "Бретт Райн — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканская сцене 2025 года. Американский участник состава участвовал в региональной серии матчей с mason и consti.",
     "en": "Brett Rhein is a competitive Counter-Strike player. Represented LAG against Take Flyte during 2025 competition. The American player competed on the regional circuit alongside mason and consti.",
     "source": "https://www.hltv.org/stats/matches/performance/117209/lag-vs-take-flyte"
+  },
+  "npc_0182": {
+    "name": "kye",
+    "ru": "В августе 2024 года выступал за Fluxo вместе с arT и Lucaozy.",
+    "en": "In August 2024 he played for Fluxo alongside arT and Lucaozy.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2024/august/27?teamId=7175"
+  },
+  "npc_0185": {
+    "name": "zevy",
+    "ru": "Выступал за Fluxo в августе 2024 года с arT, а в сентябре 2026 года — с exit и dav1deuS.",
+    "en": "He represented Fluxo in August 2024 alongside arT and in September 2026 alongside exit and dav1deuS.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2026/september/5?teamId=11795"
   }
 }
 const CUSTOM_FICTION = {
