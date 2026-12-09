@@ -961,7 +961,7 @@ func _build_roster() -> void:
 	goals.add_child(_button("VIEW PRO SCENE   →", Callable(self, "_show_page").bind("SCENE"), false))
 
 
-func _fill_retired_archive(query: String, archive: ItemList) -> void:
+func _fill_retired_archive(query: String, archive: ItemList, open_button: Button) -> void:
 	archive.clear()
 	var needle := query.strip_edges().to_lower()
 	var rows: Array = Generations.state(career)["retired"].values()
@@ -977,6 +977,7 @@ func _fill_retired_archive(query: String, archive: ItemList) -> void:
 			break
 	if archive.item_count > 0:
 		archive.select(0)
+	open_button.disabled = archive.item_count==0 or match_busy or activity_busy
 
 
 func _open_retired_archive(archive: ItemList) -> void:
@@ -988,9 +989,11 @@ func _open_retired_archive(archive: ItemList) -> void:
 func _build_pro_scene() -> void:
 	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
 
-	page_container.add_child(_button("PRO STATS / HLTV",Callable(self,"_show_page").bind("PRO_STATS"),true))
-	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
-	page_container.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
+	for item in [["PRO_STATS","PRO STATS / HLTV"],["CLUBS","CLUB RANKINGS"],["MARKET","CLUB MARKET & FINANCES"]]:
+		var link := _button(str(item[1]),Callable(self,"_open_career_page").bind(str(item[0])),item[0]!="MARKET")
+		link.name = "SceneOpen" + str(item[0])
+		link.disabled = match_busy or activity_busy
+		page_container.add_child(link)
 	var generations := Generations.state(career)
 	var generations_card := _card(page_container,"PLAYER GENERATIONS","CAREER DEBUTS AND RETIREMENTS",0)
 	_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
@@ -1009,10 +1012,11 @@ func _build_pro_scene() -> void:
 		archive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		generations_card.add_child(archive)
 		var open_archive := _button("OPEN PROFILE", Callable(self,"_open_retired_archive").bind(archive), false)
+		open_archive.name = "RetiredOpenProfile"
 		generations_card.add_child(open_archive)
 		archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
-		search.text_changed.connect(_fill_retired_archive.bind(archive))
-		_fill_retired_archive("", archive)
+		search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
+		_fill_retired_archive("", archive,open_archive)
 	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
@@ -1139,6 +1143,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
+	button.name = "TrainingStart_" + category.replace(" ","_")
 	var forecast := Attributes.preview_training(career, category, DynamicCareer.training_factor(career))
 	button.disabled = match_busy or activity_busy or not Calendar.reason(career, "TRAINING").is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
 	card.add_child(_label("90 min  ·  28 energy", 12, MUTED, true))
@@ -2287,7 +2292,14 @@ func _career_action(action: String, tag: String = "") -> void:
 		"negotiate_bonus":
 			ProCareer.negotiate(career,tag,100,125)
 		"amateur_create":
-			ProCareer.create_amateur(career,tag)
+			if not ProCareer.create_amateur(career,tag):
+				var notice := AcceptDialog.new()
+				notice.dialog_text = "Не удалось создать команду: нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга." if ui_language=="ru" else "Cannot create team: 10 matches on the main account, a 2–24 character name and four eligible friends are required."
+				notice.confirmed.connect(notice.queue_free)
+				notice.canceled.connect(notice.queue_free)
+				add_child(notice)
+				notice.popup_centered()
+				return
 		"amateur_map":
 			if not Calendar.begin(career,"OFFICIAL"):
 				return
@@ -2353,7 +2365,10 @@ func _build_career() -> void:
 		input.max_length = 24
 		amateur.add_child(input)
 		var create := _button("FOUND TEAM WITH FOUR FRIENDS",func(): _career_action("amateur_create",input.text),true)
-		create.disabled = match_busy or activity_busy or int(career["matches"]) < 10
+		create.name = "CareerCreateAmateur"
+		create.disabled = true
+		input.text_changed.connect(func(value: String):
+			create.disabled = match_busy or activity_busy or int(FaceitAccounts.primary(career,"matches",0))<10 or value.strip_edges().length()<2)
 		amateur.add_child(create)
 		_career_line(amateur,"Requires 10 FACEIT matches and four available friends.")
 	elif not s["amateur"].is_empty():
@@ -2398,7 +2413,7 @@ func _build_career() -> void:
 		else:
 			club.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), true))
 			_career_button(club, "PLAY OFFICIAL TEAM MAP", "official", "", false)
-		if int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
+		if s["loan"].is_empty() and day<int(deal["end"]) and int(deal["end"]) - day <= 14 and int(s["confidence"]) >= 55:
 			_career_button(details, "RENEW CONTRACT", "renew")
 	var market := CyberDesign.accent_card(self,market_col,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
 	market.name = "CyberTransferInbox"

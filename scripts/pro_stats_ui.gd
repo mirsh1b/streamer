@@ -51,10 +51,10 @@ static func build(ui) -> void:
 	var body := VBoxContainer.new()
 	body.name = "ProStatisticsResults"
 	root.add_child(body)
-	tabs.add_child(_action(ui,loc(ui,"PLAYERS","ИГРОКИ"),_view.bind(ui,body,opts,"players"),true))
-	tabs.add_child(_action(ui,loc(ui,"TEAMS","КОМАНДЫ"),_view.bind(ui,body,opts,"teams")))
-	tabs.add_child(_action(ui,loc(ui,"EVENTS","ТУРНИРЫ"),_view.bind(ui,body,opts,"events")))
-	tabs.add_child(_action(ui,loc(ui,"RESULTS","РЕЗУЛЬТАТЫ"),_view.bind(ui,body,opts,"results")))
+	for item in [["players",loc(ui,"PLAYERS","ИГРОКИ")],["teams",loc(ui,"TEAMS","КОМАНДЫ")],["events",loc(ui,"EVENTS","ТУРНИРЫ")],["results",loc(ui,"RESULTS","РЕЗУЛЬТАТЫ")]]:
+		var tab := _action(ui,str(item[1]),_view.bind(ui,body,opts,str(item[0])),item[0]=="players")
+		tab.name = "ProStatsTab_" + str(item[0])
+		tabs.add_child(tab)
 	var archive := Stats.filtered(ui.career)
 	var event_values: Array = [""]
 	var event_labels: Array = [loc(ui,"All events","Все турниры")]
@@ -95,6 +95,7 @@ static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key:
 	parent.add_child(group)
 	group.add_child(ui._label(label,11,MUTED,false))
 	var option := OptionButton.new()
+	option.name = "ProStatsFilter_" + key
 	option.add_theme_stylebox_override("normal",ui._make_style(BG,LINE,3))
 	option.add_theme_color_override("font_color",WHITE)
 	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -141,6 +142,7 @@ static func _match(ui,body: VBoxContainer,opts: Dictionary,id: int) -> void:
 static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	if not is_instance_valid(body):
 		return
+	body.set_meta("pro_stats_view",str(opts["view"]))
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()

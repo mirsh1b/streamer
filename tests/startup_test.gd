@@ -74,7 +74,8 @@ func _run() -> void:
 	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<boot_deadline:
 		await process_frame
 	assert(bool(menu.get("menu_boot_complete")), "Main menu did not initialize.")
-	menu.call("_open_slot", 1)
+	_press_named(menu,"MenuNavSLOTS")
+	_press_named(menu,"MenuLoadSlot1")
 	for i in range(120):
 		await process_frame
 		if current_scene != menu:
@@ -134,12 +135,14 @@ func _run() -> void:
 	while not bool(new_menu.get("menu_boot_complete")) and Time.get_ticks_msec()<new_boot_deadline:
 		await process_frame
 	assert(bool(new_menu.get("menu_boot_complete")), "New-career menu did not initialize.")
-	new_menu.call("_start_create", 2)
+	_press_named(new_menu,"MenuNavSLOTS")
+	_press_named(new_menu,"MenuCreateSlot2")
 	await process_frame
 	var input := new_menu.get("name_input") as LineEdit
 	assert(input != null)
 	input.text = "NewProbe"
-	new_menu.call("_create_from_input")
+	input.text_changed.emit(input.text)
+	_press_named(new_menu,"MenuCreateConfirm")
 	await process_frame
 	var overlay := new_menu.find_child("WorldLoadingOverlay", true, false) as Control
 	assert(overlay != null and overlay.is_visible_in_tree())
@@ -166,3 +169,8 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("PASS: actual menu-to-career transition for existing and new saves.")
 	quit()
+
+func _press_named(parent: Node, name: String) -> void:
+	var button := parent.find_child(name,true,false) as Button
+	assert(is_instance_valid(button) and not button.disabled,"Startup action unavailable: "+name)
+	button.pressed.emit()

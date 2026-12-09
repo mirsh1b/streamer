@@ -159,6 +159,20 @@ func _run() -> void:
 	await process_frame
 	var portal: Control = game.get("page_container").find_child("ProStatisticsPortal",true,false)
 	assert(is_instance_valid(portal),"Pro statistics portal must open.")
+	var results_body := portal.find_child("ProStatisticsResults",true,false) as Control
+	assert(is_instance_valid(results_body))
+	for tab in ["teams","events","results","players"]:
+		_press_named(portal,"ProStatsTab_"+tab)
+		assert(results_body.get_meta("pro_stats_view")==tab)
+		_assert_connected_buttons(results_body)
+	var map_filter := portal.find_child("ProStatsFilter_map",true,false) as OptionButton
+	assert(is_instance_valid(map_filter))
+	map_filter.select(1)
+	map_filter.item_selected.emit(1)
+	map_filter.select(0)
+	map_filter.item_selected.emit(0)
+	await process_frame
+	await process_frame
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible,"Populated pro statistics overflow.")
 	assert(UIStrings.layout_defects(portal).is_empty(),"Populated pro statistics have collapsed labels.")
 	if DisplayServer.get_name() != "headless":
@@ -680,7 +694,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/attributes-before-training-1920x1080.png") == OK)
-	game.call("_train", "AIM")
+	_press_named(game.get("page_container"),"TrainingStart_AIM")
 	assert(bool(game.get("activity_busy")))
 	game.call("_train", "UTILITY") # Concurrent action must be rejected.
 	game.call("_run_match")
@@ -778,8 +792,11 @@ func _career_navigation(game: Control, page: String) -> void:
 		var button: Button = nav[page]
 		assert(button.is_visible_in_tree() and not button.disabled,"Unavailable career navigation: "+page)
 		button.pressed.emit()
+	elif page in ["CLUBS","MARKET"]:
+		var scene: Button = nav["SCENE"]
+		scene.pressed.emit()
+		_press_named(game.get("page_container"),"SceneOpen"+page)
 	else:
-		# Secondary pages are reached by their internal links; this builds their layouts too.
 		game.call("_open_career_page",page)
 	assert(game.get("active_page")==page,"Career navigation failed: "+page)
 	assert(bool(game.get("faceit_workspace")) == (page=="FACEIT"),"Career navigation inherited FACEIT: "+page)
