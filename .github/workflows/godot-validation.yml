@@ -3,7 +3,9 @@ name: Godot validation
 concurrency:
   # Keep a manually requested run pinned to its checkout even during rapid main pushes.
   group: godot-validation-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  # Finish the current regression run; newer automatic commits coalesce in the pending slot.
+  cancel-in-progress: false
+
 
 on:
   push:
