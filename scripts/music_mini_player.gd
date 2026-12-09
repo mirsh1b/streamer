@@ -105,6 +105,11 @@ func refresh() -> void:
 	var index:=int(music.track_index)
 	picker.select(index)
 	playing.text=str(music.TRACKS[index]["title"])+"  ·  "+str(music.TRACKS[index]["genre"])
+	if music.render_thread!=null and music.render_index==index and music.enabled:
+		playing.text += " · …"
+	elif not music.audio_available:
+		playing.text += " · !"
+	playing.tooltip_text=playing.text
 	pause.text="Ⅱ" if music.enabled else "▶"
 	mode.select(music.play_mode)
 	volume.set_value_no_signal(music.music_volume)
