@@ -22,7 +22,13 @@ static func build(ui) -> void:
 	Design.metric(ui,metrics,"TITLES",str(s["player_titles"]),Design.GOLD)
 	Design.metric(ui,metrics,_loc(ui,"PERSONAL PRIZE","ЛИЧНЫЕ ПРИЗОВЫЕ"),"$%d" % int(s["player_prize"]),Design.GREEN)
 	Design.metric(ui,metrics,_loc(ui,"NEXT EVENT DAY","ДЕНЬ ТУРНИРА"),str(Cups.upcoming(c)),Design.CYAN)
-	_line(ui, overview, _loc(ui,"Cups run automatically at 18:00 on scheduled career days.","Кубки проходят автоматически в 18:00 по календарю."), Design.MUTED)
+	_line(ui, overview, _loc(ui,"Cups and regular club fixtures run at 18:00. Regular maps on Monday and Thursday outside cup days.","Кубки и официальные встречи клуба проходят в 18:00. Регулярные карты — по понедельникам и четвергам вне кубковых дней."), Design.MUTED)
+	var day := int(c["day"])
+	for offset in range(15):
+		var fixture := Cups.Activity.regular_fixture(c,day+offset)
+		if not fixture.is_empty() and day+offset>int(s["last_day"]):
+			_line(ui,overview,_loc(ui,"Next regular fixture: day %d · %s vs %s","Ближайшая официальная карта: день %d · %s — %s")%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
+			break
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
 	advance.disabled = ui.match_busy or ui.activity_busy

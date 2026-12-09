@@ -107,7 +107,15 @@ static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void
 	var summary: Label=ui._label(loc(ui,"Scouting score reached","Порог скаутинга достигнут") if score>=minimum else loc(ui,"%.1f points to target","До порога %.1f балла")%(minimum-score),12,Design.MUTED,false)
 	summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(summary)
-	if score>=minimum and not eligible:
+	if tier!="T3" and report.has("hard_gates"):
+		var gate_text := loc(ui,"Minimum: Elo %d / %d · OVR %.1f / %.0f · Previous tier maps %d / %d","Минимум: ELO %d / %d · OVR %.1f / %.0f · Карты предыдущего тира %d / %d")%[int(report["actual_elo"]),int(report["required_elo"]),float(report["actual_skill"]),float(report["required_skill"]),int(report["actual_maps"]),int(report["required_maps"])]
+		var gate_label: Label=ui._label(gate_text,12,Design.MUTED,false)
+		gate_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(gate_label)
+		var recent: Label=ui._label(loc(ui,"Recent rating %.2f / 1.00 · Samples %d / 8","Недавний рейтинг %.2f / 1,00 · Карт %d / 8")%[float(report["recent_rating"]),int(report["samples"])],12,Design.GREEN if bool(report["recent_ok"]) else Design.MUTED,false)
+		recent.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(recent)
+	elif score>=minimum and not eligible:
 		var hint: Label=ui._label(loc(ui,"More experience or base skill required.","Не хватает опыта или базового навыка."),12,Design.MUTED,false)
 		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(hint)

@@ -82,7 +82,9 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	if tier > 0:
 		samples.clear()
 		for row in s["history"]:
-			if not bool(row.get("trial", false)) and row.has("rating") and str(row.get("tier",terms(str(row.get("tag",""))).get("tier",TIERS[tier-1])))==TIERS[tier-1]:
+			var played_tier := str(row.get("tier",""))
+			if played_tier.is_empty(): played_tier=str(terms(str(row.get("tag",""))).get("tier",""))
+			if not bool(row.get("trial", false)) and row.has("rating") and played_tier==TIERS[tier-1]:
 				samples.append(float(row["rating"]))
 			if samples.size() >= 20:
 				break
@@ -124,7 +126,7 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	var required_skill := float(MIN_SKILL[tier])-10.0 if tier==0 else (65.0 if tier==1 else 80.0)
 	var recent_ok := tier==0 or (samples.size()>=8 and mean>=1.0)
 	var hard_gates := exposure>=required_maps and skill>=required_skill and elo>=required_elo and recent_ok
-	return {"score":score,"minimum":minimum,"factors":factors,"eligible":hard_gates and score>=minimum,"samples":samples.size(),"hard_gates":hard_gates,"required_elo":required_elo,"required_maps":required_maps,"required_skill":required_skill,"recent_rating":mean,"recent_ok":recent_ok}
+	return {"score":score,"minimum":minimum,"factors":factors,"eligible":hard_gates and score>=minimum,"samples":samples.size(),"hard_gates":hard_gates,"required_elo":required_elo,"required_maps":required_maps,"required_skill":required_skill,"recent_rating":mean,"recent_ok":recent_ok,"actual_elo":elo,"actual_maps":exposure,"actual_skill":skill}
 
 static func eligible(c: Dictionary, tier: int) -> bool:
 	return bool(assessment(c, tier)["eligible"])

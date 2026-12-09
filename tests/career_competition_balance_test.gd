@@ -69,13 +69,18 @@ func _run()->void:
 	ps["contract"]=deal
 	ps["confidence"]=100
 	var cups:=Cups.state(career)
+	cups["next_start"]=3
+	cups["events"]=[]
 	var count:=0
 	for day in range(1,57):
 		if not Activity.regular_fixture(career,day).is_empty(): count+=1
 	assert(count>=10 and count<=16,"Expected regular non-cup match windows")
-	# Day one is a Monday, before the first cup. Real calendar settlement.
-	assert(Cups.player_reserve(career,1)==1)
-	var fixture:=Activity.regular_fixture(career,1)
+	# Day 8 is a Monday after the first cup. Real calendar settlement.
+	career["day"]=8
+	cups["last_day"]=7
+	cups["next_start"]=17
+	assert(Cups.player_reserve(career,8)==1)
+	var fixture:=Activity.regular_fixture(career,8)
 	assert(fixture["tag"]!=fixture["opponent"])
 	var clock:=Clock.state(career)
 	clock["minute"]=990
@@ -84,7 +89,7 @@ func _run()->void:
 	assert(int(ps["matches"])==1 and int(ps["tournament_maps"])==0)
 	assert(int(clock["energy"])==80 and int(clock["matches"])==1)
 	assert(ps["history"][0]["tournament"]=="Regular club fixture")
-	assert(Cups.player_reserve(career,1)==0)
+	assert(Cups.player_reserve(career,8)==0)
 	Cups.advance(career,true)
 	assert(int(ps["matches"])==1,"Duplicate scheduled official map")
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(career))

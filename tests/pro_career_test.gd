@@ -58,7 +58,7 @@ func _initialize() -> void:
 		c["role_skills"][role] = 95.0
 	s["history"] = []
 	for i in range(20):
-		s["history"].append({"trial":false,"rating":1.25})
+		s["history"].append({"trial":false,"rating":1.25,"tier":"T3"})
 	s["invitations"] = []
 	s["offers"] = []
 	s["next_scout"] = c["day"]
@@ -68,6 +68,7 @@ func _initialize() -> void:
 	assert(Pro.team(tag)["tier"] == "T2")
 	assert(Pro.sign(c,tag))
 	s["appearances"]["T2"] = 30
+	for row in s["history"]: row["tier"]="T2"
 	s["next_scout"] = c["day"]
 	Pro.scout(c)
 	assert(not s["offers"].is_empty())
