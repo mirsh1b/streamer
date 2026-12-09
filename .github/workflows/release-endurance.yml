@@ -6,7 +6,9 @@ on:
 concurrency:
   # Keep a manually requested run pinned to its checkout even during rapid main pushes.
   group: release-endurance-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  # Finish the expensive running matrix instead of discarding its work on each push.
+  cancel-in-progress: false
+
 jobs:
   match-shards:
     runs-on: ubuntu-latest
