@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test]
+        test: [match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
