@@ -27,8 +27,16 @@ static func ensure_world(career: Dictionary) -> void:
 	Attributes.ensure(career, "you")
 	Form.ensure(career,"you")
 	Roles.player_data(career)
-	var players: Array = career.get("faceit_players", [])
-	if players.size() == POPULATION:
+	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
+	var intact := players.size() == POPULATION
+	if intact and not bool(career.get("population_schema_v3", false)):
+		for i in range(POPULATION):
+			var row = players[i]
+			if not row is Dictionary or str(row.get("id", "")) != "npc_%04d" % i or not row.has("name") or not row.has("elo") or not row.has("skill") or not row.has("matches") or not row.get("history", []) is Array:
+				intact = false
+				break
+	if intact:
+		career["population_schema_v3"] = true
 		if str(players[0].get("country", "")) != "EU" or not bool(career.get("single_region_migrated", false)):
 			for p in players:
 				p["country"] = "EU"
@@ -51,6 +59,11 @@ static func ensure_world(career: Dictionary) -> void:
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
 		return
+	# Recreate missing records only; retain the valid saved identities and histories.
+	var previous := {}
+	for row in players:
+		if row is Dictionary and not str(row.get("id", "")).is_empty():
+			previous[str(row["id"])] = row
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
@@ -84,17 +97,34 @@ static func ensure_world(career: Dictionary) -> void:
 			var deaths := clampi(roundi(rng.randfn(17.0, 4.0)), 0, 30)
 			var rounds := maxi(deaths, rng.randi_range(16, 30))
 			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
+		var old: Dictionary = previous.get(str(player["id"]), {})
+		if not old.is_empty():
+			for key in old:
+				if key == "history" and not old[key] is Array:
+					continue
+				if key in ["elo", "skill", "matches"] and not (old[key] is int or old[key] is float):
+					continue
+				if key == "name" and (not old[key] is String or str(old[key]).is_empty()):
+					continue
+				player[key] = old[key]
+		player["country"] = "EU"
 		Roles.init_profile(player)
 		Attributes.ensure(player)
 		Form.ensure(player)
 		generated.append(player)
 	career["faceit_players"] = generated
+	career["population_schema_v3"] = true
 	career["attributes_migrated"] = true
 	career["condition_migrated"] = true
 	career["single_region_migrated"] = true
+	if not previous.is_empty():
+		if career.get("living_world", {}) is Dictionary:
+			career.get("living_world", {}).erase("startup_schema_v2")
+		if career.get("club_market", {}) is Dictionary:
+			career.get("club_market", {}).erase("startup_schema_v2")
 	Life.ensure(career)
 	career["age_model_migrated"] = true
-	_seed_account_buyers(career, true)
+	_seed_account_buyers(career, previous.is_empty())
 	Accounts.ensure_npcs(career)
 
 # Seed once per save. Never rewrite historical match records in a migrated career.

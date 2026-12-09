@@ -396,13 +396,18 @@ func _enter_game() -> void:
 
 func _finish_enter_game() -> void:
 	await get_tree().process_frame
+	# Give the loading label an actual draw before blocking resource compilation.
+	await get_tree().process_frame
 	var packed := ResourceLoader.load(MainScene) as PackedScene
 	if packed == null or not packed.can_instantiate():
-		_load_failed("Career scene could not be loaded. Check Godot output.")
+		_load_failed("Career scene could not be loaded. " + _career_compile_diagnostic() + _recent_script_error())
 		return
-	var candidate := packed.instantiate() as Control
+	var node := packed.instantiate()
+	var candidate := node as Control
 	if candidate == null:
-		_load_failed("Career scene could not be instantiated.")
+		if is_instance_valid(node):
+			node.free()
+		_load_failed("Career scene could not be instantiated. " + _recent_script_error())
 		return
 	var script: Script = candidate.get_script()
 	if script == null or not script.can_instantiate():
@@ -410,6 +415,8 @@ func _finish_enter_game() -> void:
 		_load_failed("Career script did not compile. " + _career_compile_diagnostic())
 		return
 	var tree := get_tree()
+	# A rejected candidate must not leave the menu at a different UI scale.
+	var previous_scale := get_window().content_scale_factor
 	candidate.hide()
 	candidate.set("preferences_path", preferences_path)
 	tree.root.add_child(candidate)
@@ -417,6 +424,7 @@ func _finish_enter_game() -> void:
 	if not bool(candidate.get("startup_complete")):
 		var stage := str(candidate.get("startup_stage"))
 		candidate.queue_free()
+		get_window().content_scale_factor = previous_scale
 		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
 		return
 	candidate.show()

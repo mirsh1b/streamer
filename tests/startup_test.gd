@@ -33,6 +33,13 @@ func _run() -> void:
 	existing["day"] = 42
 	existing["matches"] = 3
 	World.ensure_world(existing)
+	var saved_npc: Dictionary = existing["faceit_players"][0]
+	saved_npc["elo"] = 2345
+	saved_npc["matches"] = 987
+	existing["faceit_players"].remove_at(999)
+	existing["faceit_accounts"] = {"own": {"main": {"name": "StartupProbe"}}, "active": "main"}
+	existing["faceit_season"] = {"number": 1}
+	existing["condition"] = {"form": 73.0}
 	existing["pro_career"] = {"balance": 4200, "appearances": {"T3": 3}, "contract": {}}
 	existing["tournaments"] = {"player_titles": 2, "archive": []}
 	existing["club_market"] = {"clubs": {"POL": {"cash": 12345, "roster": []}}, "last_day": 42}
@@ -65,6 +72,12 @@ func _run() -> void:
 	var restored: Dictionary = current_scene.get("career")
 	assert(int(Pro.state(restored)["balance"]) == 4200)
 	assert(int(restored["tournaments"]["player_titles"]) == 2)
+	assert(int(restored["faceit_players"][0]["elo"]) == 2345)
+	assert(int(restored["faceit_players"][0]["matches"]) == 987)
+	assert(restored["faceit_players"][999]["id"] == "npc_0999")
+	assert(float(restored["condition"]["form"]) == 73.0)
+	assert(restored["faceit_accounts"]["own"]["main"]["name"] == "StartupProbe")
+	assert(restored["faceit_season"].has("npc_start"))
 	var market := Market.state(restored)
 	assert(market["clubs"].size() == 9)
 	assert(int(market["clubs"]["POL"]["cash"]) == 12345)

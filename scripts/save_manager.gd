@@ -56,6 +56,8 @@ func _with_defaults(parsed: Dictionary) -> Dictionary:
 	var defaults: Dictionary = GameData.fresh_career()
 	for key in parsed:
 		defaults[key] = parsed[key]
+	# Revalidate the persistent identity table once after loading from disk.
+	defaults.erase("population_schema_v3")
 	return defaults
 
 

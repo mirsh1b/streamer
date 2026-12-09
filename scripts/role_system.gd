@@ -15,17 +15,23 @@ static func preferred_ct(map_name: String, role: String) -> String:
 static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))
 	var base := clampf(float(p.get("skill", 34.0)), 1.0, 100.0)
-	var scores: Dictionary = p.get("role_skills", {})
+	var scores: Dictionary = p.get("role_skills", {}) if p.get("role_skills", {}) is Dictionary else {}
 	if scores.has("LURK"):
 		scores["RIFLER"] = scores.get("RIFLER", scores["LURK"])
 		scores.erase("LURK")
 	if p.get("preferred_role", "") == "LURK":
 		p["preferred_role"] = "RIFLER"
-	var counts: Dictionary = p.get("role_matches", {})
+	var counts: Dictionary = p.get("role_matches", {}) if p.get("role_matches", {}) is Dictionary else {}
 	if counts.has("LURK"):
 		counts["RIFLER"] = int(counts.get("RIFLER", 0)) + int(counts["LURK"])
 		counts.erase("LURK")
-	if scores.size() == ROLES.size() and p.get("preferred_role","") in ROLES and p.has("role_matches"):
+	var complete := p.get("preferred_role","") in ROLES
+	for role in ROLES:
+		if not (scores.get(role) is int or scores.get(role) is float):
+			complete = false
+	if complete:
+		p["role_skills"] = scores
+		p["role_matches"] = counts
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(id.hash()) + 9137
@@ -33,12 +39,11 @@ static func init_profile(p: Dictionary) -> void:
 	if not p.get("preferred_role", "") in ROLES:
 		p["preferred_role"] = main
 	for role in ROLES:
-		if not scores.has(role):
+		if not (scores.get(role) is int or scores.get(role) is float):
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
 			scores[role] = snappedf(clampf(base+offset, 1.0, 100.0), 0.1)
 	p["role_skills"] = scores
-	if not p.has("role_matches"):
-		p["role_matches"] = {}
+	p["role_matches"] = counts
 
 static func player_data(career: Dictionary) -> Dictionary:
 	var p := {"id":"you","skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}

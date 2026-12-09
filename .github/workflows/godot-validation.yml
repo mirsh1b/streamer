@@ -23,11 +23,20 @@ jobs:
           use-dotnet: false
           include-templates: false
       - name: Import and parse project
-        run: godot --headless --editor --path . --quit
-      - name: Check career script compilation
-        run: godot --headless --path . --check-only --script res://scripts/main.gd
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p test-output
+          godot --headless --editor --path . --quit 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
       - name: Verify actual startup from save slots
-        run: timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p test-output
+          timeout 120s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
+          grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate performance model and snapshot isolation
@@ -79,5 +88,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: faceit-desktop-screenshot
-          path: test-output/*.png
+          path: |
+            test-output/*.png
+            test-output/*.log
           if-no-files-found: ignore

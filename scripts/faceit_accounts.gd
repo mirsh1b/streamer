@@ -23,11 +23,50 @@ static func _fresh() -> Dictionary:
 # Top-level account fields are the active account's live state. Inactive data
 # is copied on switch, so gameplay and existing save code need no parallel ledger.
 static func state(c: Dictionary) -> Dictionary:
-	var s: Dictionary = c.get("faceit_accounts", {})
-	if s.is_empty():
-		s = {"active": "main", "own": {"main": {"name": str(c.get("player_name", "ROOKIE")), "created": int(c.get("day", 1)), "data": {}}}, "npc": {}, "seeded": false, "minted_elo": 0}
-		c["faceit_accounts"] = s
+	var s: Dictionary = c.get("faceit_accounts", {}) if c.get("faceit_accounts", {}) is Dictionary else {}
+	if bool(s.get("startup_schema_v3", false)) and s.has("own") and s["own"] is Dictionary and s["own"].has(str(s.get("active", ""))) and s.has("npc") and s["npc"] is Dictionary:
+		return s
+	if not s.get("own", {}) is Dictionary:
+		s["own"] = {}
+	var own: Dictionary = s.get("own", {})
+	if not own.get("main", {}) is Dictionary or own.get("main", {}).is_empty():
+		own["main"] = {"name": str(c.get("player_name", "ROOKIE")), "created": int(c.get("day", 1)), "data": {}}
+	var active := str(s.get("active", "main"))
+	if not own.has(active) or not own[active] is Dictionary:
+		active = "main"
+	for id in own.keys():
+		if not own[id] is Dictionary:
+			own.erase(id)
+			continue
+		var row: Dictionary = own[id]
+		if not row.get("name", "") is String or str(row.get("name", "")).is_empty():
+			row["name"] = str(c.get("player_name", "ROOKIE")) if id == "main" else str(id)
+		if not (row.get("created") is int or row.get("created") is float):
+			row["created"] = int(c.get("day", 1))
+		if not row.get("data", {}) is Dictionary:
+			row["data"] = {}
+		elif not row.has("data"):
+			row["data"] = {}
+		if id != active:
+			var defaults := _fresh()
+			for key in defaults:
+				if not row["data"].has(key):
+					row["data"][key] = defaults[key]
+	s["active"] = active
+	s["own"] = own
+	if not s.get("npc", {}) is Dictionary or not s.has("npc"):
+		s["npc"] = {}
+	if not s.has("seeded"):
+		s["seeded"] = not s["npc"].is_empty()
+	if not (s.get("minted_elo") is int or s.get("minted_elo") is float):
+		s["minted_elo"] = 0
+		for alias in s["npc"].values():
+			if alias is Dictionary:
+				s["minted_elo"] = int(s["minted_elo"]) + int(alias.get("elo", 0))
+	s["startup_schema_v3"] = true
+	c["faceit_accounts"] = s
 	return s
+
 
 static func active_id(c: Dictionary) -> String:
 	return str(state(c)["active"])

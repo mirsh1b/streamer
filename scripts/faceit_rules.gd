@@ -34,11 +34,13 @@ static func personality(id: String) -> String:
 	return "TOXIC" if bucket < 14 else ("FRIENDLY" if bucket < 48 else "SILENT")
 
 static func social(career: Dictionary) -> Dictionary:
-	var s: Dictionary = career.get("faceit_social", {})
+	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
 	var defaults := {"friends": ["npc_0000", "npc_0001", "npc_0002", "npc_0003"], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000}
 	for key in defaults:
-		if not s.has(key):
-			s[key] = defaults[key]
+		var fallback = defaults[key]
+		var value = s.get(key)
+		if not s.has(key) or (not (value is int or value is float) if fallback is int or fallback is float else typeof(value) != typeof(fallback)):
+			s[key] = fallback
 	s["country"] = "EU"
 	var day := int(career.get("day", 1))
 	for id in s["invites"].duplicate():
@@ -89,14 +91,25 @@ static func _season_baseline(career: Dictionary, accounts: Dictionary) -> Dictio
 static func _season_account(data: Dictionary, number: int, baseline: Dictionary, archive: Array, last_reset: int = 0) -> void:
 	data["faceit_season"] = {"number": number, "own_start": int(data.get("elo", 650)), "npc_start": baseline.duplicate(), "matches_start": int(data.get("matches", 0)), "wins_start": int(data.get("wins", 0)), "archive": archive, "last_reset": last_reset}
 
+static func _repair_season(data: Dictionary, number: int, baseline: Dictionary) -> void:
+	var s: Dictionary = data.get("faceit_season", {}) if data.get("faceit_season", {}) is Dictionary else {}
+	var defaults := {"number": number, "own_start": int(data.get("elo", 650)), "npc_start": baseline.duplicate(), "matches_start": int(data.get("matches", 0)), "wins_start": int(data.get("wins", 0)), "archive": [], "last_reset": 0}
+	for key in defaults:
+		var fallback = defaults[key]
+		var value = s.get(key)
+		if not s.has(key) or (not (value is int or value is float) if fallback is int or fallback is float else typeof(value) != typeof(fallback)):
+			s[key] = fallback
+	data["faceit_season"] = s
+
+
 static func _archive_season(data: Dictionary, end_ratings: Dictionary, next_elo: int) -> Array:
-	var s: Dictionary = data.get("faceit_season", {})
-	var archive: Array = s.get("archive", [])
-	if s.is_empty():
+	var s: Dictionary = data.get("faceit_season", {}) if data.get("faceit_season", {}) is Dictionary else {}
+	var archive: Array = s.get("archive", []) if s.get("archive", []) is Array else []
+	if int(s.get("number", 0)) <= 0:
 		return archive
 	var elo := int(data.get("elo", 650))
 	var own_delta := elo - int(s.get("own_start", elo))
-	var old_base: Dictionary = s.get("npc_start", {})
+	var old_base: Dictionary = s.get("npc_start", {}) if s.get("npc_start", {}) is Dictionary else {}
 	var rank := 1
 	for id in end_ratings:
 		if int(end_ratings[id]) - int(old_base.get(id, end_ratings[id])) > own_delta:
@@ -117,28 +130,29 @@ static func _archive_season(data: Dictionary, end_ratings: Dictionary, next_elo:
 static func sync_season(career: Dictionary) -> Dictionary:
 	var accounts := Accounts.state(career)
 	var period := season_period(int(career.get("day", 1)))
-	var clock: Dictionary = career.get("faceit_season_clock", {})
+	var clock: Dictionary = career.get("faceit_season_clock", {}) if career.get("faceit_season_clock", {}) is Dictionary else {}
 	var own: Array = [career]
 	for id in accounts["own"]:
 		if str(id) != str(accounts["active"]):
 			own.append(accounts["own"][id]["data"])
-	if clock.is_empty():
+	if not clock.has("period") or not clock.has("offset"):
 		# Migrate legacy 90-day seasons without losing Elo, titles, or unfinished progress.
 		var old_number := 0
 		for data in own:
-			var old_season: Dictionary = data.get("faceit_season", {})
+			var old_season: Dictionary = data.get("faceit_season", {}) if data.get("faceit_season", {}) is Dictionary else {}
 			old_number = maxi(old_number, int(old_season.get("number", 0)))
 		clock = {"period": period, "offset": maxi(0, old_number - period), "npc_removed": 0, "resets": 0}
 		career["faceit_season_clock"] = clock
 		var number := season_number(career)
 		var baseline := _season_baseline(career, accounts)
 		for data in own:
-			var old_season: Dictionary = data.get("faceit_season", {})
+			var old_season: Dictionary = data.get("faceit_season", {}) if data.get("faceit_season", {}) is Dictionary else {}
 			if old_season.is_empty():
 				_season_account(data, number, baseline, [])
 			else:
 				old_season["number"] = number
 				old_season["last_reset"] = 0
+				_repair_season(data, number, baseline)
 				var sd: Dictionary = data.get("faceit_social", {})
 				var q: Dictionary = sd.get("qualification", {})
 				if not q.is_empty():
@@ -176,9 +190,12 @@ static func sync_season(career: Dictionary) -> Dictionary:
 			_season_account(own[i], current, baseline, archives[i], int(losses[i]))
 	else:
 		# Account created mid-season; NPCs must never reset again on account switch.
-		var s: Dictionary = career.get("faceit_season", {})
+		var s: Dictionary = career.get("faceit_season", {}) if career.get("faceit_season", {}) is Dictionary else {}
 		if s.is_empty() or int(s.get("number", 0)) != current:
-			_season_account(career, current, _season_baseline(career, accounts), s.get("archive", []))
+			var archive: Array = s.get("archive", []) if s.get("archive", []) is Array else []
+			_season_account(career, current, _season_baseline(career, accounts), archive)
+		elif not s.has("npc_start") or not s.has("own_start") or not s.has("matches_start") or not s.has("wins_start") or not s.has("archive") or not s.has("last_reset"):
+			_repair_season(career, current, _season_baseline(career, accounts))
 	return career["faceit_season"]
 
 static func season_gain(career: Dictionary, profile: Dictionary) -> int:

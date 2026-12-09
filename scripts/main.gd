@@ -47,6 +47,8 @@ var career: Dictionary = {}
 var live_world := LiveFaceit.new()
 var live_watch := ""
 var startup_complete := false
+var overview_complete := false
+var market_initialized := false
 var startup_stage := "Reading career save"
 var page_fade: Tween
 var map_cards: Array[Button] = []
@@ -166,18 +168,17 @@ func _ready() -> void:
 		return
 	startup_stage = "Building career overview"
 	_show_page("OVERVIEW")
-	if page_container.get_child_count() == 0:
+	if not overview_complete or page_container.get_child_count() == 0:
 		return
 	startup_stage = "Ready"
 	startup_complete = true
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
-	# Non-essential market generation runs after the core career is usable.
-	# Never write a migrated save during startup; the next explicit save commits it.
-	_initialize_career_market.call_deferred()
+	# The expensive market is initialized lazily when opening a relevant page.
+	# Do not run any optional simulation or save writes during scene handover.
 
 
 func _initialize_career_market() -> void:
-	if not startup_complete or career.is_empty():
+	if market_initialized or not startup_complete or career.is_empty():
 		return
 	print("Restoring club market")
 	var clubs := ClubMarket.state(career)
@@ -189,6 +190,7 @@ func _initialize_career_market() -> void:
 		push_error("pro_career.gd failed to compile; contract data retained. Inspect the first parse error.")
 		return
 	ProCareer.scout(career)
+	market_initialized = true
 	print("Club market and scouting ready")
 
 
@@ -343,6 +345,10 @@ func _build_shell() -> void:
 
 
 func _show_page(page_id: String) -> void:
+	if career.is_empty() or not is_instance_valid(page_container):
+		return
+	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
+		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
 	if changed_page and active_page == "LIVE":
@@ -478,6 +484,7 @@ func _return_to_menu() -> void:
 
 
 func _build_overview() -> void:
+	overview_complete = false
 	_add_page_header("CAREER / SEASON %02d" % FaceitRules.season_number(career), _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
@@ -566,6 +573,7 @@ func _build_overview() -> void:
 		tier_row.add_child(tier_spacer)
 		tier_row.add_child(_label("UNLOCKED" if _tier_unlocked(tier) else "LOCKED", 10, ACCENT if _tier_unlocked(tier) else FAINT, true))
 		scene_card.add_child(tier_row)
+	overview_complete = true
 
 
 func _build_faceit() -> void:
@@ -2012,7 +2020,7 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 
 
 func _process(delta: float) -> void:
-	if career.is_empty() or not clock_running or match_busy or activity_busy:
+	if not startup_complete or career.is_empty() or not clock_running or match_busy or activity_busy:
 		return
 	clock_accumulator += delta * clock_speed
 	var interval := 3.0 if active_page == "LIVE" else 1.0

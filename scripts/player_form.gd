@@ -2,13 +2,21 @@ extends RefCounted
 
 # Form is temporary and independent of permanent attributes and role mastery.
 static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
-	var state: Dictionary = p.get("condition", {})
-	if state.has("form") and state.has("fatigue") and state.has("confidence") and state.has("trend") and state.has("steps") and state.has("history"):
+	var state: Dictionary = p.get("condition", {}) if p.get("condition", {}) is Dictionary else {}
+	var complete := state.get("history", null) is Array
+	for key in ["form", "fatigue", "confidence", "trend", "steps"]:
+		if not (state.get(key) is int or state.get(key) is float):
+			complete = false
+	if complete:
 		return state
 	var id := identity if not identity.is_empty() else str(p.get("id","you"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id.hash()+31791
-	state = {"form": 55.0 if id=="you" else rng.randf_range(38.0,72.0), "fatigue": 0.0 if id=="you" else rng.randf_range(0.0,24.0), "confidence": 50.0 if id=="you" else rng.randf_range(35.0,65.0), "trend":0.0, "steps":0, "history":[]}
+	var defaults := {"form": 55.0 if id=="you" else rng.randf_range(38.0,72.0), "fatigue": 0.0 if id=="you" else rng.randf_range(0.0,24.0), "confidence": 50.0 if id=="you" else rng.randf_range(35.0,65.0), "trend":0.0, "steps":0, "history":[]}
+	for key in defaults:
+		var value = state.get(key)
+		if (not value is Array if key == "history" else not (value is int or value is float)):
+			state[key] = defaults[key]
 	p["condition"] = state
 	return state
 

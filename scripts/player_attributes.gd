@@ -98,7 +98,12 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 # The calendar is authoritative. Migrate the former static age without resetting skills.
 static func _age_schema(data: Dictionary, profile: Dictionary, identity: String) -> void:
 	if bool(data.get("age_model_v1", false)):
-		return
+		var complete := true
+		for key in ["birth_day", "age_day", "training_sessions", "training_units", "training_start_day", "peak_age", "peak_ovr", "peak_reached_age", "start_ceiling", "age_exact"]:
+			if not (data.get(key) is int or data.get(key) is float):
+				complete = false
+		if complete and data.get("is_player") is bool:
+			return
 	var id := identity if not identity.is_empty() else str(profile.get("id", "you"))
 	var player := id == "you"
 	var day := maxi(1, int(profile.get("day", 1)))
@@ -114,9 +119,9 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	data["is_player"] = player
 	data["birth_day"] = birth_day
 	data["age_day"] = day
-	data["training_sessions"] = 0
-	data["training_units"] = 0.0
-	data["training_start_day"] = day
+	data["training_sessions"] = int(data.get("training_sessions", 0)) if data.get("training_sessions", 0) is int or data.get("training_sessions", 0) is float else 0
+	data["training_units"] = float(data.get("training_units", 0.0)) if data.get("training_units", 0.0) is int or data.get("training_units", 0.0) is float else 0.0
+	data["training_start_day"] = int(data.get("training_start_day", day)) if data.get("training_start_day", day) is int or data.get("training_start_day", day) is float else day
 	data["peak_age"] = 25 if player else rng.randi_range(22, 25)
 	data["peak_ovr"] = overall(data)
 	data["peak_reached_age"] = -1
