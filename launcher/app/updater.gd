@@ -74,3 +74,31 @@ static func activate(m: Dictionary) -> bool:
 	if valid(old) and old["commit"] != m["commit"] and verify(old):
 		if not atomic_write("user://current.bak",old): return false
 	return atomic_write("user://current.json",m)
+
+# Godot standalone footer: little-endian uint64 pack length, then GDPC.
+# The separate package must match its published manifest before activation.
+static func extract_pack(exe: String, target: String, size: int, digest: String) -> bool:
+	var input := FileAccess.open(exe,FileAccess.READ)
+	if input==null or size<4 or input.get_length()<size+13: return false
+	input.seek(input.get_length()-12)
+	if input.get_64()!=size or input.get_buffer(4).get_string_from_ascii()!="GDPC": return false
+	var first := input.get_length()-12-size
+	input.seek(first)
+	if input.get_buffer(4).get_string_from_ascii()!="GDPC": return false
+	input.seek(first)
+	var output := FileAccess.open(target,FileAccess.WRITE)
+	if output==null: return false
+	var remaining := size
+	while remaining>0:
+		var data := input.get_buffer(mini(4194304,remaining))
+		if data.is_empty():
+			output.close()
+			return false
+		output.store_buffer(data)
+		if output.get_error()!=OK:
+			output.close()
+			return false
+		remaining -= data.size()
+	output.close()
+	input.close()
+	return FileAccess.get_sha256(target)==digest

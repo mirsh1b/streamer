@@ -38,7 +38,7 @@ func run() -> void:
 	fixture = OS.get_environment("NR_TEST_FIXTURE")
 	assert(not fixture.is_empty() and not OS.get_environment("NR_TEST_BASE").is_empty())
 	root.size = Vector2i(1648,928)
-	assert(U.write("user://settings.json",{"auto_check":false}))
+	assert(U.write("user://settings.json",{"auto_check":false,"auto_self":false}))
 	app = Driver.new()
 	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(app)

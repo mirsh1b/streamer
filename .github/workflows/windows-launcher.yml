@@ -40,11 +40,11 @@ jobs:
           set -euo pipefail
           fixture="$RUNNER_TEMP/nr-fixtures"
           python launcher/tests/http_fixture.py "$fixture"
-          python -m http.server 18743 --bind 127.0.0.1 --directory "$fixture" >dist/http-fixture.log 2>&1 &
+          python launcher/tests/range_server.py 18743 "$fixture" >dist/http-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:18743/a.json >/dev/null && break; sleep 0.2; done
-          XDG_DATA_HOME="$RUNNER_TEMP/launcher-ui-test" NR_LAUNCHER_TEST=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 --script res://tests/ui_test.gd 2>&1 | tee dist/ui-test.log
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-ui-test" NR_LAUNCHER_TEST=1 NR_TEST_RANGES=1 NR_TEST_BASE=http://127.0.0.1:18743/ NR_TEST_FIXTURE="$fixture" timeout 60s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 --script res://tests/ui_test.gd 2>&1 | tee dist/ui-test.log
           grep -F 'PASS: all launcher buttons via pointer events' dist/ui-test.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/ui-test.log; then exit 1; fi
       - name: Real interface screenshot

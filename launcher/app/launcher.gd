@@ -27,6 +27,9 @@ var news_body: Label
 var overlay: Panel
 var nav: Array[Button] = []
 var start_ms := 0
+var speed_sample_ms := 0
+var speed_sample_bytes := 0
+var speed_mbps := 0.0
 var download_done := 0
 var download_total := 0
 var downloading := false
@@ -41,7 +44,7 @@ var tab_status: Label
 var self_button: Button
 var self_version: Label
 var self_remote: Dictionary = {}
-var auto_self := false
+var auto_self := true
 var self_toggle: CheckButton
 var self_status := ""
 const DOWNLOAD_LOG := "user://downloads.log"
@@ -61,7 +64,7 @@ func _ready() -> void:
 	local = U.installed()
 	settings = U.read("user://settings.json")
 	auto_update = bool(settings.get("auto_check",true))
-	auto_self = bool(settings.get("auto_self",false))
+	auto_self = bool(settings.get("auto_self",true))
 	pinned_commit = str(settings.get("pinned_commit",""))
 	http = HTTPRequest.new()
 	http.use_threads = true
@@ -378,7 +381,7 @@ func refresh() -> void:
 	# Short IDs are presentation only; equality still uses the complete SHA.
 	var installed_ok := U.valid(local)
 	var remote_ok := online and U.valid(remote)
-	var same_build := installed_ok and remote_ok and local["commit"] == remote["commit"]
+	var same_build: bool = installed_ok and remote_ok and local["commit"] == remote["commit"]
 	installed_label.text = str(local["commit"]).left(12) if installed_ok else "Не установлена"
 	available_label.text = str(remote["commit"]).left(12) if remote_ok else "—"
 	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -582,8 +585,29 @@ func range_header_ok(headers: PackedStringArray, first: int, last: int, size: in
 			return header.get_slice(":",1).strip_edges().to_lower()==expected
 	return false
 
+func start_range(job: Dictionary, url: String, size: int) -> void:
+	var first := int(job["first"])
+	var last := int(job["last"])
+	var request := HTTPRequest.new()
+	request.use_threads = true
+	request.download_chunk_size = 524288
+	request.timeout = 600.0
+	request.body_size_limit = int(job["size"])
+	request.download_file = str(job["path"])
+	add_child(request)
+	job["request"] = request
+	job["done"] = false
+	job["ok"] = false
+	DirAccess.remove_absolute(str(job["path"]))
+	request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
+		job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size) and disk_bytes(str(job["path"]))==int(job["size"])
+		job["done"] = true
+		if not job["ok"]: log_download("Range %d-%d: HTTP %d, result %d" % [first,last,code,result]),CONNECT_ONE_SHOT)
+	if request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity"]))!=OK:
+		job["done"] = true
+
 func download_ranges(url: String, path: String, size: int) -> bool:
-	# Check support first; servers that ignore Range use the ordinary transfer.
+	# Probe before opening multiple connections. A normal GET is the fallback.
 	http.download_file = ""
 	http.timeout = 10.0
 	http.body_size_limit = 1
@@ -592,59 +616,63 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 	if probe[0]!=HTTPRequest.RESULT_SUCCESS or probe[1]!=206 or not range_header_ok(probe[2],0,0,size):
 		log_download("Range недоступен: HTTP %d, result %d; обычная загрузка" % [probe[1],probe[0]])
 		return false
-	var count := 4
+	var count := clampi(int(ceil(float(size)/8388608.0)),4,8)
+	log_download("Параллельная загрузка: %d потоков" % count)
 	for i in range(count):
 		var first := int(float(size)*i/count)
 		var last := int(float(size)*(i+1)/count)-1
-		var request := HTTPRequest.new()
-		request.use_threads = true
-		request.download_chunk_size = 262144
-		request.timeout = 1800.0
-		request.body_size_limit = last-first+1
-		request.download_file = path+".range%d" % i
-		add_child(request)
-		var job := {"request":request,"path":request.download_file,"size":last-first+1,"done":false,"ok":false}
+		var job := {"first":first,"last":last,"size":last-first+1,"path":path+".range%d" % i,"request":null,"done":false,"ok":false}
 		range_jobs.append(job)
-		request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
-			job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size)
-			job["done"] = true
-			if not job["ok"]: log_download("Range %d-%d: HTTP %d, result %d" % [first,last,code,result]),CONNECT_ONE_SHOT)
-		if request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity"]))!=OK:
-			job["done"] = true
-	while true:
-		var pending := false
+		start_range(job,url,size)
+	# Retry only failed chunks, keeping the successful parts on disk.
+	for attempt in range(2):
+		while true:
+			var pending := false
+			for job in range_jobs:
+				if not job["done"]: pending = true
+			if not pending: break
+			await get_tree().process_frame
 		var failed := false
 		for job in range_jobs:
-			if not job["done"]: pending = true
-			elif not job["ok"]: failed = true
-		if failed or not pending: break
-		await get_tree().process_frame
+			var request: HTTPRequest = job["request"]
+			if is_instance_valid(request): request.queue_free()
+			job["request"] = null
+			if not job["ok"]: failed = true
+		if not failed or attempt==1: break
+		log_download("Повтор только незагруженных частей")
+		await get_tree().create_timer(0.5).timeout
+		for job in range_jobs:
+			if not job["ok"]: start_range(job,url,size)
 	var good := true
 	for job in range_jobs:
-		var request: HTTPRequest = job["request"]
-		if not job["done"]: request.cancel_request()
-		request.queue_free()
 		if not job["ok"]: good = false
+	downloading = false
 	if good:
+		status.text = "Сборка загруженных частей…"
+		details.text = "Проверка и запись на диск"
+		await get_tree().process_frame
 		var output := FileAccess.open(path,FileAccess.WRITE)
 		good = output!=null
 		if good:
 			for job in range_jobs:
-				var input := FileAccess.open(job["path"],FileAccess.READ)
+				var input := FileAccess.open(str(job["path"]),FileAccess.READ)
 				if input==null or input.get_length()!=int(job["size"]):
 					good = false
 					break
 				while input.get_position()<input.get_length():
-					var data := input.get_buffer(mini(1048576,input.get_length()-input.get_position()))
+					var data := input.get_buffer(mini(4194304,input.get_length()-input.get_position()))
 					if data.is_empty():
 						good = false
 						break
 					output.store_buffer(data)
+					if output.get_error()!=OK:
+						good = false
+						break
+					await get_tree().process_frame
 				input.close()
 				if not good: break
-			good = good and output.get_error()==OK
 			output.close()
-	for job in range_jobs: DirAccess.remove_absolute(job["path"])
+	for job in range_jobs: DirAccess.remove_absolute(str(job["path"]))
 	range_jobs.clear()
 	return good
 
@@ -666,6 +694,7 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 				return true
 		log_download("Range не завершён или не прошёл проверку; обычная загрузка")
 		DirAccess.remove_absolute(path)
+		downloading = true
 	# Retry temporary failures. Missing assets and bad checksums remain failures.
 	var allow_fallback := true
 	for attempt in range(2):
@@ -806,13 +835,26 @@ func install(m: Dictionary) -> bool:
 			DirAccess.remove_absolute(reuse_part)
 		if not reused:
 			pending_files.append(n)
-			download_total += size
+			# Stable releases already contain this same PCK inside the EXE.
+			if n!="NextRound.pck" or str(m.get("channel",""))!="windows-smoke-tested":
+				download_total += size
 	start_ms = Time.get_ticks_msec()
 	for n in pending_files:
 		var target := folder.path_join(n)
 		var part := target + ".part"
 		var size := int(m["files"][n]["size"])
+		if n=="NextRound.pck" and str(m.get("channel",""))=="windows-smoke-tested":
+			status.text = "Извлечение игрового пакета…"
+			details.text = "Без повторного скачивания PCK"
+			await get_tree().process_frame
+			if U.extract_pack(folder.path_join("NextRound.exe"),part,size,str(m["files"][n]["sha256"])) and DirAccess.rename_absolute(part,target)==OK:
+				log_download("PCK извлечён из EXE; сэкономлено %d байт" % size)
+				continue
+			DirAccess.remove_absolute(part)
+			download_total += size
+			log_download("Извлечение PCK не прошло проверку; обычная загрузка")
 		status.text = "Загрузка " + n
+		speed_sample_ms = 0
 		var good := await download_self_asset(_asset_url(m,n),part,size,str(m["files"][n]["sha256"]))
 		downloading = false
 		var rename_error := DirAccess.rename_absolute(part,target) if good else OK
@@ -871,13 +913,23 @@ func _process(_delta: float) -> void:
 			received = 0
 			for job in range_jobs:
 				var request: HTTPRequest = job["request"]
-				received += int(job["size"]) if job["ok"] else request.get_downloaded_bytes()
+				if job["ok"]: received += int(job["size"])
+				elif is_instance_valid(request): received += request.get_downloaded_bytes()
 		var amount := mini(download_total,download_done + received)
 		var ratio := float(amount)*100.0/maxi(1,download_total)
 		progress.value = ratio
 		percent.text = "%d%%" % ratio
-		var speed := float(amount)/maxf(0.1,float(Time.get_ticks_msec()-start_ms)/1000.0)/1048576.0
-		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed]
+		var now := Time.get_ticks_msec()
+		if speed_sample_ms==0 or amount<speed_sample_bytes:
+			speed_sample_ms = now
+			speed_sample_bytes = amount
+			speed_mbps = 0.0
+		elif now-speed_sample_ms>=1000:
+			var instant := float(amount-speed_sample_bytes)*1000.0/float(now-speed_sample_ms)/1048576.0
+			speed_mbps = instant if speed_mbps==0.0 else lerpf(speed_mbps,instant,0.65)
+			speed_sample_ms = now
+			speed_sample_bytes = amount
+		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
 	if game_pid>0 and not OS.is_process_running(game_pid):
 		game_pid = -1
 		status.text = "Игра закрыта · готов к запуску"
