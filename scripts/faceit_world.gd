@@ -825,7 +825,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
-static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1, tree: SceneTree = null) -> void:
+static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1, tree: SceneTree = null, clock_driven: bool = false) -> void:
 	ensure_world(career)
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
@@ -838,10 +838,17 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
 		AntiCheat.daily(career,day)
-		if tree!=null:
-			await _background_day(career,excluded if day==today else [],day,tree)
+		if not clock_driven:
+			if tree!=null:
+				await _background_day(career,excluded if day==today else [],day,tree)
+			else:
+				_background_day(career,excluded if day==today else [],day)
 		else:
-			_background_day(career,excluded if day==today else [],day)
+			var totals: Dictionary = career.get("background_simulation",{})
+			totals["last_day"] = day
+			totals["last_maps"] = 0
+			totals["last_rounds"] = 0
+			career["background_simulation"] = totals
 		for p in career["faceit_players"]: Chronicle.observe(p,day)
 		Respect.refresh_ladder(career)
 
@@ -1025,6 +1032,18 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
 
 
+# Freeze match-relevant data without duplicating long career histories.
+static func live_snapshot(p: Dictionary) -> Dictionary:
+	var out := {}
+	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode"]:
+		if p.has(key):
+			var value = p[key]
+			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	var life: Dictionary = p.get("career_life",{})
+	out["career_life"] = {"club":life.get("club",""),"mix":life.get("mix","")}
+	out["potential_smurf"] = Accounts.suspected(p,stats(p))
+	return out
+
 static func live_ids(career: Dictionary) -> Array:
 	var ids: Array = []
 	var live: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
@@ -1063,17 +1082,24 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		by_id[p["id"]] = p
 	var delta := int(result["elo_delta"])
 	var teams := [[], []]
+	var records := {}
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
-		if by_id.has(id):
-			teams[int(row["team"])].append(by_id[id])
-	# A complete spectator lobby has ten persistent NPCs.
+		var owner := Accounts.owner_id(id)
+		if not by_id.has(owner): return
+		var record: Dictionary = Accounts.alias_record(career,id) if id!=owner else by_id[owner]
+		if record.is_empty() or records.has(owner): return
+		records[owner] = record
+		teams[int(row["team"])].append(record)
+	if teams[0].size()!=5 or teams[1].size()!=5: return
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
+	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
-		if not by_id.has(id):
-			continue
+		var owner := Accounts.owner_id(id)
+		var person: Dictionary = by_id[owner]
+		var record: Dictionary = records[owner]
 		var entry: Dictionary = row.duplicate(true)
 		var side_a := int(row["team"]) == 0
 		entry["won"] = bool(result["won"]) == side_a
@@ -1083,11 +1109,11 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
 		entry["elo_delta"] = int(deltas.get(id,0))
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
-		_append(by_id[id], entry, int(deltas.get(id, 0)))
-		Activity.record(by_id[id],day,minute)
-		Form.update(by_id[id],"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
-		Roles.experience(by_id[id], str(row["role"]), 0.1)
-		Attributes.practice(by_id[id], str(result["map"]), str(row["role"]), float(row["rating"]), true)
+		_append(record, entry, int(deltas.get(id, 0)))
+		Activity.record(person,day,minute)
+		Form.update(person,"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
+		Roles.experience(person, str(row["role"]), 0.1)
+		Attributes.practice(person, str(result["map"]), str(row["role"]), float(row["rating"]), true)
 	Followers.observe(career,result,Followers.ranks(career),day)
 	var social_rng := RandomNumberGenerator.new()
 	social_rng.seed = int(result.get("seed",day*739391))

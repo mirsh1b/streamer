@@ -11,6 +11,7 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
 const LIMIT := 8
+const CLOCK_ROOM_LIMIT := 24
 const RECENT_LIMIT := 20
 const SPAWN_INTERVAL := 15
 const ROUND_MINUTES := 3
@@ -54,7 +55,8 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 		var complete := Schema.valid_live_game(game)
 		if complete:
 			for p in game["lobby"]["ours"]+game["lobby"]["theirs"]:
-				if not ids.has(str(p["id"])):
+				var identity := str(p["id"])
+				if not ids.has(Accounts.owner_id(identity)) or (identity.begins_with("npc_alt_") and Accounts.alias_record(career,identity).is_empty()):
 					complete = false
 					break
 		if complete:
@@ -80,39 +82,44 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
 	# Update arrivals even when all live slots are occupied.
-	if career.get("faceit_players",[]).is_empty(): World.ensure_world(career)
-	Queue.refresh(career,day,at,World.live_ids(career),excluded)
-	# LIMIT is only a simulation budget, not an hourly quota of fake rooms.
-	var target := LIMIT
+	if career.get("faceit_players",[]).size()!=World.POPULATION: World.ensure_world(career)
+	var live_ids := World.live_ids(career)
+	Queue.refresh(career,day,at,live_ids,excluded)
+	var clock_driven := bool(career.get("clock_faceit_v2",false))
+	var room_limit := CLOCK_ROOM_LIMIT if clock_driven else LIMIT
+	var target := room_limit
 	if int(s["last_spawn"])>absolute:
 		s["last_spawn"] = -1
 	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
 	s["last_spawn"] = absolute
-	World.ensure_world(career)
 	var busy := {}
-	for id in World.live_ids(career):
+	for id in live_ids:
 		busy[id] = true
 	var excluded_owners := {}
 	for id in excluded+Queue.reserved(career):
 		excluded_owners[Accounts.owner_id(str(id))] = true
 	var candidates: Array = []
 	var rare: Array = []
-	for p in career["faceit_players"]:
-		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Activity.can_play(career,p,day,at):
-			continue
-		if not Queue.queued(career,str(p["id"])):
-			continue
-		if World.potential_account_buyer(p):
-			rare.append(p)
+	var aliases := Accounts.aliases_by_owner(career) if clock_driven else {}
+	var by_id := {}
+	for p in career["faceit_players"]: by_id[str(p["id"])] = p
+	for owner in Queue.entries_of(career):
+		if busy.has(owner) or excluded_owners.has(owner): continue
+		var p: Dictionary = by_id.get(owner,{})
+		if p.is_empty() or Moderation.banned(career,str(owner),day) or not Activity.can_play(career,p,day,at): continue
+		var profile := Accounts.background_profile(career,p,day,aliases) if clock_driven else p
+		if profile.is_empty() or Moderation.banned(career,str(profile["id"]),day): continue
+		if World.potential_account_buyer(profile):
+			rare.append(profile)
 		else:
-			candidates.append(p)
-	# Each available willing player is real. Only ten such players form a room.
-	target = mini(LIMIT,active.size()+floori(float(candidates.size())/10.0))
+			candidates.append(profile)
+	target = mini(room_limit,active.size()+floori(float(candidates.size())/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	var started := 0
 	var attempts := 0
-	while active.size() < target and candidates.size() >= 10 and started < 2 and attempts<5:
+	var spawn_limit := 4 if clock_driven else 2
+	while active.size() < target and candidates.size() >= 10 and started < spawn_limit and attempts<spawn_limit+3:
 		attempts += 1
 		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
@@ -172,9 +179,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 					selected = pool.pop_at(rng.randi_range(0,pool.size()-1))
 			# Do not remove accepted participants until all ten agree.
 			# Omit historical rows before copying the lobby snapshot.
-			var input: Dictionary = selected.duplicate()
-			input.erase("history")
-			var p := input.duplicate(true)
+			var p := World.live_snapshot(selected)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
 			if i % 2 == 0:
 				ours.append(p)
@@ -203,16 +208,20 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		Queue.consume(career,invitation)
 		var owners := {}
 		for person in ours+theirs:
-			var owner := str(person["id"])
+			var owner := Accounts.owner_id(str(person["id"]))
 			owners[owner] = true
 			Activity.recover_break(Accounts.owner(career,owner),day,at)
-		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(str(person["id"])))
+		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if npc_group.is_empty() else [NPCParties.ids(npc_group)]}
+		var seed_value := absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647
+		if clock_driven:
+			lobby["auto_role_seed"] = seed_value
+			lobby["match_start"] = absolute
 		Chemistry.freeze(career,lobby,day)
-		active.append({"id": id, "seed": absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647, "rounds": 0, "lobby": lobby, "finished": false})
+		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()
 		for member in ours+theirs:
@@ -297,11 +306,14 @@ func daily_counts(career: Dictionary, day: int) -> Dictionary:
 	var entry = s["daily_completed"].get(str(day),{})
 	return entry if entry is Dictionary else {}
 
-func top_games(career: Dictionary) -> Array:
+func all_games(career: Dictionary) -> Array:
 	var games: Array = state(career)["active"].duplicate()
 	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["lobby"]["our_avg"]) + float(a["lobby"]["enemy_avg"]) > float(b["lobby"]["our_avg"]) + float(b["lobby"]["enemy_avg"]))
 	return games
+
+func top_games(career: Dictionary) -> Array:
+	return all_games(career).slice(0,LIMIT)
 
 
 func is_following(career: Dictionary, id: String) -> bool:
@@ -321,9 +333,9 @@ func toggle_follow(career: Dictionary, id: String) -> void:
 func feed(career: Dictionary, filter: String) -> Array:
 	if filter=="RECENT":
 		return state(career)["recent"].duplicate()
-	var games := top_games(career)
+	var games := all_games(career)
 	if filter=="ALL":
-		return games
+		return games.slice(0,LIMIT)
 	var rows: Array = []
 	for game in games:
 		var lobby: Dictionary = game["lobby"]
@@ -337,7 +349,7 @@ func feed(career: Dictionary, filter: String) -> Array:
 				include = true
 		if include:
 			rows.append(game)
-	return rows
+	return rows.slice(0,LIMIT)
 
 
 func find_game(career: Dictionary, id: String) -> Dictionary:

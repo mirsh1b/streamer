@@ -158,6 +158,8 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable()) -> void:
 	var s := state(c)
 	var remaining := maxi(0, minutes)
+	var clock_driven := live_progress.is_valid()
+	if clock_driven: c["clock_faceit_v2"] = true
 	Aim.sync_cups(c)
 	# Accumulate work across small steps; resetting on every step can starve rendering.
 	var frame_started := Time.get_ticks_usec()
@@ -221,9 +223,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if int(season["number"]) != previous_season:
 				record(c, "SEASON RESET", stamp(c), "%d · -%d ELO" % [int(season["number"]), int(season.get("last_reset", 0))])
 			if tree!=null:
-				await World.advance_world(c,excluded,-1,tree)
+				await World.advance_world(c,excluded,-1,tree,clock_driven)
 			else:
-				World.advance_world(c,excluded)
+				World.advance_world(c,excluded,-1,null,clock_driven)
 			Pro.tick(c)
 			PersonalNewsData.capture(c)
 		Aim.sync_cups(c)
