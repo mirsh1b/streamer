@@ -7,9 +7,7 @@ const Dialogue = preload("res://scripts/social_dialogue.gd")
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
 const SEASON_DAYS := 182
-const SEASON_RESET_THRESHOLD := 2000
-const SEASON_RESET_FRACTION := 0.10
-const SEASON_RESET_CAP := 150
+const SEASON_RESET_THRESHOLD := 3000
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const SERVERS = ["EU CENTRAL"]
 const SEARCH_RANGES = [100, 200, 400, 800, 1600, 999999]
@@ -76,9 +74,7 @@ static func season_days_left(career: Dictionary) -> int:
 	return SEASON_DAYS - (maxi(1, int(career.get("day", 1))) - 1) % SEASON_DAYS
 
 static func reset_elo(elo: int) -> int:
-	if elo <= SEASON_RESET_THRESHOLD:
-		return elo
-	return elo - mini(SEASON_RESET_CAP, roundi(float(elo - SEASON_RESET_THRESHOLD) * SEASON_RESET_FRACTION))
+	return mini(elo, SEASON_RESET_THRESHOLD)
 
 static func _season_baseline(career: Dictionary, accounts: Dictionary) -> Dictionary:
 	var baseline := {}

@@ -46,27 +46,35 @@ func _initialize() -> void:
 	assert(Rules.season_gain(career, World.player_profile(career))==50)
 	career["day"] = 182
 	assert(int(Rules.sync_season(career)["number"]) == 1 and Rules.season_days_left(career) == 1)
-	assert(Rules.reset_elo(650) == 650 and Rules.reset_elo(2000) == 2000 and Rules.reset_elo(3000) == 2900 and Rules.reset_elo(4000) == 3850)
-	career["elo"] = 3000
+	assert(Rules.reset_elo(650) == 650 and Rules.reset_elo(2999) == 2999 and Rules.reset_elo(3000) == 3000 and Rules.reset_elo(3001) == 3000 and Rules.reset_elo(4000) == 3000 and Rules.reset_elo(10000) == 3000)
+	career["elo"] = 4700
 	var high: Dictionary = career["faceit_players"][8]
+	high["elo"] = 4100
 	var high_before := int(high["elo"])
+	var alias: Dictionary = Accounts.state(career)["npc"].values()[0]
+	alias["elo"] = 3900
 	var before_reset := Balance.snapshot(career["faceit_players"])
 	assert(Accounts.create(career, "season_alt_test"))
 	Rules.sync_season(career)
 	career["elo"] = 2500
 	career["day"] = 183
 	var next := Rules.sync_season(career)
-	assert(int(career["elo"]) == 2450)
-	assert(int(Accounts.value(career, "main", "elo")) == 2900)
+	assert(int(career["elo"]) == 2500)
+	assert(int(alias["elo"]) == 3000)
+	for npc in career["faceit_players"]:
+		assert(int(npc["elo"]) <= 3000)
+	for npc in Accounts.state(career)["npc"].values():
+		assert(int(npc["elo"]) <= 3000)
+	assert(int(Accounts.value(career, "main", "elo")) == 3000)
 	assert(int(high["elo"]) == Rules.reset_elo(high_before))
 	assert(int(career["faceit_season_clock"]["resets"]) == 1)
 	assert(Accounts.switch(career, "main"))
 	next = Rules.sync_season(career)
-	assert(int(career["elo"]) == 2900 and int(career["faceit_season_clock"]["resets"]) == 1)
-	assert(int(next["archive"][0]["elo"]) == 3000 and int(next["archive"][0]["reset_elo"]) == 2900)
+	assert(int(career["elo"]) == 3000 and int(career["faceit_season_clock"]["resets"]) == 1)
+	assert(int(next["archive"][0]["elo"]) == 4700 and int(next["archive"][0]["reset_elo"]) == 3000)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(career))
 	Rules.sync_season(restored)
-	assert(int(restored["elo"]) == 2900 and int(restored["faceit_season_clock"]["resets"]) == 1)
+	assert(int(restored["elo"]) == 3000 and int(restored["faceit_season_clock"]["resets"]) == 1)
 	assert(int(Balance.snapshot(career["faceit_players"])["total_elo"]) <= int(before_reset["total_elo"]))
 	var legacy := Data.fresh_career()
 	legacy["day"] = 270
@@ -78,8 +86,8 @@ func _initialize() -> void:
 	assert(int(legacy["faceit_season_clock"]["resets"]) == 0)
 	career["elo"] = 700
 	assert(int(next["number"])==2 and next["archive"].size()==1)
-	assert(Rules.season_gain(career, World.player_profile(career))==-2200)
-	career["elo"] = 2900
+	assert(Rules.season_gain(career, World.player_profile(career))==-2300)
+	career["elo"] = 3000
 	assert(Rules.season_gain(career, World.player_profile(career))==0)
 	career["elo"] = 700
 	var lobby: Dictionary = {}

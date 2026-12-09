@@ -55,7 +55,7 @@ static func season_summary(ui, card: Control) -> void:
 	card.add_child(ui._label("SEASON %02d  ·  %d DAYS LEFT" % [int(s["number"]), days_left], 12, GREEN, true))
 	card.add_child(ui._label("Season ELO change: %+d" % gain, 12, WHITE, true))
 	var elo := int(ui.career["elo"])
-	card.add_child(ui._label("Next soft reset at current ELO: %d → %d (%+d)" % [elo, Rules.reset_elo(elo), Rules.reset_elo(elo) - elo], 12, MUTED, false))
+	card.add_child(ui._label("Next season reset (3000 cap): %d → %d (%+d)" % [elo, Rules.reset_elo(elo), Rules.reset_elo(elo) - elo], 12, MUTED, false))
 	if int(s.get("last_reset", 0)) > 0:
 		card.add_child(ui._label("Previous season reset: -%d ELO" % int(s["last_reset"]), 12, MUTED, false))
 	var target := Rules.next_elo(int(ui.career["elo"]))
@@ -131,7 +131,7 @@ static func social(ui) -> void:
 	for item in s["archive"]:
 		seasons.add_child(ui._label("Season %d · %+d ELO · #%d · %d matches · %s" % [int(item["number"]), int(item["delta"]), int(item["rank"]), int(item["matches"]), str(item.get("reward", Rules.season_reward(int(item["matches"]), int(item["rank"]), int(item["elo"]))))], 13, WHITE, false))
 		if item.has("reset_elo"):
-			seasons.add_child(ui._label("Soft reset: %d → %d ELO" % [int(item["elo"]), int(item["reset_elo"])], 12, MUTED, false))
+			seasons.add_child(ui._label("Season reset: %d → %d ELO" % [int(item["elo"]), int(item["reset_elo"])], 12, MUTED, false))
 	var restrictions: VBoxContainer = ui._card(ui.page_container, "COMMUNICATION FILTERS", "MANAGE MUTED AND BLOCKED PLAYERS", 0)
 	for kind in ["muted", "blocked"]:
 		for id in state[kind]:

@@ -68,15 +68,15 @@ func _initialize() -> void:
 	var seasonal := Data.fresh_career()
 	seasonal["day"] = Rules.SEASON_DAYS
 	World.ensure_world(seasonal)
-	seasonal["elo"] = 3000
+	seasonal["elo"] = 3150
 	seasonal["peak_elo"] = 3200
 	Rules.sync_season(seasonal)
 	Clock.state(seasonal)["minute"] = 1439
 	Clock.advance(seasonal, 1)
 	assert(int(seasonal["day"]) == Rules.SEASON_DAYS + 1)
-	assert(int(seasonal["elo"]) == 2900 and int(seasonal["peak_elo"]) == 3200)
+	assert(int(seasonal["elo"]) == 3000 and int(seasonal["peak_elo"]) == 3200)
 	assert(int(seasonal["faceit_season_clock"]["resets"]) == 1)
-	assert(int(seasonal["faceit_season"]["own_start"]) == 2900)
+	assert(int(seasonal["faceit_season"]["own_start"]) == 3000)
 	var legacy := {"day": 7}
 	assert(Clock.state(legacy)["minute"] == Clock.MORNING and legacy["day"] == 7)
 	var save := Save.new()
