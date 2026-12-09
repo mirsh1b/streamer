@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Awards = preload("res://scripts/annual_awards.gd")
+const Design = preload("res://scripts/cyber_design.gd")
 
 static func _line(ui, parent: Control, message: String, color: Color) -> void:
 	var label: Label = ui._label(message, 13, color, false)
@@ -27,7 +28,8 @@ static func build(ui) -> void:
 	var year: int = ui.awards_year
 	var key := str(year)
 	ui._add_page_header("PRO SCENE / AWARDS", "Awards & Hall of Fame", "Annual rankings are earned in completed official tournaments. T1 results matter most.")
-	var selector: VBoxContainer = ui._card(ui.page_container, "AWARD YEAR", "", 0)
+	var selector := Design.accent_card(ui,ui.page_container,"AWARD YEAR","",Design.CYAN)
+	selector.name = "CyberAwardYear"
 	var choices: Array = [current]
 	for archive_year in s["years"]:
 		if not choices.has(int(archive_year)):
@@ -48,16 +50,24 @@ static func build(ui) -> void:
 	selector.add_child(picker)
 	_line(ui, selector, ui._t("LIVE RACE") if year == current else ui._t("FINAL RESULTS"), ui.ACCENT)
 	var rows := Awards.standings(c, year)
-	var top: VBoxContainer = ui._card(ui.page_container, "TOP 20 PLAYERS OF THE YEAR", "%d · %s" % [year, ui._t("12 MAPS / 3 CUPS REQUIRED")], 0)
+	var workspace := Design.row(ui.page_container,Design.width(ui)>=950.0)
+	var leaderboard := Design.column(workspace,1.6)
+	var rail := Design.column(workspace,1.0)
+	var top := Design.accent_card(ui,leaderboard,"TOP 20 PLAYERS OF THE YEAR","%d · %s" % [year,ui._t("12 MAPS / 3 CUPS REQUIRED")],Design.GOLD)
+	top.name = "CyberAnnualTop"
 	if rows.is_empty():
 		_line(ui, top, ui._t("Not enough completed tournament maps yet."), ui.MUTED)
 	else:
 		var leader: Dictionary = rows[0]
-		_line(ui, top, "%s  ·  %s  ·  %.2f Rating" % [ui._t("PLAYER OF THE YEAR") if year != current else ui._t("CURRENT LEADER"), leader["name"], leader["rating"]], ui.ACCENT)
+		var hero := Design.row(top,true,5)
+		Design.metric(ui,hero,"#1",str(leader["name"]),Design.GOLD)
+		Design.metric(ui,hero,"RATING","%.2f" % float(leader["rating"]),Design.CYAN)
+		_line(ui,top,ui._t("PLAYER OF THE YEAR") if year!=current else ui._t("CURRENT LEADER"),Design.MUTED)
+		Design.separator(top)
 		for index in range(mini(20, rows.size())):
 			var p: Dictionary = rows[index]
-			_row(ui, top, str(p["id"]), "#%02d  %s" % [index + 1, p["name"]], "%.2f RTG  ·  %d MAPS  ·  %d MVP  ·  %d TITLES  ·  %.1f PTS" % [p["rating"], p["maps"], p["mvps"], p["titles"], p["score"]], str(p["id"]) == "you" or index == 0)
-	var annual: VBoxContainer = ui._card(ui.page_container, "ANNUAL HONORS", "", 0)
+			_row(ui, top, str(p["id"]), "#%02d  %s" % [index + 1, p["name"]], _loc(ui,"%.2f RTG · %d MAPS · %d MVP · %d TITLES · %.1f PTS","%.2f РЕЙТ. · %d КАРТ · %d MVP · %d ТИТУЛОВ · %.1f ОЧК.") % [p["rating"], p["maps"], p["mvps"], p["titles"], p["score"]], str(p["id"]) == "you" or index == 0)
+	var annual := Design.accent_card(ui,rail,"ANNUAL HONORS","",Design.PINK)
 	var archive: Dictionary = s["years"].get(key, {})
 	if archive.is_empty():
 		_line(ui, annual, ui._t("Annual awards are finalized on January 1."), ui.MUTED)
@@ -66,7 +76,7 @@ static func build(ui) -> void:
 		if not youth.is_empty():
 			_row(ui, annual, str(youth["id"]), str(youth["name"]), "%s  ·  %d %s" % [ui._t("BEST YOUNG PLAYER"), youth["age"], ui._t("AGE")], true)
 		_line(ui, annual, "%s  ·  %s" % [ui._t("TEAM OF THE YEAR"), archive["team"]], ui.ACCENT)
-	var medals: VBoxContainer = ui._card(ui.page_container, "TOURNAMENT MVP", "MOST RECENT 20", 0)
+	var medals := Design.accent_card(ui,rail,"TOURNAMENT MVP","MOST RECENT 20",Design.CYAN)
 	var events := Awards.events(c, year)
 	if events.is_empty():
 		_line(ui, medals, ui._t("No tracked tournament awards yet."), ui.MUTED)
@@ -74,7 +84,7 @@ static func build(ui) -> void:
 		var e: Dictionary = events[index]
 		var p: Dictionary = e["mvp"]
 		_row(ui, medals, str(p["id"]), str(p["name"]), "%s #%d  ·  %s  ·  %.2f RTG" % [e["name"], e["edition"], e["tier"], p["rating"]], str(p["id"]) == "you")
-	var hall: VBoxContainer = ui._card(ui.page_container, "HALL OF FAME", "", 0)
+	var hall := Design.accent_card(ui,leaderboard,"HALL OF FAME","",Design.VIOLET)
 	_line(ui, hall, ui._t("Legends: two #1 awards; or five Top 20 years with two Top 5s; or three Top 20 years, six T1 MVPs and three T1 titles."), ui.MUTED)
 	var legends: Array = s["hall"].values()
 	legends.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["year"]) < int(b["year"]) if int(a["year"]) != int(b["year"]) else str(a["id"]) < str(b["id"]))
@@ -83,7 +93,11 @@ static func build(ui) -> void:
 	for entry in legends:
 		var h := Awards.honors(c, str(entry["id"]))
 		_row(ui, hall, str(entry["id"]), str(entry["name"]), "%d  ·  %d #1  ·  %d TOP 20  ·  %d MVP" % [entry["year"], h["number_one"], h["top20"], h["mvps"]], true)
-	var mine: VBoxContainer = ui._card(ui.page_container, "YOUR CAREER HONORS", "", 0)
+	var mine := Design.accent_card(ui,rail,"YOUR CAREER HONORS","",Design.GOLD)
+	var personal := Awards.honors(c,"you")
+	var personal_metrics := Design.row(mine,Design.width(ui)>=950.0,4)
+	Design.metric(ui,personal_metrics,"MVP",str(personal.get("mvps",0)),Design.CYAN)
+	Design.metric(ui,personal_metrics,"TOP 20",str(personal.get("top20",0)),Design.GOLD)
 	profile(ui, mine, "you")
 
 static func profile(ui, parent: Control, id: String) -> void:
@@ -94,3 +108,6 @@ static func profile(ui, parent: Control, id: String) -> void:
 	_line(ui, parent, "%d MVP  ·  %d %s  ·  %d TOP 20  ·  %d #1  ·  %d U21" % [h["mvps"], h["titles"], ui._t("TITLES"), h["top20"], h["number_one"], h["young_awards"]], ui.ACCENT)
 	if Awards.state(ui.career)["hall"].has(id):
 		_line(ui, parent, "%s  ·  %d" % [ui._t("HALL OF FAME"), Awards.state(ui.career)["hall"][id]["year"]], ui.ACCENT)
+
+static func _loc(ui,en: String,ru: String) -> String:
+	return ru if ui.ui_language=="ru" else en
