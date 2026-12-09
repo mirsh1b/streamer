@@ -94,6 +94,11 @@ static func today(ui, parent: Control) -> void:
 	var card := Design.accent_card(ui,parent,"TODAY",Clock.stamp(c))
 	card.name = "CyberToday"
 	Design.meter(ui,card,"ENERGY",float(calendar["energy"]),Design.CYAN)
+	var fatigue := float(FormModel.ensure(c)["fatigue"])
+	Design.meter(ui,card,"FATIGUE",fatigue,Design.PINK)
+	var recovery: Label = ui._label("%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"]), Clock.MAX_STRAIGHT_MATCHES], 11, Design.MUTED, false)
+	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(recovery)
 	var buttons := HFlowContainer.new()
 	card.add_child(buttons)
 	jump(ui,buttons,"TRAINING","TRAINING")

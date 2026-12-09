@@ -1119,7 +1119,17 @@ const RU := {
 	"No restricted players.": "Нет игроков с ограничениями.",
 	"PERSONAL SEASON ARCHIVE": "ЛИЧНЫЙ АРХИВ СЕЗОНОВ",
 	"No completed seasons yet.": "Пока нет завершённых сезонов.",
-	"PARTY": "ГРУППА"
+	"PARTY": "ГРУППА",
+	"FATIGUE": "УСТАЛОСТЬ",
+	"EXHAUSTED": "ИСТОЩЕНИЕ",
+	"TIRED": "УСТАЛ",
+	"MODERATE FATIGUE": "УМЕРЕННАЯ УСТАЛОСТЬ",
+	"FRESH": "ОТДОХНУВШИЙ",
+	"MATCHES WITHOUT BREAK": "МАТЧИ БЕЗ ПЕРЕРЫВА",
+	"LAST SLEEP": "ПОСЛЕДНИЙ СОН",
+	"Too tired to play or train. Rest or sleep.": "Слишком высокая усталость. Отдохните или поспите.",
+	"Three matches without a break. Rest for 60 minutes.": "Три матча без перерыва. Отдохните 60 минут.",
+	"Matches and training build fatigue. Rest removes 8 points; eight hours of sleep removes 48. At 60 fatigue, play and training are blocked.": "Матчи и тренировки повышают усталость. Отдых снижает её на 8, восемь часов сна — на 48. При усталости 60 матчи и тренировки недоступны."
 }
 
 static func translate(value: String, language: String) -> String:

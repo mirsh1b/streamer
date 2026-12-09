@@ -839,10 +839,25 @@ func _build_faceit_queue(parent: Control) -> void:
 	find_match_button.custom_minimum_size.y = 46
 	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career,"FACEIT").is_empty())
 	parent.add_child(find_match_button)
+	var condition := Form.ensure(career)
+	var day_state := Calendar.state(career)
+	var fatigue_line := _label("%s %.0f/100 · %s · %s %d/%d" % [_t("FATIGUE"), condition["fatigue"], _t(Calendar.fatigue_label(career)), _t("MATCHES WITHOUT BREAK"), int(day_state["matches_since_break"]), Calendar.MAX_STRAIGHT_MATCHES], 12, RED if float(condition["fatigue"]) >= 40.0 else MUTED, true)
+	fatigue_line.name = "FaceitFatigue"
+	fatigue_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(fatigue_line)
 	var reason := Calendar.reason(career,"FACEIT")
 	if not reason.is_empty() and not match_busy:
-		parent.add_child(_label(reason,12,RED,false))
-		parent.add_child(_button("OPEN CALENDAR",Callable(self,"_show_page").bind("CALENDAR"),false))
+		var warning := _label(reason,12,RED,false)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(warning)
+		var recovery := HFlowContainer.new()
+		parent.add_child(recovery)
+		var rest := _button("REST 60 MIN",Callable(self,"_calendar_rest"),false)
+		rest.disabled = activity_busy or not Calendar.reason(career,"REST").is_empty()
+		recovery.add_child(rest)
+		var sleep := _button("END DAY / SLEEP",Callable(self,"_calendar_sleep"),false)
+		sleep.disabled = activity_busy
+		recovery.add_child(sleep)
 	match_status_label = _label(match_status if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча"),12,MUTED,false)
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(match_status_label)
@@ -2496,6 +2511,7 @@ func _refresh_clock() -> void:
 		clock_label.text = Calendar.clock_text(int(s["minute"]))
 	if is_instance_valid(cyber_energy_label):
 		cyber_energy_label.text = "%s %d%%" % [_t("ENERGY"), int(s["energy"])]
+		cyber_energy_label.tooltip_text = "%s %.0f/100 · %s" % [_t("FATIGUE"), float(Form.ensure(career)["fatigue"]), _t(Calendar.fatigue_label(career))]
 	if is_instance_valid(cyber_energy_bar):
 		cyber_energy_bar.value = float(s["energy"])
 	var motivation: float = float(DynamicCareer.state(career)["motivation"])
@@ -2714,8 +2730,7 @@ func _calendar_rest() -> void:
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("REST", Calendar.REST_MINUTES)
-	Calendar.add_energy(career, Calendar.REST_ENERGY)
-	Form.update(career,"REST",int(career["day"]))
+	Calendar.complete_rest(career)
 	DynamicCareer.activity(career, "REST")
 	Calendar.record(career, "REST", start)
 	_finish_activity()
@@ -2734,6 +2749,7 @@ func _calendar_sleep() -> void:
 	_show_page("CALENDAR")
 	var remaining := minutes
 	var sleep_start := ""
+	var slept_minutes := 0
 	while remaining > 0:
 		await get_tree().create_timer(0.05 * maxf(0.05, match_pacing_scale)).timeout
 		var minute := int(Calendar.state(career)["minute"])
@@ -2746,12 +2762,16 @@ func _calendar_sleep() -> void:
 		var before := int(career["day"]) * 1440 + minute
 		_advance_clock(step, sleeping)
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
-		remaining -= maxi(1, after - before)
+		var elapsed := maxi(1, after - before)
+		if sleeping:
+			slept_minutes += elapsed
+		remaining -= elapsed
 		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
 		_refresh_clock()
-	Calendar.add_energy(career, 100)
-	DynamicCareer.activity(career, "SLEEP")
-	Calendar.record(career, "SLEEP", sleep_start)
+	Calendar.complete_sleep(career, slept_minutes)
+	if slept_minutes >= Calendar.MIN_SLEEP_MINUTES:
+		DynamicCareer.activity(career, "SLEEP")
+	Calendar.record(career, "SLEEP", sleep_start, "%d min" % slept_minutes)
 	_finish_activity()
 
 
@@ -2767,6 +2787,11 @@ func _build_calendar() -> void:
 	summary.add_child(calendar_energy_bar)
 	var condition := Form.ensure(career)
 	summary.add_child(_label(_t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]],12,MUTED,true))
+	var fatigue_meter := _progress(float(condition["fatigue"]), RED if float(condition["fatigue"]) >= 40.0 else ACCENT)
+	summary.add_child(fatigue_meter)
+	var recovery_info := _label("%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)), _t("MATCHES WITHOUT BREAK"), int(s["matches_since_break"]), Calendar.MAX_STRAIGHT_MATCHES, _t("LAST SLEEP"), Calendar.clock_text(int(s["last_sleep_minutes"]))], 12, MUTED, true)
+	recovery_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(recovery_info)
 	summary.add_child(_label("%s %d / %d   ·   %s %d / %d" % [_t("TRAINING"), int(s["training"]), Calendar.MAX_TRAINING, _t("MATCHES"), int(s["matches"]), Calendar.MAX_MATCHES], 13, MUTED, true))
 	_refresh_clock()
 	var controls := HFlowContainer.new()

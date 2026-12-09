@@ -921,7 +921,7 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 		row.add_child(bar)
 		row.add_child(ui._label("%.1f / 100" % float(state[key]),12,MUTED,true))
 	if editable:
-		card.add_child(ui._label("Matches and training build fatigue. Rest reduces fatigue by 8 points; overnight recovery removes up to 28. Form fluctuates naturally.",12,MUTED,false))
+		card.add_child(ui._label("Matches and training build fatigue. Rest removes 8 points; eight hours of sleep removes 48. At 60 fatigue, play and training are blocked.",12,MUTED,false))
 		var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),true)
 		rest.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("REST").is_empty()
 		card.add_child(rest)

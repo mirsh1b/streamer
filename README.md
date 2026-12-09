@@ -239,3 +239,7 @@ A persistent toolbar below both career and FACEIT headers offers start/pause, 1Ã
 ## Theme ownership (NEON4)
 
 FACEIT matchmaking/accounts and AIM HUB are the only exceptions to the neon career design. All other destinations, including profiles, ladder, statistics, friends, LIVE, tournaments and season rankings, use NEON regardless of where navigation started. The FACEIT workspace is derived from the current destination, not remembered across pages. Signed-out players see a neon sign-in prompt in Friends; the original FACEIT account gate is unchanged. The UI smoke test checks actual theme resources and both chrome visibility states on every page, in both languages and five resolutions.
+
+## Fatigue and real recovery
+
+Energy and fatigue are separate. At 60 fatigue all player competitive/training activities are blocked; three consecutive 5v5 maps require a completed 60-minute break, even if energy remains. The existing five-map daily cap remains. Human match fatigue starts at 12 and increases with actual round count, with overtime adding more. A break restores 18 energy and removes 8 fatigue; sleep restores energy and fatigue proportionally to actual night minutes (eight hours: 100 energy, 48 fatigue; six hours required to clear the consecutive-map counter). Midnight alone never recovers the player. Tournament reservation includes fatigue and consecutive-map limits. The queue and calendar display fatigue, recovery actions and break counts. Run `godot --headless --path . --script res://tests/fatigue_limits_test.gd`.

@@ -53,7 +53,7 @@ static func modifier(state: Dictionary) -> float:
 static func effective_ovr(ovr: float, state: Dictionary) -> float:
 	return clampf(ovr+modifier(state),1.0,100.0)
 
-static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false) -> void:
+static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false, sleep_minutes: int = 480) -> void:
 	var s := ensure(p)
 	var rng := _rng(p,s,day)
 	var form := float(s["form"])
@@ -66,7 +66,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	var performance := 0.0
 	match action:
 		"MATCH":
-			fatigue += (7.0 if npc else 10.0) + clampf((rounds-20)*0.18,-2.0,5.0)
+			fatigue += (7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)
 			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
 			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
 		"AIM_DUEL":
@@ -81,14 +81,15 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			performance = 2.5 if npc else 0.8
 			confidence += (50.0-confidence)*0.04
 		"SLEEP":
-			fatigue -= 28.0
-			performance = 2.0
-			confidence += (50.0-confidence)*0.10
+			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
+			fatigue -= 48.0 * recovery
+			performance = 2.0 * recovery
+			confidence += (50.0-confidence)*0.10 * recovery
 		_:
 			fatigue -= 12.0
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
-	var scale := 0.25 if action=="REST" and not npc else 1.0
+	var scale := 0.25 if action=="REST" and not npc else (clampf(float(sleep_minutes)/480.0, 0.0, 1.0) if action=="SLEEP" else 1.0)
 	form += ((55.0-form)*0.09 + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
 	confidence += (50.0-confidence)*0.055
 	s["form"] = _bound(form)

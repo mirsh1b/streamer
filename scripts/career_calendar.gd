@@ -25,16 +25,21 @@ const REST_MINUTES := 60
 const REST_ENERGY := 18
 const MAX_TRAINING := 3
 const MAX_MATCHES := 5
+const MAX_STRAIGHT_MATCHES := 3
+const FATIGUE_LIMIT := 60.0
+const MIN_SLEEP_MINUTES := 360
 const EPOCH := 1767571200 # 2026-01-05, Monday
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
-	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "history": []}
+	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "matches_since_break": 0, "last_sleep_minutes": 0, "history": []}
 	Schema.fill(s,defaults)
 	s["minute"] = clampi(int(s["minute"]), 0, 1439)
 	s["energy"] = clampi(int(s["energy"]), 0, 100)
 	s["training"] = maxi(0, int(s["training"]))
 	s["matches"] = maxi(0, int(s["matches"]))
+	s["matches_since_break"] = maxi(0, int(s["matches_since_break"]))
+	s["last_sleep_minutes"] = clampi(int(s["last_sleep_minutes"]), 0, 1440)
 	s["aim"] = maxi(0, int(s["aim"]))
 	if not s["history"] is Array:
 		s["history"] = []
@@ -73,6 +78,10 @@ static func reason(c: Dictionary, kind: String) -> String:
 		return "Not enough time today. Rest or advance to morning."
 	if int(s["energy"]) < cost:
 		return "Not enough energy. Take a break or sleep."
+	if kind != "REST" and float(Form.ensure(c)["fatigue"]) >= FATIGUE_LIMIT:
+		return "Too tired to play or train. Rest or sleep."
+	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches_since_break"]) >= MAX_STRAIGHT_MATCHES:
+		return "Three matches without a break. Rest for 60 minutes."
 	if kind == "TRAINING" and int(s["training"]) >= MAX_TRAINING:
 		return "Daily training limit reached."
 	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches"]) >= MAX_MATCHES:
@@ -94,11 +103,39 @@ static func begin(c: Dictionary, kind: String) -> bool:
 	elif kind in ["FACEIT", "OFFICIAL", "TRIAL"]:
 		s["energy"] = int(s["energy"]) - MATCH_ENERGY
 		s["matches"] = int(s["matches"]) + 1
+		s["matches_since_break"] = int(s["matches_since_break"]) + 1
 	return true
 
 static func add_energy(c: Dictionary, amount: int) -> void:
 	var s := state(c)
 	s["energy"] = clampi(int(s["energy"]) + amount, 0, 100)
+
+# Recovery is credited only on completion of an explicit rest or sleep.
+static func complete_rest(c: Dictionary) -> void:
+	add_energy(c, REST_ENERGY)
+	Form.update(c, "REST", int(c.get("day", 1)))
+	state(c)["matches_since_break"] = 0
+
+static func complete_sleep(c: Dictionary, minutes: int) -> void:
+	var slept := clampi(minutes, 0, 720)
+	var s := state(c)
+	s["last_sleep_minutes"] = slept
+	if slept <= 0:
+		return
+	add_energy(c, roundi(float(slept) * 100.0 / 480.0))
+	Form.update(c, "SLEEP", int(c.get("day", 1)), 1.0, false, 24, false, slept)
+	if slept >= MIN_SLEEP_MINUTES:
+		s["matches_since_break"] = 0
+
+static func fatigue_label(c: Dictionary) -> String:
+	var value := float(Form.ensure(c)["fatigue"])
+	if value >= FATIGUE_LIMIT:
+		return "EXHAUSTED"
+	if value >= 40.0:
+		return "TIRED"
+	if value >= 20.0:
+		return "MODERATE FATIGUE"
+	return "FRESH"
 
 static func record(c: Dictionary, activity: String, start: String, detail: String = "") -> void:
 	var history: Array = state(c)["history"]
@@ -122,12 +159,13 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
 			var reserve := Cups.player_reserve(c, int(c["day"]))
-			var allowed := not occupied and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES
+			var allowed := not occupied and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			Cups.advance(c, allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played
+				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				s["minute"] = int(s["minute"]) + 60 * played
 				record(c, "CLUB TOURNAMENT", start, "%d maps" % played)
 				remaining = maxi(0, remaining - 60 * played)
@@ -137,7 +175,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
 			s["minute"] = int(s["minute"]) - 1440
-			Form.update(c,"SLEEP",int(c.get("day",1)))
+			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
