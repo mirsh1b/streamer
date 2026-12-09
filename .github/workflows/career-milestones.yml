@@ -1,0 +1,72 @@
+name: Career milestone audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/career-milestones.yml']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Game commit or branch to audit'
+        default: 'main'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  milestone:
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [180, 360, 500]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Initial milestone runs match the already running 730-day audit.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || 'eb4c40cebe314f0025037f75e419b6626f9428b8' }}
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import game
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          git rev-parse HEAD > test-output/game-commit.txt
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Play career to milestone
+        shell: bash
+        env:
+          DAYS: ${{ matrix.days }}
+          XDG_DATA_HOME: ${{ runner.temp }}/career-milestone
+        run: |
+          set -euo pipefail
+          timeout 20400s godot --headless --path . --script res://tests/active_career_audit.gd -- "$DAYS" balanced 2>&1 | tee test-output/career.log
+          grep -F "CAREER COMPLETE days=$DAYS" test-output/career.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|ERROR:' test-output/career.log; then exit 1; fi
+      - name: Summarize last recorded checkpoint
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, pathlib
+          files=list(pathlib.Path('test-output').glob('career-balanced-*.jsonl'))
+          if not files:
+              print('No checkpoint recorded.')
+          else:
+              rows=[json.loads(line) for line in files[0].read_text().splitlines() if line.strip()]
+              if rows:
+                  print('### Latest recorded checkpoint (elapsed day %s)' % rows[-1]['elapsed_days'])
+                  print('| Metric | Value |\n|---|---|')
+                  for key,value in rows[-1].items():
+                      print('| %s | %s |' % (key,value))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: career-milestone-${{ matrix.days }}
+          path: test-output/
