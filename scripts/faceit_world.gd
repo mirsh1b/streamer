@@ -149,9 +149,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			used[id] = true
 	var center := average(fixed)
 	var candidates: Array = []
+	var hour := Rules.queue_hour(career)
+	var day := int(career.get("day", 1))
 	for p in table:
-		if not used.has(p["id"]):
+		var id := str(p["id"])
+		if not used.has(id) and not Rules.is_blocked(career, id) and (search_range < 0 or Rules.online_at(id, day, hour)):
 			candidates.append(p)
+	if candidates.size() < 10-fixed.size():
+		return {}
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return absf(float(a["elo"]) - center) < absf(float(b["elo"]) - center))
 	# Normal searches sample nearby players; wide searches occasionally mix much larger rank ranges.
@@ -178,7 +183,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		var a: Array = fixed.duplicate()
 		while a.size() < 5:
 			a.append(remaining.pop_at(rng.randi_range(0, remaining.size() - 1)))
-		var cost := absf(average(a) - average(remaining) - target_gap)
+		var cost := absf(average(a) - average(remaining) - target_gap) + 35.0 * float(10 - Rules.role_coverage(a) - Rules.role_coverage(remaining))
 		if cost < best_cost:
 			best_cost = cost
 			best_a = a
@@ -322,7 +327,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	for side in range(2):
 		for old in previous.get("ours" if side == 0 else "theirs", []):
 			var id: String = old["id"]
-			if not by_id.has(id) or used.has(id):
+			if not by_id.has(id) or used.has(id) or Rules.is_blocked(career, id):
 				return {}
 			used[id] = true
 			teams[side].append(by_id[id])

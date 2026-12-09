@@ -54,5 +54,33 @@ func _initialize() -> void:
 	for p in career["faceit_players"]:
 		elite += int(int(p["elo"])>=3000)
 	assert(elite>0 and elite<100)
-	print("PASS: levels, season rollover, friendship, full party, voting, rematch, population.")
+	var s := Rules.social(career)
+	s["queue_hour"] = 3
+	var night := Rules.online_count(career)
+	s["queue_hour"] = 19
+	assert(Rules.online_count(career) > night)
+	var teammate := str(lobby["ours"][1]["id"])
+	Rules.set_restriction(career, teammate, "blocked", true)
+	assert(not Rules.is_friend(career, teammate))
+	assert(World.rematch(career, lobby).is_empty())
+	var new_lobby := World.make_lobby(career, [teammate], "MIRAGE", 22, 999999)
+	for p in new_lobby["ours"] + new_lobby["theirs"]:
+		assert(p["id"] != teammate)
+		assert(p["id"] == "you" or Rules.online_at(str(p["id"]), int(career["day"]), 19))
+	Rules.set_restriction(career, teammate, "blocked", false)
+	Rules.set_restriction(career, teammate, "muted", true)
+	assert(not Rules.visible_chat(career, lobby["ours"], str(lobby["ours"][1]["name"]) + ": hello"))
+	Rules.after_match(career, {"lobby": lobby, "won": true, "map": "MIRAGE"})
+	assert(int(s["shared_matches"][teammate]["played"]) == 1)
+	assert(int(s["shared_matches"][teammate]["wins"]) == 1)
+	assert(Rules.season_reward(10, 5, 2000) == "SEASON CHAMPION")
+	career["elo"] = 1400
+	career["matches"] = 15
+	assert(Rules.join_community(career, "OPEN MIX"))
+	assert(Rules.start_qualification(career))
+	for won in [true, false, true, false, true]:
+		Rules.advance_qualification(career, won)
+	assert(s["qualification"]["status"] == "QUALIFIED")
+	assert(int(s["qualification_titles"]) == 1 and not Rules.start_qualification(career))
+	print("PASS: levels, season rollover, friendship, full party, voting, rematch, population, online, block, mute, shared history and qualification.")
 	quit()

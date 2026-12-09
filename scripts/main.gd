@@ -904,7 +904,8 @@ func _build_role_negotiation() -> void:
 		lineup.add_child(line)
 	var chat := _card(page_container,"TEAM VOICE / TEXT", "NPC RESPONSES TO YOUR PROPOSAL", 0)
 	for line in role_preview["chat"]:
-		chat.add_child(_label(str(line),12,MUTED,false))
+		if FaceitRules.visible_chat(career, pending_lobby["ours"], str(line)):
+			chat.add_child(_label(str(line),12,MUTED,false))
 
 
 func _confirm_roles() -> void:
@@ -1069,6 +1070,7 @@ func _request_rematch() -> void:
 	var previous: Dictionary = room_result.get("lobby", {})
 	var next := FaceitWorld.rematch(career, previous)
 	if next.is_empty():
+		page_container.add_child(_label("REMATCH UNAVAILABLE — player blocked or roster changed.", 13, RED, true))
 		return
 	room_open = false
 	match_busy = true
@@ -1098,7 +1100,7 @@ func _respond_invite(id: String, accept: bool) -> void:
 	if match_busy:
 		return
 	FaceitRules.social(career)["invites"].erase(id)
-	if accept:
+	if accept and not FaceitRules.is_blocked(career, id):
 		FaceitRules.set_friend(career, id, true)
 		if party_ids.size() < FaceitWorld.PARTY_LIMIT and not party_ids.has(id):
 			party_ids.append(id)
@@ -1662,3 +1664,32 @@ func _set_ui_preferences(language: String, scale: float, animations: bool, persi
 	_build_shell()
 	_show_page(old_page)
 
+
+
+func _set_queue_hour(hour: int) -> void:
+	if match_busy:
+		return
+	FaceitRules.social(career)["queue_hour"] = clampi(hour, 0, 23)
+	_save_faceit_social()
+
+func _set_npc_restriction(id: String, kind: String, enabled: bool) -> void:
+	if (match_busy and kind == "blocked") or FaceitWorld.profile(career, id).is_empty():
+		return
+	FaceitRules.set_restriction(career, id, kind, enabled)
+	if kind == "blocked" and enabled:
+		party_ids.erase(id)
+	_save_faceit_social()
+
+func _join_community(name: String) -> void:
+	if not match_busy and FaceitRules.join_community(career, name):
+		_save_faceit_social()
+
+func _enter_qualification() -> void:
+	if not match_busy and FaceitRules.start_qualification(career):
+		_save_faceit_social()
+
+func _save_faceit_social() -> void:
+	var saved: bool = SaveManager.save_career(career)
+	_show_page(active_page)
+	if not saved:
+		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
