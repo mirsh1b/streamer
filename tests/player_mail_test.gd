@@ -285,6 +285,7 @@ func _run() -> void:
 	# within the same initialized real game, in both languages and sizes.
 	for resolution in [Vector2i(1280,720),Vector2i(1600,900)]:
 		root.size=resolution
+		game.call("_set_ui_preferences","ru" if resolution.x==1280 else "en",1.0,false,false)
 		game.call("_show_page","CAREER")
 		await process_frame
 		await process_frame
