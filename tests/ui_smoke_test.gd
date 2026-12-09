@@ -61,11 +61,14 @@ func _run() -> void:
 	var minute_before := int(clock_career["calendar"]["minute"])
 	play.pressed.emit()
 	assert(bool(game.get("clock_running")) and game.get("active_page") == "OVERVIEW")
-	game.call("_process", 3.0)
+	# The UI clock deliberately consumes at most one three-minute quantum per frame.
+	for _tick in range(5):
+		game.call("_process", 0.6)
 	assert(int(clock_career["calendar"]["minute"]) == minute_before + 15)
 	fast.pressed.emit()
 	assert(float(game.get("clock_speed")) == 8.0 and fast.button_pressed)
-	game.call("_process", 0.375)
+	for _tick in range(5):
+		game.call("_process", 0.075)
 	assert(int(clock_career["calendar"]["minute"]) == minute_before + 30)
 	game.call("_show_page", "LIVE")
 	assert(bool(game.get("clock_running")) and toolbar.visible)
