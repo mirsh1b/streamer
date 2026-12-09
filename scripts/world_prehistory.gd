@@ -29,6 +29,28 @@ static func _mix(group: Array, rng: RandomNumberGenerator) -> void:
 static func _sort_rating(a: Dictionary, b: Dictionary) -> bool:
 	return int(a["elo"]) < int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"])
 
+# Select exactly the same nine opponents as sorting the entire remaining pool,
+# preserving the Elo-distance / ID tie-break, with only nine ranked entries.
+static func nearest_nine(pool: Array, target: int) -> Array:
+	var picked: Array = []
+	var gaps: Array[int] = []
+	for p in pool:
+		var gap := absi(int(p["elo"])-target)
+		var n := picked.size()
+		if n==9 and gap>gaps[8]:
+			continue
+		var pos := n
+		while pos>0 and (gap<gaps[pos-1] or (gap==gaps[pos-1] and str(p["id"])<str(picked[pos-1]["id"]))):
+			pos -= 1
+		if pos>=9:
+			continue
+		picked.insert(pos,p)
+		gaps.insert(pos,gap)
+		if picked.size()>9:
+			picked.pop_back()
+			gaps.pop_back()
+	return picked
+
 static func _wave(groups: Array, records: Dictionary, people: Dictionary, archive: Dictionary, day: int, rng: RandomNumberGenerator) -> bool:
 	var jobs: Array = []
 	for group in groups:
@@ -211,16 +233,13 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 		var groups: Array = []
 		for record in aliases.values():
 			var alias := Accounts.npc_profile(c, str(record["id"]))
-			pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-				var da := absi(int(a["elo"]) - int(alias["elo"]))
-				var db := absi(int(b["elo"]) - int(alias["elo"]))
-				return da < db if da != db else str(a["id"]) < str(b["id"]))
 			if alias.is_empty() or pool.size()<9:
 				push_error("Not enough distinct NPCs for initial alias match.")
 				return
 			var group: Array = [alias]
-			for i in range(9):
-				group.append(pool.pop_front())
+			for opponent in nearest_nine(pool,int(alias["elo"])):
+				group.append(opponent)
+				pool.erase(opponent)
 			groups.append(group)
 		if not _wave(groups, records, people, archive, wave - ALIAS_WAVES + 1, rng):
 			return

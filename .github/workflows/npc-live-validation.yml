@@ -26,6 +26,8 @@ on:
       - 'tests/smoke_test.gd'
       - 'tests/calendar_test.gd'
       - 'tests/world_prehistory_test.gd'
+      - 'scripts/world_prehistory.gd'
+      - 'tests/qa_alias_selection.gd'
       - 'scripts/soundtrack.gd'
       - 'tests/audio_shutdown_test.gd'
       - 'tests/presence_consistency_test.gd'
@@ -40,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test]
+        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test, qa_alias_selection]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
