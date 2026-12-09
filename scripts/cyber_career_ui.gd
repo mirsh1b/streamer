@@ -352,6 +352,9 @@ static func agent_panel(ui,parent: Control) -> void:
 		var hire: Button = ui._button(loc(ui,"Hire","Нанять"),func():
 			if not _busy(ui) and Pro.hire_agent(ui.career,agent_id): _save_refresh(ui),false)
 		hire.name = "CareerAgentHire_"+agent_id
+		hire.custom_minimum_size.x = 100
+		hire.clip_text = false
+		hire.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		hire.disabled = _busy(ui)
 		line.add_child(hire)
 
@@ -378,7 +381,7 @@ static func _number_row(ui,parent: Control,title: String,value: int,low: int,hig
 	parent.add_child(line)
 	var label: Label = ui._label(title,14,Design.WHITE,false)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	line.add_child(label)
 	var field := SpinBox.new()
 	field.min_value = mini(low,value)
@@ -396,6 +399,9 @@ static func _negotiation_dialog(ui,offer: Dictionary) -> void:
 	var limits := Agents.limits(b)
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "AgentNegotiationDialog"
+	dialog.wrap_controls = false
+	dialog.theme = Design.page_theme().duplicate() as Theme
+	dialog.theme.set_stylebox("panel","AcceptDialog",Design.panel(Design.VIOLET))
 	dialog.title = loc(ui,"Contract negotiation","Переговоры о контракте")+" · "+str(offer["tag"])
 	dialog.ok_button_text = loc(ui,"Send counteroffer","Отправить предложение")
 	dialog.cancel_button_text = loc(ui,"Cancel","Отмена")
@@ -404,13 +410,13 @@ static func _negotiation_dialog(ui,offer: Dictionary) -> void:
 	content.add_theme_constant_override("separation",10)
 	dialog.add_child(content)
 	var active := Agents.active(ui.career)
-	ui._career_line(content,loc(ui,"Rounds remaining: %d. Rejection keeps the last offer.","Осталось раундов: %d. При отказе прежние условия сохраняются.") % (3-int(offer.get("rounds",0))),true)
-	ui._career_line(content,loc(ui,"Self-represented","Переговоры самостоятельно") if active.is_empty() else loc(ui,"Agent: %s · commission %d%%","Агент: %s · комиссия %d%%") % [active["name"],active["fee"]])
+	_dialog_note(ui,content,loc(ui,"Rounds remaining: %d. Rejection keeps the last offer.","Осталось раундов: %d. При отказе условия сохраняются.") % (3-int(offer.get("rounds",0))),true)
+	_dialog_note(ui,content,loc(ui,"Self-represented","Переговоры самостоятельно") if active.is_empty() else loc(ui,"Agent: %s · commission %d%%","Агент: %s · комиссия %d%%") % [active["name"],active["fee"]])
 	var daily := _number_row(ui,content,loc(ui,"Salary / day, $","Зарплата / день, $"),int(offer["daily"]),int(limits["daily_min"]),int(limits["daily_max"]))
 	var bonus := _number_row(ui,content,loc(ui,"Win bonus / map, $","Бонус за победу / карта, $"),int(offer.get("win_bonus",0)),0,int(limits["bonus_max"]))
 	var duration := _number_row(ui,content,loc(ui,"Contract duration, days","Срок контракта, дни"),int(offer["duration"]),int(limits["duration_min"]),int(limits["duration_max"]))
 	var buyout := _number_row(ui,content,loc(ui,"Release clause, $","Сумма выкупа, $"),int(offer.get("buyout",0)),int(limits["buyout_min"]),int(limits["buyout_max"]))
-	ui._career_line(content,loc(ui,"Higher salary, shorter term and lower buyout are harder for a club to accept.","Чем выше зарплата, короче срок и ниже выкуп, тем сложнее клубу согласиться."))
+	_dialog_note(ui,content,loc(ui,"Higher salary, shorter term and lower buyout\nare harder for a club to accept.","Выше зарплата, короче срок, ниже выкуп —\nсложнее договориться с клубом."))
 	var tag := str(offer["tag"])
 	var expiry := int(offer["expires"])
 	dialog.confirmed.connect(func():
@@ -421,4 +427,9 @@ static func _negotiation_dialog(ui,offer: Dictionary) -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	ui.add_child(dialog)
-	dialog.popup_centered(Vector2i(530,380))
+	dialog.popup_centered(Vector2i(560,380))
+
+static func _dialog_note(ui,parent: Control,message: String,strong: bool = false) -> void:
+	var label: Label = ui._label(message,13,Design.WHITE if strong else Design.MUTED,strong)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	parent.add_child(label)
