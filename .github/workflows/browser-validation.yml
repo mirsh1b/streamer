@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/team_chemistry_ui.gd'
+      - 'tests/team_chemistry_ui_test.gd'
       - 'scripts/cs_updates_ui.gd'
       - 'scripts/cs_meta.gd'
       - 'tests/cs_updates_ui_test.gd'
@@ -30,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -51,7 +53,7 @@ jobs:
           TEST: ${{ matrix.test }}
         run: |
           set -euo pipefail
-          if [ "$TEST" = cs_updates_ui_test ] || [ "$TEST" = browser_catalog_test ]; then
+          if [ "$TEST" = cs_updates_ui_test ] || [ "$TEST" = browser_catalog_test ] || [ "$TEST" = team_chemistry_ui_test ]; then
             sudo apt-get update -qq
             sudo apt-get install -y xvfb xauth
             timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
@@ -67,3 +69,4 @@ jobs:
           path: |
             test-output/*.log
             test-output/cs-updates-*.png
+            test-output/chemistry-*.png

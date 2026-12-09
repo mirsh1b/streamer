@@ -1,5 +1,5 @@
 extends RefCounted
-const Chemistry = preload("res://scripts/team_chemistry.gd")
+const ChemistryUI = preload("res://scripts/team_chemistry_ui.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -799,85 +799,6 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	for event in life["events"].slice(0, 5):
 		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), RuntimeUI.event_text(str(event["text"]),ui.ui_language)], 12, MUTED, false))
 
-static func _chemistry_dialog(ui,p: Dictionary) -> void:
-	if ui.get_node_or_null("ChemistryDialog")!=null: return
-	var ru: bool=ui.ui_language=="ru"
-	var day := int(ui.career.get("day",1))
-	var id := Chemistry.identity(ui.career,p)
-	var me := Chemistry.identity(ui.career,{"id":"you"})
-	var window := Window.new()
-	window.name="ChemistryDialog"
-	window.title=("Сыгранность · " if ru else "Chemistry · ")+str(p["name"])
-	window.transient=true
-	window.exclusive=true
-	window.min_size=Vector2i(430,220)
-	window.close_requested.connect(window.queue_free)
-	ui.add_child(window)
-	var panel := PanelContainer.new()
-	window.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_theme_stylebox_override("panel",ui._make_style(Color("#101923"),Color("#344b5d"),6))
-	var margin := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
-	panel.add_child(margin)
-	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation",7)
-	margin.add_child(layout)
-	layout.add_child(ui._label(("ИГРОВЫЕ СВЯЗИ" if ru else "TEAM CHEMISTRY"),20,ui.ACCENT,true))
-	var explanation: Label=ui._label("50 — нейтрально. Сыгранность растёт от совместных матчей и ослабевает без них." if ru else "50 is neutral. Shared matches build chemistry; inactivity weakens it.",12,ui.MUTED,false)
-	explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	layout.add_child(explanation)
-	if id!=me:
-		var own := Chemistry.row(ui.career,id,me)
-		layout.add_child(ui._label(("С тобой: %.1f/100 · %d карт" if ru else "With you: %.1f/100 · %d maps")%[Chemistry.score(own,day),int(own[0]) if not own.is_empty() else 0],16,ui.TEXT,true))
-		layout.add_child(HSeparator.new())
-	layout.add_child(ui._label("Лучшие партнёры" if ru else "Top teammates",13,ui.TEXT,true))
-	var scroll := ScrollContainer.new()
-	scroll.name="ChemistryPartnerList"
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation",4)
-	scroll.add_child(list)
-	var count := 0
-	for partner in Chemistry.partners(ui.career,id,day):
-		var other := str(partner["id"])
-		if other.begins_with("you@") and other!=me: continue
-		if other=="you" and me!="you": continue
-		var person: Dictionary=World.profile(ui.career,"you" if other==me else other)
-		if person.is_empty(): continue
-		var record: Array=partner["record"]
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel",ui._make_style(Color("#192735"),Color("#304758"),4))
-		list.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",8)
-		card.add_child(row)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var nick: Label=ui._label(str(person["name"]),14,ui.TEXT,true)
-		nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		info.add_child(nick)
-		info.add_child(ui._label(("%d карт · %d разменов · %d ассистов" if ru else "%d maps · %d trades · %d assists")%[int(record[0]),int(record[2]),int(record[3])],12,ui.MUTED,false))
-		var value := float(partner["score"])
-		var tint: Color = Color("#79cf98") if value>=60.0 else (Color("#eb7878") if value<45.0 else ui.TEXT)
-		var metric: Label=ui._label("%.1f/100"%value,16,tint,true)
-		metric.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		row.add_child(metric)
-		count+=1
-		if count>=8: break
-	if count==0: list.add_child(ui._label("Пока нет совместных матчей" if ru else "No shared matches recorded yet",14,ui.MUTED,false))
-	var close: Button=ui._button("Закрыть" if ru else "Close",window.queue_free,false)
-	close.name="ChemistryClose"
-	close.custom_minimum_size.y=34
-	layout.add_child(close)
-	var height := clampi(176+count*44+(28 if id!=me else 0),250,470)
-	window.popup_centered(Vector2i(590,height))
-
-
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
@@ -942,13 +863,13 @@ static func profile(ui) -> void:
 	inventory_button.name = "ProfileInventory"
 	inventory_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
 	follower_row.add_child(inventory_button)
-	var chemistry_button: Button=ui._button("СЫГРАННОСТЬ" if ui.ui_language=="ru" else "CHEMISTRY",func(): _chemistry_dialog(ui,p),false)
-	chemistry_button.name="ProfileChemistry"
-	follower_row.add_child(chemistry_button)
 	for control in social_header.get_children():
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button: control.custom_minimum_size.y = 30
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
+	if ui.profile_tab=="CHEMISTRY":
+		ChemistryUI.build(ui,ui.page_container,p)
+		return
 	if ui.profile_tab=="MODES":
 		ModeStatsUI.build(ui,ui.page_container,p)
 		return

@@ -57,14 +57,15 @@ static func tab_bar(ui) -> void:
 	back.name = "ProfileBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	row.add_child(back)
-	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ")}
+	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
 	for key in tabs:
-		if ui.faceit_workspace and key not in ["FACEIT","SOCIAL","MODES"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
+		if ui.faceit_workspace and key not in ["FACEIT","SOCIAL","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
 			continue
 		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
 		button.custom_minimum_size.x = 94
 		Layout.fit_flow_button(button)
 		button.set_meta("profile_tab",key)
+		if key=="CHEMISTRY": button.name="ProfileChemistry"
 		row.add_child(button)
 
 static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int) -> void:
