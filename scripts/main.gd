@@ -4656,6 +4656,33 @@ func _aim_select_mode(index: int) -> void:
 	aim_notice = ""
 	_show_page("AIM")
 
+func _aim_find_money(stake: int) -> void:
+	if match_busy or activity_busy or not party_ids.is_empty(): return
+	if int(Aim._cup_wallet(career,"you").get("balance",0))<stake:
+		aim_notice = "Недостаточно денег" if ui_language=="ru" else "Insufficient funds"
+		_show_page("AIM")
+		return
+	activity_busy = true
+	var mode := aim_mode
+	var waited := 0
+	var found := false
+	while waited<=30:
+		if active_page!="AIM" or aim_mode!=mode or not Calendar.reason(career,"AIM_DUEL").is_empty(): break
+		aim_notice = ("Поиск денежной дуэли · %d мин" if ui_language=="ru" else "Cash duel search · %d min")%waited
+		_show_page("AIM")
+		await get_tree().create_timer(0.7).timeout
+		if active_page!="AIM" or aim_mode!=mode: break
+		if not Aim.money_search(career,mode,stake).is_empty():
+			found = true
+			break
+		if waited==30: break
+		_advance_clock(3,true)
+		waited += 3
+	activity_busy = false
+	aim_notice = ("Соперник найден" if ui_language=="ru" else "Opponent found") if found else ("Никто сейчас не ищет денежную дуэль" if ui_language=="ru" else "No cash duel opponents available")
+	_save_faceit_social()
+	if active_page=="AIM": _show_page("AIM")
+
 func _aim_find() -> void:
 	if match_busy or activity_busy:
 		return
