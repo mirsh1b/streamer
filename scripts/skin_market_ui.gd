@@ -8,7 +8,7 @@ var list: VBoxContainer
 var summary: Label
 var message: Label
 var query: LineEdit
-var mode := "inventory"
+var market_view := "inventory"
 var pending := ""
 var confirm: ConfirmationDialog
 
@@ -52,11 +52,17 @@ func setup(host: Control,p: Dictionary) -> void:
 	if owns():
 		var own_button := Button.new()
 		own_button.text = loc("Инвентарь","Inventory")
-		own_button.pressed.connect(func(): mode="inventory"; refresh())
+		own_button.pressed.connect(func():
+			market_view = "inventory"
+			refresh()
+		)
 		nav.add_child(own_button)
 		var market_button := Button.new()
 		market_button.text = loc("Торговая площадка","Market")
-		market_button.pressed.connect(func(): mode="market"; refresh())
+		market_button.pressed.connect(func():
+			market_view = "market"
+			refresh()
+		)
 		nav.add_child(market_button)
 	summary = Label.new()
 	summary.add_theme_color_override("font_color",Color("#b9f447"))
@@ -90,7 +96,7 @@ func refresh() -> void:
 		list.remove_child(child)
 		child.queue_free()
 	var shown: Array = ids
-	if mode=="market":
+	if market_view=="market":
 		shown = []
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
 		shown.sort_custom(func(a,b): return int(Market.item(a)["price"])<int(Market.item(b)["price"]))
@@ -126,8 +132,8 @@ func refresh() -> void:
 		details.add_child(meta)
 		if owns():
 			var button := Button.new()
-			button.text = loc("Купить","Buy") if mode=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id))
-			button.disabled = mode=="market" and (ids.has(id) or Market.wallet(ui.career)<int(row["price"]))
+			button.text = loc("Купить","Buy") if market_view=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id))
+			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<int(row["price"]))
 			button.pressed.connect(_confirm.bind(str(id)))
 			panel.add_child(button)
 		list.add_child(HSeparator.new())
@@ -140,14 +146,14 @@ func _confirm(id: String) -> void:
 	if not owns(): return
 	pending = id
 	var row := Market.item(id)
-	confirm.dialog_text = (loc("Купить %s за $%d?","Buy %s for $%d?") % [row["name"],row["price"]]) if mode=="market" else (loc("Продать %s за $%d? Комиссия 5%.","Sell %s for $%d? 5% fee.") % [row["name"],Market.sell_price(id)])
+	confirm.dialog_text = (loc("Купить %s за $%d?","Buy %s for $%d?") % [row["name"],row["price"]]) if market_view=="market" else (loc("Продать %s за $%d? Комиссия 5%.","Sell %s for $%d? 5% fee.") % [row["name"],Market.sell_price(id)])
 	confirm.popup_centered()
 
 func _trade() -> void:
 	if not owns() or pending.is_empty() or ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running: return
 	var previous := Market.inventory(ui.career,person)
 	var cash := Market.wallet(ui.career)
-	var ok := Market.buy(ui.career,pending) if mode=="market" else Market.sell(ui.career,pending)
+	var ok := Market.buy(ui.career,pending) if market_view=="market" else Market.sell(ui.career,pending)
 	pending = ""
 	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
 		Market.state(ui.career)["own"] = previous
