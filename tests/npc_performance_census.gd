@@ -150,7 +150,7 @@ func checkpoint(elapsed: int) -> void:
 		var args:=OS.get_cmdline_user_args()
 		horizon=int(args[0]) if not args.is_empty() else 730
 		out=FileAccess.open("res://test-output/npc-checkpoints-%d.jsonl"%horizon,FileAccess.WRITE)
-	if elapsed!=0 and elapsed!=horizon and elapsed not in [28,56,84,180,360,500,728]: return
+	if elapsed!=0 and elapsed!=horizon and elapsed not in [28,56,84,175,357,497,728]: return
 	var rows: Array=[]
 	var newcomers: Array=[]
 	var cohorts: Dictionary={}
@@ -168,11 +168,11 @@ func checkpoint(elapsed: int) -> void:
 	for kind in ["ORDINARY","PROMISING","TALENT","PRODIGY"]:
 		new_groups[kind]=_cohort(newcomers.filter(func(r: Dictionary)->bool: return r["class"]==kind))
 	var talent_rows:=rows.filter(func(r: Dictionary)->bool: return r["class"] in ["PRODIGY","TALENT"] and int(r["retired"])==0)
-	var report: Dictionary={"days":elapsed,"identities":rows.size(),"active":c["faceit_players"].size(),"missing_rows":missing_rows,"cohorts":grouped,"newcomers":new_groups,"top_growth":_top(rows,"ovr_gain"),"new_growth":_top(newcomers,"ovr_gain"),"new_elo":_top(newcomers,"elo_gain"),"talent_kd":_top(talent_rows,"kd","faceit",20),"new_kd":_top(newcomers,"kd","faceit",20),"all_kd":_top(rows,"kd","faceit",20),"official_rating":_top(rows,"rating","official",10),"most_kills":_top(rows,"best_kills","faceit",1)}
+	var report: Dictionary={"days":elapsed,"identities":rows.size(),"active":c["faceit_players"].size(),"missing_rows":missing_rows,"cohorts":grouped,"newcomers":new_groups,"top_growth":_top(rows,"ovr_gain"),"new_growth":_top(newcomers,"ovr_gain"),"new_elo":_top(newcomers,"elo_gain"),"talent_kd":_top(talent_rows,"kd","faceit",20),"new_kd":_top(newcomers,"kd","faceit",20),"all_kd":_top(rows,"kd","faceit",20),"official_rating":_top(rows,"rating","official",10),"early_kd":_top(rows,"kd","faceit",5),"most_kills":_top(rows,"best_kills","faceit",1)}
 	print("NPC SUMMARY ",JSON.stringify(report))
 	out.store_line(JSON.stringify(report))
 	out.flush()
-	var f:=FileAccess.open("res://test-output/npc-all-%d-%d.json"%(horizon,elapsed),FileAccess.WRITE)
+	var f:=FileAccess.open("res://test-output/npc-all-%d-%d.json"%[horizon,elapsed],FileAccess.WRITE)
 	f.store_string(JSON.stringify(rows))
 	f.close()
 	if elapsed==horizon:
