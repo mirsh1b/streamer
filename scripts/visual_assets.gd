@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CharacterArt = preload("res://scripts/npc_character_art.gd")
+
 # Original vector art; deterministic across saves and page rebuilds.
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 # Bundled Counter-Strike 2 captures, no network fetch at runtime.
@@ -63,10 +65,17 @@ static func facepack_texture(id: String) -> Texture2D:
 			return texture
 	return null
 
+static func character_texture(id: String) -> Texture2D:
+	var source := CharacterArt.svg_for(id)
+	return null if source.is_empty() else _texture("character_art:" + id,source)
+
 static func portrait(id: String) -> Texture2D:
 	var photo := facepack_texture(id)
 	if photo != null:
 		return photo
+	var illustration := character_texture(id)
+	if illustration != null:
+		return illustration
 	var key := "portrait:" + id
 	if _cache.has(key):
 		return _cache[key]
@@ -111,6 +120,9 @@ static func avatar(id: String, choice: int = -1) -> Texture2D:
 		var photo := facepack_texture(id)
 		if photo != null:
 			return photo
+		var illustration := character_texture(id)
+		if illustration != null:
+			return illustration
 	var selected := posmod(id.hash(),30) if choice < 0 else posmod(choice,30)
 	var key := "avatar_v2:" + id + ":" + str(selected)
 	if _cache.has(key):

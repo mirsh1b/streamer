@@ -5,27 +5,27 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 const VERIFIED = {
   "npc_0030": {
     "name": "donk",
-    "ru": "Данил Крышковец — профессиональный игрок в Counter-Strike. В 2024 году занял первое место в рейтинге HLTV.",
-    "en": "Danil Kryshkovets is a professional Counter-Strike player. He finished first in HLTV's 2024 ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Данил Крышковец — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 2-е место.",
+    "en": "Danil Kryshkovets is a professional Counter-Strike player. He placed 2nd in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0031": {
     "name": "m0NESY",
-    "ru": "Илья Осипов — профессиональный игрок в Counter-Strike. В 2024 году занял второе место в рейтинге HLTV.",
-    "en": "Ilya Osipov is a professional Counter-Strike player. He placed second in HLTV's 2024 ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Илья Осипов — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 4-е место.",
+    "en": "Ilya Osipov is a professional Counter-Strike player. He placed 4th in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0035": {
     "name": "ZywOo",
-    "ru": "Матьё Эрбо — французский профессиональный игрок в Counter-Strike. К концу 2025 года четырежды возглавлял годовой рейтинг HLTV.",
-    "en": "Mathieu Herbaut is a French professional Counter-Strike player. By the end of 2025 he had topped HLTV's annual ranking four times.",
-    "source": "https://www.hltv.org/players/top20"
+    "ru": "Матьё Эрбо — французский профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 1-е место.",
+    "en": "Mathieu Herbaut is a French professional Counter-Strike player. He placed 1st in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0039": {
     "name": "NiKo",
-    "ru": "Никола Ковач — профессиональный игрок в Counter-Strike. В 2024 году занял четвёртое место в рейтинге HLTV.",
-    "en": "Nikola Kovač is a professional Counter-Strike player. He placed fourth in HLTV's 2024 ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Никола Ковач — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 18-е место.",
+    "en": "Nikola Kovač is a professional Counter-Strike player. He placed 18th in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0043": {
     "name": "s1mple",
@@ -35,21 +35,21 @@ const VERIFIED = {
   },
   "npc_0017": {
     "name": "sh1ro",
-    "ru": "Дмитрий Соколов — профессиональный игрок в Counter-Strike. В 2024 году занял шестое место в рейтинге HLTV.",
-    "en": "Dmitry Sokolov is a professional Counter-Strike player. He placed sixth in HLTV's 2024 ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Дмитрий Соколов — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 5-е место.",
+    "en": "Dmitry Sokolov is a professional Counter-Strike player. He placed 5th in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0032": {
     "name": "flameZ",
-    "ru": "Шахар Шушан — профессиональный игрок в Counter-Strike. В 2024 году занял седьмое место в рейтинге HLTV.",
-    "en": "Shahar Shushan is a professional Counter-Strike player. He placed seventh in HLTV's 2024 ranking.",
-    "source": "https://www.hltv.org/players/top20/2024"
+    "ru": "Шахар Шушан — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 7-е место.",
+    "en": "Shahar Shushan is a professional Counter-Strike player. He placed 7th in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0040": {
     "name": "ropz",
-    "ru": "Робин Коол — профессиональный игрок в Counter-Strike. В 2023 году вошёл в тройку лучших игроков по версии HLTV.",
-    "en": "Robin Kool is a professional Counter-Strike player. He finished in HLTV's top three in 2023.",
-    "source": "https://www.hltv.org/players/top20"
+    "ru": "Робин Коол — профессиональный игрок в Counter-Strike. В итоговом рейтинге HLTV за 2025 год занял 3-е место.",
+    "en": "Robin Kool is a professional Counter-Strike player. He placed 3rd in the 2025 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2025"
   },
   "npc_0018": {
     "name": "molodoy",
@@ -146,6 +146,48 @@ const VERIFIED = {
     "ru": "Николай Ридтц — датский профессиональный игрок в Counter-Strike. Выступал ещё в Counter-Strike: Source, а затем в CS:GO и CS2.",
     "en": "Nicolai Reedtz is a Danish professional Counter-Strike player. His career spans Counter-Strike: Source, CS:GO and CS2.",
     "source": "https://liquipedia.net/counterstrike/Dev1ce"
+  },
+  "npc_0023": {
+    "name": "broky",
+    "ru": "Хелвийс Саукантс — профессиональный игрок в Counter-Strike. Занял 8-е место в рейтинге HLTV за 2024 год.",
+    "en": "Helvijs Saukants is a professional Counter-Strike player. He placed 8th in the 2024 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0020": {
+    "name": "w0nderful",
+    "ru": "Игорь Жданов — профессиональный игрок в Counter-Strike. Занял 11-е место в рейтинге HLTV за 2024 год.",
+    "en": "Ihor Zhdanov is a professional Counter-Strike player. He placed 11th in the 2024 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0029": {
+    "name": "malbsMd",
+    "ru": "Марио Самайоа — профессиональный игрок в Counter-Strike. Занял 12-е место в рейтинге HLTV за 2024 год.",
+    "en": "Mario Samayoa is a professional Counter-Strike player. He placed 12th in the 2024 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0022": {
+    "name": "Jimpphat",
+    "ru": "Йими Сало — профессиональный игрок в Counter-Strike. Занял 17-е место в рейтинге HLTV за 2024 год.",
+    "en": "Jimi Salo is a professional Counter-Strike player. He placed 17th in the 2024 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0042": {
+    "name": "EliGE",
+    "ru": "Джонатан Яблоновски — профессиональный игрок в Counter-Strike. Занял 19-е место в рейтинге HLTV за 2024 год.",
+    "en": "Jonathan Jablonowski is a professional Counter-Strike player. He placed 19th in the 2024 HLTV ranking.",
+    "source": "https://www.hltv.org/players/top20/2024"
+  },
+  "npc_0037": {
+    "name": "Magisk",
+    "ru": "Эмиль Рейф — датский профессиональный игрок в Counter-Strike. Выступал за Astralis и Team Vitality.",
+    "en": "Emil Reif is a Danish professional Counter-Strike player. He has represented Astralis and Team Vitality.",
+    "source": "https://commons.wikimedia.org/wiki/Category:Magisk_(gamer)"
+  },
+  "npc_0011": {
+    "name": "neo",
+    "ru": "Филип Кубский — польский профессиональный игрок в Counter-Strike, известный под ником NEO.",
+    "en": "Filip Kubski is a Polish professional Counter-Strike player known as NEO.",
+    "source": "https://commons.wikimedia.org/wiki/File:Filip_%22NEO%22_Kubski_closeup.jpg"
   }
 }
 const CUSTOM_FICTION = {

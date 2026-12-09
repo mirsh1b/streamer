@@ -15,5 +15,16 @@ func _initialize() -> void:
 	assert(Art.facepack_texture("npc_alt_0030_1")==null)
 	assert(Art.facepack_texture("npc_../../outside")==null)
 	assert(Art.avatar("npc_0000")!=null)
+	var distinct := {}
+	for id in ["npc_0000","npc_0001","npc_0002","npc_0003"]:
+		var illustration := Art.character_texture(id)
+		assert(illustration != null and illustration.get_width()==300)
+		assert(Art.character_texture(id)==illustration)
+		var digest := illustration.get_image().get_data().hex_encode().sha256_text()
+		assert(not distinct.has(digest))
+		distinct[digest] = true
+	assert(Art.character_texture("npc_0030")==null)
+	assert(Art.character_texture("npc_alt_0000_1")==null)
+	assert(Bio.describe({"id":"npc_0023"},"ru")["kind"]=="VERIFIED")
 	print("PASS: verified and fictional biography separation, alias privacy, optional facepack fallback")
 	quit()

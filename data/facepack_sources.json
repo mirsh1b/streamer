@@ -70,5 +70,68 @@
     "license": "CC BY 2.0",
     "license_url": "https://creativecommons.org/licenses/by/2.0/",
     "date": "2019-07-20"
+  },
+  {
+    "id": "npc_0007",
+    "name": "Jame",
+    "file": "Jame with the Parivision.jpg",
+    "author": "Ricco Baroni",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "date": "2025-05-07"
+  },
+  {
+    "id": "npc_0039",
+    "name": "NiKo",
+    "file": "NiKo 2022.png",
+    "author": "G2 Esports",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "date": "2022-03-03"
+  },
+  {
+    "id": "npc_0032",
+    "name": "flameZ",
+    "file": "FlameZ 2024.jpg",
+    "author": "VaKarM.net",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2024-02-19"
+  },
+  {
+    "id": "npc_0015",
+    "name": "Aleksib",
+    "file": "IEM Chicago Final Edits-0271 (48353538641) (cropped).jpg",
+    "author": "Esports Kingdom",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2019-07-21"
+  },
+  {
+    "id": "npc_0042",
+    "name": "EliGE",
+    "file": "IEM Chicago Final Edits-0294 (48353540576).jpg",
+    "author": "Esports Kingdom",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2019-07-21"
+  },
+  {
+    "id": "npc_0037",
+    "name": "Magisk",
+    "file": "IEM Katowice 2019 IMG 1790 (46485171395) (cropped).jpg",
+    "author": "Esports Kingdom",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "date": "2019-03-02"
+  },
+  {
+    "id": "npc_0041",
+    "name": "device",
+    "file": "DH Leipzig16 devve device.JPG",
+    "author": "Tmv23",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "date": "2016-01-23"
   }
 ]
