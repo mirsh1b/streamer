@@ -13,7 +13,7 @@ The downloader uses only the explicit Commons file manifest, stores per-photo at
 
 Biography data is in scripts/player_bio.gd and scripts/player_lore_catalog.gd. VERIFIED contains individually sourced real-world text. REFERENCE combines public reference data (from data/real_player_birthdays_sources.json and the existing streamer catalogue) with explicitly labelled simulation roles; it does not invent real-life events. FICTION uses stable ID-specific story combinations, plus four custom biographies. Real-world source dates are not treated as current Elo or team membership. All 1030 original players have bilingual text; future generations also receive a stable fictional biography. Alternate accounts remain private. Optional portrait downloads are manual-only during the lore pass.
 
-Lore coverage: 232 individually sourced biographies, 164 reference-based profiles, 634 fictional biographies (4 custom, 630 distinct generated combinations). Latest pass added 47 researched profiles covering PARIVISION, NAVI Junior, Passion UA, Monte, M80, ENCE, Movistar Riders, 9z and international veterans, retaining four profiles from concurrent updates. Photos and artwork were unchanged in this pass.
+Lore coverage: 396 individually sourced real-player and streamer biographies, 0 reference-only profiles, 634 fictional biographies (4 custom, 630 distinct generated combinations). All biographies are bilingual. Some lesser-known players have match-based or streamer-event summaries rather than full career histories; sources are linked per entry. Portrait assets were not changed by this pass.
 
 ## Bundled 2D portrait pack
 
