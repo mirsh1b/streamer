@@ -2159,85 +2159,85 @@ const VERIFIED = {
   "npc_0133": {
     "name": "dukefissura",
     "ru": "Сулеймен Оразалы — участник соревновательной сцены Counter-Strike. В составе HOTU сыграл против Bebop на CCT Season 3 Europe Series 18. В протоколе серии у казахстанского игрока зафиксированы 65 убийств и рейтинг 1.19.",
-    "en": "Suleimen Orazaly is a competitive Counter-Strike player. Represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Kazakh player's series record included 65 kills and a 1.19 rating.",
+    "en": "Suleimen Orazaly is a competitive Counter-Strike player. He represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Kazakh player's series record included 65 kills and a 1.19 rating.",
     "source": "https://www.hltv.org/matches/2391208/cct-season-3-europe-series-18-round-of-16-3-cct-season-3-europe-series-18"
   },
   "npc_0134": {
     "name": "frontales",
     "ru": "Ким Аргунов — участник соревновательной сцены Counter-Strike. В составе HOTU сыграл против Bebop на CCT Season 3 Europe Series 18. Российский игрок участвовал в матчах состава вместе с mizu и n0rb3r7.",
-    "en": "Kim Argunov is a competitive Counter-Strike player. Represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Russian player competed alongside mizu and n0rb3r7.",
+    "en": "Kim Argunov is a competitive Counter-Strike player. He represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Russian player competed alongside mizu and n0rb3r7.",
     "source": "https://www.hltv.org/matches/2391208/cct-season-3-europe-series-18-round-of-16-3-cct-season-3-europe-series-18"
   },
   "npc_0135": {
     "name": "kAlash",
     "ru": "Альтаир Аскаров — участник соревновательной сцены Counter-Strike. В составе HOTU сыграл против Bebop на CCT Season 3 Europe Series 18. Казахстанский игрок провёл серию вместе с соотечественником dukefissura.",
-    "en": "Altair Askarov is a competitive Counter-Strike player. Represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Kazakh player contested the series alongside compatriot dukefissura.",
+    "en": "Altair Askarov is a competitive Counter-Strike player. He represented HOTU against Bebop at CCT Season 3 Europe Series 18. The Kazakh player contested the series alongside compatriot dukefissura.",
     "source": "https://www.hltv.org/matches/2391208/cct-season-3-europe-series-18-round-of-16-3-cct-season-3-europe-series-18"
   },
   "npc_0136": {
     "name": "mizu",
     "ru": "Дмитрий Кондратьев — участник соревновательной сцены Counter-Strike. В составе HOTU сыграл против Bebop на CCT Season 3 Europe Series 18. В серии из трёх карт набрал 69 убийств при рейтинге 1.16 и был отмечен как лучший игрок матча.",
-    "en": "Dmitry Kondratev is a competitive Counter-Strike player. Represented HOTU against Bebop at CCT Season 3 Europe Series 18. He recorded 69 kills and a 1.16 rating across three maps and was listed as the match's top player.",
+    "en": "Dmitry Kondratev is a competitive Counter-Strike player. He represented HOTU against Bebop at CCT Season 3 Europe Series 18. He recorded 69 kills and a 1.16 rating across three maps and was listed as the match's top player.",
     "source": "https://www.hltv.org/matches/2391208/cct-season-3-europe-series-18-round-of-16-3-cct-season-3-europe-series-18"
   },
   "npc_0165": {
     "name": "shield",
     "ru": "Робертс Типсис — участник соревновательной сцены Counter-Strike. В составе 9INE сыграл против BETBOOM на PGL Bucharest 2026 Europe Closed Qualifier. Латвийский игрок участвовал в европейской квалификации вместе с польско-датским ядром.",
-    "en": "Roberts Tipsis is a competitive Counter-Strike player. Represented 9INE against BETBOOM at PGL Bucharest 2026 Europe Closed Qualifier. The Latvian player competed in European qualifying alongside the Polish-Danish core.",
+    "en": "Roberts Tipsis is a competitive Counter-Strike player. He represented 9INE against BETBOOM at PGL Bucharest 2026 Europe Closed Qualifier. The Latvian player competed in European qualifying alongside the Polish-Danish core.",
     "source": "https://www.hltv.org/matches/2390823/9ine-vs-betboom-pgl-bucharest-2026-europe-closed-qualifier"
   },
   "npc_0233": {
     "name": "maxxkor",
     "ru": "Максимо Кортина — участник соревновательной сцены Counter-Strike. В составе DENDELE сыграл против NAOCOPULAS на Gamers Club Masters VII. Аргентинский участник выступал в южноамериканском составе вместе с бразильским ядром.",
-    "en": "Máximo Cortina is a competitive Counter-Strike player. Represented DENDELE against NAOCOPULAS at Gamers Club Masters VII. The Argentinian player competed in a South American roster alongside its Brazilian core.",
+    "en": "Máximo Cortina is a competitive Counter-Strike player. He represented DENDELE against NAOCOPULAS at Gamers Club Masters VII. The Argentinian player competed in a South American roster alongside its Brazilian core.",
     "source": "https://www.hltv.org/matches/2399958/dendele-vs-naocopulas-gamers-club-masters-vii"
   },
   "npc_0287": {
     "name": "flouzer",
     "ru": "Илья Селифонов — участник соревновательной сцены Counter-Strike. В составе Nuclear TigeRES сыграл против SPARTA на CCT Season 3 Contenders Eastern Europe Series 1. В протоколе матча отмечены 33 убийства, 14 ассистов и рейтинг 1.61.",
-    "en": "Ilya Selifonov is a competitive Counter-Strike player. Represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The match record includes 33 kills, 14 assists and a 1.61 rating.",
+    "en": "Ilya Selifonov is a competitive Counter-Strike player. He represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The match record includes 33 kills, 14 assists and a 1.61 rating.",
     "source": "https://www.hltv.org/stats/matches/120054/nuclear-tigeres-vs-sparta"
   },
   "npc_0288": {
     "name": "m1QUSE",
     "ru": "Денис Карпович — участник соревновательной сцены Counter-Strike. В составе Nuclear TigeRES сыграл против SPARTA на CCT Season 3 Contenders Eastern Europe Series 1. Белорусский игрок набрал 44 убийства, выиграл четыре клатча и показал рейтинг 1.84.",
-    "en": "Denis Karpovich is a competitive Counter-Strike player. Represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Belarusian player recorded 44 kills, four clutches and a 1.84 rating.",
+    "en": "Denis Karpovich is a competitive Counter-Strike player. He represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Belarusian player recorded 44 kills, four clutches and a 1.84 rating.",
     "source": "https://www.hltv.org/stats/matches/120054/nuclear-tigeres-vs-sparta"
   },
   "npc_0289": {
     "name": "Re1GN",
     "ru": "Даниил Чеканин — участник соревновательной сцены Counter-Strike. В составе Nuclear TigeRES сыграл против SPARTA на CCT Season 3 Contenders Eastern Europe Series 1. Российский игрок участвовал в восточноевропейской серии вместе с z1k4.",
-    "en": "Daniil Chekanin is a competitive Counter-Strike player. Represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Russian player competed in the Eastern European circuit alongside z1k4.",
+    "en": "Daniil Chekanin is a competitive Counter-Strike player. He represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Russian player competed in the Eastern European circuit alongside z1k4.",
     "source": "https://www.hltv.org/stats/matches/120054/nuclear-tigeres-vs-sparta"
   },
   "npc_0290": {
     "name": "senka",
     "ru": "Арсений Козловский — участник соревновательной сцены Counter-Strike. В составе Nuclear TigeRES сыграл против SPARTA на CCT Season 3 Contenders Eastern Europe Series 1. Белорусский участник состава набрал 19 ассистов и рейтинг 1.09.",
-    "en": "Arseniy Kozlovsky is a competitive Counter-Strike player. Represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Belarusian member of the roster recorded 19 assists and a 1.09 rating.",
+    "en": "Arseniy Kozlovsky is a competitive Counter-Strike player. He represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. The Belarusian member of the roster recorded 19 assists and a 1.09 rating.",
     "source": "https://www.hltv.org/stats/matches/120054/nuclear-tigeres-vs-sparta"
   },
   "npc_0291": {
     "name": "z1k4",
     "ru": "Тимур Асхадулин — участник соревновательной сцены Counter-Strike. В составе Nuclear TigeRES сыграл против SPARTA на CCT Season 3 Contenders Eastern Europe Series 1. Выступал в международном составе с российскими и белорусскими игроками.",
-    "en": "Timur Askhadulin is a competitive Counter-Strike player. Represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. He competed in the international roster with Russian and Belarusian players.",
+    "en": "Timur Askhadulin is a competitive Counter-Strike player. He represented Nuclear TigeRES against SPARTA at CCT Season 3 Contenders Eastern Europe Series 1. He competed in the international roster with Russian and Belarusian players.",
     "source": "https://www.hltv.org/stats/matches/120054/nuclear-tigeres-vs-sparta"
   },
   "npc_0298": {
     "name": "Wolffe",
-    "ru": "Кайл Гринфилд — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканская сцене 2025 года. Американский игрок представлял состав вместе с Sandman и consti.",
-    "en": "Kyle Greenfield is a competitive Counter-Strike player. Represented LAG against Take Flyte during 2025 competition. The American player represented the roster alongside Sandman and consti.",
+    "ru": "Кайл Гринфилд — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканской сцене 2025 года. Американский игрок представлял состав вместе с Sandman и consti.",
+    "en": "Kyle Greenfield is a competitive Counter-Strike player. He represented LAG against Take Flyte during 2025 competition. The American player represented the roster alongside Sandman and consti.",
     "source": "https://www.hltv.org/stats/matches/performance/117209/lag-vs-take-flyte"
   },
   "npc_0299": {
     "name": "mason",
-    "ru": "Мейсон Уоткинс — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканская сцене 2025 года. Выступал в североамериканской пятёрке вместе с brett и Wolffe.",
-    "en": "Mason Watkins is a competitive Counter-Strike player. Represented LAG against Take Flyte during 2025 competition. He competed in a North American lineup alongside brett and Wolffe.",
+    "ru": "Мейсон Уоткинс — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканской сцене 2025 года. Выступал в североамериканской пятёрке вместе с brett и Wolffe.",
+    "en": "Mason Watkins is a competitive Counter-Strike player. He represented LAG against Take Flyte during 2025 competition. He competed in a North American lineup alongside brett and Wolffe.",
     "source": "https://www.hltv.org/stats/matches/performance/117209/lag-vs-take-flyte"
   },
   "npc_0300": {
     "name": "brett",
-    "ru": "Бретт Райн — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканская сцене 2025 года. Американский участник состава участвовал в региональной серии матчей с mason и consti.",
-    "en": "Brett Rhein is a competitive Counter-Strike player. Represented LAG against Take Flyte during 2025 competition. The American player competed on the regional circuit alongside mason and consti.",
+    "ru": "Бретт Райн — участник соревновательной сцены Counter-Strike. В составе LAG выступал против Take Flyte на североамериканской сцене 2025 года. Американский участник состава участвовал в региональной серии матчей с mason и consti.",
+    "en": "Brett Rhein is a competitive Counter-Strike player. He represented LAG against Take Flyte during 2025 competition. The American player competed on the regional circuit alongside mason and consti.",
     "source": "https://www.hltv.org/stats/matches/performance/117209/lag-vs-take-flyte"
   },
   "npc_0182": {
@@ -2251,6 +2251,132 @@ const VERIFIED = {
     "ru": "Выступал за Fluxo в августе 2024 года с arT, а в сентябре 2026 года — с exit и dav1deuS.",
     "en": "He represented Fluxo in August 2024 alongside arT and in September 2026 alongside exit and dav1deuS.",
     "source": "https://www.hltv.org/valve-ranking/teams/2026/september/5?teamId=11795"
+  },
+  "npc_0167": {
+    "name": "FreeZe",
+    "ru": "Лукас Хегманн выступал за немецкий состав ALTERNATE aTTaX. В ноябре 2023 года играл вместе со Spiidi, PerX и awzek; на тот момент HLTV фиксировал 105 карт за предыдущие три месяца с рейтингом 1.01.",
+    "en": "Lukas Hegmann competed with Germany's ALTERNATE aTTaX. In November 2023 he played alongside Spiidi, PerX and awzek; HLTV recorded a 1.01 rating across 105 maps in the preceding three months.",
+    "source": "https://www.hltv.org/news/37505/panix-returns-to-alternate-attax"
+  },
+  "npc_0242": {
+    "name": "tO0RO",
+    "ru": "Вадим Арков выступал за Virtus.pro в ноябре 2026 года. На Dust2 против BAKS 14 ноября набрал 23 убийства при 12 смертях и рейтинг 1.93, помогая команде выиграть карту 13:8.",
+    "en": "Vadim Arkov represented Virtus.pro in November 2026. On Dust2 against BAKS on November 14, he recorded 23 kills, 12 deaths and a 1.93 rating in a 13:8 map victory.",
+    "source": "https://www.hltv.org/stats/players/matches/24952/to0ro"
+  },
+  "npc_0246": {
+    "name": "kl1m",
+    "ru": "Климентий Кривошеев начинал как рифлер, затем освоил AWP. Во время аренды в MIBR показал рейтинг 1.23, дебютировал на крупных турнирах и сыграл на мейджорах в Будапеште и Кёльне. Бывший партнёр Qikert отмечал его способность быстро учиться.",
+    "en": "Klimentii Krivosheev began as a rifler before switching to the AWP. His MIBR loan spell produced a 1.23 rating, his first elite events and Major appearances in Budapest and Cologne. Former teammate Qikert praised his ability to learn quickly.",
+    "source": "https://www.hltv.org/news/45405/hltv-prospects-spotlight-kl1m"
+  },
+  "npc_0252": {
+    "name": "sstiNiX",
+    "ru": "Дмитрий Хлебников выступал на русскоязычной сцене и присоединился к AMKAL в марте 2025 года. В августе клуб объявил новую пятёрку под руководством nafany; этот период отражён в истории его профиля HLTV.",
+    "en": "Dmitry Khlebnikov competed on the Russian-speaking scene and joined AMKAL in March 2025. The club announced a rebuilt roster led by nafany in August; this period is documented in his HLTV profile.",
+    "source": "https://www.hltv.org/player/21431/sstinix"
+  },
+  "npc_0301": {
+    "name": "Andrew",
+    "ru": "Эндрю Баррелл выступал на североамериканской сцене. В апреле 2026 года с Aether дошёл до полуфинала CCT Season 3 North America Series 4, обыграв LAG 2:0, а в мае с ex-Aether занял второе место на FRAG Got Your 6 Gaming.",
+    "en": "Andrew Burrell competed on the North American scene. In April 2026 he reached the CCT Season 3 North America Series 4 semifinals with Aether after beating LAG 2:0, then placed second at FRAG Got Your 6 Gaming with ex-Aether in May.",
+    "source": "https://www.hltv.org/player/20573/andrew"
+  },
+  "npc_0325": {
+    "name": "Anomaly",
+    "ru": "Шведский автор контента, получивший известность благодаря юмористическим роликам о CS:GO, игровым предметам и нарезкам стримов. После выхода CS2 продолжил выпускать видео о скинах и обновлениях игры.",
+    "en": "A Swedish content creator known for humorous CS:GO videos, in-game items and stream highlights. After CS2's release he continued making videos about skins and game updates.",
+    "source": "https://www.youtube.com/@Anomaly"
+  },
+  "npc_0333": {
+    "name": "joispoi24",
+    "ru": "Англоязычный стример Counter-Strike, который, по информации собственного сайта, ведёт трансляции на Twitch с августа 2013 года. Его формат сочетает матчи CS, общение со зрителями и юмор.",
+    "en": "An English-language Counter-Strike streamer who, according to his own website, has broadcast on Twitch since August 2013. His format combines CS matches, viewer interaction and humor.",
+    "source": "https://golosefast.fans/about"
+  },
+  "npc_900006": {
+    "name": "kise",
+    "ru": "Игрок европейского FACEIT, чей публичный профиль существует с сентября 2015 года. В истории матчей зафиксированы выступления в ESEA Open и FPL Proving Grounds; 8 декабря 2026 года трекер отмечал 3928 Elo.",
+    "en": "A European FACEIT player whose public account dates to September 2015. His match history includes ESEA Open and FPL Proving Grounds; the tracker recorded 3928 Elo on December 8, 2026.",
+    "source": "https://faceittracker.net/players/kise"
+  },
+  "npc_900007": {
+    "name": "STANISLAW9",
+    "ru": "Станислав Девяткин выступал в Mokrivskiy Team на Streamers League #1 в апреле 2026 года. Вместе с baz, Skillz0r и партнёрами выиграл турнир медийных команд по CS2.",
+    "en": "Stanislav Devyatkin represented Mokrivskiy Team at Streamers League #1 in April 2026. Alongside baz, Skillz0r and their teammates, he won the CS2 event for media teams.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
+  },
+  "npc_900009": {
+    "name": "karavay46",
+    "ru": "Вадим Караваев выступал за Team Buster на Streamers League #1 в апреле 2026 года. В одной пятёрке с tried, Shoke и партнёрами занял четвёртое место на турнире.",
+    "en": "Vadim Karavaev represented Team Buster at Streamers League #1 in April 2026. Playing alongside tried, Shoke and their teammates, he finished fourth at the event.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
+  },
+  "npc_900010": {
+    "name": "buster",
+    "ru": "Вячеслав Леонтьев — русскоязычный стример и капитан медийных составов CS2. На Streamers League #1 в апреле 2026 года его команда с tried, Shoke, karavay46 и tenderlybae заняла четвёртое место.",
+    "en": "Vyacheslav Leontyev is a Russian-language streamer and captain of media CS2 teams. At Streamers League #1 in April 2026, his roster with tried, Shoke, karavay46 and tenderlybae finished fourth.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
+  },
+  "npc_900015": {
+    "name": "Vodkaskndr",
+    "ru": "Участник медийной сцены CS2 и рейтинговых матчей FACEIT. В июле 2025 года сыграл в специальном шоу-матче Evelone в формате восемь против двух, где его команда встретилась с baz и kyousuke.",
+    "en": "A participant in the CS2 media scene and ranked FACEIT matches. In July 2025 he played in Evelone's special eight-versus-two showmatch, facing baz and kyousuke with his team.",
+    "source": "https://esports.ru/counter-strike-2/news/baz-i-kyousuke-oderzhali-pobedu-v-shou-matche-2-vs-8-ot-evelone192/"
+  },
+  "npc_900017": {
+    "name": "Forzorezor",
+    "ru": "Участник медийных турниров Counter-Strike. В апреле 2026 года выступал за Team Evelone вместе с ct0m, shadowkek и sayurri, заняв второе место на Streamers League #1.",
+    "en": "A participant in Counter-Strike media tournaments. In April 2026 he represented Team Evelone alongside ct0m, shadowkek and sayurri, finishing second at Streamers League #1.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
+  },
+  "npc_900019": {
+    "name": "tried",
+    "ru": "Глеб Холмогоров — молодой российский игрок CS2, чья результативность в пистолетных раундах привлекла внимание HLTV Prospects. Весной 2026 года ненадолго вошёл в рейтинг перспективных игроков издания.",
+    "en": "Gleb Kholmogorov is a young Russian CS2 player whose pistol-round performance attracted HLTV Prospects' attention. In spring 2026 he briefly entered the publication's prospect ranking.",
+    "source": "https://www.hltv.org/news/45405/hltv-prospects-spotlight-kl1m"
+  },
+  "npc_900021": {
+    "name": "Recrent",
+    "ru": "Дмитрий Осинцев начал профессиональную карьеру в PUBG в 2018 году с Tornado Energy Storm, затем присоединился к NAVI вместе с BatulinS и Sadovnik. Выступал в международных квалификациях и занял третье место на Polaris Series 2018 с первым составом.",
+    "en": "Dmitry Osintsev began his professional PUBG career in 2018 with Tornado Energy Storm before joining NAVI alongside BatulinS and Sadovnik. He competed in international qualifiers and placed third at Polaris Series 2018 with his first team.",
+    "source": "https://navi.gg/en/publications/2932-recrent-player-profile"
+  },
+  "npc_900022": {
+    "name": "sl4m",
+    "ru": "Игорь Сопов — профессиональный комментатор Counter-Strike. В январе 2022 года официально вошёл в команду талантов WePlay; работал на BLAST Premier, WePlay Academy League, а ранее — на PGL Major Stockholm 2021.",
+    "en": "Igor Sopov is a professional Counter-Strike commentator. He officially joined WePlay's talent team in January 2022, working on BLAST Premier and WePlay Academy League, having previously covered PGL Major Stockholm 2021.",
+    "source": "https://weplayholding.com/press-room/thank-you-sl4m/"
+  },
+  "npc_900024": {
+    "name": "DmitryLixxx",
+    "ru": "Дмитрий Лиханов совмещает стриминг с выступлениями на медийных турнирах CS2. В августе 2025 года его команда заняла третье место на BetBoom Streamers Battle 3 после поражения от Team Shadowkek в матче за выход в финал.",
+    "en": "Dmitry Likhanov combines streaming with CS2 media tournaments. In August 2025 his team finished third at BetBoom Streamers Battle 3 after losing to Team Shadowkek in the match for a grand-final place.",
+    "source": "https://taverna.gg/cs2/news/team-shadowkek-sygraet-s-team-by_owl-v-grand-finale-betboom-streamers-battle-3-po-cs2/"
+  },
+  "npc_900025": {
+    "name": "headmashin1e",
+    "ru": "Игрок десятого уровня FACEIT, выступающий в европейской очереди и Народной лиге. В публичной выборке FACEITSync зафиксированы матчи за KROLIKI и серия из восьми побед на Nuke в девяти играх.",
+    "en": "A FACEIT level-ten player competing in the European queue and Narodnaya League. A public FACEITSync sample records appearances for KROLIKI and eight Nuke wins across nine matches.",
+    "source": "https://faceitsync.com/en/player/headmashin1e"
+  },
+  "npc_900026": {
+    "name": "baz",
+    "ru": "Олег Кулинич выступал на медийной сцене CS2. В апреле 2026 года вместе со STANISLAW9 и другими игроками Mokrivskiy Team выиграл Streamers League #1, одолев команду Evelone в борьбе за титул.",
+    "en": "Oleg Kulinich competed in the CS2 media scene. In April 2026 he won Streamers League #1 with STANISLAW9 and the rest of Mokrivskiy Team, finishing ahead of Team Evelone.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
+  },
+  "npc_900027": {
+    "name": "LE4Rcs",
+    "ru": "Стример и игрок десятого уровня FACEIT. В публичной истории матчей отмечены ESEA Advanced и открытая квалификация Moscow Cyber Games 2026; в выборке также есть 132 совместных матча с fANDERCS.",
+    "en": "A streamer and FACEIT level-ten player. His public match history includes ESEA Advanced and the Moscow Cyber Games 2026 open qualifier, with a recorded sample of 132 games alongside fANDERCS.",
+    "source": "https://faceitsync.com/en/le4rcs"
+  },
+  "npc_900029": {
+    "name": "ByOwl",
+    "ru": "Юлия Ивлева возглавляла Team By_Owl на Streamers League #1 в апреле 2026 года. В её составе выступали KENSI, m4ga, des0ut и Jamside; команда сыграла против Team Evelone 23 апреля.",
+    "en": "Yulia Ivleva captained Team By_Owl at Streamers League #1 in April 2026. Her lineup included KENSI, m4ga, des0ut and Jamside, and faced Team Evelone on April 23.",
+    "source": "https://www.cybersport.ru/tournaments/cs2/streamers-league-1"
   }
 }
 const CUSTOM_FICTION = {
