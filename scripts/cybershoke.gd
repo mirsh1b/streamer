@@ -19,6 +19,7 @@ const PUBLIC_CAPACITY := 18
 # ordinary seat competition and fatigue determine actual attendance.
 const PRO_DAILY_DM_CHANCE := {"T1":12,"T2":16,"T3":20}
 const STEP := 3
+const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
 const WINDOW := 15
 # Prices are integer cents; the existing career wallet stores whole dollars.
 const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
@@ -765,6 +766,7 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 	var r := {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":int(p["sample_k"]),"d":int(p["sample_d"]),"hs":int(p["sample_hs"]),"day":day}
 	if int(p.get("sample_minutes",0))==WINDOW and int(p.get("sample_density",0))>=6*WINDOW:
 		_observe_window(s,p,index,day)
+		DailyProfile.dm_best(s,key,day,r)
 	if s["legends"].has(key):
 		r["legend"] = true
 	_store_best(s["records"],key,r)
@@ -1000,7 +1002,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			encounters[contact] = encounter
 	for p in rows:
 		var count: Array = counts[p["id"]]
-		_record_npc_combat(s,p,count,minutes,floori(float(maxi(0,end-1))/1440.0)+1)
+		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
+		_record_npc_combat(s,p,count,minutes,combat_day)
+		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
 		for i in range(3):
 			var key := str(["k","d","hs"][i])
 			p[key] = int(p[key])+int(count[i])

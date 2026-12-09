@@ -3,6 +3,7 @@ extends RefCounted
 const Pro = preload("res://scripts/pro_stats.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
+const Daily = preload("res://scripts/mode_daily_stats.gd")
 
 # All public statistics are keyed by visible identity. Never resolve a smurf
 # to its hidden owner, or mix FACEIT account numbers into independent modes.
@@ -21,13 +22,15 @@ static func _dm_total(rows: Array) -> Dictionary:
 		total["hs"] += int(r[7])
 	return total
 
-static func deathmatch(c: Dictionary,id: String) -> Dictionary:
+static func deathmatch(c: Dictionary,id: String,days: int = 0) -> Dictionary:
 	var s: Dictionary = c.get("cybershoke",{})
 	var raw: Variant = s.get("comparison_samples",{}).get(id,[])
 	var windows: Array = []
+	var day := int(c.get("day",1))
+	var cutoff := day-days+1 if days>0 else 0
 	if raw is Array:
 		for r in raw:
-			if r is Array and r.size()==8 and int(r[1])>=0 and int(r[1])<DM.MAPS.size():
+			if r is Array and r.size()==8 and int(r[1])>=0 and int(r[1])<DM.MAPS.size() and int(r[0])>=cutoff and int(r[0])<=day:
 				windows.append(r)
 	var by_weapon := {}
 	for weapon in DM.WEAPONS:
@@ -50,7 +53,39 @@ static func deathmatch(c: Dictionary,id: String) -> Dictionary:
 		if not live.is_empty(): break
 	var recent := windows.duplicate()
 	recent.reverse()
-	return {"summary":personal if id=="you" else (cumulative if not cumulative.is_empty() else _dm_total(windows)),"personal":id=="you","cumulative":not cumulative.is_empty(),"weapons":by_weapon,"recent":recent,"best":best,"live":live}
+	if days==0:
+		return {"summary":personal if id=="you" else (cumulative if not cumulative.is_empty() else _dm_total(windows)),"personal":id=="you","cumulative":not cumulative.is_empty(),"weapons":by_weapon,"recent":recent,"best":best,"live":live,"period":0,"since":0}
+	var dated := Daily.report(s,id,day,days)
+	var since := int(dated["since"])
+	var summary := {"minutes":0,"k":0,"d":0,"hs":0,"windows":0}
+	by_weapon = {}
+	best = {}
+	# Use the retained old samples only BEFORE daily tracking started.
+	# This prevents counting the same kills in both ledgers.
+	for row in windows:
+		if since>0 and int(row[0])>=since: continue
+		var weapon := str(row[2])
+		var item: Dictionary = by_weapon.get(weapon,{"minutes":0,"k":0,"d":0,"hs":0})
+		item["minutes"] += DM.WINDOW
+		item["k"] += int(row[5])
+		item["d"] += int(row[6])
+		item["hs"] += int(row[7])
+		by_weapon[weapon] = item
+		summary["windows"] += 1
+		if best.is_empty() or int(row[5])>int(best["k"]):
+			best = {"day":int(row[0]),"map":DM.MAPS[int(row[1])],"weapon":weapon,"k":int(row[5]),"d":int(row[6]),"hs":int(row[7])}
+	for entry in dated["days"].values():
+		for weapon in entry.get("weapons",{}):
+			var values: Array = entry["weapons"][weapon]
+			var item: Dictionary = by_weapon.get(weapon,{"minutes":0,"k":0,"d":0,"hs":0})
+			for i in range(4): item[["minutes","k","d","hs"][i]] += int(values[i])
+			by_weapon[weapon] = item
+		var candidate: Dictionary = entry.get("best",{})
+		if not candidate.is_empty() and (best.is_empty() or int(candidate["k"])>int(best["k"])):
+			best = candidate
+	for item in by_weapon.values():
+		for key in ["minutes","k","d","hs"]: summary[key] += int(item[key])
+	return {"summary":summary,"personal":false,"cumulative":false,"weapons":by_weapon,"recent":recent,"best":best,"live":live,"period":days,"since":since}
 
 # Legacy recent results are displayed from the two existing logs. New ranked
 # duels have a per-identity bounded archive, written when their Elo is settled.
@@ -63,7 +98,7 @@ static func _duel_row(result: Dictionary,id: String,day: int,delta: Variant = nu
 	var against := int(result.get("enemy_score",0)) if side_a else int(result.get("our_score",0))
 	return {"day":day,"opponent":opponent,"name":name,"mode":str(result.get("mode","")),"score":score,"against":against,"won":score>against,"ranked":bool(result.get("ranked",true)),"delta":delta}
 
-static func duels(c: Dictionary,p: Dictionary) -> Dictionary:
+static func duels(c: Dictionary,p: Dictionary,days: int = 0) -> Dictionary:
 	var id := str(p["id"])
 	var s := Aim.state(c)
 	var own := id=="you"
@@ -86,4 +121,41 @@ static func duels(c: Dictionary,p: Dictionary) -> Dictionary:
 			if not entry.is_empty(): recent.append(entry)
 		recent.sort_custom(func(x: Dictionary,y: Dictionary) -> bool: return int(x["day"])>int(y["day"]))
 	var modes: Dictionary = totals.get("mode_stats",{})
-	return {"rating":Aim.rating(c,p),"peak":totals.get("peak",null),"played":int(totals.get("played",0)),"wins":int(totals.get("wins",0)),"losses":int(totals.get("losses",0)),"titles":int(totals.get("titles" if own else "cup_titles",0)),"prize":int(totals.get("prize" if own else "cup_prize",0)),"recent":recent,"modes":modes,"own":own}
+	var result := {"rating":Aim.rating(c,p),"peak":totals.get("peak",null),"played":int(totals.get("played",0)),"wins":int(totals.get("wins",0)),"losses":int(totals.get("losses",0)),"titles":int(totals.get("titles" if own else "cup_titles",0)),"prize":int(totals.get("prize" if own else "cup_prize",0)),"recent":recent,"modes":modes,"own":own,"period":days,"since":0}
+	if days==0: return result
+	var day := int(c.get("day",1))
+	var cutoff := day-days+1
+	var dated := Daily.report(s,id,day,days)
+	var since := int(dated["since"])
+	result["since"] = since
+	result["recent"] = recent.filter(func(row: Dictionary) -> bool: return int(row["day"])>=cutoff and int(row["day"])<=day)
+	result["played"] = 0
+	result["wins"] = 0
+	result["peak"] = null
+	result["titles"] = null
+	result["prize"] = null
+	result["modes"] = {}
+	for row in result["recent"]:
+		if since>0 and int(row["day"])>=since: continue
+		result["played"] += 1
+		result["wins"] += int(row["won"])
+		var mode := str(row["mode"])
+		var item: Dictionary = result["modes"].get(mode,{"played":0,"wins":0})
+		item["played"] += 1
+		item["wins"] += int(row["won"])
+		result["modes"][mode] = item
+	for entry in dated["days"].values():
+		result["played"] += int(entry.get("played",0))
+		result["wins"] += int(entry.get("wins",0))
+		if entry.has("peak"):
+			result["peak"] = maxi(int(result["peak"]) if result["peak"]!=null else 0,int(entry["peak"]))
+		result["titles"] = (int(result["titles"]) if result["titles"]!=null else 0)+int(entry.get("titles",0))
+		result["prize"] = (int(result["prize"]) if result["prize"]!=null else 0)+int(entry.get("prize",0))
+		for mode in entry.get("modes",{}):
+			var values: Array = entry["modes"][mode]
+			var item: Dictionary = result["modes"].get(mode,{"played":0,"wins":0})
+			item["played"] += int(values[0])
+			item["wins"] += int(values[1])
+			result["modes"][mode] = item
+	result["losses"] = int(result["played"])-int(result["wins"])
+	return result

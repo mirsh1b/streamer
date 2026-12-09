@@ -4,6 +4,7 @@ const ModeStats = preload("res://scripts/profile_mode_stats.gd")
 const Pro = preload("res://scripts/pro_stats.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
+const Daily = preload("res://scripts/mode_daily_stats.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -101,6 +102,25 @@ func _run() -> void:
 	var aim := ModeStats.duels(career,p)
 	assert(aim["recent"][0]["score"]==13 and aim["recent"][0]["against"]==9)
 	assert(not ModeStats.accessible({"id":"npc_alt_0000_1","is_alias":true}))
+	var probe := {"day":400,"cybershoke":{}}
+	var bucket := DM.state(probe)
+	Daily.dm(bucket,id,35,"AK-47",[99,20,50],15)
+	Daily.dm(bucket,id,36,"AK-47",[40,20,20],15)
+	Daily.dm(bucket,id,371,"AWP",[20,10,5],15)
+	Daily.dm(bucket,id,400,"AWP",[10,5,3],3)
+	assert(ModeStats.deathmatch(probe,id,30)["summary"]["k"]==30)
+	assert(ModeStats.deathmatch(probe,id,365)["summary"]["k"]==70)
+	var aim_state := Aim.state(probe)
+	Daily.duel(aim_state,id,36,"RIFLE",false,1500)
+	Daily.duel(aim_state,id,371,"AWP",true,1600)
+	Daily.duel(aim_state,id,400,"AWP",true,1650)
+	Daily.cup(aim_state,id,400,true,100)
+	var recent_aim := ModeStats.duels(probe,p,30)
+	assert(recent_aim["played"]==2 and recent_aim["wins"]==2 and recent_aim["titles"]==1)
+	assert(ModeStats.duels(probe,p,365)["played"]==3)
+	var roundtrip: Dictionary = JSON.parse_string(JSON.stringify(probe))
+	assert(ModeStats.deathmatch(roundtrip,id,365)["summary"]["k"]==70)
+	assert(ModeStats.duels(roundtrip,p,30)["peak"]==1650)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	game.call("_set_profile_tab","MODES")
 	for frame in range(4): await process_frame
@@ -114,6 +134,16 @@ func _run() -> void:
 		assert(not scroll.get_h_scroll_bar().visible)
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/profile-mode-%d.png"%index)==OK)
+	var pro_period := mode_root.find_child("ProfileProPeriod",true,false) as OptionButton
+	var dm_period := mode_root.find_child("ProfileDMPeriod",true,false) as OptionButton
+	var aim_period := mode_root.find_child("ProfileAimPeriod",true,false) as OptionButton
+	for picker in [pro_period,dm_period,aim_period]: assert(picker.item_count==3)
+	pro_period.select(2)
+	pro_period.item_selected.emit(2)
+	dm_period.select(1)
+	dm_period.item_selected.emit(1)
+	assert(aim_period.selected==0 and pro_period.selected==2 and dm_period.selected==1)
+	print("PASS: profile periods 30/365/all, exact cutoff, independent controls and save roundtrip")
 	print("PASS: profile PRO, DM, 1v1 statistics and independent records")
 	print("PASS: NPC chronicle accessible from FACEIT, both graphs, language rebuild")
 	game.queue_free()

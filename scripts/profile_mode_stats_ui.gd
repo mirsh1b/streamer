@@ -92,24 +92,28 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	_dm(ui,pages[1],str(p["id"]))
 	_aim(ui,pages[2],p)
 
-static func _pro(ui,parent: Control,id: String) -> void:
-	parent.name = "ProfileProStats"
+static func _period(ui,parent: Control,key: String,render_content: Callable) -> void:
 	var filter := OptionButton.new()
-	filter.name = "ProfileProPeriod"
-	for title in [loc(ui,"Весь доступный архив","All recorded maps"),loc(ui,"Последние 30 дней","Last 30 days"),loc(ui,"Последние 90 дней","Last 90 days")]: filter.add_item(title)
-	filter.select(clampi(int(ui.get_meta("profile_pro_period",0)),0,2))
+	filter.name = "Profile"+key+"Period"
+	for title in [loc(ui,"За всё время","All time"),loc(ui,"За 30 дней","Last 30 days"),loc(ui,"За 365 дней","Last 365 days")]: filter.add_item(title)
+	var meta_key := "profile_"+key.to_lower()+"_period"
+	filter.select(clampi(int(ui.get_meta(meta_key,0)),0,2))
 	parent.add_child(filter)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",6)
 	parent.add_child(body)
 	var render := func(index: int):
-		ui.set_meta("profile_pro_period",index)
+		ui.set_meta(meta_key,index)
 		for child in body.get_children():
 			body.remove_child(child)
 			child.queue_free()
-		_pro_content(ui,body,id,int([0,30,90][index]))
+		render_content.call(body,int([0,30,365][index]))
 	filter.item_selected.connect(render)
 	render.call(filter.selected)
+
+static func _pro(ui,parent: Control,id: String) -> void:
+	parent.name = "ProfileProStats"
+	_period(ui,parent,"Pro",func(body: Control,days: int): _pro_content(ui,body,id,days))
 
 static func _pro_content(ui,parent: Control,id: String,days: int) -> void:
 	var report := Stats.professional(ui.career,id,days)
@@ -142,7 +146,12 @@ static func _pro_content(ui,parent: Control,id: String,days: int) -> void:
 
 static func _dm(ui,parent: Control,id: String) -> void:
 	parent.name = "ProfileDMStats"
-	var report := Stats.deathmatch(ui.career,id)
+	_period(ui,parent,"DM",func(body: Control,days: int): _dm_content(ui,body,id,days))
+
+static func _dm_content(ui,parent: Control,id: String,days: int) -> void:
+	var report := Stats.deathmatch(ui.career,id,days)
+	if days>0:
+		_period_coverage(ui,parent,days,int(report["since"]))
 	var s: Dictionary = report["summary"]
 	var minutes := int(s.get("minutes",0))
 	var k := int(s.get("k",0))
@@ -153,8 +162,11 @@ static func _dm(ui,parent: Control,id: String) -> void:
 		note(ui,banner,"%s · %s · %d K / %d D"%[live["map"],live["weapon"],live["k"],live["d"]],WHITE)
 	if minutes>0:
 		var sixth := [loc(ui,"Сессии","Sessions"),str(s.get("sessions",0))] if report["personal"] else ([loc(ui,"С игрового дня","Since career day"),str(s.get("since",0))] if report["cumulative"] else [loc(ui,"Отрезки по 15 мин","15-min windows"),str(s.get("windows",0))])
+		if days>0: sixth = [loc(ui,"Смерти","Deaths"),str(d)]
 		metrics(ui,parent,[["K/D",ratio(k,d)],["HS%",pct(int(s.get("hs",0)),k)],[loc(ui,"Убийств / мин","Kills / min"),"%.2f"%(float(k)/minutes)],[loc(ui,"Убийства","Kills"),str(k)],[loc(ui,"Время, мин","Minutes"),str(minutes)],sixth],PURPLE)
-		if report["cumulative"]:
+		if days>0:
+			note(ui,parent,loc(ui,"Боевые минуты за выбранный период; текущая сессия показана отдельно.","Combat minutes within the selected period; live session shown separately."))
+		elif report["cumulative"]:
 			note(ui,parent,loc(ui,"Все боевые минуты с начала учёта. Старые 15-минутные отрезки доступны ниже и не суммируются повторно.","All combat minutes since tracking began. Older 15-minute samples below are not double-counted."))
 		else:
 			note(ui,parent,loc(ui,"Сохранённые завершённые сессии." if report["personal"] else "Выборка последних сохранённых 15-минутных отрезков с достаточным онлайном, не вся карьера.","Recorded completed sessions." if report["personal"] else "Recent recorded 15-minute windows with sufficient population, not lifetime totals."))
@@ -178,9 +190,17 @@ static func _dm(ui,parent: Control,id: String) -> void:
 
 static func _aim(ui,parent: Control,p: Dictionary) -> void:
 	parent.name = "ProfileDuelStats"
-	var s := Stats.duels(ui.career,p)
+	_period(ui,parent,"Aim",func(body: Control,days: int): _aim_content(ui,body,p,days))
+
+static func _period_coverage(ui,parent: Control,days: int,since: int) -> void:
+	if since==0 or since>int(ui.career.get("day",1))-days+1:
+		note(ui,parent,loc(ui,"Неполный архив: до начала дневного учёта доступны только сохранённые результаты.","Partial archive: only retained results are available before daily tracking."))
+
+static func _aim_content(ui,parent: Control,p: Dictionary,days: int) -> void:
+	var s := Stats.duels(ui.career,p,days)
+	if days>0: _period_coverage(ui,parent,days,int(s["since"]))
 	var played := int(s["played"])
-	metrics(ui,parent,[["AIM ELO",str(s["rating"]),loc(ui,"Отдельный рейтинг","Separate rating")],[loc(ui,"Пик ELO","Peak Elo"),str(s["peak"]) if s["peak"]!=null else "—"],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),played)],[loc(ui,"Дуэли","Duels"),str(played)],[loc(ui,"П / Пор.","W / L"),"%d / %d"%[s["wins"],s["losses"]]],[loc(ui,"Кубки","Cup titles"),str(s["titles"])]],CYAN)
+	metrics(ui,parent,[["AIM ELO",str(s["rating"]),loc(ui,"Текущий рейтинг","Current rating")],[loc(ui,"Пик ELO","Peak Elo"),str(s["peak"]) if s["peak"]!=null else "—"],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),played)],[loc(ui,"Дуэли","Duels"),str(played)],[loc(ui,"П / Пор.","W / L"),"%d / %d"%[s["wins"],s["losses"]]],[loc(ui,"Кубки","Cup titles"),str(s["titles"]) if s["titles"]!=null else "—"]],CYAN)
 	note(ui,parent,loc(ui,"Матчи и кубки — общая статистика персонажа." if s["own"] else "Победы и поражения — только рейтинговые дуэли. Кубки учитываются отдельно.","Matches and cups are character-wide." if s["own"] else "Wins and losses are ranked duels only. Cup titles are separate."))
 	if played==0:
 		note(ui,parent,loc(ui,"Пока нет записанных дуэлей. Начальный рейтинг рассчитан движком, а не по сыгранным матчам.","No recorded duels yet. Initial rating is the engine's estimate, not match results."))

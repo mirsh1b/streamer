@@ -29,6 +29,7 @@ static func npc_duel_windows(day: int) -> Array:
 	# Bounded real match processing windows, not displayed online totals.
 	var identity := {"id":"aim-community"}
 	return [(7+Activity.life_roll(identity,day,"morning-wave",4))*60,npc_duel_hour(day)*60,(18+Activity.life_roll(identity,day,"evening-wave",6))*60]
+const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
 const NPC_HISTORY_LIMIT := 40
 
 static func state(c: Dictionary) -> Dictionary:
@@ -338,6 +339,7 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 	stats["wins"] = int(stats["wins"])+int(won)
 	stats["losses"] = int(stats["losses"])+int(not won)
 	stats["peak"] = maxi(int(stats["peak"]),rating(c,p))
+	DailyProfile.duel(s,id,int(duel.get("day",c.get("day",1))),str(duel.get("mode","")),won,maxi(old,rating(c,p)))
 	if not duel.is_empty():
 		var modes: Dictionary = stats.get("mode_stats",{}) if stats.get("mode_stats",{}) is Dictionary else {}
 		var mode := str(duel.get("mode",""))
@@ -462,6 +464,7 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		result["a_name"] = str(c.get("player_name","You"))
 		_record_npc(c,opponent,not won,-int(result["elo_delta"]),result,false)
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))
+	DailyProfile.duel(s,"you",int(result["day"]),mode,won,maxi(int(s["elo"]),int(s["elo"])-int(result["elo_delta"])))
 	s["history"].push_front(result.duplicate(true))
 	while s["history"].size() > 40:
 		s["history"].pop_back()
@@ -796,6 +799,7 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 			wallet["balance"] = int(wallet.get("balance",0))+amount
 			wallet["prizes"] = int(wallet.get("prizes",0))+amount
 		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
+		DailyProfile.cup(s,str(id),int(c.get("day",1)),id==champion,amount)
 		s["npc_stats"][id] = stats
 	cup["npc_prizes_paid"] = true
 
@@ -815,6 +819,7 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 		pro["balance"] = int(pro["balance"]) + prize
 	if status == "CHAMPION":
 		s["titles"] = int(s["titles"]) + 1
+	DailyProfile.cup(s,"you",int(c.get("day",1)),status=="CHAMPION",prize)
 	s["cups"].push_front(cup.duplicate(true))
 	while s["cups"].size() > 12:
 		s["cups"].pop_back()
