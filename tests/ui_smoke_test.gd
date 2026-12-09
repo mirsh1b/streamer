@@ -10,16 +10,18 @@ func _run() -> void:
 	var test_path := "user://ui_smoke_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path", test_path)
 	var game := MAIN.instantiate() as Control
+	game.set("preferences_path", "user://ui_prefs_test_%d.cfg" % Time.get_ticks_usec())
 	root.add_child(game)
+	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	await process_frame
 	await process_frame
 	assert(float(game.get("match_pacing_scale")) == 1.0)
 	game.set("match_pacing_scale", 0.05)
-	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720)]
+	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -30,6 +32,13 @@ func _run() -> void:
 			assert(page_box.size.x <= scroll.size.x + 1.0, "Page wider than scroll viewport: %s" % page)
 			assert(not scroll.get_h_scroll_bar().visible, "Horizontal overflow on %s" % page)
 	root.size = Vector2i(1920, 1080)
+	game.call("_show_page", "MENU")
+	game.call("_set_ui_preferences", "ru", 0.9, false, true)
+	await process_frame
+	assert(game.get("ui_language") == "ru")
+	assert(is_equal_approx(root.content_scale_factor, 0.9))
+	assert((game.get("top_title") as Label).text == "НАСТРОЙКИ ИНТЕРФЕЙСА")
+	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	game.call("_show_page", "SCENE")
 	await create_timer(0.25).timeout
 	if DisplayServer.get_name() != "headless":
@@ -205,6 +214,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/statistics-1920x1080.png") == OK)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(str(game.get("preferences_path"))))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	print("PASS: navigation, responsive page widths, search, duplicate guard, selected map, result and save.")
 	quit()

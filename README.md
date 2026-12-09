@@ -60,3 +60,7 @@ The offline hub includes levels 1–10 and Elite at 3000 ELO, expanding queue ra
 - Stable original illustrated male portraits for all simulated competitors; original team emblems and five stylized map illustrations, not official assets or screenshots.
 - Click a player name on the ladder, scoreboard, squad, pro scene or match room to inspect the existing FACEIT profile with current Elo, global rank, skill and last-20 statistics. Select the preferred map directly via its card; the final map is still decided by voting.
 - Short non-blocking page fades and a bounded texture cache.
+
+## Interface refresh
+
+The career hub and main menu share a desktop palette and native control theme. Existing visual assets, map cards, profiles and FACEIT 2.0 systems are preserved. The hub adds a career inbox, an overview Elo graph and direct access to social and profile pages. The menu and hub support English/Russian core interface labels, 90–110% UI scale and optional transitions in a separate `user://next_round_ui.cfg`. Russian localization is partial; dynamic reports and some descriptive text remain in English. Desktop regression coverage targets 720p, 900p, 1080p, 1440p and 2160p.

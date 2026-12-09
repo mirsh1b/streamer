@@ -13,7 +13,7 @@ static func _picker(ui, parent: Control, options: Array, current: String, on_cha
 	picker.custom_minimum_size = Vector2(150, 40)
 	picker.add_theme_font_size_override("font_size", 14)
 	for option in options:
-		picker.add_item(str(option))
+		picker.add_item(ui._t(str(option)))
 	picker.select(maxi(0, options.find(current)))
 	picker.item_selected.connect(func(index: int): on_change.call(str(options[index])))
 	parent.add_child(picker)
@@ -88,7 +88,7 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"))
 	controls = _row(card)
 	var search := LineEdit.new()
-	search.placeholder_text = "Find player or country"
+	search.placeholder_text = ui._t("Find player or country")
 	search.text = ui.ladder_search
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.custom_minimum_size = Vector2(160, 40)

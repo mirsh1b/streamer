@@ -1,6 +1,7 @@
 extends Control
 
 const Settings = preload("res://scripts/game_settings.gd")
+const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
 const BG := Color("#090e17")
 const PANEL := Color("#111b29")
@@ -16,6 +17,14 @@ var content: VBoxContainer
 var nav: Dictionary = {}
 var settings_values: Dictionary = {}
 var settings_path := Settings.PATH
+var preferences_path := InterfaceUI.PREFS_PATH
+var ui_language := "en"
+var ui_scale := 1.0
+var animate_pages := true
+var language_option: OptionButton
+var scale_option: OptionButton
+var animation_toggle: CheckButton
+var view_tween: Tween
 var status := ""
 var name_input: LineEdit
 var selected_slot := 0
@@ -34,6 +43,12 @@ func _ready() -> void:
 	settings_values = Settings.load_settings(settings_path)
 	Settings.apply(settings_values)
 	resized.connect(queue_redraw)
+	var prefs := InterfaceUI.load_preferences(preferences_path)
+	ui_language = str(prefs["language"])
+	ui_scale = float(prefs["scale"])
+	animate_pages = bool(prefs["animations"])
+	get_window().content_scale_factor = ui_scale
+	theme = InterfaceUI.make_theme()
 	_build_shell()
 	_show_view("HOME")
 
@@ -65,7 +80,7 @@ func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
 
 func _label(value: String, font_size: int, color: Color = TEXT, wrap: bool = false) -> Label:
 	var label := Label.new()
-	label.text = value
+	label.text = _t(value)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,7 +91,8 @@ func _label(value: String, font_size: int, color: Color = TEXT, wrap: bool = fal
 
 func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
-	button.text = value
+	button.text = _t(value)
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 48
 	button.add_theme_font_size_override("font_size", 17)
@@ -162,6 +178,7 @@ func _show_view(view: String) -> void:
 		return
 	if current_view == "SETTINGS" and view != "SETTINGS":
 		settings_values = Settings.load_settings(settings_path)
+	var changed := current_view != view
 	current_view = view
 	for child in content.get_children():
 		content.remove_child(child)
@@ -182,6 +199,13 @@ func _show_view(view: String) -> void:
 			_build_home()
 	if not status.is_empty():
 		content.add_child(_label(status, 15, ORANGE, true))
+	if view_tween != null and view_tween.is_valid():
+		view_tween.kill()
+	content.modulate.a = 1.0
+	if changed and animate_pages:
+		content.modulate.a = 0.65
+		view_tween = create_tween()
+		view_tween.tween_property(content, "modulate:a", 1.0, 0.15)
 	if menu_fade != null and menu_fade.is_valid():
 		menu_fade.kill()
 	content.modulate.a = 0.4
@@ -316,10 +340,10 @@ func _enter_game() -> void:
 
 func _confirm(title: String, message: String, action: Callable) -> void:
 	var dialog := ConfirmationDialog.new()
-	dialog.title = title
-	dialog.dialog_text = message
-	dialog.ok_button_text = "CONFIRM"
-	dialog.cancel_button_text = "CANCEL"
+	dialog.title = _t(title)
+	dialog.dialog_text = _t(message)
+	dialog.ok_button_text = _t("CONFIRM")
+	dialog.cancel_button_text = _t("CANCEL")
 	dialog.confirmed.connect(action)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -346,7 +370,7 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 	option.custom_minimum_size.y = 42
 	option.add_theme_font_size_override("font_size", 17)
 	for choice in choices:
-		option.add_item(str(choice))
+		option.add_item(_t(str(choice)))
 	option.select(selected)
 	parent.add_child(option)
 	return option
@@ -377,7 +401,7 @@ func _build_settings() -> void:
 	right.add_child(_label("PERFORMANCE / AUDIO", 18, LIME))
 	fps_options = _option(right, "FPS limit", ["60", "120", "144", "240", "Unlimited"], int(settings_values["fps"]))
 	vsync_toggle = CheckButton.new()
-	vsync_toggle.text = "Vertical sync"
+	vsync_toggle.text = _t("Vertical sync")
 	vsync_toggle.button_pressed = bool(settings_values["vsync"])
 	right.add_child(vsync_toggle)
 	var volume_label := _label("Master volume · %d%%" % int(settings_values["volume"]), 15, MUTED)
@@ -390,6 +414,13 @@ func _build_settings() -> void:
 	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = "Master volume · %d%%" % roundi(value))
 	right.add_child(volume_slider)
 	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
+	panel.add_child(_label("DISPLAY & LANGUAGE", 18, LIME))
+	language_option = _option(panel, "LANGUAGE", ["English", "Русский"], 1 if ui_language == "ru" else 0)
+	scale_option = _option(panel, "UI SCALE", ["90%", "100%", "110%"], clampi(roundi((ui_scale - 0.9) * 10.0), 0, 2))
+	animation_toggle = CheckButton.new()
+	animation_toggle.text = _t("PAGE ANIMATIONS")
+	animation_toggle.button_pressed = animate_pages
+	panel.add_child(animation_toggle)
 	panel.add_child(_button("APPLY & SAVE", _apply_settings, true))
 	panel.add_child(_button("RESTORE DEFAULTS", _restore_defaults))
 
@@ -402,7 +433,24 @@ func _apply_settings() -> void:
 		return
 	settings_values = values
 	Settings.apply(settings_values)
+	var language := "ru" if language_option.selected == 1 else "en"
+	var scale := 0.9 + float(scale_option.selected) * 0.1
+	var animations := animation_toggle.button_pressed
+	if InterfaceUI.save_preferences(language, scale, animations, preferences_path) != OK:
+		status = "Settings could not be saved."
+		_show_view("SETTINGS")
+		return
+	ui_language = language
+	ui_scale = scale
+	animate_pages = animations
+	get_window().content_scale_factor = ui_scale
 	status = "Settings saved."
+	for child in get_children():
+		if child is ScrollContainer:
+			remove_child(child)
+			child.queue_free()
+	nav.clear()
+	_build_shell()
 	_show_view("SETTINGS")
 
 
@@ -410,6 +458,9 @@ func _restore_defaults() -> void:
 	settings_values = Settings.defaults()
 	status = "Defaults selected. Press Apply & Save."
 	_show_view("SETTINGS")
+	language_option.select(0)
+	scale_option.select(1)
+	animation_toggle.set_pressed_no_signal(true)
 
 
 func _build_about() -> void:
@@ -419,3 +470,7 @@ func _build_about() -> void:
 	panel.add_child(_label("Develop your skills, climb the simulated FACEIT leaderboard, earn trials and join professional teams.", 19, TEXT, true))
 	panel.add_child(_label("All opponents and teams are simulated. No live FACEIT account, server or internet connection is required.", 16, MUTED, true))
 	panel.add_child(_label("Your saves are stored locally in the Godot user data folder.", 16, MUTED, true))
+
+
+func _t(value: String) -> String:
+	return InterfaceUI.translate(value, ui_language)

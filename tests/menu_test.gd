@@ -53,6 +53,8 @@ func _run() -> void:
 	assert(Settings.load_settings(settings_file) == prefs)
 	var menu := Menu.instantiate() as Control
 	menu.set("settings_path", settings_file)
+	var ui_prefs_file := folder.path_join("ui.cfg")
+	menu.set("preferences_path", ui_prefs_file)
 	root.add_child(menu)
 	await process_frame
 	await process_frame
@@ -89,12 +91,19 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/settings-1920x1080.png") == OK)
+	(menu.get("language_option") as OptionButton).select(1)
+	(menu.get("scale_option") as OptionButton).select(0)
+	(menu.get("animation_toggle") as CheckButton).set_pressed_no_signal(false)
+	menu.call("_apply_settings")
+	await process_frame
+	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), 0.9))
+	assert(menu.call("_t", "MAIN MENU") == "ГЛАВНОЕ МЕНЮ")
 	menu.queue_free()
 	await process_frame
 	saves.call("leave_slot")
 	for slot in range(1, 4):
 		assert(saves.call("delete_slot", slot))
-	for filename in ["legacy.json", "legacy.json.bak", ".legacy_imported", "settings.cfg"]:
+	for filename in ["legacy.json", "legacy.json.bak", ".legacy_imported", "settings.cfg", "ui.cfg"]:
 		var path := ProjectSettings.globalize_path(folder.path_join(filename))
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)

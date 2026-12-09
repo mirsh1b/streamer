@@ -6,22 +6,24 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
+const InterfaceUI = preload("res://scripts/interface_ui.gd")
+const OverviewGraph = preload("res://scripts/elo_graph.gd")
 const VisualAssets = preload("res://scripts/visual_assets.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
 
-const BG := Color(0.027, 0.035, 0.051, 1.0)
-const SIDEBAR := Color(0.035, 0.045, 0.063, 1.0)
-const PANEL := Color(0.055, 0.067, 0.086, 1.0)
-const PANEL_ALT := Color(0.071, 0.086, 0.106, 1.0)
-const LINE := Color(0.13, 0.16, 0.19, 1.0)
-const TEXT := Color(0.91, 0.94, 0.97, 1.0)
-const MUTED := Color(0.53, 0.59, 0.65, 1.0)
-const FAINT := Color(0.35, 0.41, 0.47, 1.0)
-const ACCENT := Color(0.76, 0.96, 0.28, 1.0)
-const ACCENT_DARK := Color(0.20, 0.27, 0.10, 1.0)
+const BG := InterfaceUI.BG
+const SIDEBAR := InterfaceUI.SIDEBAR
+const PANEL := InterfaceUI.PANEL
+const PANEL_ALT := InterfaceUI.PANEL_ALT
+const LINE := InterfaceUI.LINE
+const TEXT := InterfaceUI.TEXT
+const MUTED := InterfaceUI.MUTED
+const FAINT := InterfaceUI.FAINT
+const ACCENT := InterfaceUI.ACCENT
+const ACCENT_DARK := InterfaceUI.ACCENT_DARK
 const RED := Color(0.96, 0.31, 0.34, 1.0)
 const BLUE := Color(0.30, 0.70, 0.96, 1.0)
 
@@ -61,6 +63,10 @@ var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
 var stats_page := 0
+var ui_language := "en"
+var ui_scale := 1.0
+var animate_pages := true
+var preferences_path := InterfaceUI.PREFS_PATH
 var scoreboard_sort := "RATING"
 var scoreboard_ascending := false
 var queue_generation := 0
@@ -95,6 +101,12 @@ func _ready() -> void:
 	ProCareer.state(career)
 	ProCareer.scout(career)
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
+	var prefs := InterfaceUI.load_preferences(preferences_path)
+	ui_language = str(prefs["language"])
+	ui_scale = float(prefs["scale"])
+	animate_pages = bool(prefs["animations"])
+	get_window().content_scale_factor = ui_scale
+	theme = InterfaceUI.make_theme()
 	_build_shell()
 	_show_page("OVERVIEW")
 
@@ -121,10 +133,16 @@ func _build_shell() -> void:
 	side_margin.add_theme_constant_override("margin_right", 19)
 	side_margin.add_theme_constant_override("margin_top", 25)
 	side_margin.add_theme_constant_override("margin_bottom", 20)
-	sidebar.add_child(side_margin)
+	var side_scroll := ScrollContainer.new()
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sidebar.add_child(side_scroll)
+	side_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_scroll.add_child(side_margin)
 
 	var side_column := VBoxContainer.new()
-	side_column.add_theme_constant_override("separation", 8)
+	side_column.add_theme_constant_override("separation", 7)
 	side_margin.add_child(side_column)
 
 	var brand_row := HBoxContainer.new()
@@ -156,13 +174,17 @@ func _build_shell() -> void:
 		{"id": "TRAINING", "label": "05   TRAINING"},
 		{"id": "LADDER", "label": "06   FACEIT LADDER"},
 		{"id": "STATS", "label": "07   STATISTICS"},
-		{"id": "CAREER", "label": "08   TRANSFERS"}
+		{"id": "CAREER", "label": "08   TRANSFERS"},
+		{"id": "SOCIAL", "label": "09   SOCIAL"},
+		{"id": "INBOX", "label": "10   INBOX"},
+		{"id": "MENU", "label": "11   INTERFACE"}
 	]
 	for item in nav_items:
 		var page_id: String = item["id"]
 		var nav_button := _button(str(item["label"]), Callable(self, "_show_page").bind(page_id), false)
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nav_button.custom_minimum_size = Vector2(0, 39)
+		nav_button.custom_minimum_size = Vector2(0, 36)
+		nav_button.add_theme_font_size_override("font_size", 13)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
 
@@ -185,7 +207,7 @@ func _build_shell() -> void:
 
 	var topbar := PanelContainer.new()
 	topbar.custom_minimum_size = Vector2(0, 72)
-	topbar.add_theme_stylebox_override("panel", _make_style(Color(0.035, 0.045, 0.062, 1.0), LINE, 0))
+	topbar.add_theme_stylebox_override("panel", _make_style(SIDEBAR, LINE, 0))
 	main_column.add_child(topbar)
 
 	var top_margin := MarginContainer.new()
@@ -208,6 +230,8 @@ func _build_shell() -> void:
 	top_row.add_child(elo_top_label)
 	day_top_label = _label("DAY 01", 11, MUTED, true)
 	top_row.add_child(day_top_label)
+	top_row.add_child(_button("PROFILE", Callable(self, "_open_profile").bind("you"), false))
+	top_row.add_child(_button("NOTIFICATIONS", Callable(self, "_show_page").bind("INBOX"), false))
 
 	var scroll := ScrollContainer.new()
 	page_scroll = scroll
@@ -286,6 +310,12 @@ func _show_page(page_id: String) -> void:
 		"CAREER":
 			top_title.text = "CAREER & TRANSFERS"
 			_build_career()
+		"INBOX":
+			top_title.text = "NOTIFICATIONS"
+			_build_inbox()
+		"MENU":
+			top_title.text = "INTERFACE SETTINGS"
+			_build_menu()
 		"ROSTER":
 			top_title.text = "YOUR SQUAD"
 			_build_roster()
@@ -300,8 +330,9 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "CAREER HUB"
 			_build_overview()
 
+	top_title.text = _t(top_title.text)
 	_refresh_topbar()
-	if changed_page:
+	if changed_page and animate_pages:
 		page_container.modulate.a = 0.35
 		page_fade = create_tween()
 		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -309,7 +340,7 @@ func _show_page(page_id: String) -> void:
 
 func _refresh_topbar() -> void:
 	elo_top_label.text = "%s ELO  ·  %s" % [str(int(career.get("elo", 650))), GameData.tier_for_elo(int(career.get("elo", 650)))]
-	day_top_label.text = "DAY %02d" % int(career.get("day", 1))
+	day_top_label.text = "%s %02d" % [_t("DAY"), int(career.get("day", 1))]
 	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), ProCareer.status(career)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -337,7 +368,7 @@ func _return_to_menu() -> void:
 
 
 func _build_overview() -> void:
-	_add_page_header("CAREER / SEASON 01", "%s — your career." % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
+	_add_page_header("CAREER / SEASON 01", _t("%s — your career.") % str(career.get("player_name", "ROOKIE")), "One player. One goal. Build a reputation, climb the ladder and earn a place on the pro stage.")
 
 	var hero_row := HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 15)
@@ -376,6 +407,10 @@ func _build_overview() -> void:
 	_add_stat_card(stats_row, "WIN RATE", "%d%%" % roundi(win_rate), "Build consistency")
 	_add_stat_card(stats_row, "PLAYER SKILL", "%d / 100" % roundi(float(career.get("skill", 34.0))), "Individual development")
 
+	var trend := _card(page_container, "ELO PROGRESSION", "LAST 50 TRACKED MATCHES", 0)
+	var graph := OverviewGraph.new()
+	trend.add_child(graph)
+	graph.set_values(career.get("match_archive", []))
 	var lower_row := HBoxContainer.new()
 	lower_row.add_theme_constant_override("separation", 15)
 	page_container.add_child(lower_row)
@@ -686,9 +721,9 @@ func _offer_match(token: int) -> void:
 	if is_instance_valid(match_status_label):
 		match_status_label.text = match_status
 	accept_dialog = ConfirmationDialog.new()
-	accept_dialog.title = "FACEIT · MATCH FOUND"
-	accept_dialog.ok_button_text = "VOTE & ACCEPT"
-	accept_dialog.cancel_button_text = "DECLINE"
+	accept_dialog.title = _t("FACEIT · MATCH FOUND")
+	accept_dialog.ok_button_text = _t("VOTE & ACCEPT")
+	accept_dialog.cancel_button_text = _t("DECLINE")
 	var layout := VBoxContainer.new()
 	var countdown := _label("ACCEPT WITHIN 15 SECONDS", 16, TEXT, true)
 	layout.add_child(countdown)
@@ -1198,7 +1233,7 @@ func _badge(text_value: String, background: Color, foreground: Color) -> PanelCo
 
 func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	var button := Button.new()
-	button.text = text_value
+	button.text = _t(text_value)
 	button.custom_minimum_size = Vector2(0, 43)
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_font_size_override("font_size", 14)
@@ -1216,11 +1251,11 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 
 func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	var label := Label.new()
-	label.text = text_value
+	label.text = _t(text_value)
 	label.add_theme_font_size_override("font_size", size + 2 if size <= 14 else size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not strong and text_value.length() > 45 else TextServer.AUTOWRAP_OFF
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not strong and label.text.length() > 45 else TextServer.AUTOWRAP_OFF
 	if strong:
 		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.15))
 	return label
@@ -1389,3 +1424,78 @@ func _build_career() -> void:
 		_career_line(inbox, str(s["events"][i]))
 	if s["events"].is_empty():
 		_career_line(inbox, "No messages yet.")
+
+
+func _t(value: String) -> String:
+	return InterfaceUI.translate(value, ui_language)
+
+
+func _build_inbox() -> void:
+	_add_page_header("NOTIFICATIONS", "Career inbox", "Recent match results and club messages.")
+	var club := _card(page_container, "CLUB INBOX", "", 0)
+	var state := ProCareer.state(career)
+	for i in range(mini(12, state["events"].size())):
+		_career_line(club, str(state["events"][i]))
+	if state["events"].is_empty():
+		club.add_child(_label("No messages yet.", 14, MUTED, false))
+	club.add_child(_button("OPEN TRANSFERS", Callable(self, "_show_page").bind("CAREER"), true))
+	var social := _card(page_container, "SOCIAL INVITES", "", 0)
+	var social_state := FaceitRules.social(career)
+	social.add_child(_label(str(social_state["invites"].size()), 22, ACCENT, true))
+	social.add_child(_button("OPEN SOCIAL", Callable(self, "_show_page").bind("SOCIAL"), false))
+	var results := _card(page_container, "RECENT RESULTS", "", 0)
+	var history: Array = career.get("history", [])
+	for i in range(history.size() - 1, maxi(-1, history.size() - 11), -1):
+		var item: Dictionary = history[i]
+		results.add_child(_label("%s  ·  %s  ·  %s ELO  ·  %s" % [_t("VICTORY" if bool(item["won"]) else "DEFEAT"), str(item["score"]), _signed(int(item["elo_delta"])), str(item["opponent"])], 14, ACCENT if bool(item["won"]) else RED, false))
+	if history.is_empty():
+		results.add_child(_label("No recent results.", 14, MUTED, false))
+	results.add_child(_button("OPEN STATISTICS", Callable(self, "_show_page").bind("STATS"), false))
+
+
+func _build_menu() -> void:
+	_add_page_header("NEXT ROUND", "Continue your career", "Display and language preferences are stored separately from your career.")
+	var menu := _card(page_container, "INTERFACE SETTINGS", "", 0)
+	menu.add_child(_button("CONTINUE CAREER", Callable(self, "_show_page").bind("OVERVIEW"), true))
+	var settings := _card(page_container, "DISPLAY & LANGUAGE", "", 0)
+	settings.add_child(_label("LANGUAGE", 14, TEXT, true))
+	var language_picker := OptionButton.new()
+	language_picker.add_item("English")
+	language_picker.add_item("Русский")
+	language_picker.select(1 if ui_language == "ru" else 0)
+	language_picker.item_selected.connect(func(index: int): _set_ui_preferences("ru" if index == 1 else "en", ui_scale, animate_pages))
+	settings.add_child(language_picker)
+	settings.add_child(_label("UI SCALE", 14, TEXT, true))
+	var scale_picker := OptionButton.new()
+	for value in ["90%", "100%", "110%"]:
+		scale_picker.add_item(value)
+	scale_picker.select(clampi(roundi((ui_scale - 0.9) * 10.0), 0, 2))
+	scale_picker.item_selected.connect(func(index: int): _set_ui_preferences(ui_language, 0.9 + float(index) * 0.1, animate_pages))
+	settings.add_child(scale_picker)
+	var animations := CheckButton.new()
+	animations.text = _t("PAGE ANIMATIONS")
+	animations.button_pressed = animate_pages
+	animations.toggled.connect(func(enabled: bool): _set_ui_preferences(ui_language, ui_scale, enabled))
+	settings.add_child(animations)
+	var return_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
+	return_button.disabled = match_busy
+	menu.add_child(return_button)
+
+
+func _set_ui_preferences(language: String, scale: float, animations: bool, persist: bool = true) -> void:
+	var old_page := active_page
+	ui_language = language if language in ["en", "ru"] else "en"
+	ui_scale = clampf(scale, 0.9, 1.1)
+	animate_pages = animations
+	if persist and InterfaceUI.save_preferences(ui_language, ui_scale, animate_pages, preferences_path) != OK:
+		push_warning("Interface preferences could not be saved.")
+	get_window().content_scale_factor = ui_scale
+	# Keep match/dialog state; only replace the two shell controls.
+	for child in get_children():
+		if child is HBoxContainer or child is ColorRect:
+			remove_child(child)
+			child.queue_free()
+	nav_buttons.clear()
+	_build_shell()
+	_show_page(old_page)
+
