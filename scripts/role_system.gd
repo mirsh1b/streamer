@@ -17,34 +17,62 @@ static func preferred_ct(map_name: String, role: String) -> String:
 static func _seed_role(id: String,rng: RandomNumberGenerator) -> String:
 	return str({"you":"ENTRY","npc_0000":"RIFLER","npc_0001":"SUPPORT","npc_0002":"AWP","npc_0003":"IGL"}.get(id,ROLES[rng.randi_range(0,4)]))
 
-# Legacy young signature profiles were accidentally initialized with a
-# random +12 specialty in addition to their authored preferred role.
-# Repair only that identified off-role in early saves, retaining experience
-# and all match history. Mature careers can have legitimate role changes.
+# Legacy signature profiles could acquire a second, incorrectly seeded specialty.
+# Only repair a deterministic off-role with limited training/experience.
+static func _number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
 static func repair_early_signature(p: Dictionary) -> bool:
 	if bool(p.get("role_initialization_v2",false)): return false
-	var data: Dictionary=p.get("development",{})
+	var data: Dictionary=p.get("development",{}) if p.get("development",{}) is Dictionary else {}
 	if not bool(data.get("signature_initialized_v3",false)): return false
-	p["role_initialization_v2"]=true
-	var day := int(data.get("age_day",999999))
-	if day<1 or day>60 or float(data.get("training_units",0.0))>60.0: return false
 	var id := str(p.get("id",""))
 	var main := str(p.get("preferred_role",""))
-	if id=="you" or not main in ROLES: return false
+	if id.is_empty() or id=="you" or not main in ROLES: return false
+	var raw_day: Variant = data.get("age_day")
+	var raw_training: Variant = data.get("training_units",0.0)
+	if not _number(raw_day) or not _number(raw_training) or not _number(p.get("skill")): return false
+	var day := int(raw_day)
+	if day<1 or day>60 or float(raw_training)<0.0 or float(raw_training)>60.0: return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed=absi(id.hash())+9137
 	var legacy := _seed_role(id,rng)
 	if legacy==main: return false
-	var scores: Dictionary=p.get("role_skills",{})
-	var counts: Dictionary=p.get("role_matches",{})
-	var matches := int(counts.get(legacy,0))
-	var base := float(p.get("skill",34.0))
-	if matches>50 or float(scores.get(legacy,0.0))<base+3.0: return false
-	var credit := float(matches)*0.1+float(data.get("training_units",0.0))*0.1
+	if not p.get("role_skills") is Dictionary or not p.get("role_matches") is Dictionary: return false
+	var scores: Dictionary=p["role_skills"]
+	var counts: Dictionary=p["role_matches"]
+	var raw_matches: Variant=counts.get(legacy,0)
+	if not _number(raw_matches) or not _number(scores.get(legacy)) or not _number(scores.get(main)): return false
+	var matches := int(raw_matches)
+	var base := float(p["skill"])
+	if matches<0 or matches>50 or float(scores[legacy])<base+3.0: return false
+	var credit := float(matches)*0.1+float(raw_training)*0.1
 	var repaired := snappedf(clampf(base-7.0+credit,1.0,Attributes.role_limit(data,false)),0.001)
 	if repaired>=float(scores[legacy]): return false
 	scores[legacy]=repaired
+	p["role_initialization_v2"]=true
 	return true
+
+# Check every active NPC, but leave valid, earned mastery and counters untouched.
+static func audit_legacy_profile(p: Dictionary) -> bool:
+	var repaired := repair_early_signature(p)
+	var main := str(p.get("preferred_role",""))
+	var scores: Dictionary = p.get("role_skills",{}) if p.get("role_skills") is Dictionary else {}
+	var counts: Dictionary = p.get("role_matches",{}) if p.get("role_matches") is Dictionary else {}
+	var data: Dictionary = p.get("development",{}) if p.get("development") is Dictionary else {}
+	var invalid := not main in ROLES or not p.get("role_matches") is Dictionary or scores.has("LURK") or counts.has("LURK")
+	for role in ROLES:
+		var score: Variant = scores.get(role)
+		var count: Variant = counts.get(role,0)
+		if not _number(score) or float(score)<1.0 or float(score)>100.0:
+			invalid = true
+		elif data.has("talent_class") and data["talent_class"]!="PLAYER" and float(score)>Attributes.role_limit(data,role==main)+0.001:
+			invalid = true
+		if not _number(count) or float(count)<0.0 or floorf(float(count))!=float(count):
+			invalid = true
+	if invalid:
+		init_profile(p)
+	return repaired or invalid
 
 static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))
@@ -65,7 +93,7 @@ static func init_profile(p: Dictionary) -> void:
 		counts.erase("LURK")
 	var complete: bool = ROLES.has(str(p.get("preferred_role", "")))
 	for role in ROLES:
-		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
+		if not _number(scores.get(role)) or float(scores[role])<1.0 or float(scores[role])>100.0:
 			complete = false
 	if complete:
 		_limit_existing(p,scores)
@@ -79,14 +107,16 @@ static func init_profile(p: Dictionary) -> void:
 		p["preferred_role"] = main
 	# A new player's initial specialization follows the chosen role. Existing
 	# mastery values are never overwritten when the preferred role changes.
+	var legacy_score_present := main != str(p["preferred_role"]) and _number(scores.get(main))
 	main = str(p["preferred_role"])
 	for role in ROLES:
-		if not (scores.get(role) is int or scores.get(role) is float) or not is_finite(float(scores[role])):
+		if not _number(scores.get(role)) or float(scores[role])<1.0 or float(scores[role])>100.0:
 			var offset := 12.0 if role == main else rng.randf_range(-18.0, 3.0)
 			scores[role] = snappedf(clampf(base+offset, 1.0, 100.0), 0.1)
 	_limit_existing(p,scores)
 	p["role_skills"] = scores
 	p["role_matches"] = counts
+	if legacy_score_present: repair_early_signature(p)
 	p["role_initialization_v2"]=true
 
 static func _limit_existing(p: Dictionary, scores: Dictionary) -> void:

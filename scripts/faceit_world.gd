@@ -233,12 +233,18 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	AntiCheat.initialize(career)
 
 static func _repair_initial_roles(c: Dictionary) -> void:
-	if bool(c.get("reference_roles_v2",false)): return
+	if bool(c.get("reference_roles_v3",false)): return
 	var corrected := 0
+	var checked := 0
 	for p in c.get("faceit_players",[]):
-		if Roles.repair_early_signature(p): corrected+=1
+		if not p is Dictionary: continue
+		checked += 1
+		if Roles.audit_legacy_profile(p): corrected+=1
 	c["reference_roles_v2"]=true
-	c["reference_roles_repaired"]=corrected
+	c["reference_roles_v3"]=true
+	c["reference_roles_v3_checked"]=checked
+	c["reference_roles_v3_repaired"]=corrected
+	c["reference_roles_repaired"]=int(c.get("reference_roles_repaired",0))+corrected
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.

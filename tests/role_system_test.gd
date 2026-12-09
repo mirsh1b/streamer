@@ -7,6 +7,7 @@ const Negotiation = preload("res://scripts/role_negotiation.gd")
 
 func _initialize() -> void:
 	_role_seed_regression()
+	_legacy_audit_regression()
 	var c := Data.fresh_career()
 	assert(Roles.Choice.needs_choice(c))
 	assert(not Roles.Choice.choose(c,"INVALID"))
@@ -148,3 +149,42 @@ func _role_seed_regression() -> void:
 		var restored: Dictionary=JSON.parse_string(JSON.stringify(old))
 		assert(not Roles.repair_early_signature(restored))
 	print("PASS: known-role initialization and bounded legacy signature migration")
+
+func _legacy_audit_regression() -> void:
+	var players: Array = []
+	for i in range(1000):
+		var p := {"id":"npc_audit_%d"%i,"skill":50.0,"preferred_role":Roles.ROLES[i%5],"role_matches":{"ENTRY":7},"history":[{"kills":20,"deaths":10}],"elo":1500}
+		Roles.init_profile(p)
+		players.append(p)
+	var before := players.duplicate(true)
+	var invalid: Dictionary={"id":"npc_invalid","skill":50.0,"preferred_role":"ENTRY","role_skills":{"ENTRY":65.0,"AWP":-10.0,"IGL":null},"role_matches":{"ENTRY":9,"AWP":-1},"history":[{"kills":22,"deaths":12}],"elo":1800}
+	players.append(invalid)
+	var c := {"faceit_players":players,"reference_roles_v2":true}
+	World._repair_initial_roles(c)
+	assert(c["reference_roles_v3_checked"]==1001 and c["reference_roles_v3_repaired"]==1)
+	assert(players.slice(0,1000)==before)
+	assert(invalid["role_skills"]["ENTRY"]==65.0 and invalid["role_matches"]["ENTRY"]==9 and invalid["role_matches"]["AWP"]==0)
+	assert(invalid["history"]==[{"kills":22,"deaths":12}] and invalid["elo"]==1800)
+	var once := c.duplicate(true)
+	World._repair_initial_roles(c)
+	assert(c==once)
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
+	assert(not Roles.audit_legacy_profile(restored["faceit_players"][-1]))
+	# Reuse exact recovery order and never overwrite a protected original.
+	var manager = load("res://scripts/save_manager.gd").new()
+	var path := "user://role_migration_regression_%d.json"%Time.get_ticks_usec()
+	var original := '{"player_name":"Migration test","elo":1500}'
+	var f := FileAccess.open(path+".bak",FileAccess.WRITE)
+	f.store_string(original)
+	f.close()
+	assert(manager._backup_before_migration(path,".pre_roles_v3.bak"))
+	assert(FileAccess.get_file_as_string(path+".pre_roles_v3.bak")==original)
+	f=FileAccess.open(path,FileAccess.WRITE)
+	f.store_string('{"player_name":"Migration test","elo":1600}')
+	f.close()
+	assert(manager._backup_before_migration(path,".pre_roles_v3.bak"))
+	assert(FileAccess.get_file_as_string(path+".pre_roles_v3.bak")==original)
+	for suffix in ["",".bak",".pre_roles_v3.bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	manager.free()
+	print("PASS: 1001 NPCs audited; valid profiles, history and original recovery bytes preserved")

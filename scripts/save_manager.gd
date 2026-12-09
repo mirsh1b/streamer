@@ -85,12 +85,21 @@ func load_career() -> Dictionary:
 		if not _backup_before_faceit_v5(save_path):
 			push_error("Cannot protect original career before FACEIT account migration: " + save_path)
 			return {}
+	# Role audit also needs a durable snapshot for careers already on account v5.
+	if not parsed.is_empty() and not bool(parsed.get("reference_roles_v3",false)):
+		if not _backup_before_migration(save_path,".pre_roles_v3.bak"):
+			push_error("Cannot protect original career before NPC role migration: " + save_path)
+			return {}
 	return _with_defaults(parsed)
 
 
 func _backup_before_faceit_v5(path: String) -> bool:
+	return _backup_before_migration(path,".pre_faceit_v5.bak")
+
+
+func _backup_before_migration(path: String, backup_suffix: String) -> bool:
 	var absolute := ProjectSettings.globalize_path(path)
-	var backup := absolute + ".pre_faceit_v5.bak"
+	var backup := absolute + backup_suffix
 	if FileAccess.file_exists(backup):
 		return not _read(backup).is_empty()
 	for suffix in ["", ".tmp", ".bak"]:
