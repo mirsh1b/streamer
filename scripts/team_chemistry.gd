@@ -169,7 +169,10 @@ static func normalize(c: Dictionary) -> void:
 		for b in links:
 			if not b is String or b.is_empty() or a>=b or not valid_record(links[b]): continue
 			if _dict(raw.get(b)).get(a,[])!=links[b]: continue
+			# JSON loads all numbers as floats; restore the canonical counter types.
 			var v: Array=links[b].duplicate()
+			for i in range(6): v[i]=int(v[i])
+			v[6]=snappedf(float(v[6]),0.1)
 			_store(clean,a,b,v,int(c.get("day",1)))
 	c[FIELD]=clean
 
