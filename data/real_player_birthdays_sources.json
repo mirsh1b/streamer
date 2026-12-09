@@ -2599,15 +2599,24 @@
     },
     "npc_900006": {
       "handle": "kise",
-      "quality": "unverified"
+      "birth_date": "2002-01-01",
+      "source": "https://settiny.com/players/538/kise",
+      "quality": "estimated_year",
+      "note": "Source gives birth year only. January 1 is a simulation placeholder."
     },
     "npc_900007": {
       "handle": "STANISLAW9",
-      "quality": "unverified"
+      "birth_date": "2000-10-05",
+      "source": "https://respin.info/persons/stanislaw89/",
+      "quality": "reported",
+      "note": "Published date, secondary source; verify independently."
     },
     "npc_900008": {
       "handle": "des0ut",
-      "quality": "unverified"
+      "birth_date": "1997-01-15",
+      "source": "https://t.me/s/streaminside/22203?q=%23Des0ut",
+      "quality": "estimated_year",
+      "note": "29th birthday reported in early 2026; other sources conflict. January 15 is a simulation placeholder."
     },
     "npc_900009": {
       "handle": "karavay46",
@@ -2648,7 +2657,10 @@
     },
     "npc_900015": {
       "handle": "Vodkaskndr",
-      "quality": "unverified"
+      "birth_date": "1998-07-01",
+      "source": "https://t.me/s/slay_awards/7731",
+      "quality": "estimated_year",
+      "note": "28th birthday reported around summer 2026; July 1 is a simulation placeholder."
     },
     "npc_900016": {
       "handle": "Skillz0r",
@@ -2658,7 +2670,10 @@
     },
     "npc_900017": {
       "handle": "Forzorezor",
-      "quality": "unverified"
+      "birth_date": "1996-07-01",
+      "source": "https://1lag.com/ru/igroki/forzorezor/",
+      "quality": "estimated_year",
+      "note": "1996 reported by source, exact date disputed by https://twitch-news.ru/streamers/forzorezor/; July 1 is a simulation placeholder."
     },
     "npc_900018": {
       "handle": "skywhywalker",
@@ -2668,7 +2683,10 @@
     },
     "npc_900019": {
       "handle": "tried",
-      "quality": "unverified"
+      "birth_date": "2005-06-20",
+      "source": "https://csnn.pro/players/tried/",
+      "quality": "public_date",
+      "note": "Age 21 corroborated by HLTV profile https://www.hltv.org/player/23927/tried."
     },
     "npc_900020": {
       "handle": "PCH3LK1N",
@@ -2704,7 +2722,10 @@
     },
     "npc_900025": {
       "handle": "headmashin1e",
-      "quality": "unverified"
+      "birth_date": "2002-01-01",
+      "source": "https://www.hltv.org/player/26965/headmashin1e",
+      "quality": "estimated_year",
+      "note": "HLTV age 24 in late 2026. January 1 is a simulation placeholder."
     },
     "npc_900026": {
       "handle": "baz",
@@ -2719,7 +2740,10 @@
     },
     "npc_900028": {
       "handle": "Quickhuntik",
-      "quality": "unverified"
+      "birth_date": "2002-11-26",
+      "source": "https://tvgram.ru/streaminside/27778",
+      "quality": "public_date",
+      "note": "24th birthday announcement dated November 26, 2026."
     },
     "npc_900029": {
       "handle": "ByOwl",

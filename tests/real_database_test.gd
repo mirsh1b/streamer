@@ -5,6 +5,7 @@ const Cups = preload("res://scripts/tournaments.gd")
 const A = preload("res://scripts/player_attributes.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
+const World = preload("res://scripts/faceit_world.gd")
 
 func _initialize() -> void:
 	assert(Streamers.lookup_profile("you").is_empty())
@@ -64,6 +65,13 @@ func _initialize() -> void:
 	assert(dev["attributes"]==before)
 	A.sync_age(donk,366,false)
 	assert(dev["age"]==19)
+	# A loaded career is dated independently of when the public data was retrieved.
+	var loaded := {"day":366,"faceit_players":[donk]}
+	dev.erase("birth_reference_v1")
+	dev["birth_day"] = -29*365
+	donk["career_life"]["birth_day"] = dev["birth_day"]
+	World._migrate_reference_ages(loaded)
+	assert(dev["age"]==19 and dev["age_day"]==366 and loaded["real_birthdays_v2"])
 	var monesy := A.ensure({"id":"npc_0031","name":"m0NESY","skill":90.0})
 	assert(monesy["age"]==20)
 	var zywoo := A.ensure({"id":"npc_0035","name":"ZywOo","skill":94.0})

@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'scripts/real_player_birthdays.gd'
+      - 'scripts/player_attributes.gd'
+      - 'tests/real_database_test.gd'
       - 'scripts/npc_activity.gd'
       - 'scripts/live_faceit.gd'
       - 'scripts/faceit_world.gd'

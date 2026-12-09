@@ -198,7 +198,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 
 # Real public birthdays are independent of nickname changes or slot reuse.
 static func _migrate_reference_ages(c: Dictionary) -> void:
-	if bool(c.get("real_birthdays_v1",false)):
+	if bool(c.get("real_birthdays_v2",false)):
 		return
 	var day := int(c.get("day",1))
 	for p in c.get("faceit_players",[]):
@@ -211,7 +211,7 @@ static func _migrate_reference_ages(c: Dictionary) -> void:
 			var data := Attributes.ensure(p)
 			if data.has("birth_reference_v1"):
 				Attributes.sync_age(p,int(p.get("retired_day",day)),false)
-	c["real_birthdays_v1"] = true
+	c["real_birthdays_v2"] = true
 
 # Repair old accumulated exhaustion once, without changing ratings, matches,
 # form, attributes, or the human player. Ordinary new worlds need no repair.
