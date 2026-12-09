@@ -164,7 +164,7 @@ static func social(ui) -> void:
 	ui.page_container.add_child(toolbar)
 	var online := 0
 	for contact in contacts:
-		online += int(contact["status"] in ["ONLINE","PARTY"])
+		online += int(contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"])
 	var summary: Label = ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true)
 	summary.name = "SocialPresenceSummary"
 	toolbar.add_child(summary)
@@ -199,7 +199,7 @@ static func _social_status(ui, id: String, live: Variant) -> String:
 	return Rules.presence(ui.career,id,ui.party_ids,live)
 
 static func presence_color(status: String) -> Color:
-	if status in ["ONLINE","PARTY"]:
+	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return GREEN
 	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
 		return Color("#ffb35a")
@@ -233,7 +233,7 @@ static func presence_signature(ui) -> String:
 		seen[id] = true
 		var status := Rules.presence(ui.career,id,ui.party_ids,live)
 		signature.append("%s:%s:%s" % [id,status,Rules.presence_detail(ui.career,id,status)])
-		if status=="ONLINE":
+		if status in ["ONLINE","QUEUED FOR FACEIT"]:
 			signature.append(Rules.party_invite_reason(ui.career,id))
 	signature.append(str(ui.party_ids))
 	signature.append(str(s["invites"]))
@@ -272,7 +272,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 			continue
 		var bond := Dialogue.bond(s, id)
 		var status := _social_status(ui, id, live)
-		var priority := 0 if status == "PARTY" else (1 if status == "ONLINE" else (2 if status in ["IN MATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"] else 3))
+		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if status in ["IN MATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"] else 3))
 		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"])})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if bool(a["favorite"]) != bool(b["favorite"]):
@@ -365,7 +365,7 @@ static func refresh_contacts(ui) -> bool:
 	if is_instance_valid(summary):
 		var online := 0
 		for contact in contacts:
-			online += int(contact["status"] in ["ONLINE","PARTY"])
+			online += int(contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"])
 		summary.text = "%d %s · %d %s · %s %d/5" % [contacts.size(),ui._t("FRIENDS"),online,ui._t("ONLINE"),ui._t("PARTY"),ui.party_ids.size()+1]
 	return true
 
@@ -376,13 +376,13 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 	for contact in contacts:
 		if not query.is_empty() and not str(contact["name"]).to_lower().contains(query):
 			continue
-		if mode == 1 and not contact["status"] in ["ONLINE","PARTY"]:
+		if mode == 1 and not contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 			continue
 		if mode == 2 and not bool(contact["favorite"]):
 			continue
 		if mode==3 and contact["status"] not in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"]:
 			continue
-		if mode==4 and contact["status"] in ["ONLINE","PARTY"]:
+		if mode==4 and contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 			continue
 		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],presence_text(ui,str(contact["id"]),str(contact["status"]))]
 		var index := list.item_count
@@ -442,7 +442,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
-	invite.disabled = busy or (not joined and (status != "ONLINE" or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
+	invite.disabled = busy or (not joined and (status not in ["ONLINE","QUEUED FOR FACEIT"] or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
 	invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():
@@ -450,7 +450,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
 	var join_party: Button = ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
 	join_party.name = "AskJoinNpcParty"
-	join_party.disabled = busy or not ui.party_ids.is_empty() or status != "ONLINE"
+	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
 	actions.add_child(join_party)
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
@@ -1351,7 +1351,7 @@ static func conversation(ui, parent: Control) -> void:
 			card.add_child(buttons)
 			for action in Dialogue.ACTIONS:
 				var button: Button = ui._button(action, Callable(ui, "_social_action").bind(id, action), action == "CHECKIN")
-				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id) or Rules.presence(ui.career,id,ui.party_ids) not in ["ONLINE","PARTY"]
+				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id) or Rules.presence(ui.career,id,ui.party_ids) not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]
 				buttons.add_child(button)
 			card.add_child(ui._label("One conversation action per in-game hour.", 11, MUTED, false))
 			if Accounts.encountered(ui.career, id):

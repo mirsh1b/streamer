@@ -46,7 +46,7 @@ static func has_attention(id: String, now: int, relation: Dictionary, context: D
 static func allow_reply(id: String, status: String, now: int, history: Array, relation: Dictionary, context: Dictionary = {}) -> bool:
 	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4 or not has_attention(id,now,relation,context):
 		return false
-	if status in ["ONLINE","PARTY"]:
+	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return true
 	if status in ["SLEEPING","IN MATCH","RETIRED","BANNED"]:
 		return false

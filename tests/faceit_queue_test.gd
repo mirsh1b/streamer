@@ -8,6 +8,8 @@ const UI = preload("res://scripts/interface_ui.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Live = preload("res://scripts/live_faceit.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -78,4 +80,49 @@ func _initialize() -> void:
 				break
 	assert(night_mixed > 0,"Night fixture should admit 4000 Elo into a 2000 Elo lobby")
 	print("PASS: night mixed lobbies=",night_mixed,"/20; fatigue and energy restrictions retained")
+	# Shared queue is persistent and never admits merely online NPCs.
+	clock["minute"] = 1080
+	Queue.refresh(c,1,1080,[],[])
+	assert(Queue.count(c)>0)
+	var rows: Dictionary = Queue.state(c)["entries"]
+	var joined := int(Queue.state(c)["joined"])
+	Queue.refresh(c,1,1080,[],[])
+	assert(int(Queue.state(c)["joined"])==joined)
+	var first := str(rows.keys()[0])
+	assert(Rules.presence(c,first)==Queue.STATUS)
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
+	assert(Queue.queued(restored,first))
+	Queue.refresh(restored,1,1080,[],[first])
+	assert(not Queue.queued(restored,first))
+	var shared := World.make_lobby(c,[],"MIRAGE",123,999999,true)
+	assert(not shared.is_empty())
+	for member in shared["ours"]+shared["theirs"]:
+		if member["id"]!="you": assert(Queue.queued(c,str(member["id"])))
+	# A declined participant leaves; non-decliners stay. Find deterministic
+	# nonce rather than changing the production probability.
+	var invitation := shared.duplicate(true)
+	var rejected: Array = []
+	for serial in range(250):
+		var trial: Dictionary = c.duplicate(true)
+		Queue.state(trial)["serial"] = serial
+		rejected = Queue.invite(trial,invitation,1,1080)
+		if rejected.is_empty(): continue
+		for member in invitation["ours"]+invitation["theirs"]:
+			var id := str(member["id"])
+			if id!="you": assert(Queue.queued(trial,id)==(not id in rejected))
+		break
+	assert(not rejected.is_empty())
+	var before := Queue.count(c)
+	World.claim_shared(c,shared)
+	assert(Queue.count(c)==before-9)
+	for member in shared["ours"]+shared["theirs"]:
+		assert(not Queue.queued(c,str(member["id"])))
+	Queue.refresh(c,1,1080,World.live_ids(c),[])
+	assert(Queue.count(c)==before-9)
+	# Future time / unavailable / expired entries are removed.
+	var expired := str(Queue.state(c)["entries"].keys()[0])
+	Queue.state(c)["entries"][expired]["until"] = 1081
+	Queue.refresh(c,1,1082,[],[])
+	assert(not Queue.queued(c,expired))
+	print("PASS: shared queue arrivals, save/reload, waiting status, exclusions, refusal, claim, and cancellation")
 	quit()

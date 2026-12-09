@@ -12,6 +12,7 @@ static func fresh_career() -> Dictionary:
 		"streak": 0,
 		"day": 1,
 		"live_faceit": {},
+		"shared_faceit_queue": {},
 		"faceit_accounts": {},
 		"aim_hub": {},
 		"cybershoke": {},

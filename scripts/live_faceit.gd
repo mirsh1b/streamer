@@ -2,6 +2,7 @@ extends RefCounted
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -77,6 +78,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
+	# Update arrivals even when all live slots are occupied.
+	Queue.refresh(career,day,at,World.live_ids(career),excluded)
 	# LIMIT is only a simulation budget, not an hourly quota of fake rooms.
 	var target := LIMIT
 	if int(s["last_spawn"])>absolute:
@@ -96,7 +99,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	for p in career["faceit_players"]:
 		if busy.has(p["id"]) or excluded_owners.has(p["id"]) or Moderation.banned(career,str(p["id"]),day) or not Activity.can_play(career,p,day,at):
 			continue
-		if not Activity.wants_ranked(p,day,at):
+		if not Queue.queued(career,str(p["id"])):
 			continue
 		if World.potential_account_buyer(p):
 			rare.append(p)
@@ -106,7 +109,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	target = mini(LIMIT,active.size()+floori(float(candidates.size())/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	var started := 0
-	while active.size() < target and candidates.size() >= 10 and started < 2:
+	var attempts := 0
+	while active.size() < target and candidates.size() >= 10 and started < 2 and attempts<5:
+		attempts += 1
 		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
 		var rng := RandomNumberGenerator.new()
@@ -117,6 +122,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			anchor = rng.randi_range(0,mini(60,candidates.size()-1))
 		var urgent: Array = candidates.filter(func(p: Dictionary) -> bool: return Activity.marathon(p,day) or Activity.day_type(p,day)=="LATE NIGHT")
 		var chosen: Dictionary = candidates[anchor]
+		# Prefer long-waiting players from the same rating neighbourhood.
+		var anchor_elo := int(chosen["elo"])
+		for person in candidates:
+			if absi(int(person["elo"])-anchor_elo)<=Rules.base_search_radius(float(anchor_elo)) and Queue.waiting(career,str(person["id"]),absolute)>Queue.waiting(career,str(chosen["id"]),absolute):
+				chosen = person
 		if not urgent.is_empty() and rng.randf()<0.45:
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var center := float(chosen["elo"])
@@ -158,8 +168,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 					pool.erase(selected)
 				else:
 					selected = pool.pop_at(rng.randi_range(0,pool.size()-1))
-			candidates.erase(selected)
-			Activity.recover_break(selected,day,at)
+			# Do not remove accepted participants until all ten agree.
 			# Omit historical rows before copying the lobby snapshot.
 			var input: Dictionary = selected.duplicate()
 			input.erase("history")
@@ -184,6 +193,18 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 					ours.append(member)
 				else:
 					theirs.append(member)
+		var invitation := {"ours":ours,"theirs":theirs}
+		var rejected := Queue.invite(career,invitation,day,at)
+		if not rejected.is_empty():
+			candidates = candidates.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
+			continue
+		Queue.consume(career,invitation)
+		var owners := {}
+		for person in ours+theirs:
+			var owner := str(person["id"])
+			owners[owner] = true
+			Activity.recover_break(Accounts.owner(career,owner),day,at)
+		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(str(person["id"])))
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]

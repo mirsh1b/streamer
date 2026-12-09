@@ -4,6 +4,7 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -475,7 +476,10 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 		return "IN MATCH"
 	var status := Activity.public_status(c,id,day,minute)
 	# The activity schedule is authoritative; do not hide eligible players with a second random filter.
-	return "PARTY" if id in party and status=="ONLINE" else status
+	if status=="ONLINE":
+		if id in party: return "PARTY"
+		if SharedQueue.queued(c,id): return SharedQueue.STATUS
+	return status
 
 static func presence_detail(c: Dictionary, id: String, status: String) -> String:
 	var day := int(c.get("day",1))
@@ -486,6 +490,9 @@ static func presence_detail(c: Dictionary, id: String, status: String) -> String
 		var person := Accounts.owner(c,id)
 		var event_day := day+1 if status=="PREPARING FOR TOURNAMENT" else day
 		return Activity.tournament(c,person,event_day)
+	if status==SharedQueue.STATUS:
+		var minute := int(c.get("calendar",{}).get("minute",queue_hour(c)*60))
+		return "%d′" % SharedQueue.waiting(c,id,SharedQueue.stamp(day,minute))
 	if status=="ON BREAK":
 		var person := Accounts.owner(c,id)
 		var until := int(Activity.ledger(person)["until"])
@@ -494,7 +501,7 @@ static func presence_detail(c: Dictionary, id: String, status: String) -> String
 
 static func availability_reason(c: Dictionary, id: String) -> String:
 	var status := presence(c,id)
-	return "" if status=="ONLINE" else status
+	return "" if status in ["ONLINE",SharedQueue.STATUS] else status
 
 static func can_message(c: Dictionary,id: String) -> bool:
 	return Accounts.signed_in(c) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
@@ -512,7 +519,7 @@ static func chat_party(c: Dictionary,id: String,party: Array) -> String:
 	if id in party:
 		return "ALREADY IN PARTY"
 	var status := presence(c,id)
-	if status!="ONLINE":
+	if status not in ["ONLINE",SharedQueue.STATUS]:
 		return status
 	if party.size()>=4:
 		return "PARTY FULL"

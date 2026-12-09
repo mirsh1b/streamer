@@ -6,6 +6,7 @@ const RatingModel = preload("res://scripts/match_rating.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Followers = preload("res://scripts/faceit_followers.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Prehistory = preload("res://scripts/world_prehistory.gd")
@@ -447,7 +448,7 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 	var gain := clampi(roundi(float(k) * (1.0 - expected(ours, theirs))), 1, k-1)
 	return gain if won else gain - k
 
-static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1) -> Dictionary:
+static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1, queued_only: bool = false, extra_excluded: Array = []) -> Dictionary:
 	ensure_world(career)
 	if Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
@@ -464,7 +465,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		by_id[p["id"]] = p
 		ranks[p["id"]] = i + 1
 	var live := {}
-	for id in live_ids(career): live[id]=true
+	for id in live_ids(career)+extra_excluded: live[Accounts.owner_id(str(id))]=true
 	for id in party:
 		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
@@ -491,12 +492,15 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var hour := Rules.queue_hour(career)
 	var day := int(career.get("day", 1))
 	var minute := int(career.get("calendar",{}).get("minute",hour*60))
+	if queued_only:
+		Queue.refresh(career,day,minute,live.keys(),party)
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
+		if queued_only and not Queue.queued(career,id): continue
 		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,by_id.get(owner,{}),day,minute).is_empty() and (search_range < 0 or Activity.can_play(career,by_id.get(owner,{}),day,minute)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
@@ -576,7 +580,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
 	var mixed := Rules.mixed_party(career,party)
-	if search_range>=0:
+	if search_range>=0 and not queued_only:
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
@@ -596,6 +600,26 @@ static func open_npc_parties(career: Dictionary) -> Array:
 		if not live.has(member) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
 			candidates.append(p)
 	return NPCParties.form(candidates,day,minute).map(func(group: Array) -> Array: return NPCParties.ids(group))
+
+# Production ranked search uses the same queue for manual and planner play.
+# A rejected invitation leaves everyone except the decliner in the queue.
+static func search_shared(career: Dictionary, party: Array, map_name: String, seed_value: int, radius: int, extra_excluded: Array = []) -> Dictionary:
+	var lobby := make_lobby(career,party,map_name,seed_value,radius,true,extra_excluded)
+	if lobby.is_empty(): return {}
+	var day := int(career.get("day",1))
+	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
+	var rejected := Queue.invite(career,lobby,day,minute)
+	if not rejected.is_empty(): return {}
+	lobby["queue_accepted"] = 9
+	return lobby
+
+static func claim_shared(career: Dictionary, lobby: Dictionary) -> void:
+	Queue.consume(career,lobby)
+	var day := int(career.get("day",1))
+	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
+	for player in lobby.get("ours",[])+lobby.get("theirs",[]):
+		if str(player["id"])!="you":
+			Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
 
 static func npc_party(career: Dictionary, id: String) -> Array:
 	if not Rules.available(career,id,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))):

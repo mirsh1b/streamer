@@ -10,6 +10,7 @@ var mail_selected := 0
 var mail_page := 0
 var mail_notice := ""
 const NPCActivity = preload("res://scripts/npc_activity.gd")
+const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
@@ -130,6 +131,7 @@ var nav_buttons: Dictionary = {}
 var page_scroll: ScrollContainer
 var find_match_button: Button
 var match_status_label: Label
+var queue_count_label: Label
 var match_busy := false
 var activity_busy := false
 var activity_name := ""
@@ -603,6 +605,7 @@ func _show_page(page_id: String) -> void:
 	map_picker_ref = null
 	find_match_button = null
 	match_status_label = null
+	queue_count_label = null
 	room_score_label = null
 	room_phase_label = null
 	room_note_label = null
@@ -1054,6 +1057,10 @@ func _build_faceit_queue(parent: Control) -> void:
 	match_status_label.name = "FaceitQueueStatus"
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(match_status_label)
+	queue_count_label = _label("",12,FACEIT_ORANGE,true)
+	queue_count_label.name = "FaceitSharedQueueCount"
+	parent.add_child(queue_count_label)
+	_refresh_queue_count()
 
 
 func _build_roster() -> void:
@@ -1438,6 +1445,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 				busy = true
 		social_notice = FaceitRules.request_party(career,id,online,busy)
 		if social_notice == "PARTY INVITATION ACCEPTED":
+			SharedQueue.leave(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 			party_ids.append(id)
 	elif not enabled:
 		party_ids.erase(id)
@@ -1466,6 +1474,8 @@ func _request_join_npc_party(id: String) -> void:
 		social_notice = FaceitRules.request_join_party(career,members)
 		if social_notice == "JOINED NPC PARTY":
 			party_ids = members.duplicate()
+			for member in party_ids:
+				SharedQueue.leave(career,str(member),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 	_save_faceit_social()
 
 
@@ -1504,6 +1514,7 @@ func _run_match() -> void:
 	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
+	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career),queued_party+aim_busy_ids)
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	var elapsed := 0
 	_update_queue_status(int(ranges[0]), elapsed)
@@ -1520,12 +1531,15 @@ func _run_match() -> void:
 				return
 			elapsed += 1
 			_update_queue_status(radius, elapsed)
-		pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map, -1, int(radius))
+		pending_lobby = FaceitWorld.search_shared(career,queued_party,queued_map,-1,int(radius),aim_busy_ids)
 		if pending_lobby.get("ours", []).size() == 5 and pending_lobby.get("theirs", []).size() == 5:
 			if active_page == "FACEIT":
 				_show_page("FACEIT")
 			_offer_match(token)
 			return
+		# The simulated queue also moves while the player waits.
+		if stage>0 and Calendar.reason(career,"FACEIT").is_empty():
+			_advance_clock(3,true,queued_party)
 	# Keep searching against the actual simulated population. Advance in small
 	# occupied intervals so live matches finish and daily schedules progress.
 	pending_lobby = {}
@@ -1543,7 +1557,7 @@ func _run_match() -> void:
 		match_status = ("Поиск · ожидание игроков · %d игровых мин" if ui_language=="ru" else "Searching · waiting for players · %d career min")%waited_minutes
 		if is_instance_valid(match_status_label):
 			match_status_label.text = match_status
-		pending_lobby = FaceitWorld.make_lobby(career,queued_party,queued_map,-1,int(ranges[-1]))
+		pending_lobby = FaceitWorld.search_shared(career,queued_party,queued_map,-1,int(ranges[-1]),aim_busy_ids)
 		if pending_lobby.get("ours",[]).size()==5 and pending_lobby.get("theirs",[]).size()==5:
 			if active_page=="FACEIT":
 				_show_page("FACEIT")
@@ -1555,7 +1569,12 @@ func _run_match() -> void:
 	_show_page(active_page)
 
 
+func _refresh_queue_count() -> void:
+	if is_instance_valid(queue_count_label):
+		queue_count_label.text = ("Ищут матч: %d игроков" if ui_language=="ru" else "Searching: %d players") % SharedQueue.count(career)
+
 func _update_queue_status(radius: int, elapsed: int) -> void:
+	_refresh_queue_count()
 	match_status = "Searching · ELO ±%d · %ds" % [radius,elapsed] if radius < 999999 else "Searching · open range · %ds" % elapsed
 	if is_instance_valid(match_status_label):
 		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
@@ -1572,6 +1591,8 @@ func _offer_match(token: int) -> void:
 	var layout := VBoxContainer.new()
 	var countdown := _label("ACCEPT WITHIN 15 SECONDS", 16, TEXT, true)
 	layout.add_child(countdown)
+	if pending_lobby.has("queue_accepted"):
+		layout.add_child(_label(("Подтвердили: %d/10 · ожидают тебя" if ui_language=="ru" else "Accepted: %d/10 · waiting for you") % int(pending_lobby["queue_accepted"]),13,FACEIT_ORANGE,true))
 	layout.add_child(_label("MAP VOTE", 12, MUTED, true))
 	vote_map = OptionButton.new()
 	for option in FaceitRules.MAPS:
@@ -1628,6 +1649,7 @@ func _accept_match() -> void:
 		map_choice = vote_map.get_item_text(vote_map.selected)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
+	FaceitWorld.claim_shared(career,pending_lobby)
 	FaceitRules.vote(pending_lobby, map_choice, "EU CENTRAL", rng)
 	queue_generation += 1
 	_close_accept_dialog()
@@ -3342,6 +3364,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	else:
 		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
 	Aim.expire(career)
+	_refresh_queue_count()
 	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:

@@ -162,7 +162,7 @@ static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,au
 static func can_chat_action(c: Dictionary,s: Dictionary,id: String,status: String,context: Dictionary = {}) -> bool:
 	var now := minute(c)
 	var relation := bond(s,id)
-	return status in ["ONLINE","PARTY"] and Policy.recent_count(thread_messages(s,id),now)<3 and Policy.allow_reply(id,status,now,thread_messages(s,id),relation,context)
+	return status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] and Policy.recent_count(thread_messages(s,id),now)<3 and Policy.allow_reply(id,status,now,thread_messages(s,id),relation,context)
 
 static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {},context: Dictionary = {}) -> bool:
 	var value := raw.strip_edges().left(300)
@@ -177,7 +177,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var friend: bool = id in s["friends"]
 	var removed := false
 	if allowed or friend:
-		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY"],int(context.get("friend_level",1)))
+		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY","QUEUED FOR FACEIT"],int(context.get("friend_level",1)))
 	var answer := {}
 	var topic := Chat.topic(value)
 	if removed:
@@ -283,7 +283,7 @@ static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()
 	for id in s["friends"]:
 		if id in s["blocked"] or id in s["muted"]:
 			continue
-		if not status_for.is_valid() or str(status_for.call(str(id))) not in ["ONLINE","PARTY"]:
+		if not status_for.is_valid() or str(status_for.call(str(id))) not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 			continue
 		var value := bond(s, str(id))
 		if now<int(value.get("silence_until",-1)) or now - int(value["last_contact"]) < 1440 or absi(("%s:%d" % [id, floori(float(now) / 60.0)]).hash()) % 100 >= 4:

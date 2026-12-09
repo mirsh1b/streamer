@@ -758,6 +758,7 @@ const RU := {
 	"LOYAL": "ВЕРНЫЙ",
 	"AMBITIOUS": "АМБИЦИОЗНЫЙ",
 	"IN MATCH": "В МАТЧЕ",
+	"QUEUED FOR FACEIT": "ИЩЕТ МАТЧ",
 	"ONLINE": "В СЕТИ",
 	"OFFLINE": "НЕ В СЕТИ",
 	"PARTY INVITATION ACCEPTED": "ПРИГЛАШЕНИЕ ПРИНЯТО",
