@@ -228,6 +228,7 @@ var role_preview: Dictionary = {}
 var negotiation_context: Dictionary = {}
 const Negotiation = preload("res://scripts/role_negotiation.gd")
 var room_note_label: Label
+var room_position_label: Label
 var room_simulator: MatchSimulator
 var room_paused := false
 var room_speed := 1.0
@@ -612,6 +613,7 @@ func _show_page(page_id: String) -> void:
 	room_score_label = null
 	room_phase_label = null
 	room_note_label = null
+	room_position_label = null
 	room_pause_button = null
 	room_economy_label = null
 	room_cells.clear()
@@ -1731,7 +1733,7 @@ func _build_role_negotiation(parent: Control) -> void:
 	var assigned := _label(("Тебе назначено: %s / %s" if ru else "Assigned to you: %s / %s") % [_t(str(role_preview["roles"]["you"])), _t(str(role_preview["ct"]["you"]))], 19, ACCENT, true)
 	assigned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero.add_child(assigned)
-	var position_hint := _label("CT · "+CTPositions.hint(map_name,str(role_preview["ct"]["you"]),ru),12,MUTED,false)
+	var position_hint := _label("CT · "+CTPositions.short_hint(map_name,str(role_preview["ct"]["you"]),ru)+" | T · "+CTPositions.role_hint(str(role_preview["roles"]["you"]),ru),13,TEXT,false)
 	position_hint.name = "AssignedPositionHint"
 	position_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero.add_child(position_hint)
@@ -1769,7 +1771,7 @@ func _build_role_negotiation(parent: Control) -> void:
 	pos.select(maxi(0, options.find(requested_ct)))
 	pos.item_selected.connect(func(i: int): _choose_ct("" if i == 0 else str(options[i])))
 	choices.add_child(pos)
-	var selection_hint := _label(CTPositions.role_hint(requested_role,ru)+(" · "+CTPositions.hint(map_name,requested_ct,ru) if requested_ct in Roles.positions(map_name) else ""),12,MUTED,false)
+	var selection_hint := _label("T · "+CTPositions.role_hint(requested_role,ru)+(" | CT · "+CTPositions.hint(map_name,requested_ct,ru) if requested_ct in Roles.positions(map_name) else ""),13,TEXT,false)
 	selection_hint.name = "RequestedPositionHint"
 	selection_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	choices.add_child(selection_hint)
@@ -2496,6 +2498,11 @@ func _build_match_room() -> void:
 	if match_busy:
 		_build_match_controls(fixed_page_bar)
 	var board := _section_content("BOARD")
+	room_position_label = _label("",14,FACEIT_ORANGE,true)
+	room_position_label.name = "RoomPositionHint"
+	room_position_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_position_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(room_position_label)
 	_build_live_board(board)
 	_add_match_friend_notice(board)
 	room_note_label = _label("",11,MUTED,false)
@@ -2580,26 +2587,36 @@ func _room_position_hint(round_side: String) -> String:
 		var role := str(p.get("role",""))
 		var ct_hint := CTPositions.short_hint(map_name,pos,ru)
 		if round_side=="CT" and not ct_hint.is_empty():
-			return ("Твоя позиция: " if ru else "Your position: ")+_t(pos)+" · "+ct_hint
+			return ("Твоя позиция: " if ru else "Your position: ")+_t(pos)+" · "+CTPositions.hint(map_name,pos,ru)
 		if round_side=="T":
 			return ("Твоя роль: " if ru else "Your role: ")+_t(role)+" · "+CTPositions.role_hint(role,ru)
 		if not ct_hint.is_empty():
-			return "CT "+_t(pos)+" · "+ct_hint+" | T "+_t(role)
+			return "CT "+_t(pos)+" · "+ct_hint+" | T "+_t(role)+" · "+CTPositions.role_hint(role,ru)
 	return ""
 
 func _update_room_score() -> void:
 	if not is_instance_valid(room_score_label) or not is_instance_valid(room_phase_label):
 		return
 	var rounds: Array = room_result.get("rounds", [])
+	if is_instance_valid(room_position_label):
+		var hint_side := str(rounds[room_round-1].get("side","")) if match_busy and room_round>0 and room_round<=rounds.size() else ""
+		var upcoming := match_busy and room_simulator!=null and (room_stage.begins_with("HALFTIME") or room_stage.begins_with("OVERTIME"))
+		if upcoming:
+			var next_ct: bool = room_simulator.starts_ct if room_round<12 else not room_simulator.starts_ct
+			if room_round>=24: next_ct = not room_simulator.starts_ct if (room_round-24)%6<3 else room_simulator.starts_ct
+			hint_side = "CT" if next_ct else "T"
+		var hint := _room_position_hint(hint_side)
+		if upcoming and not hint.is_empty(): hint = ("Следующий раунд · " if ui_language=="ru" else "Next round · ")+hint
+		room_position_label.text = hint
+		room_position_label.visible = not hint.is_empty()
 	if is_instance_valid(room_note_label):
-		room_note_label.text = _room_position_hint("")
+		room_note_label.text = ""
 	if room_round > 0 and room_round <= rounds.size():
 		var entry: Dictionary = rounds[room_round - 1]
 		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
 		room_phase_label.text = _t("ROUND %d / %s") % [room_round, entry["side"]]
 		if is_instance_valid(room_note_label):
-			var position_note := _room_position_hint(str(entry.get("side","")))
-			room_note_label.text = (position_note+"  |  " if not position_note.is_empty() else "")+InterfaceUI.event_text(str(entry["note"]),ui_language)
+			room_note_label.text = InterfaceUI.event_text(str(entry["note"]),ui_language)
 			var remaining: Array = entry.get("alive_counts", [])
 			if remaining.size() == 2:
 				room_note_label.text += " · %d v %d alive" % [int(remaining[0]), int(remaining[1])]
