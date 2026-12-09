@@ -95,6 +95,11 @@ func _run() -> void:
 	assert(body.find_child("MailList",true,false)!=null and body.find_child("MailDetail",true,false)==null)
 	assert(body.get_child_count()==2,"Mailbox must contain only the title and letter list")
 	assert(body.find_child("MailPrev",true,false)==null,"Do not show pagination for one page")
+	await press("MailFilter_NETWORK")
+	var network_box := body.find_child("PlayerMailbox",true,false) as VBoxContainer
+	assert(network_box!=null and network_box.find_child("MailList",true,false)!=null)
+	for child in network_box.get_children():
+		assert(not child is Label,"The connections folder must contain letters, not statistics")
 	await press("MailFilter_OFFERS")
 	await press("MailOpen_"+str(b["id"]))
 	assert(b["read"])
@@ -159,4 +164,10 @@ func _run() -> void:
 	saves.call("leave_slot")
 	assert(saves.call("delete_slot",1))
 	print("PASS: real career mailbox, deduplication, independent decline, trial acceptance, expiry, archive, read counts and save round trip")
+	# Normal window closing stops music before the audio server exits.
+	# Exercise the same cleanup for a test-driven shutdown.
+	var music := root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+		await create_timer(0.2).timeout
 	quit()

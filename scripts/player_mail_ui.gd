@@ -62,9 +62,6 @@ static func build(ui,parent: Control) -> void:
 		if spec[0]=="UNREAD" and unread>0: caption += " (%d)"%unread
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
 	button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all")).disabled=unread==0 or ui.match_busy or ui.activity_busy or ui.planner_running
-	if ui.mail_filter=="NETWORK":
-		var network := Network.state(ui.career)
-		box.add_child(ui._label(loc(ui,"Introductions: %d · Mix invites: %d · Trials through friends: %d","Знакомства: %d · Приглашения в миксы: %d · Просмотры по рекомендации: %d")%[int(network["introduced"]),int(network["mix_invites"]),int(network["trial_referrals"])],13,ui.ACCENT,true))
 	var visible: Array=[]
 	for m in Mail.state(ui.career)["messages"]:
 		if not m is Dictionary: continue
