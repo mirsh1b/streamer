@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Aim = preload("res://scripts/aim_hub.gd")
+const SharedSkin = preload("res://scripts/interface_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -50,6 +51,7 @@ static func platform_theme() -> Theme:
 	t.set_stylebox("panel", "PanelContainer", surface(PANEL))
 	t.set_stylebox("background", "ProgressBar", surface(Color("#282b30"), Color("#282b30"), 0))
 	t.set_stylebox("fill", "ProgressBar", surface(ORANGE, ORANGE, 0))
+	SharedSkin.apply_control_skin(t, BG, ALT, LINE, ORANGE, WHITE, MUTED)
 	_theme = t
 	return t
 

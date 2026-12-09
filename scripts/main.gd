@@ -361,10 +361,14 @@ func _build_shell() -> void:
 	var brand_rule := HSeparator.new()
 	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#294660"), Color("#294660"), 0))
 	side_column.add_child(brand_rule)
-	side_column.add_child(_label("YOUR CAREER", 11, MUTED, true))
+
 	var nav_items := InterfaceUI.NAV_ITEMS
 	for page in CyberDesign.NAV:
 		var page_id := str(page)
+		var groups := {"OVERVIEW":["MY CAREER","МОЯ КАРЬЕРА"],"FACEIT":["PLAY & COMMUNITY","ИГРА И ОБЩЕНИЕ"],"CAREER":["PRO SCENE","ПРО-СЦЕНА"],"INBOX":["SYSTEM","СИСТЕМА"]}
+		if groups.has(page_id):
+			var group_label := _label(str(groups[page_id][1 if ui_language=="ru" else 0]), 11, CyberDesign.MUTED, true)
+			side_column.add_child(group_label)
 		var caption := _t("MY PROFILE") if page_id == "PROFILE" else _t(page_id)
 		for item in nav_items:
 			if item[0] == page_id:
@@ -376,8 +380,6 @@ func _build_shell() -> void:
 			caption = "LIVE"
 		elif page_id == "MENU":
 			caption = _t("SETTINGS")
-		elif page_id == "AIM":
-			side_column.add_child(_label("MORE", 10, CyberDesign.MUTED, true))
 		var callback := Callable(self,"_open_career_page").bind(page_id)
 		var nav_button := _button("", callback, false)
 		nav_button.name = "CareerNav" + page_id
@@ -437,7 +439,7 @@ func _build_shell() -> void:
 	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
 
-	top_title = _label("CAREER HUB", 12, TEXT, true)
+	top_title = _label("CAREER HUB", 16, TEXT, true)
 	top_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(top_title)
 
@@ -525,7 +527,7 @@ func _build_shell() -> void:
 
 	page_container = VBoxContainer.new()
 	page_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_container.add_theme_constant_override("separation", 8)
+	page_container.add_theme_constant_override("separation", 10)
 	content_margin.add_child(page_container)
 	page_scroll.resized.connect(_cyber_resize)
 
@@ -2239,21 +2241,21 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 12)
 	panel.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 5)
+	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
 	if not heading.is_empty():
-		var heading_label := _label(heading, 13 if faceit_workspace else (15 if CyberDesign.enabled(active_page) else 11), FaceitPortal.WHITE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else TEXT), true)
+		var heading_label := _label(heading, 15 if faceit_workspace else 16, FaceitPortal.WHITE if faceit_workspace else (CyberDesign.WHITE if CyberDesign.enabled(active_page) else TEXT), true)
 		heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(heading_label)
 	if not subheading.is_empty():
-		var subheading_label := _label(subheading, 9, FAINT, true)
+		var subheading_label := _label(subheading, 11, MUTED, false)
 		subheading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(subheading_label)
 	return column
@@ -2276,7 +2278,7 @@ func _badge(text_value: String, background: Color, foreground: Color) -> PanelCo
 func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	var button := Button.new()
 	button.text = _t(text_value)
-	button.custom_minimum_size = Vector2(0, 30)
+	button.custom_minimum_size = Vector2(0, 34)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 13)
@@ -2341,7 +2343,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.max_value = 100
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 7)
+	bar.custom_minimum_size = Vector2(0, 9)
 	bar.add_theme_stylebox_override("background", _make_style(Color("#28282a"),Color("#343436"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
 	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
 	bar.add_theme_stylebox_override("fill", _make_style(ink, ink, 5))

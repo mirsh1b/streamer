@@ -7,12 +7,12 @@ const MainScene = "res://scenes/main.tscn"
 const WorldTask = preload("res://scripts/world_generation_task.gd")
 const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
-const BG := Color("#070c15")
-const PANEL := Color("#0c1521")
+const BG := Color("#0b111a")
+const PANEL := Color("#141e2a")
 const LINE := Color("#293748")
 const TEXT := Color("#edf3fa")
 const MUTED := Color("#91a4b8")
-const LIME := Color("#29e8f4")
+const LIME := Color("#64d9e3")
 const ORANGE := Color("#ff904d")
 const RED := Color("#ff7781")
 
@@ -219,7 +219,7 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.clip_text = true
 	button.custom_minimum_size.x = 84
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size.y = 34
+	button.custom_minimum_size.y = 38
 	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 14)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_color", BG if primary else TEXT)
@@ -242,7 +242,7 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
+		margin.add_theme_constant_override("margin_" + side, 12)
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)

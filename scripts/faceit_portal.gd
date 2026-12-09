@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Art = preload("res://scripts/visual_assets.gd")
+const SharedSkin = preload("res://scripts/interface_ui.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -664,6 +665,7 @@ static func platform_theme() -> Theme:
 			style.content_margin_top = 6
 			style.content_margin_bottom = 6
 			skin.set_stylebox(state,type,style)
+	SharedSkin.apply_control_skin(skin, BG, Color("#28282b"), Color("#414145"), ORANGE, WHITE, MUTED)
 	_platform_theme = skin
 	return skin
 

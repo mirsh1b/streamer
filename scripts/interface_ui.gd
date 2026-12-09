@@ -1241,8 +1241,8 @@ static func scale_at(index: int) -> float:
 
 static func compact_font(requested: int) -> int:
 	if requested <= 14:
-		return maxi(11, requested)
-	return maxi(14, roundi(float(requested) * 0.83))
+		return maxi(12, requested)
+	return maxi(15, roundi(float(requested) * 0.92))
 
 static func compact_card_height(requested: float) -> float:
 	return roundf(requested * 0.72)
@@ -1267,6 +1267,42 @@ static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFla
 	style.content_margin_bottom = 3
 	return style
 
+# Shared native controls for all three workspaces; preserve their brand accents.
+static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Color, accent: Color, text: Color, muted: Color) -> void:
+	for kind in ["LineEdit", "TextEdit", "ItemList", "Tree", "PopupMenu"]:
+		theme.set_color("font_color", kind, text)
+		theme.set_color("font_selected_color", kind, text)
+		theme.set_color("font_hovered_color", kind, text)
+		theme.set_color("font_disabled_color", kind, muted)
+	for kind in ["LineEdit", "TextEdit"]:
+		theme.set_color("font_placeholder_color", kind, muted)
+		theme.set_color("caret_color", kind, accent)
+		theme.set_color("selection_color", kind, accent.darkened(0.55))
+		theme.set_stylebox("normal", kind, surface(bg, edge, 6))
+		theme.set_stylebox("focus", kind, surface(Color.TRANSPARENT, accent, 6))
+	for kind in ["ItemList", "Tree"]:
+		theme.set_stylebox("panel", kind, surface(bg, edge, 6))
+		theme.set_stylebox("selected", kind, surface(raised, accent.darkened(0.35), 5))
+		theme.set_stylebox("selected_focus", kind, surface(raised, accent, 5))
+		theme.set_constant("v_separation", kind, 6)
+	for kind in ["VScrollBar", "HScrollBar"]:
+		var track := surface(bg, bg, 4)
+		track.content_margin_left = 4
+		track.content_margin_right = 4
+		track.content_margin_top = 4
+		track.content_margin_bottom = 4
+		theme.set_stylebox("scroll", kind, track)
+		theme.set_stylebox("grabber", kind, surface(edge.lightened(0.12), edge.lightened(0.12), 4))
+		theme.set_stylebox("grabber_highlight", kind, surface(muted, muted, 4))
+		theme.set_stylebox("grabber_pressed", kind, surface(accent, accent, 4))
+	var focus := surface(Color.TRANSPARENT, accent, 6)
+	focus.set_border_width_all(2)
+	for kind in ["Button", "OptionButton", "CheckButton", "CheckBox"]:
+		theme.set_stylebox("focus", kind, focus)
+	theme.set_stylebox("panel", "PopupMenu", surface(raised, edge, 8))
+	theme.set_stylebox("hover", "PopupMenu", surface(edge, edge, 4))
+	theme.set_constant("v_separation", "PopupMenu", 8)
+
 static var _shared_theme: Theme
 
 static func make_theme() -> Theme:
@@ -1277,9 +1313,9 @@ static func make_theme() -> Theme:
 	font.font_names = PackedStringArray(["Segoe UI", "Noto Sans", "DejaVu Sans"])
 	if font.has_char(0x0416) and font.has_char(0x0449):
 		theme.default_font = font
-	theme.default_font_size = 13
+	theme.default_font_size = 14
 	for type in ["HBoxContainer", "VBoxContainer"]:
-		theme.set_constant("separation", type, 5)
+		theme.set_constant("separation", type, 6)
 	for type in ["GridContainer", "HFlowContainer", "VFlowContainer"]:
 		theme.set_constant("h_separation", type, 6)
 		theme.set_constant("v_separation", type, 5)
@@ -1300,6 +1336,7 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("focus", "LineEdit", surface(BG, ACCENT))
 	theme.set_stylebox("panel", "PopupMenu", surface(PANEL, LINE))
 	theme.set_stylebox("hover", "PopupMenu", surface(ACCENT_DARK, LINE))
+	apply_control_skin(theme, BG, PANEL_ALT, LINE, ACCENT, TEXT, MUTED)
 	_shared_theme = theme
 	return theme
 

@@ -1,19 +1,19 @@
 extends RefCounted
 
 const BaseUI = preload("res://scripts/interface_ui.gd")
-const BG := Color("#070c15")
-const PANEL := Color("#0c1521")
-const ALT := Color("#101d2a")
-const CYAN := Color("#29e8f4")
-const PINK := Color("#ed52dd")
+const BG := Color("#0b111a")
+const PANEL := Color("#141e2a")
+const ALT := Color("#1b2836")
+const CYAN := Color("#64d9e3")
+const PINK := Color("#c58de6")
 const VIOLET := Color("#ad8dff")
 const GREEN := Color("#42e6ad")
 const RED := Color("#ff668b")
 const GOLD := Color("#ffd073")
 const WHITE := Color("#eef5ff")
 const MUTED := Color("#a5b8ce")
-const LINE := Color("#284356")
-const NAV := ["OVERVIEW","FACEIT","ROSTER","CAREER","CALENDAR","SOCIAL","LIVE","TRAINING","PROFILE","MENU","AIM","SCENE","PRO_STATS","LADDER","STATS","TOURNAMENTS","INBOX","AWARDS","FACEIT_SEASON"]
+const LINE := Color("#2b3c4d")
+const NAV := ["OVERVIEW","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","CAREER","ROSTER","SCENE","TOURNAMENTS","PRO_STATS","AWARDS","INBOX","MENU"]
 const EXTERNAL_PAGES := ["FACEIT","AIM"]
 
 static func enabled(page: String) -> bool:
@@ -45,10 +45,10 @@ static func surface_color(color: Color) -> Color:
 	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
-	var style := BaseUI.surface(PANEL, color.darkened(0.52), 7)
+	var style := BaseUI.surface(PANEL, LINE.lerp(color, 0.20) if not strong else LINE.lerp(color, 0.45), 10)
 	style.border_width_top = 2 if strong else 1
-	style.shadow_color = Color(color, 0.13 if strong else 0.055)
-	style.shadow_size = 5 if strong else 3
+	style.shadow_color = Color(0, 0, 0, 0.18)
+	style.shadow_size = 3 if strong else 0
 	style.shadow_offset = Vector2.ZERO
 	style.content_margin_left = 0
 	style.content_margin_right = 0
@@ -57,26 +57,26 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	return style
 
 static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := BaseUI.surface(Color("#12323d") if selected else (ALT if hover else Color("#0a121d")), CYAN if selected else LINE.darkened(0.28), 5)
+	var style := BaseUI.surface(Color("#203b45") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 6)
 	style.border_width_left = 3 if selected else 1
 	style.content_margin_left = 9
 	if selected:
-		style.shadow_color = Color(PINK, 0.24)
-		style.shadow_size = 4
+		style.shadow_color = Color.TRANSPARENT
+		style.shadow_size = 0
 	return style
 
 static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
-	var normal := BaseUI.surface(Color("#11323b") if primary else ALT, color.darkened(0.18) if primary else LINE, 5)
-	var hover := BaseUI.surface(Color("#20434d") if primary else Color("#1b2c3f"), color, 5)
-	hover.shadow_color = Color(color, 0.18)
-	hover.shadow_size = 4
+	var normal := BaseUI.surface(color if primary else ALT, color if primary else LINE, 7)
+	var hover := BaseUI.surface(color.lightened(0.16) if primary else Color("#26384a"), color, 7)
+	hover.shadow_color = Color.TRANSPARENT
+	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 5))
-	button.add_theme_color_override("font_color", color if primary else WHITE)
-	button.add_theme_color_override("font_hover_color", WHITE)
-	button.add_theme_color_override("font_pressed_color", WHITE)
+	button.add_theme_color_override("font_color", BG if primary else WHITE)
+	button.add_theme_color_override("font_hover_color", BG if primary else WHITE)
+	button.add_theme_color_override("font_pressed_color", BG if primary else WHITE)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
 
 static func width(ui) -> float:
@@ -215,6 +215,7 @@ static func page_theme() -> Theme:
 		skin.set_stylebox("grabber",kind,BaseUI.surface(LINE,LINE,3))
 		skin.set_stylebox("grabber_highlight",kind,BaseUI.surface(CYAN.darkened(0.42),CYAN,3))
 		skin.set_stylebox("grabber_pressed",kind,BaseUI.surface(CYAN.darkened(0.25),CYAN,3))
+	BaseUI.apply_control_skin(skin, BG, ALT, LINE, CYAN, WHITE, MUTED)
 	_neon_theme = skin
 	return _neon_theme
 
