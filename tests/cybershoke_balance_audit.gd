@@ -1,0 +1,134 @@
+extends SceneTree
+# Real Godot simulation audit: fixed cohorts, seeded windows, actual DM code.
+const DM = preload("res://scripts/cybershoke.gd")
+const Data = preload("res://scripts/game_data.gd")
+const Attr = preload("res://scripts/player_attributes.gd")
+const Form = preload("res://scripts/player_form.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const SAMPLES := 48
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _profile(slot: int,skill: float,style: String,stability: float,weapon: String) -> Dictionary:
+	var p := {"id":"dm_audit_%d"%slot,"name":"Probe %d"%slot,"skill":skill,"elo":1500,"population_slot":slot,"preferred_role":"RIFLER"}
+	var d := Attr.ensure(p)
+	for key in Attr.MECHANICS+Attr.MENTAL:
+		d["attributes"][key] = skill
+	d["playing_style"] = style
+	d["consistency"] = stability
+	var f := Form.ensure(p)
+	f["form"] = 55.0
+	f["confidence"] = 50.0
+	f["fatigue"] = 0.0
+	f["strain"] = 0.0
+	p["audit_weapon"] = weapon
+	return p
+
+func _measure(skill: float, style: String, stability: float, weapon: String, population: int, fatigue: float = 0.0) -> Dictionary:
+	var kills: Array[float] = []
+	var deaths: Array[float] = []
+	var heads := 0
+	var sum_k := 0
+	var sum_d := 0
+	var start := Time.get_ticks_msec()
+	for trial in range(SAMPLES):
+		var c := Data.fresh_career()
+		var rows := []
+		var roster := []
+		for i in range(population):
+			var p := _profile(i,skill if i==0 else 65.0,style if i==0 else "COMPLETE",stability if i==0 else 70.0,weapon if i==0 else "AK-47")
+			if i==0:
+				Form.ensure(p)["fatigue"] = fatigue
+			roster.append(p)
+			rows.append(DM.row(p,str(p["audit_weapon"])))
+		c["faceit_players"] = roster
+		DM.state(c)["servers"][0]["rows"] = rows
+		# Five live updates, exactly 15 minutes.
+		for step in range(5):
+			DM._simulate(c,0,3,1440+trial*30+(step+1)*3)
+		var total_k := 0
+		var total_d := 0
+		for r in rows:
+			total_k += int(r["k"])
+			total_d += int(r["d"])
+			assert(int(r["hs"])<=int(r["k"]))
+		assert(total_k==total_d)
+		var own: Dictionary = rows[0]
+		var k := int(own["k"])
+		var d := int(own["d"])
+		kills.append(float(k))
+		deaths.append(float(d))
+		sum_k += k
+		sum_d += d
+		heads += int(own["hs"])
+	kills.sort()
+	deaths.sort()
+	return {"skill":skill,"style":style,"stability":stability,"weapon":weapon,"population":population,"fatigue":fatigue,"sessions":SAMPLES,"kills":float(sum_k)/SAMPLES,"deaths":float(sum_d)/SAMPLES,"kd":float(sum_k)/maxf(1.0,float(sum_d)),"hs":100.0*heads/maxf(1.0,float(sum_k)),"k10":kills[int(SAMPLES*0.1)],"k90":kills[int(SAMPLES*0.9)],"ms":Time.get_ticks_msec()-start}
+
+func _world_probe() -> Dictionary:
+	var c := Data.fresh_career()
+	World.ensure_world(c)
+	var start := Time.get_ticks_msec()
+	var people := {}
+	var pro_seen := {}
+	var pro_hours := [0,0,0,0]
+	var fill := 0
+	var snapshots := 0
+	var unique := true
+	var max_dm := 0
+	# Seven days of DM-only calendar/roster activity with daily recovery.
+	# This is not a full career or an official-match simulation.
+	for day in range(2,9):
+		c["day"] = day
+		for p in c["faceit_players"]:
+			Form.npc_sleep(p,day)
+		for hour in range(24):
+			Calendar.state(c)["minute"] = hour*60
+			var stamp := DM.stamp(c)
+			DM.advance(c,stamp,60)
+			var seen := {}
+			for server in DM.state(c)["servers"]:
+				assert(server["rows"].size()<=20)
+				fill += server["rows"].size()
+				snapshots += 1
+				for p in server["rows"]:
+					if seen.has(p["id"]):
+						unique = false
+					seen[p["id"]] = true
+					people[p["id"]] = true
+					if bool(p.get("pro",false)):
+						pro_seen[p["id"]] = true
+						pro_hours[mini(3,floori(float(hour)/6.0))] += 1
+		for p in c["faceit_players"]:
+			max_dm = maxi(max_dm,DM.npc_minutes(p,day))
+	var s := DM.state(c)
+	assert(unique and max_dm<=DM.NPC_DM_LIMIT)
+	return {"days":7,"unique":people.size(),"pro_unique":pro_seen.size(),"pro_6h_bins":pro_hours,"mean_fill":float(fill)/maxi(1,snapshots),"snapshots":snapshots,"max_npc_minutes":max_dm,"record_count":s["records"].size(),"record_scopes":s.get("record_scopes",{}).size(),"record_days":s.get("record_days",{}).size(),"ms":Time.get_ticks_msec()-start}
+
+func _run() -> void:
+	var result := []
+	for skill in [35.0,55.0,65.0,75.0,95.0]:
+		result.append(_measure(skill,"COMPLETE",70.0,"AK-47",20))
+	for style in ["AGGRESSIVE","PRECISION_AWP","TACTICIAN"]:
+		result.append(_measure(75.0,style,70.0,"AK-47",20))
+	for weapon in ["M4A1-S","M4A4","AWP","Desert Eagle","USP-S","Glock-18"]:
+		result.append(_measure(75.0,"COMPLETE",70.0,weapon,20))
+	result.append(_measure(75.0,"COMPLETE",20.0,"AK-47",20))
+	result.append(_measure(75.0,"COMPLETE",95.0,"AK-47",20))
+	result.append(_measure(75.0,"COMPLETE",70.0,"AK-47",6))
+	result.append(_measure(75.0,"COMPLETE",70.0,"AK-47",20,50.0))
+	for r in result:
+		print("DM_AUDIT ",JSON.stringify(r))
+	assert(float(result[0]["kd"])<float(result[1]["kd"]) and float(result[1]["kd"])<float(result[2]["kd"]) and float(result[2]["kd"])<float(result[3]["kd"]) and float(result[3]["kd"])<float(result[4]["kd"]))
+	assert(float(result[-1]["kd"])<float(result[3]["kd"]))
+	var world := _world_probe()
+	print("DM_WORLD ",JSON.stringify(world))
+	var report := {"scenarios":result,"world":world}
+	var f := FileAccess.open("res://test-output/dm-balance.json",FileAccess.WRITE)
+	if f!=null:
+		f.store_string(JSON.stringify(report,"  "))
+	print("PASS: expanded DM balance audit; sessions=",result.size()*SAMPLES)
+	quit()
