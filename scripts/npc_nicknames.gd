@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Public pro handles and locally authored aliases. All simulated careers are fictional.
-const GENIUSES = {"npc_0030":{"role":"ENTRY","style":"Entry prodigy","caps":[100,97,98,98,94,91,88,83,84,92],"start":[97,94,95,95,91,86,84,78,79,88]},"npc_0031":{"role":"AWP","style":"Fast AWP","caps":[98,100,86,96,98,93,95,85,83,97],"start":[95,98,82,92,95,88,91,79,78,94]},"npc_0035":{"role":"AWP","style":"Complete player","caps":[98,97,94,93,98,98,97,92,92,100],"start":[95,94,90,89,95,95,94,87,87,97]},"npc_0039":{"role":"RIFLER","style":"Rifle precision","caps":[98,95,100,92,98,94,94,88,88,95],"start":[96,92,97,88,95,90,90,83,83,91]},"npc_0040":{"role":"RIFLER","style":"Positioning specialist","caps":[96,94,94,92,98,98,100,94,87,97],"start":[92,90,90,88,95,95,97,89,82,93]}}
+const GENIUSES = {"npc_0030":{"role":"ENTRY","style":"Entry prodigy","caps":[100,97,98,98,94,91,88,83,84,92],"start":[98,96,96,96,93,89,87,79,80,91]},"npc_0031":{"role":"AWP","style":"Fast AWP","caps":[98,100,86,96,98,93,95,85,83,97],"start":[96,99,83,94,96,91,93,81,79,96]},"npc_0035":{"role":"AWP","style":"Complete player","caps":[98,97,94,93,98,98,97,92,92,100],"start":[95,94,90,89,95,95,94,87,87,97]},"npc_0039":{"role":"RIFLER","style":"Rifle precision","caps":[98,95,100,92,98,94,94,88,88,95],"start":[96,92,97,88,95,90,90,83,83,91]},"npc_0040":{"role":"RIFLER","style":"Positioning specialist","caps":[96,94,94,92,98,98,100,94,87,97],"start":[92,90,90,88,95,95,97,89,82,93]}}
 const NAMES = [
 	"s0n1c", "skyito", "kiwi2004", "apex_snow", "sdy", "biguzera", "Krimbo", "Jame", "FL1T", "n0rb3r7",
 	"fame", "neo", "TaZ", "tN1R", "zweih", "Aleksib", "makazze", "sh1ro", "molodoy", "b1t",

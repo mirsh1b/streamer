@@ -106,6 +106,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
 		_migrate_reference_ages(career)
+		if not bool(career.get("signature_progress_migrated_v1",false)):
+			for p in players:
+				if Nicknames.GENIUSES.has(str(p["id"])): Attributes.ensure(p)
+			career["signature_progress_migrated_v1"]=true
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)

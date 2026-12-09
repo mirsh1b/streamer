@@ -95,6 +95,12 @@ func checkpoint(elapsed: int) -> void:
 	var gen := Generations.state(c)
 	var row := Planner.snapshot(c)
 	row.merge({"elapsed_days":elapsed,"peak_elo":peak_elo,"peak_ovr":peak_ovr,"mean_rating":rating_sum/maxf(1.0,rated),"rating_min":min_rating if rated>0 else 0.0,"rating_max":max_rating,"winrate":float(c["wins"])/maxf(1.0,float(c["matches"])),"club":str(p["contract"].get("tag","FREE AGENT")),"tier":str(p["contract"].get("tier","NONE")),"highest_tier":int(p["highest_tier"]),"official_wins":int(p["wins"]),"official_rating":float(p["rating_sum"])/maxf(1.0,float(p["matches"])),"cash":int(p["balance"]),"salary_earned":int(p["earned"]),"contracts":signed_count,"trials_started":trial_count,"renewals":renewals,"npc_mean_elo":distribution["mean_elo"],"npc_median_elo":distribution["median_elo"],"npc_max_elo":distribution["max_elo"],"npc_elo_bands":distribution["bands"],"npc_4000":elite,"npc_90_ovr":high,"npc_mean_ovr":distribution["mean_skill"],"npc_retired":gen["retired_count"],"npc_newcomers":gen["newcomers"],"npc_bonds":bonds/2.0,"npc_friendships":friends/2.0,"npc_former":former/2.0,"npc_transfers":int(Life.ensure(c)["transfers"]),"mail_count":Mail.state(c)["messages"].size(),"elo_ledger_drift":ledger()-initial_ledger,"max_ledger_drift":max_drift,"runtime_ms":Time.get_ticks_msec()-started,"memory_bytes":OS.get_static_memory_usage()})
+	var stars: Array=[]
+	for p0 in npcs:
+		if Attributes.Nicknames.GENIUSES.has(str(p0["id"])):
+			var d0 := Attributes.ensure(p0)
+			stars.append({"id":p0["id"],"name":p0["name"],"age":d0["age"],"ovr":Attributes.overall(d0),"peak_ovr":d0["peak_ovr"],"elo":p0["elo"],"phase":Attributes.prospect_phase(p0,int(c["day"])),"training":d0["training_sessions"]})
+	row["stars"]=stars
 	var line:=JSON.stringify(row)
 	print("CAREER CHECKPOINT ",line)
 	file.store_line(line)

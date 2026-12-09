@@ -46,7 +46,8 @@ static func talent_class(identity: String) -> String:
 	elif slot<5:
 		slot = 100
 	if slot < 5:
-		return "TALENT"
+		# New generations retain a rare chance to produce a true prodigy.
+		return "PRODIGY" if identity.begins_with("npc_") and identity.trim_prefix("npc_").is_valid_int() else "TALENT"
 	if slot < 25:
 		return "TALENT"
 	if slot < 100:
@@ -140,15 +141,61 @@ static func prospect_training_bonus(profile: Dictionary, day: int) -> int:
 		return -38
 	return (24 if kind=="WORKER" else 5)+(8 if phase=="FOCUSED" else 0)
 
-# During a prolonged loss of focus, mechanics can regress. Potential and
-# historical peak remain intact, so a comeback is possible.
+# Motivation slumps cause recoverable rust, not unlimited permanent erosion.
+# Prime-age established players are more resilient; aging/injuries are separate.
+static func prospect_rust(data: Dictionary) -> Dictionary:
+	var rust: Dictionary = data.get("prospect_rust",{}) if data.get("prospect_rust",{}) is Dictionary else {}
+	data["prospect_rust"]=rust
+	return rust
+
 static func prospect_daily_decay(profile: Dictionary, day: int) -> void:
 	if prospect_phase(profile,day)!="SETBACK":
 		return
 	var data: Dictionary = profile["development"]
+	if int(data.get("prospect_decay_day",-1))>=day: return
+	data["prospect_decay_day"]=day
+	var established := bool(data.get("signature_initialized_v3",false))
+	var rust := prospect_rust(data)
+	var cap := 1.5 if established else 3.0
 	for key in MECHANICS:
-		data["attributes"][key] = snappedf(maxf(1.0,float(data["attributes"][key])-0.018),0.001)
+		var old := float(data["attributes"][key])
+		var held := clampf(float(rust.get(key,0.0)),0.0,cap)
+		var loss := minf(0.006 if established else 0.018,cap-held)
+		var next := snappedf(maxf(1.0,old-loss),0.001)
+		data["attributes"][key]=next
+		rust[key]=held+maxf(0.0,old-next)
 	profile["skill"] = overall(data)
+
+static func _recover_prospect_rust(profile: Dictionary,data: Dictionary,quality: float) -> void:
+	if prospect_phase(profile,int(data.get("age_day",1)))=="SETBACK": return
+	var rust := prospect_rust(data)
+	var rate := (0.045 if bool(data.get("signature_initialized_v3",false)) else 0.035)*quality
+	for key in MECHANICS:
+		var held := maxf(0.0,float(rust.get(key,0.0)))
+		if held<=0.0001: continue
+		var old := float(data["attributes"][key])
+		var recovery := minf(held,minf(rate,maxf(0.0,attribute_limit(data,key)-old)))
+		var next := snappedf(old+recovery,0.001)
+		data["attributes"][key]=next
+		rust[key]=maxf(0.0,held-maxf(0.0,next-old))
+
+# Correct the old initialization's random placeholder age. Existing careers
+# do not get reset: compensate only documented legacy setback loss gradually.
+static func _migrate_signature_progress(profile: Dictionary,data: Dictionary,identity: String) -> void:
+	var id := identity if not identity.is_empty() else str(profile.get("id",""))
+	if not Nicknames.GENIUSES.has(id) or bool(data.get("signature_progress_v1",false)): return
+	data["signature_progress_v1"]=true
+	var day := int(data.get("age_day",1))
+	if day<=1 or int(data.get("age",0))>26 or profile.has("retired_day"): return
+	var star: Dictionary=Nicknames.GENIUSES[id]
+	var lost := 0.0
+	for past in range(1,mini(day,3651)):
+		if prospect_phase(profile,past)=="SETBACK": lost+=0.018
+	var rust := prospect_rust(data)
+	for i in range(MECHANICS.size()):
+		var key: String=MECHANICS[i]
+		var deficit := maxf(0.0,float(star["start"][i])-float(data["attributes"][key]))
+		rust[key]=maxf(float(rust.get(key,0.0)),minf(lost,minf(deficit,3.0)))
 
 static func match_prospect(lobby: Dictionary, id: String) -> String:
 	for side in ["ours","theirs"]:
@@ -234,7 +281,10 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 				current_value = clampf(float(reference["base"])+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
 			if not star.is_empty() and not bool(data.get("signature_initialized_v3",false)):
 				var years := float(data.get("age",22))
-				var age_penalty := maxf(0.0,20.0-years)*2.0+maxf(0.0,years-29.0)*1.5
+				if Birthdays.DATES.has(id):
+					years=float(1-Birthdays.birth_day(id,EPOCH))/YEAR_DAYS
+				# These are established real-world reference profiles, not raw rookies.
+				var age_penalty := maxf(0.0,years-29.0)*1.5
 				current_value = maxf(current_value,float(star["start"][i])-age_penalty)
 			data["attributes"][key] = minf(current_value,float(caps[key]))
 	data["potential"] = maxf(ceiling,overall(data)) if kind=="PLAYER" else ceiling
@@ -307,6 +357,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		_apply_reference_birth(existing,profile,identity)
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
+		_migrate_signature_progress(profile,existing,identity)
 		profile["skill"] = overall(existing)
 		return existing
 	var base := clampf(float(profile.get("skill", 34.0)), 0.0, 100.0)
@@ -330,6 +381,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
+	_migrate_signature_progress(profile,data,identity)
 	profile["skill"] = overall(data)
 	return data
 
@@ -621,6 +673,10 @@ static func age_ceiling(data: Dictionary) -> float:
 	var peak := float(data["peak_age"])
 	var maturity := clampf((age - 16.0) / maxf(1.0, peak - 16.0), 0.0, 1.0)
 	var ceiling := potential * lerpf(0.70, 1.0, maturity)
+	# A proven young star already mastered these skills. Do not treat him as
+	# an untrained teenager whose attributes must wait for his 24th birthday.
+	if bool(data.get("signature_initialized_v3",false)):
+		ceiling=maxf(ceiling,potential-0.8)
 	if age > peak + 4.0:
 		ceiling -= (age - peak - 4.0) * 1.2
 	return maxf(15.0, ceiling)
@@ -646,7 +702,17 @@ static func train_role(profile: Dictionary, role: String, intensity: float = 1.0
 static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
 	var data := ensure(profile)
 	_note_training(data, 1.0)
-	_improve(data, ROLE_KEYS.get(role, MENTAL), gain * Injuries.practice_factor(Injuries.condition(profile)))
+	var quality := Injuries.practice_factor(Injuries.condition(profile))
+	_improve(data, ROLE_KEYS.get(role, MENTAL), gain * quality)
+	# Rare prospects also train fundamentals outside their primary role.
+	# For new prodigies, accelerated early growth is still subject to age,
+	# individual caps, motivation, injury and actual training frequency.
+	if data["talent_class"] in ["TALENT","PRODIGY"]:
+		var broad := gain*0.22
+		if profile.has("debut_day") and data["talent_class"]=="PRODIGY" and float(data["age_exact"])<26.0:
+			broad+=gain*1.1*clampf((age_ceiling(data)-overall(data))/25.0,0.0,1.0)
+		_improve(data,MECHANICS+MENTAL,broad*quality)
+	if data.has("prospect_rust"): _recover_prospect_rust(profile,data,quality)
 	profile["skill"] = overall(data)
 
 # Short aim duels improve mechanics, not tactical/communication skills or map knowledge.

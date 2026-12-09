@@ -89,7 +89,9 @@ static func newcomer(c: Dictionary, slot: int, day: int) -> Dictionary:
 	elif kind == "TALENT":
 		skill += 8.0
 	elif kind == "PRODIGY":
-		skill += 13.0
+		# Rare rookies arrive with credible junior-level mechanics, not as
+		# instant superstars. They still need years of training to approach 90.
+		skill = rng.randf_range(55.0,68.0)
 	var elo := rng.randi_range(500, 800)
 	# Numeric suffix is unique for each identity, including archived generations.
 	var name := str(ROOTS[rng.randi_range(0, ROOTS.size() - 1)]) + id.trim_prefix("npc_")

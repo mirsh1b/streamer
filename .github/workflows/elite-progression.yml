@@ -1,0 +1,47 @@
+name: Elite career progression
+on:
+  push:
+    branches: [main]
+    paths: ['tests/elite_progression_test.gd','.github/workflows/elite-progression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, patched]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Select pinned code for comparison
+        if: matrix.version == 'baseline'
+        run: |
+          cp tests/elite_progression_test.gd /tmp/elite_progression_test.gd
+          git fetch origin 031c0f79eea449f0ac51bea4e7b343100bde2223
+          git checkout --detach 031c0f79eea449f0ac51bea4e7b343100bde2223
+          cp /tmp/elite_progression_test.gd tests/elite_progression_test.gd
+      - name: Run real progression model
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+          timeout 300s godot --headless --path . --script res://tests/elite_progression_test.gd -- "$VERSION" 2>&1 | tee test-output/elite.log
+          grep -F 'PASS: elite progression checkpoints' test-output/elite.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/elite.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elite-${{ matrix.version }}
+          path: test-output/
