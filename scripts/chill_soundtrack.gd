@@ -18,7 +18,8 @@ static func hz(note: float) -> float:
 static func render(index: int) -> PackedByteArray:
 	var bpm := float(BPMS[index])
 	var beat := 60.0/bpm
-	var total := 128.0*beat
+	var total := 32.0*beat
+	var style := index%4
 	var frames := int(total*RATE)
 	var bytes := PackedByteArray()
 	bytes.resize(frames*4)
@@ -29,7 +30,12 @@ static func render(index: int) -> PackedByteArray:
 	var melody := []
 	for i in range(32):
 		melody.append([0,2,3,7,10,12,14][rng.randi_range(0,6)])
-	var phase := 0.0
+	# Cache each chord's frequencies before the sample loop.
+	var frequencies := {}
+	for offset in prog:
+		var notes := PackedFloat64Array()
+		for semitone in range(40): notes.append(TAU_F*hz(key+int(offset)+semitone))
+		frequencies[int(offset)]=notes
 	for n in range(frames):
 		var t := float(n)/RATE
 		var b := t/beat
@@ -38,30 +44,45 @@ static func render(index: int) -> PackedByteArray:
 		var pos := fmod(b,4.0)
 		var local := fmod(t,beat)
 		var half := fmod(t,beat*0.5)
-		var root := hz(key+chord)
+		var notes: PackedFloat64Array=frequencies[chord]
+		var root := notes[0]
 		var env := minf(1.0,pos*3.0)*minf(1.0,(4.0-pos)*2.0)
 		var pad := 0.0
 		for interval in [12,15,19,22]:
-			var f := hz(key+chord+interval)
-			pad += sin(TAU_F*f*t+0.12*sin(t*0.7+interval))*0.026
+			var f := notes[interval]
+			pad += sin(f*t+0.12*sin(t*0.7+interval))*(0.033 if style==3 else 0.026)
 		pad *= env
-		var bass := (sin(TAU_F*root*t)+0.16*sin(TAU_F*root*2.0*t))*0.115*exp(-local*3.8)*minf(1.0,local*100.0)
+		var bass := (sin(root*t)+0.16*sin(root*2.0*t))*0.115*exp(-local*3.8)*minf(1.0,local*100.0)
 		var step := int(b*2.0)
-		var tone := hz(key+24+chord+int(melody[(step+index)%32]))
-		var pluck := (sin(TAU_F*tone*half)+0.25*sin(TAU_F*tone*2.0*half))*exp(-half*11.0)*minf(1.0,half*150.0)*0.065
+		var tone := notes[24+int(melody[(step+index)%32])]
+		var pluck := (sin(tone*half)+0.25*sin(tone*2.0*half))*exp(-half*11.0)*minf(1.0,half*150.0)*0.065
 		if step%8 in [3,7] or bar%8==0: pluck*=0.15
 		var kick := sin(TAU_F*(48.0*local+2.6*(1.0-exp(-local*40.0))))*exp(-local*19.0)*0.15
-		if index%4==0 and int(b)%2==1: kick*=0.15
+		if style==0 and int(b)%2==1: kick*=0.15
+		if style==3: kick*=0.25
+		if style==2: kick*=1.25
 		var noise := rng.randf_range(-1.0,1.0)
 		var hat := noise*exp(-half*65.0)*0.017
 		var snare := noise*exp(-local*26.0)*0.044 if int(b)%4 in [1,3] else 0.0
-		var fade := minf(1.0,t/2.0)*minf(1.0,(total-t)/3.0)
+		var fade := minf(1.0,t/0.04)*minf(1.0,(total-t)/0.04)
 		var common := bass+kick+hat+snare
 		var left := tanh((common+pad+pluck*(0.85+0.15*sin(t*0.8)))*fade)
 		var right := tanh((common+pad*0.95+pluck*(0.85-0.15*sin(t*0.8)))*fade)
 		bytes.encode_s16(n*4,int(left*32767.0))
 		bytes.encode_s16(n*4+2,int(right*32767.0))
-	return bytes
+	# Assemble four phrases without recomputing the same musical theme.
+	# Short fades and alternate stereo balance keep phrase joins click-free.
+	var arrangement := PackedByteArray()
+	for section in range(4): arrangement.append_array(bytes)
+	var length := frames*4
+	for i in range(RATE*2):
+		var gain := float(i)/(RATE*2)
+		for channel in range(2):
+			var first := i*4+channel*2
+			var last := (length-1-i)*4+channel*2
+			arrangement.encode_s16(first,int(arrangement.decode_s16(first)*gain))
+			arrangement.encode_s16(last,int(arrangement.decode_s16(last)*gain))
+	return arrangement
 
 static func stream(data: PackedByteArray) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
