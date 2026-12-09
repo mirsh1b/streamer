@@ -499,8 +499,8 @@ static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day*7919+3659+index*1723
 	var capacity: int = int([4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)])
-	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,400][posmod(day,3)])
-	var second := roundi(float(first)*0.25)
+	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,500][posmod(day,3)])
+	var second := 250 if first>=500 else roundi(float(first)*0.25)
 	var day_start := (day-1)*1440
 	var opens := day_start+(480 if index==0 else 840)
 	var closes := day_start+(720 if index==0 else 1140)
@@ -755,7 +755,14 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 			runner = str(result["b"] if str(result["a"])==champion else result["a"])
 			break
 	var s := state(c)
-	for id in [champion,runner]:
+	var awards := {champion:prize_for(cup,true)}
+	if not runner.is_empty(): awards[runner] = prize_for(cup,false)
+	if prize_for(cup,true)>=500:
+		for result in cup.get("results",[]):
+			if result is Dictionary and int(result.get("stage",-1))==rounds_for(int(cup.get("capacity",8)))-2:
+				var loser := str(result["b"] if result["winner"]==result["a"] else result["a"])
+				awards[loser] = 100
+	for id in awards:
 		if id.is_empty() or id=="you":
 			continue
 		var profile := World.profile(c,id)
@@ -763,7 +770,10 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 			continue
 		var stats: Dictionary = s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
 		Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":rating(c,profile),"cup_prize":0,"cup_titles":0})
-		stats["cup_prize"] = int(stats["cup_prize"])+prize_for(cup,id==champion)
+		var amount := int(awards[id])
+		stats["cup_prize"] = int(stats["cup_prize"])+amount
+		var wallet := _cup_wallet(c,id)
+		if not wallet.is_empty(): wallet["balance"] = int(wallet.get("balance",0))+amount
 		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
 		s["npc_stats"][id] = stats
 	cup["npc_prizes_paid"] = true
@@ -826,7 +836,7 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", prize_for(cup,winners[0]=="you"))
 	elif not "you" in winners:
 		_finish_npc_bracket(c, cup, winners)
-		_finish_cup(c,"ELIMINATED",0)
+		_finish_cup(c,"ELIMINATED",100 if prize_for(cup,true)>=500 and remaining.size()==4 else 0)
 	return own
 
 static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
