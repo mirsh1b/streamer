@@ -3468,17 +3468,17 @@ func _build_live_matches() -> void:
 		var scorecard := _card(page_container,str(lobby["map"]),status,0) if faceit_workspace else CyberDesign.accent_card(self,page_container,str(lobby["map"]),status,CyberDesign.PINK)
 		scorecard.name = "CyberSpectatorScore"
 		_add_match_friend_notice(scorecard)
-		var summary := CyberDesign.row(scorecard,true)
-		summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
+		var spectator_score_row := CyberDesign.row(scorecard,true)
+		spectator_score_row.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
 		if faceit_workspace:
 			for item in [[str(lobby["ours"][0]["name"]),str(int(result["our_score"]))],[str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"]))],["ROUNDS",str(result["rounds"].size())]]:
-				var metric := FaceitPortal.panel(self,summary)
+				var metric := FaceitPortal.panel(self,spectator_score_row)
 				FaceitPortal.line(self,metric,str(item[0]),12,FaceitPortal.MUTED)
 				FaceitPortal.line(self,metric,str(item[1]),22,FaceitPortal.ORANGE,true)
 		else:
-			CyberDesign.metric(self,summary,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
-			CyberDesign.metric(self,summary,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
-			CyberDesign.metric(self,summary,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
+			CyberDesign.metric(self,spectator_score_row,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
+			CyberDesign.metric(self,spectator_score_row,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
+			CyberDesign.metric(self,spectator_score_row,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
 		var teams := CyberDesign.row(page_container,CyberDesign.width(self)>=1000.0)
 		for side in range(2):
 			var title := _t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side==0 else "B",float(lobby["our_avg" if side==0 else "enemy_avg"])]
