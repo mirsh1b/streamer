@@ -59,17 +59,23 @@ static func rankings(c: Dictionary) -> Array:
 		rows[i]["rank"] = i + 1
 	return rows
 
+# Rotate three entrants through each division without increasing the four-series cup.
+static func _entrants(teams: Array, edition: int) -> Array:
+	var tags: Array = []
+	var offset := posmod((edition-1)*3,teams.size())
+	for i in range(mini(3,teams.size())):
+		tags.append(str(teams[(offset+i)%teams.size()]["tag"]))
+	return tags
+
 static func _start(s: Dictionary, day: int) -> void:
 	s["edition"] = int(s["edition"]) + 1
 	s["next_start"] = day + INTERVAL
 	s["events"] = []
 	var divisions := Data.scene_rosters()
 	for i in range(divisions.size()):
-		var tags: Array = []
+		var tags := _entrants(divisions[i]["teams"],int(s["edition"]))
 		var table := {}
-		for t in divisions[i]["teams"]:
-			var tag: String = t["tag"]
-			tags.append(tag)
+		for tag in tags:
 			table[tag] = {"wins": 0, "losses": 0, "round_diff": 0}
 		s["events"].append({"name": TITLES[i], "tier": divisions[i]["tier"], "edition": s["edition"], "start": day, "prize": PURSES[i], "teams": tags, "table": table, "matches": [], "finalists": [], "champion": "", "runner_up": "", "finished": false})
 
@@ -237,8 +243,8 @@ static func player_reserve(c: Dictionary, day: int) -> int:
 		return 0
 	if day == int(s["next_start"]):
 		for tier in Data.scene_rosters():
-			var teams: Array = tier["teams"]
-			if str(teams[0]["tag"]) == tag or str(teams[1]["tag"]) == tag:
+			var entrants := _entrants(tier["teams"],int(s["edition"])+1)
+			if tag in entrants.slice(0,2):
 				return 1
 	for event in s["events"]:
 		if bool(event["finished"]) or not event["teams"].has(tag):

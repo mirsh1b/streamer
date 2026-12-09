@@ -60,6 +60,19 @@ static func ensure(c: Dictionary) -> Dictionary:
 				for key in fields:
 					if not details.has(key) or not Schema.compatible(details[key], fields[key]):
 						details[key] = fields[key]
+			var available := index(c)
+			var claimed := {}
+			for current_club in s["clubs"].values():
+				if current_club is Dictionary:
+					for member in current_club.get("roster",[]):
+						claimed[str(member)] = true
+			for current_mix in s["mixes"].values():
+				if current_mix is Dictionary:
+					for member in current_mix.get("roster",[]):
+						claimed[str(member)] = true
+			var handle_index := {}
+			for p in available.values():
+				handle_index[str(p.get("public_handle",p["name"]))] = p
 			for division in Data.scene_rosters():
 				for club in division["teams"]:
 					var tag := str(club["tag"])
@@ -68,6 +81,23 @@ static func ensure(c: Dictionary) -> Dictionary:
 					for key in club_defaults:
 						if not row.has(key) or (club_defaults[key] is Array and not row[key] is Array) or (club_defaults[key] is Dictionary and not row[key] is Dictionary):
 							row[key] = club_defaults[key]
+					if row["roster"].is_empty():
+						for nickname in club["players"]:
+							var candidate: Dictionary = handle_index.get(str(nickname),{})
+							if not candidate.is_empty() and not claimed.has(candidate["id"]):
+								row["roster"].append(candidate["id"])
+								claimed[candidate["id"]] = true
+								candidate["career_life"]["club"] = tag
+					while row["roster"].size()<5:
+						var chosen := ""
+						for member in available:
+							if not claimed.has(member) and (chosen.is_empty() or int(available[member]["elo"])>int(available[chosen]["elo"])):
+								chosen = str(member)
+						if chosen.is_empty():
+							break
+						row["roster"].append(chosen)
+						claimed[chosen] = true
+						available[chosen]["career_life"]["club"] = tag
 					s["clubs"][tag] = row
 			s["startup_schema_v2"] = true
 			s["startup_schema_v3"] = true
@@ -82,9 +112,9 @@ static func ensure(c: Dictionary) -> Dictionary:
 				reserved[str(nickname)] = true
 	for p in by_id.values():
 		_init_player(p, day)
-		by_name[str(p["name"])] = p
+		by_name[str(p.get("public_handle",p["name"]))] = p
 	var assigned := {}
-	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not reserved.has(str(p["name"])))
+	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not reserved.has(str(p.get("public_handle",p["name"]))))
 	backups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	for division in Data.scene_rosters():
 		for club in division["teams"]:

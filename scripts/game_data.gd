@@ -59,6 +59,7 @@ static func next_target(elo: int) -> Dictionary:
 	return {"tier": "T1", "elo": 2100, "floor": 2100}
 
 
+# Valve VRS snapshot 2026-01-05; ratings and tiers are game balancing values.
 static func scene_rosters() -> Array[Dictionary]:
 	return [
 		{
@@ -66,9 +67,246 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1400,
 			"subtitle": "CHALLENGER CIRCUIT",
 			"teams": [
-				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sdy", "players": ["sdy", "BIGUZERA", "Krimbo", "Jame", "FL1T"]},
-				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "BIGUZERA", "players": ["BIGUZERA", "n0rb3r7", "fame", "NEO", "TaZ"]},
-				{"name": "NORTHSTAR", "tag": "NTH", "rating": 73, "star": "Krimbo", "players": ["Krimbo", "markeloff", "Edward", "Zeus", "Dosia"]}
+				{
+					"name": "K27",
+					"tag": "POL",
+					"rating": 79,
+					"star": "kashl1d",
+					"players": [
+						"kashl1d",
+						"qw1nk1",
+						"relaxxie",
+						"X5G7V",
+						"xeedo"
+					],
+					"vrs_rank": 33,
+					"vrs_points": 1365
+				},
+				{
+					"name": "9INE",
+					"tag": "LBC",
+					"rating": 79,
+					"star": "bnox",
+					"players": [
+						"bnox",
+						"cej0t",
+						"kraghen",
+						"raalz",
+						"shield"
+					],
+					"vrs_rank": 34,
+					"vrs_points": 1358
+				},
+				{
+					"name": "BIG",
+					"tag": "NTH",
+					"rating": 78,
+					"star": "FreeZe",
+					"players": [
+						"FreeZe",
+						"gr1ks",
+						"JDC",
+						"prosus",
+						"tabseN"
+					],
+					"vrs_rank": 35,
+					"vrs_points": 1334
+				},
+				{
+					"name": "ECSTATIC",
+					"tag": "VRS036",
+					"rating": 78,
+					"star": "acoR",
+					"players": [
+						"acoR",
+						"Anlelele",
+						"nut nut",
+						"sirah",
+						"TMB"
+					],
+					"vrs_rank": 36,
+					"vrs_points": 1327
+				},
+				{
+					"name": "Monte",
+					"tag": "VRS037",
+					"rating": 77,
+					"star": "afro",
+					"players": [
+						"afro",
+						"AZUWU",
+						"Bymas",
+						"Gizmy",
+						"ryu"
+					],
+					"vrs_rank": 37,
+					"vrs_points": 1305
+				},
+				{
+					"name": "Fluxo",
+					"tag": "VRS038",
+					"rating": 77,
+					"star": "arT",
+					"players": [
+						"arT",
+						"decenty",
+						"kye",
+						"Lucaozy",
+						"zevy"
+					],
+					"vrs_rank": 38,
+					"vrs_points": 1303
+				},
+				{
+					"name": "ENCE",
+					"tag": "VRS039",
+					"rating": 76,
+					"star": "myltsi",
+					"players": [
+						"myltsi",
+						"Neityu",
+						"podi",
+						"rigoN",
+						"sdy"
+					],
+					"vrs_rank": 39,
+					"vrs_points": 1294
+				},
+				{
+					"name": "SINNERS",
+					"tag": "VRS040",
+					"rating": 76,
+					"star": "beastik",
+					"players": [
+						"beastik",
+						"kisserek",
+						"Pepo",
+						"SHOCK",
+						"stressarN"
+					],
+					"vrs_rank": 40,
+					"vrs_points": 1289
+				},
+				{
+					"name": "BESTIA",
+					"tag": "VRS041",
+					"rating": 75,
+					"star": "buda",
+					"players": [
+						"buda",
+						"cass1n",
+						"Noktse",
+						"timo",
+						"tomaszin"
+					],
+					"vrs_rank": 41,
+					"vrs_points": 1288
+				},
+				{
+					"name": "Alliance",
+					"tag": "VRS042",
+					"rating": 75,
+					"star": "avid",
+					"players": [
+						"avid",
+						"eraa",
+						"poiii",
+						"twist",
+						"upE"
+					],
+					"vrs_rank": 42,
+					"vrs_points": 1285
+				},
+				{
+					"name": "Friendly Campers",
+					"tag": "VRS043",
+					"rating": 74,
+					"star": "bajmi",
+					"players": [
+						"bajmi",
+						"moonwalk",
+						"olimp",
+						"reiko",
+						"SaMey"
+					],
+					"vrs_rank": 43,
+					"vrs_points": 1282
+				},
+				{
+					"name": "CYBERSHOKE",
+					"tag": "VRS044",
+					"rating": 74,
+					"star": "alpha",
+					"players": [
+						"alpha",
+						"bl1x1",
+						"glowiing",
+						"notineki",
+						"zorte"
+					],
+					"vrs_rank": 44,
+					"vrs_points": 1279
+				},
+				{
+					"name": "Lynn Vision",
+					"tag": "VRS045",
+					"rating": 73,
+					"star": "C4LLM3SU3",
+					"players": [
+						"C4LLM3SU3",
+						"EmiliaQAQ",
+						"Starry",
+						"Westmelon",
+						"z4kr"
+					],
+					"vrs_rank": 45,
+					"vrs_points": 1271
+				},
+				{
+					"name": "Oramond",
+					"tag": "VRS046",
+					"rating": 73,
+					"star": "AntyVirus",
+					"players": [
+						"AntyVirus",
+						"fanatyk",
+						"Frontsiderr",
+						"SpavaQu",
+						"suonko"
+					],
+					"vrs_rank": 46,
+					"vrs_points": 1264
+				},
+				{
+					"name": "Inner Circle",
+					"tag": "VRS047",
+					"rating": 72,
+					"star": "cairne",
+					"players": [
+						"cairne",
+						"Dawy",
+						"Flierax",
+						"onic",
+						"zeRRoFIX"
+					],
+					"vrs_rank": 47,
+					"vrs_points": 1262
+				},
+				{
+					"name": "Sharks",
+					"tag": "VRS048",
+					"rating": 72,
+					"star": "doc",
+					"players": [
+						"doc",
+						"gafolo",
+						"koala",
+						"maxxkor",
+						"rdnzao"
+					],
+					"vrs_rank": 48,
+					"vrs_points": 1258
+				}
 			]
 		},
 		{
@@ -76,9 +314,246 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1750,
 			"subtitle": "ADVANCED LEAGUE",
 			"teams": [
-				{"name": "VANTA", "tag": "VNT", "rating": 86, "star": "sh1ro", "players": ["sh1ro", "molodoy", "b1t", "w0nderful", "iM"]},
-				{"name": "COLDFRONT", "tag": "CDF", "rating": 84, "star": "molodoy", "players": ["molodoy", "jL", "broky", "XANTARES", "KSCERATO"]},
-				{"name": "ZERO HOUR", "tag": "ZHR", "rating": 82, "star": "b1t", "players": ["b1t", "YEKINDAR", "xertioN", "mezii", "malbsMd"]}
+				{
+					"name": "HEROIC",
+					"tag": "VNT",
+					"rating": 88,
+					"star": "Alkaren",
+					"players": [
+						"Alkaren",
+						"LNZ",
+						"nilo",
+						"xfl0ud",
+						"yxngstxr"
+					],
+					"vrs_rank": 17,
+					"vrs_points": 1566
+				},
+				{
+					"name": "paiN",
+					"tag": "CDF",
+					"rating": 87,
+					"star": "biguzera",
+					"players": [
+						"biguzera",
+						"dav1deuS",
+						"dgt",
+						"nqz",
+						"snow"
+					],
+					"vrs_rank": 18,
+					"vrs_points": 1559
+				},
+				{
+					"name": "FUT",
+					"tag": "ZHR",
+					"rating": 87,
+					"star": "cmtry",
+					"players": [
+						"cmtry",
+						"dem0n",
+						"dziugss",
+						"Krabeni",
+						"lauNX"
+					],
+					"vrs_rank": 19,
+					"vrs_points": 1559
+				},
+				{
+					"name": "Ninjas in Pyjamas",
+					"tag": "VRS020",
+					"rating": 86,
+					"star": "Maden",
+					"players": [
+						"Maden",
+						"r1nkle",
+						"sjuush",
+						"Snappi",
+						"xKacpersky"
+					],
+					"vrs_rank": 20,
+					"vrs_points": 1546
+				},
+				{
+					"name": "Passion UA",
+					"tag": "VRS021",
+					"rating": 86,
+					"star": "Grim",
+					"players": [
+						"Grim",
+						"hallzerk",
+						"JT",
+						"Kvem",
+						"nicx"
+					],
+					"vrs_rank": 21,
+					"vrs_points": 1546
+				},
+				{
+					"name": "SAW",
+					"tag": "VRS022",
+					"rating": 85,
+					"star": "Ag1l",
+					"players": [
+						"Ag1l",
+						"aragornN",
+						"krazy",
+						"MUTiRiS",
+						"story"
+					],
+					"vrs_rank": 22,
+					"vrs_points": 1526
+				},
+				{
+					"name": "NRG",
+					"tag": "VRS023",
+					"rating": 85,
+					"star": "br0",
+					"players": [
+						"br0",
+						"Jeorge",
+						"nitr0",
+						"oSee",
+						"Sonic"
+					],
+					"vrs_rank": 23,
+					"vrs_points": 1489
+				},
+				{
+					"name": "GamerLegion",
+					"tag": "VRS024",
+					"rating": 84,
+					"star": "hypex",
+					"players": [
+						"hypex",
+						"REZ",
+						"Snax",
+						"Tauson",
+						"ztr"
+					],
+					"vrs_rank": 24,
+					"vrs_points": 1485
+				},
+				{
+					"name": "Imperial",
+					"tag": "VRS025",
+					"rating": 84,
+					"star": "chelo",
+					"players": [
+						"chelo",
+						"noway",
+						"skullz",
+						"try",
+						"VINI"
+					],
+					"vrs_rank": 25,
+					"vrs_points": 1482
+				},
+				{
+					"name": "BetBoom",
+					"tag": "VRS026",
+					"rating": 83,
+					"star": "ArtFr0st",
+					"players": [
+						"ArtFr0st",
+						"Boombl4",
+						"d1Ledez",
+						"Magnojez",
+						"S1ren"
+					],
+					"vrs_rank": 26,
+					"vrs_points": 1477
+				},
+				{
+					"name": "Gentle Mates",
+					"tag": "VRS027",
+					"rating": 82,
+					"star": "alex",
+					"players": [
+						"alex",
+						"dav1g",
+						"MartinezSa",
+						"mopoz",
+						"sausol"
+					],
+					"vrs_rank": 27,
+					"vrs_points": 1474
+				},
+				{
+					"name": "HOTU",
+					"tag": "VRS028",
+					"rating": 82,
+					"star": "dukefissura",
+					"players": [
+						"dukefissura",
+						"frontales",
+						"kAlash",
+						"mizu",
+						"n0rb3r7"
+					],
+					"vrs_rank": 28,
+					"vrs_points": 1467
+				},
+				{
+					"name": "M80",
+					"tag": "VRS029",
+					"rating": 81,
+					"star": "JBa",
+					"players": [
+						"JBa",
+						"Lake",
+						"s1n",
+						"slaxz-",
+						"Swisher"
+					],
+					"vrs_rank": 29,
+					"vrs_points": 1464
+				},
+				{
+					"name": "fnatic",
+					"tag": "VRS030",
+					"rating": 81,
+					"star": "blameF",
+					"players": [
+						"blameF",
+						"fEAR",
+						"jackasmo",
+						"jambo",
+						"KRIMZ"
+					],
+					"vrs_rank": 30,
+					"vrs_points": 1434
+				},
+				{
+					"name": "EYEBALLERS",
+					"tag": "VRS031",
+					"rating": 80,
+					"star": "bobeksde",
+					"players": [
+						"bobeksde",
+						"dex",
+						"JW",
+						"maxster",
+						"Ro1f"
+					],
+					"vrs_rank": 31,
+					"vrs_points": 1383
+				},
+				{
+					"name": "FlyQuest",
+					"tag": "VRS032",
+					"rating": 80,
+					"star": "INS",
+					"players": [
+						"INS",
+						"jks",
+						"nettik",
+						"regali",
+						"Vexite"
+					],
+					"vrs_rank": 32,
+					"vrs_points": 1374
+				}
 			]
 		},
 		{
@@ -86,9 +561,246 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 2100,
 			"subtitle": "PREMIER STAGE",
 			"teams": [
-				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "donk", "players": ["donk", "m0NESY", "flameZ", "frozen", "Spinx"]},
-				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "ZywOo", "players": ["ZywOo", "apEX", "Magisk", "S1lent", "Twistzz"]},
-				{"name": "VERTEX", "tag": "VRX", "rating": 92, "star": "NiKo", "players": ["NiKo", "ropz", "device", "EliGE", "s1mple"]}
+				{
+					"name": "FURIA",
+					"tag": "VRS001",
+					"rating": 96,
+					"star": "FalleN",
+					"players": [
+						"FalleN",
+						"KSCERATO",
+						"molodoy",
+						"YEKINDAR",
+						"yuurih"
+					],
+					"vrs_rank": 1,
+					"vrs_points": 1995
+				},
+				{
+					"name": "Vitality",
+					"tag": "AUR",
+					"rating": 95,
+					"star": "ropz",
+					"players": [
+						"apEX",
+						"flameZ",
+						"mezii",
+						"ropz",
+						"ZywOo"
+					],
+					"vrs_rank": 2,
+					"vrs_points": 1986
+				},
+				{
+					"name": "Falcons",
+					"tag": "VRX",
+					"rating": 95,
+					"star": "m0NESY",
+					"players": [
+						"kyousuke",
+						"kyxsan",
+						"m0NESY",
+						"NiKo",
+						"TeSeS"
+					],
+					"vrs_rank": 3,
+					"vrs_points": 1892
+				},
+				{
+					"name": "Spirit",
+					"tag": "NVP",
+					"rating": 94,
+					"star": "donk",
+					"players": [
+						"chopper",
+						"donk",
+						"sh1ro",
+						"tN1R",
+						"zweih"
+					],
+					"vrs_rank": 4,
+					"vrs_points": 1849
+				},
+				{
+					"name": "Natus Vincere",
+					"tag": "VRS005",
+					"rating": 94,
+					"star": "Aleksib",
+					"players": [
+						"Aleksib",
+						"b1t",
+						"iM",
+						"makazze",
+						"w0nderful"
+					],
+					"vrs_rank": 5,
+					"vrs_points": 1848
+				},
+				{
+					"name": "MOUZ",
+					"tag": "VRS006",
+					"rating": 93,
+					"star": "Brollan",
+					"players": [
+						"Brollan",
+						"Jimpphat",
+						"Spinx",
+						"torzsi",
+						"xertioN"
+					],
+					"vrs_rank": 6,
+					"vrs_points": 1841
+				},
+				{
+					"name": "FaZe",
+					"tag": "VRS007",
+					"rating": 93,
+					"star": "broky",
+					"players": [
+						"broky",
+						"frozen",
+						"jcobbb",
+						"karrigan",
+						"Twistzz"
+					],
+					"vrs_rank": 7,
+					"vrs_points": 1803
+				},
+				{
+					"name": "The MongolZ",
+					"tag": "VRS008",
+					"rating": 92,
+					"star": "910",
+					"players": [
+						"910",
+						"bLitz",
+						"controlez",
+						"mzinho",
+						"Techno"
+					],
+					"vrs_rank": 8,
+					"vrs_points": 1786
+				},
+				{
+					"name": "Aurora",
+					"tag": "VRS009",
+					"rating": 92,
+					"star": "jottAAA",
+					"players": [
+						"jottAAA",
+						"MAJ3R",
+						"Wicadia",
+						"woxic",
+						"XANTARES"
+					],
+					"vrs_rank": 9,
+					"vrs_points": 1721
+				},
+				{
+					"name": "B8",
+					"tag": "VRS010",
+					"rating": 91,
+					"star": "alex666",
+					"players": [
+						"alex666",
+						"esenthial",
+						"headtr1ck",
+						"kensizor",
+						"npl"
+					],
+					"vrs_rank": 10,
+					"vrs_points": 1713
+				},
+				{
+					"name": "Legacy",
+					"tag": "VRS011",
+					"rating": 91,
+					"star": "dumau",
+					"players": [
+						"dumau",
+						"latto",
+						"lux",
+						"n1ssim",
+						"saadzin"
+					],
+					"vrs_rank": 11,
+					"vrs_points": 1665
+				},
+				{
+					"name": "G2",
+					"tag": "VRS012",
+					"rating": 90,
+					"star": "HeavyGod",
+					"players": [
+						"HeavyGod",
+						"huNter-",
+						"malbsMd",
+						"MATYS",
+						"SunPayus"
+					],
+					"vrs_rank": 12,
+					"vrs_points": 1663
+				},
+				{
+					"name": "Liquid",
+					"tag": "VRS013",
+					"rating": 90,
+					"star": "EliGE",
+					"players": [
+						"EliGE",
+						"NAF",
+						"NertZ",
+						"siuhy",
+						"ultimate"
+					],
+					"vrs_rank": 13,
+					"vrs_points": 1620
+				},
+				{
+					"name": "3DMAX",
+					"tag": "VRS014",
+					"rating": 89,
+					"star": "bodyy",
+					"players": [
+						"bodyy",
+						"Ex3rcice",
+						"Graviti",
+						"Lucky",
+						"Maka"
+					],
+					"vrs_rank": 14,
+					"vrs_points": 1610
+				},
+				{
+					"name": "Astralis",
+					"tag": "VRS015",
+					"rating": 89,
+					"star": "device",
+					"players": [
+						"device",
+						"HooXi",
+						"jabbi",
+						"Magisk",
+						"Staehr"
+					],
+					"vrs_rank": 15,
+					"vrs_points": 1592
+				},
+				{
+					"name": "PARIVISION",
+					"tag": "VRS016",
+					"rating": 88,
+					"star": "AW",
+					"players": [
+						"AW",
+						"BELCHONOKK",
+						"Jame",
+						"nota",
+						"xiELO"
+					],
+					"vrs_rank": 16,
+					"vrs_points": 1571
+				}
 			]
 		}
 	]

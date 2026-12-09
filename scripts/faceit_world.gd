@@ -23,7 +23,7 @@ const ACCOUNT_BUYER_COUNT := 12
 const ACCOUNT_BUYER_MIN_ELO := 2600
 const ACCOUNT_BUYER_MAX_GAP := 400
 const ACCOUNT_BUYER_LABEL := "Potential account buyer"
-const SQUAD_NAMES := ["f0x", "deadin5ide", "S1lent", "xX_KaPa_Xx"]
+const SQUAD_NAMES := []
 const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
@@ -62,7 +62,12 @@ static func ensure_world(career: Dictionary) -> void:
 			for p in players:
 				Form.ensure(p)
 			career["condition_migrated"] = true
-		Nicknames.migrate(career)
+		if not bool(career.get("nickname_pack_v2",false)):
+			Nicknames.migrate(career)
+			if career.get("living_world",{}) is Dictionary:
+				career["living_world"].erase("startup_schema_v3")
+			if career.get("club_market",{}) is Dictionary:
+				career["club_market"].erase("startup_schema_v2")
 		Life.ensure(career)
 		if not bool(career.get("talent_balance_v3", false)):
 			for p in players:
@@ -90,16 +95,12 @@ static func ensure_world(career: Dictionary) -> void:
 	rng.seed = 702613
 	var names: Array[String] = []
 	var pro_tiers := {}
-	for nickname in SQUAD_NAMES:
-		names.append(nickname)
 	for division in GameData.scene_rosters():
 		for team in division["teams"]:
 			for nickname in team["players"]:
-				if not names.has(str(nickname)):
-					names.append(str(nickname))
-					pro_tiers[str(nickname)] = str(division["tier"])
-	while names.size()<POPULATION:
-		names.append(Nicknames.for_index(names.size()))
+				pro_tiers[str(nickname)] = str(division["tier"])
+	for i in range(POPULATION):
+		names.append(Nicknames.for_index(i))
 	var generated: Array = []
 	var ratings := Balance.initial_ratings(names, pro_tiers, rng)
 	# Put five signature stars in the existing highest Elo slots, preserving total Elo.
@@ -151,7 +152,7 @@ static func ensure_world(career: Dictionary) -> void:
 			career.get("living_world", {}).erase("startup_schema_v3")
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
-	career["nickname_pack_v1"] = false
+	career["nickname_pack_v2"] = false
 	Nicknames.migrate(career)
 	Life.ensure(career)
 	career["talent_balance_v3"] = true

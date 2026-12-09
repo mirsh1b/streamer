@@ -41,7 +41,7 @@ static func state(c: Dictionary) -> Dictionary:
 	var index := _profile_index(c)
 	var by_name := {}
 	for p in index.values():
-		by_name[str(p["name"])] = p
+		by_name[str(p.get("public_handle",p["name"]))] = p
 	var s := current
 	var defaults := {"clubs": {}, "news": [], "last_day": int(c.get("day", 1)), "last_market": int(c.get("day", 1)) - 7}
 	for key in defaults:
@@ -96,7 +96,7 @@ static func state(c: Dictionary) -> Dictionary:
 						p = {}
 				elif i < 5:
 					p = by_name.get(str(club["players"][i]),{})
-					if not p.is_empty() and used.has(p["id"]):
+					if not p.is_empty() and (used.has(p["id"]) or reserved.has(p["id"])):
 						p = {}
 				if p.is_empty():
 					for candidate in pool:
