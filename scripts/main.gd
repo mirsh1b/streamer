@@ -789,7 +789,7 @@ func _build_pro_scene() -> void:
 			var roster_flow := HFlowContainer.new()
 			tier_card.add_child(roster_flow)
 			var contract: Dictionary = ContractData.state(career)["contract"]
-			var own_club := str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
+			var own_club: bool = str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
 			for member in ProCareer.lineup(career,team,own_club):
 				roster_flow.add_child(_profile_button(str(member["id"]),str(member["name"]),24,0))
 			_add_rule(tier_card)
@@ -864,7 +864,7 @@ func _train(category: String) -> void:
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
 	Attributes.train(career, category)
 	Form.update(career,"TRAIN",int(career["day"]))
-	var role_data := Roles.player_data(career)
+	var role_data: Dictionary = Roles.player_data(career)
 	var trained: Array = {"AIM":["ENTRY","AWP"],"UTILITY":["SUPPORT","RIFLER"],"GAME SENSE":["IGL","RIFLER"],"MOVEMENT":["ENTRY","RIFLER"]}.get(category,[])
 	for role in trained:
 		Roles.train(role_data,role,1.0)
@@ -877,9 +877,9 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	if match_busy or activity_busy:
 		return
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
-		var starter := id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
-		var online := starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
-		var busy := FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or Moderation.banned(career, id)
+		var starter: bool = id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
+		var online: bool = starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
+		var busy: bool = FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id)) or Moderation.banned(career, id)
 		for member in party_ids:
 			if FaceitAccounts.owner_id(str(member)) == FaceitAccounts.owner_id(id):
 				busy = true
@@ -1059,7 +1059,7 @@ func _build_role_negotiation() -> void:
 	row.add_theme_constant_override("separation", 14)
 	page_container.add_child(row)
 	var choices := _card(row, "YOUR REQUEST", "CHOOSE A ROLE AND CT POSITION", 0)
-	var personal := Roles.player_data(career)
+	var personal: Dictionary = Roles.player_data(career)
 	var picker := OptionButton.new()
 	for role in Roles.ROLES:
 		picker.add_item("%s  ·  %.1f / 100" % [role, Roles.skill(personal,role)])
@@ -1884,7 +1884,7 @@ func _train_role(role: String) -> void:
 		return
 	var start := Calendar.stamp(career)
 	await _timed_activity("TRAINING", Calendar.TRAIN_MINUTES)
-	var personal := Roles.player_data(career)
+	var personal: Dictionary = Roles.player_data(career)
 	Roles.train(personal,role,2.4)
 	Attributes.train_role(career, role)
 	Form.update(career,"TRAIN",int(career["day"]))

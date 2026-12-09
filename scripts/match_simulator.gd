@@ -85,7 +85,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var team_index := 0 if i < 5 else 1
 		var elo := int(profile.get("elo", our_elo if team_index == 0 else enemy_elo))
 		var skill := float(profile.get("skill", clampf(30.0 + float(elo - 650) * 0.035, 18.0, 95.0)))
-		var human := i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
+		var human: bool = i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
 		if human:
 			skill = float(career.get("skill", skill))
 		var fallback_role: String = fallback_roles[i] if i<5 else ROLES[i%5]
@@ -96,8 +96,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var attribute_profile: Dictionary = profile if not profile.is_empty() else {"id": "local_%d" % i, "skill": skill}
 		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
-		var condition := Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
-		var condition_power := Form.modifier(condition)
+		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
+		var condition_power: float = Form.modifier(condition)
 		var row := {"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
@@ -227,10 +227,10 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var weapon_power: float = {"PISTOL": 0.0, "SMG": 9.0, "RIFLE": 19.0, "AWP": 23.0}.get(p["weapon"], 0.0)
 	var data: Dictionary = p["development"]
 	var a: Dictionary = data["attributes"]
-	var mechanics := Performance.mechanical(a,str(p["weapon"]))
-	var mental := Performance.decision(a,step,ct)
+	var mechanics: float = Performance.mechanical(a,str(p["weapon"]))
+	var mental: float = Performance.decision(a,step,ct)
 	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
-	var value := 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + clampf(float(int(p.get("combat_elo", p["elo"])) - 650) * 0.004,-4.0,12.0) + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var value: float = 25.0 + mechanics * (0.35/0.55) + mental + map_skill * 0.08 + clampf(float(int(p.get("combat_elo", p["elo"])) - 650) * 0.004,-4.0,12.0) + float(p["form"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
 	var mastery := float(p["role_skill"])
@@ -307,7 +307,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 	var team_rifles: Array[int] = [0, 0]
 	for i in range(10):
 		var team_index := 0 if i < 5 else 1
-		var buy := _buy(i, plans[team_index], pistol, team_index == ct_team)
+		var buy: Dictionary = _buy(i, plans[team_index], pistol, team_index == ct_team)
 		buys.append(buy)
 		team_buy[team_index] += int(buy["spent"])
 		team_rifles[team_index] += int(str(buy["weapon"]) in ["RIFLE", "AWP"])
@@ -389,10 +389,10 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 				power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
 			powers.append(power)
 			contacts.append(Performance.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic))
-		var first := _pick(alive[0], contacts)
-		var second := _pick(alive[1], contacts)
+		var first: int = _pick(alive[0], contacts)
+		var second: int = _pick(alive[1], contacts)
 		var numbers := float(alive[0].size() - alive[1].size())
-		var chance := Performance.duel_chance(powers[first],powers[second],numbers)
+		var chance: float = Performance.duel_chance(powers[first],powers[second],numbers)
 		var killer := first if rng.randf() < chance else second
 		var victim := second if killer == first else first
 		var trade := false
@@ -414,7 +414,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 		var utility := false
 		var flash := false
 		for member in alive[attacking]:
-			var support_bonus := 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
+			var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
 			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < 0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus:
 				helper = member
 				players[member]["utility"] -= 1
@@ -472,7 +472,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 			board[i]["rating"] = _rating(board[i], index + 1)
 			var p: Dictionary = players[i]
 			p["saved"] = alive[side].has(i)
-			var payout := 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
+			var payout: int = 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
 			p["money"] = mini(16000, int(p["money"]) + payout)
 			p["form"] = clampf(float(p["form"]) * 0.86 + float(int(d["kills"]) - int(d["deaths"])) * 0.7, -8.0, 8.0)
 			buys[i]["reward"] = payout
@@ -503,8 +503,8 @@ func _rating(p: Dictionary, count: int) -> float:
 	return snappedf(clampf(0.55 + float(p["kills"]) / count * 0.75 - float(p["deaths"]) / count * 0.32 + float(p["assists"]) / count * 0.25 + float(p["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
 
 func _finish() -> void:
-	var won := score[0] > score[1]
-	var expected := 1.0 / (1.0 + pow(10.0, float(enemy_elo - our_elo) / 400.0))
+	var won: bool = score[0] > score[1]
+	var expected: float = 1.0 / (1.0 + pow(10.0, float(enemy_elo - our_elo) / 400.0))
 	var delta := clampi(roundi(32.0 * ((1.0 if won else 0.0) - expected)), -32, 32)
 	var lobby: Dictionary = result["lobby"]
 	if not lobby.is_empty():

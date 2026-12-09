@@ -25,7 +25,7 @@ static func init_profile(p: Dictionary) -> void:
 	if counts.has("LURK"):
 		counts["RIFLER"] = int(counts.get("RIFLER", 0)) + int(counts["LURK"])
 		counts.erase("LURK")
-	var complete := p.get("preferred_role","") in ROLES
+	var complete: bool = ROLES.has(str(p.get("preferred_role", "")))
 	for role in ROLES:
 		if not (scores.get(role) is int or scores.get(role) is float):
 			complete = false
@@ -93,9 +93,9 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		return {}
 	if _cached_permutations.is_empty():
 		_permutations(ROLES, [], _cached_permutations)
-	var permutations := _cached_permutations
+	var permutations: Array = _cached_permutations
 	var best: Array = []
-	var best_score := -INF
+	var best_score: float = -INF
 	var own_index := -1
 	for i in range(5):
 		init_profile(team[i])
@@ -123,9 +123,9 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 	var assignments := {}
 	var chat: Array = []
 	var friction := 0.0
-	var map_positions := positions(map_name)
+	var map_positions: Array = positions(map_name)
 	var ct := {}
-	var available := map_positions.duplicate()
+	var available: Array = map_positions.duplicate()
 	if own_index >= 0 and ct_choice in available:
 		ct["you"] = ct_choice
 		available.erase(ct_choice)
@@ -160,7 +160,7 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		for p in team:
 			var id := str(p["id"])
 			preferences[id] = preferred_ct(map_name, str(assignments[id]))
-		var outcome := Negotiation.evaluate(team, assignments, ct, preferences, context)
+		var outcome: Dictionary = Negotiation.evaluate(team, assignments, ct, preferences, context)
 		plan.merge(outcome, true)
 		plan["style"] = context.get("style", "BALANCED")
 		if own_index >= 0:

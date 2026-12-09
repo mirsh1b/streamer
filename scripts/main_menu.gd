@@ -3,6 +3,7 @@ extends Control
 const Settings = preload("res://scripts/game_settings.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
+const StartupErrorCapture = preload("res://scripts/startup_error_capture.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const BG := Color("#090e17")
 const PANEL := Color("#121e2c")
@@ -30,6 +31,7 @@ var status := ""
 var name_input: LineEdit
 var selected_slot := 0
 var transitioning := false
+var startup_capture: Logger
 var display_options: OptionButton
 var resolution_options: OptionButton
 var fps_options: OptionButton
@@ -391,6 +393,8 @@ func _enter_game() -> void:
 	if transitioning:
 		return
 	transitioning = true
+	startup_capture = StartupErrorCapture.new()
+	OS.add_logger(startup_capture)
 	var loading := _label("LOADING CAREER... / ЗАГРУЗКА КАРЬЕРЫ...", 17, LIME, true)
 	content.add_child(loading)
 	content.move_child(loading, 0)
@@ -416,7 +420,7 @@ func _finish_enter_game() -> void:
 	var script: Script = candidate.get_script()
 	if script == null or not script.can_instantiate():
 		candidate.free()
-		_load_failed("Career script did not compile. " + _career_compile_diagnostic())
+		_load_failed("Career script did not compile. " + _career_compile_diagnostic() + _recent_script_error())
 		return
 	var tree := get_tree()
 	# A rejected candidate must not leave the menu at a different UI scale.
@@ -431,6 +435,7 @@ func _finish_enter_game() -> void:
 		get_window().content_scale_factor = previous_scale
 		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
 		return
+	_stop_startup_capture()
 	candidate.show()
 	tree.current_scene = candidate
 	hide()
@@ -484,7 +489,19 @@ func _career_compile_diagnostic() -> String:
 	return "Check Godot output. Affected scripts: " + ", ".join(failed)
 
 
+func _stop_startup_capture() -> String:
+	if startup_capture == null:
+		return ""
+	var detail: String = startup_capture.call("details")
+	OS.remove_logger(startup_capture)
+	startup_capture = null
+	return detail
+
+
 func _load_failed(reason: String) -> void:
+	var original_error := _stop_startup_capture()
+	if not original_error.is_empty():
+		reason += "\n" + original_error.left(1400)
 	transitioning = false
 	SaveManager.leave_slot()
 	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + "\nCareer files retained.\n" + BuildInfo.diagnostic()

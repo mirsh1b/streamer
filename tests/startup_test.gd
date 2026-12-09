@@ -12,6 +12,10 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	# Explicitly load the four scripts implicated in the R4 startup report.
+	for path in ["role_system", "match_simulator", "aim_hub_ui", "main"]:
+		var dependency := load("res://scripts/" + path + ".gd") as Script
+		assert(dependency != null and dependency.can_instantiate(), "Cannot compile " + path)
 	print("STARTUP REGRESSION: ", BuildInfo.diagnostic())
 	assert(Pro.can_instantiate(), "Professional operations script failed to compile.")
 	var contract_probe := {"day": 7, "pro_career": {"balance": 777, "contract": {"tag": "POL"}}}
@@ -98,7 +102,7 @@ func _run() -> void:
 	assert(market["clubs"]["POL"]["roster"].size() >= 5)
 	var page := current_scene.get("page_container") as Control
 	assert(page != null and page.get_child_count() > 0 and page.is_visible_in_tree())
-	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "OVERVIEW"]:
+	for tab in ["SOCIAL", "FACEIT", "CALENDAR", "CAREER", "MARKET", "AIM", "OVERVIEW"]:
 		current_scene.call("_show_page", tab)
 		await process_frame
 		assert(page.get_child_count() > 0, "Empty career page: " + tab)
