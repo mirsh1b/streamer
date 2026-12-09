@@ -2,6 +2,7 @@ extends RefCounted
 
 # A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
 const Data = preload("res://scripts/game_data.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -169,7 +170,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 	if human:
 		var you := Roles.player_data(c)
 		you["name"] = c["player_name"]
-		you["elo"] = int(c["elo"])
+		you["elo"] = int(Accounts.primary(c, "elo", 650))
 		you["development"] = Attributes.ensure(c,"you").duplicate(true)
 		you["condition"] = Form.ensure(c).duplicate(true)
 		you["role"] = human_role

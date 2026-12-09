@@ -15,7 +15,7 @@ func _initialize() -> void:
 	var expected_deaths := 0
 	var expected_rounds := 0
 	var expected_matches := 0
-	assert(Stats.rankings(career).size() == 1001)
+	assert(Stats.rankings(career).size() == FaceitWorld.account_ladder(career).size())
 	var old_history := FaceitWorld.stats({"history": [{"won": true, "kills": 15, "deaths": 10, "headshots": 5}]})
 	assert(float(old_history["adr"]) == -1.0 and float(old_history["rating"]) == -1.0)
 	var detailed := FaceitWorld.stats({"history": [{"kills": 10, "deaths": 8, "damage": 1000, "rounds": 10, "rating": 1.0}, {"kills": 20, "deaths": 10, "damage": 1000, "rounds": 20, "rating": 1.4}]})
@@ -80,7 +80,7 @@ func _initialize() -> void:
 		ids[row["id"]] = true
 		assert(int(row["elo"]) <= last_rating)
 		last_rating = int(row["elo"])
-	assert(rows.size() == 1001)
+	assert(rows.size() == FaceitWorld.account_ladder(career).size())
 	var lobby: Dictionary = FaceitWorld.make_lobby(career, [], "ANCIENT", 205)
 	var real_result: Dictionary = simulator.simulate_match(career, "ANCIENT", 205, lobby)
 	FaceitWorld.apply_match(career, lobby, real_result)
@@ -96,7 +96,7 @@ func _initialize() -> void:
 	assert(saves.save_career(career))
 	var restored: Dictionary = saves.load_career()
 	assert(int(restored["stats_totals"]["kills"]) == expected_kills)
-	assert(Stats.rankings(restored).size() == 1001)
+	assert(Stats.rankings(restored).size() == FaceitWorld.account_ladder(restored).size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.save_path))
 	saves.free()
 	print("PASS: 205 scoreboards, team conservation, lifetime totals, 5 maps, 200 archive cap, ladder evolution, save/load.")

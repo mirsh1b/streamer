@@ -7,6 +7,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
@@ -560,6 +561,7 @@ func _build_faceit() -> void:
 	page_container.add_child(top_row)
 
 	var queue_card := _card(top_row, "MATCHMAKING", "STANDARD 5V5  ·  SOLO / PARTY", 275)
+	queue_card.add_child(_label(FaceitAccounts.nickname(career) + " · " + _t("ACTIVE"), 14, ACCENT, true))
 	queue_card.add_child(_label("FIRST TO 13", 25, TEXT, true))
 	queue_card.add_child(_label("MR12 regulation · side switch · overtime at 12:12", 12, MUTED, false))
 	queue_card.add_child(_label("PREFERRED MAP / VOTED BEFORE ACCEPTANCE", 10, FAINT, true))
@@ -615,6 +617,7 @@ func _build_faceit() -> void:
 	rank_card.add_child(_button("MATCH HISTORY", Callable(self, "_show_page").bind("STATS"), false))
 	FaceitUI.season_summary(self, rank_card)
 	rank_card.add_child(_button("MY PROFILE", Callable(self, "_open_profile").bind("you"), false))
+	FaceitUI.accounts(self, page_container)
 	_build_map_cards()
 	var last_match: Dictionary = career.get("last_match", {})
 	var report := _card(page_container, "MATCH REPORT", "LATEST RESULT", 230)
@@ -826,7 +829,10 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	if enabled and FaceitRules.is_friend(career, id) and not FaceitWorld.profile(career, id).is_empty() and not party_ids.has(id) and party_ids.size() < FaceitWorld.PARTY_LIMIT:
 		var starter := id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"]
 		var online := starter or FaceitRules.online_at(id, int(career["day"]), FaceitRules.queue_hour(career))
-		var busy := FaceitWorld.live_ids(career).has(id)
+		var busy := FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(id))
+		for member in party_ids:
+			if FaceitAccounts.owner_id(str(member)) == FaceitAccounts.owner_id(id):
+				busy = true
 		if SocialDialogue.party_reply(career, FaceitRules.social(career), id, online, busy):
 			party_ids.append(id)
 			social_notice = "PARTY INVITATION ACCEPTED"
@@ -841,7 +847,7 @@ func _run_match() -> void:
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
 	for id in party_ids:
-		if FaceitWorld.live_ids(career).has(id):
+		if FaceitWorld.live_ids(career).has(FaceitAccounts.owner_id(str(id))):
 			match_status = _t("A party member is in a live match. Advance time or watch them finish.")
 			_show_page("FACEIT")
 			return
@@ -1381,6 +1387,8 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 		var warning := _label(FaceitWorld.ACCOUNT_BUYER_LABEL, 11, Color("#f4bd63"), true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(warning)
+	if bool(p.get("potential_smurf", false)):
+		card.add_child(_label("Potential smurf", 11, Color("#f4bd63"), true))
 	var s: Dictionary = p["stats"]
 	var line := "%d matches  ·  Last %d:  %.0f%% WR  |  %.1f K  |  %.2f K/D  |  %.0f%% HS" % [int(p["matches"]), int(s["count"]), float(s["winrate"]), float(s["avg_kills"]), float(s["kd"]), float(s["hs"])]
 	if int(s["count"]) == 0:
@@ -2266,6 +2274,38 @@ func _back_teammate(id: String) -> void:
 
 func _rate_teammate(id: String, positive: bool) -> void:
 	if not match_busy and not activity_busy and FaceitRules.rate_teammate(career, id, positive):
+		_save_faceit_social()
+
+
+func _account_action(action: String, value: String) -> void:
+	if match_busy or activity_busy or room_open:
+		return
+	clock_running = false
+	var ok := false
+	match action:
+		"create": ok = FaceitAccounts.create(career, value)
+		"switch": ok = FaceitAccounts.switch(career, value)
+		"rename": ok = FaceitAccounts.rename_first(career, value)
+	if ok:
+		party_ids.clear()
+		pending_lobby = {}
+		room_result = {}
+		social_contact_id = ""
+		FaceitRules.social(career)
+		FaceitRules.sync_season(career)
+		match_status = ""
+		social_notice = "ACCOUNT UPDATED"
+		if not SaveManager.save_career(career):
+			social_notice = "SAVE FAILED — progress is only in memory."
+	else:
+		social_notice = "ACCOUNT ACTION FAILED"
+	_show_page("FACEIT")
+
+
+func _account_investigate(id: String, direct: bool) -> void:
+	if match_busy or activity_busy:
+		return
+	if FaceitAccounts.investigate(career, id, direct):
 		_save_faceit_social()
 
 

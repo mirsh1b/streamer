@@ -6,6 +6,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const GREEN := Color(0.76, 0.96, 0.28)
@@ -22,7 +23,7 @@ static func party(ui, card: Control) -> void:
 	social_row.add_child(ui._button("LIVE MATCHES", Callable(ui, "_open_live_list"), false))
 	social_row.add_child(ui._button("FRIENDS", Callable(ui, "_show_page").bind("SOCIAL"), false))
 	card.add_child(ui._label("PARTY  ·  %d / 5 PLAYERS" % (ui.party_ids.size()+1), 13, GREEN, true))
-	var names := PackedStringArray([str(ui.career["player_name"]) + " (YOU)"])
+	var names := PackedStringArray([Accounts.nickname(ui.career) + " (YOU)"])
 	for id in ui.party_ids:
 		var p := World.profile(ui.career, str(id))
 		if not p.is_empty():
@@ -174,7 +175,7 @@ static func profile(ui) -> void:
 	var elo := int(p["elo"])
 	var recent := World.stats(p)
 	var rank := 0
-	for entry in World.ladder(ui.career):
+	for entry in World.account_ladder(ui.career):
 		rank += 1
 		if entry["id"] == id:
 			break
@@ -192,6 +193,9 @@ static func profile(ui) -> void:
 		info_column.add_child(ui._label(World.ACCOUNT_BUYER_LABEL, 13, Color("#f4bd63"), true))
 		info_column.add_child(ui._label("High Elo, low recent performance. Not proof.", 11, MUTED, false))
 	info_column.add_child(ui._label("Recent ADR: %s  ·  Rating: %s" % ["%.1f" % float(recent["adr"]) if float(recent["adr"]) >= 0 else "—", "%.2f" % float(recent["rating"]) if float(recent["rating"]) >= 0 else "—"], 13, MUTED, true))
+	if Accounts.suspected(p, recent):
+		info_column.add_child(ui._label("Potential smurf", 13, Color("#f4bd63"), true))
+		info_column.add_child(ui._label("Unusually strong recent results for this account. Not proof.", 11, MUTED, false))
 	var development := Attributes.ensure(p)
 	info_column.add_child(ui._label("%.1f OVR · %s · Age %d" % [Attributes.overall(development), str(p["preferred_role"]), int(development["age"])], 18, WHITE, true))
 	attribute_panel(ui, ui.page_container, development)
@@ -243,7 +247,10 @@ static func profile(ui) -> void:
 			shared_card.add_child(ui._label("Day %d · %s · %s %s · %s · %s" % [int(entry["day"]), entry["map"], "WIN" if entry["won"] else "LOSS", entry.get("score", ""), entry.get("role", ""), entry.get("reaction", "")], 12, MUTED, false))
 	else:
 		season_summary(ui, info)
-	_life_profile(ui, ui.page_container, p)
+	if not bool(p.get("is_alias", false)):
+		_life_profile(ui, ui.page_container, p)
+	if id != "you" and Accounts.encountered(ui.career, id):
+		account_inquiry(ui, ui.page_container, id, false)
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(ui.page_container, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	for i in range(history.size()-1,-1,-1):
@@ -403,6 +410,8 @@ static func conversation(ui, parent: Control) -> void:
 				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id)
 				buttons.add_child(button)
 			card.add_child(ui._label("One conversation action per in-game hour.", 11, MUTED, false))
+			if Accounts.encountered(ui.career, id):
+				account_inquiry(ui, card, id, true)
 	var count := 0
 	for msg in s["dialogue_feed"]:
 		if not id.is_empty() and msg["id"] != id:
@@ -454,3 +463,56 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 			for i in range(maxi(0,history.size()-7),history.size()):
 				recent.append(str(roundi(float(history[i]["form"]))))
 			card.add_child(ui._label("RECENT FORM  ·  "+"  /  ".join(recent),12,WHITE,true))
+
+
+static func accounts(ui, parent: Control) -> void:
+	var state := Accounts.state(ui.career)
+	var card: VBoxContainer = ui._card(parent, "FACEIT ACCOUNTS", "ACCOUNT MANAGER", 0)
+	card.add_child(ui._label(ui._t("ACTIVE") + ": " + Accounts.nickname(ui.career), 16, GREEN, true))
+	card.add_child(ui._label("Skill and career are shared. Elo, friends and match history are separate.", 12, MUTED, false))
+	for id in state["own"]:
+		var account: Dictionary = state["own"][id]
+		var row := HFlowContainer.new()
+		card.add_child(row)
+		row.add_child(ui._label("%s · %s · %d ELO · %d matches" % [str(account["name"]), ui._t("MAIN ACCOUNT" if id == "main" else "ALT ACCOUNT"), int(Accounts.value(ui.career, id, "elo", 650)), int(Accounts.value(ui.career, id, "matches", 0))], 13, WHITE, true))
+		var active: bool = id == state["active"]
+		var button: Button = ui._button("ACTIVE" if active else "SWITCH ACCOUNT", Callable(ui, "_account_action").bind("switch", id), false)
+		button.disabled = active or ui.match_busy or ui.activity_busy or ui.room_open
+		row.add_child(button)
+	var can_rename := Accounts.active_id(ui.career) == "main" and int(ui.career["matches"]) == 0
+	if state["own"].size() < Accounts.LIMIT or can_rename:
+		var entry := LineEdit.new()
+		entry.placeholder_text = ui._t("FACEIT nickname")
+		entry.max_length = 20
+		card.add_child(entry)
+		var actions := HFlowContainer.new()
+		card.add_child(actions)
+		if state["own"].size() < Accounts.LIMIT:
+			var create: Button = ui._button("CREATE ALT ACCOUNT", func(): ui._account_action("create", entry.text), true)
+			create.disabled = ui.match_busy or ui.activity_busy or ui.room_open
+			actions.add_child(create)
+		if can_rename:
+			var rename: Button = ui._button("SET MAIN NICKNAME", func(): ui._account_action("rename", entry.text), false)
+			rename.disabled = ui.match_busy or ui.activity_busy or ui.room_open
+			actions.add_child(rename)
+	if not ui.social_notice.is_empty():
+		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
+
+static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> void:
+	var info := Accounts.investigation(ui.career, id)
+	var card: VBoxContainer = ui._card(parent, "ACCOUNT INVESTIGATION", "IDENTITY CLUES", 0)
+	if not str(info["revealed"]).is_empty():
+		var main := World.profile(ui.career, str(info["revealed"]))
+		if not main.is_empty():
+			card.add_child(ui._label("Linked main account confirmed.", 13, GREEN, true))
+			card.add_child(ui._profile_button(str(main["id"]), "%s · %d ELO" % [main["name"], int(main["elo"])], 32))
+		return
+	var responses := {"NO_MATCH": "No reliable account link found.", "REFUSED": "NPC: I prefer not to discuss my main account.", "MAIN_FOUND": "Linked main account confirmed.", "MAIN_DISCLOSED": "NPC shared his main account."}
+	if not str(info["reply"]).is_empty():
+		card.add_child(ui._label(str(responses.get(info["reply"], "")), 12, MUTED, false))
+	var action: Button = ui._button("ASK ABOUT MAIN" if direct else "SEARCH FOR MAIN ACCOUNT", Callable(ui, "_account_investigate").bind(id, direct), false)
+	action.disabled = ui.match_busy or ui.activity_busy or int(info["last_day"]) >= int(ui.career["day"]) or Rules.is_blocked(ui.career, id) or (direct and Rules.is_muted(ui.career, id))
+	card.add_child(action)
+	if not direct and Rules.is_friend(ui.career, id):
+		card.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
+	card.add_child(ui._label("One attempt per game day. A failed search is not proof.", 11, MUTED, false))

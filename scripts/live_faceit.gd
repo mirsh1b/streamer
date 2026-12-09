@@ -1,6 +1,7 @@
 extends RefCounted
 
 const World = preload("res://scripts/faceit_world.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
 const LIMIT := 5
@@ -25,8 +26,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = []) -> vo
 		return
 	World.ensure_world(career)
 	var busy := World.live_ids(career)
+	var excluded_owners := {}
+	for id in excluded:
+		excluded_owners[Accounts.owner_id(str(id))] = true
 	var candidates: Array = career["faceit_players"].filter(func(p: Dictionary) -> bool:
-		return not busy.has(p["id"]) and not excluded.has(p["id"]) and Rules.online_at(str(p["id"]), day, hour))
+		return not busy.has(p["id"]) and not excluded_owners.has(p["id"]) and Rules.online_at(str(p["id"]), day, hour))
 	var rare: Array = candidates.filter(func(p: Dictionary) -> bool: return World.potential_account_buyer(p))
 	candidates = candidates.filter(func(p: Dictionary) -> bool: return not World.potential_account_buyer(p))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))

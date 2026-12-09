@@ -1,6 +1,7 @@
 extends Node
 
 const GameData = preload("res://scripts/game_data.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const SAVE_PATH := "user://next_round_career.json"
 const SLOT_COUNT := 3
 var save_path: String = SAVE_PATH
@@ -185,6 +186,7 @@ func create_slot(slot: int, nickname: String) -> bool:
 		return false
 	var fresh: Dictionary = GameData.fresh_career()
 	fresh["player_name"] = nickname.strip_edges()
+	Accounts.state(fresh)
 	if not _write(path, fresh):
 		return false
 	return open_slot(slot)

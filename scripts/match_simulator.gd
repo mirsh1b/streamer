@@ -90,7 +90,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition := Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
 		var condition_power := Form.modifier(condition)
-		var row := {"potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var row := {"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)

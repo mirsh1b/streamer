@@ -3,6 +3,13 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+
+func _total(c: Dictionary) -> int:
+	var total := int(Balance.snapshot(c["faceit_players"])["total_elo"])
+	for a in Accounts.state(c)["npc"].values():
+		total += int(a["elo"])
+	return total - int(Accounts.state(c)["minted_elo"])
 
 # godot --headless --path . --script res://tests/simulation_balance_test.gd -- --days=730
 func _initialize() -> void:
@@ -14,6 +21,7 @@ func _initialize() -> void:
 	World.ensure_world(c)
 	var before := Balance.snapshot(c["faceit_players"])
 	assert(before["bands"] == Balance.TARGET)
+	var initial_total := _total(c)
 	var started := Time.get_ticks_msec()
 	print("BALANCE initial: ", JSON.stringify(before))
 	for day in range(2, days + 2):
@@ -21,7 +29,7 @@ func _initialize() -> void:
 		World.advance_world(c)
 		if day % 30 == 0 or day == days + 1:
 			var report := Balance.snapshot(c["faceit_players"])
-			assert(int(report["total_elo"]) == int(before["total_elo"]))
+			assert(_total(c) == initial_total)
 			assert(int(report["count"]) == 1000)
 			var ids := {}
 			for p in c["faceit_players"]:
@@ -30,9 +38,9 @@ func _initialize() -> void:
 				assert(int(p["elo"]) >= 400)
 				assert(float(p["skill"]) >= 0.0 and float(p["skill"]) <= 100.0)
 			print("BALANCE day ", day, ": ", JSON.stringify(report))
-			var total: int = report["total_elo"]
+			var total := _total(c)
 			World.advance_world(c)
-			assert(int(Balance.snapshot(c["faceit_players"])["total_elo"]) == total)
+			assert(_total(c) == total)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	World.ensure_world(restored)
 	assert(Balance.snapshot(restored["faceit_players"]) == Balance.snapshot(c["faceit_players"]))

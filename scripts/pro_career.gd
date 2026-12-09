@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Life = preload("res://scripts/living_world.gd")
@@ -59,7 +61,7 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	var s := state(c)
 	var dev := Attributes.ensure(c)
 	var role := Roles.player_data(c)
-	var recent: Array = c.get("faceit_history", [])
+	var recent: Array = Accounts.primary(c, "faceit_history", [])
 	var samples: Array[float] = []
 	for row in recent:
 		if row.has("rating"):
@@ -81,9 +83,9 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 		spread += absf(value - mean) / float(samples.size())
 	var skill := float(c["skill"])
 	var elo_target := float(GameData.scene_rosters()[tier]["threshold"])
-	var exposure := int(c["matches"]) if tier == 0 else int(s["appearances"].get(TIERS[tier-1], 0))
+	var exposure := int(Accounts.primary(c, "matches", 0)) if tier == 0 else int(s["appearances"].get(TIERS[tier-1], 0))
 	var factors := {
-		"ELO": clampf(float(c["elo"]) / elo_target * 75.0, 0.0, 100.0),
+		"ELO": clampf(float(Accounts.primary(c, "elo", 650)) / elo_target * 75.0, 0.0, 100.0),
 		"FORM": clampf(mean * 65.0, 0.0, 100.0),
 		"CONSISTENCY": clampf(float(dev["consistency"]) * 0.5 + (100.0 - spread * 180.0) * 0.5, 0.0, 100.0),
 		"ROLE": Roles.skill(role, str(role["preferred_role"])),
@@ -117,7 +119,7 @@ static func stage(c: Dictionary) -> int:
 		return highest + 3
 	if not s["amateur"].is_empty():
 		return 2
-	if int(c["matches"]) >= 10 and (int(c["elo"]) >= 1100 or float(c["skill"]) >= 48.0):
+	if int(Accounts.primary(c, "matches", 0)) >= 10 and (int(Accounts.primary(c, "elo", 650)) >= 1100 or float(c["skill"]) >= 48.0):
 		return 1
 	return 0
 
@@ -135,7 +137,7 @@ static func scout(c: Dictionary) -> void:
 			continue
 		var count_before: int = s["invitations"].size() + s["offers"].size()
 		var teams: Array = GameData.scene_rosters()[i]["teams"]
-		var index := (day + int(c["matches"])) % teams.size()
+		var index := (day + int(Accounts.primary(c, "matches", 0))) % teams.size()
 		for offset in range(teams.size()):
 			var tag: String = teams[(index + offset) % teams.size()]["tag"]
 			if tag == current.get("tag", "") or tag == s["trial"].get("tag", ""):
@@ -249,15 +251,18 @@ static func loan(c: Dictionary, tag: String) -> bool:
 
 static func create_amateur(c: Dictionary, title: String) -> bool:
 	var s := state(c)
-	if not s["contract"].is_empty() or not s["amateur"].is_empty() or int(c["matches"]) < 10:
+	if not s["contract"].is_empty() or not s["amateur"].is_empty() or int(Accounts.primary(c, "matches", 0)) < 10:
 		return false
 	var nickname := title.strip_edges()
 	if nickname.length() < 2 or nickname.length() > 24:
 		return false
 	var roster: Array = []
+	var owners := {}
 	for id in Rules.social(c)["friends"]:
-		if not Rules.is_blocked(c,str(id)) and not World.profile(c,str(id)).is_empty():
+		var owner := Accounts.owner_id(str(id))
+		if not owners.has(owner) and not Rules.is_blocked(c,str(id)) and not World.profile(c,str(id)).is_empty():
 			roster.append(str(id))
+			owners[owner] = true
 		if roster.size() == 4:
 			break
 	if roster.size() != 4:
@@ -282,7 +287,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	for profile in picked.get("theirs",[]):
 		var duplicate := false
 		for own in ours:
-			if own["id"] == profile["id"]:
+			if Accounts.owner_id(str(own["id"])) == Accounts.owner_id(str(profile["id"])):
 				duplicate = true
 		if not duplicate:
 			theirs.append(profile)
@@ -290,7 +295,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		for profile in World.ladder(c):
 			var used := false
 			for own in ours + theirs:
-				if own["id"] == profile["id"]:
+				if Accounts.owner_id(str(own["id"])) == Accounts.owner_id(str(profile["id"])):
 					used = true
 			if not used:
 				theirs.append(profile)

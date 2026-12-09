@@ -8,6 +8,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Life = preload("res://scripts/living_world.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const POPULATION := 1000
 const FLOOR := 400
 const PARTY_LIMIT := 4
@@ -47,6 +48,7 @@ static func ensure_world(career: Dictionary) -> void:
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
 		_seed_account_buyers(career, false)
+		Accounts.ensure_npcs(career)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
@@ -92,6 +94,7 @@ static func ensure_world(career: Dictionary) -> void:
 	Life.ensure(career)
 	career["age_model_migrated"] = true
 	_seed_account_buyers(career, true)
+	Accounts.ensure_npcs(career)
 
 # Seed once per save. Never rewrite historical match records in a migrated career.
 static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
@@ -145,7 +148,7 @@ static func rare_account_buyer_roll(rng: RandomNumberGenerator) -> bool:
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
 	var development := Attributes.ensure(career, "you")
-	return {"condition": Form.ensure(career,"you"), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": str(career.get("player_name", "ROOKIE")), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+	return {"condition": Form.ensure(career,"you"), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": Accounts.nickname(career), "account_id": Accounts.active_id(career), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).duplicate()
@@ -154,6 +157,13 @@ static func ladder(career: Dictionary) -> Array:
 		if int(a["elo"]) == int(b["elo"]):
 			return str(a["id"]) < str(b["id"])
 		return int(a["elo"]) > int(b["elo"]))
+	return entries
+
+static func account_ladder(career: Dictionary) -> Array:
+	var entries := ladder(career)
+	entries.append_array(Accounts.npc_profiles(career))
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	return entries
 
 static func stats(profile: Dictionary) -> Dictionary:
@@ -204,7 +214,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		rng.seed = seed_value
 	else:
 		rng.randomize()
-	var table := ladder(career)
+	var table := account_ladder(career)
 	var by_id := {}
 	var ranks := {}
 	for i in range(table.size()):
@@ -220,12 +230,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for id in party:
 		if fixed.size() >= PARTY_LIMIT + 1:
 			break
-		if not used.has(id) and by_id.has(id) and Rules.is_friend(career, str(id)):
+		var owner := Accounts.owner_id(str(id))
+		if not used.has(owner) and by_id.has(id) and not live.has(owner) and Rules.is_friend(career, str(id)):
 			fixed.append(by_id[id])
-			used[id] = true
+			used[owner] = true
 	var center := average(fixed)
 	var candidates: Array = []
 	var rare_candidates: Array = []
+	var smurfs: Array = []
 	var fixed_has_suspect := false
 	for p in fixed:
 		if potential_account_buyer(p):
@@ -238,8 +250,13 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		blocked[blocked_id] = true
 	for p in table:
 		var id := str(p["id"])
-		if not used.has(id) and not live.has(id) and not blocked.has(id) and (search_range < 0 or Rules.online_at(id, day, hour)):
-			if potential_account_buyer(p):
+		var owner := Accounts.owner_id(id)
+		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and (search_range < 0 or Rules.online_at(id, day, hour)):
+			if bool(p.get("is_alias", false)):
+				var gap := absf(float(p["elo"]) - center)
+				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
+					smurfs.append(p)
+			elif potential_account_buyer(p):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= ACCOUNT_BUYER_MAX_GAP and (search_range < 0 or gap <= float(search_range)):
 					rare_candidates.append(p)
@@ -264,6 +281,13 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	# Exactly one rare roll per successful ordinary lobby; never roll per slot.
 	if allow_rare and not rare_candidates.is_empty():
 		picked.append(rare_candidates[rng.randi_range(0, rare_candidates.size() - 1)])
+	if picked.is_empty() and not smurfs.is_empty() and rng.randf() < Accounts.NPC_MATCH_CHANCE:
+		var alias: Dictionary = smurfs[rng.randi_range(0, smurfs.size() - 1)]
+		var owner := Accounts.owner_id(str(alias["id"]))
+		var remaining: Array = pool.filter(func(p: Dictionary) -> bool: return p["id"] != owner)
+		if remaining.size() >= 9 - fixed.size():
+			picked.append(alias)
+			pool = remaining
 	for i in range(10 - fixed.size() - picked.size()):
 		var pick := rng.randi_range(0, pool.size() - 1)
 		picked.append(pool.pop_at(pick))
@@ -289,7 +313,7 @@ static func _snapshot(team: Array, ranks: Dictionary) -> Array:
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": str(p.get("career_life", {}).get("club", ""))})
+		out.append({"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -341,6 +365,8 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)
 	if profile.has("career_life"):
 		profile["career_life"]["peak_elo"] = maxi(int(profile["career_life"]["peak_elo"]), int(profile["elo"]))
+	if profile.has("peak_elo"):
+		profile["peak_elo"] = maxi(int(profile["peak_elo"]), int(profile["elo"]))
 	profile["matches"] = int(profile["matches"]) + 1
 	var history: Array = profile["history"]
 	history.append(entry)
@@ -373,11 +399,16 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	for is_ours in [true, false]:
 		for p in (lobby["ours"] if is_ours else lobby["theirs"]):
 			var id: String = p["id"]
-			if id != "you" and by_id.has(id):
-				_append(by_id[id], details[id], delta if is_ours else -delta)
-				Roles.experience(by_id[id], str(details[id].get("role", by_id[id]["preferred_role"])))
-				Form.update(by_id[id],"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
-				Attributes.practice(by_id[id], str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
+			var owner := Accounts.owner_id(id)
+			if id != "you" and by_id.has(owner):
+				var person: Dictionary = by_id[owner]
+				var record: Dictionary = Accounts.alias_record(career, id) if id != owner else person
+				if record.is_empty():
+					continue
+				_append(record, details[id], delta if is_ours else -delta)
+				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
+				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
+				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
@@ -387,24 +418,31 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
 	for day in range(int(s["last_day"]) + 1, today + 1):
 		Life.daily(career, day)
+		Accounts.daily(career, day)
 		_background_day(career, excluded if day == today else [], day)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
+	var excluded_owners := {}
+	for id in excluded + busy:
+		excluded_owners[Accounts.owner_id(str(id))] = true
 	var players: Array = []
+	var persons := {}
+	var aliases := Accounts.aliases_by_owner(career)
 	for p in career["faceit_players"]:
-		if excluded.has(p["id"]) or busy.has(p["id"]):
+		persons[p["id"]] = p
+		if excluded_owners.has(p["id"]):
 			continue
 		if Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)
 		else:
-			players.append(p)
+			players.append(Accounts.background_profile(career, p, day, aliases))
 	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
 	while players.size() % 10 != 0:
 		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
-		Form.update(rested,"REST",day,1.0,false,0,true)
+		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Every career day the rest of the ladder plays in nearby-rating groups.
 	for start in range(0, players.size() - 9, 10):
@@ -429,7 +467,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 		var won := rng.randf() < clampf(expected(ours, theirs) + performance_gap / 650.0, 0.12, 0.88)
 		var delta := reward(ours, theirs, won)
 		var deltas := Balance.npc_deltas(a, b, delta)
-		Life.social_match(a, b, won, rng)
+		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
+		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
+		Life.social_match(aa, bb, won, rng)
 		var rounds := rng.randi_range(16, 24)
 		var a_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
 		var b_kills := clampi(roundi(rounds * rng.randf_range(2.6, 4.2)), 0, rounds * 5)
@@ -439,15 +479,20 @@ static func _background_day(career: Dictionary, excluded: Array, day: int) -> vo
 			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
 			for i in range(5):
 				var entry := _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds)
-				_append(team[i], entry, int(deltas[str(team[i]["id"])]))
-				Form.update(team[i],"MATCH",day,float(entry["rating"]),bool(entry["won"]),rounds,true)
-				Roles.experience(team[i], str(team[i]["preferred_role"]), 0.1)
-				if int(team[i]["matches"]) % 20 == 0:
-					Attributes.practice(team[i], Attributes.MAPS[rng.randi_range(0, 4)], str(team[i]["preferred_role"]), 1.0, true)
+				var id := str(team[i]["id"])
+				var person: Dictionary = persons[Accounts.owner_id(id)]
+				var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
+				_append(record, entry, int(deltas[id]))
+				Form.update(person,"MATCH",day,float(entry["rating"]),bool(entry["won"]),rounds,true)
+				Roles.experience(person, str(person["preferred_role"]), 0.1)
+				if int(record["matches"]) % 20 == 0:
+					Attributes.practice(person, Attributes.MAPS[rng.randi_range(0, 4)], str(person["preferred_role"]), 1.0, true)
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":
 		return player_profile(career)
+	if id.begins_with("npc_alt_"):
+		return Accounts.npc_profile(career, id)
 	for p in career.get("faceit_players", []):
 		if p["id"] == id:
 			return p
@@ -458,7 +503,7 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 		return {}
 	var by_id := {}
 	var ranks := {}
-	var table := ladder(career)
+	var table := account_ladder(career)
 	for i in range(table.size()):
 		by_id[table[i]["id"]] = table[i]
 		ranks[table[i]["id"]] = i+1
@@ -467,9 +512,12 @@ static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	for side in range(2):
 		for old in previous.get("ours" if side == 0 else "theirs", []):
 			var id: String = old["id"]
-			if not by_id.has(id) or used.has(id) or Rules.is_blocked(career, id) or live_ids(career).has(id):
+			var owner := Accounts.owner_id(id)
+			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
 				return {}
-			used[id] = true
+			if not by_id.has(id) or used.has(owner) or Rules.is_blocked(career, id) or live_ids(career).has(owner):
+				return {}
+			used[owner] = true
 			teams[side].append(by_id[id])
 	if teams[0].size() != 5 or teams[1].size() != 5 or not used.has("you"):
 		return {}
@@ -483,7 +531,11 @@ static func live_ids(career: Dictionary) -> Array:
 	for game in career.get("live_faceit", {}).get("active", []):
 		var lobby: Dictionary = game.get("lobby", {})
 		for p in lobby.get("ours", []) + lobby.get("theirs", []):
-			ids.append(str(p["id"]))
+			var id := str(p["id"])
+			ids.append(id)
+			var owner := Accounts.owner_id(id)
+			if owner != id and not ids.has(owner):
+				ids.append(owner)
 	return ids
 
 

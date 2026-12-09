@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
@@ -86,6 +88,8 @@ static func sync_season(career: Dictionary) -> Dictionary:
 			archive.pop_front()
 	var baseline := {}
 	for p in career.get("faceit_players", []):
+		baseline[p["id"]] = int(p["elo"])
+	for p in Accounts.state(career)["npc"].values():
 		baseline[p["id"]] = int(p["elo"])
 	s = {"number": current, "own_start": int(career["elo"]), "npc_start": baseline, "matches_start": int(career["matches"]), "wins_start": int(career["wins"]), "archive": archive}
 	career["faceit_season"] = s

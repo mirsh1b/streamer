@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
@@ -123,10 +124,10 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 static func rankings(career: Dictionary) -> Array:
 	FaceitWorld.ensure_world(career)
 	var rows: Array = []
-	var table: Array = FaceitWorld.ladder(career)
+	var table: Array = FaceitWorld.account_ladder(career)
 	for i in range(table.size()):
 		var p: Dictionary = table[i]
 		var recent: Dictionary = FaceitWorld.stats(p)
 		var count := int(recent["count"])
-		rows.append({"age": int(p.get("development", {}).get("age", 0)), "id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"])), "level": FaceitRules.label(int(p["elo"])), "season_gain": FaceitRules.season_gain(career, p), "potential_account_buyer": FaceitWorld.potential_account_buyer(p, recent)})
+		rows.append({"age": int(p.get("development", {}).get("age", 0)), "id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"])), "level": FaceitRules.label(int(p["elo"])), "season_gain": FaceitRules.season_gain(career, p), "potential_smurf": Accounts.suspected(p, recent), "potential_account_buyer": FaceitWorld.potential_account_buyer(p, recent)})
 	return rows

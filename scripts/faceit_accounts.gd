@@ -1,0 +1,264 @@
+extends RefCounted
+
+const LIMIT := 3
+const START_ELO := 650
+const NPC_INITIAL := 24
+const NPC_LIMIT := 40
+const NPC_MATCH_CHANCE := 0.035
+const NICK_ROOTS := ["void", "haku", "mako", "stark", "silk", "naviq", "riven", "cinder", "mello", "qiro", "kest", "mizu", "zen", "revo", "lumen", "sain", "tempo", "vesper", "echo", "kairo", "jett", "tide", "rask", "nox", "drake", "astra", "frost", "skye"]
+const NICK_ENDINGS := ["", "x", "q", "7", "99", "ix", "zz", "on", "1k", "e", "v", "us", "17", "en", "r"]
+const ACCOUNT_KEYS := ["elo", "matches", "wins", "losses", "streak", "history", "faceit_history", "last_match", "stats_totals", "map_stats", "match_archive", "peak_elo", "faceit_season", "faceit_social"]
+
+static func _capture(c: Dictionary) -> Dictionary:
+	var data := {}
+	for key in ACCOUNT_KEYS:
+		if c.has(key):
+			var value = c[key]
+			data[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	return data
+
+static func _fresh() -> Dictionary:
+	return {"elo": START_ELO, "matches": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "faceit_history": [], "last_match": {}, "stats_totals": {}, "map_stats": {}, "match_archive": [], "peak_elo": START_ELO, "faceit_season": {}, "faceit_social": {"friends": []}}
+
+# Top-level account fields are the active account's live state. Inactive data
+# is copied on switch, so gameplay and existing save code need no parallel ledger.
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c.get("faceit_accounts", {})
+	if s.is_empty():
+		s = {"active": "main", "own": {"main": {"name": str(c.get("player_name", "ROOKIE")), "created": int(c.get("day", 1)), "data": {}}}, "npc": {}, "seeded": false, "minted_elo": 0}
+		c["faceit_accounts"] = s
+	return s
+
+static func active_id(c: Dictionary) -> String:
+	return str(state(c)["active"])
+
+static func nickname(c: Dictionary) -> String:
+	var s := state(c)
+	return str(s["own"][s["active"]]["name"])
+
+static func value(c: Dictionary, id: String, key: String, fallback = null):
+	var s := state(c)
+	if id == s["active"]:
+		return c.get(key, fallback)
+	return s["own"].get(id, {}).get("data", {}).get(key, fallback)
+
+static func primary(c: Dictionary, key: String, fallback = null):
+	return value(c, "main", key, fallback)
+
+static func valid_name(c: Dictionary, raw: String, exclude: String = "") -> bool:
+	var name := raw.strip_edges()
+	if name.length() < 2 or name.length() > 20:
+		return false
+	for i in range(name.length()):
+		var code := name.unicode_at(i)
+		if code < 32 or code == 127 or code in [0x2028, 0x2029, 0x202d, 0x202e]:
+			return false
+	var s := state(c)
+	for id in s["own"]:
+		if id != exclude and str(s["own"][id]["name"]).nocasecmp_to(name) == 0:
+			return false
+	for p in c.get("faceit_players", []):
+		if str(p["name"]).nocasecmp_to(name) == 0:
+			return false
+	for p in s["npc"].values():
+		if str(p["name"]).nocasecmp_to(name) == 0:
+			return false
+	return true
+
+static func rename_first(c: Dictionary, raw: String) -> bool:
+	if active_id(c) != "main" or int(c.get("matches", 0)) > 0 or not valid_name(c, raw, "main"):
+		return false
+	state(c)["own"]["main"]["name"] = raw.strip_edges()
+	return true
+
+static func switch(c: Dictionary, id: String) -> bool:
+	var s := state(c)
+	var previous := str(s["active"])
+	if previous == id or not s["own"].has(id):
+		return false
+	s["own"][previous]["data"] = _capture(c)
+	var data: Dictionary = s["own"][id]["data"]
+	for key in ACCOUNT_KEYS:
+		if data.has(key):
+			var v = data[key]
+			c[key] = v.duplicate(true) if v is Dictionary or v is Array else v
+	s["own"][id]["data"] = {}
+	s["active"] = id
+	return true
+
+static func create(c: Dictionary, raw: String) -> bool:
+	var s := state(c)
+	if s["own"].size() >= LIMIT or not valid_name(c, raw):
+		return false
+	var id := "alt_%d" % s["own"].size()
+	s["own"][id] = {"name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
+	return switch(c, id)
+
+static func owner_id(id: String) -> String:
+	# npc_alt_0123_1 -> npc_0123. No aliases are ever added to the identity database.
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size() == 4:
+			return "npc_" + parts[2]
+	return id
+
+static func owner(c: Dictionary, id: String) -> Dictionary:
+	var target := owner_id(id)
+	var players: Array = c.get("faceit_players", [])
+	var number := target.trim_prefix("npc_")
+	if target.begins_with("npc_") and number.is_valid_int():
+		var i := int(number)
+		if i >= 0 and i < players.size() and players[i]["id"] == target:
+			return players[i]
+	for p in players:
+		if p["id"] == target:
+			return p
+	return {}
+
+static func alias_record(c: Dictionary, id: String) -> Dictionary:
+	return state(c)["npc"].get(id, {})
+
+static func aliases_for(c: Dictionary, id: String) -> Array:
+	var result: Array = []
+	for a in state(c)["npc"].values():
+		if a["owner"] == id:
+			result.append(a)
+	return result
+
+static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator, established: bool) -> bool:
+	var s := state(c)
+	var existing := aliases_for(c, str(p["id"]))
+	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
+		return false
+	var id := "npc_alt_%s_%d" % [str(p["id"]).trim_prefix("npc_"), existing.size() + 1]
+	var name := ""
+	for attempt in range(30):
+		var candidate: String = NICK_ROOTS[rng.randi_range(0, NICK_ROOTS.size() - 1)] + NICK_ENDINGS[rng.randi_range(0, NICK_ENDINGS.size() - 1)]
+		if valid_name(c, candidate):
+			name = candidate
+			break
+	if name.is_empty():
+		return false
+	var elo := rng.randi_range(650, 1050) if established else START_ELO
+	var history: Array = []
+	if established:
+		for i in range(10):
+			var deaths := rng.randi_range(10, 16)
+			var kills := rng.randi_range(23, 30)
+			var rounds := rng.randi_range(20, 26)
+			history.append({"won": rng.randf() < 0.72, "kills": kills, "deaths": deaths, "headshots": roundi(kills * 0.5), "rounds": rounds, "damage": kills * 85 + 120, "rating": snappedf(rng.randf_range(1.25, 1.65), 0.01)})
+	s["npc"][id] = {"id": id, "owner": p["id"], "name": name, "elo": elo, "matches": history.size(), "history": history, "created": int(c.get("day", 1)), "peak_elo": elo}
+	s["minted_elo"] = int(s["minted_elo"]) + elo
+	return true
+
+static func _candidates(c: Dictionary) -> Array:
+	return c.get("faceit_players", []).filter(func(p: Dictionary) -> bool:
+		return int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
+
+static func ensure_npcs(c: Dictionary) -> void:
+	var s := state(c)
+	if bool(s["seeded"]):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 850219
+	var candidates := _candidates(c)
+	while s["npc"].size() < NPC_INITIAL and not candidates.is_empty():
+		var p: Dictionary = candidates.pop_at(rng.randi_range(0, candidates.size() - 1))
+		_create_npc(c, p, rng, true)
+	s["seeded"] = true
+
+static func daily(c: Dictionary, day: int) -> void:
+	var s := state(c)
+	if day % 7 != 0 or s["npc"].size() >= NPC_LIMIT:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = day * 95319 + 711
+	# 15% chance of one new alternate registration per world week.
+	if rng.randf() >= 0.15:
+		return
+	var candidates := _candidates(c)
+	if not candidates.is_empty():
+		_create_npc(c, candidates[rng.randi_range(0, candidates.size() - 1)], rng, false)
+
+static func npc_profile(c: Dictionary, id: String) -> Dictionary:
+	var record := alias_record(c, id)
+	if record.is_empty():
+		return {}
+	var p := owner(c, id)
+	if p.is_empty():
+		return {}
+	var view := p.duplicate()
+	for key in ["id", "name", "elo", "matches", "history"]:
+		view[key] = record[key]
+	view["account_created"] = record["created"]
+	view["is_alias"] = true
+	view["account_buyer"] = false
+	return view
+
+static func npc_profiles(c: Dictionary) -> Array:
+	var result: Array = []
+	for id in state(c)["npc"]:
+		var p := npc_profile(c, str(id))
+		if not p.is_empty():
+			result.append(p)
+	return result
+
+static func aliases_by_owner(c: Dictionary) -> Dictionary:
+	var out := {}
+	for a in state(c)["npc"].values():
+		var id := str(a["owner"])
+		if not out.has(id):
+			out[id] = []
+		out[id].append(a)
+	return out
+
+static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary) -> Dictionary:
+	var alternatives: Array = by_owner.get(p["id"], [])
+	if alternatives.is_empty():
+		return p
+	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100
+	if roll >= 20:
+		return p
+	var a: Dictionary = alternatives[roll % alternatives.size()]
+	return npc_profile(c, str(a["id"]))
+
+static func suspected(p: Dictionary, recent: Dictionary) -> bool:
+	# Observable signal, including talented legitimate newcomers; not an identity claim.
+	return p.get("id", "you") != "you" and int(p.get("elo", 0)) <= 1800 and int(p.get("matches", 0)) <= 100 and int(recent.get("count", 0)) >= 5 and float(recent.get("kd", 0.0)) >= 1.35 and float(recent.get("rating", -1.0)) >= 1.20
+
+static func investigation(c: Dictionary, id: String) -> Dictionary:
+	var social: Dictionary = c.get("faceit_social", {})
+	var investigations: Dictionary = social.get("account_investigations", {})
+	social["account_investigations"] = investigations
+	c["faceit_social"] = social
+	if not investigations.has(id):
+		investigations[id] = {"last_day": -100, "attempts": 0, "revealed": "", "reply": ""}
+	return investigations[id]
+
+static func encountered(c: Dictionary, id: String) -> bool:
+	var social: Dictionary = c.get("faceit_social", {})
+	return int(social.get("shared_matches", {}).get(id, {}).get("played", 0)) > 0 or int(social.get("rivals", {}).get(id, {}).get("played", 0)) > 0
+
+static func investigate(c: Dictionary, id: String, direct: bool) -> bool:
+	var social: Dictionary = c.get("faceit_social", {})
+	if id == "you" or not encountered(c, id) or id in social.get("blocked", []):
+		return false
+	if direct and (not id in social.get("friends", []) or id in social.get("muted", [])):
+		return false
+	var info := investigation(c, id)
+	var day := int(c.get("day", 1))
+	if day <= int(info["last_day"]) or not str(info["revealed"]).is_empty():
+		return false
+	info["last_day"] = day
+	info["attempts"] = int(info["attempts"]) + 1
+	var record := alias_record(c, id)
+	var trust := int(social.get("bonds", {}).get(id, {}).get("trust", 40))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s:%s:%d:%d" % [active_id(c), id, day, int(info["attempts"])]).hash()
+	var chance := clampf(0.10 + float(trust) * 0.006, 0.10, 0.70) if direct else 0.30
+	if not record.is_empty() and rng.randf() < chance:
+		info["revealed"] = record["owner"]
+		info["reply"] = "MAIN_DISCLOSED" if direct else "MAIN_FOUND"
+	else:
+		info["reply"] = "REFUSED" if direct else "NO_MATCH"
+	return true

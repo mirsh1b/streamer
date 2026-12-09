@@ -46,6 +46,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/role_system_test.gd
       - name: Validate social dialogue diversity and relationships
         run: timeout 90s godot --headless --path . --script res://tests/social_dialogue_test.gd
+      - name: Validate independent FACEIT accounts and NPC smurfs
+        run: timeout 120s godot --headless --path . --script res://tests/faceit_accounts_test.gd
       - name: Validate rare account-buyer matchmaking and persistence
         run: timeout 120s godot --headless --path . --script res://tests/account_buyer_test.gd
       - name: Validate FACEIT 2.0 rules
