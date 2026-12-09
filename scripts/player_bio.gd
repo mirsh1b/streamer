@@ -1,7 +1,6 @@
 extends RefCounted
 
-const Nicknames = preload("res://scripts/npc_nicknames.gd")
-const Streamers = preload("res://scripts/russian_streamers.gd")
+const Lore = preload("res://scripts/player_lore_catalog.gd")
 const VERIFIED = {
   "npc_0030": {
     "name": "donk",
@@ -143,9 +142,9 @@ const VERIFIED = {
   },
   "npc_0041": {
     "name": "device",
-    "ru": "Николай Ридтц — датский профессиональный игрок в Counter-Strike. Выступал ещё в Counter-Strike: Source, а затем в CS:GO и CS2.",
-    "en": "Nicolai Reedtz is a Danish professional Counter-Strike player. His career spans Counter-Strike: Source, CS:GO and CS2.",
-    "source": "https://liquipedia.net/counterstrike/Dev1ce"
+    "ru": "Николай Ридтц — датский снайпер, ставший четырёхкратным чемпионом Major в составе Astralis. Его достижения отмечены в профиле HLTV.",
+    "en": "Nicolai Reedtz is a Danish AWPer who won four Majors with Astralis. His achievements are documented on HLTV.",
+    "source": "https://www.hltv.org/player/7592/device"
   },
   "npc_0023": {
     "name": "broky",
@@ -185,9 +184,33 @@ const VERIFIED = {
   },
   "npc_0011": {
     "name": "neo",
-    "ru": "Филип Кубский — польский профессиональный игрок в Counter-Strike, известный под ником NEO.",
-    "en": "Filip Kubski is a Polish professional Counter-Strike player known as NEO.",
-    "source": "https://commons.wikimedia.org/wiki/File:Filip_%22NEO%22_Kubski_closeup.jpg"
+    "ru": "Филип Кубский — польский ветеран Counter-Strike. В составе Virtus.pro выиграл EMS One Katowice 2014, а в 2020 году вместе с TaZ создал команду HONORIS.",
+    "en": "Filip Kubski is a Polish Counter-Strike veteran. He won EMS One Katowice 2014 with Virtus.pro and co-founded HONORIS with TaZ in 2020.",
+    "source": "https://www.hltv.org/news/29658/neo-taz-reunite-in-honoris"
+  },
+  "npc_0036": {
+    "name": "apEX",
+    "ru": "Дан Мадесклер — французский игрок и капитан команды. К концу 2025 года выиграл четыре Major: в Клуж-Напоке, Париже, Остине и Будапеште.",
+    "en": "Dan Madesclaire is a French player and in-game leader. By the end of 2025 he had won four Majors: Cluj-Napoca, Paris, Austin and Budapest.",
+    "source": "https://www.hltv.org/news/43476/after-winning-his-fourth-major-apex-sets-new-targets"
+  },
+  "npc_0342": {
+    "name": "rain",
+    "ru": "Ховард Нюгор — норвежский игрок в Counter-Strike. Выиграл PGL Major Antwerp 2022 с FaZe и получил награду MVP турнира.",
+    "en": "Håvard Nygaard is a Norwegian Counter-Strike player. He won PGL Major Antwerp 2022 with FaZe and earned its MVP award.",
+    "source": "https://www.hltv.org/news/33884/rain-claims-pgl-major-antwerp-mvp-award"
+  },
+  "npc_0012": {
+    "name": "TaZ",
+    "ru": "Виктор Войтас — польский ветеран Counter-Strike. В 2014 году выиграл Major в Катовице вместе с Virtus.pro.",
+    "en": "Wiktor Wojtas is a Polish Counter-Strike veteran. In 2014 he won the Katowice Major with Virtus.pro.",
+    "source": "https://www.hltv.org/news/35890/taz-announces-retirement-from-competitive-counter-strike"
+  },
+  "npc_0331": {
+    "name": "Tarik",
+    "ru": "Тарик Челик выиграл ELEAGUE Major Boston 2018 в составе Cloud9. HLTV признал его самым ценным игроком турнира.",
+    "en": "Tarik Celik won ELEAGUE Major Boston 2018 with Cloud9. HLTV named him the tournament MVP.",
+    "source": "https://www.hltv.org/news/22638/tarik-claims-eleague-major-mvp-award"
   }
 }
 const CUSTOM_FICTION = {
@@ -208,12 +231,6 @@ const CUSTOM_FICTION = {
     "en": "apex_snow entered competitive CS through small online tournaments. His goal is to become a reliable teammate trusted in decisive rounds."
   }
 }
-const ORIGINS_RU = ["Начал играть с друзьями в школьные годы.","Попал в первые миксы через открытые любительские турниры.","Долго тренировался в одиночку, прежде чем найти постоянный состав.","Увлёкся соревновательной игрой после просмотра крупного турнира.","Первые командные матчи провёл в небольшой любительской лиге.","Собрал первый состав с товарищами по матчмейкингу.","Начал свой путь с небольшого игрового клуба.","Поначалу совмещал игру с учёбой и тренировался по вечерам."]
-const ORIGINS_EN = ["Started playing with school friends.","Entered early mixes through open amateur tournaments.","Practised alone before finding a regular roster.","Got into competitive play after watching a major tournament.","Played his first team matches in a small amateur league.","Built his first roster with matchmaking friends.","Started out in a small gaming club.","Initially balanced studies with evening practice."]
-const HABITS_RU = ["Любит пересматривать свои демки.","Собирает заметки о соперниках.","Предпочитает спокойную подготовку перед матчами.","Ставит себе небольшие цели на каждую тренировку.","Часто экспериментирует с новыми позициями.","Особенно ценит сыгранность постоянного состава.","Предпочитает тренировать слабые стороны, а не только любимые карты.","Следит за тактиками сильных команд."]
-const HABITS_EN = ["Likes reviewing his demos.","Keeps notes on opponents.","Prefers quiet preparation before matches.","Sets small goals for each practice.","Often experiments with new positions.","Values a settled roster.","Works on weaknesses rather than only favourite maps.","Follows the tactics of stronger teams."]
-const ROLE_RU = {"ENTRY":"Стремится открывать раунды и создавать пространство.","AWP":"Развивает снайперскую игру и выбор позиций.","SUPPORT":"Предпочитает помогать команде гранатами и разменами.","RIFLER":"Работает над стабильными дуэлями и контролем карты.","IGL":"Интересуется командной тактикой и решениями в раунде."}
-const ROLE_EN = {"ENTRY":"Aims to open rounds and create space.","AWP":"Develops sniper play and positioning.","SUPPORT":"Prefers supporting teammates with utility and trades.","RIFLER":"Works on consistent duels and map control.","IGL":"Focuses on team tactics and round decisions."}
 
 static func describe(p: Dictionary, language: String = "ru") -> Dictionary:
 	var ru := language == "ru"
@@ -225,16 +242,9 @@ static func describe(p: Dictionary, language: String = "ru") -> Dictionary:
 	if VERIFIED.has(id):
 		var entry: Dictionary = VERIFIED[id]
 		return {"kind":"VERIFIED","text":entry["ru" if ru else "en"],"source":entry["source"]}
-	if Nicknames.REAL_PROFILES.has(id) or not Streamers.lookup_profile(id).is_empty():
-		return {"kind":"PENDING_REAL","text":"Реальный публичный игровой профиль. Биография уточняется по открытым источникам." if ru else "Real public gaming profile. Biography awaits source verification."}
+	var reference := Lore.reference(id,ru)
+	if not reference.is_empty():
+		return reference
 	if CUSTOM_FICTION.has(id):
 		return {"kind":"FICTION","text":CUSTOM_FICTION[id]["ru" if ru else "en"]}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (id+"/biography-v1").hash()
-	var origins: Array = ORIGINS_RU if ru else ORIGINS_EN
-	var habits: Array = HABITS_RU if ru else HABITS_EN
-	var roles: Dictionary = ROLE_RU if ru else ROLE_EN
-	var origin: String = origins[rng.randi_range(0,origins.size()-1)]
-	var habit: String = habits[rng.randi_range(0,habits.size()-1)]
-	var role: String = str(p.get("preferred_role","RIFLER"))
-	return {"kind":"FICTION","text":origin+" "+str(roles.get(role,roles["RIFLER"]))+" "+habit}
+	return {"kind":"FICTION","text":Lore.fictional(id,ru)}

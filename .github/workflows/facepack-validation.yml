@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/player_bio.gd'
+      - 'scripts/player_lore_catalog.gd'
       - 'scripts/visual_assets.gd'
       - 'scripts/profile_layout.gd'
       - 'data/facepack_sources.json'
@@ -38,6 +39,7 @@ jobs:
           grep -F 'PASS: verified and fictional biography separation' /tmp/facepack-test.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/facepack-test.log; then exit 1; fi
   build-optional-facepack:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
