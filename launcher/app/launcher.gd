@@ -66,6 +66,8 @@ func _ready() -> void:
 	if confirm_index>=0 and args.size()>confirm_index+1:
 		await get_tree().process_frame
 		SelfUpdate.confirm(args[confirm_index+1])
+		settings.erase("self_failed_number")
+		_save_settings()
 		status.text = "Лаунчер обновлён"
 	if "--preview" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
@@ -99,7 +101,7 @@ func periodic_check() -> void:
 	if busy or _game_running(): return
 	if _self_supported():
 		await check_self()
-		if auto_self and self_available():
+		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):
 			await install_self()
 			if busy: return
 	if auto_update and not busy: await check_remote()
@@ -397,6 +399,8 @@ func check_self(manual: bool = false) -> bool:
 			var parsed = JSON.parse_string(response[3].get_string_from_utf8())
 			if SelfUpdate.valid(parsed): self_remote = parsed
 	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
+	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
+		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
 	if manual: status.text = self_status
 	busy = false
 	refresh()

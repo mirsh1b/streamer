@@ -71,11 +71,25 @@ static func start_target(target: String, headless: bool, token: String = "") -> 
 	if not token.is_empty(): args.append_array(["--","--confirm-launcher-update",token])
 	return OS.create_process(target,args)
 
+# The previous launcher is our parent, not a Godot-created child.
+# OS.is_process_running only tracks children on Windows. Wait-Process opens
+# a native process handle, and never terminates the previous process.
+static func wait_parent(pid: int) -> bool:
+	var ps := OS.get_environment("SystemRoot").replace("\\","/").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
+	if not FileAccess.file_exists(ps): return false
+	var command := "try { Wait-Process -Id %d -Timeout 30 -ErrorAction Stop } catch { if (Get-Process -Id %d -ErrorAction SilentlyContinue) { exit 1 } }; exit 0" % [pid,pid]
+	return OS.execute(ps,PackedStringArray(["-NoProfile","-NonInteractive","-Command",command]))==0
+
 static func wait_exit(pid: int, timeout: int) -> bool:
 	var end := Time.get_ticks_msec()+timeout
 	while OS.is_process_running(pid) and Time.get_ticks_msec()<end:
 		OS.delay_msec(100)
 	return not OS.is_process_running(pid)
+
+static func mark_failed(m: Dictionary) -> void:
+	var settings := U.read("user://settings.json")
+	settings["self_failed_number"] = int(m.get("number",0))
+	U.atomic_write("user://settings.json",settings)
 
 static func restore(target: String, previous: String, headless: bool) -> bool:
 	# Keep the old binary if the new process is still locking its file.
@@ -98,14 +112,16 @@ static func apply(token: String) -> int:
 	var previous := backup(target,token)
 	if not verified(part,m) or FileAccess.file_exists(previous):
 		return finish(token,false,"Staged file rejected; original unchanged")
-	if not wait_exit(parent,30000):
+	if not wait_parent(parent):
 		return finish(token,false,"Original launcher is still running; retry")
 	if FileAccess.get_sha256(target)!=str(j["old_sha"]):
 		return finish(token,false,"Original changed; retry update")
 	if DirAccess.rename_absolute(target,previous)!=OK:
+		mark_failed(m)
 		start_target(target,headless)
 		return finish(token,false,"Cannot move original; check folder permissions")
 	if DirAccess.rename_absolute(part,target)!=OK:
+		mark_failed(m)
 		var recovered := false if FileAccess.file_exists(target) else restore(target,previous,headless)
 		return finish(token,false,"Replacement failed; original restored" if recovered else "Replacement failed; backup retained: "+previous)
 	# The new executable must confirm its own hash after building the UI.
@@ -119,5 +135,6 @@ static func apply(token: String) -> int:
 	if pid>0 and OS.is_process_running(pid):
 		OS.kill(pid)
 		wait_exit(pid,5000)
+	mark_failed(m)
 	var recovered := restore(target,previous,headless)
 	return finish(token,false,"New launcher failed; original restored" if recovered else "New launcher failed; backup retained: "+previous)
