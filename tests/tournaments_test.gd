@@ -17,7 +17,15 @@ func _initialize() -> void:
 	assert(Rules.social(c)["country"] == "EU")
 	assert(Rules.SERVERS.size() == 1 and Rules.REGIONS.size() == 1)
 	var s := Cups.state(c)
-	assert(Cups.rankings(c).size() == 9)
+	var expected_tags := {}
+	for division in Data.scene_rosters():
+		for team in division["teams"]:
+			expected_tags[str(team["tag"])] = true
+	var rankings := Cups.rankings(c)
+	assert(rankings.size() == expected_tags.size())
+	for row in rankings:
+		assert(expected_tags.erase(str(row["tag"])), "Missing or duplicate club in rankings.")
+	assert(expected_tags.is_empty())
 	c["day"] = 6
 	Cups.advance(c)
 	assert(s["archive"].size() == 3)
@@ -71,7 +79,18 @@ func _initialize() -> void:
 	for row in event_maps:
 		assert(row["event"] == recorded[0]["event"])
 	var restored_stats: Dictionary = JSON.parse_string(JSON.stringify(c))
-	assert(ProStats.rankings(ProStats.filtered(restored_stats)) == ranked)
+	var restored_ranked := ProStats.rankings(ProStats.filtered(restored_stats))
+	assert(restored_ranked.size() == ranked.size())
+	for i in range(ranked.size()):
+		var original: Dictionary = ranked[i]
+		var restored_row: Dictionary = restored_ranked[i]
+		assert(original.size() == restored_row.size())
+		for key in original:
+			assert(restored_row.has(key))
+			if original[key] is float:
+				assert(is_equal_approx(float(original[key]), float(restored_row[key])), "Round-trip metric: " + str(key))
+			else:
+				assert(original[key] == restored_row[key], "Round-trip field: " + str(key))
 	var paid := 0
 	for club in s["clubs"].values():
 		paid += int(club["prize"])

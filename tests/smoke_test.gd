@@ -82,7 +82,12 @@ func _initialize() -> void:
 		assert(int(lobby["gain"]) - int(lobby["loss"]) == 50)
 	assert(wide_count > 0, "Wide matchmaking should be possible.")
 	assert(FaceitWorld.reward(1800, 2000, true) > FaceitWorld.reward(2000, 1800, true))
-	var party_lobby := FaceitWorld.make_lobby(world_career, ["npc_0000", "npc_0001", "npc_0002"], "ANCIENT", 77)
+	var party := ["npc_0000", "npc_0001", "npc_0002"]
+	assert(FaceitWorld.make_lobby(world_career, party, "ANCIENT", 77).is_empty(), "High-Elo player must not boost starter friends.")
+	# Return from the elite matchmaking probe to an Elo compatible with the party.
+	world_career["elo"] = 1000
+	var party_lobby := FaceitWorld.make_lobby(world_career, party, "ANCIENT", 77)
+	assert(not party_lobby.is_empty(), "Compatible starter party must find a lobby.")
 	assert(party_lobby["ours"][1]["id"] == "npc_0000" and party_lobby["ours"][2]["id"] == "npc_0001")
 	var faceit_result := simulator.simulate_match(world_career, "ANCIENT", 77, party_lobby)
 	assert(int(faceit_result["elo_delta"]) == int(party_lobby["gain"] if faceit_result["won"] else party_lobby["loss"]))
