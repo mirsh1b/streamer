@@ -15,7 +15,7 @@ const ROOTS := ["aero", "koi", "mizu", "nox", "rune", "vex", "kest", "taro", "si
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("npc_generations", {}) if c.get("npc_generations", {}) is Dictionary else {}
-	Schema.fill(s, {"next_id": FIRST_ID, "last_review": 0, "retired": {}, "retired_aliases": {}, "retired_count": 0, "newcomers": 0, "elo_removed": 0, "elo_added": 0, "news": [], "schema": 1})
+	Schema.fill(s, {"next_id": FIRST_ID, "last_review": 0, "retired": {}, "retired_aliases": {}, "retired_count": 0, "newcomers": 0, "elo_removed": 0, "elo_added": 0, "elo_recycled": 0, "news": [], "schema": 1})
 	if int(s["next_id"]) < FIRST_ID:
 		s["next_id"] = FIRST_ID
 	c["npc_generations"] = s
@@ -31,7 +31,20 @@ static func archived(c: Dictionary, id: String) -> Dictionary:
 
 static func ledger_adjustment(c: Dictionary) -> int:
 	var s: Dictionary = c.get("npc_generations", {})
-	return int(s.get("elo_removed", 0)) - int(s.get("elo_added", 0))
+	return int(s.get("elo_removed", 0)) - int(s.get("elo_added", 0)) - int(s.get("elo_recycled", 0))
+
+# Return retired rating to active competition gradually, only through earned wins.
+# Never create more rating than the net amount removed by generation turnover.
+static func recycle_win(c: Dictionary, deltas: Dictionary, winners: Array) -> void:
+	var s := state(c)
+	var available := maxi(0, ledger_adjustment(c))
+	for p in winners:
+		if available <= 0: break
+		var id := str(p["id"])
+		if Accounts.owner_id(id) != id or int(deltas.get(id,0)) <= 0: continue
+		deltas[id] = int(deltas[id]) + 1
+		s["elo_recycled"] = int(s["elo_recycled"]) + 1
+		available -= 1
 
 static func retirement_probability(age: int, professional: bool, skill: float) -> float:
 	var minimum := 33 if professional else 28
