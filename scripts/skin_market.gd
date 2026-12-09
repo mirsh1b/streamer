@@ -2,6 +2,8 @@ extends RefCounted
 # In-game money only. All NPC trading occurs in the daily simulation, never in UI.
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const Data = preload("res://scripts/game_data.gd")
+const Peer = preload("res://scripts/skin_peer_market.gd")
+const Traits = preload("res://scripts/skin_personality.gd")
 const CAP := 2.5
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -34,6 +36,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("transactions") is float and not s.get("transactions") is int: s["transactions"] = 0
 	if not s.get("prices") is Dictionary: s["prices"] = {}
 	if not s.get("flow") is Dictionary: s["flow"] = {}
+	Peer.init(s,int(c.get("day",1)))
 	c["skin_market"] = s
 	return s
 
@@ -47,7 +50,9 @@ static func clean(raw: Variant) -> Array:
 	return result
 
 static func price_in(s: Dictionary,id: String) -> int:
-	return int(s.get("prices",{}).get(id,item(id).get("price",0)))
+	var prices: Dictionary = s.get("prices",{})
+	if prices.has(id): return int(prices[id])
+	return int(item(id).get("price",0))
 
 static func price(c: Dictionary,id: String) -> int:
 	return price_in(c.get("skin_market",{}),id)
@@ -177,6 +182,7 @@ static func _npc_buy(s: Dictionary,f: Dictionary,id: String,day: int,owner: Stri
 	f["spent_skin"] = int(f["spent_skin"])+price
 	f["value"] = int(f["value"])+price
 	ids.append(id)
+	f["costs"][id] = price
 	_record(s,day,owner,id,price,true)
 	return true
 
@@ -185,6 +191,8 @@ static func _npc_sell(s: Dictionary,f: Dictionary,id: String,day: int,owner: Str
 	var price := floori(float(price_in(s,id))*0.95)
 	if not ids.has(id) or not _return(s,id,price): return false
 	ids.erase(id)
+	f["costs"].erase(id)
+	if str(s["listings"].get(owner,{}).get("id",""))==id: s["listings"].erase(owner)
 	f["balance"] = int(f["balance"])+price
 	f["sold_skin"] = int(f["sold_skin"])+price
 	f["value"] = maxi(0,int(f["value"])-price_in(s,id))
@@ -221,7 +229,9 @@ static func _seed(c: Dictionary,s: Dictionary,p: Dictionary,day: int) -> Diction
 	var owner := str(p["id"])
 	var records: Dictionary = s["npc"]
 	var old: Dictionary = records.get(owner,{}) if records.get(owner,{}) is Dictionary else {}
-	if int(old.get("finance_version",0))==FINANCE_VERSION: return old
+	if int(old.get("finance_version",0))==FINANCE_VERSION:
+		Traits.ensure(s,p,old,day)
+		return old
 	var rng := _rng(owner)
 	var ids := clean(old.get("ids",[]))
 	var prior_value := value(ids,c)
@@ -232,6 +242,7 @@ static func _seed(c: Dictionary,s: Dictionary,p: Dictionary,day: int) -> Diction
 	var other_goal := str(["PC","HOME","TRAVEL","RESERVE"][rng.randi_range(0,3)])
 	var f := {"finance_version":FINANCE_VERSION,"ids":ids,"value":prior_value,"balance":opening,"opening":opening,"salary":0,"prizes":0,"other_income":0,"living":0,"goals_spent":0,"spent_skin":0,"sold_skin":0,"unmet":0,"seen_wages":_earned(p,"wages"),"seen_prizes":_earned(p,"prizes"),"recent_salary":0,"last_day":day,"next_day":day+1+rng.randi_range(0,6),"style":style,"favorite":favorite,"wish":"","wish_until":day,"life_goal":other_goal,"goal_cost":rng.randi_range(500,3500),"goal_day":day+30+rng.randi_range(0,60)}
 	records[owner] = f
+	Traits.ensure(s,p,f,day)
 	# New careers start without cash or skins. Existing collections remain intact.
 	_wish(s,p,f,rng,day)
 	return f
@@ -243,7 +254,7 @@ static func bootstrap(c: Dictionary,day: int = -1) -> void:
 		if p is Dictionary and not str(p.get("id","")).is_empty() and not p.has("retired_day"):
 			_seed(c,s,p,today)
 
-static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: int) -> void:
+static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: int,listing_index: Dictionary) -> void:
 	var elapsed := day-int(f["last_day"])
 	if elapsed<=0: return
 	var owner := str(p["id"])
@@ -263,18 +274,22 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	f["other_income"] = int(f["other_income"])+external
 	f["balance"] = int(f["balance"])+wage_delta+prize_delta+external
 	var daily_cost := 8+floori(float(elo)/400.0)+floori(float(f["recent_salary"])*0.045)
-	var lifestyle := 0.8 if f["style"]=="SAVER" else (1.15 if f["style"]=="COLLECTOR" else 1.0)
+	var lifestyle := float(Traits.LIVING.get(f["style"],1.0))
 	var due := roundi(float(daily_cost*elapsed)*lifestyle)
 	var paid := mini(int(f["balance"]),due)
 	f["balance"] = int(f["balance"])-paid
 	f["living"] = int(f["living"])+paid
 	f["unmet"] = int(f["unmet"])+due-paid
 	f["last_day"] = day
+	var reserve := daily_cost*int(Traits.RESERVE.get(f["style"],28))
+	f["reserve"] = reserve
 	# Most daily updates stop here. Only ~1/7 of NPCs evaluate purchases per day.
 	if day<int(f["next_day"]): return
 	var rng := _rng(owner,day)
 	f["next_day"] = day+5+rng.randi_range(0,4)
-	var reserve := daily_cost*(45 if f["style"]=="SAVER" else (14 if f["style"]=="COLLECTOR" else 28))
+	Traits.evolve(p,f,rng,day)
+	reserve = daily_cost*int(Traits.RESERVE.get(f["style"],28))
+	f["reserve"] = reserve
 	if int(f["balance"])<daily_cost*5 and not f["ids"].is_empty():
 		var lowest := str(f["ids"][0])
 		for raw in f["ids"]:
@@ -287,20 +302,22 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 		if f["life_goal"]!="RESERVE" and int(f["balance"])>=reserve+cost and rng.randf()<0.60:
 			f["balance"] = int(f["balance"])-cost
 			f["goals_spent"] = int(f["goals_spent"])+cost
-			f["life_goal"] = str(["PC","HOME","TRAVEL","RESERVE"][rng.randi_range(0,3)])
-			f["goal_cost"] = rng.randi_range(500,3500)
+			Traits.new_goal(f,rng)
+		elif f["life_goal"]=="RESERVE" and int(f["balance"])>=reserve+cost:
+			Traits.new_goal(f,rng)
 		f["goal_day"] = day+30+rng.randi_range(0,60)
 	var wish := str(f["wish"])
 	if wish.is_empty() or day>=int(f["wish_until"]) or f["ids"].has(wish):
 		_wish(s,p,f,rng,day)
 		wish = str(f["wish"])
-	var probability := 0.16 if f["style"]=="SAVER" else (0.70 if f["style"]=="COLLECTOR" else 0.38)
+	var probability := float(Traits.SPEND.get(f["style"],0.38))
 	var free_cash := maxi(0,int(f["balance"])-reserve)
-	if not wish.is_empty() and free_cash>=price_in(s,wish) and rng.randf()<probability:
-		if _npc_buy(s,f,wish,day,owner): _wish(s,p,f,rng,day)
+	if not wish.is_empty() and free_cash>=floori(float(price_in(s,wish))*0.95) and rng.randf()<probability:
+		if Peer.match_listing(c,s,f,owner,wish,day,listing_index) or (free_cash>=price_in(s,wish) and _npc_buy(s,f,wish,day,owner)):
+			_wish(s,p,f,rng,day)
 	elif f["ids"].size()>1 and rng.randf()<0.035:
-		# Rare collection rotation returns real stock to the exchange.
-		_npc_sell(s,f,str(f["ids"][rng.randi_range(0,f["ids"].size()-1)]),day,owner)
+		# Rotate through peer listings; the exchange still provides emergency liquidity.
+		if not s["listings"].has(owner): Peer.publish(s,p,f,day,rng,true)
 
 # Daily clearing: actual net trades and available stock drive bounded prices.
 static func _reprice(s: Dictionary,day: int) -> void:
@@ -321,13 +338,29 @@ static func _reprice(s: Dictionary,day: int) -> void:
 static func advance(c: Dictionary,day: int) -> void:
 	var s := state(c)
 	if day<=int(s.get("finance_day",s.get("price_day",0))): return
+	var active := {}
 	for p in c.get("faceit_players",[]):
-		if not p is Dictionary or str(p.get("id","")).is_empty() or p.has("retired_day"): continue
+		if p is Dictionary and not str(p.get("id","")).is_empty() and not p.has("retired_day"):
+			active[str(p["id"])] = p
+	var listing_index := Peer.index(s,active,day)
+	for owner in active:
+		var p: Dictionary = active[owner]
 		var f := _seed(c,s,p,day-1)
-		_tick(c,s,p,f,day)
+		_tick(c,s,p,f,day,listing_index)
+		if day>=int(f["listing_day"]):
+			var rng := _rng(str(owner),day+100000)
+			f["listing_day"] = day+7+rng.randi_range(0,7)
+			if not s["listings"].has(owner): Peer.publish(s,p,f,day,rng)
 	_reprice(s,day)
-	for f in s["npc"].values():
-		if f is Dictionary: f["value"] = value(f.get("ids",[]),c)
+	# All quotes exist after clearing. One lookup per active holding; retired
+	# inventories are repriced only when read, not on every future day.
+	var quotes: Dictionary = s["prices"]
+	for owner in active:
+		var f: Dictionary = s["npc"][owner]
+		var total := 0
+		for key in f["ids"]: total += int(quotes.get(key,0))
+		f["value"] = total
+	Peer.daily_offer(c,s,active,day)
 	s["finance_day"] = day
 
 # Public views never generate items, change balances or reveal alt identities.
@@ -348,6 +381,6 @@ static func inventory(c: Dictionary,p: Dictionary, public_view: bool = true) -> 
 static func bonus(c: Dictionary,p: Dictionary,public_view: bool = true) -> float:
 	if str(p.get("id","you"))=="you": return respect_value(value(inventory(c,p,public_view),c))
 	var record := finance(c,p)
-	if record.has("value"): return respect_value(int(record["value"]))
+	if record.has("value") and not p.has("retired_day"): return respect_value(int(record["value"]))
 	var ids: Variant = record.get("ids",[])
 	return respect_value(value(ids,c)) if ids is Array else 0.0

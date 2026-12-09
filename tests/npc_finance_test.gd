@@ -17,7 +17,7 @@ func _initialize() -> void:
 	for f in s["npc"].values():
 		wish_ids[str(f["wish"])]=true
 		styles[str(f["style"])]=true
-	assert(wish_ids.size()>15 and styles.size()==3)
+	assert(wish_ids.size()>15 and styles.size()==6)
 	var before_stock: Dictionary = s["stock"].duplicate()
 	var initial_owned := {}
 	for f in s["npc"].values():
@@ -51,6 +51,8 @@ func _initialize() -> void:
 		total_cash += int(f["balance"])
 		total_value += int(f["value"])
 	assert(int(s["transactions"])>initial)
+	assert(int(s["direct_count"])>0)
+	assert(s["listings"].size()<=1030)
 	for row in Catalog.ITEMS:
 		var key := str(row["id"])
 		assert(Market.price(c,key)>=maxi(1,roundi(float(row["price"])*0.5)))

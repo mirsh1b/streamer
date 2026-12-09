@@ -8,6 +8,8 @@ on:
       - 'scripts/faceit_ui.gd'
       - 'tests/skin_market_test.gd'
       - 'tests/npc_finance_test.gd'
+      - 'tests/skin_peer_test.gd'
+      - 'tests/npc_finance_endurance_test.gd'
       - 'scripts/living_world.gd'
       - 'scripts/main.gd'
       - '.github/workflows/skin-market-validation.yml'
@@ -35,3 +37,9 @@ jobs:
           timeout 120s godot --headless --path . --script res://tests/npc_finance_test.gd 2>&1 | tee finance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' finance.log; then exit 1; fi
           grep -F 'PASS: NPC finance accounting' finance.log
+          timeout 90s godot --headless --path . --script res://tests/skin_peer_test.gd 2>&1 | tee peer.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' peer.log; then exit 1; fi
+          grep -F 'PASS: peer trade' peer.log
+          timeout 240s godot --headless --path . --script res://tests/npc_finance_endurance_test.gd 2>&1 | tee endurance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' endurance.log; then exit 1; fi
+          grep -F 'PASS: ten-year economy' endurance.log
