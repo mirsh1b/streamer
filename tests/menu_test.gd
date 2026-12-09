@@ -2,7 +2,6 @@ extends SceneTree
 
 const SaveScript = preload("res://scripts/save_manager.gd")
 const Settings = preload("res://scripts/game_settings.gd")
-const Menu = preload("res://scenes/menu.tscn")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -51,7 +50,7 @@ func _run() -> void:
 	prefs["volume"] = 35
 	assert(Settings.save_settings(prefs, settings_file))
 	assert(Settings.load_settings(settings_file) == prefs)
-	var menu := Menu.instantiate() as Control
+	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
 	menu.set("settings_path", settings_file)
 	var ui_prefs_file := folder.path_join("ui.cfg")
 	menu.set("preferences_path", ui_prefs_file)
