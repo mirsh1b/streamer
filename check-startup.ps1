@@ -12,8 +12,16 @@ if (-not $Godot) {
     }
 }
 if (-not $Godot) {
-    Write-Host 'Set GODOT_EXE or pass -Godot "C:\path\Godot_v4.7.2-stable_win64_console.exe".'
-    exit 2
+    $local = Get-ChildItem -LiteralPath $root -Filter 'Godot*.exe' -File | Sort-Object Name | Select-Object -First 1
+    if ($local) { $Godot = $local.FullName }
+}
+if (-not $Godot) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object System.Windows.Forms.OpenFileDialog
+    $dialog.Title = 'Select your Godot executable'
+    $dialog.Filter = 'Godot executable (*.exe)|*.exe'
+    if ($dialog.ShowDialog() -ne 'OK') { exit 2 }
+    $Godot = $dialog.FileName
 }
 if (Test-Path -LiteralPath $Godot -PathType Leaf) {
     $Godot = (Resolve-Path -LiteralPath $Godot).Path
@@ -22,9 +30,16 @@ if (Test-Path -LiteralPath $Godot -PathType Leaf) {
     if (-not $command) { Write-Host 'Godot executable not found.'; exit 2 }
     $Godot = $command.Source
 }
-$report = Join-Path $root 'test-output'
+$gameExe = $Godot
+if ($Godot -notmatch '_console\.exe$') {
+    $console = $Godot -replace '\.exe$', '_console.exe'
+    if (Test-Path -LiteralPath $console -PathType Leaf) { $Godot = $console }
+}
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+$report = Join-Path $root "test-output\startup-$stamp"
 New-Item -ItemType Directory -Force -Path $report | Out-Null
-$bad = 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Failed to instantiate an autoload|Failed to create an autoload|Assertion failed'
+New-Item -ItemType File -Force -Path (Join-Path $root 'test-output\.gdignore') | Out-Null
+$bad = 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Failed to instantiate an autoload|Failed to create an autoload|Assertion failed|Failed to load resource|has no resource loaders'
 function Test-Step {
     param([string]$Name,[string[]]$Arguments,[string]$PassMarker,[int]$TimeoutSeconds)
     $out = Join-Path $report "$Name.stdout.log"
@@ -37,7 +52,7 @@ function Test-Step {
         return $false
     }
     $p.WaitForExit()
-    $log = (Get-Content -LiteralPath $out -Raw) + "`n" + (Get-Content -LiteralPath $err -Raw)
+    $log = [string](Get-Content -LiteralPath $out -Raw) + "`n" + [string](Get-Content -LiteralPath $err -Raw)
     if ($p.ExitCode -ne 0 -or $log -match $bad -or ($PassMarker -and -not $log.Contains($PassMarker))) {
         Write-Host "FAIL: $Name (exit $($p.ExitCode))"
         Write-Host $log
@@ -46,16 +61,56 @@ function Test-Step {
     Write-Host "PASS: $Name"
     return $true
 }
-if (-not (Test-Step -Name 'engine' -Arguments @('--version') -PassMarker '' -TimeoutSeconds 20)) { exit 1 }
-if (-not (Test-Step -Name 'import' -Arguments @('--headless','--editor','--path','.','--quit') -PassMarker '' -TimeoutSeconds 180)) { exit 1 }
-if (-not (Test-Step -Name 'compile' -Arguments @('--headless','--path','.','--script','res://tests/compile_all.gd') -PassMarker 'PASS: all production scripts loaded' -TimeoutSeconds 120)) { exit 1 }
-if (-not (Test-Step -Name 'save-recovery' -Arguments @('--headless','--path','.','--script','res://tests/save_recovery_boot_test.gd') -PassMarker 'PASS: independent save autoload' -TimeoutSeconds 60)) { exit 1 }
-if (-not (Test-Step -Name 'menu-boot' -Arguments @('--headless','--path','.','--script','res://tests/menu_boot_test.gd') -PassMarker 'PASS: main menu boot' -TimeoutSeconds 60)) { exit 1 }
-if ($Deep) {
-    if (-not (Test-Step -Name 'career-startup' -Arguments @('--headless','--path','.','--script','res://tests/startup_test.gd') -PassMarker 'PASS: actual menu-to-career transition' -TimeoutSeconds 600)) { exit 1 }
+function Test-Preflight {
+    param([string]$Pass)
+    if (-not (Test-Step -Name "$Pass-import" -Arguments @('--headless','--path','.','--import') -PassMarker '' -TimeoutSeconds 240)) { return $false }
+    if (-not (Test-Step -Name "$Pass-compile" -Arguments @('--headless','--path','.','--script','res://tests/compile_all.gd') -PassMarker 'PASS: all production scripts loaded' -TimeoutSeconds 120)) { return $false }
+    if (-not (Test-Step -Name "$Pass-art" -Arguments @('--headless','--path','.','--script','res://tests/optional_art_test.gd') -PassMarker 'PASS: optional AIM artwork' -TimeoutSeconds 60)) { return $false }
+    if (-not (Test-Step -Name "$Pass-save-recovery" -Arguments @('--headless','--path','.','--script','res://tests/save_recovery_boot_test.gd') -PassMarker 'PASS: independent save autoload' -TimeoutSeconds 60)) { return $false }
+    if (-not (Test-Step -Name "$Pass-menu" -Arguments @('--headless','--path','.','--script','res://tests/menu_boot_test.gd') -PassMarker 'PASS: main menu boot' -TimeoutSeconds 60)) { return $false }
+    if ($Deep) {
+        if (-not (Test-Step -Name "$Pass-career-startup" -Arguments @('--headless','--path','.','--script','res://tests/startup_test.gd') -PassMarker 'PASS: actual menu-to-career transition' -TimeoutSeconds 600)) { return $false }
+    }
+    # Recompile in a fresh process, not the same resource cache.
+    if (-not (Test-Step -Name "$Pass-recheck" -Arguments @('--headless','--path','.','--script','res://tests/compile_all.gd') -PassMarker 'PASS: all production scripts loaded' -TimeoutSeconds 120)) { return $false }
+    return $true
 }
-Write-Host "PASS: startup preflight. Logs: $report"
+# Prevent diagnostic runs from reading or writing normal Windows user:// data.
+# Restore environment before launching the actual game.
+$originalAppData = $env:APPDATA
+$originalLocal = $env:LOCALAPPDATA
+$isolated = Join-Path $report 'isolated-user-data'
+New-Item -ItemType Directory -Force -Path $isolated | Out-Null
+$ok = $false
+try {
+    $env:APPDATA = $isolated
+    $env:LOCALAPPDATA = $isolated
+    if (-not (Test-Step -Name 'engine' -Arguments @('--version') -PassMarker '' -TimeoutSeconds 20)) { exit 1 }
+    $ok = Test-Preflight 'first'
+    if (-not $ok) {
+        # Only the project's generated .godot directory is moved. Never delete
+        # source assets, .import descriptors, or any user career files.
+        $cache = Join-Path $root '.godot'
+        if (Test-Path -LiteralPath $cache) {
+            $item = Get-Item -LiteralPath $cache -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing to move linked .godot directory.' }
+            $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Godot*' }
+            if ($running) { throw 'Close other Godot processes before automatic import-cache recovery.' }
+            Move-Item -LiteralPath $cache -Destination (Join-Path $report 'original-godot-cache')
+        }
+        Write-Host 'Rebuilding generated import cache and repeating all startup checks.'
+        $ok = Test-Preflight 'recovery'
+    }
+} finally {
+    $env:APPDATA = $originalAppData
+    $env:LOCALAPPDATA = $originalLocal
+}
+if (-not $ok) {
+    Write-Host "FAIL: startup validation. Logs: $report"
+    exit 1
+}
+Write-Host "PASS: startup preflight and independent recheck. Logs: $report"
 if ($Launch) {
-    Start-Process -FilePath $Godot -ArgumentList @('--path','.') -WorkingDirectory $root
+    Start-Process -FilePath $gameExe -ArgumentList @('--path','.') -WorkingDirectory $root
 }
 exit 0
