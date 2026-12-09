@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingModel = preload("res://scripts/match_rating.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
@@ -574,7 +575,7 @@ static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int,
 	var survival := clampf(1.0 - float(deaths) / maxf(1.0, rounds), 0.0, 1.0)
 	var impact := 1.0 - exp(-float(kills + assists) / maxf(1.0, rounds))
 	var kas := survival + (1.0 - survival) * impact
-	var rating := snappedf(clampf(0.55 + float(kills) / maxf(1.0, rounds) * 0.75 - float(deaths) / maxf(1.0, rounds) * 0.32 + float(assists) / maxf(1.0, rounds) * 0.25 + kas * 0.45, 0.25, 2.5), 0.01)
+	var rating := RatingModel.calculate(kills,deaths,assists,kas,rounds)
 	return {"won": won, "kills": kills, "deaths": deaths, "headshots": Headshots.aggregate_headshots(profile,kills,rng), "rounds": rounds, "damage": damage, "rating": rating}
 
 static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:

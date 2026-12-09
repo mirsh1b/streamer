@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingModel = preload("res://scripts/match_rating.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
@@ -523,7 +524,7 @@ func play_round(tactic: String = "BALANCED", buy_mode: String = "AUTO") -> Dicti
 	return entry
 
 func _rating(p: Dictionary, count: int) -> float:
-	return snappedf(clampf(0.55 + float(p["kills"]) / count * 0.75 - float(p["deaths"]) / count * 0.32 + float(p["assists"]) / count * 0.25 + float(p["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
+	return RatingModel.calculate(float(p["kills"]),float(p["deaths"]),float(p["assists"]),float(p["kas"])/maxf(1.0,count),count)
 
 func _finish() -> void:
 	var won: bool = score[0] > score[1]

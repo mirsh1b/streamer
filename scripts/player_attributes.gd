@@ -11,6 +11,9 @@ const YEAR_DAYS := 365.2425
 const DAILY_PRACTICE_LIMIT := 2.8
 const FULL_QUALITY_BUDGET := 1.6
 const LATE_SESSION_FACTOR := 0.65
+const MATCH_OVERFLOW_LIMIT := 5.0
+const MATCH_OVERFLOW_RATES := [0.30,0.18,0.10,0.07,0.04,0.03,0.02]
+const MATCH_SOURCES := ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"]
 const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18}
 const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
@@ -249,13 +252,17 @@ static func progress_state(data: Dictionary) -> Dictionary:
 		ledger["day"] = int(data["age_day"])
 	if not _finite_number(ledger.get("used")):
 		ledger["used"] = 0.0
+	if not _finite_number(ledger.get("match_overflow")):
+		ledger["match_overflow"] = 0.0
 	for key in ["sources", "counts", "last"]:
 		if not ledger.get(key) is Dictionary:
 			ledger[key] = {}
 	if int(ledger["day"]) != int(data["age_day"]):
 		ledger["day"] = int(data["age_day"])
 		ledger["used"] = 0.0
+		ledger["match_overflow"] = 0.0
 	ledger["used"] = clampf(float(ledger["used"]), 0.0, DAILY_PRACTICE_LIMIT)
+	ledger["match_overflow"] = clampf(float(ledger["match_overflow"]),0.0,MATCH_OVERFLOW_LIMIT)
 	for key in ["sources","counts"]:
 		var bucket: Dictionary = ledger[key]
 		for source in bucket.keys():
@@ -285,12 +292,22 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	var used := float(ledger["used"])
 	var raw := float(SOURCE_UNITS.get(source, 0.0))
 	var accepted := minf(raw, maxf(0.0, DAILY_PRACTICE_LIMIT - used))
-	if accepted <= 0.00001:
-		ledger["last"] = {"source":source,"units":0.0,"gain":0.0,"quality":0.0,"attributes":{}}
-		return 0.0
 	var fresh := minf(accepted, maxf(0.0, FULL_QUALITY_BUDGET - used))
 	var credit := fresh + (accepted - fresh) * LATE_SESSION_FACTOR
 	ledger["used"] = minf(DAILY_PRACTICE_LIMIT, used + accepted)
+	# Only full matches may learn beyond the normal daily budget. Each 0.8
+	# additional load grants less credit; the finite reserve prevents farming.
+	if source in MATCH_SOURCES:
+		var overflow := float(ledger["match_overflow"])
+		var extra := minf(raw-accepted,maxf(0.0,MATCH_OVERFLOW_LIMIT-overflow))
+		var end := overflow + extra
+		for band in range(MATCH_OVERFLOW_RATES.size()):
+			var segment := maxf(0.0,minf(end,float(band+1)*0.8)-maxf(overflow,float(band)*0.8))
+			credit += segment * float(MATCH_OVERFLOW_RATES[band])
+		ledger["match_overflow"] = end
+	if credit <= 0.00001:
+		ledger["last"] = {"source":source,"units":0.0,"gain":0.0,"quality":0.0,"attributes":{}}
+		return 0.0
 	ledger["sources"][source] = float(ledger["sources"].get(source, 0.0)) + credit
 	ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
 	data["training_units"] = float(data["training_units"]) + credit

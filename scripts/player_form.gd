@@ -13,6 +13,7 @@ static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 		if not (state.get(key) is int or state.get(key) is float):
 			complete = false
 	if complete:
+		state["strain"] = strain(state)
 		return state
 	var id := identity if not identity.is_empty() else str(p.get("id","you"))
 	var rng := RandomNumberGenerator.new()
@@ -27,6 +28,7 @@ static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 		if entry is Dictionary and (entry.get("form") is int or entry.get("form") is float):
 			history.append(entry)
 	state["history"] = history
+	state["strain"] = strain(state)
 	p["condition"] = state
 	return state
 
@@ -38,6 +40,12 @@ static func _rng(p: Dictionary, state: Dictionary, day: int) -> RandomNumberGene
 static func _bound(x: float) -> float:
 	return snappedf(clampf(x,0.0,100.0),0.1)
 
+# Persistent overload is separate from the current day's fatigue. Old saves
+# start at zero; invalid values cannot poison a career's condition.
+static func strain(state: Dictionary) -> float:
+	var value: Variant = state.get("strain",0.0)
+	return clampf(float(value),0.0,60.0) if (value is int or value is float) and is_finite(float(value)) else 0.0
+
 static func label(state: Dictionary) -> String:
 	var v := float(state["form"])
 	if v >= 80.0: return "ON FIRE"
@@ -48,7 +56,7 @@ static func label(state: Dictionary) -> String:
 
 # Additive duel-power modifier; fatigue remains costly even for elite players.
 static func modifier(state: Dictionary) -> float:
-	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24
+	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10
 
 static func effective_ovr(ovr: float, state: Dictionary) -> float:
 	return clampf(ovr+modifier(state),1.0,100.0)
@@ -58,6 +66,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	var rng := _rng(p,s,day)
 	var form := float(s["form"])
 	var fatigue := float(s["fatigue"])
+	var overload := strain(s)
 	var confidence := float(s["confidence"])
 	var consistency := float(p.get("development",{}).get("consistency",60.0))
 	# Slowly changing hot/cold streaks; stronger consistency damps volatility.
@@ -67,14 +76,20 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	match action:
 		"MATCH":
 			fatigue += (7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)
+			if not npc:
+				overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
 			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
 			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
 		"AIM_DUEL":
 			fatigue += 4.0
+			if not npc:
+				overload += 0.6
 			performance = clampf((rating-1.0)*5.0,-2.0,2.0)
 			confidence += 0.7 if won else -0.5
 		"TRAIN":
 			fatigue += 12.0
+			if not npc:
+				overload += 2.5
 			performance = 1.5 if fatigue<60.0 else -2.0
 		"REST":
 			fatigue -= 32.0 if npc else 8.0
@@ -83,10 +98,18 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 		"SLEEP":
 			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
 			fatigue -= 48.0 * recovery
+			if not npc:
+				overload -= 8.0 * recovery
 			performance = 2.0 * recovery
 			confidence += (50.0-confidence)*0.10 * recovery
 		_:
 			fatigue -= 12.0
+	# Short breaks restore acute fatigue, not accumulated overload. Sleep
+	# gradually lowers the floor; days off recover it without a permanent lock.
+	if not npc:
+		overload = snappedf(clampf(overload,0.0,60.0),0.1)
+		fatigue = maxf(fatigue,overload*0.4)
+		s["strain"] = overload
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
 	var scale := 0.25 if action=="REST" and not npc else (clampf(float(sleep_minutes)/480.0, 0.0, 1.0) if action=="SLEEP" else 1.0)

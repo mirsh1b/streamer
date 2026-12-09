@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingModel = preload("res://scripts/match_rating.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -92,7 +93,7 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 	var count := maxf(1.0, float(rounds.size()))
 	for player in players:
 		player["rounds"] = rounds.size()
-		player["rating"] = snappedf(clampf(0.55 + float(player["kills"]) / count * 0.75 - float(player["deaths"]) / count * 0.32 + float(player["assists"]) / count * 0.25 + float(player["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
+		player["rating"] = RatingModel.calculate(float(player["kills"]),float(player["deaths"]),float(player["assists"]),float(player["kas"])/count,count)
 	return players
 
 static func record(career: Dictionary, result: Dictionary) -> void:

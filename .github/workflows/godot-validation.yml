@@ -83,6 +83,14 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/match_engine_test.gd
       - name: Validate unified training and match progression
         run: timeout 90s godot --headless --path . --script res://tests/training_progression_test.gd
+      - name: Validate calibrated rating, diminishing learning and cumulative fatigue
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 120s godot --headless --path . --script res://tests/career_balance_test.gd 2>&1 | tee test-output/career-balance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/career-balance.log; then exit 1; fi
+          grep -F 'PASS: calibrated ratings, diminishing match learning, persistent overload, save and recovery' test-output/career-balance.log
       - name: Validate long-term age and OVR progression
         run: timeout 90s godot --headless --path . --script res://tests/age_progression_test.gd
       - name: Validate real-world roster database
