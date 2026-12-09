@@ -58,11 +58,22 @@ func _initialize() -> void:
 	for n in s["case_minted"].values(): total+=int(n)
 	assert(total==int(s["case_total"]))
 	assert(s["player_history"].size()==3)
-	var draws := [0,0,0,0,0]
-	for i in range(100000):
-		var roll := Cases._roll(1,rng)
-		draws[int(roll["tier"])]+=1
-	for i in range(5): assert(absi(int(draws[i])-int(Cases.ODDS[i])*10)<maxi(100,int(Cases.ODDS[i])*2))
+	var draws: Array=[]
+	for index in range(3):
+		var counts_by_tier := [0,0,0,0,0]
+		for i in range(100000):
+			var roll := Cases._roll(index,rng)
+			counts_by_tier[int(roll["tier"])]+=1
+		var cost := Cases.price(s,index)
+		var ev := Cases.expected_value(s,index)
+		var loss := Cases.loss_probability(s,index)
+		assert(ev<float(cost)*0.62 and loss>0.70)
+		for i in range(5):
+			var expected := int(Cases.ODDS[index][i])*10
+			assert(absf(float(counts_by_tier[i]-expected))<maxf(15.0,6.0*sqrt(float(expected))))
+		draws.append(counts_by_tier)
+		print("CASE BALANCE %s price=%d ev=%.2f loss=%.3f draws=%s"%[Cases.LABELS[index],cost,ev,loss,counts_by_tier])
+	_test_batch()
 	_test_insolvent_exchange()
 	print("PASS: skin cases pools, daily limits, settlement, duplicate handling, cash, new item accounting, reload and odds; draws=",draws)
 	quit()
@@ -89,3 +100,40 @@ func _test_insolvent_exchange() -> void:
 	snapshot=JSON.stringify(c)
 	assert(Cases.open_player(c,2,cost).is_empty())
 	assert(JSON.stringify(c)==snapshot)
+
+func _test_batch() -> void:
+	var c := {"day":1,"pro_career":{"balance":1000000},"faceit_players":[]}
+	Market.bootstrap(c,1)
+	var s := Market.state(c)
+	var cost := Cases.price(s,2)
+	var starting := Market.wallet(c)
+	var stock: Dictionary=s["stock"].duplicate()
+	var snapshot := JSON.stringify(c)
+	assert(Cases.open_batch(c,2,2,cost*2).is_empty())
+	assert(Cases.open_batch(c,2,3,cost*3-1).is_empty())
+	assert(JSON.stringify(c)==snapshot)
+	c["pro_career"]["balance"]=cost*3-1
+	snapshot=JSON.stringify(c)
+	assert(Cases.open_batch(c,2,3,cost*3).is_empty() and JSON.stringify(c)==snapshot)
+	c["pro_career"]["balance"]=starting
+	s["treasury"]=0
+	snapshot=JSON.stringify(c)
+	assert(Cases.open_batch(c,2,3,cost*3).is_empty() and JSON.stringify(c)==snapshot)
+	s["treasury"]=100000000
+	var results := Cases.open_batch(c,2,3,cost*3)
+	assert(results.size()==3 and s["case_last_batch"].size()==3)
+	var payout := 0
+	for result in results: payout+=int(result["payout"])
+	assert(Market.wallet(c)==starting-cost*3+payout)
+	assert(int(s["treasury"])==100000000+cost*3-payout)
+	assert(int(s["case_total"])==3 and int(s["case_player_total"])==3 and int(s["case_player_spent"])==cost*3)
+	assert(s["player_history"].size()==3)
+	for key in stock:
+		assert(int(s["stock"][key])+(1 if key in s["own"] else 0)==int(stock[key])+int(s["case_minted"].get(key,0)))
+	assert(Cases.remaining(c)==0 and Cases.open_batch(c,2,3,cost*3).is_empty())
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
+	assert(restored["skin_market"]["case_last_batch"].size()==3 and Cases.remaining(restored)==0)
+	c["day"]=2
+	assert(not Cases.open_player(c,2,cost).is_empty())
+	snapshot=JSON.stringify(c)
+	assert(Cases.open_batch(c,2,3,cost*3).is_empty() and JSON.stringify(c)==snapshot)
