@@ -130,6 +130,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		Chemistry.freeze(c,lobby,day)
 		# BO3 maps remain sequential: condition and lineups can change after a map.
 		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)
+		if not result.get("anticheat_evidence",{}).is_empty():
+			var moderation: Script=load("res://scripts/faceit_moderation.gd")
+			moderation.observe_anticheat(c,result,day,"pro:%d:%s:%s:%s:%s" % [day,a,b,map_name,str(result.get("our_score",0))+":"+str(result.get("enemy_score",0))])
 		Chemistry.record(c,result,day)
 		var a_score := int(result["our_score"])
 		var b_score := int(result["enemy_score"])
