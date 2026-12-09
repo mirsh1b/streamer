@@ -130,6 +130,8 @@ func run() -> void:
 	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
 	if OS.has_environment("NR_TEST_RANGES"):
 		assert(app.range_successes==1,"Parallel range transfer was not used")
+		assert(FileAccess.get_file_as_string(app.DOWNLOAD_LOG).contains("Range завис без прогресса"),"Stalled range did not time out")
+		assert(FileAccess.get_file_as_string(app.DOWNLOAD_LOG).contains("Повтор только незагруженных частей"))
 	choose_release("c")
 	await click("CheckUpdates")
 	await idle()

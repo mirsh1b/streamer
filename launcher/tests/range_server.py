@@ -3,9 +3,13 @@ import argparse
 import http.server
 import re
 import shutil
+import threading
+import time
 from pathlib import Path
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    stalled = set()
+    lock = threading.Lock()
     def send_head(self):
         value = self.headers.get("Range")
         if not value:
@@ -31,6 +35,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(self.remaining))
         self.send_header("Content-Range", f"bytes {first}-{last}/{total}")
         self.end_headers()
+        # Simulate one stalled non-probe segment on the large fixture.
+        if total > 8388608 and first == 0 and last > 0:
+            key = (str(path), first, last)
+            with self.lock:
+                stall = key not in self.stalled
+                self.stalled.add(key)
+            if stall:
+                time.sleep(2.5)
         return f
 
     def copyfile(self, source, outputfile):

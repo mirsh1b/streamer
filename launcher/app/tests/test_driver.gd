@@ -25,3 +25,6 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	busy = false
 	refresh()
 	return true
+
+func stall_limit_ms() -> int:
+	return 1000 if OS.has_environment("NR_TEST_RANGES") else 25000

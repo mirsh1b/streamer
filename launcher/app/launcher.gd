@@ -556,7 +556,7 @@ func curl_fallback(url: String, path: String, size: int, digest: String) -> bool
 	DirAccess.remove_absolute(path)
 	curl_download_path = path
 	log_download("Резервная загрузка curl: " + path.get_file())
-	curl_pid = OS.create_process(curl,PackedStringArray(["--fail","--location","--silent","--show-error","--retry","1","--connect-timeout","20","--max-time","900","--output",ProjectSettings.globalize_path(path),"--url",url]))
+	curl_pid = OS.create_process(curl,PackedStringArray(["--fail","--location","--silent","--show-error","--retry","1","--connect-timeout","20","--speed-limit","1024","--speed-time","30","--max-time","900","--output",ProjectSettings.globalize_path(path),"--url",url]))
 	if curl_pid<=0:
 		curl_download_path = ""
 		log_download("Не удалось запустить curl")
@@ -585,6 +585,10 @@ func range_header_ok(headers: PackedStringArray, first: int, last: int, size: in
 			return header.get_slice(":",1).strip_edges().to_lower()==expected
 	return false
 
+# Inactivity timeout, distinct from the total HTTP request timeout.
+func stall_limit_ms() -> int:
+	return 25000
+
 func start_range(job: Dictionary, url: String, size: int) -> void:
 	var first := int(job["first"])
 	var last := int(job["last"])
@@ -598,6 +602,8 @@ func start_range(job: Dictionary, url: String, size: int) -> void:
 	job["request"] = request
 	job["done"] = false
 	job["ok"] = false
+	job["last_bytes"] = 0
+	job["last_progress"] = Time.get_ticks_msec()
 	DirAccess.remove_absolute(str(job["path"]))
 	request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
 		job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size) and disk_bytes(str(job["path"]))==int(job["size"])
@@ -629,7 +635,19 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 		while true:
 			var pending := false
 			for job in range_jobs:
-				if not job["done"]: pending = true
+				if job["done"]: continue
+				var request: HTTPRequest = job["request"]
+				var received := request.get_downloaded_bytes()
+				if received>int(job["last_bytes"]):
+					job["last_bytes"] = received
+					job["last_progress"] = Time.get_ticks_msec()
+				elif Time.get_ticks_msec()-int(job["last_progress"])>=stall_limit_ms():
+					request.cancel_request()
+					job["done"] = true
+					job["ok"] = false
+					log_download("Range завис без прогресса: %d-%d; повтор части" % [job["first"],job["last"]])
+					continue
+				pending = true
 			if not pending: break
 			await get_tree().process_frame
 		var failed := false
@@ -676,6 +694,30 @@ func download_ranges(url: String, path: String, size: int) -> bool:
 	range_jobs.clear()
 	return good
 
+func await_transfer(url: String) -> Array:
+	var state := {"response":[]}
+	var finished := func(result: int, code: int, headers: PackedStringArray, body: PackedByteArray):
+		state["response"] = [result,code,headers,body]
+	http.request_completed.connect(finished,CONNECT_ONE_SHOT)
+	var err := http.request(url,PackedStringArray(["Accept-Encoding: identity"]))
+	if err!=OK:
+		http.request_completed.disconnect(finished)
+		return [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
+	var last_bytes := 0
+	var last_progress := Time.get_ticks_msec()
+	while state["response"].is_empty():
+		var received := http.get_downloaded_bytes()
+		if received>last_bytes:
+			last_bytes = received
+			last_progress = Time.get_ticks_msec()
+		elif Time.get_ticks_msec()-last_progress>=stall_limit_ms():
+			http.cancel_request()
+			if http.request_completed.is_connected(finished): http.request_completed.disconnect(finished)
+			log_download("HTTP завис без прогресса: %d байт; отмена запроса" % last_bytes)
+			return [HTTPRequest.RESULT_TIMEOUT,0,PackedStringArray(),PackedByteArray()]
+		await get_tree().process_frame
+	return state["response"]
+
 func download_self_asset(url: String, path: String, size: int, digest: String) -> bool:
 	last_download_error = ""
 	details.tooltip_text = ""
@@ -702,11 +744,7 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 		http.download_file = path
 		http.timeout = 1800.0
 		http.body_size_limit = size
-		var start_error := http.request(url,PackedStringArray(["Accept-Encoding: identity"]))
-		if start_error!=OK:
-			report_download_error("Не начать загрузку · код %d" % start_error)
-			break
-		var response: Array = await http.request_completed
+		var response: Array = await await_transfer(url)
 		var result := int(response[0])
 		var code := int(response[1])
 		var received := disk_bytes(path)
