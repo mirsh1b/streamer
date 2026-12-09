@@ -39,7 +39,7 @@ func _initialize() -> void:
 	var friends: Array = Rules.social(career)["friends"]
 	assert(friends.size()==4)
 	Rules.set_friend(career, "npc_0040", true)
-	assert(Rules.is_friend(career, "npc_0040"))
+	assert(not Rules.is_friend(career, "npc_0040"), "Unencountered NPC cannot become an instant friend.")
 	Rules.set_friend(career, "npc_0040", false)
 	assert(not Rules.is_friend(career, "npc_0040"))
 	var season := Rules.sync_season(career)
@@ -130,7 +130,8 @@ func _initialize() -> void:
 	Rules.set_restriction(career, teammate, "blocked", true)
 	assert(not Rules.is_friend(career, teammate))
 	assert(World.rematch(career, lobby).is_empty())
-	var new_lobby := World.make_lobby(career, [teammate], "MIRAGE", 22, 999999)
+	assert(World.make_lobby(career,[teammate],"MIRAGE",22,999999).is_empty())
+	var new_lobby := World.make_lobby(career, [], "MIRAGE", 22, 999999)
 	for p in new_lobby["ours"] + new_lobby["theirs"]:
 		assert(p["id"] != teammate)
 		assert(p["id"] == "you" or Rules.online_at(str(p["id"]), int(career["day"]), 19))
@@ -146,7 +147,12 @@ func _initialize() -> void:
 	s["invite_expiry"][teammate] = int(career["day"]) + 3
 	assert(not Rules.consume_invite(career, teammate, true, false))
 	assert(teammate in s["invites"])
-	assert(Rules.consume_invite(career, teammate, true, true))
+	assert(not Rules.consume_invite(career, teammate, true, true))
+	assert(Rules.consume_invite(career, teammate, false, true))
+	var accepted_friend := str(friends[1])
+	s["invites"].append(accepted_friend)
+	s["invite_expiry"][accepted_friend] = int(career["day"])+1
+	assert(Rules.consume_invite(career,accepted_friend,true,true))
 	assert(Rules.season_reward(10, 5, 2000) == "TOP 10" and Rules.season_reward(10, 1, 2000) == "SEASON CHAMPION")
 	career["elo"] = 1400
 	career["matches"] = 15
