@@ -45,9 +45,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1400,
 			"subtitle": "REGIONAL CIRCUIT",
 			"teams": [
-				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sable"},
-				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "m1st"},
-				{"name": "NORTHSTAR", "tag": "NTH", "rating": 73, "star": "kairo"}
+				{"name": "POLAR CIRCUIT", "tag": "POL", "rating": 78, "star": "sable", "players": ["sable", "m1st", "kairo", "wisp", "nori"]},
+				{"name": "LOWBUY CLUB", "tag": "LBC", "rating": 75, "star": "m1st", "players": ["m1st", "sora", "daze", "orbit", "moss"]},
+				{"name": "NORTHSTAR", "tag": "NTH", "rating": 73, "star": "kairo", "players": ["kairo", "nexx", "luma", "juno", "rask"]}
 			]
 		},
 		{
@@ -55,9 +55,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 1750,
 			"subtitle": "ADVANCED LEAGUE",
 			"teams": [
-				{"name": "VANTA", "tag": "VNT", "rating": 86, "star": "shiro"},
-				{"name": "COLDFRONT", "tag": "CDF", "rating": 84, "star": "riven"},
-				{"name": "ZERO HOUR", "tag": "ZHR", "rating": 82, "star": "nex"}
+				{"name": "VANTA", "tag": "VNT", "rating": 86, "star": "shiro", "players": ["shiro", "riven", "nex", "frost", "kova"]},
+				{"name": "COLDFRONT", "tag": "CDF", "rating": 84, "star": "riven", "players": ["riven", "mori", "vexx", "taro", "lynx"]},
+				{"name": "ZERO HOUR", "tag": "ZHR", "rating": 82, "star": "nex", "players": ["nex", "drift", "saku", "volt", "onyx"]}
 			]
 		},
 		{
@@ -65,9 +65,9 @@ static func scene_rosters() -> Array[Dictionary]:
 			"threshold": 2100,
 			"subtitle": "INTERNATIONAL STAGE",
 			"teams": [
-				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "kaizen"},
-				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "vega"},
-				{"name": "VERTEX", "tag": "VRX", "rating": 92, "star": "zero"}
+				{"name": "NOVA PROTOCOL", "tag": "NVP", "rating": 96, "star": "kaizen", "players": ["kaizen", "vanta", "synn", "reign", "atlas"]},
+				{"name": "AURORA FIVE", "tag": "AUR", "rating": 94, "star": "vega", "players": ["vega", "fable", "kaze", "rune", "sol"]},
+				{"name": "VERTEX", "tag": "VRX", "rating": 92, "star": "zero", "players": ["zero", "mira", "kyro", "dusk", "ace"]}
 			]
 		}
 	]
