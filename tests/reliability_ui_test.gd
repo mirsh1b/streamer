@@ -1,0 +1,116 @@
+extends SceneTree
+var game: Control
+func _initialize() -> void:
+	call_deferred("_run")
+func settle() -> void:
+	for i in range(4): await process_frame
+	await create_timer(0.45).timeout
+func visit(page: String) -> void:
+	game.call("_open_career_page",page)
+	await settle()
+	assert(game.get("active_page")==page)
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var folder := "user://reliability_ui_%d" % Time.get_ticks_usec()
+	saves.set("slot_directory",folder)
+	saves.set("legacy_path",folder.path_join("no_legacy.json"))
+	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))==OK)
+	var file := FileAccess.open(str(saves.call("slot_path",1)),FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"ReliabilityProbe","elo":1550,"day":100}))
+	file.close()
+	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
+	menu.set("settings_path",folder.path_join("settings.cfg"))
+	menu.set("preferences_path",folder.path_join("ui.cfg"))
+	root.add_child(menu)
+	current_scene=menu
+	var deadline := Time.get_ticks_msec()+30000
+	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline: await process_frame
+	assert(bool(menu.get("menu_boot_complete")))
+	menu.call("_open_slot",1)
+	deadline=Time.get_ticks_msec()+120000
+	while current_scene==menu and Time.get_ticks_msec()<deadline: await process_frame
+	assert(current_scene!=menu and current_scene!=null)
+	game=current_scene as Control
+	assert(bool(game.get("startup_complete")))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1280,720)
+	var c: Dictionary=game.get("career")
+	game.set("clock_running",false)
+	await visit("OVERVIEW")
+	var tabs := game.find_child("CyberOverview",true,false) as TabContainer
+	assert(tabs!=null)
+	tabs.current_tab=0
+	var stamp := game.find_child("CyberTodayStamp",true,false) as Label
+	var initial_stamp := stamp.text
+	c["calendar"]["minute"] = int(c["calendar"]["minute"])+3
+	game.call("_refresh_clock")
+	assert(stamp.text!=initial_stamp)
+	var started := Time.get_ticks_usec()
+	for n in range(10): game.call("_show_page","OVERVIEW")
+	print("UI full overview rebuild 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
+	await settle()
+	var graph_id := game.find_child("CyberElo",true,false).get_instance_id()
+	var dashboard: Script = game.call("_cyber_dashboard")
+	started = Time.get_ticks_usec()
+	for n in range(10): assert(dashboard.refresh_clock_page(game))
+	print("UI incremental overview refresh 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
+	assert(game.find_child("CyberElo",true,false).get_instance_id()==graph_id)
+	game.set("clock_running",true)
+	game.set("clock_refresh_due",true)
+	game.set("clock_refresh_not_before",0)
+	game.call("_process",0.0)
+	game.set("clock_running",false)
+	assert(game.find_child("CyberElo",true,false).get_instance_id()==graph_id)
+	await settle()
+	var scroll := game.get("page_scroll") as ScrollContainer
+	assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible)
+	await visit("TRAINING")
+	var train_id := game.find_child("TrainingStart_AIM",true,false).get_instance_id()
+	game.set("clock_running",true)
+	game.set("clock_refresh_due",true)
+	game.set("clock_refresh_not_before",0)
+	game.call("_process",0.0)
+	game.set("clock_running",false)
+	assert(game.find_child("TrainingStart_AIM",true,false).get_instance_id()==train_id)
+	print("PASS real overview and training controls retained through clock refresh")
+	await visit("OVERVIEW")
+	var original_path: String = saves.save_path
+	var base := folder.path_join("blocker")
+	var blocker := FileAccess.open(base, FileAccess.WRITE)
+	assert(blocker!=null)
+	blocker.store_string("not a directory")
+	blocker.close()
+	saves.save_path = base.path_join("save.json")
+	game.set("clock_save_minutes",60)
+	game.call("_queue_clock_save")
+	assert(game.get("clock_save_minutes")==60)
+	assert(not saves._finish_autosave(true))
+	assert(game.get("clock_save_minutes")>=60 and game.get("clock_save_pending")==0)
+	assert(str(game.get("global_clock_status").text).contains("СБОЙ СОХР."))
+	await settle()
+	if DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/save-error.png")==OK)
+	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(base))==OK)
+	await create_timer(3.2).timeout
+	var until := Time.get_ticks_msec()+15000
+	while saves.has_save_failure() and Time.get_ticks_msec()<until: await process_frame
+	assert(not saves.has_save_failure())
+	assert(game.get("clock_save_minutes")==0)
+	assert(FileAccess.file_exists(saves.save_path))
+	print("PASS real career retry while paused; confirmation clears dirty minutes and error")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.save_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(base))
+	saves.save_path = original_path
+	game.queue_free()
+	await process_frame
+	saves.call("leave_slot")
+	assert(saves.call("delete_slot",1))
+	var music := root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+		await create_timer(0.2).timeout
+	quit(0)

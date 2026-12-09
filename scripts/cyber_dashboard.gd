@@ -52,10 +52,14 @@ static func overview(ui) -> void:
 	results(ui, matches)
 	statistics(ui, matches)
 	var social := Design.row(pages[2], wide)
+	social.name = "CyberOverviewSocial"
 	live_list(ui, social, false)
 	friends(ui, social)
 	tabs.current_tab = clampi(int(ui.get_meta("cyber_overview_tab", 0)), 0, pages.size() - 1)
-	tabs.tab_changed.connect(func(index: int): ui.set_meta("cyber_overview_tab", index))
+	tabs.tab_changed.connect(func(index: int):
+		ui.set_meta("cyber_overview_tab", index)
+		if index==2: refresh_live(ui))
+	ui.set_meta("overview_clock_revision",_clock_revision(ui))
 	var scroll: ScrollContainer = ui.page_scroll
 	# Re-sort after the tab minimum size changes; otherwise a previous tall layout
 	# can leave a stale scroll range even when the new content already fits.
@@ -118,11 +122,15 @@ static func today(ui, parent: Control) -> void:
 	var calendar := Clock.state(c)
 	var card := Design.accent_card(ui,parent,"TODAY",Clock.stamp(c))
 	card.name = "CyberToday"
+	card.get_child(1).name = "CyberTodayStamp"
 	Design.meter(ui,card,"ENERGY",float(calendar["energy"]),Design.CYAN)
+	card.get_child(-1).name = "CyberTodayEnergy"
 	var fatigue := float(FormModel.ensure(c)["fatigue"])
 	Design.meter(ui,card,"FATIGUE",fatigue,Design.PINK)
+	card.get_child(-1).name = "CyberTodayFatigue"
 	var recovery: Label = ui._label("%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"]), Clock.MAX_STRAIGHT_MATCHES], 11, Design.MUTED, false)
 	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	recovery.name = "CyberTodayRecovery"
 	card.add_child(recovery)
 	var buttons := HFlowContainer.new()
 	card.add_child(buttons)
@@ -131,9 +139,11 @@ static func today(ui, parent: Control) -> void:
 	jump(ui,buttons,"OPEN CALENDAR","CALENDAR",true)
 	var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),false)
 	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
+	rest.name = "CyberTodayRest"
 	buttons.add_child(rest)
 	var sleep: Button = ui._button("END DAY / SLEEP",Callable(ui,"_calendar_sleep"),false)
 	sleep.disabled = ui.match_busy or ui.activity_busy
+	sleep.name = "CyberTodaySleep"
 	buttons.add_child(sleep)
 	var count := 0
 	for entry in calendar["history"]:
@@ -143,6 +153,54 @@ static func today(ui, parent: Control) -> void:
 		count+=1
 		if count>=2:
 			break
+
+static func _clock_revision(ui) -> int:
+	var c: Dictionary = ui.career
+	return hash([c.get("day"),c.get("elo"),c.get("stats_totals",{}),c.get("match_archive",[]).size(),Ledger.state(c).get("matches",0),Ledger.status(c),DynamicCareer.state(c),Clock.state(c).get("history",[]),FormModel.ensure(c),Attributes.ensure(c),Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")])
+
+static func _meter_value(root: Control, key: String, value: float) -> void:
+	var row := root.find_child(key,true,false) as HBoxContainer
+	if row == null: return
+	var bar := row.get_child(1) as ProgressBar
+	var label := row.get_child(2) as Label
+	bar.value = value
+	label.text = "%d%%" % roundi(value)
+
+static func refresh_clock(ui) -> void:
+	var card := ui.page_container.find_child("CyberToday",true,false) as Control
+	if card == null: return
+	var c: Dictionary = ui.career
+	var calendar := Clock.state(c)
+	var stamp := card.find_child("CyberTodayStamp",true,false) as Label
+	stamp.text = Clock.stamp(c)
+	_meter_value(card,"CyberTodayEnergy",float(calendar["energy"]))
+	_meter_value(card,"CyberTodayFatigue",float(FormModel.ensure(c)["fatigue"]))
+	var recovery := card.find_child("CyberTodayRecovery",true,false) as Label
+	recovery.text = "%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"]), Clock.MAX_STRAIGHT_MATCHES]
+	var rest := card.find_child("CyberTodayRest",true,false) as Button
+	var sleep := card.find_child("CyberTodaySleep",true,false) as Button
+	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
+	sleep.disabled = ui.match_busy or ui.activity_busy
+
+static func refresh_live(ui) -> void:
+	if ui.active_page!="OVERVIEW": return
+	var social := ui.page_container.find_child("CyberOverviewSocial",true,false) as Control
+	if social == null: return
+	for child in social.get_children():
+		social.remove_child(child)
+		child.queue_free()
+	live_list(ui,social,false)
+	friends(ui,social)
+
+static func refresh_clock_page(ui) -> bool:
+	# A tournament, career event or other real structural change still needs a rebuild.
+	if int(ui.get_meta("overview_clock_revision",-1)) != _clock_revision(ui):
+		return false
+	refresh_clock(ui)
+	var tabs := ui.page_container.find_child("CyberOverview",true,false) as TabContainer
+	if tabs == null: return false
+	if tabs.current_tab==2: refresh_live(ui)
+	return true
 
 static func results(ui, parent: Control) -> void:
 	var card := Design.accent_card(ui,parent,"RECENT RESULTS","",Design.PINK)

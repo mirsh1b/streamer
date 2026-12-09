@@ -82,6 +82,9 @@ func shutdown() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _closing:
+		var scene := get_tree().current_scene
+		if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
+			return
 		shutdown()
 		await get_tree().create_timer(0.2).timeout
 		get_tree().quit()

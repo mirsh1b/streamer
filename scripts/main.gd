@@ -8,6 +8,7 @@ var mail_selected := 0
 var mail_page := 0
 var mail_notice := ""
 const NPCActivity = preload("res://scripts/npc_activity.gd")
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
@@ -141,6 +142,7 @@ var clock_speed_buttons: Array[Button] = []
 var clock_sleep_buttons: Array[Button] = []
 var clock_accumulator := 0.0
 var clock_save_minutes := 0
+var clock_save_pending := 0
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
@@ -294,6 +296,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Ready"
 	startup_complete = true
+	SaveManager.save_finished.connect(_on_save_finished)
 	_refresh_clock()
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
 	# The expensive market is initialized lazily when opening a relevant page.
@@ -1207,6 +1210,9 @@ func _living_day() -> void:
 	_calendar_sleep()
 
 
+func _training_clock_revision() -> int:
+	return hash([career.get("day"),Attributes.ensure(career),Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
+
 func _build_training() -> void:
 	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
 
@@ -1265,6 +1271,7 @@ func _build_training() -> void:
 	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
 	FaceitUI.role_card(self,skills,Roles.player_data(career),true)
 	_finish_sections("SESSIONS")
+	set_meta("training_clock_revision",_training_clock_revision())
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, _gain: float) -> void:
@@ -3081,6 +3088,9 @@ func _refresh_clock() -> void:
 		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 	if is_instance_valid(calendar_counts_label):
 		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
+	if active_page=="OVERVIEW" and is_instance_valid(page_container):
+		var dashboard = _cyber_dashboard()
+		if dashboard!=null: dashboard.refresh_clock(self)
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
@@ -3224,6 +3234,11 @@ func _refresh_time_controls() -> void:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy:
 			status += " · %d%%" % activity_progress
+		var failed := SaveManager.has_save_failure()
+		if failed:
+			status += " · " + ("СБОЙ СОХР." if ui_language=="ru" else "SAVE ERROR")
+		global_clock_status.add_theme_color_override("font_color",Color("#ff646c") if failed else TEXT)
+		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
 	for index in range(clock_toggle_buttons.size()-1,-1,-1):
 		var button := clock_toggle_buttons[index]
@@ -3261,17 +3276,59 @@ func _set_clock_speed(speed: float) -> void:
 	_refresh_time_controls()
 
 
+func _on_save_finished(path: String, success: bool) -> void:
+	if path != SaveManager.save_path:
+		return
+	if success:
+		clock_save_minutes = maxi(0,clock_save_minutes-clock_save_pending)
+	else:
+		clock_save_minutes = maxi(60,clock_save_minutes)
+	clock_save_pending = 0
+	if startup_complete:
+		_refresh_time_controls()
+
+func _queue_clock_save() -> void:
+	if clock_save_pending == 0 and SaveManager.queue_autosave(career):
+		clock_save_pending = clock_save_minutes
+
+func _exit_tree() -> void:
+	Chronicle.clear_index()
+
+func prepare_close() -> bool:
+	if not startup_complete or career.is_empty():
+		return true
+	if not match_busy and not activity_busy and not planner_running:
+		clock_running = false
+		clock_accumulator = 0.0
+		if SaveManager.save_career(career):
+			return true
+	if find_child("CareerCloseNotice",false,false) == null:
+		var notice := AcceptDialog.new()
+		notice.name = "CareerCloseNotice"
+		notice.title = _t("SAVE FAILED") if not match_busy and not activity_busy and not planner_running else _t("MATCH IN PROGRESS")
+		notice.dialog_text = ("Заверши текущую активность перед выходом." if ui_language=="ru" else "Finish the current activity before quitting.") if match_busy or activity_busy or planner_running else _t("Career could not be saved. Stay here and retry.")
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		add_child(notice)
+		notice.popup_centered()
+	return false
+
 func _pause_clock(save: bool = true) -> void:
 	clock_running = false
 	clock_accumulator = 0.0
 	if save:
-		SaveManager.save_career(career)
-		clock_save_minutes = 0
+		if SaveManager.save_career(career):
+			clock_save_minutes = 0
+			clock_save_pending = 0
 	_refresh_clock()
 
 
 func _process(delta: float) -> void:
-	if not startup_complete or career.is_empty() or not clock_running or match_busy or activity_busy or planner_running:
+	if not startup_complete or career.is_empty() or match_busy or activity_busy or planner_running:
+		return
+	if SaveManager.retry_due():
+		_queue_clock_save()
+	if not clock_running:
 		return
 	var minute := int(Calendar.state(career)["minute"])
 	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
@@ -3286,6 +3343,11 @@ func _process(delta: float) -> void:
 		if clock_refresh_due and Time.get_ticks_msec()>=clock_refresh_not_before and _can_refresh_page():
 			clock_refresh_due = false
 			last_live_refresh = Time.get_ticks_msec()
+			var dashboard = _cyber_dashboard() if active_page=="OVERVIEW" else null
+			if dashboard!=null and dashboard.refresh_clock_page(self):
+				return
+			if active_page=="TRAINING" and int(get_meta("training_clock_revision",-1))==_training_clock_revision():
+				return
 			_show_page(active_page)
 		return
 	clock_accumulator -= interval
@@ -3297,9 +3359,8 @@ func _process(delta: float) -> void:
 	clock_save_minutes += maxi(0, after - before)
 	if now >= Calendar.NIGHT or now < Calendar.MORNING:
 		_pause_clock()
-	elif clock_save_minutes >= 60:
-		if SaveManager.queue_autosave(career):
-			clock_save_minutes = 0
+	elif clock_save_minutes >= 60 and (not SaveManager.has_save_failure() or SaveManager.retry_due()):
+		_queue_clock_save()
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM"]:
 			# Do not rebuild controls in the simulation/save frame. Deferred

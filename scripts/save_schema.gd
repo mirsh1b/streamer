@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Data = preload("res://scripts/game_data.gd")
+const Chronicle = preload("res://scripts/npc_career_history.gd")
 
 static func compatible(value: Variant, fallback: Variant) -> bool:
 	if fallback is int or fallback is float:
@@ -46,6 +47,7 @@ static func normalize(data: Dictionary) -> Dictionary:
 		fill(p, {"name": id, "country": "EU", "elo": 650, "skill": 34.0, "matches": 0, "history": [], "role_skills": {}, "role_matches": {}, "development": {}, "condition": {}, "career_life": {}})
 		p["elo"] = maxi(400, int(p["elo"]))
 		p["history"] = dictionary_rows(p["history"])
+		Chronicle.pack_existing(p)
 		players.append(p)
 	var identities := {}
 	for p in players: identities[str(p["id"])]=p
@@ -87,6 +89,13 @@ static func normalize(data: Dictionary) -> Dictionary:
 			if not archive[id] is Dictionary:
 				damaged[key+"/"+str(id)] = archive[id]
 				archive.erase(id)
+			else:
+				Chronicle.pack_existing(archive[id])
+	var accounts: Dictionary = c.get("faceit_accounts",{})
+	var aliases: Variant = accounts.get("npc",{})
+	if aliases is Dictionary:
+		for alias in aliases.values():
+			if alias is Dictionary: Chronicle.pack_existing(alias)
 	if not damaged.is_empty():
 		c["recovery_archive"] = damaged
 	c["npc_generations"] = generations

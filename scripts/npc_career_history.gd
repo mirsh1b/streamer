@@ -3,14 +3,43 @@ extends RefCounted
 # Compact identity-local ledger. Weekly samples never evict earlier years.
 # The recent match window remains unchanged; only career records are retained.
 const BEST_LIMIT := 10
-const VERSION := 1
+const VERSION := 2
+# One immutable prehistory archive is indexed lazily, then reused by every profile.
+static var _indexed_maps: Array = []
+static var _prehistory_index: Dictionary = {}
+
+static func _packed_samples(raw: Variant) -> PackedInt32Array:
+	if raw is PackedInt32Array:
+		return raw
+	var packed := PackedInt32Array()
+	if not raw is Array:
+		return packed
+	if not raw.is_empty() and raw[0] is Array:
+		for row in raw:
+			if row is Array and row.size()==3 and (row[0] is int or row[0] is float) and (row[1] is int or row[1] is float) and (row[2] is int or row[2] is float):
+				packed.append_array(PackedInt32Array(row))
+	else:
+		for i in range(0,raw.size()-2,3):
+			if (raw[i] is int or raw[i] is float) and (raw[i+1] is int or raw[i+1] is float) and (raw[i+2] is int or raw[i+2] is float):
+				packed.append_array(PackedInt32Array([raw[i],raw[i+1],raw[i+2]]))
+	return packed
+
+static func pack_existing(p: Dictionary) -> void:
+	var h: Variant = p.get("career_chronicle")
+	if h is Dictionary and h.get("version",0) in [1,VERSION]:
+		h["version"] = VERSION
+		if not h.get("samples") is PackedInt32Array:
+			h["samples"] = _packed_samples(h.get("samples",[]))
 
 static func state(p: Dictionary, day: int) -> Dictionary:
+	pack_existing(p)
 	var h: Dictionary = p.get("career_chronicle",{}) if p.get("career_chronicle",{}) is Dictionary else {}
 	if h.get("version",0)!=VERSION:
 		h = {"version":VERSION,"since":day,"samples":[],"teams":[],"best":[],"phases":[],"wages":0,"paid_day":-1,"prizes":0,"prize_events":{}}
 		p["career_chronicle"] = h
-	for key in ["samples","teams","best","phases"]:
+	if not h.get("samples") is PackedInt32Array:
+		h["samples"] = _packed_samples(h.get("samples",[]))
+	for key in ["teams","best","phases"]:
 		if not h.get(key) is Array: h[key] = []
 	for key in ["since","wages","paid_day","prizes"]:
 		if not (h.get(key) is int or h.get(key) is float) or not is_finite(float(h[key])):
@@ -27,16 +56,20 @@ static func team(p: Dictionary, day: int, tag: String) -> void:
 
 static func sample(p: Dictionary, day: int, force: bool = false) -> void:
 	var h := state(p,day)
-	var rows: Array = h["samples"]
-	var point := [day,int(p.get("elo",650)),roundi(float(p.get("skill",0.0))*10.0)]
-	if not rows.is_empty() and rows[-1] is Array and rows[-1].size()==3:
-		var previous := int(rows[-1][0])
+	var rows: PackedInt32Array = h["samples"]
+	var elo := int(p.get("elo",650))
+	var skill := roundi(float(p.get("skill",0.0))*10.0)
+	if rows.size()>=3:
+		var previous := rows[-3]
 		if day<previous: return
 		if day==previous:
-			rows[-1]=point
+			rows[-2]=elo
+			rows[-1]=skill
 			return
 		if not force and day-previous<7: return
-	rows.append(point)
+	rows.append(day)
+	rows.append(elo)
+	rows.append(skill)
 
 static func observe(p: Dictionary, day: int, force: bool = false) -> void:
 	var life: Dictionary = p.get("career_life",{})
@@ -90,6 +123,26 @@ static func match_result(p: Dictionary, row: Dictionary, day: int, source: Strin
 	var h := state(p,day)
 	_insert(h["best"],_record(row,day,source))
 
+static func _index_prehistory(maps: Array) -> void:
+	if is_same(_indexed_maps,maps):
+		return
+	_indexed_maps = maps
+	_prehistory_index.clear()
+	for game in maps:
+		if not game is Dictionary: continue
+		for row in game.get("rows",[]):
+			if not row is Dictionary: continue
+			var id := str(row.get("id",""))
+			if id.is_empty(): continue
+			if not _prehistory_index.has(id):
+				_prehistory_index[id] = []
+			# Store references, not copies of the archive or materialized reports.
+			_prehistory_index[id].append([int(game.get("day",0)),row])
+
+static func clear_index() -> void:
+	_indexed_maps = []
+	_prehistory_index.clear()
+
 # Historical ELO can be reconstructed from real archived prehistory rows.
 # No OVR, salary, club membership or match statistics are guessed for missing years.
 static func report(c: Dictionary,p: Dictionary) -> Dictionary:
@@ -97,23 +150,23 @@ static func report(c: Dictionary,p: Dictionary) -> Dictionary:
 	var id := str(p.get("id",""))
 	var h: Dictionary = p.get("career_chronicle",{}) if p.get("career_chronicle",{}) is Dictionary else {}
 	var points: Array = []
+	var maps: Array = c.get("world_prehistory",{}).get("maps",[])
+	_index_prehistory(maps)
 	var pre := {}
 	var best: Array = []
-	for game in c.get("world_prehistory",{}).get("maps",[]):
-		if not game is Dictionary: continue
-		for row in game.get("rows",[]):
-			if not row is Dictionary or str(row.get("id",""))!=id: continue
-			var d := int(row.get("day",game.get("day",0)))
-			if row.has("elo_before") and row.has("elo_after"):
-				if not pre.has(d-1): pre[d-1] = int(row["elo_before"])
-				pre[d] = int(row["elo_after"])
-			_insert(best,_record(row,d,"FACEIT"))
+	for entry in _prehistory_index.get(id,[]):
+		var row: Dictionary = entry[1]
+		var d := int(row.get("day",entry[0]))
+		if row.has("elo_before") and row.has("elo_after"):
+			if not pre.has(d-1): pre[d-1] = int(row["elo_before"])
+			pre[d] = int(row["elo_after"])
+		_insert(best,_record(row,d,"FACEIT"))
 	var keys := pre.keys()
 	keys.sort()
 	for d in keys: points.append([int(d),int(pre[d]),-1])
-	for row in h.get("samples",[]):
-		if row is Array and row.size()==3 and (row[0] is int or row[0] is float) and (row[1] is int or row[1] is float) and (row[2] is int or row[2] is float):
-			points.append(row.duplicate())
+	var samples := _packed_samples(h.get("samples",[]))
+	for i in range(0,samples.size()-2,3):
+		points.append([samples[i],samples[i+1],samples[i+2]])
 	var live := [day,int(p.get("elo",0)),roundi(float(p.get("skill",0.0))*10.0)]
 	if not points.is_empty() and int(points[-1][0])==day: points[-1]=live
 	else: points.append(live)

@@ -1,5 +1,9 @@
 extends Node
 
+signal save_finished(path: String, success: bool)
+const RETRY_DELAY_MS := 3000
+var _failed_saves: Dictionary = {}
+
 # No gameplay preloads: the save browser must survive failed career compilation.
 const DATA_PATH := "res://scripts/game_data.gd"
 const ACCOUNTS_PATH := "res://scripts/faceit_accounts.gd"
@@ -79,7 +83,9 @@ func load_career() -> Dictionary:
 func _write(path: String, career: Dictionary) -> bool:
 	_finish_autosave(true)
 	_slot_summary_cache.erase(path)
-	return _write_disk(ProjectSettings.globalize_path(path),career)
+	var saved := _write_disk(ProjectSettings.globalize_path(path),career)
+	_record_save_result(path,saved)
+	return saved
 
 
 # Worker receives an owned snapshot and absolute path. No scene-tree access,
@@ -149,12 +155,26 @@ func queue_social_save(career: Dictionary) -> bool:
 		return true
 	return _start_autosave(save_path,snapshot)
 
+func has_save_failure() -> bool:
+	return _failed_saves.has(save_path)
+
+func retry_due() -> bool:
+	return has_save_failure() and not _autosave_thread.is_started() and Time.get_ticks_msec() >= int(_failed_saves[save_path])
+
+func _record_save_result(path: String, success: bool) -> void:
+	if success:
+		_failed_saves.erase(path)
+	else:
+		_failed_saves[path] = Time.get_ticks_msec() + RETRY_DELAY_MS
+	save_finished.emit(path,success)
+
 func _start_autosave(path: String, snapshot: Dictionary) -> bool:
 	_autosave_path = path
 	_slot_summary_cache.erase(path)
 	var absolute := ProjectSettings.globalize_path(path)
 	var error := _autosave_thread.start(Callable(self,"_write_disk").bind(absolute,snapshot),Thread.PRIORITY_LOW)
 	if error!=OK:
+		_record_save_result(path,false)
 		_autosave_path = ""
 		return false
 	return true
@@ -168,7 +188,9 @@ func _finish_autosave(wait: bool) -> bool:
 		_slot_summary_cache.erase(_autosave_path)
 		if not saved:
 			push_warning("Background career save failed: "+_autosave_path)
+		var completed_path := _autosave_path
 		_autosave_path = ""
+		_record_save_result(completed_path,saved)
 	if not _pending_social_snapshot.is_empty():
 		var pending := _pending_social_snapshot
 		var path := _pending_social_path
@@ -176,7 +198,9 @@ func _finish_autosave(wait: bool) -> bool:
 		_pending_social_path = ""
 		if not _start_autosave(path,pending):
 			# Thread startup failure is exceptional; preserve the latest snapshot.
-			saved = _write_disk(ProjectSettings.globalize_path(path),pending) and saved
+			var pending_saved := _write_disk(ProjectSettings.globalize_path(path),pending)
+			_record_save_result(path,pending_saved)
+			saved = pending_saved and saved
 		elif wait:
 			saved = _finish_autosave(true) and saved
 	return saved
@@ -344,6 +368,7 @@ func delete_slot(slot: int) -> bool:
 	var path := slot_path(slot)
 	if path.is_empty() or active_slot == slot:
 		return false
+	_failed_saves.erase(path)
 	_slot_summary_cache.erase(path)
 	# Mark migration before deleting slot 1 so the untouched legacy file cannot resurrect it.
 	if slot == 1 and not _read_recoverable(legacy_path).is_empty():
