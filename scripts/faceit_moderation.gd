@@ -333,6 +333,9 @@ static func review(c: Dictionary, day: int) -> void:
 				var person := Accounts.owner(c,target)
 				duration=AntiCheat.convict(c,person,target,day)
 				if duration<=0: duration=45
+				if duration==365 and not person.is_empty():
+					var market: Script=load("res://scripts/club_market.gd")
+					market.replace_retiree(c,str(person["id"]),day,"ANTICHEAT BAN")
 			s["bans"][identity(target)] = day + duration
 			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
