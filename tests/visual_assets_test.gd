@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var images := {}
 	for map_name in Art.MAPS:
 		var tex := Art.map_art(map_name)
-		assert(tex != null and tex.get_width() == 240)
+		assert(tex != null and tex.get_width() == 1920 and tex.get_height() == 1080, "Expected a real bundled CS2 map capture")
 		var data := tex.get_image().get_data()
 		assert(not images.has(hash(data)))
 		images[hash(data)] = true

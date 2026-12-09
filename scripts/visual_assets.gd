@@ -2,6 +2,14 @@ extends RefCounted
 
 # Original vector art; deterministic across saves and page rebuilds.
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
+# Bundled Counter-Strike 2 captures, no network fetch at runtime.
+const MAP_PHOTOS := {
+	"MIRAGE":"res://assets/maps/mirage.webp",
+	"INFERNO":"res://assets/maps/inferno.png",
+	"ANCIENT":"res://assets/maps/ancient.webp",
+	"NUKE":"res://assets/maps/nuke.jpg",
+	"ANUBIS":"res://assets/maps/anubis.jpg"
+}
 const SKINS := ["#f0c4a0", "#d9a77f", "#ba825b", "#9a6447", "#754b39", "#e7b99b"]
 const HAIR := ["#25252b", "#55392a", "#8d603b", "#171b23", "#b58b55", "#50383b"]
 const COLORS := ["#4cc5dd", "#bde94b", "#f09354", "#a68df7", "#e86c88", "#70b4f1", "#66d0a6"]
@@ -198,10 +206,38 @@ static func logo(tag: String) -> Texture2D:
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 80 80"><path d="M40 3L73 15V49Q73 64 40 77Q7 64 7 49V15Z" fill="#111a28" stroke="%s" stroke-width="2"/><path d="%s" fill="%s" fill-rule="evenodd"/><path d="M15 17L40 8L65 17" stroke="#edf4ff" opacity=".38" fill="none"/></svg>' % [color,shape,color]
 	return _texture(key, svg)
 
+# Supports imported PCK textures and an unimported source checkout.
+static func map_photo(path: String) -> Texture2D:
+	var texture: Texture2D = null
+	if FileAccess.file_exists(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.size() > 0 and bytes.size() <= 4194304:
+			var image := Image.new()
+			var status := ERR_FILE_UNRECOGNIZED
+			match path.get_extension().to_lower():
+				"webp": status = image.load_webp_from_buffer(bytes)
+				"png": status = image.load_png_from_buffer(bytes)
+				"jpg", "jpeg": status = image.load_jpg_from_buffer(bytes)
+			if status == OK and not image.is_empty() and image.get_width() <= 4096 and image.get_height() <= 4096:
+				texture = ImageTexture.create_from_image(image)
+	elif ResourceLoader.exists(path,"Texture2D"):
+		texture = ResourceLoader.load(path,"Texture2D") as Texture2D
+	return texture
+
 static func map_art(map_name: String) -> Texture2D:
+	map_name = map_name.strip_edges().to_upper()
 	var key := "map:" + map_name
 	if _cache.has(key):
 		return _cache[key]
+	if MAP_PHOTOS.has(map_name):
+		var photo := map_photo(str(MAP_PHOTOS[map_name]))
+		if photo != null:
+			_cache[key] = photo
+			_order.append(key)
+			if _order.size() > 160:
+				_cache.erase(_order.pop_front())
+			return photo
+	# Keep deterministic original art only as an offline missing-file fallback.
 	var colors := {"MIRAGE":["#be986c","#6d4c37","#e8c69a"],"INFERNO":["#bc7051","#633e39","#f3bb7e"],"ANCIENT":["#6d9d77","#2d554a","#b9bf95"],"NUKE":["#7796ac","#334d64","#c4d6db"],"ANUBIS":["#c8a05d","#7c593d","#f0ce84"]}
 	var c: Array = colors.get(map_name, colors["MIRAGE"])
 	var scene := ""

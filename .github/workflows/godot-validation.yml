@@ -36,6 +36,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Validate bundled CS2 map photos
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path . --script res://tests/map_photos_test.gd 2>&1 | tee test-output/map-photos.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/map-photos.log; then exit 1; fi
+          grep -F 'PASS: all five bundled CS2 map photos' test-output/map-photos.log
       - name: Verify missing artwork and real fast career startup
         shell: bash
         run: |
