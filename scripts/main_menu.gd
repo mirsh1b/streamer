@@ -1,6 +1,7 @@
 extends Control
 
 const Settings = preload("res://scripts/game_settings.gd")
+const MusicUI = preload("res://scripts/music_settings_ui.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
 const MainScene = "res://scenes/main.tscn"
 const WorldTask = preload("res://scripts/world_generation_task.gd")
@@ -925,6 +926,10 @@ func _build_settings() -> void:
 	panel.add_child(animation_toggle)
 	panel.add_child(_button("APPLY & SAVE", _apply_settings, true))
 	panel.add_child(_button("RESTORE DEFAULTS", _restore_defaults))
+	var music_panel := _panel(content)
+	var music_ui := MusicUI.new()
+	music_ui.language = ui_language
+	music_panel.add_child(music_ui)
 
 
 func _apply_settings() -> void:

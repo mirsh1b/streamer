@@ -1,0 +1,148 @@
+extends Node
+
+# Single persistent music player. No gameplay state or career save dependencies.
+signal changed
+const SETTINGS_PATH := "user://next_round_music.cfg"
+const TRACKS := [
+	{"title":"Neon Queue","genre":"EDM / Electro","bpm":128,"path":"res://assets/music/01_neon_queue.wav"},
+	{"title":"Overtime","genre":"Drum & Bass","bpm":174,"path":"res://assets/music/02_overtime.wav"},
+	{"title":"Clutch Protocol","genre":"Phonk-inspired","bpm":146,"path":"res://assets/music/03_clutch_protocol.wav"},
+	{"title":"Midnight Ladder","genre":"Synthwave","bpm":112,"path":"res://assets/music/04_midnight_ladder.wav"},
+	{"title":"No Mercy","genre":"Trap / Bass","bpm":150,"path":"res://assets/music/05_no_mercy.wav"},
+	{"title":"Blue Hour","genre":"Chillwave","bpm":124,"path":"res://assets/music/06_blue_hour.wav"},
+	{"title":"Match Found","genre":"EDM / Electro","bpm":132,"path":"res://assets/music/07_match_found.wav"},
+	{"title":"Ace Run","genre":"Drum & Bass","bpm":168,"path":"res://assets/music/08_ace_run.wav"},
+	{"title":"Blacksite","genre":"Dark Phonk","bpm":138,"path":"res://assets/music/09_blacksite.wav"},
+	{"title":"Final Round","genre":"Bass / Electro","bpm":142,"path":"res://assets/music/10_final_round.wav"}
+]
+const ORDER := 0
+const SHUFFLE := 1
+const REPEAT := 2
+
+var settings_path := SETTINGS_PATH
+var track_index := 0
+var music_volume := 30
+var enabled := true
+var play_mode := ORDER
+var allow_audio := true
+var audio_available := true
+var player: AudioStreamPlayer
+var persist_timer: Timer
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	player = AudioStreamPlayer.new()
+	player.name = "BackgroundMusic"
+	add_child(player)
+	player.finished.connect(_on_finished)
+	persist_timer = Timer.new()
+	persist_timer.one_shot = true
+	persist_timer.wait_time = 0.3
+	persist_timer.timeout.connect(save_preferences)
+	add_child(persist_timer)
+	allow_audio = allow_audio and DisplayServer.get_name() != "headless"
+	load_preferences()
+	_apply_volume()
+	if enabled and allow_audio:
+		_start_track()
+	changed.emit()
+
+func load_preferences() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) == OK:
+		track_index = clampi(int(cfg.get_value("music","track",0)),0,TRACKS.size()-1)
+		music_volume = clampi(int(cfg.get_value("music","volume",30)),0,100)
+		enabled = bool(cfg.get_value("music","enabled",true))
+		play_mode = clampi(int(cfg.get_value("music","mode",ORDER)),ORDER,REPEAT)
+
+func save_preferences() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.set_value("music","track",track_index)
+	cfg.set_value("music","volume",music_volume)
+	cfg.set_value("music","enabled",enabled)
+	cfg.set_value("music","mode",play_mode)
+	var ok := cfg.save(settings_path) == OK
+	if not ok:
+		push_warning("Music preferences could not be saved.")
+	return ok
+
+func _exit_tree() -> void:
+	if is_instance_valid(persist_timer) and not persist_timer.is_stopped():
+		save_preferences()
+
+func _apply_volume() -> void:
+	if is_instance_valid(player):
+		player.volume_db = -80.0 if music_volume==0 else linear_to_db(float(music_volume)/100.0)
+
+func set_music_volume(value: int) -> void:
+	music_volume = clampi(value,0,100)
+	_apply_volume()
+	if is_instance_valid(persist_timer):
+		persist_timer.start()
+	changed.emit()
+
+func set_enabled(value: bool) -> void:
+	enabled = value
+	if is_instance_valid(player) and allow_audio:
+		if enabled:
+			if player.stream != null and player.playing:
+				player.stream_paused = false
+			else:
+				_start_track()
+		else:
+			player.stream_paused = true
+	save_preferences()
+	changed.emit()
+
+func set_play_mode(value: int) -> void:
+	play_mode = clampi(value,ORDER,REPEAT)
+	save_preferences()
+	changed.emit()
+
+func select_track(index: int) -> void:
+	if index<0 or index>=TRACKS.size():
+		return
+	track_index = index
+	if is_instance_valid(player):
+		player.stop()
+		player.stream = null
+		player.stream_paused = false
+	if enabled and allow_audio:
+		_start_track()
+	save_preferences()
+	changed.emit()
+
+func next_track() -> void:
+	var index := (track_index+1)%TRACKS.size()
+	if play_mode==SHUFFLE and TRACKS.size()>1:
+		index = (track_index+randi_range(1,TRACKS.size()-1))%TRACKS.size()
+	select_track(index)
+
+func previous_track() -> void:
+	select_track(posmod(track_index-1,TRACKS.size()))
+
+func _on_finished() -> void:
+	if not enabled:
+		return
+	if play_mode==REPEAT:
+		_start_track()
+		changed.emit()
+	else:
+		next_track()
+
+func _start_track() -> void:
+	if not allow_audio or not enabled or not is_instance_valid(player):
+		return
+	# Imported WAV streams are loaded on demand, not all held in memory.
+	var path: String = TRACKS[track_index]["path"]
+	var stream: AudioStream = ResourceLoader.load(path,"AudioStream") as AudioStream if ResourceLoader.exists(path) else null
+	audio_available = stream != null
+	if stream == null:
+		push_warning("Music track unavailable: "+path)
+		return
+	if stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	player.stream = stream
+	player.stream_paused = false
+	_apply_volume()
+	player.play()

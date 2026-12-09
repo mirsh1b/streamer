@@ -29,6 +29,13 @@ jobs:
           mkdir -p test-output
           godot --headless --editor --path . --quit 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Validate soundtrack and persistent music settings
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path . --script res://tests/soundtrack_test.gd 2>&1 | tee test-output/soundtrack.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/soundtrack.log; then exit 1; fi
+          grep -F 'PASS: soundtrack assets, playlist and persistent settings' test-output/soundtrack.log
       - name: Verify visible main menu before simulation
         shell: bash
         run: |

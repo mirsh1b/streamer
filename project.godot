@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 SaveManager="*res://scripts/save_manager.gd"
+Soundtrack="*res://scripts/soundtrack.gd"
 
 [display]
 window/size/viewport_width=1600

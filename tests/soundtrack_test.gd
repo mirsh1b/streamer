@@ -1,0 +1,51 @@
+extends SceneTree
+
+const Music = preload("res://scripts/soundtrack.gd")
+const MusicUI = preload("res://scripts/music_settings_ui.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	assert(Music.TRACKS.size()==10)
+	var seen := {}
+	for track in Music.TRACKS:
+		var path: String = track["path"]
+		assert(not seen.has(path) and ResourceLoader.exists(path))
+		var stream := ResourceLoader.load(path) as AudioStreamWAV
+		assert(stream!=null and stream.get_length()>20.0)
+		seen[path] = true
+	var instance := Music.new()
+	instance.settings_path = "user://soundtrack_test_%d.cfg" % Time.get_ticks_usec()
+	instance.allow_audio = false
+	root.add_child(instance)
+	instance.select_track(9)
+	instance.next_track()
+	assert(instance.track_index==0)
+	instance.previous_track()
+	assert(instance.track_index==9)
+	instance.set_play_mode(Music.SHUFFLE)
+	instance.next_track()
+	assert(instance.track_index!=9)
+	instance.set_play_mode(Music.REPEAT)
+	instance.select_track(3)
+	instance.set_music_volume(44)
+	instance.set_enabled(false)
+	assert(instance.save_preferences())
+	var restored := Music.new()
+	restored.settings_path = instance.settings_path
+	restored.allow_audio = false
+	root.add_child(restored)
+	assert(restored.track_index==3 and restored.music_volume==44 and not restored.enabled and restored.play_mode==Music.REPEAT)
+	# Real UI is bound to the permanent autoload, not an individual career.
+	var ui := MusicUI.new()
+	root.add_child(ui)
+	assert(ui.find_child("TrackPicker",true,false).item_count==10)
+	assert(ui.find_child("MusicVolume",true,false)!=null)
+	ui.free()
+	var path := instance.settings_path
+	instance.free()
+	restored.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	print("PASS: soundtrack assets, playlist and persistent settings")
+	quit(0)

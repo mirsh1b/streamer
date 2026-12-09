@@ -21,6 +21,7 @@ const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
+const MusicUI = preload("res://scripts/music_settings_ui.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
@@ -2346,6 +2347,10 @@ func _build_menu() -> void:
 	animations.button_pressed = animate_pages
 	animations.toggled.connect(func(enabled: bool): _set_ui_preferences(ui_language, ui_scale, enabled))
 	settings.add_child(animations)
+	var music_panel := _card(page_container,"","",0)
+	var music_ui := MusicUI.new()
+	music_ui.language = ui_language
+	music_panel.add_child(music_ui)
 	var return_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
 	return_button.disabled = match_busy or activity_busy
 	menu.add_child(return_button)
