@@ -1,4 +1,5 @@
 name: Dialogue validation
+# QA snapshot pushes also run this path-filtered regression.
 on:
   push:
     paths:
