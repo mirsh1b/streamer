@@ -174,6 +174,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
 			var reserve := Cups.player_reserve(c, int(c["day"]))
+			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
 			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			Cups.advance(c, allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
@@ -184,7 +185,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				if live_progress.is_valid():
 					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
 				s["minute"] = int(s["minute"]) + 60 * played
-				record(c, "CLUB TOURNAMENT", start, "%d maps" % played)
+				record(c, "OFFICIAL" if regular else "CLUB TOURNAMENT", start, "%d maps" % played)
 				remaining = maxi(0, remaining - 60 * played)
 			elif reserve > 0 and not allowed:
 				record(c, "MISSED CLUB MATCH", start, "Substitute played")

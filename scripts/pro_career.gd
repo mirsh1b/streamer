@@ -82,7 +82,7 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	if tier > 0:
 		samples.clear()
 		for row in s["history"]:
-			if not bool(row.get("trial", false)) and row.has("rating"):
+			if not bool(row.get("trial", false)) and row.has("rating") and str(row.get("tier",terms(str(row.get("tag",""))).get("tier",TIERS[tier-1])))==TIERS[tier-1]:
 				samples.append(float(row["rating"]))
 			if samples.size() >= 20:
 				break
@@ -116,7 +116,15 @@ static func assessment(c: Dictionary, tier: int) -> Dictionary:
 	# first-team access harder merely because a rookie has no fame yet.
 	var minimum: float = [60.0, 67.0, 74.0][tier]
 	score = clampf((score-float(factors["RESPECT"])*0.10)/0.90 + float(factors["RESPECT"])*0.085,0.0,100.0)
-	return {"score":score,"minimum":minimum,"factors":factors,"eligible":exposure >= (8 if tier == 0 else 10) and skill >= float(MIN_SKILL[tier]) - 10.0 and score >= minimum,"samples":samples.size()}
+	var elo := int(Accounts.primary(c,"elo",650))
+	# Strong official results can partly offset FACEIT rating, not replace it.
+	# Signed contracts remain valid even if Elo drops after a seasonal reset.
+	var required_elo := 0 if tier==0 else (1500 if tier==1 else 2000)
+	var required_maps := 8 if tier==0 else (18 if tier==1 else 25)
+	var required_skill := float(MIN_SKILL[tier])-10.0 if tier==0 else (65.0 if tier==1 else 80.0)
+	var recent_ok := tier==0 or (samples.size()>=8 and mean>=1.0)
+	var hard_gates := exposure>=required_maps and skill>=required_skill and elo>=required_elo and recent_ok
+	return {"score":score,"minimum":minimum,"factors":factors,"eligible":hard_gates and score>=minimum,"samples":samples.size(),"hard_gates":hard_gates,"required_elo":required_elo,"required_maps":required_maps,"required_skill":required_skill,"recent_rating":mean,"recent_ok":recent_ok}
 
 static func eligible(c: Dictionary, tier: int) -> bool:
 	return bool(assessment(c, tier)["eligible"])
@@ -222,7 +230,7 @@ static func recommended_trial(c: Dictionary,sponsor: String) -> bool:
 			return false
 	var report := assessment(c,tier)
 	var exposure := int(Accounts.primary(c,"matches",0)) if tier==0 else int(s["appearances"].get(TIERS[tier-1],0))
-	if not Network.referral_ready(report,exposure,float(c["skill"]),tier,float(s["professionalism"])):
+	if (tier>0 and not bool(report["hard_gates"])) or not Network.referral_ready(report,exposure,float(c["skill"]),tier,float(s["professionalism"])):
 		return false
 	if not _market_script().affordable(c,tag,int(terms(tag)["daily"]),DynamicCareer.transfer_fee(c)):
 		return false
@@ -690,7 +698,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		Roles.experience(Roles.player_data(c), role, 0.45)
 		Form.update(c,"MATCH",int(c["day"]),rating,won,result.get("rounds",[]).size())
 	var history: Array = s["history"]
-	history.push_front({"day": c["day"], "tag": deal["tag"], "trial": trial_match, "opponent": result["opponent"], "map": result["map"], "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "won": won, "rating": rating})
+	history.push_front({"day": c["day"], "tag": deal["tag"], "tier":str(deal.get("tier","")), "trial": trial_match, "opponent": result["opponent"], "map": result["map"], "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "won": won, "rating": rating})
 	while history.size() > 40:
 		history.pop_back()
 	if trial_match:

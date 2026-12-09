@@ -1,0 +1,36 @@
+name: Career competition and social balance
+on:
+  push:
+    branches: [main]
+    paths: ['tests/career_competition_balance_test.gd','.github/workflows/career-competition-balance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Validate shipping model and calendar
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+          timeout 300s godot --headless --path . --script res://tests/career_competition_balance_test.gd 2>&1 | tee test-output/balance.log
+          grep -F 'PASS: Tier-2 hard gate' test-output/balance.log
+          grep -F 'PASS: neglected friendships' test-output/balance.log
+          grep -F 'PASS: regular official map' test-output/balance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/balance.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: competition-balance
+          path: test-output/

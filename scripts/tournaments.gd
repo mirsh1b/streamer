@@ -131,15 +131,16 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var b_score := int(result["enemy_score"])
 		var board: Array = result["scoreboard"]
 		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]))
+		var regular := bool(event.get("regular",false))
 		if not player_tag.is_empty():
 			result["opponent"] = second["name"]
-			result["official_cup"] = true
+			result["official_cup"] = not regular
 			Pro.record(c, false, result)
 			var career_state := ContractData.state(c)
-			career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
-			if not ContractData.state(c)["history"].is_empty():
-				ContractData.state(c)["history"][0]["tournament"] = event["name"]
-		Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
+			if not regular: career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
+			if not career_state["history"].is_empty():
+				career_state["history"][0]["tournament"] = event["name"]
+		if not regular: Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
 		for row in board:
 			row["map"] = map_name
 			row["score"] = "%d:%d" % [a_score,b_score] if int(row["team"])==0 else "%d:%d" % [b_score,a_score]
@@ -251,6 +252,10 @@ static func advance(c: Dictionary, allow_player: bool = true) -> void:
 				var result := _series(c, event, ordered[0], ordered[1], day, true, allow_player)
 				_record(s, event, result)
 				_finish(c, s, event, result)
+		var fixture := Activity.regular_fixture(c,day)
+		if not fixture.is_empty() and not _already_played_regular(c,day,str(fixture["tag"])):
+			var regular := {"name":"Regular club fixture","tier":fixture["tier"],"regular":true}
+			_series(c,regular,str(fixture["tag"]),str(fixture["opponent"]),day,false,allow_player)
 		s["last_day"] = day
 		# Direct catch-up simulations also close old award years, in calendar order.
 		Awards.close_before(c, day)
@@ -262,6 +267,14 @@ static func upcoming(c: Dictionary) -> int:
 		if not bool(e["finished"]):
 			return today + 1
 	return int(s["next_start"])
+
+# A manual official map on this day fulfills the regular commitment.
+# The shared last_day cursor makes scheduled results idempotent on reload.
+static func _already_played_regular(c: Dictionary,day: int,tag: String) -> bool:
+	for row in ContractData.state(c)["history"]:
+		if int(row.get("day",0))==day and not bool(row.get("trial",false)) and str(row.get("tag",""))==tag:
+			return true
+	return false
 
 static func player_reserve(c: Dictionary, day: int) -> int:
 	var ps := ContractData.state(c)
@@ -286,4 +299,5 @@ static func player_reserve(c: Dictionary, day: int) -> int:
 			return 1 if tag in [event["teams"][pair[0]], event["teams"][pair[1]]] else 0
 		if stage == 3:
 			return 3 if tag in standings(event).slice(0, 2) else 0
-	return 0
+	var regular := Activity.regular_fixture(c,day)
+	return 1 if not regular.is_empty() and not _already_played_regular(c,day,tag) else 0

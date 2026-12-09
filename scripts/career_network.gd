@@ -61,7 +61,7 @@ static func referral_ready(report: Dictionary,exposure: int,skill: float,tier: i
 		return false
 	# At most four scouting points of leeway, never waive experience,
 	# basic skill, recent performances or professionalism.
-	return exposure>=(8 if tier==0 else 10) and skill>=float([45,60,75][tier]) and int(report.get("samples",0))>=5 and float(report.get("score",0.0))>=float(report.get("minimum",100.0))-4.0 and float(report.get("factors",{}).get("FORM",0.0))>=61.75 and professionalism>=45.0
+	return (tier==0 or bool(report.get("hard_gates",false))) and exposure>=(8 if tier==0 else 10) and skill>=float([45,60,75][tier]) and int(report.get("samples",0))>=5 and float(report.get("score",0.0))>=float(report.get("minimum",100.0))-4.0 and float(report.get("factors",{}).get("FORM",0.0))>=61.75 and professionalism>=45.0
 
 static func _remember(c: Dictionary,sponsor: String,kind: String,rng: RandomNumberGenerator) -> void:
 	var s := state(c)

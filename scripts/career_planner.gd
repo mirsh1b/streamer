@@ -103,6 +103,9 @@ static func step(c: Dictionary, advance: Callable) -> String:
 	elif faceit_count < int(p["matches"]) and int(s["matches"]) < Calendar.MAX_MATCHES and Accounts.signed_in(c):
 		kind = "FACEIT"
 	var reserve := Cups.player_reserve(c,day) if minute < Calendar.CUP_TIME else 0
+	if reserve>0 and kind.is_empty() and (int(s["energy"])<reserve*Calendar.MATCH_ENERGY or int(s["matches_since_break"])+reserve>Calendar.MAX_STRAIGHT_MATCHES or float(Form.ensure(c)["fatigue"])+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT) and minute+Calendar.REST_MINUTES<Calendar.CUP_TIME:
+		await _rest(c,advance)
+		return "REST"
 	if not kind.is_empty():
 		var cost := Calendar.TRAIN_ENERGY if kind=="TRAINING" else Calendar.MATCH_ENERGY
 		var duration := Calendar.TRAIN_MINUTES if kind=="TRAINING" else Calendar.MATCH_RESERVE

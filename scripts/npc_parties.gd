@@ -78,6 +78,34 @@ static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: boo
 	_store(b,a,row)
 	return str(row["status"]) if before!=str(row["status"]) else ""
 
+static func friction(a: Dictionary,b: Dictionary) -> float:
+	var ids: Array=[str(a["id"]),str(b["id"])]
+	ids.sort()
+	return float(posmod(("%s/%s/bond-friction"%ids).hash(),100))/100.0
+
+# Only a neglected friendship can fade; review one edge, once per month.
+# Strong friendships and current clubmates have substantially more patience.
+static func review(a: Dictionary,b: Dictionary,day: int) -> String:
+	var row := bond(a,b)
+	if row["status"]!="FRIEND" or day-int(row["last_day"])<60: return ""
+	var club := str(a.get("career_life",{}).get("club",""))
+	if not club.is_empty() and club==str(b.get("career_life",{}).get("club","")): return ""
+	var gap := absi(int(a.get("elo",0))-int(b.get("elo",0)))
+	var patience := 120 if int(row["games"])>=10 or int(row["trust"])>=85 else 75
+	if day-int(row["last_day"])<patience: return ""
+	var loss := 3+int(gap>1000)*2+int(friction(a,b)>0.75)*2
+	row["trust"]=maxi(0,int(row["trust"])-loss)
+	# Drifting apart is not a feud: tension cools, and reconciliation is possible.
+	row["tension"]=maxi(0,int(row["tension"])-3)
+	var event := ""
+	if int(row["trust"])<38:
+		row["status"]="FORMER"
+		row["cooldown"]=day+14
+		event="FORMER"
+	_store(a,b,row)
+	_store(b,a,row)
+	return event
+
 static func can_group(a: Dictionary,b: Dictionary,day: int) -> bool:
 	if not friends(a,b):
 		return false

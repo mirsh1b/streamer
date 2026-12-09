@@ -251,8 +251,10 @@ static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: Random
 					continue
 				var person: Dictionary = by_id[a]
 				var mate: Dictionary = by_id[b]
-				var stress := float(posmod((a+"/"+b).hash(),100))/100.0
-				var delta := 1 if victory else (-2 if rng.randf()<0.12+stress*0.18 else 0)
+				var stress := NPCParties.friction(person,mate)
+				var row := NPCParties.bond(person,mate)
+				var chance := 0.18+stress*0.20+float(row["tension"])*0.003
+				var delta := 1 if victory else (-2 if rng.randf()<chance else 0)
 				_social_link(c,person,mate,delta,day if day>=0 else int(c.get("day",1)),true,victory)
 
 # Sparse, deterministic social activity. Preserve close friendships and let
@@ -273,6 +275,14 @@ static func social_day(c: Dictionary, day: int) -> void:
 					records.erase(id)
 					if by_id.has(id):
 						by_id[id]["career_life"].get("social_bonds",{}).erase(a["id"])
+		if day%28==0:
+			for id in records.keys():
+				if str(a["id"])>=str(id) or not by_id.has(id): continue
+				var mate: Dictionary=by_id[id]
+				if NPCParties.review(a,mate,day)=="FORMER":
+					var state: Dictionary=c.get("living_world",{})
+					_note(state,a,day,"%s drifted apart from %s."%[a["name"],mate["name"]])
+					_note(state,mate,day,"%s drifted apart from %s."%[mate["name"],a["name"]])
 		if rng.randf()>=0.045:
 			continue
 		var contacts: Array = life["relations"].keys()
@@ -286,7 +296,8 @@ static func social_day(c: Dictionary, day: int) -> void:
 			var row := NPCParties.bond(a,b)
 			if day<int(row["cooldown"]):
 				continue
-			var conflict := NPCParties.friends(a,b) and rng.randf()<0.08
+			var chance := 0.09+NPCParties.friction(a,b)*0.13+float(row["tension"])*0.003
+			var conflict := NPCParties.friends(a,b) and rng.randf()<chance
 			_social_link(c,a,b,-2 if conflict else 2,day)
 		else:
 			var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]
