@@ -9,6 +9,7 @@ var save_path: String = SAVE_PATH
 var slot_directory := "user://careers"
 var legacy_path := SAVE_PATH
 var active_slot := 0
+var _slot_summary_cache: Dictionary = {}
 
 
 func _read(path: String) -> Dictionary:
@@ -49,6 +50,7 @@ func load_career() -> Dictionary:
 
 
 func _write(path: String, career: Dictionary) -> bool:
+	_slot_summary_cache.erase(path)
 	var absolute := ProjectSettings.globalize_path(path)
 	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir()) != OK:
 		return false
@@ -131,16 +133,41 @@ func migrate_legacy() -> void:
 		file.close()
 
 
+func _slot_signature(path: String) -> String:
+	var parts := PackedStringArray()
+	for suffix in ["", ".bak", ".tmp"]:
+		var file_path := path + suffix
+		if not FileAccess.file_exists(file_path):
+			parts.append("-")
+			continue
+		var file := FileAccess.open(file_path,FileAccess.READ)
+		if file == null:
+			parts.append("?")
+			continue
+		parts.append("%d:%d" % [FileAccess.get_modified_time(file_path),file.get_length()])
+		file.close()
+	return "|".join(parts)
+
 func slot_info(slot: int) -> Dictionary:
 	var path := slot_path(slot)
 	if path.is_empty():
 		return {}
+	var signature := _slot_signature(path)
+	var cached: Dictionary = _slot_summary_cache.get(path,{})
+	if cached.get("signature","") == signature:
+		var info: Dictionary = cached["info"]
+		return info.duplicate()
 	var parsed := _read_recoverable(path)
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
-	if parsed.is_empty():
-		return {"slot": slot, "occupied": exists, "damaged": exists}
-	var modified := maxi(FileAccess.get_modified_time(path), maxi(FileAccess.get_modified_time(path + ".bak"), FileAccess.get_modified_time(path + ".tmp")))
-	return {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed["day"]) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed["matches"]) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
+	var info := {"slot":slot,"occupied":exists,"damaged":exists}
+	if not parsed.is_empty():
+		var modified := 0
+		for suffix in ["",".bak",".tmp"]:
+			if FileAccess.file_exists(path+suffix):
+				modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
+		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed["day"]) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed["matches"]) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
+	_slot_summary_cache[path] = {"signature":signature,"info":info.duplicate()}
+	return info
 
 
 func latest_slot() -> int:
@@ -198,6 +225,7 @@ func delete_slot(slot: int) -> bool:
 	var path := slot_path(slot)
 	if path.is_empty() or active_slot == slot:
 		return false
+	_slot_summary_cache.erase(path)
 	# Mark migration before deleting slot 1 so the untouched legacy file cannot resurrect it.
 	if slot == 1 and not _read_recoverable(legacy_path).is_empty():
 		var marker := slot_directory.path_join(".legacy_imported")

@@ -522,6 +522,8 @@ func _exit_tree() -> void:
 	if generation_task != null:
 		generation_task.join()
 		generation_task = null
+	if startup_capture != null:
+		_stop_startup_capture()
 
 
 func _create_from_input() -> void:
@@ -535,6 +537,8 @@ func _create_from_input() -> void:
 		_show_view("CREATE")
 		return
 	transitioning = true
+	startup_capture = StartupErrorCapture.new()
+	OS.add_logger(startup_capture)
 	_show_loading(nickname, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -561,10 +565,13 @@ func _create_from_input() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var created := SaveManager.commit_new_slot(slot, generated)
+	var creation_error := _stop_startup_capture()
 	transitioning = false
 	if not created:
 		_hide_loading()
 		status = _loading_text("Не удалось записать сохранение. Проверьте свободное место.", "Could not write career save. Check disk space.")
+		if not creation_error.is_empty():
+			status += "\n" + creation_error.left(1400)
 		_show_view("CREATE")
 		return
 	status = ""

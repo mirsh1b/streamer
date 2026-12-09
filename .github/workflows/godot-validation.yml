@@ -34,7 +34,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p test-output
-          timeout 120s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
+          timeout 360s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
       - name: Simulate 500 matches

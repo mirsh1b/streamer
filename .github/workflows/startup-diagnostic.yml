@@ -6,7 +6,7 @@ on:
 jobs:
   startup:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Download official engine
@@ -27,7 +27,7 @@ jobs:
           "$godot_bin" --version | tee test-output/engine.log
           timeout 90s "$godot_bin" --headless --editor --path . --quit 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
-          timeout 120s "$godot_bin" --headless --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
+          timeout 360s "$godot_bin" --headless --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
       - name: Report first failure

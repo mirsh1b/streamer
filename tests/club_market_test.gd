@@ -8,7 +8,9 @@ func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var s := Market.state(c)
-	assert(s["clubs"].size()==9)
+	assert(s["clubs"].size()==Data.club_tags().size())
+	for tag in Data.club_tags():
+		assert(s["clubs"].has(tag))
 	var used := {}
 	for tag in s["clubs"]:
 		var b: Dictionary = s["clubs"][tag]

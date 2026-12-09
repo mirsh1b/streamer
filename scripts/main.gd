@@ -196,6 +196,9 @@ func _ready() -> void:
 	Roles.player_data(career)
 	startup_stage = "Loading FACEIT world"
 	FaceitWorld.ensure_world(career)
+	if not career.get("faceit_players",[]) is Array or career["faceit_players"].size() != FaceitWorld.POPULATION:
+		startup_stage = "World population incomplete; original save retained"
+		return
 	startup_stage = "Restoring social and season data"
 	FaceitRules.social(career)
 	Moderation.state(career)
@@ -705,6 +708,7 @@ func _build_overview() -> void:
 			complete = false
 			break
 	if not complete:
+		push_warning("NEON overview incomplete; using recovery navigation without changing career data.")
 		for child in page_container.get_children():
 			page_container.remove_child(child)
 			child.queue_free()
