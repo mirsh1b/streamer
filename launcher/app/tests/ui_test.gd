@@ -243,5 +243,21 @@ func run() -> void:
 	var launches: int = app.launched.size()
 	await click("Play")
 	assert(app.launched.size()==launches+1)
+	# New releases must be discovered ahead of launcher self-update metadata.
+	choose_release("b")
+	app.auto_update=true
+	app.auto_self=false
+	app.last_self_check_ms=-app.SELF_CHECK_INTERVAL_MS
+	app.manifest_requests.clear()
+	await app.periodic_check()
+	assert(app.remote["commit"]=="b".repeat(40) and app.update_available())
+	assert(app.manifest_requests==["manifest.json","Проверка лаунчера"])
+	await app.periodic_check()
+	assert(app.manifest_requests==["manifest.json","Проверка лаунчера","manifest.json"])
+	assert(app.local["commit"]=="a".repeat(40),"Periodic discovery must not auto-install")
+	app.auto_update=false
+	await app.periodic_check()
+	assert(app.manifest_requests.size()==3,"Disabled auto-check must not poll game metadata")
+	print("PASS: game-first release polling, self-check throttle, opt-out and no unsolicited installation")
 	print("PASS: all launcher buttons via pointer events, HTTP install, repair, rollback pin, corrupt release, offline play and settings")
 	quit()

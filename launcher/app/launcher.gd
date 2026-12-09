@@ -68,6 +68,9 @@ var self_button: Button
 var self_version: Label
 var self_remote: Dictionary = {}
 var auto_self := true
+const GAME_CHECK_SECONDS := 20.0
+const SELF_CHECK_INTERVAL_MS := 300000
+var last_self_check_ms := -SELF_CHECK_INTERVAL_MS
 var self_toggle: CheckButton
 var self_status := ""
 const DOWNLOAD_LOG := "user://downloads.log"
@@ -122,12 +125,13 @@ func _ready() -> void:
 		get_tree().quit()
 	else:
 		var timer := Timer.new()
-		timer.wait_time = 60.0
+		timer.wait_time = GAME_CHECK_SECONDS
 		timer.timeout.connect(func():
 			if not busy and not _game_running(): periodic_check())
 		add_child(timer)
-		timer.start()
-		if not OS.has_environment("NR_LAUNCHER_TEST"): periodic_check.call_deferred()
+		if not OS.has_environment("NR_LAUNCHER_TEST"):
+			timer.start()
+			periodic_check.call_deferred()
 
 func migrate_installation() -> void:
 	busy=true
@@ -170,13 +174,14 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 
 func periodic_check() -> void:
 	if busy or _game_running(): return
-	if _self_supported():
+	# Prioritize the game pointer; self-update metadata is independent.
+	if auto_update: await check_remote()
+	if busy or _game_running(): return
+	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
 		await check_self()
-		if _game_running(): return
+		if busy or _game_running(): return
 		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):
 			await install_self()
-			if busy: return
-	if auto_update and not busy: await check_remote()
 
 func _release_base() -> String:
 	return U.BASE
@@ -523,6 +528,7 @@ func self_available() -> bool:
 
 func check_self(manual: bool = false) -> bool:
 	if busy or _game_running() or not _self_supported(): return false
+	last_self_check_ms=Time.get_ticks_msec()
 	busy = true
 	checking_remote = true
 	var before_launch := launch_serial

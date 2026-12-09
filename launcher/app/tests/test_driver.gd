@@ -34,3 +34,9 @@ func manifest_godot(url: String) -> Array:
 	if simulate_tls:
 		return [HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR,0,PackedStringArray(),PackedByteArray()]
 	return await super.manifest_godot(url)
+
+# Record metadata ordering without replacing the real HTTP fixture.
+var manifest_requests: Array[String] = []
+func request_manifest(url: String, label_text: String) -> Array:
+	manifest_requests.append(label_text)
+	return await super.request_manifest(url,label_text)
