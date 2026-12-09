@@ -180,6 +180,10 @@ func _initialize() -> void:
 	var completed := Aim.advance_npc_duels(c,17)
 	assert(completed>0 and completed<=20)
 	assert(Aim.advance_npc_duels(c,17)==0)
+	var later := int(Aim.npc_duel_windows(17)[2])
+	var second_wave := Aim.advance_npc_duels(c,17,[],later)
+	assert(second_wave>=0 and int(Aim.state(c)["npc_duel_day_count"])<=20)
+	assert(Aim.advance_npc_duels(c,17,[],later)==0)
 	assert(int(Aim.state(c)["played"])==own_matches and int(Aim.state(c)["elo"])==own_elo)
 	assert(int(c["elo"])==elo and int(Calendar.state(c)["energy"])==before_energy)
 	var latest: Dictionary = Aim.state(c)["npc_history"][0]

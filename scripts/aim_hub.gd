@@ -23,7 +23,12 @@ const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
 const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
 
 static func npc_duel_hour(day: int) -> int:
-	return 12+Activity.life_roll({"id":"aim-community"},day,"daily-duel-time",11)
+	return 12+Activity.life_roll({"id":"aim-community"},day,"daily-duel-time",5)
+
+static func npc_duel_windows(day: int) -> Array:
+	# Bounded real match processing windows, not displayed online totals.
+	var identity := {"id":"aim-community"}
+	return [(7+Activity.life_roll(identity,day,"morning-wave",4))*60,npc_duel_hour(day)*60,(18+Activity.life_roll(identity,day,"evening-wave",6))*60]
 const NPC_HISTORY_LIMIT := 40
 
 static func state(c: Dictionary) -> Dictionary:
@@ -259,8 +264,18 @@ static func eligible_players(c: Dictionary) -> Array:
 		pool.append(p)
 	return pool
 
+static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
+	var pool: Array = []
+	var day := int(c.get("day",1))
+	var hour := Rules.queue_hour(c)
+	for p in eligible_players(c):
+		var interest := float(Activity.life_roll(p,day,"aim-arrival/%d/%s"%[hour,mode],10000))/10000.0
+		if interest<activity_weight(c,p):
+			pool.append(p)
+	return pool
+
 static func opponents(c: Dictionary, count: int, seed_value: int, mode: String = "RIFLE") -> Array:
-	var pool := eligible_players(c)
+	var pool := queue_pool(c,mode)
 	var candidates: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -270,9 +285,6 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 		var id := str(p["id"])
 		# Stable availability for the current hour prevents endless search rerolls
 		# from forcing an elite professional into the queue.
-		var interest := float(Activity.life_roll(p,int(c["day"]),"aim-arrival/%d/%s"%[Rules.queue_hour(c),mode],10000))/10000.0
-		if interest>=activity_weight(c,p):
-			continue
 		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
 	var ids: Array = []
@@ -321,22 +333,33 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int) -> 
 	stats["peak"] = maxi(int(stats["peak"]),rating(c,p))
 	s["npc_stats"][id] = stats
 
-static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> int:
+static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_minute: int = -1) -> int:
 	var s := state(c)
-	if day<1 or day<=int(s["npc_last_day"]):
+	var duel_minute := npc_duel_hour(day)*60 if at_minute<0 else at_minute
+	if day<1 or day<int(s["npc_last_day"]):
 		return 0
-	s["npc_last_day"] = day
+	# Existing saves that finished their legacy daily batch must not replay it.
+	if day==int(s["npc_last_day"]) and not s.has("npc_duel_windows"):
+		return 0
+	if day>int(s["npc_last_day"]):
+		s["npc_duel_windows"] = []
+		s["npc_duel_day_count"] = 0
+		s["npc_last_day"] = day
+	if not s.get("npc_duel_windows") is Array:
+		s["npc_duel_windows"] = []
+	if duel_minute in s["npc_duel_windows"] or int(s.get("npc_duel_day_count",0))>=20:
+		return 0
+	s["npc_duel_windows"].append(duel_minute)
 	var players: Array = c.get("faceit_players",[])
 	if players.size()<2:
 		return 0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = day*9137+127
+	rng.seed = day*9137+127+duel_minute*193
 	var unavailable := {}
 	for id in World.live_ids(c)+excluded:
 		unavailable[str(id)] = true
 	var pool: Array = []
-	var target := rng.randi_range(10,20)
-	var duel_minute := npc_duel_hour(day)*60
+	var target := mini(20-int(s.get("npc_duel_day_count",0)),rng.randi_range(4,8))
 	# At most a small random subset of the world plays on any given day.
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
@@ -363,8 +386,8 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 				distance = candidate_distance
 		var b: Dictionary = pool.pop_at(best)
 		var mode: String = MODES[rng.randi_range(0,MODES.size()-1)]
-		Activity.reserve_aim(a,day,duel_minute,30)
-		Activity.reserve_aim(b,day,duel_minute,30)
+		Activity.reserve_aim(a,day,duel_minute,15)
+		Activity.reserve_aim(b,day,duel_minute,15)
 		var result := simulate(a,b,mode,rng.randi())
 		var won := bool(result["won"])
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
@@ -386,6 +409,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = []) -> 
 		while s["npc_history"].size()>NPC_HISTORY_LIMIT:
 			s["npc_history"].pop_back()
 		completed += 1
+	s["npc_duel_day_count"] = int(s.get("npc_duel_day_count",0))+completed
 	return completed
 
 static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:

@@ -7,6 +7,7 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Live = preload("res://scripts/live_faceit.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -26,7 +27,7 @@ func _run() -> void:
 			Form.npc_sleep(p,day)
 			off_days += int(Activity.personal_day_off(p,day))
 		var minute := 19*60
-		c["calendar"]["minute"] = minute
+		Calendar.state(c)["minute"] = minute
 		var ready := {}
 		for p in c["faceit_players"]:
 			var id := str(p["id"])
@@ -54,16 +55,21 @@ func _run() -> void:
 		live.ensure(c,day,19,[],minute)
 		for id in World.live_ids(c):
 			assert(not real_dm.has(id))
-		var aim_ids := Aim.opponents(c,20,123,"RIFLE")
-		for id in aim_ids:
-			assert(not real_dm.has(id) and not id in World.live_ids(c))
+		var aim_counts := {}
+		for mode in Aim.MODES:
+			var queue := Aim.queue_pool(c,mode)
+			aim_counts[mode] = queue.size()
+			for p in queue:
+				var id := str(p["id"])
+				assert(not real_dm.has(id) and not id in World.live_ids(c))
 		var restored: Dictionary = JSON.parse_string(JSON.stringify(c["faceit_players"][0]))
 		var original: Dictionary = c["faceit_players"][0]
 		assert(Activity.schedule(restored,day)==Activity.schedule(original,day))
 		assert(Activity.personal_busy(restored,day,minute)==Activity.personal_busy(original,day,minute))
 		assert(Activity.wants_ranked(restored,day,minute)==Activity.wants_ranked(original,day,minute))
-		totals.append({"day":day,"ranked_ready":ready.size(),"dm":real_dm.size(),"live_rooms":live.top_games(c).size(),"aim_candidates_sample":aim_ids.size(),"aim_hour":Aim.npc_duel_hour(day)})
+		totals.append({"day":day,"ranked_ready":ready.size(),"dm":real_dm.size(),"live_rooms":live.top_games(c).size(),"aim_ready":aim_counts,"aim_hour":Aim.npc_duel_hour(day)})
 		c.erase("live_faceit")
+		assert(Aim.npc_duel_windows(day).size()==3)
 	assert(daily_sets.size()>=8 and aim_hours.size()>=5 and off_days>0 and different>0)
 	print("DAILY_ACTIVITY ",JSON.stringify(totals))
 	print("PASS: thirty-day cross-mode daily life, unique physical players and deterministic plans")

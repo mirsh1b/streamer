@@ -3295,7 +3295,7 @@ func _prune_guest_party() -> void:
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var status := FaceitRules.presence(career,id)
-		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE","DEATHMATCH"]:
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"]:
 			party_ids.erase(id)
 			FaceitRules.social(career)["requeue_until"].erase(id)
 			var person := FaceitWorld.profile(career,id)
@@ -4388,6 +4388,9 @@ func _aim_play(cup: bool = false) -> void:
 		_show_page("AIM")
 		return
 	aim_busy_ids = [str(result["b"])]
+	var aim_person := FaceitWorld.profile(career,str(result["b"]))
+	if not aim_person.is_empty():
+		NPCActivity.reserve_aim(aim_person,int(career["day"]),int(Calendar.state(career)["minute"]),Calendar.AIM_MINUTES)
 	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
 	aim_busy_ids.clear()
 	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])

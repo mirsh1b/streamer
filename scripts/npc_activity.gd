@@ -250,7 +250,7 @@ static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0,
 # One low, normal and high focus phase per 168-day cycle. The identity
 # offset prevents the whole ladder from improving or stagnating together.
 static func training_focus(p: Dictionary,day: int) -> int:
-	var phase := personal_roll(p,"career-focus-phase",3)
+	var phase := life_roll(p,0,"career-focus-phase",3)
 	var offset := personal_roll(p,"career-focus-offset",56)
 	return posmod(floori(float(day+offset-1)/56.0)+phase,3)-1
 

@@ -166,6 +166,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
+		var aim_windows := Aim.npc_duel_windows(int(c["day"]))
+		for aim_minute in aim_windows:
+			if minute<int(aim_minute):
+				step = mini(step,int(aim_minute)-minute)
 		if live_progress.is_valid():
 			step = mini(step,15)
 			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
@@ -191,9 +195,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			elif reserve > 0 and not allowed:
 				record(c, "MISSED CLUB MATCH", start, "Substitute played")
 		# Simulate a bounded number of independent ranked NPC duels once per day.
-		var aim_minute := Aim.npc_duel_hour(int(c["day"]))*60
-		if minute < aim_minute and int(s["minute"])>=aim_minute:
-			Aim.advance_npc_duels(c,int(c["day"]),excluded)
+		for aim_minute in aim_windows:
+			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
+				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
 		if int(s["minute"]) >= 1440:
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
