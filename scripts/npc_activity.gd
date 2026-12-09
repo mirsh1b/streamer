@@ -373,6 +373,9 @@ static func aim_busy(p: Dictionary,day: int,minute: int) -> bool:
 static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> void:
 	var s := ledger(p)
 	var at := (day-1)*1440+minute
+	if int(s.get("aim_start",-1))!=at:
+		s["aim_count"] = (int(s.get("aim_count",0)) if int(s.get("aim_day",0))==day else 0)+1
+		s["aim_day"] = day
 	s["aim_start"] = at
 	s["aim_until"] = at+duration
 	s["until"] = maxi(int(s["until"]),at+duration+15)
@@ -380,6 +383,8 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
 	if dm_busy(c,str(p.get("id","")),day,minute):
 		return false
+	var s := ledger(p)
+	if int(s.get("aim_day",0))==day and int(s.get("aim_count",0))>=6: return false
 	var status := routine_status(c,p,day,minute)
 	return status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]
 

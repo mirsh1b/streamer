@@ -727,7 +727,7 @@ static func practice_aim(profile: Dictionary, mode: String) -> void:
 	if bool(data["is_player"]):
 		_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
 	else:
-		_improve(data, keys, 0.08 * Injuries.practice_factor(Injuries.condition(profile)))
+		_improve(data, keys, 0.08 * practice_quality(profile) * prospect_growth(profile,int(data.get("age_day",1))))
 	profile["skill"] = overall(data)
 
 

@@ -13,24 +13,25 @@ static func _option(parent: Control, items: Array, selected: String, ui) -> Opti
 	parent.add_child(picker)
 	return picker
 
-static func _read_plan(picks: Array, matches: SpinBox, map_picker: OptionButton) -> Dictionary:
+static func _read_plan(picks: Array, matches: SpinBox, map_picker: OptionButton,extra: Array) -> Dictionary:
 	var training: Array = []
 	for picker in picks:
 		if picker.selected > 0:
 			training.append(Planner.FOCUSES[picker.selected-1])
 	var maps: Array = ["AUTO"]+Attributes.MAPS
-	return {"training":training,"matches":int(matches.value),"map":maps[clampi(map_picker.selected,0,maps.size()-1)]}
+	return Planner.clean_plan({"training":training,"matches":int(matches.value),"map":maps[clampi(map_picker.selected,0,maps.size()-1)],"dm_minutes":int(extra[0].value),"dm_weapon":Planner.DM.WEAPONS[extra[1].selected],"aim_duels":int(extra[2].value),"aim_mode":Planner.Aim.MODES[extra[3].selected]})
 
-static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton, weekly: bool) -> void:
+static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton,extra: Array, weekly: bool) -> void:
 	if not ui.activity_busy and not ui.match_busy:
-		ui._save_planner_plan(day,_read_plan(picks,matches,map_picker),weekly)
+		ui._save_planner_plan(day,_read_plan(picks,matches,map_picker,extra),weekly)
 
 # A workload preview is descriptive only: rest, sleep and fixtures can
 # change the actual simulated duration. Never imply a guaranteed schedule.
 static func workload(ui,plan: Dictionary) -> String:
 	var sessions: int = plan["training"].size()
 	var minutes: int = sessions*Calendar.TRAIN_MINUTES+int(plan["matches"])*Calendar.MATCH_RESERVE
-	var energy: int = sessions*Calendar.TRAIN_ENERGY+int(plan["matches"])*Calendar.MATCH_ENERGY
+	minutes += int(plan.get("dm_minutes",0))+int(plan.get("aim_duels",0))*Calendar.AIM_MINUTES
+	var energy: int = sessions*Calendar.TRAIN_ENERGY+int(plan["matches"])*Calendar.MATCH_ENERGY+ceili(float(plan.get("dm_minutes",0))/Planner.DM.STEP)+int(plan.get("aim_duels",0))*Calendar.AIM_ENERGY
 	if ui.ui_language=="ru":
 		return "Нагрузка: ~%d ч %02d мин · %d энергии (без отдыха)"%[floori(float(minutes)/60.0),minutes%60,energy]
 	return "Workload: ~%dh %02dm · %d energy (before rest)"%[floori(float(minutes)/60.0),minutes%60,energy]
@@ -87,6 +88,31 @@ static func build(ui, parent: Control) -> void:
 	var map_picker := _option(map_column,["AUTO"]+Attributes.MAPS,str(p["map"]),ui)
 	map_picker.name = "PlannerMap"
 	map_picker.disabled = busy
+	var dm_column := VBoxContainer.new()
+	inputs.add_child(dm_column)
+	dm_column.add_child(ui._label("DM · "+("МИНУТЫ" if ui.ui_language=="ru" else "MINUTES"),12,ui.MUTED,true))
+	var dm_count := SpinBox.new()
+	dm_count.name = "PlannerDMMinutes"
+	dm_count.max_value = Planner.MAX_DM_MINUTES
+	dm_count.step = Planner.DM.STEP
+	dm_count.value = int(p["dm_minutes"])
+	dm_count.editable = not busy
+	dm_column.add_child(dm_count)
+	var dm_weapon := _option(dm_column,Planner.DM.WEAPONS,str(p["dm_weapon"]),ui)
+	dm_weapon.disabled = busy
+	var aim_column := VBoxContainer.new()
+	inputs.add_child(aim_column)
+	aim_column.add_child(ui._label("1 НА 1" if ui.ui_language=="ru" else "1V1",12,ui.MUTED,true))
+	var aim_count := SpinBox.new()
+	aim_count.name = "PlannerAimDuels"
+	aim_count.max_value = Calendar.MAX_AIM
+	aim_count.step = 1
+	aim_count.value = int(p["aim_duels"])
+	aim_count.editable = not busy
+	aim_column.add_child(aim_count)
+	var aim_mode := _option(aim_column,Planner.Aim.MODES,str(p["aim_mode"]),ui)
+	aim_mode.disabled = busy
+	var extra := [dm_count,dm_weapon,aim_count,aim_mode]
 	var estimate: Label=ui._label(workload(ui,p),13,ui.TEXT,true)
 	estimate.name="PlannerWorkload"
 	estimate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -96,20 +122,24 @@ static func build(ui, parent: Control) -> void:
 	draft_notice.visible = ui.planner_drafts.has(str(day))
 	card.add_child(draft_notice)
 	var remember := func(_value):
-		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker))
+		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker,extra))
 		draft_notice.visible = ui.planner_drafts.has(str(day))
-		estimate.text=workload(ui,_read_plan(picks,count,map_picker))
+		estimate.text=workload(ui,_read_plan(picks,count,map_picker,extra))
 	for choice in picks:
 		choice.item_selected.connect(remember)
 	count.value_changed.connect(remember)
 	map_picker.item_selected.connect(remember)
+	dm_count.value_changed.connect(remember)
+	dm_weapon.item_selected.connect(remember)
+	aim_count.value_changed.connect(remember)
+	aim_mode.item_selected.connect(remember)
 	var actions := HFlowContainer.new()
 	card.add_child(actions)
-	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,false),true)
+	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,extra,false),true)
 	save_day.name = "PlannerSaveDate"
 	save_day.disabled = busy
 	actions.add_child(save_day)
-	var save_week: Button = ui._button("REPEAT EVERY WEEK",func(): _apply(ui,day,picks,count,map_picker,true),false)
+	var save_week: Button = ui._button("REPEAT EVERY WEEK",func(): _apply(ui,day,picks,count,map_picker,extra,true),false)
 	save_week.name = "PlannerSaveWeek"
 	save_week.disabled = busy
 	actions.add_child(save_week)
@@ -117,7 +147,7 @@ static func build(ui, parent: Control) -> void:
 	reset.name = "PlannerResetDate"
 	reset.disabled = busy
 	actions.add_child(reset)
-	card.add_child(ui._label(ui._t("Training runs first, then solo FACEIT. Rest and club fixtures take priority when required."),12,ui.MUTED,false))
+	card.add_child(ui._label("Тренировки → DM → 1 на 1 → FACEIT. Отдых и клубные матчи имеют приоритет." if ui.ui_language=="ru" else "Training → DM → 1v1 → FACEIT. Rest and club fixtures take priority.",12,ui.MUTED,false))
 
 static func build_simulation(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
@@ -141,7 +171,7 @@ static func build_simulation(ui, parent: Control) -> void:
 	days.custom_minimum_size.x = 100
 	line.add_child(days)
 	days.value_changed.connect(func(value: float): ui._set_planner_days(int(value)))
-	for value in [1,7,30,90,365]:
+	for value in [1,7,30,90,365,1825,3650]:
 		var preset: Button = ui._button("%d" % value,func(): days.value=value,false)
 		preset.name = "PlannerPreset" + str(value)
 		preset.disabled = busy
@@ -170,6 +200,7 @@ static func build_simulation(ui, parent: Control) -> void:
 	var last: Dictionary = Planner.state(c)["last_run"]
 	if not last.is_empty() and not ui.planner_running:
 		var summary := "%s %d / %d · %s %d · FACEIT %d · %s %d · OVR %+.1f · ELO %+d · %s %d" % [ui._t("DAYS"),int(last.get("days",0)),int(last.get("target",0)),ui._t("TRAINING"),int(last.get("training",0)),int(last.get("matches",0)),ui._t("WINS"),int(last.get("wins",0)),float(last.get("ovr",0)),int(last.get("elo",0)),ui._t("OFFICIAL MAPS"),int(last.get("official",0))]
+		summary += " · DM %d min · 1v1 %d"%[int(last.get("dm_minutes",0)),int(last.get("aim_duels",0))]
 		var result: Label = ui._label(summary,13,ui.TEXT,true)
 		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		skip.add_child(result)

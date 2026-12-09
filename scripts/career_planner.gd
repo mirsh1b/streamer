@@ -12,11 +12,15 @@ const Simulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
+const DM = preload("res://scripts/cybershoke.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 const MAX_DAYS := 3650
+const MAX_DM_MINUTES := 90
 const FOCUSES := ["AIM","UTILITY","GAME SENSE","MOVEMENT","CLUTCH","TEAM PLAY"]
 
 static func default_plan(weekday: int) -> Dictionary:
-	return {"training": [FOCUSES[weekday % 4]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO"}
+	return {"training": [FOCUSES[weekday % 4]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO","dm_minutes":0,"dm_weapon":"AK-47","aim_duels":0,"aim_mode":"RIFLE"}
 
 static func clean_plan(value: Variant) -> Dictionary:
 	var p: Dictionary = value if value is Dictionary else {}
@@ -27,7 +31,75 @@ static func clean_plan(value: Variant) -> Dictionary:
 				training.append(str(focus))
 	var count = p.get("matches",0)
 	var map_name := str(p.get("map","AUTO"))
-	return {"training":training,"matches":int(clampf(float(count),0.0,float(Calendar.MAX_MATCHES))) if (count is int or count is float) and is_finite(float(count)) else 0,"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO"}
+	var weapon := str(p.get("dm_weapon","AK-47"))
+	var mode := str(p.get("aim_mode","RIFLE"))
+	return {"training":training,"matches":bounded_count(count,Calendar.MAX_MATCHES),"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO","dm_minutes":bounded_count(p.get("dm_minutes",0),MAX_DM_MINUTES)/DM.STEP*DM.STEP,"dm_weapon":weapon if weapon in DM.WEAPONS else "AK-47","aim_duels":bounded_count(p.get("aim_duels",0),Calendar.MAX_AIM),"aim_mode":mode if mode in Aim.MODES else "RIFLE"}
+
+static func bounded_count(value: Variant,maximum: int) -> int:
+	return int(clampf(float(value),0.0,float(maximum))) if (value is int or value is float) and is_finite(float(value)) else 0
+
+static func dm_today(c: Dictionary) -> int:
+	var minutes := 0
+	for session in DM.state(c)["history"]:
+		if session is Dictionary and int(session.get("day",0))==int(c["day"]):
+			minutes += int(session.get("minutes",0))
+	return minutes
+
+# Use actual server admission, energy expenditure, training and calendar
+# settlement. There is no separate fast-forward score generator.
+static func _dm_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: int) -> String:
+	var minutes_left := int(p["dm_minutes"])-dm_today(c)
+	if minutes_left<DM.STEP: return ""
+	if not DM.reason(c).is_empty(): return ""
+	var minute := int(Calendar.state(c)["minute"])
+	if minute+DM.STEP>Calendar.NIGHT or (reserve>0 and minute+DM.STEP>=Calendar.CUP_TIME): return ""
+	DM.sync(c,DM.stamp(c))
+	var server := -1
+	for index in range(DM.MAPS.size()):
+		if DM.can_join(c,index):
+			server = index
+			break
+	if server<0:
+		DM.queue(c,0)
+		await advance.call(DM.STEP,false,[])
+		DM.cancel_queue(c)
+		return "WAIT"
+	if not DM.join(c,server,str(p["dm_weapon"]),"BALANCED"): return ""
+	var played := 0
+	while played<minutes_left and DM.reason(c).is_empty():
+		var at := int(Calendar.state(c)["minute"])
+		if at+DM.STEP>Calendar.NIGHT or (reserve>0 and at+DM.STEP>=Calendar.CUP_TIME): break
+		if int(Calendar.state(c)["energy"])<=reserve*Calendar.MATCH_ENERGY: break
+		if reserve>0 and float(Form.ensure(c)["fatigue"])+0.8+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT: break
+		if not DM.train_step(c): break
+		await advance.call(DM.STEP,true,[])
+		played += DM.STEP
+	DM.finish(c)
+	return "DEATHMATCH" if played>0 else ""
+
+static func _aim_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: int) -> String:
+	if not Calendar.reason(c,"AIM_DUEL").is_empty(): return ""
+	var clock := Calendar.state(c)
+	if int(clock["energy"])<Calendar.AIM_ENERGY+reserve*Calendar.MATCH_ENERGY: return ""
+	if reserve>0 and float(Form.ensure(c)["fatigue"])+10.0+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT: return ""
+	var seed_value := randi()
+	var ids := Aim.opponents(c,1,seed_value,str(p["aim_mode"]))
+	if ids.is_empty():
+		await advance.call(mini(3,Calendar.NIGHT-int(clock["minute"])),false,[])
+		return "WAIT"
+	if not Calendar.begin(c,"AIM_DUEL"): return ""
+	var start := Calendar.stamp(c)
+	var result := Aim.ranked(c,str(ids[0]),str(p["aim_mode"]),seed_value)
+	if result.is_empty():
+		Calendar.add_energy(c,Calendar.AIM_ENERGY)
+		clock["aim"] = maxi(0,int(clock["aim"])-1)
+		await advance.call(3,false,[])
+		return "WAIT"
+	var person := World.profile(c,str(result["b"]))
+	Activity.reserve_aim(person,int(c["day"]),int(clock["minute"]),Calendar.AIM_MINUTES)
+	await advance.call(Calendar.AIM_MINUTES,true,[str(result["b"])])
+	Calendar.record(c,"AIM_DUEL",start,"%s %d:%d"%[result["mode"],result["our_score"],result["enemy_score"]])
+	return "AIM_DUEL"
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("career_planner",{}) if c.get("career_planner",{}) is Dictionary else {}
@@ -103,6 +175,18 @@ static func step(c: Dictionary, advance: Callable) -> String:
 	elif faceit_count < int(p["matches"]) and int(s["matches"]) < Calendar.MAX_MATCHES and Accounts.signed_in(c):
 		kind = "FACEIT"
 	var reserve := Cups.player_reserve(c,day) if minute < Calendar.CUP_TIME else 0
+	if kind!="TRAINING":
+		var dm_pending := dm_today(c)<int(p["dm_minutes"])
+		var aim_pending := int(s["aim"])<int(p["aim_duels"])
+		if dm_pending and int(s["energy"])>reserve*Calendar.MATCH_ENERGY:
+			var dm_result := await _dm_session(c,p,advance,reserve)
+			if not dm_result.is_empty(): return dm_result
+		if aim_pending:
+			var aim_result := await _aim_session(c,p,advance,reserve)
+			if not aim_result.is_empty(): return aim_result
+		if (dm_pending or aim_pending) and Calendar.reason(c,"REST").is_empty() and (int(s["energy"])<=Calendar.AIM_ENERGY+reserve*Calendar.MATCH_ENERGY or float(Form.ensure(c)["fatigue"])>=Calendar.FATIGUE_LIMIT):
+			await _rest(c,advance)
+			return "REST"
 	if reserve>0 and kind.is_empty() and (int(s["energy"])<reserve*Calendar.MATCH_ENERGY or int(s["matches_since_break"])+reserve>Calendar.MAX_STRAIGHT_MATCHES or float(Form.ensure(c)["fatigue"])+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT) and minute+Calendar.REST_MINUTES<Calendar.CUP_TIME:
 		await _rest(c,advance)
 		return "REST"
@@ -170,10 +254,12 @@ static func step(c: Dictionary, advance: Callable) -> String:
 
 static func snapshot(c: Dictionary) -> Dictionary:
 	var d := Attributes.ensure(c)
-	return {"day":int(c["day"]),"elo":int(c["elo"]),"ovr":Attributes.overall(d),"training":int(d["training_sessions"]),"matches":int(c["matches"]),"wins":int(c["wins"]),"official":int(Contract.state(c)["matches"])}
+	return {"day":int(c["day"]),"elo":int(c["elo"]),"ovr":Attributes.overall(d),"training":int(d["training_sessions"]),"matches":int(c["matches"]),"wins":int(c["wins"]),"official":int(Contract.state(c)["matches"]),"dm_minutes":int(DM.personal(c).get("minutes",0)),"aim_duels":int(Aim.state(c)["played"])}
 
 static func report(c: Dictionary, before: Dictionary, target: int, stopped: bool) -> Dictionary:
 	var after := snapshot(c)
 	var result := {"days":after["day"]-before["day"],"target":target,"stopped":stopped,"elo":after["elo"]-before["elo"],"ovr":snappedf(float(after["ovr"])-float(before["ovr"]),0.1),"training":after["training"]-before["training"],"matches":after["matches"]-before["matches"],"wins":after["wins"]-before["wins"],"official":after["official"]-before["official"]}
+	result["dm_minutes"] = int(after["dm_minutes"])-int(before.get("dm_minutes",0))
+	result["aim_duels"] = int(after["aim_duels"])-int(before.get("aim_duels",0))
 	state(c)["last_run"] = result
 	return result

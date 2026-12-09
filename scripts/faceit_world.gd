@@ -817,7 +817,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					continue
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
-				Roles.experience(person, str(details[id].get("role", person["preferred_role"])))
+				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.1)
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	Chemistry.record(career,result)
@@ -947,8 +947,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			Activity.record(person,day,0,true)
 			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
 			Roles.experience(person, str(entry["role"]), 0.1)
-			if int(record["matches"]) % 20 == 0:
-				Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
+			# The attribute model already controls mechanical progression.
+			# Always settle map knowledge, exactly as with observed matches.
+			Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true)
 		Followers.observe(career,result,follower_ranks,day)
 		Moderation.observe_anticheat(career,result,day,"background:%d:%s" % [day,result["seed"]])
 		Moderation.observe(career, group, report_rows, day, rng, false)

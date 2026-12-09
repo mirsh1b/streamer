@@ -420,7 +420,9 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		result["a_name"] = str(a["name"])
 		_record_npc(c,a,won,delta,result,true)
 		_record_npc(c,b,not won,-delta,result,false)
+		Attributes.practice_aim(a,mode)
 		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
+		Attributes.practice_aim(b,mode)
 		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		result["day"] = day
 		result["minute"] = duel_minute
@@ -463,6 +465,8 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		result["elo_delta"] = int(s["elo"]) - old
 		result["a_name"] = str(c.get("player_name","You"))
 		_record_npc(c,opponent,not won,-int(result["elo_delta"]),result,false)
+		Attributes.practice_aim(opponent,mode)
+		Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))
 	DailyProfile.duel(s,"you",int(result["day"]),mode,won,maxi(int(s["elo"]),int(s["elo"])-int(result["elo_delta"])))
 	s["history"].push_front(result.duplicate(true))
@@ -921,6 +925,7 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 	return own
 
 static func _cup_load(p: Dictionary,result: Dictionary,side_a: bool,day: int) -> void:
+	Attributes.practice_aim(p,str(result.get("mode","RIFLE")))
 	var margin := float(int(result["our_score"])-int(result["enemy_score"]))*(1.0 if side_a else -1.0)
 	Form.update(p,"AIM_DUEL",day,1.0+margin/26.0,bool(result["won"])==side_a,result["rounds"].size(),true)
 
