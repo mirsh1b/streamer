@@ -1278,15 +1278,18 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		if p.is_empty() or Rules.is_blocked(ui.career,id):
 			continue
 		var kind := str(offer.get("type",""))
-		var active: bool = id in state["duel_offers"] if kind=="DUEL" else (id in state["invites"] if kind=="PARTY" else Rules.friend_status(ui.career,id)=="INCOMING")
+		var active: bool = not Rules.is_muted(ui.career,id) if kind=="MESSAGE" else (id in state["duel_offers"] if kind=="DUEL" else (id in state["invites"] if kind=="PARTY" else Rules.friend_status(ui.career,id)=="INCOMING"))
 		if not active:
 			continue
 		var notice := HFlowContainer.new()
 		card.add_child(notice)
 		notice.add_child(ui._profile_button(id,str(p["name"]),24))
-		notice.add_child(ui._label(("ВЫЗВАЛ НА 1×1" if ui.ui_language=="ru" else "CHALLENGED YOU TO 1V1") if kind=="DUEL" else ("WANTS TO PLAY AGAIN" if kind=="PARTY" else "SENT YOU A FRIEND REQUEST"),12,GREEN,true))
+		notice.add_child(ui._label(("НАПИСАЛ ТЕБЕ" if ui.ui_language=="ru" else "SENT YOU A MESSAGE") if kind=="MESSAGE" else (("ВЫЗВАЛ НА 1×1" if ui.ui_language=="ru" else "CHALLENGED YOU TO 1V1") if kind=="DUEL" else ("WANTS TO PLAY AGAIN" if kind=="PARTY" else "SENT YOU A FRIEND REQUEST")),12,GREEN,true))
 		notice.add_child(ui._label(str(offer.get("reason","MADE A GOOD IMPRESSION")),11,MUTED,false))
-		notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
+		if kind=="MESSAGE":
+			notice.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),false))
+		else:
+			notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
 		if not values.is_empty():

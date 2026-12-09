@@ -1062,7 +1062,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		progress["points"] = int(progress["points"]) + (3 if result["won"] else 1) + allies
 		s["community_stats"][club] = progress
 	var offers: Array = []
-	if opponent_offer.get("type","")=="DUEL": offers.append(opponent_offer)
+	if opponent_offer.get("type","") in ["DUEL","MESSAGE"]: offers.append(opponent_offer)
 	for id in s["invites"]:
 		if not id in prior_invites:
 			offers.append({"id":str(id),"type":"PARTY","reason":"RESPECTS YOU AS AN OPPONENT" if s["opponent_party_offers"].has(id) else impression_label(career,str(id))})

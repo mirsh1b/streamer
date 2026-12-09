@@ -55,9 +55,14 @@ func _initialize() -> void:
 					assert(Rules.duel_offer_reason(c,id).is_empty())
 					var old:=int(Aim.state(c)["elo"])
 					var faceit:=int(c["elo"])
+					var npc_rating:=Aim.rating(c,Accounts.owner(c,id))
+					var npc_played:=int(Aim.state(c)["npc_stats"].get(id,{}).get("played",0))
 					var duel:=Aim.play_challenge(c,id,12345)
 					assert(not duel.is_empty() and bool(duel["friendly_challenge"]))
 					assert(int(Aim.state(c)["elo"])==old and int(c["elo"])==faceit and not state["duel_offers"].has(id))
+					var npc_stats: Dictionary=Aim.state(c)["npc_stats"][id]
+					assert(int(npc_stats["played"])==npc_played+1 and not bool(npc_stats["recent"][0]["ranked"]))
+					assert(Aim.rating(c,Accounts.owner(c,id))==npc_rating)
 					assert(Aim.play_challenge(c,id,12345).is_empty())
 					found_duel=true
 				break
