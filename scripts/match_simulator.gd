@@ -34,8 +34,9 @@ func simulate_match(career: Dictionary, map_name: String, seed: int = -1) -> Dic
 	var opponent_tier := GameData.tier_for_elo(opponent_elo)
 	var opponent_name := _opponent_name(opponent_tier, rng)
 
-	var our_power := 800.0 + float(our_elo) * 0.35 + player_skill * 1.6
-	var enemy_power := 800.0 + float(opponent_elo) * 0.35 + rng.randf_range(-18.0, 18.0)
+	var opponent_skill := clampf(30.0 + float(opponent_elo - 650) * 0.035, 30.0, 92.0)
+	var our_power := 800.0 + float(our_elo) * 0.35 + player_skill * 0.5
+	var enemy_power := 800.0 + float(opponent_elo) * 0.35 + opponent_skill * 0.5 + rng.randf_range(-18.0, 18.0)
 	var map_key := map_name.to_upper()
 	var map_bonus: float = MAP_BONUS.get(map_key, 0.0)
 	var starts_ct := rng.randf() >= 0.5
