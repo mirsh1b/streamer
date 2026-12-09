@@ -87,6 +87,15 @@ static func build(ui) -> void:
 		_line(ui, mine, "#%d · %d ELO · %+d · %d %s" % [personal["rank"], personal["elo"], personal["gain"], personal["played"], ui._t("MATCHES")], ui.ACCENT)
 	profile(ui, mine, "you")
 	mine.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
+	var personal_archive: VBoxContainer = ui._card(ui.page_container, "PERSONAL SEASON ARCHIVE", "", 0)
+	var history: Array = Rules.sync_season(c)["archive"]
+	if history.is_empty():
+		_line(ui, personal_archive, ui._t("No completed seasons yet."), ui.MUTED)
+	for index in range(history.size()-1,-1,-1):
+		var entry: Dictionary = history[index]
+		_line(ui, personal_archive, "%s %d · %+d ELO · #%d · %d %s · %s" % [ui._t("SEASON"),int(entry["number"]),int(entry.get("delta",0)),int(entry.get("rank",0)),int(entry.get("matches",0)),ui._t("MATCHES"),ui._t(str(entry.get("reward","")))],ui.TEXT)
+		if entry.has("reset_elo"):
+			_line(ui,personal_archive,"%d → %d ELO" % [int(entry["elo"]),int(entry["reset_elo"])],ui.MUTED)
 
 static func profile(ui, parent: Control, id: String) -> void:
 	var h := Awards.honors(ui.career, id)

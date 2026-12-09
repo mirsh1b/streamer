@@ -67,27 +67,284 @@ static func season_summary(ui, card: Control) -> void:
 	if target > int(ui.career["elo"]):
 		card.add_child(ui._label("%d ELO to %s" % [target-int(ui.career["elo"]), Rules.label(target)], 12, MUTED, false))
 
+# Social hub: render only the selected section. Search and contact selection
+# update locally instead of rebuilding the entire page.
 static func social(ui) -> void:
 	var state := Rules.social(ui.career)
-	ui._add_page_header("FACEIT / SOCIAL", "Your competitive circle.", "Friends, invitations and five-player parties. All players are local NPCs.")
-	var actions := HBoxContainer.new()
-	ui.page_container.add_child(actions)
-	actions.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
-	actions.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), true))
+	var live := World.live_ids(ui.career)
+	var contacts := _contacts(ui, state, live)
+	ui._add_page_header("FACEIT / SOCIAL", "Friends", "")
+	var tabs := HFlowContainer.new()
+	tabs.name = "SocialTabs"
+	ui.page_container.add_child(tabs)
+	for item in [["FRIENDS","FRIENDS"],["INVITES","INVITATIONS"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"]]:
+		var key := str(item[0])
+		var title: String = ui._t(str(item[1]))
+		if key == "INVITES" and not state["invites"].is_empty():
+			title += " (%d)" % state["invites"].size()
+		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
+		tab.name = "SocialTab" + key
+		tabs.add_child(tab)
+	var toolbar := HFlowContainer.new()
+	ui.page_container.add_child(toolbar)
+	var online := 0
+	for contact in contacts:
+		online += int(contact["status"] in ["ONLINE","PARTY"])
+	toolbar.add_child(ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true))
+	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
+	toolbar.add_child(ui._button("BACK TO FACEIT", Callable(ui, "_show_page").bind("FACEIT"), false))
 	if not ui.social_notice.is_empty():
-		ui.page_container.add_child(ui._label(ui.social_notice, 12, GREEN, true))
-	conversation(ui, ui.page_container)
-	var search_row := HBoxContainer.new()
-	ui.page_container.add_child(search_row)
+		var notice: Label = ui._label(ui.social_notice, 12, GREEN, true)
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ui.page_container.add_child(notice)
+	match ui.social_tab:
+		"INVITES":
+			_social_invites(ui, state)
+		"MESSAGES":
+			var feed: VBoxContainer = ui._card(ui.page_container, "MESSAGES", "", 0)
+			feed.name = "SocialFeed"
+			_social_messages(ui, feed, state, "", 12)
+		"COMMUNITY":
+			community(ui)
+		"FILTERS":
+			_social_filters(ui, state)
+		_:
+			_social_workspace(ui, state, contacts)
+
+static func _social_status(ui, id: String, live: Variant) -> String:
+	if Moderation.banned(ui.career, id):
+		return "BANNED"
+	if ui.party_ids.has(id):
+		return "PARTY"
+	if live.has(Accounts.owner_id(id)):
+		return "IN MATCH"
+	if id in ["npc_0000","npc_0001","npc_0002","npc_0003"] or Rules.online_at(id, int(ui.career["day"]), Rules.queue_hour(ui.career)):
+		return "ONLINE"
+	return "OFFLINE"
+
+static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
+	var contacts: Array = []
+	for raw in s["friends"]:
+		var id := str(raw)
+		if not Rules.is_friend(ui.career, id):
+			continue
+		var p := World.profile(ui.career, id)
+		if p.is_empty():
+			continue
+		var bond := Dialogue.bond(s, id)
+		var status := _social_status(ui, id, live)
+		var priority := 0 if status == "PARTY" else (1 if status == "ONLINE" else (2 if status == "IN MATCH" else 3))
+		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"])})
+	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if bool(a["favorite"]) != bool(b["favorite"]):
+			return bool(a["favorite"])
+		if int(a["priority"]) != int(b["priority"]):
+			return int(a["priority"]) < int(b["priority"])
+		if int(a["trust"]) != int(b["trust"]):
+			return int(a["trust"]) > int(b["trust"])
+		return str(a["id"]) < str(b["id"]))
+	return contacts
+
+static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
+	var workspace: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x >= 780.0 else VBoxContainer.new()
+	workspace.name = "SocialWorkspace"
+	workspace.add_theme_constant_override("separation", 10)
+	ui.page_container.add_child(workspace)
+	var left: VBoxContainer = ui._card(workspace, "CONTACTS", "", 0)
+	var right: VBoxContainer = ui._card(workspace, "", "", 0)
+	right.name = "SocialContactDetails"
+	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.85
+	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.15
 	var search := LineEdit.new()
+	search.name = "SocialSearch"
 	search.placeholder_text = ui._t("SEARCH FRIENDS")
+	search.clear_button_enabled = true
 	search.text = ui.social_filter
-	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	search.text_changed.connect(Callable(ui, "_social_filter_changed"))
-	search.text_submitted.connect(Callable(ui, "_apply_social_filter"))
-	search_row.add_child(search)
-	search_row.add_child(ui._button("SEARCH FRIENDS", Callable(ui, "_apply_social_filter"), false))
+	left.add_child(search)
+	var filter := OptionButton.new()
+	filter.name = "SocialStatusFilter"
+	for item in ["ALL FRIENDS","AVAILABLE NOW","PINNED FRIENDS"]:
+		filter.add_item(ui._t(item))
+	filter.select(clampi(int(ui.social_status_filter),0,2))
+	left.add_child(filter)
+	var results: Label = ui._label("", 11, MUTED, false)
+	left.add_child(results)
+	var list := ItemList.new()
+	list.name = "SocialContactList"
+	list.custom_minimum_size = Vector2(0, 268)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.fixed_icon_size = Vector2i(26,26)
+	list.max_columns = 1
+	list.allow_reselect = true
+	list.auto_height = false
+	list.add_theme_constant_override("v_separation", 6)
+	list.add_theme_font_size_override("font_size", 13)
+	left.add_child(list)
+	var known := false
+	for contact in contacts:
+		known = known or contact["id"] == ui.social_contact_id
+	if not known:
+		ui.social_contact_id = str(contacts[0]["id"]) if not contacts.is_empty() else ""
+		ui.social_show_inquiry = false
+	_fill_contacts(ui, list, results, contacts)
+	_social_detail(ui, right, s, contacts)
+	search.text_changed.connect(func(value: String):
+		ui.social_filter = value
+		_fill_contacts(ui, list, results, contacts))
+	filter.item_selected.connect(func(index: int):
+		ui.social_status_filter = index
+		_fill_contacts(ui, list, results, contacts))
+	list.item_selected.connect(func(index: int):
+		ui.social_contact_id = str(list.get_item_metadata(index))
+		ui.social_show_inquiry = false
+		_social_detail(ui, right, s, contacts))
+
+static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) -> void:
+	list.clear()
+	var query: String = str(ui.social_filter).strip_edges().to_lower()
+	var mode: int = ui.social_status_filter
+	for contact in contacts:
+		if not query.is_empty() and not str(contact["name"]).to_lower().contains(query):
+			continue
+		if mode == 1 and not contact["status"] in ["ONLINE","PARTY"]:
+			continue
+		if mode == 2 and not bool(contact["favorite"]):
+			continue
+		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],ui._t(str(contact["status"]))]
+		var index := list.add_item(text, Art.avatar(str(contact["id"])))
+		list.set_item_metadata(index, contact["id"])
+		list.set_item_tooltip(index, text)
+		list.set_item_custom_fg_color(index, GREEN if contact["status"] in ["ONLINE","PARTY"] else (WHITE if contact["status"] == "IN MATCH" else MUTED))
+		if str(contact["id"]) == ui.social_contact_id:
+			list.select(index)
+	results.text = "%d / %d · %s" % [list.item_count,contacts.size(),ui._t("CONTACTS")] if list.item_count > 0 else ui._t("No matching friends.")
+
+static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -> void:
+	for child in panel.get_children():
+		panel.remove_child(child)
+		child.queue_free()
+	var id: String = ui.social_contact_id
+	var contact: Dictionary = {}
+	for row in contacts:
+		if row["id"] == id:
+			contact = row
+			break
+	if contact.is_empty():
+		panel.add_child(ui._label("Choose a friend to see details.", 14, MUTED, false))
+		return
+	var p := World.profile(ui.career, id)
+	if p.is_empty():
+		return
+	var busy: bool = ui.match_busy or ui.activity_busy
+	var header := HBoxContainer.new()
+	panel.add_child(header)
+	header.add_child(Art.view(Art.avatar(id),Vector2(48,48)))
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(identity)
+	var nick: Label = ui._label(str(p["name"]), 22, WHITE, true)
+	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	identity.add_child(nick)
+	var status := str(contact["status"])
+	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),p["elo"],ui._t(status)],12,GREEN if status in ["ONLINE","PARTY"] else MUTED,true)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	identity.add_child(subtitle)
+	var actions := HFlowContainer.new()
+	panel.add_child(actions)
+	var joined: bool = ui.party_ids.has(id)
+	var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+	invite.name = "SocialPartyAction"
+	invite.disabled = busy or (not joined and (status != "ONLINE" or ui.party_ids.size() >= World.PARTY_LIMIT))
+	actions.add_child(invite)
+	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
+	var more := MenuButton.new()
+	more.text = ui._t("MORE")
+	more.custom_minimum_size.y = 30
+	more.disabled = busy
+	actions.add_child(more)
+	var menu := more.get_popup()
+	var bond := Dialogue.bond(s,id)
+	menu.add_item(ui._t("UNPIN FRIEND" if bool(bond["favorite"]) else "PIN FRIEND"),0)
+	menu.add_item(ui._t("UNMUTE" if id in s["muted"] else "MUTE"),1)
+	if Accounts.encountered(ui.career,id):
+		menu.add_item(ui._t("ACCOUNT INVESTIGATION"),2)
+	menu.add_separator()
+	menu.add_item(ui._t("UNFRIEND"),3)
+	menu.id_pressed.connect(func(action: int):
+		match action:
+			0:
+				ui._favorite_friend(id)
+			1:
+				ui._set_npc_restriction(id,"muted",not id in s["muted"])
+			2:
+				ui.social_show_inquiry = not ui.social_show_inquiry
+				_social_detail(ui,panel,s,contacts)
+			3:
+				var confirm := ConfirmationDialog.new()
+				confirm.title = ui._t("UNFRIEND")
+				confirm.dialog_text = ui._t("Remove this friend?") + " " + str(p["name"])
+				panel.add_child(confirm)
+				confirm.confirmed.connect(Callable(ui,"_set_friend").bind(id,false))
+				confirm.canceled.connect(confirm.queue_free)
+				confirm.popup_centered())
+	var relation := HFlowContainer.new()
+	panel.add_child(relation)
+	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
+	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
+		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
+	panel.add_child(HSeparator.new())
+	panel.add_child(ui._label("RECENT MESSAGES",12,WHITE,true))
+	_social_messages(ui,panel,s,id,4)
+	var compose := HFlowContainer.new()
+	panel.add_child(compose)
+	var message := OptionButton.new()
+	message.name = "SocialMessageAction"
+	for action in Dialogue.ACTIONS:
+		message.add_item(ui._t(action))
+	compose.add_child(message)
+	var send: Button = ui._button("SEND",func(): ui._social_action(id,str(Dialogue.ACTIONS[message.selected])),true)
+	send.disabled = busy or not Dialogue.can_contact(ui.career,s,id)
+	compose.add_child(send)
+	panel.add_child(ui._label("One conversation action per in-game hour.",11,MUTED,false))
+	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
+		account_inquiry(ui,panel,id,true)
+
+static func _social_messages(ui, parent: Control, s: Dictionary, id: String, limit: int) -> void:
+	var messages: Array = []
+	for msg in s["dialogue_feed"]:
+		if not id.is_empty() and msg["id"] != id:
+			continue
+		if msg["id"] in s["blocked"] or msg["id"] in s["muted"]:
+			continue
+		messages.append(msg)
+		if messages.size() >= limit:
+			break
+	if messages.is_empty():
+		parent.add_child(ui._label("No messages yet.",12,MUTED,false))
+		return
+	messages.reverse()
+	for msg in messages:
+		var sender := str(msg["id"])
+		var p := World.profile(ui.career,sender)
+		if p.is_empty():
+			continue
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation",2)
+		parent.add_child(row)
+		var heading := "%s · D%d %02d:%02d" % [p["name"],floori(float(msg["minute"])/1440.0)+1,floori(float(int(msg["minute"])%1440)/60.0),int(msg["minute"])%60]
+		if id.is_empty() and Rules.is_friend(ui.career,sender):
+			var open: Button = ui._button(heading,Callable(ui,"_open_social_contact").bind(sender),false)
+			open.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			row.add_child(open)
+		else:
+			row.add_child(ui._label(heading,11,MUTED,true))
+		var body: Label = ui._label(Dialogue.render(str(msg["intent"]),int(msg["variant"]),ui.ui_language),13,WHITE,false)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(body)
+
+static func _social_invites(ui, state: Dictionary) -> void:
 	var inbox: VBoxContainer = ui._card(ui.page_container, "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
+	inbox.name = "SocialInvites"
 	if state["invites"].is_empty():
 		inbox.add_child(ui._label("No invitations. Friendly teammates may invite you after a match.", 12, MUTED, false))
 	for id in state["invites"]:
@@ -101,52 +358,26 @@ static func social(ui) -> void:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
-		accept.disabled = ui.match_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id))
+		accept.disabled = ui.match_busy or ui.activity_busy or (ui.party_ids.size() >= World.PARTY_LIMIT and not ui.party_ids.has(id))
 		row.add_child(accept)
 		var decline: Button = ui._button("DECLINE", Callable(ui, "_respond_invite").bind(str(id), false), false)
-		decline.disabled = ui.match_busy
+		decline.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(decline)
-	var friends: VBoxContainer = ui._card(ui.page_container, "FRIENDS", "%d FRIENDS  /  %d PARTY MEMBERS" % [state["friends"].size(), ui.party_ids.size()+1], 0)
-	if state["friends"].is_empty():
-		friends.add_child(ui._label("Open a player profile to add a friend.", 12, MUTED, false))
-	for id in sorted_friends(state):
-		var p := World.profile(ui.career, str(id))
-		if p.is_empty() or (not ui.social_filter.is_empty() and not str(p["name"]).to_lower().contains(ui.social_filter.to_lower())):
-			continue
-		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", 8)
-		row.add_theme_constant_override("v_separation", 6)
-		friends.add_child(row)
-		var nickname: Button = ui._profile_button(str(id), "%s  ·  %s  ·  %d ELO" % [p["name"], Rules.label(int(p["elo"])), int(p["elo"])], 32)
-		nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nickname)
-		var status: String = "IN MATCH" if World.live_ids(ui.career).has(id) else ("ONLINE" if Rules.online_at(str(id), int(ui.career["day"]), Rules.queue_hour(ui.career)) or id in ["npc_0000", "npc_0001", "npc_0002", "npc_0003"] else "OFFLINE")
-		row.add_child(ui._label(ui._t(status), 11, GREEN if status == "ONLINE" else MUTED, true))
-		row.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(str(id)), false))
-		var joined: bool = ui.party_ids.has(id)
-		var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui, "_toggle_party").bind(not joined, str(id)), not joined)
-		invite.disabled = ui.match_busy or (not joined and ui.party_ids.size() >= World.PARTY_LIMIT)
-		row.add_child(invite)
-		var remove: Button = ui._button("UNFRIEND", Callable(ui, "_set_friend").bind(str(id), false), false)
-		remove.disabled = ui.match_busy
-		row.add_child(remove)
-	var seasons: VBoxContainer = ui._card(ui.page_container, "SEASON ARCHIVE", "182 CAREER DAYS PER SEASON", 0)
-	season_summary(ui, seasons)
-	var s := Rules.sync_season(ui.career)
-	for item in s["archive"]:
-		seasons.add_child(ui._label("Season %d · %+d ELO · #%d · %d matches · %s" % [int(item["number"]), int(item["delta"]), int(item["rank"]), int(item["matches"]), str(item.get("reward", Rules.season_reward(int(item["matches"]), int(item["rank"]), int(item["elo"]))))], 13, WHITE, false))
-		if item.has("reset_elo"):
-			seasons.add_child(ui._label("Season reset: %d → %d ELO" % [int(item["elo"]), int(item["reset_elo"])], 12, MUTED, false))
-	var restrictions: VBoxContainer = ui._card(ui.page_container, "COMMUNICATION FILTERS", "MANAGE MUTED AND BLOCKED PLAYERS", 0)
+
+static func _social_filters(ui, state: Dictionary) -> void:
+	var restrictions: VBoxContainer = ui._card(ui.page_container, "COMMUNICATION FILTERS", "", 0)
+	restrictions.name = "SocialFilters"
+	if state["muted"].is_empty() and state["blocked"].is_empty():
+		restrictions.add_child(ui._label("No restricted players.", 13, MUTED, false))
 	for kind in ["muted", "blocked"]:
 		for id in state[kind]:
 			var p := World.profile(ui.career, str(id))
 			if p.is_empty():
 				continue
 			var button: Button = ui._button("%s · %s" % [p["name"], "UNMUTE" if kind == "muted" else "UNBLOCK"], Callable(ui, "_set_npc_restriction").bind(str(id), kind, false), false)
-			button.disabled = ui.match_busy and kind == "blocked"
+			button.disabled = ui.match_busy or ui.activity_busy
 			restrictions.add_child(button)
-	community(ui)
+
 
 static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	var life: Dictionary = p.get("career_life", {})

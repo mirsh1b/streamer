@@ -128,6 +128,52 @@ func _run() -> void:
 	root.size = Vector2i(1920,1080)
 	await process_frame
 	await process_frame
+	# Compact friends page: one section, local search and selected contact.
+	game.call("_show_page", "SOCIAL")
+	await process_frame
+	await process_frame
+	var social_box := game.get("page_container") as Control
+	assert(social_box.find_child("SocialWorkspace",true,false) != null)
+	assert(social_box.find_child("SocialInvites",true,false) == null)
+	var contacts := social_box.find_child("SocialContactList",true,false) as ItemList
+	var search := social_box.find_child("SocialSearch",true,false) as LineEdit
+	assert(contacts != null and contacts.item_count >= 4 and search != null)
+	var initial_count := contacts.item_count
+	search.text = "__no_matching_friend__"
+	search.text_changed.emit(search.text)
+	assert(contacts.item_count == 0 and is_instance_valid(search))
+	search.text = ""
+	search.text_changed.emit("")
+	assert(contacts.item_count == initial_count)
+	contacts.item_selected.emit(1)
+	assert(str(game.get("social_contact_id")) == str(contacts.get_item_metadata(1)))
+	assert(social_box.find_child("SocialPartyAction",true,false) != null)
+	for tab in ["INVITES","MESSAGES","COMMUNITY","FILTERS","FRIENDS"]:
+		game.call("_set_social_tab",tab)
+		await process_frame
+		await process_frame
+		assert(str(game.get("social_tab")) == tab)
+		assert((social_box.find_child("SocialWorkspace",true,false) != null) == (tab == "FRIENDS"))
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	game.call("_open_social_contact","npc_0000")
+	await process_frame
+	assert(game.get("social_tab") == "FRIENDS" and game.get("social_contact_id") == "npc_0000")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/friends-1920x1080.png") == OK)
+	root.size = Vector2i(1280,720)
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	for tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
+		game.call("_set_social_tab",tab)
+		await process_frame
+		await process_frame
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	game.call("_set_social_tab","FRIENDS")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/friends-1280x720-ru.png") == OK)
+	root.size = Vector2i(1920,1080)
+	game.call("_set_ui_preferences","en",1.0,false,false)
 	game.call("_show_page", "FACEIT")
 	await process_frame
 	await process_frame

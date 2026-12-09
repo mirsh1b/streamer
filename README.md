@@ -163,3 +163,7 @@ The shared UI now uses shorter navigation, compact cards, smaller margins and de
 ## Dynamic Career
 
 The Transfers page tracks motivation, career crises, breakthroughs and recoveries. Motivation influences human match power (−7 to +3) and training efficiency (65–115%). Pick one 14-day goal; recovery actions restore motivation twice per day, while comeback goals require strong competitive performances. Transfer requests resolve after three days, can be withdrawn, and approved requests reduce club-paid buyout by 35% and allow lower-tier scouting. Trial, bench, loan, release and signing events are recorded in the career inbox. The original contract ledger and save slots are preserved. Run `godot --headless --path . --script res://tests/dynamic_career_test.gd`.
+
+## Friends workspace
+
+Five exclusive views replace the overloaded social page: contacts, invitations, messages, communities and communication filters. Contacts have a bounded searchable list, availability and pinned filters, a selected contact with recent chat, contextual party/profile actions, More menu and compact message composer. Search and selection update locally. Personal season history moved to FACEIT Season Top 20. UI smoke coverage includes search, selection, tab isolation, and narrow Russian layout.

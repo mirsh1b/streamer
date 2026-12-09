@@ -99,6 +99,9 @@ var party_ids: Array = []
 var social_contact_id := ""
 var social_notice := ""
 var social_filter := ""
+var social_tab := "FRIENDS"
+var social_status_filter := 0
+var social_show_inquiry := false
 var pending_lobby: Dictionary = {}
 var room_result: Dictionary = {}
 var room_open := false
@@ -282,7 +285,7 @@ func _build_shell() -> void:
 		{"id": "STATS", "label": "07   STATISTICS"},
 		{"id": "CAREER", "label": "08   TRANSFERS"},
 		{"id": "TOURNAMENTS", "label": "12   TOURNAMENTS"},
-		{"id": "SOCIAL", "label": "09   SOCIAL"},
+		{"id": "SOCIAL", "label": "09   FRIENDS"},
 		{"id": "LIVE", "label": "LIVE MATCHES"},
 		{"id": "INBOX", "label": "10   INBOX"},
 		{"id": "MENU", "label": "11   INTERFACE"},
@@ -431,7 +434,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "LIVE MATCHES"
 			_build_live_matches()
 		"SOCIAL":
-			top_title.text = "FACEIT SOCIAL"
+			top_title.text = "FRIENDS"
 			FaceitUI.social(self)
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
@@ -2545,6 +2548,10 @@ func _account_action(action: String, value: String) -> void:
 		pending_lobby = {}
 		room_result = {}
 		social_contact_id = ""
+		social_tab = "FRIENDS"
+		social_filter = ""
+		social_status_filter = 0
+		social_show_inquiry = false
 		FaceitRules.social(career)
 		FaceitRules.sync_season(career)
 		match_status = ""
@@ -2573,9 +2580,21 @@ func _submit_faceit_report(id: String, reason: String) -> void:
 func _open_social_contact(id: String) -> void:
 	if not FaceitRules.is_friend(career, id):
 		return
+	social_tab = "FRIENDS"
+	social_filter = ""
+	social_status_filter = 0
+	social_show_inquiry = false
 	social_contact_id = id
 	_show_page("SOCIAL")
 	page_scroll.set_deferred("scroll_vertical", 0)
+
+
+func _set_social_tab(tab: String) -> void:
+	if not tab in ["FRIENDS","INVITES","MESSAGES","COMMUNITY","FILTERS"]:
+		return
+	social_tab = tab
+	_show_page("SOCIAL")
+	page_scroll.set_deferred("scroll_vertical",0)
 
 
 func _clear_social_contact() -> void:
