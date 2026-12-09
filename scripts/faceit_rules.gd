@@ -152,9 +152,9 @@ static func match_impression(c: Dictionary,result: Dictionary) -> Dictionary:
 	var clutches := 0
 	var opens := 0
 	var duel_wins := {}
-	for round in result.get("rounds",[]):
+	for round_entry in result.get("rounds",[]):
 		var first_kill := true
-		for e in round.get("events",[]):
+		for e in round_entry.get("events",[]):
 			var kind := str(e.get("type",""))
 			var actor := int(e.get("actor",-1))
 			if kind == "kill":
@@ -862,7 +862,8 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	# Good games can produce a play-again offer before either side adds a friend.
 	var p := contact_profile(career,id)
 	var compatible := not p.is_empty() and _gap(career,p) <= party_gap(career)
-	var can_requeue := not rival and compatible and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
+	var bond := Dialogue.bond(s,id)
+	var can_requeue := not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):
 		s["invites"].append(id)
 		s["invite_expiry"][id] = day+1
