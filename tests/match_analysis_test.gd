@@ -32,6 +32,11 @@ func _initialize() -> void:
 	assert(revenge["traded_deaths"]==1)
 	assert(Analysis.round_metrics(fixture([kill(5,0),kill(1,6,true)]),0).is_empty())
 	assert(Analysis.round_metrics(fixture([kill(0,5),kill(5,1)]),0).is_empty())
+	assert(Analysis.round_metrics(fixture([{"type":"kill","actor":{},"target":0}]),0).is_empty())
+	assert(Analysis.round_metrics(fixture([{"type":"kill","actor":5.5,"target":0}]),0).is_empty())
+	assert(Analysis.round_metrics(fixture([{"type":"flash","actor":0,"target":5},kill(1,6)]),0).is_empty())
+	assert(Analysis.round_metrics(fixture([{"type":"flash","actor":0,"target":5},kill(1,5)]),0)["flash_assists"]==1)
+	assert(Analysis.round_metrics(fixture([kill(5,0)]),10).is_empty())
 	var alone := [kill(5,1),kill(5,2),kill(5,3),kill(5,4)]
 	var saved := Analysis.round_metrics(fixture(alone+[{"type":"save","actor":0}]),0)
 	assert(saved["clutch_size"]==5 and saved["clutch_save"]==1 and saved["clutch_win"]==0)

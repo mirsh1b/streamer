@@ -2,7 +2,18 @@ extends RefCounted
 
 # Read-only analysis of the actual round ledger. No RNG, no inferred spatial data.
 # Kill actor/target indices refer to scoreboard slots, not account IDs.
+static func _integer(value: Variant, low: int, high: int) -> int:
+	# JSON round trips represent integer values as floats. Reject arbitrary
+	# types, fractional indices and out-of-range values before conversion.
+	if not (value is int or value is float) or not is_finite(float(value)):
+		return -1
+	if float(value) < low or float(value) > high or floorf(float(value)) != float(value):
+		return -1
+	return int(value)
+
 static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
+	if player < 0 or player >= 10:
+		return {}
 	var events: Variant = round_data.get("events", [])
 	if not events is Array or events.is_empty() or not round_data.get("winner", "") in ["YOU", "OPPONENT"]:
 		return {}
@@ -13,6 +24,9 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 	var last_victim := -1
 	var ended := false
 	var saved := false
+	var pending_helper := -1
+	var pending_target := -1
+	var pending_kind := ""
 	for event in events:
 		if not event is Dictionary or ended:
 			return {}
@@ -20,16 +34,34 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 		if kind == "round_end":
 			ended = true
 			continue
-		if kind == "save" and int(event.get("actor", -1)) == player:
-			saved = true
-		if kind in ["flash", "grenade"] and int(event.get("actor", -1)) == player:
-			m["utility_assists"] += 1
-			m["flash_assists"] += int(kind == "flash")
+		if kind == "save":
+			var saver := _integer(event.get("actor"),0,9)
+			if saver < 0 or not saver in alive[floori(float(saver)/5.0)]:
+				return {}
+			saved = saved or saver == player
+		if kind in ["flash", "grenade", "assist"]:
+			if pending_helper >= 0:
+				return {}
+			pending_helper = _integer(event.get("actor"),0,9)
+			pending_target = _integer(event.get("target"),0,9)
+			pending_kind = kind
+			if pending_helper < 0 or pending_target < 0:
+				return {}
+			continue
 		if kind != "kill":
 			continue
-		var a := int(event.get("actor", -1))
-		var v := int(event.get("target", -1))
+		var a := _integer(event.get("actor"),0,9)
+		var v := _integer(event.get("target"),0,9)
 		if a < 0 or a >= 10 or v < 0 or v >= 10 or floori(float(a) / 5.0) == floori(float(v) / 5.0) or not a in alive[floori(float(a) / 5.0)] or not v in alive[floori(float(v) / 5.0)]:
+			return {}
+		if pending_helper >= 0:
+			if pending_target != v or pending_helper == a or not pending_helper in alive[floori(float(a)/5.0)]:
+				return {}
+			if pending_helper == player and pending_kind in ["flash","grenade"]:
+				m["utility_assists"] += 1
+				m["flash_assists"] += int(pending_kind == "flash")
+			pending_helper = -1
+		if not event.get("trade",false) is bool:
 			return {}
 		var trade := bool(event.get("trade", false))
 		if trade and (v != last_killer or last_victim < 0 or floori(float(a) / 5.0) != floori(float(last_victim) / 5.0)):
@@ -51,13 +83,13 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 			m["clutch_size"] = alive[1-side].size()
 		last_killer = a
 		last_victim = v
-	if not ended:
+	if not ended or pending_helper >= 0:
 		return {}
 	# Check the independently recorded round counters when available.
 	var deltas: Variant = round_data.get("player_rounds", [])
 	if deltas is Array and deltas.size() > player and deltas[player] is Dictionary:
 		var d: Dictionary = deltas[player]
-		if int(d.get("kills",-1)) != m["kills"] or int(d.get("deaths",-1)) != m["deaths"] or bool(d.get("traded",false)) != bool(m["traded_deaths"]):
+		if _integer(d.get("kills"),0,5) != m["kills"] or _integer(d.get("deaths"),0,1) != m["deaths"] or not d.get("traded",false) is bool or bool(d.get("traded",false)) != bool(m["traded_deaths"]):
 			return {}
 	if m["clutch_size"] > 0:
 		var won := str(round_data["winner"]) == ("YOU" if side == 0 else "OPPONENT")
