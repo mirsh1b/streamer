@@ -1,5 +1,7 @@
 extends Control
 
+const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
+
 const CyberDesign = preload("res://scripts/cyber_design.gd")
 var cyber_dashboard_script
 var cyber_dashboard_checked := false
@@ -544,7 +546,7 @@ func _show_page(page_id: String) -> void:
 	var nav_page := page_id
 	if page_id == "PROFILE" and profile_id != "you":
 		nav_page = profile_return
-	if nav_page in ["CLUBS","MARKET"]:
+	if nav_page in ["CLUBS","MARKET","PRO_STATS"]:
 		nav_page = "SCENE"
 	for key in nav_buttons.keys():
 		var button: Button = nav_buttons[key]
@@ -612,6 +614,9 @@ func _show_page(page_id: String) -> void:
 		"ROSTER":
 			top_title.text = "YOUR SQUAD"
 			_build_roster()
+		"PRO_STATS":
+			top_title.text = "PRO STATS"
+			ProStatsUI.build(self)
 		"SCENE":
 			top_title.text = "THE PROFESSIONAL SCENE"
 			_build_pro_scene()
@@ -899,6 +904,7 @@ func _open_retired_archive(archive: ItemList) -> void:
 func _build_pro_scene() -> void:
 	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "One competitive EU circuit with three professional tiers. Earn the rating to enter each tier.")
 
+	page_container.add_child(_button("PRO STATS / HLTV",Callable(self,"_show_page").bind("PRO_STATS"),true))
 	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
 	page_container.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
 	var generations := Generations.state(career)
