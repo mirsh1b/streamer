@@ -25,12 +25,18 @@ func _initialize() -> void:
 	var pro := {"id":"npc_test_a","elo":2800,"career_life":{"club":"TEST"},"career_chronicle":{"wages":100000,"prizes":20000}}
 	c["club_market"] = {"clubs":{"TEST":{"tier":2,"cash":700000,"roster":[{"id":"npc_test_a","daily":300}]}}}
 	assert(Market.budget(c,pro)>Market.budget(c,rookie))
+	c["faceit_players"]=[pro]
+	Market.bootstrap(c,1)
 	var first := Market.inventory(c,pro)
-	assert(Market.value(first)<=Market.budget(c,pro))
+	assert(Market.value(first)<=int(Market.finance(c,pro)["opening"]))
 	assert(Market.inventory(c.duplicate(true),pro)==first)
 	c["day"]=32
 	pro["career_life"]["club"]=""
 	for key in first: assert(Market.inventory(c,pro).has(key))
+	var untouched: Dictionary = c.duplicate(true)
+	Market.inventory(c,pro)
+	Market.bonus(c,pro)
+	assert(c==untouched)
 	assert(Market.inventory(c,{"id":"npc_alt_1_1","is_alias":true}).is_empty())
 	c["faceit_accounts"]={"active":"alt"}
 	assert(Market.inventory(c,{"id":"you"}).is_empty())

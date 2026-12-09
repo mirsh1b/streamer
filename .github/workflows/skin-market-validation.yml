@@ -7,6 +7,9 @@ on:
       - 'scripts/player_respect.gd'
       - 'scripts/faceit_ui.gd'
       - 'tests/skin_market_test.gd'
+      - 'tests/npc_finance_test.gd'
+      - 'scripts/living_world.gd'
+      - 'scripts/main.gd'
       - '.github/workflows/skin-market-validation.yml'
   workflow_dispatch:
 jobs:
@@ -29,3 +32,6 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' skin.log; then exit 1; fi
           grep -F 'PASS: skin market unique catalogue' skin.log
           timeout 90s godot --headless --path . --script res://tests/player_respect_test.gd
+          timeout 120s godot --headless --path . --script res://tests/npc_finance_test.gd 2>&1 | tee finance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' finance.log; then exit 1; fi
+          grep -F 'PASS: NPC finance accounting' finance.log

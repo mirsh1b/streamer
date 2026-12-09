@@ -275,6 +275,8 @@ func _ready() -> void:
 		return
 	startup_stage = "Restoring professional contract data"
 	ContractData.state(career)
+	startup_stage = "Restoring NPC finances"
+	load("res://scripts/skin_market.gd").bootstrap(career)
 	PlayerMail.sync(career)
 	startup_stage = "Restoring tournament calendar"
 	Tournaments.state(career)

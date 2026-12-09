@@ -1,0 +1,69 @@
+extends SceneTree
+const Market = preload("res://scripts/skin_market.gd")
+const Catalog = preload("res://scripts/skin_catalog.gd")
+
+func _initialize() -> void:
+	var c := {"day":1,"pro_career":{"balance":200000},"faceit_players":[],"club_market":{"clubs":{"TEST":{"tier":2,"cash":700000,"roster":[]}}}}
+	var players: Array = c["faceit_players"]
+	for i in range(1030):
+		players.append({"id":"npc_finance_%d"%i,"elo":650+i%2500,"preferred_role":"AWP" if i%4==0 else "ENTRY","career_life":{"club":"TEST" if i<150 else ""},"career_chronicle":{"wages":0,"prizes":0}})
+	var start := Time.get_ticks_usec()
+	Market.bootstrap(c,1)
+	var init_ms := float(Time.get_ticks_usec()-start)/1000.0
+	var s := Market.state(c)
+	assert(s["npc"].size()==1030)
+	var wish_ids := {}
+	var styles := {}
+	for f in s["npc"].values():
+		wish_ids[str(f["wish"])]=true
+		styles[str(f["style"])]=true
+	assert(wish_ids.size()>15 and styles.size()==3)
+	var before_stock: Dictionary = s["stock"].duplicate()
+	var before_treasury := int(s["treasury"])
+	var selected := str(Catalog.ITEMS[0]["id"])
+	assert(Market.buy(c,selected))
+	assert(Market.stock(c,selected)==int(before_stock[selected])-1)
+	assert(int(s["treasury"])==before_treasury+int(Market.item(selected)["price"]))
+	assert(Market.sell(c,selected))
+	assert(Market.stock(c,selected)==int(before_stock[selected]))
+	assert(int(s["treasury"])==before_treasury+int(Market.item(selected)["price"])-Market.sell_price(selected))
+	# Read-only profiles and duplicate day cannot mutate money, goods or orders.
+	var initial := int(s["transactions"])
+	start = Time.get_ticks_usec()
+	for day in range(2,732):
+		c["day"]=day
+		for i in range(150):
+			players[i]["career_chronicle"]["wages"] = (day-1)*300
+			players[i]["career_chronicle"]["prizes"] = floori(float(day)/60.0)*2000
+		Market.advance(c,day)
+	var ms := float(Time.get_ticks_usec()-start)/1000.0
+	var total_cash := 0
+	var total_value := 0
+	for p in players:
+		var f := Market.finance(c,p)
+		var expected := int(f["opening"])+int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"])-int(f["living"])-int(f["goals_spent"])-int(f["spent_skin"])
+		assert(int(f["balance"])==expected and expected>=0)
+		assert(int(f["value"])==Market.value(f["ids"]))
+		assert(f["ids"].size()<=100)
+		total_cash += int(f["balance"])
+		total_value += int(f["value"])
+	assert(int(s["transactions"])>initial)
+	assert(s["recent"].size()<=40)
+	assert(int(s["treasury"])>=0)
+	for n in s["stock"].values(): assert(int(n)>=0)
+	var copy: Dictionary = JSON.parse_string(JSON.stringify(c))
+	Market.advance(copy,731)
+	assert(copy==JSON.parse_string(JSON.stringify(c)))
+	var saved: Dictionary = c.duplicate(true)
+	Market.inventory(c,players[0])
+	Market.bonus(c,players[0])
+	Market.advance(c,731)
+	assert(saved==c)
+	assert(int(Market.finance(c,players[0])["salary"])==730*300)
+	assert(Market.finance(c,{"id":"npc_alt_1","is_alias":true}).is_empty())
+	var legacy := {"day":15,"faceit_players":[{"id":"npc_old","elo":2000}],"skin_market":{"npc":{"npc_old":{"ids":[selected]}}}}
+	Market.bootstrap(legacy,15)
+	assert(Market.inventory(legacy,legacy["faceit_players"][0])==[selected])
+	print("FINANCE BENCH: population=1030 days=730 init_ms=%.2f total_ms=%.2f per_day_ms=%.3f trades=%d cash=%d assets=%d bytes=%d" % [init_ms,ms,ms/730.0,int(s["transactions"]),total_cash,total_value,JSON.stringify(s).length()])
+	print("PASS: NPC finance accounting, shared inventory, desires, migration, privacy, save and 730-day simulation")
+	quit()

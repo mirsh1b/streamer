@@ -11,6 +11,12 @@ var query: LineEdit
 var market_view := "inventory"
 var pending := ""
 var confirm: ConfirmationDialog
+var page_index := 0
+const PAGE_SIZE := 18
+var page_label: Label
+var prev_button: Button
+var next_button: Button
+var finance_label: Label
 
 static func open_profile(host,p: Dictionary) -> void:
 	if host.match_busy or host.activity_busy or host.room_open or host.planner_running: return
@@ -54,6 +60,7 @@ func setup(host: Control,p: Dictionary) -> void:
 		own_button.text = loc("Инвентарь","Inventory")
 		own_button.pressed.connect(func():
 			market_view = "inventory"
+			page_index = 0
 			refresh()
 		)
 		nav.add_child(own_button)
@@ -61,15 +68,23 @@ func setup(host: Control,p: Dictionary) -> void:
 		market_button.text = loc("Торговая площадка","Market")
 		market_button.pressed.connect(func():
 			market_view = "market"
+			page_index = 0
 			refresh()
 		)
 		nav.add_child(market_button)
 	summary = Label.new()
 	summary.add_theme_color_override("font_color",Color("#b9f447"))
 	root.add_child(summary)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	finance_label = Label.new()
+	finance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(finance_label)
 	query = LineEdit.new()
 	query.placeholder_text = loc("Поиск по названию","Search by name")
-	query.text_changed.connect(func(_value: String): refresh())
+	query.text_changed.connect(func(_value: String):
+		page_index = 0
+		refresh()
+	)
 	root.add_child(query)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -79,6 +94,26 @@ func setup(host: Control,p: Dictionary) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation",6)
 	scroll.add_child(list)
+	var paging := HBoxContainer.new()
+	root.add_child(paging)
+	prev_button = Button.new()
+	prev_button.text = "‹"
+	prev_button.pressed.connect(func():
+		page_index = maxi(0,page_index-1)
+		refresh()
+	)
+	paging.add_child(prev_button)
+	page_label = Label.new()
+	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paging.add_child(page_label)
+	next_button = Button.new()
+	next_button.text = "›"
+	next_button.pressed.connect(func():
+		page_index += 1
+		refresh()
+	)
+	paging.add_child(next_button)
 	message = Label.new()
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(message)
@@ -92,6 +127,17 @@ func refresh() -> void:
 	var ids := Market.inventory(ui.career,person)
 	summary.text = loc("Предметов: %d · Стоимость: $%d · Уважение: +%.1f","Items: %d · Value: $%d · Respect: +%.1f") % [ids.size(),Market.value(ids),Market.respect_value(Market.value(ids))]
 	if owns(): summary.text += loc(" · Баланс: $%d"," · Balance: $%d") % Market.wallet(ui.career)
+	var f := Market.finance(ui.career,person)
+	finance_label.text = ""
+	if not f.is_empty() and f.has("finance_version"):
+		var styles := {"SAVER":loc("Экономный","Saver"),"COLLECTOR":loc("Коллекционер","Collector"),"BALANCED":loc("Умеренный","Balanced")}
+		var goals := {"PC":loc("Обновить ПК","PC upgrade"),"HOME":loc("Дом / быт","Home"),"TRAVEL":loc("Путешествие","Travel"),"RESERVE":loc("Накопления","Savings")}
+		var wish := Market.item(str(f.get("wish","")))
+		finance_label.text = loc("Свободные деньги: $%d · %s · Цель: %s\nМечтает о: %s · Доходы: $%d · Расходы: $%d","Cash: $%d · %s · Goal: %s\nWants: %s · Income: $%d · Expenses: $%d") % [int(f["balance"]),styles.get(f["style"],""),goals.get(f["life_goal"],""),wish.get("name","—"),int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"]),int(f["living"])+int(f["goals_spent"])+int(f["spent_skin"])]
+	elif owns() and market_view=="market":
+		var market: Dictionary = ui.career.get("skin_market",{})
+		finance_label.text = loc("Сделок за карьеру: %d · Оборот: $%d · Единый рынок NPC и игрока","Career trades: %d · Volume: $%d · Shared NPC/player market") % [int(market.get("transactions",0)),int(market.get("volume",0))]
+	finance_label.visible = not finance_label.text.is_empty()
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
@@ -100,11 +146,15 @@ func refresh() -> void:
 		shown = []
 		for row in Catalog.ITEMS: shown.append(str(row["id"]))
 		shown.sort_custom(func(a,b): return int(Market.item(a)["price"])<int(Market.item(b)["price"]))
-	var count := 0
-	for id in shown:
+	var needle := query.text.to_lower()
+	var filtered: Array = shown.filter(func(id): return str(Market.item(str(id)).get("name","")).to_lower().contains(needle))
+	var pages := maxi(1,ceili(float(filtered.size())/PAGE_SIZE))
+	page_index = clampi(page_index,0,pages-1)
+	page_label.text = "%d / %d · %d" % [page_index+1,pages,filtered.size()]
+	prev_button.disabled = page_index==0
+	next_button.disabled = page_index+1>=pages
+	for id in filtered.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE):
 		var row := Market.item(str(id))
-		if row.is_empty() or not str(row["name"]).to_lower().contains(query.text.to_lower()): continue
-		count += 1
 		var panel := HBoxContainer.new()
 		panel.add_theme_constant_override("separation",12)
 		list.add_child(panel)
@@ -129,15 +179,16 @@ func refresh() -> void:
 		details.add_child(name_label)
 		var meta := Label.new()
 		meta.text = "%s · %s · $%d" % [row["rarity"],row["wear"],row["price"]] if ui.ui_language=="ru" else "$%d" % int(row["price"])
+		if market_view=="market": meta.text += loc(" · В наличии: %d"," · Available: %d") % Market.stock(ui.career,str(id))
 		details.add_child(meta)
 		if owns():
 			var button := Button.new()
 			button.text = loc("Купить","Buy") if market_view=="market" else loc("Продать $%d","Sell $%d") % Market.sell_price(str(id))
-			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<int(row["price"]))
+			button.disabled = market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<int(row["price"]) or Market.stock(ui.career,str(id))<=0)
 			button.pressed.connect(_confirm.bind(str(id)))
 			panel.add_child(button)
 		list.add_child(HSeparator.new())
-	if count==0:
+	if filtered.is_empty():
 		var empty := Label.new()
 		empty.text = loc("Нет предметов","No items")
 		list.add_child(empty)
@@ -151,12 +202,12 @@ func _confirm(id: String) -> void:
 
 func _trade() -> void:
 	if not owns() or pending.is_empty() or ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running: return
-	var previous := Market.inventory(ui.career,person)
+	var previous: Dictionary = ui.career.get("skin_market",{}).duplicate(true)
 	var cash := Market.wallet(ui.career)
 	var ok := Market.buy(ui.career,pending) if market_view=="market" else Market.sell(ui.career,pending)
 	pending = ""
 	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
-		Market.state(ui.career)["own"] = previous
+		ui.career["skin_market"] = previous
 		ui.career["pro_career"]["balance"] = cash
 		ok = false
 	message.text = loc("Операция сохранена.","Transaction saved.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")

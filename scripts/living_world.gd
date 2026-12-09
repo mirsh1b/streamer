@@ -11,6 +11,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Market = preload("res://scripts/club_market.gd")
+const SkinFinance = preload("res://scripts/skin_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const YEAR := 365
@@ -464,7 +465,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				p["preferred_role"] = best
 				_note(s, p, day, "%s switched role to %s." % [p["name"], best])
 	Market.advance(c,day)
+	SkinFinance.advance(c,day)
 	if Generations.review(c, day, excluded) > 0:
+		SkinFinance.bootstrap(c,day)
 		by_id = index(c)
 		Schema.prune_npc_contacts(by_id)
 	if day % 7 == 0:
