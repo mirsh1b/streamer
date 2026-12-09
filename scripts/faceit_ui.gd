@@ -1191,6 +1191,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		if not id in state["muted"] and not id in state["blocked"]:
 			var remark: Label = ui._label(str(note.get("name",id))+": "+_rival_remark(ui,str(note.get("kind",""))),13,WHITE,false)
 			remark.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if str(note.get("kind",""))==Special.REMARK: remark.name="EvilArthasWinRemark"
 			card.add_child(remark)
 	var new_followers: Array = result.get("new_followers",[])
 	for follower in new_followers:

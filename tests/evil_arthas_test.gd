@@ -23,6 +23,7 @@ func _run() -> void:
 	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),94.0) and is_equal_approx(float(p["skill"]),89.0))
 	assert(d["talent_class"]=="PRODIGY" and A.prospect_kind(p)=="GENIUS" and A.prospect_label("GENIUS","ru")=="Гений")
 	assert(Bio.describe(p,"ru")["kind"]=="FICTION" and Activity.chronotype(p)=="NIGHT")
+	assert(Art.character_texture(Special.ID)!=null and Art.portrait(Special.ID).get_width()==300)
 	assert(not Chemistry.willing(c,Special.ID,"npc_0000",1,1))
 	assert(Special.party_factor(90,0)>Special.party_factor(20,0))
 	assert(Accounts.aliases_for(c,Special.ID).is_empty())

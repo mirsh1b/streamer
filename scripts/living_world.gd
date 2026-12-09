@@ -1,4 +1,5 @@
 extends RefCounted
+const Special = preload("res://scripts/special_npc.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
@@ -104,7 +105,7 @@ static func ensure(c: Dictionary) -> Dictionary:
 					while row["roster"].size()<5:
 						var chosen := ""
 						for member in available:
-							if not claimed.has(member) and (chosen.is_empty() or int(available[member]["elo"])>int(available[chosen]["elo"])):
+							if not Special.is_identity(str(member)) and not claimed.has(member) and (chosen.is_empty() or int(available[member]["elo"])>int(available[chosen]["elo"])):
 								chosen = str(member)
 						if chosen.is_empty():
 							break
@@ -127,7 +128,7 @@ static func ensure(c: Dictionary) -> Dictionary:
 		_init_player(p, day)
 		by_name[str(p.get("public_handle",p["name"]))] = p
 	var assigned := {}
-	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not reserved.has(str(p.get("public_handle",p["name"]))))
+	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not Special.is_identity(str(p["id"])) and not reserved.has(str(p.get("public_handle",p["name"]))))
 	backups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	for division in Data.scene_rosters():
 		for club in division["teams"]:
@@ -326,7 +327,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			_dissolve(s, by_id, str(id), day)
 	if s["mixes"].size() >= MAX_MIXES:
 		return
-	var free: Array = by_id.values().filter(func(p: Dictionary) -> bool: return str(p["career_life"]["club"]).is_empty() and str(p["career_life"]["mix"]).is_empty() and p["career_life"]["offer"].is_empty())
+	var free: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not Special.is_identity(str(p["id"])) and str(p["career_life"]["club"]).is_empty() and str(p["career_life"]["mix"]).is_empty() and p["career_life"]["offer"].is_empty())
 	if free.size() < 5:
 		return
 	for attempt in range(3):

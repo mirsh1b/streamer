@@ -123,6 +123,13 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 		return _pair("Я увидел. Не закидывай сообщениями, отвечу позже.","I saw it. Please stop flooding my chat.")
 	if key=="INSULT":
 		return _pair("нормально общайся, потом поговорим" if terse else "Давай без оскорблений. Так разговор не получится.","Talk normally first." if terse else "No insults, please. We can talk later.")
+	# EvilArthas is deliberately laconic. Never promise an invitation, a win,
+	# or an online action that the real social/account system has not performed.
+	if name=="evilarthas":
+		if key=="HELLO" and status=="ONLINE":
+			return _pair("Ну, привет. Че хотел?" if warmth<65.0 else "Здорова. Нормально сыграл в прошлый раз.","Hello. What's up?" if warmth<65.0 else "Hey. Good games lately.")
+		if key=="PLAY" and status=="ONLINE":
+			return _pair("Я пока соло. По игре посмотрим.","I'm solo for now. We'll see how it goes.")
 	# Keep the named fictional personas, but use the topic-aware engine for
 	# every ordinary response, including messages sent while busy.
 	if name=="deko" and hard and status not in ["ONLINE","PARTY"] and key=="PLAY":
