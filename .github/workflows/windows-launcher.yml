@@ -118,7 +118,7 @@ jobs:
           # Each downloaded binary has its own immutable tag; update pointer last.
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
           if ! gh release view "$immutable" >/dev/null 2>&1; then
-            gh release create "$immutable" dist/NextRoundLauncher.exe --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
+            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
           fi
           tag=nr-launcher-v1
           mkdir -p "$RUNNER_TEMP/previous-launcher"
