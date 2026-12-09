@@ -38,7 +38,8 @@ func _run() -> void:
 	assert(float(game.get("match_pacing_scale")) == 1.0)
 	assert(is_equal_approx(root.content_scale_factor, 0.8))
 	var compact_nav: Dictionary = game.get("nav_buttons")
-	assert(compact_nav.size() == 18)
+	assert(compact_nav.size() == NeonSkin.NAV.size())
+	assert(compact_nav.has("PRO_STATS"),"Professional statistics must have a direct menu entry.")
 	assert(compact_nav.has("PROFILE"))
 	for id in compact_nav:
 		var nav: Button = compact_nav[id]
@@ -112,6 +113,7 @@ func _run() -> void:
 	assert(russian_nav["AIM"].text == "АИМ 1 НА 1")
 	assert(russian_nav["LIVE"].text == "LIVE")
 	assert(russian_nav["FACEIT_SEASON"].text == "ТОП-20 FACEIT")
+	assert(russian_nav["PRO_STATS"].text == "ПРО-СТАТИСТИКА")
 	for size in sizes:
 		root.size = size
 		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "MARKET", "CALENDAR", "LIVE", "AIM", "AWARDS", "FACEIT_SEASON", "PRO_STATS"]:
@@ -129,7 +131,7 @@ func _run() -> void:
 	# Stress the largest supported UI scale at the smallest common resolution.
 	root.size = Vector2i(1280,720)
 	game.call("_set_ui_preferences","ru",1.2,false,false)
-	for page in ["OVERVIEW","FACEIT","ROSTER","SCENE","TRAINING","LADDER","STATS","CAREER","SOCIAL","PROFILE","INBOX","MENU","TOURNAMENTS","CLUBS","MARKET","CALENDAR","LIVE","AIM","AWARDS","FACEIT_SEASON"]:
+	for page in ["OVERVIEW","FACEIT","ROSTER","SCENE","TRAINING","LADDER","STATS","CAREER","SOCIAL","PROFILE","INBOX","MENU","TOURNAMENTS","CLUBS","MARKET","CALENDAR","LIVE","AIM","AWARDS","FACEIT_SEASON","PRO_STATS"]:
 		game.call("_show_page",page)
 		await process_frame
 		await process_frame
@@ -139,6 +141,25 @@ func _run() -> void:
 		assert(not stress_scroll.get_h_scroll_bar().visible,"Page overflow at 120%%: "+page)
 		var defects := UIStrings.layout_defects(stress_page)
 		assert(defects.is_empty(),"Text geometry at 120%% on %s: %s" % [page,"; ".join(defects)])
+	# Exercise the populated portal independently of whether a save has reached a cup.
+	var portal_career: Dictionary = game.get("career")
+	var old_pro_stats: Dictionary = portal_career.get("pro_stats",{}).duplicate(true)
+	var fixture_rows: Array = []
+	for i in range(10):
+		fixture_rows.append(["ui_fixture_%d"%i,"Player %d"%i,0 if i<5 else 1,16,16,5,1400,7,15,1.08,"RIFLER"])
+	portal_career["pro_stats"] = {"maps":[{"id":1,"day":int(portal_career["day"]),"a":"POL","b":"NAVI","tier":"T1","event":"UI TEST","map":"MIRAGE","score_a":13,"score_b":9,"rounds":22,"rows":fixture_rows}],"serial":1,"discarded":0}
+	game.call("_show_page","PRO_STATS")
+	await process_frame
+	await process_frame
+	var portal: Control = game.get("page_container").find_child("ProStatisticsPortal",true,false)
+	assert(is_instance_valid(portal),"Pro statistics portal must open.")
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible,"Populated pro statistics overflow.")
+	assert(UIStrings.layout_defects(portal).is_empty(),"Populated pro statistics have collapsed labels.")
+	if DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/pro-stats-1280x720.png") == OK)
+	portal_career["pro_stats"] = old_pro_stats
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.size = Vector2i(1920, 1080)
 	game.call("_show_page", "FACEIT")
