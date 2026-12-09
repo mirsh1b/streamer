@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 721,
+  "count": 746,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -2587,6 +2587,156 @@
       "name": "sweet.ancient",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "780ee5488a9f75afb62a35e52611fa146259aa86"
+    },
+    {
+      "id": "npc_0739",
+      "name": "b_site_life.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "90466774d3bbbb8650c1c2d441c11c70c389fbd0"
+    },
+    {
+      "id": "npc_0740",
+      "name": "obito_makima",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f4c0971796aeae025b5f531fe2681fcfb29344c3"
+    },
+    {
+      "id": "npc_0741",
+      "name": "pit.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9123ee6cfb8ac3c7fb0cf5244e9de628bd2c8280"
+    },
+    {
+      "id": "npc_0742",
+      "name": "lunar-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "983961f45a8f2fad8cd70f2c3ae608d0199959d2"
+    },
+    {
+      "id": "npc_0743",
+      "name": "orbitek",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c054973fb626d8164c583c137aebccf9acc0ed1e"
+    },
+    {
+      "id": "npc_0744",
+      "name": "kebab_54",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9c5945131353d284e00270cbb5d3b90526a7c175"
+    },
+    {
+      "id": "npc_0745",
+      "name": "chika.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "090d0b0f8592609bedd6e6fdcfe42f9e7be31f23"
+    },
+    {
+      "id": "npc_0746",
+      "name": "cola2009",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "28030f10d44571dd0f2e12d291993503476405bb"
+    },
+    {
+      "id": "npc_0747",
+      "name": "-p1rat-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e9e8b0a3a43cc5b14f1e645970a1178b67de66c4"
+    },
+    {
+      "id": "npc_0748",
+      "name": "-teammatezero-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a4da40eac0bba78374b2395c1ce4684196667c00"
+    },
+    {
+      "id": "npc_0749",
+      "name": "timingdiff2007",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e8333e7b8af1cf0d905fdc60b32835c7bca05e65"
+    },
+    {
+      "id": "npc_0750",
+      "name": "mono.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9f822ffd16d8b92c1c280625f1217c8a1d41bbc5"
+    },
+    {
+      "id": "npc_0751",
+      "name": "dust.candy",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3121f630495f0af816b8898ea729dfba6fdaa95c"
+    },
+    {
+      "id": "npc_0752",
+      "name": "chika",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4fd8aa29eecedc5a99b4ab4eeddf942a3fd89f3c"
+    },
+    {
+      "id": "npc_0753",
+      "name": "-alpha-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "916d45b64a2128c31bd883c0e57967d9a83972e9"
+    },
+    {
+      "id": "npc_0754",
+      "name": "balamut.Lesnik",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bb1184f4e5ab12c48341c39c5710df4bbb639aa2"
+    },
+    {
+      "id": "npc_0755",
+      "name": "lemonito",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0e7b2c3123aeb64922763a7186493410e72aa40c"
+    },
+    {
+      "id": "npc_0756",
+      "name": "-killerbee-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "73c12dc5770629f9b08b5ab81f2fee1c8d5c037c"
+    },
+    {
+      "id": "npc_0757",
+      "name": "BlacK_TigeR.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3154b3ebc3087d3fe4fe21f00e47bebe7f36518d"
+    },
+    {
+      "id": "npc_0758",
+      "name": "d1mka_m0roz",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b6995679a821f0f758e8284577de5644de5e51dc"
+    },
+    {
+      "id": "npc_0759",
+      "name": "CTaPuK_59",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6e0e6e88f37df7f8fedf0ebb7985c8c414863125"
+    },
+    {
+      "id": "npc_0760",
+      "name": "4eJloBeK.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "52248cad7c139ccccbc3250326e60c4061330ba5"
+    },
+    {
+      "id": "npc_0761",
+      "name": "nuke.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d3adf93f104f3c0876028495a056011b7009b216"
+    },
+    {
+      "id": "npc_0762",
+      "name": "-oldmouse-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "970bcee301b1756aaa8841e491601090c5597bc0"
+    },
+    {
+      "id": "npc_0763",
+      "name": "p0var.CePbIu",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bddbea5897c5d3fcba0fb085164f73f7799857e5"
     },
     {
       "id": "npc_0828",
