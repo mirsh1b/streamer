@@ -759,6 +759,7 @@ const RU := {
 	"AMBITIOUS": "АМБИЦИОЗНЫЙ",
 	"IN MATCH": "В МАТЧЕ",
 	"QUEUED FOR FACEIT": "ИЩЕТ МАТЧ",
+	"FACEIT ACCEPTED": "ПОДТВЕРДИЛ МАТЧ",
 	"ONLINE": "В СЕТИ",
 	"OFFLINE": "НЕ В СЕТИ",
 	"PARTY INVITATION ACCEPTED": "ПРИГЛАШЕНИЕ ПРИНЯТО",

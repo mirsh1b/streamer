@@ -103,7 +103,7 @@ func _initialize() -> void:
 	var invitation := shared.duplicate(true)
 	var rejected: Array = []
 	for serial in range(250):
-		var trial: Dictionary = c.duplicate(true)
+		var trial := {"shared_faceit_queue":Queue.state(c).duplicate(true)}
 		Queue.state(trial)["serial"] = serial
 		rejected = Queue.invite(trial,invitation,1,1080)
 		if rejected.is_empty(): continue
@@ -113,7 +113,18 @@ func _initialize() -> void:
 		break
 	assert(not rejected.is_empty())
 	var before := Queue.count(c)
+	Queue.begin_human(c,[],1080)
+	Queue.reserve_human(c,shared,false)
+	var reserved_id := str(shared["theirs"][0]["id"])
+	assert(Rules.presence(c,reserved_id)=="FACEIT ACCEPTED")
+	Queue.release_human(c)
+	assert(Queue.count(c)==before and Queue.queued(c,reserved_id))
+	Queue.begin_human(c,[],1080)
+	Queue.reserve_human(c,shared,false)
 	World.claim_shared(c,shared)
+	Queue.reserve_human(c,shared,true)
+	assert(Rules.presence(c,reserved_id)=="IN MATCH")
+	Queue.release_human(c)
 	assert(Queue.count(c)==before-9)
 	for member in shared["ours"]+shared["theirs"]:
 		assert(not Queue.queued(c,str(member["id"])))

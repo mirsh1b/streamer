@@ -79,6 +79,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
 	# Update arrivals even when all live slots are occupied.
+	if career.get("faceit_players",[]).is_empty(): World.ensure_world(career)
 	Queue.refresh(career,day,at,World.live_ids(career),excluded)
 	# LIMIT is only a simulation budget, not an hourly quota of fake rooms.
 	var target := LIMIT
@@ -92,7 +93,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	for id in World.live_ids(career):
 		busy[id] = true
 	var excluded_owners := {}
-	for id in excluded:
+	for id in excluded+Queue.reserved(career):
 		excluded_owners[Accounts.owner_id(str(id))] = true
 	var candidates: Array = []
 	var rare: Array = []

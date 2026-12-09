@@ -12,25 +12,58 @@ const DECLINE_COOLDOWN := 20
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("shared_faceit_queue",{}) if c.get("shared_faceit_queue",{}) is Dictionary else {}
-	Schema.fill(s,{"entries":{},"cooldown":{},"tick":-1,"serial":0,"joined":0,"withdrawn":0,"offers":0,"declined":0,"matched":0})
+	Schema.fill(s,{"entries":{},"cooldown":{},"tick":-1,"serial":0,"joined":0,"withdrawn":0,"offers":0,"declined":0,"matched":0,"human":{},"last_player_declines":0})
 	c["shared_faceit_queue"] = s
 	return s
 
 static func stamp(day: int, minute: int) -> int:
 	return (day-1)*1440+minute
 
+static func entries_of(c: Dictionary) -> Dictionary:
+	var s: Variant = c.get("shared_faceit_queue",{})
+	if not s is Dictionary or not s.get("entries",{}) is Dictionary: return {}
+	return s.get("entries",{})
+
 static func count(c: Dictionary) -> int:
-	var s: Dictionary = c.get("shared_faceit_queue",{})
-	return s.get("entries",{}).size()
+	return entries_of(c).size()
 
 static func queued(c: Dictionary, id: String) -> bool:
-	var entries: Dictionary = c.get("shared_faceit_queue",{}).get("entries",{})
-	return entries.has(Accounts.owner_id(id))
+	return entries_of(c).has(Accounts.owner_id(id))
 
 static func waiting(c: Dictionary, id: String, now: int) -> int:
-	var entries: Dictionary = c.get("shared_faceit_queue",{}).get("entries",{})
-	var row: Dictionary = entries.get(Accounts.owner_id(id),{})
-	return maxi(0,now-int(row.get("since",now)))
+	var row: Variant = entries_of(c).get(Accounts.owner_id(id),{})
+	return maxi(0,now-int(row.get("since",now))) if row is Dictionary else 0
+
+# Only the manual session has a pending human offer. It is not restored as
+# an active match after a restart; the actual NPC queue survives unchanged.
+static func begin_human(c: Dictionary, party: Array, now: int) -> void:
+	state(c)["human"] = {"phase":"SEARCHING","since":now,"party":party.duplicate(),"ids":[]}
+
+static func reserve_human(c: Dictionary, lobby: Dictionary, playing: bool) -> void:
+	var human: Dictionary = state(c)["human"]
+	var ids: Array = []
+	for person in lobby.get("ours",[])+lobby.get("theirs",[]):
+		var id := str(person.get("id",""))
+		if id!="you" and not id.is_empty(): ids.append(Accounts.owner_id(id))
+	human["ids"] = ids
+	human["phase"] = "PLAYING" if playing else "OFFER"
+
+static func release_human(c: Dictionary) -> void:
+	state(c)["human"] = {}
+
+static func human_status(c: Dictionary,id: String) -> String:
+	var s: Variant = c.get("shared_faceit_queue",{})
+	if not s is Dictionary or not s.get("human",{}) is Dictionary: return ""
+	var human: Dictionary = s.get("human",{})
+	if not Accounts.owner_id(id) in human.get("ids",[]): return ""
+	return "IN MATCH" if human.get("phase","")=="PLAYING" else "FACEIT ACCEPTED"
+
+static func reserved(c: Dictionary) -> Array:
+	var s: Variant = c.get("shared_faceit_queue",{})
+	if not s is Dictionary or not s.get("human",{}) is Dictionary: return []
+	var human: Dictionary = s.get("human",{})
+	var ids: Variant = human.get("ids",[])
+	return ids if ids is Array else []
 
 static func leave(c: Dictionary, id: String, now: int, cooldown: int = 0) -> void:
 	var s := state(c)
@@ -48,11 +81,14 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	var entries: Dictionary = s["entries"]
 	var cooldown: Dictionary = s["cooldown"]
 	var busy := {}
-	for raw in busy_ids+excluded:
+	for raw in busy_ids+excluded+reserved(c):
 		busy[Accounts.owner_id(str(raw))] = true
-	# Immediate exclusion even between arrival ticks.
+	# Immediate exclusion even between arrival ticks. Pending invitations
+	# remain queued until claimed; in ordinary play the clock is paused.
+	var human: Dictionary = s["human"]
+	var pending: Array = reserved(c) if human.get("phase","")=="OFFER" else []
 	for id in busy:
-		entries.erase(id)
+		if not id in pending: entries.erase(id)
 	# Expired or malformed entries cannot survive reload / time jumps.
 	for id in entries.keys():
 		var row = entries[id]

@@ -465,7 +465,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		by_id[p["id"]] = p
 		ranks[p["id"]] = i + 1
 	var live := {}
-	for id in live_ids(career)+extra_excluded: live[Accounts.owner_id(str(id))]=true
+	for id in live_ids(career)+extra_excluded+Queue.reserved(career): live[Accounts.owner_id(str(id))]=true
 	for id in party:
 		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
 			return {}
@@ -561,6 +561,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			party_groups.append(NPCParties.ids(group))
 	for i in range(10 - fixed.size() - picked.size() - ally_group.size() - enemy_group.size()):
 		var pick := rng.randi_range(0, pool.size() - 1)
+		if queued_only:
+			# Bounded tournament selection: waiting players get priority
+			# without repeatedly sorting the entire population.
+			var now := Queue.stamp(day,minute)
+			for sample in range(2):
+				var other := rng.randi_range(0,pool.size()-1)
+				if Queue.waiting(career,str(pool[other]["id"]),now)>Queue.waiting(career,str(pool[pick]["id"]),now):
+					pick = other
 		picked.append(pool.pop_at(pick))
 	var best_a: Array = []
 	var best_b: Array = []
@@ -604,11 +612,13 @@ static func open_npc_parties(career: Dictionary) -> Array:
 # Production ranked search uses the same queue for manual and planner play.
 # A rejected invitation leaves everyone except the decliner in the queue.
 static func search_shared(career: Dictionary, party: Array, map_name: String, seed_value: int, radius: int, extra_excluded: Array = []) -> Dictionary:
+	Queue.state(career)["last_player_declines"] = 0
 	var lobby := make_lobby(career,party,map_name,seed_value,radius,true,extra_excluded)
 	if lobby.is_empty(): return {}
 	var day := int(career.get("day",1))
 	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
 	var rejected := Queue.invite(career,lobby,day,minute)
+	Queue.state(career)["last_player_declines"] = rejected.size()
 	if not rejected.is_empty(): return {}
 	lobby["queue_accepted"] = 9
 	return lobby
@@ -791,7 +801,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
 	var excluded_owners := {}
-	for id in excluded + busy:
+	for id in excluded + busy + Queue.reserved(career) + Queue.entries_of(career).keys():
 		excluded_owners[Accounts.owner_id(str(id))] = true
 	var players: Array = []
 	var persons := {}

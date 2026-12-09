@@ -268,6 +268,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Restoring live rooms"
 	live_world.reconcile_restored_rooms(career)
+	SharedQueue.release_human(career)
 	DM.recover(career)
 	startup_stage = "Restoring social and season data"
 	var social_state: Dictionary = FaceitRules.social(career)
@@ -275,6 +276,7 @@ func _ready() -> void:
 		startup_stage = "Social state initialization failed; original save retained"
 		return
 	Moderation.state(career)
+	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career))
 	startup_stage = "Restoring FACEIT season"
 	var season_state: Dictionary = FaceitRules.sync_season(career)
 	if season_state.is_empty():
@@ -1514,6 +1516,7 @@ func _run_match() -> void:
 	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
+	SharedQueue.begin_human(career,queued_party,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career),queued_party+aim_busy_ids)
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	var elapsed := 0
@@ -1537,6 +1540,7 @@ func _run_match() -> void:
 				_show_page("FACEIT")
 			_offer_match(token)
 			return
+		_show_queue_rejection()
 		# The simulated queue also moves while the player waits.
 		if stage>0 and Calendar.reason(career,"FACEIT").is_empty():
 			_advance_clock(3,true,queued_party)
@@ -1564,14 +1568,22 @@ func _run_match() -> void:
 			_offer_match(token)
 			return
 		pending_lobby = {}
+		_show_queue_rejection()
 	_cancel_search()
 	match_status = "Поиск завершён: нет подходящего матча." if ui_language=="ru" else "Search ended: no suitable match."
 	_show_page(active_page)
 
 
+func _show_queue_rejection() -> void:
+	var declined := int(SharedQueue.state(career).get("last_player_declines",0))
+	if declined<=0: return
+	match_status = ("Матч отклонён (%d NPC) · продолжаем поиск" if ui_language=="ru" else "Match declined (%d NPCs) · continuing search") % declined
+	if is_instance_valid(match_status_label): match_status_label.text = match_status
+	_refresh_queue_count()
+
 func _refresh_queue_count() -> void:
 	if is_instance_valid(queue_count_label):
-		queue_count_label.text = ("Ищут матч: %d игроков" if ui_language=="ru" else "Searching: %d players") % SharedQueue.count(career)
+		queue_count_label.text = ("NPC в очереди: %d" if ui_language=="ru" else "NPCs in queue: %d") % SharedQueue.count(career)
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count()
@@ -1581,6 +1593,7 @@ func _update_queue_status(radius: int, elapsed: int) -> void:
 
 
 func _offer_match(token: int) -> void:
+	SharedQueue.reserve_human(career,pending_lobby,false)
 	match_status = "Match found · choose map, then accept."
 	if is_instance_valid(match_status_label):
 		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
@@ -1628,6 +1641,7 @@ func _cancel_search() -> void:
 		return
 	queue_generation += 1
 	_close_accept_dialog()
+	SharedQueue.release_human(career)
 	pending_lobby = {}
 	match_busy = false
 	match_status = "Search cancelled. Ready to queue."
@@ -1650,6 +1664,7 @@ func _accept_match() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	FaceitWorld.claim_shared(career,pending_lobby)
+	SharedQueue.reserve_human(career,pending_lobby,true)
 	FaceitRules.vote(pending_lobby, map_choice, "EU CENTRAL", rng)
 	queue_generation += 1
 	_close_accept_dialog()
@@ -2161,6 +2176,8 @@ func _request_rematch() -> void:
 	clock_running = false
 	var previous: Dictionary = room_result.get("lobby", {})
 	var next := FaceitWorld.rematch(career, previous, true)
+	if not next.is_empty() and not SharedQueue.invite(career,next,int(career["day"]),int(Calendar.state(career)["minute"]),false).is_empty():
+		next = {}
 	if next.is_empty():
 		var warning := _label("REMATCH UNAVAILABLE — players may be resting or unavailable.",13,RED,true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2170,6 +2187,8 @@ func _request_rematch() -> void:
 	match_busy = true
 	queue_generation += 1
 	pending_lobby = next
+	pending_lobby["queue_accepted"] = 9
+	SharedQueue.begin_human(career,pending_lobby.get("party_ids",[]),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 	_show_page("FACEIT")
 	_offer_match(queue_generation)
 
@@ -2355,6 +2374,7 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	SharedQueue.release_human(career)
 	DM.review_program(career,MatchAnalysis.analyze(result))
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
@@ -4266,6 +4286,7 @@ func _faceit_set_avatar(choice: int) -> void:
 
 
 func _faceit_account_changed(notice: String) -> void:
+	SharedQueue.release_human(career)
 	clock_running = false
 	party_ids.clear()
 	pending_lobby = {}
@@ -4375,7 +4396,7 @@ func _send_social_message(id: String,value: String) -> void:
 func _social_action(id: String, action: String) -> void:
 	if match_busy or activity_busy:
 		return
-	if FaceitRules.presence(career,id,party_ids) in ["ONLINE","PARTY"] and FaceitRules.is_friend(career,id) and SocialDialogue.contact(career, FaceitRules.social(career), id, action):
+	if FaceitRules.presence(career,id,party_ids) in ["ONLINE","PARTY",SharedQueue.STATUS] and FaceitRules.is_friend(career,id) and SocialDialogue.contact(career, FaceitRules.social(career), id, action):
 		_save_faceit_social()
 
 

@@ -474,6 +474,8 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 	var playing = live_owners(c) if live==null else live
 	if playing.has(Accounts.owner_id(id)):
 		return "IN MATCH"
+	var human_status := SharedQueue.human_status(c,id)
+	if not human_status.is_empty(): return human_status
 	var status := Activity.public_status(c,id,day,minute)
 	# The activity schedule is authoritative; do not hide eligible players with a second random filter.
 	if status=="ONLINE":

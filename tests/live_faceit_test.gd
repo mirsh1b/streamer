@@ -5,6 +5,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Live = preload("res://scripts/live_faceit.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
 
 
 func _initialize() -> void:
@@ -35,7 +36,10 @@ func _initialize() -> void:
 	var unique := {}
 	for id in seen:
 		assert(not unique.has(id))
+		assert(not Queue.queued(c,str(id)),"A live player must leave the shared queue")
 		unique[id] = true
+	assert(int(Queue.state(c)["matched"])==seen.size())
+	assert(int(Queue.state(c)["offers"])>=live.top_games(c).size())
 	var games := live.top_games(c)
 	var serial := int(live.state(c)["serial"])
 	live.ensure(c,1,19,["npc_0000"])

@@ -232,7 +232,12 @@ static func presence_signature(ui) -> String:
 			continue
 		seen[id] = true
 		var status := Rules.presence(ui.career,id,ui.party_ids,live)
-		signature.append("%s:%s:%s" % [id,status,Rules.presence_detail(ui.career,id,status)])
+		var detail := Rules.presence_detail(ui.career,id,status)
+		# Waiting counters change with the clock, but don't force a full
+		# interface rebuild on each three-minute simulation quantum.
+		if status=="QUEUED FOR FACEIT":
+			detail = str(floori(float(detail.trim_suffix("′"))/5.0))
+		signature.append("%s:%s:%s" % [id,status,detail])
 		if status in ["ONLINE","QUEUED FOR FACEIT"]:
 			signature.append(Rules.party_invite_reason(ui.career,id))
 	signature.append(str(ui.party_ids))
