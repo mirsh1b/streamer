@@ -84,6 +84,8 @@ static func reason(c: Dictionary, kind: String) -> String:
 		return "Three matches without a break. Rest for 60 minutes."
 	if kind == "TRAINING" and int(s["training"]) >= MAX_TRAINING:
 		return "Daily training limit reached."
+	if kind == "TRAINING" and Attributes.remaining_practice(c) <= 0.00001:
+		return "Daily learning budget exhausted."
 	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches"]) >= MAX_MATCHES:
 		return "Daily match limit reached."
 	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:

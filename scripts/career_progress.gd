@@ -56,6 +56,8 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 
 # Shared permanent training settlement for manual and scheduled activities.
 static func apply_training(career: Dictionary, category: String) -> void:
+	if not Attributes.FOCUS.has(category) or Attributes.remaining_practice(career) <= 0.00001:
+		return
 	var factor := DynamicCareer.training_factor(career)
 	Attributes.train(career,category,factor)
 	Form.update(career,"TRAIN",int(career["day"]))

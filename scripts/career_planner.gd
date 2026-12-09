@@ -98,7 +98,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 	var training_index := int(s["training"])
 	var faceit_count := _faceit_today(c)
 	var kind := ""
-	if training_index < p["training"].size():
+	if training_index < p["training"].size() and Attributes.remaining_practice(c) > 0.00001:
 		kind = "TRAINING"
 	elif faceit_count < int(p["matches"]) and int(s["matches"]) < Calendar.MAX_MATCHES and Accounts.signed_in(c):
 		kind = "FACEIT"

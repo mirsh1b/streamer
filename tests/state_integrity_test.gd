@@ -5,6 +5,7 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Live = preload("res://scripts/live_faceit.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const Stats = preload("res://scripts/career_stats.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -12,6 +13,18 @@ func _initialize() -> void:
 	var clock := Calendar.state(c)
 	assert(clock["minute"]==Calendar.MORNING and clock["energy"]==100 and clock["aim"]==0)
 	assert(not Calendar.begin(c,"INVALID"))
+	var development := Attributes.ensure(c)
+	development["practice_v2"] = {"day":999,"used":INF,"sources":{"FACEIT":"broken"},"counts":{"FOCUS":null},"last":{"source":"FACEIT"}}
+	var ledger := Attributes.progress_state(development)
+	assert(ledger["used"]==0.0 and ledger["last"].is_empty() and ledger["sources"].is_empty())
+	c["condition"] = "broken"
+	assert(Attributes.preview_training(c,"AIM").has("gain"))
+	c["condition"] = {}
+	ledger["used"] = Attributes.DAILY_PRACTICE_LIMIT
+	assert(Calendar.reason(c,"TRAINING")=="Daily learning budget exhausted.")
+	assert(not Calendar.begin(c,"TRAINING"))
+	assert(clock["energy"]==100 and clock["training"]==0)
+	ledger["used"] = 0.0
 	var teams := [[],[]]
 	for i in range(10):
 		teams[0 if i<5 else 1].append({"id":"npc_%04d"%i,"name":"P%d"%i,"elo":1000,"skill":50.0})

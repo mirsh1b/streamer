@@ -233,23 +233,40 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 # Human-only learning ledger; NPC growth and talent caps stay independent.
 static func progress_state(data: Dictionary) -> Dictionary:
 	var ledger: Dictionary = data.get("practice_v2", {}) if data.get("practice_v2", {}) is Dictionary else {}
-	if not (ledger.get("day") is int or ledger.get("day") is float):
+	if not _finite_number(ledger.get("day")):
 		ledger["day"] = int(data["age_day"])
-	if not (ledger.get("used") is int or ledger.get("used") is float):
+	if not _finite_number(ledger.get("used")):
 		ledger["used"] = 0.0
 	for key in ["sources", "counts", "last"]:
 		if not ledger.get(key) is Dictionary:
 			ledger[key] = {}
-	if int(ledger["day"]) < int(data["age_day"]):
+	if int(ledger["day"]) != int(data["age_day"]):
 		ledger["day"] = int(data["age_day"])
 		ledger["used"] = 0.0
 	ledger["used"] = clampf(float(ledger["used"]), 0.0, DAILY_PRACTICE_LIMIT)
+	for key in ["sources","counts"]:
+		var bucket: Dictionary = ledger[key]
+		for source in bucket.keys():
+			if not SOURCE_UNITS.has(source) or not _finite_number(bucket[source]):
+				bucket.erase(source)
+			else:
+				bucket[source] = maxf(0.0,float(bucket[source]))
+	var last: Dictionary = ledger["last"]
+	if not last.is_empty() and (not SOURCE_UNITS.has(last.get("source","")) or not _finite_number(last.get("gain")) or not _finite_number(last.get("units")) or not _finite_number(last.get("quality")) or not last.get("attributes") is Dictionary):
+		ledger["last"] = {}
 	data["practice_v2"] = ledger
 	return ledger
 
+static func _finite_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+static func remaining_practice(profile: Dictionary) -> float:
+	return maxf(0.0, DAILY_PRACTICE_LIMIT - float(progress_state(ensure(profile))["used"]))
+
 static func practice_quality(profile: Dictionary) -> float:
 	var condition: Dictionary = profile.get("condition", {}) if profile.get("condition", {}) is Dictionary else {}
-	return clampf(1.0 - 0.006 * float(condition.get("fatigue", 0.0)), 0.60, 1.0)
+	var value = condition.get("fatigue",0.0)
+	return clampf(1.0 - 0.006 * float(value), 0.60, 1.0) if _finite_number(value) else 1.0
 
 static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0) -> float:
 	var ledger := progress_state(data)
@@ -304,7 +321,8 @@ static func train(profile: Dictionary, focus: String, intensity: float = 1.0) ->
 
 static func preview_training(profile: Dictionary, focus: String, intensity: float = 1.0) -> Dictionary:
 	var data := ensure(profile)
-	var snapshot := {"day":int(profile.get("day",1)),"skill":overall(data),"development":data.duplicate(true),"condition":profile.get("condition",{}).duplicate(true)}
+	var condition: Dictionary = profile.get("condition",{}) if profile.get("condition",{}) is Dictionary else {}
+	var snapshot := {"day":int(profile.get("day",1)),"skill":overall(data),"development":data.duplicate(true),"condition":condition.duplicate(true)}
 	train(snapshot, focus, intensity)
 	return progress_state(snapshot["development"])["last"]
 
