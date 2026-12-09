@@ -130,7 +130,7 @@ static func scout(c: Dictionary) -> void:
 	for i in range(2, -1, -1):
 		if i < current_tier or not eligible(c, i):
 			continue
-		var count_before := s["invitations"].size() + s["offers"].size()
+		var count_before: int = s["invitations"].size() + s["offers"].size()
 		var teams: Array = GameData.scene_rosters()[i]["teams"]
 		var index := (day + int(c["matches"])) % teams.size()
 		for offset in range(teams.size()):
