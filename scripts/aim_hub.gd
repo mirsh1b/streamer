@@ -326,7 +326,7 @@ static func simulate(a: Dictionary, b: Dictionary, mode: String, seed_value: int
 
 # NPC rankings and player rankings share the same Elo offsets, but personal
 # career history, energy and FACEIT rating are never changed by NPC duels.
-static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int) -> void:
+static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, duel: Dictionary = {}, side_a: bool = true) -> void:
 	var s := state(c)
 	var id := str(p["id"])
 	var offsets: Dictionary = s["npc_delta"]
@@ -338,6 +338,20 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int) -> 
 	stats["wins"] = int(stats["wins"])+int(won)
 	stats["losses"] = int(stats["losses"])+int(not won)
 	stats["peak"] = maxi(int(stats["peak"]),rating(c,p))
+	if not duel.is_empty():
+		var modes: Dictionary = stats.get("mode_stats",{}) if stats.get("mode_stats",{}) is Dictionary else {}
+		var mode := str(duel.get("mode",""))
+		var mode_row: Dictionary = modes.get(mode,{"played":0,"wins":0})
+		mode_row["played"] = int(mode_row["played"])+1
+		mode_row["wins"] = int(mode_row["wins"])+int(won)
+		modes[mode] = mode_row
+		stats["mode_stats"] = modes
+		var recent: Array = stats.get("recent",[]) if stats.get("recent",[]) is Array else []
+		var opponent := str(duel.get("b","")) if side_a else str(duel.get("a",""))
+		var opponent_name := str(duel.get("name",opponent)) if side_a else str(duel.get("a_name",opponent))
+		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":true,"delta":rating(c,p)-old})
+		while recent.size()>12: recent.pop_back()
+		stats["recent"] = recent
 	s["npc_stats"][id] = stats
 
 static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_minute: int = -1) -> int:
@@ -400,8 +414,10 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
 		var delta := roundi(32.0*(float(int(won))-expected))
 		var b_rating := rating(c,b)
-		_record_npc(c,a,won,delta)
-		_record_npc(c,b,not won,-delta)
+		result["day"] = day
+		result["a_name"] = str(a["name"])
+		_record_npc(c,a,won,delta,result,true)
+		_record_npc(c,b,not won,-delta,result,false)
 		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
 		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		result["day"] = day
@@ -443,7 +459,8 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		var delta := roundi(32.0 * (float(int(won)) - expected))
 		s["elo"] = clampi(old + delta, 100, 4000)
 		result["elo_delta"] = int(s["elo"]) - old
-		_record_npc(c,opponent,not won,-int(result["elo_delta"]))
+		result["a_name"] = str(c.get("player_name","You"))
+		_record_npc(c,opponent,not won,-int(result["elo_delta"]),result,false)
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))
 	s["history"].push_front(result.duplicate(true))
 	while s["history"].size() > 40:

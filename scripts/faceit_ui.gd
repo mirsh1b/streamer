@@ -12,6 +12,7 @@ const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
+const ModeStatsUI = preload("res://scripts/profile_mode_stats_ui.gd")
 const ChronicleUI = preload("res://scripts/npc_career_history_ui.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -919,6 +920,9 @@ static func profile(ui) -> void:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button: control.custom_minimum_size.y = 30
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
+	if ui.profile_tab=="MODES":
+		ModeStatsUI.build(ui,ui.page_container,p)
+		return
 	var profile_content: Control = ui.page_container
 	var overview: Control=profile_content
 	var about: Control=profile_content

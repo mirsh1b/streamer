@@ -1,5 +1,9 @@
 extends SceneTree
 const H = preload("res://scripts/npc_career_history.gd")
+const ModeStats = preload("res://scripts/profile_mode_stats.gd")
+const Pro = preload("res://scripts/pro_stats.gd")
+const DM = preload("res://scripts/cybershoke.gd")
+const Aim = preload("res://scripts/aim_hub.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -9,7 +13,7 @@ func _run() -> void:
 	var path := "user://npc_chronicle_qa_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path",path)
 	var file := FileAccess.open(path,FileAccess.WRITE)
-	file.store_string(JSON.stringify({"player_name":"ChronicleQA","elo":1550,"day":12}))
+	file.store_string(JSON.stringify({"player_name":"ChronicleQA","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
 	file.close()
 	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(1600,900)
@@ -81,6 +85,36 @@ func _run() -> void:
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	for frame in range(3): await process_frame
 	assert(game.find_child("NPCCareerChronicle",true,false)!=null)
+	# Real source-shaped data for three independent statistics views.
+	var id := str(p["id"])
+	var pro_state := Pro.state(career)
+	pro_state["maps"].append({"id":999999,"day":30,"a":"QA","b":"TEST","tier":"T2","event":"QA","map":"MIRAGE","score_a":13,"score_b":7,"rounds":20,"rows":[[id,str(p["name"]),0,24,10,5,2000,12,16,1.5,"AWP"]]})
+	var dm_state := DM.state(career)
+	dm_state["comparison_samples"][id] = [[29,0,"AK-47",2,3,50,25,30],[30,1,"AK-47",2,3,40,20,20]]
+	var opponent: Dictionary = career["faceit_players"][1]
+	var duel := {"a":id,"b":str(opponent["id"]),"name":str(opponent["name"]),"mode":"RIFLE","our_score":13,"enemy_score":9,"day":30,"won":true}
+	Aim._record_npc(career,p,true,15,duel,true)
+	var pro := ModeStats.professional(career,id)
+	assert(not pro["matches"].is_empty() and int(pro["summary"]["maps"])>0)
+	var dm := ModeStats.deathmatch(career,id)
+	assert(dm["summary"]["k"]==90 and dm["summary"]["minutes"]==30)
+	var aim := ModeStats.duels(career,p)
+	assert(aim["recent"][0]["score"]==13 and aim["recent"][0]["against"]==9)
+	assert(not ModeStats.accessible({"id":"npc_alt_0000_1","is_alias":true}))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	game.call("_set_profile_tab","MODES")
+	for frame in range(4): await process_frame
+	var mode_root := game.find_child("ProfileOtherModes",true,false) as Control
+	assert(is_instance_valid(mode_root) and mode_root.is_visible_in_tree())
+	var mode_tabs := mode_root.find_child("ProfileModesTabs",true,false) as TabContainer
+	assert(mode_tabs.get_tab_count()==3)
+	for index in range(3):
+		mode_tabs.current_tab=index
+		for frame in range(3): await process_frame
+		assert(not scroll.get_h_scroll_bar().visible)
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/profile-mode-%d.png"%index)==OK)
+	print("PASS: profile PRO, DM, 1v1 statistics and independent records")
 	print("PASS: NPC chronicle accessible from FACEIT, both graphs, language rebuild")
 	game.queue_free()
 	for frame in range(3): await process_frame
