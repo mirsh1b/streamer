@@ -423,6 +423,47 @@ static func _market_day(c: Dictionary, day: int) -> void:
 			transfer(c,best_origin,tag,fee)
 			_event(s,day,"TRANSFER",str(bought["id"]),best_origin,tag,fee)
 
+# Replace a retiring player before removing his identity from the active pool.
+# An emergency starter keeps every club playable even during a deficit.
+static func replace_retiree(c: Dictionary, id: String, day: int) -> bool:
+	var s := state(c)
+	var used := {}
+	var tag := ""
+	var position := -1
+	for club_tag in s["clubs"]:
+		var roster: Array = s["clubs"][club_tag]["roster"]
+		for i in range(roster.size()):
+			var member: Dictionary = roster[i]
+			used[member["id"]] = true
+			if member["id"] == id:
+				tag = str(club_tag)
+				position = i
+	if tag.is_empty():
+		return true
+	var b: Dictionary = s["clubs"][tag]
+	var roster: Array = b["roster"]
+	var previous: Dictionary = roster[position]
+	var role := str(previous["role"])
+	var candidate: Dictionary = {}
+	var best := -1.0
+	for p in c.get("faceit_players", []):
+		if used.has(p["id"]) or int(p.get("development", {}).get("age", 25)) >= 35:
+			continue
+		var score := Roles.skill(p, role) + float(p["skill"]) * 0.25
+		if score > best:
+			best = score
+			candidate = p
+	if candidate.is_empty():
+		if roster.size() <= 5:
+			return false
+		roster.remove_at(position)
+	else:
+		roster[position] = _new_deal(candidate, int(b["tier"]), role, day)
+		_event(s, day, "SIGN", str(candidate["id"]), "FREE", tag)
+	_event(s, day, "RETIREMENT", id, tag, "")
+	_sync_life(c, s, day)
+	return true
+
 static func advance(c: Dictionary, through_day: int = -1) -> void:
 	var s := state(c)
 	var today := int(c["day"]) if through_day < 0 else through_day

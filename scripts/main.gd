@@ -14,6 +14,7 @@ const Form = preload("res://scripts/player_form.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
+const Generations = preload("res://scripts/npc_generations.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
@@ -764,6 +765,14 @@ func _build_pro_scene() -> void:
 
 	page_container.add_child(_button("CLUB RANKINGS", Callable(self, "_show_page").bind("CLUBS"), true))
 	page_container.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
+	var generations := Generations.state(career)
+	var generations_card := _card(page_container,"PLAYER GENERATIONS","CAREER DEBUTS AND RETIREMENTS",0)
+	_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
+	for event in generations["news"].slice(0,10):
+		var row := HFlowContainer.new()
+		generations_card.add_child(row)
+		row.add_child(_label("%s %d · %s" % [_t("DAY"),int(event["day"]),_t(str(event["kind"]))],12,MUTED,false))
+		row.add_child(_profile_button(str(event["id"]),str(event["name"]),24,0))
 	page_container.add_child(_button("TOURNAMENT CALENDAR", Callable(self, "_show_page").bind("TOURNAMENTS"), false))
 	var current_elo := int(career.get("elo", 650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
@@ -912,6 +921,9 @@ func _run_match() -> void:
 		return
 	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
 		return
+	for id in party_ids.duplicate():
+		if Generations.retired(career, str(id)):
+			party_ids.erase(id)
 	var party_error := FaceitRules.validate_party(career,party_ids)
 	if not party_error.is_empty():
 		match_status = _t(party_error) + " · " + _t("Remove incompatible party members.")
@@ -2821,7 +2833,7 @@ func _aim_play(cup: bool = false) -> void:
 	if cup:
 		if Aim.state(career)["cup"].get("status", "") != "ACTIVE":
 			return
-	elif aim_opponent.is_empty() or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
+	elif aim_opponent.is_empty() or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not FaceitRules.online_at(aim_opponent, int(career["day"]), FaceitRules.queue_hour(career)) or aim_opponent in FaceitWorld.live_ids(career):
 		aim_opponent = ""
 		_show_page("AIM")
 		return

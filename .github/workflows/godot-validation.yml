@@ -83,6 +83,8 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/calendar_test.gd
       - name: Validate progression and contract market
         run: timeout 90s godot --headless --path . --script res://tests/career_progression_test.gd
+      - name: Validate NPC retirement, generation turnover and archive persistence
+        run: timeout 120s godot --headless --path . --script res://tests/npc_generations_test.gd
       - name: Validate living world identity, daily progression and save migration
         run: timeout 120s godot --headless --path . --script res://tests/living_world_test.gd
       - name: Validate club market, finance and selection

@@ -11,6 +11,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Life = preload("res://scripts/living_world.gd")
+const Generations = preload("res://scripts/npc_generations.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -36,7 +37,7 @@ static func ensure_world(career: Dictionary) -> void:
 	if intact and not bool(career.get("population_schema_v3", false)):
 		for i in range(POPULATION):
 			var row = players[i]
-			if not row is Dictionary or str(row.get("id", "")) != "npc_%04d" % i or not row.has("name") or not row.has("elo") or not row.has("skill") or not row.has("matches") or not row.get("history", []) is Array:
+			if not row is Dictionary or int(row.get("population_slot", i if str(row.get("id", "")) == "npc_%04d" % i else -1)) != i or Generations.retired(career, str(row.get("id", ""))) or not row.has("name") or not row.has("elo") or not row.has("skill") or not row.has("matches") or not row.get("history", []) is Array:
 				intact = false
 				break
 	if intact:
@@ -81,7 +82,10 @@ static func ensure_world(career: Dictionary) -> void:
 	var previous := {}
 	for row in players:
 		if row is Dictionary and not str(row.get("id", "")).is_empty():
-			previous[str(row["id"])] = row
+			var id := str(row["id"])
+			var slot := int(row.get("population_slot", int(id.trim_prefix("npc_")) if id.trim_prefix("npc_").is_valid_int() else -1))
+			if slot >= 0 and slot < POPULATION and not previous.has(slot) and not Generations.retired(career, id):
+				previous[slot] = row
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
@@ -117,7 +121,10 @@ static func ensure_world(career: Dictionary) -> void:
 		var kind := Attributes.talent_class("npc_%04d" % i)
 		var skill := clampf(raw_skill, 15.0, float({"ORDINARY":82.0,"PROMISING":87.0,"TALENT":92.0,"PRODIGY":94.0}.get(kind,82.0)))
 		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": 0, "history": []}
-		var old: Dictionary = previous.get(str(player["id"]), {})
+		var old: Dictionary = previous.get(i, {})
+		if old.is_empty() and Generations.retired(career, str(player["id"])):
+			generated.append(Generations.newcomer(career, i, int(career.get("day", 1))))
+			continue
 		if not old.is_empty():
 			for key in old:
 				if key == "history" and not old[key] is Array:
@@ -289,7 +296,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		ranks[p["id"]] = i + 1
 	var live := live_ids(career)
 	for id in party:
-		if live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)):
+		if Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)):
 			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
@@ -501,7 +508,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
 	for day in range(int(s["last_day"]) + 1, today + 1):
-		Life.daily(career, day)
+		Life.daily(career, day, live_ids(career) + (excluded if day == today else []))
 		Accounts.daily(career, day)
 		Moderation.review(career, day)
 		_background_day(career, excluded if day == today else [], day)
@@ -594,7 +601,7 @@ static func profile(career: Dictionary, id: String) -> Dictionary:
 	for p in career.get("faceit_players", []):
 		if p["id"] == id:
 			return p
-	return {}
+	return Generations.archived(career, id)
 
 static func rematch(career: Dictionary, previous: Dictionary) -> Dictionary:
 	if previous.is_empty() or Moderation.banned(career, "you"):

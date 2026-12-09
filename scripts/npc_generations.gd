@@ -1,0 +1,197 @@
+extends RefCounted
+
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const Form = preload("res://scripts/player_form.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Market = preload("res://scripts/club_market.gd")
+const Schema = preload("res://scripts/save_schema.gd")
+const REVIEW_INTERVAL := 28
+const MAX_REPLACEMENTS := 12
+const FIRST_ID := 1000
+const ROOTS := ["aero", "koi", "mizu", "nox", "rune", "vex", "kest", "taro", "silk", "nova", "wisp", "volt", "kairo", "juno", "sora", "onyx", "drift", "frost", "echo", "lynx", "zero", "orbit", "zen", "revo", "sain", "tempo", "mako", "qiro", "haku", "riven"]
+
+static func state(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c.get("npc_generations", {}) if c.get("npc_generations", {}) is Dictionary else {}
+	Schema.fill(s, {"next_id": FIRST_ID, "last_review": 0, "retired": {}, "retired_aliases": {}, "retired_count": 0, "newcomers": 0, "elo_removed": 0, "elo_added": 0, "news": [], "schema": 1})
+	if int(s["next_id"]) < FIRST_ID:
+		s["next_id"] = FIRST_ID
+	c["npc_generations"] = s
+	return s
+
+static func retired(c: Dictionary, id: String) -> bool:
+	var s: Dictionary = c.get("npc_generations", {})
+	return s.get("retired", {}).has(Accounts.owner_id(id))
+
+static func archived(c: Dictionary, id: String) -> Dictionary:
+	var s: Dictionary = c.get("npc_generations", {})
+	return s.get("retired", {}).get(id, {})
+
+static func ledger_adjustment(c: Dictionary) -> int:
+	var s: Dictionary = c.get("npc_generations", {})
+	return int(s.get("elo_removed", 0)) - int(s.get("elo_added", 0))
+
+static func retirement_probability(age: int, professional: bool, skill: float) -> float:
+	var minimum := 33 if professional else 28
+	if age < minimum:
+		return 0.0
+	if age >= 45:
+		return 1.0
+	var chance := 0.008 + float(age - minimum) * 0.007
+	if age >= 36:
+		chance += float(age - 35) * 0.018
+	if professional and skill >= 75.0:
+		chance *= 0.55
+	elif skill < 40.0:
+		chance *= 1.35
+	return clampf(chance, 0.0, 0.50)
+
+static func _reserved(c: Dictionary, external: Array) -> Dictionary:
+	var result := {}
+	for id in external:
+		result[Accounts.owner_id(str(id))] = true
+	var cup: Dictionary = c.get("aim_hub", {}).get("cup", {})
+	if cup.get("status", "") == "ACTIVE":
+		for id in cup.get("remaining", []):
+			result[Accounts.owner_id(str(id))] = true
+	# Preserve existing player-run amateur lineups until that legacy feature is
+	# replaced by joining NPC mixes. Do not silently break their roster.
+	var pro: Dictionary = c.get("pro_career", {})
+	if pro.get("contract", {}).is_empty():
+		for id in pro.get("amateur", {}).get("roster", []):
+			result[Accounts.owner_id(str(id))] = true
+	return result
+
+static func _unique_id(c: Dictionary) -> String:
+	var s := state(c)
+	var taken := {}
+	for p in c.get("faceit_players", []):
+		taken[str(p["id"])] = true
+	var id := "npc_%04d" % int(s["next_id"])
+	while taken.has(id) or s["retired"].has(id):
+		s["next_id"] = int(s["next_id"]) + 1
+		id = "npc_%04d" % int(s["next_id"])
+	s["next_id"] = int(s["next_id"]) + 1
+	return id
+
+static func newcomer(c: Dictionary, slot: int, day: int) -> Dictionary:
+	var id := _unique_id(c)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id + "/generation").hash()
+	var age := rng.randi_range(16, 19)
+	var birth := day - ceili(float(age) * Attributes.YEAR_DAYS) - rng.randi_range(4, 340)
+	var kind := Attributes.talent_class(id)
+	var skill := rng.randf_range(24.0, 42.0)
+	if kind == "PROMISING":
+		skill += 4.0
+	elif kind == "TALENT":
+		skill += 8.0
+	elif kind == "PRODIGY":
+		skill += 13.0
+	var elo := rng.randi_range(500, 800)
+	# Numeric suffix is unique for each identity, including archived generations.
+	var name := str(ROOTS[rng.randi_range(0, ROOTS.size() - 1)]) + id.trim_prefix("npc_")
+	while not Accounts.valid_name(c, name):
+		name = "rookie" + id.trim_prefix("npc_") + str(rng.randi_range(10, 99))
+	var p := {"id": id, "name": name, "country": "EU", "elo": elo, "skill": skill, "matches": 0, "history": [], "population_slot": slot, "debut_day": day, "day": day, "career_life": {"birth_day": birth}}
+	var development := Attributes.ensure(p)
+	Attributes.sync_age(p, day, false)
+	Roles.init_profile(p)
+	Form.ensure(p)
+	p.erase("day")
+	p["career_life"] = {"birth_day": int(development["birth_day"]), "talent": Attributes.talent_rate(development), "form": 0.0, "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": elo, "events": [], "joined": day, "offer": {}, "released_day": 0}
+	return p
+
+static func _news(c: Dictionary, p: Dictionary, day: int, text: String, kind: String) -> void:
+	var event := {"day": day, "id": p["id"], "name": p["name"], "text": text, "kind": kind}
+	var s := state(c)
+	s["news"].push_front(event)
+	while s["news"].size() > 100:
+		s["news"].pop_back()
+	var life: Dictionary = c.get("living_world", {})
+	if life.get("events", []) is Array and life.has("events"):
+		life["events"].push_front(event.duplicate())
+		while life["events"].size() > 80:
+			life["events"].pop_back()
+	p["career_life"]["events"].push_front(event.duplicate())
+	while p["career_life"]["events"].size() > 12:
+		p["career_life"]["events"].pop_back()
+
+# One atomic replacement between completed matches. No identity is ever reused.
+static func replace(c: Dictionary, slot: int, day: int) -> bool:
+	var players: Array = c.get("faceit_players", [])
+	if slot < 0 or slot >= players.size():
+		return false
+	var p: Dictionary = players[slot]
+	var id := str(p["id"])
+	var s := state(c)
+	if s["retired"].has(id):
+		return false
+	var former_club := str(p["career_life"].get("club", ""))
+	if not Market.replace_retiree(c, id, day):
+		return false
+	# Dissolve a five-person NPC mix instead of leaving a dangling roster.
+	var life: Dictionary = c["living_world"]
+	var mix_id := str(p["career_life"].get("mix", ""))
+	if life["mixes"].has(mix_id):
+		var members: Array = life["mixes"][mix_id]["roster"]
+		for member in players:
+			if member["id"] in members:
+				member["career_life"]["mix"] = ""
+		life["mixes"].erase(mix_id)
+		life["disbanded"] = int(life["disbanded"]) + 1
+	p["career_life"]["club"] = ""
+	p["career_life"]["mix"] = ""
+	p["career_life"]["offer"] = {}
+	p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))
+	p["retired_day"] = day
+	p["last_club"] = former_club
+	_news(c, p, day, "%s завершил карьеру." % p["name"], "RETIREMENT")
+	s["retired"][id] = p.duplicate(true)
+	s["retired_count"] = int(s["retired_count"]) + 1
+	s["elo_removed"] = int(s["elo_removed"]) + int(p["elo"])
+	var accounts := Accounts.state(c)
+	for alias_id in accounts["npc"].keys():
+		var alias: Dictionary = accounts["npc"][alias_id]
+		if alias["owner"] != id:
+			continue
+		s["retired_aliases"][alias_id] = alias.duplicate(true)
+		s["elo_removed"] = int(s["elo_removed"]) + int(alias["elo"])
+		accounts["npc"].erase(alias_id)
+	var fresh := newcomer(c, slot, day)
+	players[slot] = fresh
+	s["newcomers"] = int(s["newcomers"]) + 1
+	s["elo_added"] = int(s["elo_added"]) + int(fresh["elo"])
+	_news(c, fresh, day, "%s зарегистрировался на FACEIT." % fresh["name"], "DEBUT")
+	return true
+
+static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
+	var s := state(c)
+	if day % REVIEW_INTERVAL != 0 or day <= int(s["last_review"]):
+		return 0
+	s["last_review"] = day
+	var reserved := _reserved(c, excluded)
+	var players: Array = c.get("faceit_players", [])
+	var candidates: Array = []
+	for i in range(players.size()):
+		var p: Dictionary = players[i]
+		var id := str(p["id"])
+		if reserved.has(id):
+			continue
+		var age := int(Attributes.ensure(p)["age"])
+		var professional := not str(p["career_life"].get("club", "")).is_empty()
+		var chance := retirement_probability(age, professional, float(p["skill"]))
+		if chance <= 0.0:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = ("%s/retire/%d" % [id, day]).hash()
+		if rng.randf() < chance:
+			candidates.append({"slot": i, "age": age})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["age"]) > int(b["age"]) if a["age"] != b["age"] else int(a["slot"]) < int(b["slot"]))
+	var count := 0
+	for candidate in candidates:
+		if count >= MAX_REPLACEMENTS:
+			break
+		if replace(c, int(candidate["slot"]), day):
+			count += 1
+	return count

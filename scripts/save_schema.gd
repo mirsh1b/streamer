@@ -69,6 +69,12 @@ static func normalize(data: Dictionary) -> Dictionary:
 				break
 		calendar["history"] = history
 	# Revalidate after loading rather than trusting a flag written by an older build.
+	# Archived identities are not active population slots. Preserve all history.
+	if not c.get("npc_generations", {}) is Dictionary:
+		c["npc_generations"] = {}
+	var generations: Dictionary = c.get("npc_generations", {})
+	fill(generations, {"retired": {}, "retired_aliases": {}, "news": [], "next_id": 1000, "last_review": 0, "elo_added": 0, "elo_removed": 0, "retired_count": 0, "newcomers": 0})
+	c["npc_generations"] = generations
 	c.erase("population_schema_v3")
 	c.erase("world_fields_checked_v4")
 	c["faceit_accounts"].erase("account_schema_v4")

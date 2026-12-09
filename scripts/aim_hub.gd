@@ -155,7 +155,7 @@ static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> 
 	if not mode in MODES or id == "you":
 		return {}
 	var p := World.profile(c, id)
-	if p.is_empty() or Moderation.banned(c, id) or Rules.is_blocked(c, id):
+	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id):
 		return {}
 	var result := simulate(c, p, mode, seed_value)
 	_remember(c, result, true)
