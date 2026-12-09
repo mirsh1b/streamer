@@ -2022,6 +2022,7 @@ func _advance_clock(minutes: int, occupied: bool = false) -> void:
 				excluded.append(str(player["id"]))
 	var start := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	Calendar.advance(career, minutes, occupied, excluded)
+	Aim.expire(career)
 	var finish := (int(career["day"]) - 1) * 1440 + int(Calendar.state(career)["minute"])
 	live_world.advance(career, start, finish - start, excluded + party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career))

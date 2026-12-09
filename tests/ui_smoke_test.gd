@@ -21,7 +21,7 @@ func _run() -> void:
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame
@@ -34,7 +34,7 @@ func _run() -> void:
 	game.call("_set_ui_preferences", "ru", 1.0, false, false)
 	for size in sizes:
 		root.size = size
-		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE"]:
+		for page in ["OVERVIEW", "FACEIT", "ROSTER", "SCENE", "TRAINING", "LADDER", "STATS", "CAREER", "SOCIAL", "PROFILE", "INBOX", "MENU", "TOURNAMENTS", "CLUBS", "CALENDAR", "LIVE", "AIM"]:
 			game.call("_show_page", page)
 			await process_frame
 			await process_frame

@@ -25,8 +25,9 @@ static func state(c: Dictionary) -> Dictionary:
 	return s
 
 static func power(p: Dictionary, mode: String) -> float:
-	var d := Attributes.ensure(p)
-	var a: Dictionary = d["attributes"]
+	return _weighted(Attributes.ensure(p)["attributes"], mode)
+
+static func _weighted(a: Dictionary, mode: String) -> float:
 	var weights: Dictionary = WEIGHTS.get(mode, WEIGHTS["RIFLE"])
 	var value := 0.0
 	for key in weights:
@@ -37,7 +38,7 @@ static func rating(c: Dictionary, p: Dictionary) -> int:
 	if p.get("id", "you") == "you":
 		return int(state(c)["elo"])
 	var a := Attributes.ensure(p)
-	var average := (power(p, "RIFLE") + power(p, "PISTOL") + power(p, "AWP")) / 3.0
+	var average := (_weighted(a["attributes"], "RIFLE") + _weighted(a["attributes"], "PISTOL") + _weighted(a["attributes"], "AWP")) / 3.0
 	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(state(c)["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
 
 static func eligible_players(c: Dictionary) -> Array:
@@ -59,10 +60,11 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var target := int(state(c)["elo"])
+	var own_power := power(c, mode)
 	for p in pool:
 		var id := str(p["id"])
 		# Sample a sufficiently wide pool, then rank by rating and a small random offset.
-		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + rng.randf_range(0.0, 180.0)})
+		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
 	var ids: Array = []
 	for row in candidates:
@@ -140,6 +142,20 @@ static func expire(c: Dictionary) -> void:
 	var s := state(c)
 	var cup: Dictionary = s["cup"]
 	if cup.get("status", "") == "ACTIVE" and int(c["day"]) > int(cup["deadline"]):
+		var remaining: Array = cup["remaining"]
+		var stage := int(cup["stage"])
+		# The absent player forfeits; NPC opponents still finish their bracket.
+		var winners: Array = []
+		for i in range(0, remaining.size(), 2):
+			var a_id := str(remaining[i])
+			var b_id := str(remaining[i+1])
+			if a_id == "you":
+				cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "0:13", "winner": b_id, "forfeit": true})
+				winners.append(b_id)
+			else:
+				winners.append(_npc_cup_pair(c, cup, a_id, b_id, stage, i))
+		cup["stage"] = stage + 1
+		_finish_npc_bracket(c, cup, winners)
 		_finish_cup(c, "EXPIRED", 0)
 
 static func enter_cup(c: Dictionary, mode: String, seed_value: int) -> bool:
@@ -200,22 +216,28 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		cup["champion"] = winners[0]
 		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", PRIZES[3] if winners[0] == "you" else PRIZES[stage])
 	elif not "you" in winners:
-		# Finish remaining NPC rounds so every tournament has a winner.
-		while winners.size() > 1:
-			var next: Array = []
-			for i in range(0, winners.size(), 2):
-				var a_id := str(winners[i])
-				var b_id := str(winners[i+1])
-				var result := simulate(World.profile(c, a_id), World.profile(c, b_id), str(cup["mode"]), int(cup["seed"]) + int(cup["stage"]) * 100 + i)
-				var winner := a_id if result["won"] else b_id
-				cup["results"].append({"stage": int(cup["stage"]), "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner})
-				next.append(winner)
-			winners = next
-			cup["stage"] = int(cup["stage"]) + 1
-		cup["remaining"] = winners
-		cup["champion"] = winners[0]
+		_finish_npc_bracket(c, cup, winners)
 		_finish_cup(c, "ELIMINATED", PRIZES[stage])
 	return own
+
+static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: String, stage: int, index: int) -> String:
+	var a := World.profile(c, a_id)
+	var b := World.profile(c, b_id)
+	var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + index)
+	var winner := a_id if result["won"] else b_id
+	cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner})
+	return winner
+
+static func _finish_npc_bracket(c: Dictionary, cup: Dictionary, winners: Array) -> void:
+	while winners.size() > 1:
+		var next: Array = []
+		for i in range(0, winners.size(), 2):
+			next.append(_npc_cup_pair(c, cup, str(winners[i]), str(winners[i+1]), int(cup["stage"]), i))
+		winners = next
+		cup["stage"] = int(cup["stage"]) + 1
+	cup["remaining"] = winners
+	if winners.size() == 1:
+		cup["champion"] = winners[0]
 
 static func ladder(c: Dictionary) -> Array:
 	var rows: Array = [{"id": "you", "name": str(c["player_name"]), "elo": int(state(c)["elo"])}]

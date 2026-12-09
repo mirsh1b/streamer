@@ -23,7 +23,7 @@ static func build(ui) -> void:
 	var controls: VBoxContainer = ui._card(ui.page_container, tr(ui,"RANKED DUEL","РЕЙТИНГОВАЯ ДУЭЛЬ"), tr(ui,"FIRST TO 13 · 15 MIN · 8 ENERGY","ДО 13 · 15 МИН · 8 ЭНЕРГИИ"), 0)
 	var picker := OptionButton.new()
 	for mode in Aim.MODES:
-		picker.add_item(mode)
+		picker.add_item({"RIFLE": "Винтовки", "PISTOL": "Пистолеты", "AWP": "AWP"}.get(mode, mode) if ui.ui_language == "ru" else mode)
 	picker.select(maxi(0,Aim.MODES.find(ui.aim_mode)))
 	picker.disabled = busy
 	picker.item_selected.connect(Callable(ui,"_aim_select_mode"))
@@ -46,6 +46,8 @@ static func build(ui) -> void:
 			controls.add_child(play)
 	if not reason.is_empty():
 		controls.add_child(ui._label(reason,12,RED,false))
+	var discipline: Dictionary = s["mode_stats"].get(ui.aim_mode, {})
+	controls.add_child(ui._label(tr(ui,"Discipline record: %d wins / %d duels","Статистика дисциплины: %d побед / %d дуэлей") % [int(discipline.get("wins",0)),int(discipline.get("played",0))],13,MUTED,false))
 	var cup: Dictionary = s["cup"]
 	var tournament: VBoxContainer = ui._card(ui.page_container,tr(ui,"WEEKLY AIM CUP","ЕЖЕНЕДЕЛЬНЫЙ AIM CUP"),tr(ui,"8 PLAYERS · SINGLE ELIMINATION · $200 WINNER","8 ИГРОКОВ · НА ВЫЛЕТ · $200 ЧЕМПИОНУ"),0)
 	tournament.add_child(ui._label(tr(ui,"Requires 5 duels. One entry per 7 days.","Нужно 5 дуэлей. Одна заявка за 7 дней."),13,MUTED,false))
@@ -57,6 +59,11 @@ static func build(ui) -> void:
 		var next: Button = ui._button(tr(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true)
 		next.disabled = busy or not reason.is_empty()
 		tournament.add_child(next)
+		var remaining: Array = cup["remaining"]
+		for i in range(0,remaining.size(),2):
+			var left := World.profile(ui.career,str(remaining[i]))
+			var right := World.profile(ui.career,str(remaining[i+1]))
+			tournament.add_child(ui._label("%s  —  %s" % [left.get("name",remaining[i]),right.get("name",remaining[i+1])],13,WHITE,false))
 	else:
 		var enter: Button = ui._button(tr(ui,"ENTER CUP","ВСТУПИТЬ В КУБОК"),Callable(ui,"_aim_enter_cup"),true)
 		enter.disabled = busy or int(s["played"]) < 5 or int(ui.career["day"]) < int(s["next_cup_day"])
