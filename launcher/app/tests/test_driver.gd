@@ -28,3 +28,9 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 
 func stall_limit_ms() -> int:
 	return 1000 if OS.has_environment("NR_TEST_RANGES") else 25000
+
+var simulate_tls := false
+func manifest_godot(url: String) -> Array:
+	if simulate_tls:
+		return [HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR,0,PackedStringArray(),PackedByteArray()]
+	return await super.manifest_godot(url)
