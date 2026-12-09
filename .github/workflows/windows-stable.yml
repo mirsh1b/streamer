@@ -1,0 +1,133 @@
+name: Windows Stable game
+on:
+  workflow_run:
+    workflows: ["Godot validation"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: next-round-windows-stable
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      ready: ${{ steps.gate.outputs.ready }}
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Verify tested commit
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f export_presets.cfg ]; then echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: chickensoft-games/setup-godot@v2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+      - name: Export verified Windows game
+        if: steps.gate.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nr-dist"
+          godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-dist/import.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/nr-dist/import.log"; then exit 1; fi
+          godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-dist/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-dist/export.log"
+          test -s "$RUNNER_TEMP/nr-dist/NextRound.exe"
+          test -s "$RUNNER_TEMP/nr-dist/NextRound.pck"
+          python - <<'PY'
+          import hashlib, json, pathlib, os, subprocess
+          dest=pathlib.Path(os.environ["RUNNER_TEMP"])/"nr-dist"
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          notes=subprocess.check_output(["git","log","-8","--format=%s"],text=True).strip()
+          files={}
+          for name in ("NextRound.exe","NextRound.pck"):
+              p=dest/name
+              with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+              files[name]={"size":p.stat().st_size,"sha256":digest}
+          (dest/"manifest.json").write_text(json.dumps({"commit":sha,"notes":notes,"files":files},ensure_ascii=False),encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          name: NextRoundStable
+          path: ${{ runner.temp }}/nr-dist/
+          if-no-files-found: error
+  windows-smoke:
+    if: needs.build.outputs.ready == 'true'
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextRoundStable
+          path: dist
+      - name: Smoke test exported game
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "game-windows.log"
+          $p = Start-Process -FilePath "$PWD/dist/NextRound.exe" -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory "$PWD/dist" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
+          if (!(Test-Path $log)) { throw "No runtime log" }
+          Get-Content $log
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Packed game script error" }
+          if (!(Select-String -Path $log -Pattern 'NEXT ROUND BUILD')) { throw "Main menu did not initialize" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-windows-log
+          path: game-windows.log
+  publish:
+    needs: [build, windows-smoke]
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextRoundStable
+          path: dist
+      - name: Publish exact tested version, without downgrading latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          tag="nr-game-$sha"
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ "$latest" == nr-game-* ]]; then
+            previous=$(printf '%s' "$latest" | cut -c9-)
+            if [ "$previous" != "$sha" ] && git merge-base --is-ancestor "$sha" "$previous"; then
+              echo "Newer tested game is already published; skipping older build."
+              exit 0
+            fi
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then exit 0; fi
+            gh release upload "$tag" dist/NextRound.exe dist/NextRound.pck dist/manifest.json --clobber
+          else
+            short=$(git rev-parse --short HEAD)
+            gh release create "$tag" dist/NextRound.exe dist/NextRound.pck dist/manifest.json --draft --target "$sha" --title "NEXT ROUND Stable $short" --notes "Passed Godot validation and exported Windows startup smoke test. Commit: $sha."
+          fi
+          gh release edit "$tag" --draft=false --latest

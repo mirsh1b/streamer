@@ -1,0 +1,99 @@
+name: Windows launcher
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', '.github/workflows/windows-launcher.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-round-launcher
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+      - name: Import and test launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          godot --headless --path launcher/app --editor --import --quit 2>&1 | tee dist/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load' dist/import.log; then exit 1; fi
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-test" NR_LAUNCHER_TEST=1 timeout 30s godot --headless --path launcher/app --script res://test_updater.gd 2>&1 | tee dist/updater.log
+          grep -F 'PASS: manifest bounds' dist/updater.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/updater.log; then exit 1; fi
+      - name: Real interface screenshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-preview" timeout 30s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path launcher/app --resolution 1648x928 -- --preview 2>&1 | tee dist/preview.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load' dist/preview.log; then exit 1; fi
+          cp "$RUNNER_TEMP/launcher-preview/godot/app_userdata/NEXT ROUND Launcher/launcher-preview.png" dist/launcher-preview.png
+          test -s dist/launcher-preview.png
+      - name: Export Windows x64 standalone executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path launcher/app --export-release "Windows Desktop" "$PWD/dist/NextRoundLauncher.exe" 2>&1 | tee dist/export.log
+          test -s dist/NextRoundLauncher.exe
+          test ! -f dist/NextRoundLauncher.pck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRoundLauncher
+          path: dist/
+          if-no-files-found: error
+  windows-smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextRoundLauncher
+          path: dist
+      - name: Execute exported Windows launcher
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "launcher-windows.log"
+          $p = Start-Process -FilePath "$PWD/dist/NextRoundLauncher.exe" -ArgumentList @("--headless","--quit-after","5","--log-file",('"' + $log + '"')) -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Launcher exit $($p.ExitCode)" }
+          if (!(Test-Path $log)) { throw "No runtime log" }
+          Get-Content $log
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Launcher script error" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launcher-windows-log
+          path: launcher-windows.log
+  publish:
+    needs: [build, windows-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextRoundLauncher
+          path: dist
+      - name: Publish launcher download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=nr-launcher-v1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --clobber
+            gh release edit "$tag" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+          else
+            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target "$GITHUB_SHA" --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+          fi
