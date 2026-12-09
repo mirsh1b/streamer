@@ -258,8 +258,9 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	var elapsed := day-int(f["last_day"])
 	if elapsed<=0: return
 	var owner := str(p["id"])
-	var wages := _earned(p,"wages")
-	var prizes := _earned(p,"prizes")
+	var ledger: Dictionary = p.get("career_chronicle",{})
+	var wages := maxi(0,int(ledger.get("wages",0)))
+	var prizes := maxi(0,int(ledger.get("prizes",0)))
 	var wage_delta := maxi(0,wages-int(f["seen_wages"]))
 	var prize_delta := maxi(0,prizes-int(f["seen_prizes"]))
 	f["seen_wages"] = maxi(wages,int(f["seen_wages"]))
@@ -349,7 +350,7 @@ static func advance(c: Dictionary,day: int) -> void:
 	for p in c.get("faceit_players",[]):
 		if p is Dictionary and not str(p.get("id","")).is_empty() and not p.has("retired_day"):
 			active[str(p["id"])] = p
-	var listing_index := Peer.index(s,active,day)
+	var listing_index := Peer.index(s,active,day,func(market,finance,key,today,owner): return _npc_sell(market,finance,key,today,owner))
 	var finances: Array = []
 	for owner in active:
 		var p: Dictionary = active[owner]
@@ -357,9 +358,13 @@ static func advance(c: Dictionary,day: int) -> void:
 		finances.append(f)
 		_tick(c,s,p,f,day,listing_index)
 		if day>=int(f["listing_day"]):
-			var rng := _rng(str(owner),day+100000)
-			f["listing_day"] = day+7+rng.randi_range(0,7)
-			if not s["listings"].has(owner): Peer.publish(s,p,f,day,rng)
+			# No random object or catalogue lookup for empty/already-listed sellers.
+			if f["ids"].is_empty() or s["listings"].has(owner):
+				f["listing_day"]=day+7+posmod(hash(str(owner)+str(day)),8)
+			else:
+				var rng := _rng(str(owner),day+100000)
+				f["listing_day"] = day+7+rng.randi_range(0,7)
+				Peer.publish(s,p,f,day,rng)
 	_reprice(s,day)
 	# All quotes exist after clearing. One lookup per active holding; retired
 	# inventories are repriced only when read, not on every future day.

@@ -1,6 +1,8 @@
 extends RefCounted
 # Peer trading shares the career's actual inventories and cash. No stock or
 # treasury is touched by a private transfer. Only the day loop posts listings.
+const Catalog = preload("res://scripts/skin_catalog.gd")
+static var _metadata: Dictionary = {}
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
 
@@ -15,10 +17,15 @@ static func init(s: Dictionary,day: int) -> void:
 static func _market():
 	return load("res://scripts/skin_market.gd")
 
+static func _meta(id: String) -> Dictionary:
+	if _metadata.is_empty():
+		for row in Catalog.ITEMS: _metadata[str(row["id"])]=row
+	return _metadata.get(id,{})
+
 static func quote(s: Dictionary,id: String) -> int:
 	var prices: Dictionary = s.get("prices",{})
 	if prices.has(id): return int(prices[id])
-	return int(_market().item(id).get("price",0))
+	return int(_meta(id).get("price",0))
 
 static func _main(c: Dictionary) -> bool:
 	return str(c.get("faceit_accounts",{}).get("active","main"))=="main"
@@ -114,7 +121,8 @@ static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: Rand
 		var gain := -1.0
 		for raw in f["ids"]:
 			var id := str(raw)
-			var ratio := float(quote(s,id))/maxf(1.0,float(f.get("costs",{}).get(id,quote(s,id))))
+			var current := quote(s,id)
+			var ratio := float(current)/maxf(1.0,float(f.get("costs",{}).get(id,current)))
 			if ratio>gain:
 				gain=ratio
 				key=id
@@ -123,14 +131,14 @@ static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: Rand
 	if style!="TRADER" and not urgent and force:
 		for i in range(mini(4,f["ids"].size())):
 			var candidate := str(f["ids"][rng.randi_range(0,f["ids"].size()-1)])
-			if str(_market().item(candidate).get("kind",""))!=str(f["favorite"]):
+			if str(_meta(candidate).get("kind",""))!=str(f["favorite"]):
 				key=candidate
 				break
 	var markup := rng.randi_range(103,114) if style=="TRADER" else rng.randi_range(100,109)
 	if urgent: markup=98
 	s["listings"][owner]={"owner":owner,"name":str(p.get("name",owner)),"id":key,"markup":markup,"created":day,"expires":day+rng.randi_range(10,21)}
 
-static func index(s: Dictionary,active: Dictionary,day: int) -> Dictionary:
+static func index(s: Dictionary,active: Dictionary,day: int,liquidate: Callable = Callable()) -> Dictionary:
 	var out := {}
 	var rows: Dictionary = s["listings"]
 	for raw in rows.keys():
@@ -150,7 +158,7 @@ static func index(s: Dictionary,active: Dictionary,day: int) -> Dictionary:
 				var urgent := int(f["balance"])<int(f.get("reserve",0))
 				var profitable := int(f.get("costs",{}).get(key,0))<=floori(float(quote(s,key))*0.95)
 				if (scarce or surplus or urgent) and (profitable or surplus or urgent or f["style"]!="TRADER"):
-					if _market()._npc_sell(s,f,key,day,owner): s["liquidity_sales"]=int(s["liquidity_sales"])+1
+					if liquidate.is_valid() and bool(liquidate.call(s,f,key,day,owner)): s["liquidity_sales"]=int(s["liquidity_sales"])+1
 			rows.erase(owner)
 			continue
 		var key := str(l["id"])

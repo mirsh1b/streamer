@@ -137,6 +137,9 @@ func setup(host: Control,p: Dictionary) -> void:
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(message)
 	confirm = ConfirmationDialog.new()
+	confirm.title=loc("Подтверждение сделки","Confirm trade")
+	confirm.ok_button_text=loc("Подтвердить","Confirm")
+	confirm.cancel_button_text=loc("Отмена","Cancel")
 	confirm.confirmed.connect(_trade)
 	add_child(confirm)
 	refresh()
@@ -434,6 +437,7 @@ func _settle_peer() -> void:
 		ui.career["pro_career"]["balance"]=cash
 		ok=false
 	message.text=loc("Сделка сохранена.","Trade saved.") if ok else loc("Сделка недоступна или сохранение не удалось.","Trade unavailable or save failed.")
+	if ok and market_view=="offers": page_index=0
 	refresh()
 
 func _decline() -> void:
