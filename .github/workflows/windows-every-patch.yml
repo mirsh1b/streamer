@@ -1,0 +1,127 @@
+name: Windows EXE - every patch
+run-name: Windows EXE / ${{ github.sha }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Intentionally no shared concurrency group: every push gets its own build,
+# even when several developers push while an earlier export is running.
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+      - name: Prepare standalone Windows export
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nr-patch" "$RUNNER_TEMP/nr-logs"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # Change only the runner's checkout. The Stable launcher still uses EXE + PCK.
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          preset = Path("export_presets.cfg")
+          text = preset.read_text(encoding="utf-8")
+          text, count = re.subn(r"(?m)^binary_format/embed_pck=(?:false|true)$", "binary_format/embed_pck=true", text)
+          assert count == 1, "Expected exactly one Windows export preset"
+          preset.write_text(text, encoding="utf-8")
+          PY
+      - name: Import and export Windows x64 EXE
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
+          godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-patch/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-logs/export.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/nr-logs/export.log"; then exit 1; fi
+          test -s "$RUNNER_TEMP/nr-patch/NextRound.exe"
+          test ! -e "$RUNNER_TEMP/nr-patch/NextRound.pck"
+          python - <<'PY'
+          import hashlib, json, os, pathlib, struct
+          dest = pathlib.Path(os.environ["RUNNER_TEMP"])/"nr-patch"
+          exe = dest/"NextRound.exe"
+          with exe.open("rb") as f:
+              assert f.read(2) == b"MZ", "Not a Windows executable"
+              f.seek(0x3c)
+              offset = struct.unpack("<I", f.read(4))[0]
+              f.seek(offset)
+              assert f.read(4) == b"PE\0\0", "Invalid PE header"
+              assert struct.unpack("<H", f.read(2))[0] == 0x8664, "Not Windows x64"
+              f.seek(0)
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
+          (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          PY
+      - name: Upload EXE immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-Windows-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-patch/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Build summary
+        shell: bash
+        run: |
+          {
+            echo "## NEXT ROUND - Windows x64"
+            echo "Commit: `$GITHUB_SHA`"
+            echo "Artifact: NextRound-Windows-$GITHUB_SHA"
+            echo "Extract the artifact ZIP and launch NextRound.exe. No external PCK is needed."
+            echo "Windows startup smoke is reported separately. This is not a Stable launcher release."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload export logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-logs-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-smoke:
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextRound-Windows-${{ github.sha }}
+          path: dist
+      - name: Start exact exported EXE on Windows
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "dist/NextRound.exe"
+          $manifest = Get-Content dist/manifest.json -Raw | ConvertFrom-Json
+          if ($manifest.commit -ne $env:GITHUB_SHA) { throw "Commit mismatch" }
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.files.'NextRound.exe'.sha256) { throw "Hash mismatch" }
+          $log = Join-Path $PWD "game-windows.log"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory "$PWD/dist" -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Game startup timed out" }
+          if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
+          if (!(Test-Path $log)) { throw "No runtime log" }
+          Get-Content $log
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Packed game script error" }
+          if (!(Select-String -Path $log -Pattern 'NEXT ROUND BUILD')) { throw "Main menu did not initialize" }
+      - name: Upload Windows startup log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-startup-${{ github.sha }}
+          path: game-windows.log
+          if-no-files-found: ignore
+          retention-days: 7
