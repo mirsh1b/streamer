@@ -1285,7 +1285,7 @@ static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
 		var person := contact_profile(c,str(id))
 		var professional := Activity.category(person) in Activity.PRO_KINDS
 		var familiar := int(contact["days"])>=3 and int(contact["wins"])+int(contact["losses"])>=30
-		var friend_or_eligible := id in s["friends"] or _friend_reason(c,s,str(id)).is_empty()
+		var friend_or_eligible: bool = id in s["friends"] or _friend_reason(c,s,str(id)).is_empty()
 		if familiar and wins>=5 and rate>=0.45 and friend_or_eligible and int(contact.get("last_offer",-10000))<=day-30:
 			var score := rate+minf(0.2,float(contact["days"])*0.02)+(0.10 if professional else 0.0)
 			if score>best:
