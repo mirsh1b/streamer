@@ -129,11 +129,13 @@ static func build(ui) -> void:
 	plan.custom_minimum_size.x = 230
 	top.add_child(plan)
 	var tabs := row(root)
-	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
+	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
 		var b := action(tabs,str(info[1]),Callable(ui,"_dm_tab").bind(str(info[0])),"DMTab_"+str(info[0]),ui.dm_tab==info[0])
 		b.disabled = ui.activity_busy
 	if ui.dm_tab=="RECORDS":
 		_build_records(ui,root)
+	elif ui.dm_tab=="PERSONAL":
+		_build_personal(ui,root,s)
 	elif ui.dm_tab=="SUBSCRIPTIONS":
 		_build_subscriptions(ui,root)
 	else:
@@ -333,7 +335,10 @@ static func refresh(ui) -> void:
 	for i in range(DM.MAPS.size()):
 		var count := root.find_child("DMCount%d"%i,true,false) as Label
 		if is_instance_valid(count):
-			count.text = "●  %d / %d  ·  24/7"%[s["servers"][i]["rows"].size(),DM.CAPACITY]
+			var pros := 0
+			for member in s["servers"][i]["rows"]:
+				pros += int(member.get("pro",false) and member["id"]!="you")
+			count.text = "●  %d / %d  ·  PRO %d"%[s["servers"][i]["rows"].size(),DM.CAPACITY,pros]
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
 	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()
@@ -353,8 +358,8 @@ static func refresh(ui) -> void:
 	for p in rows:
 		var item := tree.create_item(head)
 		var own: bool = p["id"]=="you"
-		var tint := PURPLE if own else WHITE
-		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else ""),str(int(p["elo"])),str(Rules.level(int(p["elo"])))]
+		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) else WHITE)
+		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else ("  · PRO" if bool(p.get("pro",false)) else "")),str(int(p["elo"])),str(Rules.level(int(p["elo"])))]
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
@@ -384,3 +389,48 @@ static func refresh(ui) -> void:
 	if is_instance_valid(join):
 		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
 		join.disabled = not DM.reason(c).is_empty() or ui.match_busy
+
+static func _build_personal(ui,root: Control,s: Dictionary) -> void:
+	var box := panel(root,localize(ui,"Моя статистика Deathmatch","My Deathmatch stats"))
+	var total := DM.personal(ui.career)
+	var metrics := row(box)
+	for value in [[localize(ui,"Сессии","Sessions"),str(total["sessions"])],[localize(ui,"Время, мин","Minutes"),str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D","%.2f"%(float(total["k"])/maxf(1.0,float(total["d"])))],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
+		var metric := panel(metrics)
+		metric.add_child(label(str(value[0]),12,MUTED))
+		metric.add_child(label(str(value[1]),21,PURPLE))
+	var gains: Dictionary = total["gain"]
+	var gain_line: Array[String] = []
+	for key in Attributes.MECHANICS:
+		gain_line.append("%s +%.3f"%[skill_name(ui,key),float(gains.get(key,0.0))])
+	box.add_child(label(localize(ui,"Развитие: ","Skill gains: ")+" · ".join(gain_line),13,GREEN,true))
+	box.add_child(label(localize(ui,"Учитываются сохранённые сессии. Последние 20 тренировок — ниже.","Totals cover recorded sessions. Last 20 sessions below."),12,MUTED,true))
+	var history := _table(box,[localize(ui,"День","Day"),localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),localize(ui,"Мин.","Min"),"K","D","K/D","HS%"],"DMHistory",220)
+	var head := history.create_item()
+	for session in s["history"]:
+		if not session is Dictionary:
+			continue
+		var index := int(session.get("server",-1))
+		var map_name := str(session.get("map",DM.MAPS[index] if index>=0 and index<DM.MAPS.size() else "—"))
+		var item := history.create_item(head)
+		var data := [str(session.get("day","—")),map_name,str(session.get("weapon","—")),str(session.get("minutes",0)),str(session.get("k",0)),str(session.get("d",0)),"%.2f"%(float(session.get("k",0))/maxf(1.0,float(session.get("d",0)))),"%d%%"%roundi(100.0*float(session.get("hs",0))/maxf(1.0,float(session.get("k",0))))]
+		for j in range(data.size()):
+			_cell(item,j,str(data[j]))
+	if s["history"].is_empty():
+		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
+	var contacts: Dictionary = Rules.social(ui.career).get("dm_encounters",{})
+	var known := []
+	for id in contacts:
+		if int(contacts[id].get("days",0))>=2:
+			known.append(str(id))
+	known.sort_custom(func(a,b): return int(contacts[a]["last_day"])>int(contacts[b]["last_day"]))
+	if not known.is_empty():
+		var people := panel(root,localize(ui,"Знакомые по DM","Familiar faces from DM"))
+		for i in range(mini(6,known.size())):
+			var id: String = known[i]
+			var contact: Dictionary = contacts[id]
+			var profile := Rules.contact_profile(ui.career,id)
+			if profile.is_empty():
+				continue
+			var line := row(people)
+			line.add_child(label(str(profile.get("name",id))+" · "+localize(ui,"%d дней встреч","%d days encountered")%int(contact["days"]),14,GREEN))
+			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_open_profile").bind(id,"SOCIAL"),"DMContact%d"%i)

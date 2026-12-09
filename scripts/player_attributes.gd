@@ -731,3 +731,16 @@ static func practice_dm(profile: Dictionary, keys: Array, quality: float) -> Dic
 	var data := ensure(profile)
 	_player_growth(profile,data,"DEATHMATCH",keys,0.0,quality)
 	return progress_state(data)["last"].get("attributes",{}).duplicate(true)
+
+# NPC DM is capped by the server ledger and only develops mechanical skills.
+# Respect the same age, talent ceilings and injury quality as regular training.
+static func practice_dm_npc(profile: Dictionary,keys: Array,windows: float) -> void:
+	var data := ensure(profile)
+	var mechanical := []
+	for key in keys:
+		if key in MECHANICS and not key in mechanical:
+			mechanical.append(key)
+	if mechanical.is_empty() or windows<=0.0:
+		return
+	_improve(data,mechanical,0.08*windows*practice_quality(profile)*Injuries.practice_factor(Injuries.condition(profile)))
+	profile["skill"] = overall(data)

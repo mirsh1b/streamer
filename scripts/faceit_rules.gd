@@ -126,7 +126,8 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var record: Dictionary = s["shared_matches"].get(id,{})
 	var played := int(record.get("played",0))
 	var rivals := int(s["rivals"].get(id,{}).get("played",0))
-	var known: bool = played+rivals > 0
+	var dm_days := int(s.get("dm_encounters",{}).get(id,{}).get("days",0))
+	var known: bool = played+rivals > 0 or dm_days>=2
 	var traits := Dialogue.traits(id)
 	var bond := Dialogue.bond(s,id)
 	var gap := _gap(c,p)
@@ -139,7 +140,7 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var chemistry := float(bond["chemistry"])*0.002
 	var tension := float(bond["tension"])*0.007
 	var affinity := float(s["relationships"].get(id,0))*0.012
-	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02))
+	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02)+minf(0.06,float(dm_days)*0.012))
 	var quality := clampf((avg-1.0)*0.15,-0.12,0.12)
 	var authority := Respect.score(c,{},-1,true)
 	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension + Respect.party_bonus(authority)
@@ -171,6 +172,8 @@ static func impression_label(c: Dictionary,id: String) -> String:
 		return "REMEMBERS YOUR GAMES"
 	if int(s["rivals"].get(id,{}).get("played",0)) > 0:
 		return "RECOGNIZES YOU FROM A MATCH"
+	if int(s.get("dm_encounters",{}).get(id,{}).get("days",0))>=2:
+		return "RESPECTS YOU AS AN OPPONENT"
 	return "DOES NOT KNOW YOU YET"
 
 static func _request_outcome(c: Dictionary, s: Dictionary, id: String, request: Dictionary) -> bool:
@@ -707,7 +710,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -1246,3 +1249,50 @@ static func rate_teammate(career: Dictionary, id: String, positive: bool) -> boo
 
 static func community_rank(points: int) -> String:
 	return "CORE MEMBER" if points >= 100 else ("REGULAR" if points >= 30 else "NEW MEMBER")
+
+# Direct DM duels count as familiarity, never as FACEIT matches or friendship.
+# At most one unsolicited offer attempt per week; existing social limits apply.
+static func record_dm_encounters(c: Dictionary,encounters: Dictionary) -> void:
+	if not Accounts.signed_in(c):
+		return
+	var s := social(c)
+	var day := int(c.get("day",1))
+	var known: Dictionary = s["dm_encounters"]
+	var candidate := ""
+	var best := 0.0
+	for id in encounters:
+		if not encounters[id] is Dictionary or not _friend_reason(c,s,str(id)).is_empty():
+			continue
+		var e: Dictionary = encounters[id]
+		var wins := maxi(0,int(e.get("wins",0)))
+		var losses := maxi(0,int(e.get("losses",0)))
+		if wins+losses<8:
+			continue
+		var contact: Dictionary = known.get(id,{"days":0,"wins":0,"losses":0,"last_day":-1})
+		contact["wins"] = int(contact.get("wins",0))+wins
+		contact["losses"] = int(contact.get("losses",0))+losses
+		if int(contact.get("last_day",-1))!=day:
+			contact["days"] = int(contact.get("days",0))+1
+		contact["last_day"] = day
+		known[id] = contact
+		var rate := float(wins)/float(wins+losses)
+		if int(contact["days"])>=2 and wins>=5 and rate>=0.48:
+			var score := rate+minf(0.2,float(contact["days"])*0.02)
+			if score>best:
+				best = score
+				candidate = str(id)
+	while known.size()>512:
+		var oldest := ""
+		for id in known:
+			if oldest.is_empty() or int(known[id].get("last_day",0))<int(known[oldest].get("last_day",0)):
+				oldest = str(id)
+		known.erase(oldest)
+	if candidate.is_empty() or day-int(s["dm_offer_day"])<7:
+		return
+	s["dm_offer_day"] = day
+	var previous := _memory(c,s,candidate)
+	if previous>=0.0 and previous<0.24:
+		s["impressions"][candidate] = {"day":day,"impact":0.24,"reason":"RESPECTS YOU AS AN OPPONENT","last_rating":1.0}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/dm-encounter/%d"%[candidate,day]).hash()
+	maybe_invite(c,candidate,true,rng,true)

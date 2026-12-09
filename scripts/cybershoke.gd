@@ -10,6 +10,8 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Contracts = preload("res://scripts/career_contract_data.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const Injuries = preload("res://scripts/player_injuries.gd")
+const NPC_DM_LIMIT := 90
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT"]
 const CAPACITY := 20
 const PUBLIC_CAPACITY := 18
@@ -103,10 +105,56 @@ static func power(p: Dictionary, weapon: String, style: String) -> float:
 static func hit_chance(p: float, other: float) -> float:
 	return clampf(1.0/(1.0+exp((other-p)/17.0)),0.08,0.92)
 
+static func npc_style(p: Dictionary, weapon: String) -> String:
+	# A stable personal preference, biased toward the player's strongest skill.
+	var a: Dictionary = Attributes.ensure(p)["attributes"]
+	var options := styles(weapon)
+	var best := "BALANCED"
+	var best_value := -1.0
+	for candidate in options:
+		var value := Attributes.average(a,focus(weapon,str(candidate)))+float(posmod((str(p["id"])+"/dm/"+str(candidate)).hash(),15))-7.0
+		if value>best_value:
+			best_value = value
+			best = str(candidate)
+	return best
+
+static func npc_minutes(p: Dictionary,day: int) -> int:
+	var ledger: Dictionary = p.get("dm_practice",{}) if p.get("dm_practice",{}) is Dictionary else {}
+	return int(ledger.get("minutes",0)) if int(ledger.get("day",-1))==day else 0
+
+static func _npc_load(p: Dictionary,weapon: String,style: String,day: int,minutes: int,opponents: int) -> void:
+	if minutes<=0 or opponents<1:
+		return
+	var before := npc_minutes(p,day)
+	var credit := mini(minutes,maxi(0,NPC_DM_LIMIT-before))
+	p["dm_practice"] = {"day":day,"minutes":mini(NPC_DM_LIMIT,before+minutes)}
+	var form := Form.ensure(p)
+	form["fatigue"] = minf(100.0,float(form["fatigue"])+float(minutes)*0.16)
+	if credit>0 and opponents>=2:
+		Attributes.practice_dm_npc(p,focus(weapon,style),float(credit)/15.0*clampf(float(opponents)/10.0,0.65,1.0))
+
+static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
+	if str(r["id"])=="you":
+		return c
+	var slot := int(r.get("slot",-1))
+	var players: Array = c.get("faceit_players",[])
+	if slot>=0 and slot<players.size() and str(players[slot].get("id",""))==str(r["id"]):
+		return players[slot]
+	return World.profile(c,str(r["id"]))
+
+static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
+	var strength := power(p,str(r["weapon"]),str(r["style"]))
+	r["power"] = strength
+	r["hs_rate"] = 0.12 if r["weapon"]=="AWP" else clampf(0.20+strength*0.004+(0.10 if r["style"]=="TAP" else 0.0),0.15,0.78)
+	r["elo"] = int(p.get("elo",r["elo"]))
+	r["slot"] = int(p.get("population_slot",-1))
+	if str(r["id"])!="you":
+		r["pro"] = Activity.category(p) in Activity.PRO_KINDS
+
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
 	var strength := power(p,weapon,style)
 	var hs_rate := 0.12 if weapon=="AWP" else clampf(0.20+strength*0.004+(0.10 if style=="TAP" else 0.0),0.15,0.78)
-	return {"id": str(p["id"]), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -117,6 +165,8 @@ static func target_load(server: int, at: int) -> int:
 # Stable differences in interest, not ELO gates. Club training and real FACEIT
 # rooms take precedence; a person can appear on only one DM server.
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
+	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
+		return false
 	var status := Activity.routine_status(c,p,day,minute)
 	if not status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
 		return false
@@ -163,6 +213,9 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			var p: Dictionary = by_id[id]
 			if posmod(("%s/%d/leave"%[id,bucket]).hash(),100)<22 or not Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] or Moderation.banned(c,id,day):
 				continue
+			if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day):
+				continue
+			_refresh_power(p,old)
 			# Reserve seats beyond 18 for paying NPCs as well as the player.
 			if rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and posmod((id+"/dm-pass").hash(),100)>=18:
 				continue
@@ -183,7 +236,8 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
 				var w := str(WEAPONS[posmod((id+"/dm-weapon").hash(),WEAPONS.size())])
-				rows.append(row(p,w))
+				Activity.recover_break(p,day,minute)
+				rows.append(row(p,w,npc_style(p,w)))
 				used[id] = true
 		if player_here:
 			var own := row(World.player_profile(c),str(active["weapon"]),str(active["style"]))
@@ -237,7 +291,7 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 	var now := stamp(c)
 	_simulate(c,index,maxi(0,now-int(server["last"])),now)
 	server["last"] = now
-	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{}}
+	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"day":int(c.get("day",1))}
 	server["rows"].append(row(World.player_profile(c),weapon,style))
 	return true
 
@@ -367,8 +421,16 @@ static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-score/%d/%d/%d"%[index,end,minutes]).hash()
 	var counts := {}
+	var active: Dictionary = s["session"]
+	var connected := not active.is_empty() and int(active.get("server",-1))==index
+	var encounters: Dictionary = active.get("encounters",{}) if connected else {}
+	var profiles := {}
 	for p in rows:
 		counts[p["id"]] = [0,0,0]
+		var profile := _row_profile(c,p)
+		if not profile.is_empty():
+			profiles[p["id"]] = profile
+			_refresh_power(profile,p)
 	var density := clampf(float(n-1)/13.0,0.16,1.0)
 	for i in range(roundi(float(n*minutes)*density)):
 		var a := rng.randi_range(0,n-1)
@@ -382,6 +444,13 @@ static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
 			counts[winner["id"]][0] += 1
 			counts[loser["id"]][1] += 1
 			counts[winner["id"]][2] += int(rng.randf()<float(winner["hs_rate"]))
+			if connected and (winner["id"]=="you" or loser["id"]=="you"):
+				var other: Dictionary = loser if winner["id"]=="you" else winner
+				var contact := str(other["id"])
+				var encounter: Dictionary = encounters.get(contact,{"wins":0,"losses":0})
+				var result_key := "wins" if winner["id"]=="you" else "losses"
+				encounter[result_key] = int(encounter[result_key])+1
+				encounters[contact] = encounter
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		for i in range(3):
@@ -397,11 +466,16 @@ static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
 				_reset_sample(p)
 		else:
 			_reset_sample(p)
-		if p["id"]=="you" and not s["session"].is_empty():
-			var active: Dictionary = s["session"]
+		if p["id"]=="you" and connected:
 			active["k"] = p["k"]
 			active["d"] = p["d"]
 			active["hs"] = p["hs"]
+		elif profiles.has(p["id"]):
+			var profile: Dictionary = profiles[p["id"]]
+			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)
+			_refresh_power(profile,p)
+	if connected:
+		active["encounters"] = encounters
 
 static func _reset_sample(p: Dictionary) -> void:
 	for key in ["sample_k","sample_d","sample_hs","sample_minutes"]:
@@ -465,6 +539,10 @@ static func finish(c: Dictionary) -> Dictionary:
 			if rows[i]["id"]=="you":
 				rows.remove_at(i)
 	if int(active.get("minutes",0))>0:
+		active["map"] = str(MAPS[index]) if index>=0 and index<MAPS.size() else ""
+		_update_personal(s,active)
+		if int(active.get("minutes",0))>=15:
+			Rules.record_dm_encounters(c,active.get("encounters",{}))
 		s["last_session"] = active.duplicate(true)
 		s["history"].push_front(active.duplicate(true))
 		while s["history"].size()>20:
@@ -472,3 +550,25 @@ static func finish(c: Dictionary) -> Dictionary:
 		Calendar.record(c,"DEATHMATCH",str(active.get("start","")),"%d min · %d/%d"%[int(active.get("minutes",0)),int(active.get("k",0)),int(active.get("d",0))])
 	s["session"] = {}
 	return active
+
+# Lifetime totals are exact for new sessions. Older saves can recover only
+# the most recent sessions they actually retained, never invent missing history.
+static func personal(c: Dictionary) -> Dictionary:
+	var s := state(c)
+	if not s.get("personal") is Dictionary:
+		s["personal"] = {"sessions":0,"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{}}
+		for session in Schema.dictionary_rows(s["history"]):
+			_update_personal(s,session)
+	return s["personal"]
+
+static func _update_personal(s: Dictionary,session: Dictionary) -> void:
+	if not s.get("personal") is Dictionary:
+		s["personal"] = {"sessions":0,"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{}}
+		for old in Schema.dictionary_rows(s["history"]):
+			_update_personal(s,old)
+	var total: Dictionary = s["personal"]
+	total["sessions"] = int(total.get("sessions",0))+1
+	for key in ["minutes","k","d","hs","energy"]:
+		total[key] = int(total.get(key,0))+int(session.get(key,0))
+	for key in session.get("gain",{}):
+		total["gain"][key] = float(total["gain"].get(key,0.0))+float(session["gain"][key])
