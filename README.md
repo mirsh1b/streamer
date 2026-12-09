@@ -81,3 +81,7 @@ Calendar dates begin 5 January 2026, 08:00. Training costs 90 minutes and 28 ene
 ## Live FACEIT spectator
 
 The career clock drives five high-ELO NPC lobbies, assembled from online players not already in another live match or the player's party. Each round uses the existing Match Engine and three in-game minutes. Select Live Matches from the sidebar or FACEIT hub, then Watch. Match scores, all ten players' K/D/A and round logs update as time advances. Add a friend or open a profile directly from the spectator screen. Results update NPC Elo and experience only; live lobbies resume from their saved seed and round count. Time pauses on leaving the spectator page. Run `godot --headless --path . --script res://tests/live_faceit_test.gd`.
+
+## Living World
+
+The existing 1,000 FACEIT NPCs are the persistent character database. All nine professional clubs reference their IDs. Daily simulation uses the career calendar; NPCs train and age, experience form, develop relationships, create amateur teams, receive offers, sign and move between organizations. Professional statistics are separate from FACEIT results. The Scene page shows dynamic rosters, news and amateur teams; player profiles show career status. Existing saves preserve their FACEIT records. NPCs in active spectator matches are excluded from background matchmaking. Run tests/living_world_test.gd to validate the subsystem.

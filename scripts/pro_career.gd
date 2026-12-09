@@ -5,6 +5,8 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Life = preload("res://scripts/living_world.gd")
 const TIERS := ["T3", "T2", "T1"]
 const MIN_MATCHES := [15, 15, 20]
 const MIN_SKILL := [55, 70, 85]
@@ -23,8 +25,11 @@ static func state(c: Dictionary) -> Dictionary:
 			s[key] = fresh()[key]
 	return s
 
-static func team(tag: String) -> Dictionary:
-	for tier in GameData.scene_rosters():
+static func team(tag: String, c: Dictionary = {}) -> Dictionary:
+	if not c.is_empty():
+		World.ensure_world(c)
+	var divisions := GameData.scene_rosters() if c.is_empty() else Life.scene(c)
+	for tier in divisions:
 		for entry in tier["teams"]:
 			if str(entry["tag"]) == tag:
 				var found: Dictionary = entry.duplicate(true)
@@ -174,12 +179,20 @@ static func renew(c: Dictionary) -> bool:
 	return true
 
 static func lineup(c: Dictionary, t: Dictionary, player: bool) -> Array:
+	World.ensure_world(c)
 	var result: Array = []
 	if player:
-		result.append({"id": "you", "name": c["player_name"], "skill": float(c["skill"]), "elo": int(c["elo"])})
-	var names: Array = t["players"]
-	for i in range(4 if player else 5):
-		result.append({"id": "%s_%d" % [t["tag"], i], "name": names[i], "skill": float(t["rating"]), "elo": int(t["threshold"]) + (int(t["rating"]) - 73) * 8})
+		var own := Roles.player_data(c)
+		own["name"] = c["player_name"]
+		own["elo"] = int(c["elo"])
+		own["development"] = Attributes.ensure(c, "you").duplicate(true)
+		result.append(own)
+	var roster := Life.club_players(c, str(t["tag"]))
+	roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Life.strength(a) > Life.strength(b))
+	for i in range(mini(roster.size(), 4 if player else 5)):
+		var p: Dictionary = roster[i]
+		var snapshot := {"id": p["id"], "name": p["name"], "skill": p["skill"], "elo": p["elo"], "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "form": p["career_life"]["form"], "development": Attributes.ensure(p).duplicate(true)}
+		result.append(snapshot)
 	return result
 
 static func average(players: Array) -> float:
@@ -198,7 +211,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 			return false
 	elif int(s["bench_since"]) > 0 or int(c["day"]) >= int(deal["end"]):
 		return false
-	var ours := team(str(deal["tag"]))
+	var ours := team(str(deal["tag"]), c)
 	if ours.is_empty():
 		return false
 	var tier := TIERS.find(ours["tier"])
@@ -209,7 +222,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 		if candidate != ours["tag"]:
 			rival_tag = candidate
 			break
-	var theirs := team(rival_tag)
+	var theirs := team(rival_tag, c)
 	var own_players := lineup(c, ours, true)
 	var enemy_players := lineup(c, theirs, false)
 	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players)}
@@ -220,6 +233,9 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]))
 	if advance_day:
 		c["day"] = int(c["day"]) + 1
+	if not trial_match:
+		Life.record_pro(c, str(ours["tag"]), own_players, bool(result["won"]), result["scoreboard"])
+		Life.record_pro(c, str(theirs["tag"]), enemy_players, not bool(result["won"]), result["scoreboard"])
 	record(c, trial_match, result)
 	tick(c)
 	return true

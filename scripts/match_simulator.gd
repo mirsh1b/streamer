@@ -87,7 +87,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		for key in COUNTERS:
 			row[key] = 0
 		board.append(row)
-		players.append({"role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": rng.randf_range(-6.0, 6.0) * (1.4 - float(development["consistency"]) / 100.0), "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "form": rng.randf_range(-6.0, 6.0) * (1.4 - float(development["consistency"]) / 100.0) + clampf(float(profile.get("form", 0.0)), -20.0, 20.0) * 0.35, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
