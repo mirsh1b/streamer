@@ -1705,6 +1705,150 @@ const VERIFIED = {
     "ru": "Томас Корна провёл более трёх лет в BESTIA. На американском RMR к Shanghai Major показал рейтинг 1,42 за девять карт, а в 2025 году выиграл DraculaN Season 4.",
     "en": "Tomas Corna spent over three years with BESTIA. He posted a 1.42 rating across nine maps at the Shanghai Major Americas RMR and won DraculaN Season 4 in 2025.",
     "source": "https://www.hltv.org/news/45389/bestia-bid-farewell-to-tomaszin"
+  },
+  "npc_0178": {
+    "name": "Gizmy",
+    "ru": "В августе 2025 года Gizmy представлял Monte вместе с Bymas и afro. К ноябрю эта пятёрка занимала 60-е место в рейтинге HLTV.",
+    "en": "Gizmy represented Monte alongside Bymas and afro in August 2025. By November the lineup ranked 60th on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0179": {
+    "name": "ryu",
+    "ru": "ryu выступал за Monte вместе с Gizmy и AZUWU в августе 2025 года, когда команда набрала 907 очков Valve.",
+    "en": "ryu played for Monte alongside Gizmy and AZUWU in August 2025, when the team held 907 Valve points.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/22?teamId=12257"
+  },
+  "npc_0282": {
+    "name": "clax",
+    "ru": "clax представлял Sangal вместе с Patsi в августе 2025 года. Команда занимала 73-е место в рейтинге Valve.",
+    "en": "clax represented Sangal alongside Patsi in August 2025, when the team ranked 73rd in Valve's standings.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/22?teamId=12257"
+  },
+  "npc_0283": {
+    "name": "danistzz",
+    "ru": "danistzz выступал за Sangal в пятёрке с Norwi и r3salt, которая к 24 ноября 2025 года поднялась на семь позиций до 61-го места HLTV.",
+    "en": "danistzz played alongside Norwi and r3salt in Sangal, whose lineup rose seven places to 61st on HLTV on November 24, 2025.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0284": {
+    "name": "Norwi",
+    "ru": "Norwi входил в состав Sangal с clax и Patsi как в августе, так и в ноябре 2025 года.",
+    "en": "Norwi was part of Sangal's lineup with clax and Patsi in both August and November 2025.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0286": {
+    "name": "r3salt",
+    "ru": "r3salt представлял Sangal вместе с danistzz в августе 2025 года. Пятёрка имела 909 очков Valve.",
+    "en": "r3salt represented Sangal alongside danistzz in August 2025, when the lineup held 909 Valve points.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2025/august/22?teamId=12257"
+  },
+  "npc_0268": {
+    "name": "Beccie",
+    "ru": "Beccie выступал за Sashi вместе с Cabbi и Zyphon в ноябре 2025 года. Команда поднялась на 11 позиций до 62-го места HLTV.",
+    "en": "Beccie played for Sashi alongside Cabbi and Zyphon in November 2025, when the team climbed eleven places to 62nd on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0269": {
+    "name": "Cabbi",
+    "ru": "Cabbi представлял Espionage в марте 2024 года вместе с Lucky и MistR. Команда занимала 86-е место в рейтинге Valve.",
+    "en": "Cabbi represented Espionage alongside Lucky and MistR in March 2024, when the team ranked 86th in Valve's standings.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2024/march/13?teamId=3044"
+  },
+  "npc_0270": {
+    "name": "MistR",
+    "ru": "MistR выступал вместе с Cabbi за Espionage весной 2024 года, а в ноябре 2025-го оба значились в составе Sashi.",
+    "en": "MistR played alongside Cabbi for Espionage in spring 2024, and both were listed with Sashi in November 2025.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0272": {
+    "name": "Zyphon",
+    "ru": "Zyphon представлял Sashi в ноябре 2025 года вместе с MistR и Beccie. Команда набрала 12 очков в рейтинге HLTV.",
+    "en": "Zyphon represented Sashi alongside MistR and Beccie in November 2025, when the team held 12 HLTV ranking points.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0254": {
+    "name": "mag1k3Y",
+    "ru": "mag1k3Y выступал за GUN5 вместе с SELLTER в ноябре 2025 года. Команда поднялась на 27 позиций до 66-го места HLTV.",
+    "en": "mag1k3Y played alongside SELLTER for GUN5 in November 2025, when the team climbed 27 places to 66th on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0255": {
+    "name": "Sdaim",
+    "ru": "Sdaim представлял GUN5 вместе с tex1y и yiksrezo в ноябре 2025 года. Пятёрка имела 11 очков HLTV.",
+    "en": "Sdaim represented GUN5 alongside tex1y and yiksrezo in November 2025, when the lineup held 11 HLTV points.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0256": {
+    "name": "SELLTER",
+    "ru": "SELLTER входил в пятёрку GUN5 с mag1k3Y и Sdaim, занимавшую 66-е место мирового рейтинга HLTV 24 ноября 2025 года.",
+    "en": "SELLTER was part of the GUN5 lineup with mag1k3Y and Sdaim ranked 66th globally by HLTV on November 24, 2025.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0257": {
+    "name": "tex1y",
+    "ru": "tex1y выступал в составе GUN5 вместе с SELLTER и yiksrezo, который в ноябре 2025 года вошёл в топ-70 HLTV.",
+    "en": "tex1y played alongside SELLTER and yiksrezo for GUN5, whose lineup entered HLTV's top 70 in November 2025.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0258": {
+    "name": "yiksrezo",
+    "ru": "yiksrezo представлял GUN5 в ноябре 2025 года вместе с mag1k3Y и tex1y. Команда за неделю поднялась на 27 мест в рейтинге HLTV.",
+    "en": "yiksrezo represented GUN5 alongside mag1k3Y and tex1y in November 2025, when the team rose 27 places in HLTV's ranking.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0346": {
+    "name": "felps",
+    "ru": "В ноябре 2025 года felps выступал за Gaimin Gladiators вместе с NEKIZ и JOTA. Команда занимала 65-е место HLTV.",
+    "en": "In November 2025 felps represented Gaimin Gladiators alongside NEKIZ and JOTA, ranked 65th on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0445": {
+    "name": "phzy",
+    "ru": "В ноябре 2025 года phzy представлял Wildcard вместе со stanislaw и JBa. Команда занимала 67-е место HLTV.",
+    "en": "In November 2025 phzy represented Wildcard alongside stanislaw and JBa, ranked 67th on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2025/november/24/13237"
+  },
+  "npc_0322": {
+    "name": "Lobanjica",
+    "ru": "В июле 2023 года Lobanjica выступал за Unluko5 вместе с D0cC и SpAwNnS. Состав входил в топ-100 HLTV.",
+    "en": "In July 2023 Lobanjica played for Unluko5 alongside D0cC and SpAwNnS, reaching HLTV's top 100.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0332": {
+    "name": "D0cC",
+    "ru": "D0cC выступал за Unluko5 вместе с Lobanjica и KD69z в июле 2023 года. Команда занимала 99-е место HLTV.",
+    "en": "D0cC played for Unluko5 alongside Lobanjica and KD69z in July 2023, when the team ranked 99th on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0326": {
+    "name": "freakazoid",
+    "ru": "В июле 2023 года freakazoid представлял Mythic вместе с fl0m и Cooper. Команда поднялась на 15 позиций до 101-го места HLTV.",
+    "en": "In July 2023 freakazoid represented Mythic alongside fl0m and Cooper, when the team climbed 15 places to 101st on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0841": {
+    "name": "Cooper",
+    "ru": "Cooper выступал за Mythic вместе с hate и Trucklover86 в июле 2023 года. Состав имел шесть очков HLTV.",
+    "en": "Cooper played for Mythic alongside hate and Trucklover86 in July 2023, when the lineup held six HLTV points.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0842": {
+    "name": "fl0m",
+    "ru": "fl0m совмещал публичные трансляции Counter-Strike с соревновательной карьерой. В июле 2023 года выступал за Mythic вместе с freakazoid.",
+    "en": "fl0m combined public Counter-Strike streaming with competitive play. In July 2023 he represented Mythic alongside freakazoid.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0261": {
+    "name": "Marek",
+    "ru": "В июле 2023 года Marek выступал за Wings Up вместе с gas и ChildKing. Команда занимала 102-е место HLTV.",
+    "en": "In July 2023 Marek represented Wings Up alongside gas and ChildKing, ranked 102nd on HLTV.",
+    "source": "https://www.hltv.org/ranking/teams/2023/july/17/9996"
+  },
+  "npc_0132": {
+    "name": "sausol",
+    "ru": "В марте 2024 года sausol представлял Sangal вместе с xfl0ud и LNZ. Состав занимал 84-е место рейтинга Valve.",
+    "en": "In March 2024 sausol represented Sangal alongside xfl0ud and LNZ, ranked 84th in Valve's standings.",
+    "source": "https://www.hltv.org/valve-ranking/teams/2024/march/13?teamId=3044"
   }
 }
 const CUSTOM_FICTION = {
