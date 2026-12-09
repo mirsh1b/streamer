@@ -6,10 +6,38 @@ const Sim = preload("res://scripts/match_simulator.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 
 func _initialize() -> void:
+	# A tired NPC recovers even if excluded from FACEIT or booked for a cup.
+	var veteran := {"id":"npc_test_sleep","skill":85.0}
+	var condition := Form.ensure(veteran)
+	condition["fatigue"] = 100.0
+	var old_steps := int(condition["steps"])
+	Form.npc_sleep(veteran,2)
+	var recovered := float(condition["fatigue"])
+	assert(recovered>=46.0 and recovered<=64.0)
+	assert(Form.freshness(condition)==100.0-recovered)
+	Form.npc_sleep(veteran,2)
+	assert(float(condition["fatigue"])==recovered)
+	assert(int(condition["steps"])==old_steps)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(veteran))
+	Form.npc_sleep(saved,2)
+	assert(float(saved["condition"]["fatigue"])==recovered)
+	Form.npc_sleep(veteran,3)
+	assert(float(condition["fatigue"])<recovered)
+	for day in range(4,369):
+		Form.npc_sleep(veteran,day)
+		Form.npc_training_load(veteran)
+		for map_index in range(3):
+			Form.update(veteran,"MATCH",day,1.0,true,24,true)
+		assert(Form.freshness(condition)>0.0)
+	assert(float(veteran["skill"])==85.0)
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var initial := Form.ensure(c)
 	assert(initial["form"]==55.0)
+	initial["fatigue"] = 50.0
+	Form.npc_sleep(c,2)
+	assert(float(initial["fatigue"])==50.0)
+	initial["fatigue"] = 0.0
 	var base := float(c["skill"])
 	for i in range(8):
 		Form.update(c,"TRAIN",i+1)

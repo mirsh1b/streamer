@@ -103,6 +103,30 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 		while history.size()>60:
 			history.pop_front()
 
+# NPCs sleep overnight independently of FACEIT availability or club schedule.
+# The stamp prevents loading a save, an extra world refresh, or catch-up
+# simulation from granting the same night's recovery twice. Keep steps as
+# the match/rest condition counter used by the existing simulation.
+static func npc_sleep(p: Dictionary, day: int) -> void:
+	if str(p.get("id","you")) == "you":
+		return
+	var s := ensure(p)
+	if int(s.get("last_npc_sleep_day",-2147483648)) >= day:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("%s/sleep/%d" % [str(p["id"]),day]).hash()
+	var minutes := rng.randi_range(360,540)
+	s["fatigue"] = _bound(float(s["fatigue"])-48.0*float(minutes)/480.0)
+	s["last_npc_sleep_day"] = day
+
+# NPC sessions are shorter than the user's full training activity.
+static func npc_training_load(p: Dictionary) -> void:
+	var s := ensure(p)
+	s["fatigue"] = _bound(float(s["fatigue"])+7.0)
+
+static func freshness(state: Dictionary) -> float:
+	return 100.0-clampf(float(state.get("fatigue",0.0)),0.0,100.0)
+
 static func background_rest(p: Dictionary, day: int) -> bool:
 	var s := ensure(p)
 	return float(s["fatigue"])>=65.0 or _rng(p,s,day).randf()<0.27

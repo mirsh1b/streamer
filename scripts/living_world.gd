@@ -305,7 +305,11 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 		return
 	var rng := _rng("career-day-%d" % day)
 	var by_id := index(c)
+	var occupied := {}
+	for id in excluded:
+		occupied[str(id)] = true
 	for p in by_id.values():
+		Form.npc_sleep(p,day)
 		var life: Dictionary = p["career_life"]
 		var years := age(p, day)
 		var development := Attributes.ensure(p)
@@ -314,11 +318,12 @@ static func daily(c: Dictionary, day: int, excluded: Array = []) -> void:
 		var youth := clampf((31.0 - years) / 12.0, 0.0, 1.0)
 		life["talent"] = Attributes.talent_rate(development)
 		var gain := float(life["talent"]) * 0.14 * youth * (1.0 - float(p["skill"]) / 120.0)
-		if rng.randf() < 0.52 and float(Form.ensure(p)["fatigue"]) < 70.0:
+		if rng.randf() < 0.52 and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
 			Attributes.train_npc(p, role, gain * 3.0)
 			Roles.train(p, role, gain * 2.5)
+			Form.npc_training_load(p)
 		# Attribute decay is centralized in sync_age; only role mastery decays here.
 		if years >= 30 and day % 7 == 0:
 			for role in Roles.ROLES:

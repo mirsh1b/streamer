@@ -102,6 +102,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
+		_migrate_npc_sleep(career)
 		return
 	if progress.is_valid():
 		progress.call("population", 0, 0, 0)
@@ -190,6 +191,19 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	if fresh_world:
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
+	_migrate_npc_sleep(career)
+
+# Repair old accumulated exhaustion once, without changing ratings, matches,
+# form, attributes, or the human player. Ordinary new worlds need no repair.
+static func _migrate_npc_sleep(c: Dictionary) -> void:
+	if bool(c.get("npc_sleep_v1",false)):
+		return
+	var day := int(c.get("day",1))
+	for p in c.get("faceit_players",[]):
+		var condition := Form.ensure(p)
+		if not condition.has("last_npc_sleep_day") and float(condition["fatigue"])>=65.0:
+			Form.npc_sleep(p,day)
+	c["npc_sleep_v1"] = true
 
 # The added public identities occupy dedicated slots and use disjoint IDs
 # from the monotonically allocated youth generation IDs.

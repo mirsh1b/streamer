@@ -117,10 +117,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var gauges := HBoxContainer.new()
 	gauges.add_theme_constant_override("separation",4)
 	panel.add_child(gauges)
-	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),100.0-float(condition["fatigue"]),color(100.0-float(condition["fatigue"]))],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
+	var freshness := Form.freshness(condition)
+	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
 		var gauge := Graph.new()
 		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
 		gauges.add_child(gauge)
+	label(ui,panel,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
 
 static func attributes(ui, parent: Control, development: Dictionary, p: Dictionary) -> void:
 	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),localized_text(ui,"REAL SKILL / 0–100","РЕАЛЬНЫЕ НАВЫКИ / 0–100"),0)
