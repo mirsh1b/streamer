@@ -81,6 +81,7 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 				players[i]["kas"] += 1
 	var count := maxf(1.0, float(rounds.size()))
 	for player in players:
+		player["rounds"] = rounds.size()
 		player["rating"] = snappedf(clampf(0.55 + float(player["kills"]) / count * 0.75 - float(player["deaths"]) / count * 0.32 + float(player["assists"]) / count * 0.25 + float(player["kas"]) / count * 0.45, 0.25, 2.5), 0.01)
 	return players
 
@@ -126,5 +127,5 @@ static func rankings(career: Dictionary) -> Array:
 		var p: Dictionary = table[i]
 		var recent: Dictionary = FaceitWorld.stats(p)
 		var count := int(recent["count"])
-		rows.append({"id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"]))})
+		rows.append({"id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"]))})
 	return rows

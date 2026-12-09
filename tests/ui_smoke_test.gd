@@ -13,6 +13,8 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 	await process_frame
+	assert(float(game.get("match_pacing_scale")) == 1.0)
+	game.set("match_pacing_scale", 0.05)
 	var sizes: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720)]
 	for size in sizes:
 		root.mode = Window.MODE_WINDOWED
@@ -58,19 +60,40 @@ func _run() -> void:
 	await process_frame
 	assert(bool(game.get("match_busy")), "Click on Find Match did not enter busy state.")
 	game.call("_run_match") # Repeated input must not queue a second match.
-	await create_timer(1.0).timeout
+	assert(game.get("pending_lobby").is_empty(), "Search must not finish immediately.")
+	game.call("_cancel_search")
+	assert(not bool(game.get("match_busy")), "Search cancellation must unlock queue.")
+	game.call("_run_match")
+	for attempt in range(40):
+		if not game.get("pending_lobby").is_empty():
+			break
+		await create_timer(0.05).timeout
 	assert(not game.get("pending_lobby").is_empty(), "A match should be found.")
 	assert(int(game.get("career")["matches"]) == 0, "A match must not count before acceptance.")
 	game.call("_decline_match")
 	assert(not bool(game.get("match_busy")), "Decline must unlock queue.")
+	game.call("_run_match")
+	for attempt in range(80):
+		if not bool(game.get("match_busy")):
+			break
+		await create_timer(0.05).timeout
+	assert(not bool(game.get("match_busy")), "Acceptance timeout must unlock queue.")
+	assert(str(game.get("match_status")).contains("expired"))
+	assert(game.get("pending_lobby").is_empty())
+	assert(int(game.get("career")["matches"]) == 0)
 	game.call("_toggle_party", true, "npc_0000")
 	game.call("_toggle_party", true, "npc_0001")
 	game.call("_toggle_party", true, "npc_0002")
 	assert(game.get("party_ids").size() == 2, "Party cap must be enforced.")
 	game.call("_run_match")
-	await create_timer(1.0).timeout
+	for attempt in range(40):
+		if not game.get("pending_lobby").is_empty():
+			break
+		await create_timer(0.05).timeout
+	assert(not game.get("pending_lobby").is_empty(), "Party queue must find a match.")
 	game.call("_accept_match")
 	game.call("_accept_match")
+	assert(int(game.get("room_round")) == 0, "Warmup must precede round one.")
 	await process_frame
 	await process_frame
 	var room_scroll := game.get("page_scroll") as ScrollContainer
@@ -107,14 +130,22 @@ func _run() -> void:
 	assert(int(career["stats_totals"]["matches"]) == 1)
 	assert(career["match_archive"].size() == 1)
 	assert(last_match["scoreboard"].size() == 10)
+	game.call("_open_previous_room")
+	game.set("scoreboard_sort", "ADR")
+	game.set("scoreboard_ascending", true)
+	game.call("_show_page", "FACEIT")
+	await process_frame
+	await process_frame
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	game.call("_close_room")
 	game.set("ladder_filter", "T1")
-	game.set("ladder_sort", "K/D")
+	game.set("ladder_sort", "ADR")
 	game.call("_show_page", "LADDER")
 	await process_frame
 	await process_frame
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	game.set("ladder_filter", "ALL")
-	game.set("ladder_sort", "ELO")
+	game.set("ladder_sort", "RATING")
 	game.call("_show_page", "LADDER")
 	await process_frame
 	await process_frame

@@ -49,7 +49,8 @@ static func ensure_world(career: Dictionary) -> void:
 		for j in range(20):
 			var kills := clampi(roundi(rng.randfn(13.0 + skill * 0.09, 5.0)), 0, 40)
 			var deaths := clampi(roundi(rng.randfn(17.0, 4.0)), 0, 30)
-			player["history"].append({"won": rng.randf() < 0.50, "kills": kills, "deaths": deaths, "headshots": roundi(kills * rng.randf_range(0.35, 0.65))})
+			var rounds := maxi(deaths, rng.randi_range(16, 30))
+			player["history"].append(_background_entry(rng, rng.randf() < 0.50, kills, deaths, rounds))
 		generated.append(player)
 	career["faceit_players"] = generated
 
@@ -72,13 +73,23 @@ static func stats(profile: Dictionary) -> Dictionary:
 	var kills := 0
 	var deaths := 0
 	var hs := 0
+	var damage := 0.0
+	var detailed_rounds := 0
+	var rating_sum := 0.0
+	var rated := 0
 	for i in range(history.size() - count, history.size()):
 		var entry: Dictionary = history[i]
 		wins += int(bool(entry.get("won", false)))
 		kills += int(entry.get("kills", 0))
 		deaths += int(entry.get("deaths", 0))
 		hs += int(entry.get("headshots", 0))
-	return {"count": count, "winrate": 100.0 * wins / maxf(1.0, count), "avg_kills": float(kills) / maxf(1.0, count), "kd": float(kills) / maxf(1.0, deaths), "hs": 100.0 * hs / maxf(1.0, kills)}
+		if entry.has("damage") and int(entry.get("rounds", 0)) > 0:
+			damage += float(entry["damage"])
+			detailed_rounds += int(entry["rounds"])
+		if entry.has("rating"):
+			rating_sum += float(entry["rating"])
+			rated += 1
+	return {"count": count, "winrate": 100.0 * wins / maxf(1.0, count), "avg_kills": float(kills) / maxf(1.0, count), "kd": float(kills) / maxf(1.0, deaths), "hs": 100.0 * hs / maxf(1.0, kills), "adr": damage / float(detailed_rounds) if detailed_rounds > 0 else -1.0, "rating": rating_sum / float(rated) if rated > 0 else -1.0}
 
 static func squad(career: Dictionary) -> Array:
 	return career.get("faceit_players", []).slice(0, 4)
@@ -184,6 +195,16 @@ static func match_stats(lobby: Dictionary, result: Dictionary, rng: RandomNumber
 			out[team[i]["id"]] = {"won": bool(result["won"]) == is_ours, "kills": individual_kills[i], "deaths": individual_deaths[i], "headshots": roundi(float(individual_kills[i]) * rng.randf_range(0.32, 0.68))}
 	return out
 
+# Background matches use an aggregate approximation; played matches retain round-event data.
+static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int, deaths: int, rounds: int) -> Dictionary:
+	var assists := roundi(float(rounds) * rng.randf_range(0.12, 0.35))
+	var damage := roundi(float(kills) * rng.randf_range(75.0, 100.0) + float(assists) * rng.randf_range(12.0, 30.0) + float(rounds) * rng.randf_range(2.0, 10.0))
+	var survival := clampf(1.0 - float(deaths) / maxf(1.0, rounds), 0.0, 1.0)
+	var impact := 1.0 - exp(-float(kills + assists) / maxf(1.0, rounds))
+	var kas := survival + (1.0 - survival) * impact
+	var rating := snappedf(clampf(0.55 + float(kills) / maxf(1.0, rounds) * 0.75 - float(deaths) / maxf(1.0, rounds) * 0.32 + float(assists) / maxf(1.0, rounds) * 0.25 + kas * 0.45, 0.25, 2.5), 0.01)
+	return {"won": won, "kills": kills, "deaths": deaths, "headshots": roundi(float(kills) * rng.randf_range(0.35, 0.65)), "rounds": rounds, "damage": damage, "rating": rating}
+
 static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)
 	profile["matches"] = int(profile["matches"]) + 1
@@ -201,6 +222,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 		for p in board:
 			var entry: Dictionary = p.duplicate(true)
 			entry["won"] = bool(result["won"]) == (int(p["team"]) == 0)
+			entry["rounds"] = result["rounds"].size()
 			details[p["id"]] = entry
 	else:
 		details = match_stats(lobby, result, rng)
@@ -248,4 +270,4 @@ static func advance_world(career: Dictionary, excluded: Array = []) -> void:
 			var kills := _allocate(team, a_kills if is_ours else b_kills, rounds * 5, rng, true)
 			var deaths := _allocate(team, b_kills if is_ours else a_kills, rounds, rng, false)
 			for i in range(5):
-				_append(team[i], {"won": won == is_ours, "kills": kills[i], "deaths": deaths[i], "headshots": roundi(float(kills[i]) * rng.randf_range(0.35, 0.65))}, delta if is_ours else -delta)
+				_append(team[i], _background_entry(rng, won == is_ours, int(kills[i]), int(deaths[i]), rounds), delta if is_ours else -delta)

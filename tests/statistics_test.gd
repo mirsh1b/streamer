@@ -5,6 +5,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const SaveScript = preload("res://scripts/save_manager.gd")
+const StatsUI = preload("res://scripts/stats_ui.gd")
 
 func _initialize() -> void:
 	var career: Dictionary = GameData.fresh_career()
@@ -15,11 +16,25 @@ func _initialize() -> void:
 	var expected_rounds := 0
 	var expected_matches := 0
 	assert(Stats.rankings(career).size() == 1001)
+	var old_history := FaceitWorld.stats({"history": [{"won": true, "kills": 15, "deaths": 10, "headshots": 5}]})
+	assert(float(old_history["adr"]) == -1.0 and float(old_history["rating"]) == -1.0)
+	var detailed := FaceitWorld.stats({"history": [{"kills": 10, "deaths": 8, "damage": 1000, "rounds": 10, "rating": 1.0}, {"kills": 20, "deaths": 10, "damage": 1000, "rounds": 20, "rating": 1.4}]})
+	assert(is_equal_approx(float(detailed["adr"]), 2000.0 / 30.0))
+	assert(is_equal_approx(float(detailed["rating"]), 1.2))
 	for i in range(205):
 		var result: Dictionary = simulator.simulate_match(career, Stats.MAPS[i % Stats.MAPS.size()], i+1)
 		var board: Array = result["scoreboard"]
 		var rounds: Array = result["rounds"]
 		assert(board.size() == 10)
+		for team in range(2):
+			var sorted: Array = StatsUI.sorted_team(board, team, "RATING", false, rounds.size())
+			assert(sorted.size() == 5)
+			for j in range(1, sorted.size()):
+				assert(float(sorted[j-1]["rating"]) >= float(sorted[j]["rating"]))
+			var by_adr: Array = StatsUI.sorted_team(board, team, "ADR", true, rounds.size())
+			for j in range(1, by_adr.size()):
+				assert(int(by_adr[j-1]["damage"]) <= int(by_adr[j]["damage"]))
+		assert(board[0]["id"] == "you", "Display sorting must not reorder canonical scoreboard.")
 		assert(result["player_rating"] == board[0]["rating"])
 		var team_kills: Array[int] = [0, 0]
 		var team_deaths: Array[int] = [0, 0]
@@ -73,6 +88,9 @@ func _initialize() -> void:
 	for p in real_result["scoreboard"]:
 		assert(real_result["player_stats"][p["id"]]["kills"] == p["kills"])
 	assert(career["faceit_history"][0]["kills"] == real_result["scoreboard"][0]["kills"])
+	assert(int(career["faceit_history"][0]["rounds"]) == real_result["rounds"].size())
+	var recent := FaceitWorld.stats(FaceitWorld.player_profile(career))
+	assert(is_equal_approx(float(recent["adr"]), float(real_result["scoreboard"][0]["damage"]) / real_result["rounds"].size()))
 	var saves := SaveScript.new()
 	saves.save_path = "user://stats_test_%d.json" % Time.get_ticks_usec()
 	assert(saves.save_career(career))

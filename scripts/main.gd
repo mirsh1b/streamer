@@ -47,6 +47,18 @@ var ladder_filter := "ALL"
 var ladder_sort := "ELO"
 var ladder_search := ""
 var stats_page := 0
+var scoreboard_sort := "RATING"
+var scoreboard_ascending := false
+var queue_generation := 0
+var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
+var room_stage := "WARMUP"
+var room_note_label: Label
+const SEARCH_MIN_SECONDS := 4
+const SEARCH_MAX_SECONDS := 8
+const ACCEPT_SECONDS := 15
+const WARMUP_SECONDS := 4.0
+const ROUND_SECONDS := 1.0
+const BREAK_SECONDS := 3.0
 const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 
@@ -201,6 +213,7 @@ func _show_page(page_id: String) -> void:
 	match_status_label = null
 	room_score_label = null
 	room_phase_label = null
+	room_note_label = null
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
@@ -364,9 +377,10 @@ func _build_faceit() -> void:
 		toggle.disabled = match_busy or (party_ids.size() >= 2 and not toggle.button_pressed)
 		toggle.toggled.connect(_toggle_party.bind(id))
 		party_row.add_child(toggle)
-	find_match_button = _button("SEARCHING..." if match_busy else "FIND MATCH   →", Callable(self, "_run_match"), true)
+	var searching := match_busy and pending_lobby.is_empty()
+	find_match_button = _button("CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"), Callable(self, "_cancel_search") if searching else Callable(self, "_run_match"), not searching)
 	find_match_button.name = "FindMatch"
-	find_match_button.disabled = match_busy
+	find_match_button.disabled = match_busy and not searching
 	queue_card.add_child(find_match_button)
 	match_status_label = _label(match_status if not match_status.is_empty() else "Ready to queue · 1,000 simulated competitors.", 12, MUTED, false)
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -430,6 +444,7 @@ func _build_faceit() -> void:
 				log_lines.append("R%02d  %s  ·  %s" % [int(round_data.get("number", index + 1)), str(round_data.get("winner", "")), str(round_data.get("note", ""))])
 			recent_log.text = "\n".join(log_lines)
 		report.add_child(recent_log)
+		StatsUI.build_scoreboard(self, page_container, last_match)
 
 
 func _build_roster() -> void:
@@ -553,58 +568,102 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	_show_page("FACEIT")
 
 
+func _set_match_status(value: String) -> void:
+	match_status = value
+	if active_page == "FACEIT" and is_instance_valid(match_status_label):
+		match_status_label.text = value
+
+
+func _cancel_search() -> void:
+	if not match_busy or not pending_lobby.is_empty() or room_open:
+		return
+	queue_generation += 1
+	match_busy = false
+	_set_match_status("Search cancelled. Ready to queue.")
+	_show_page(active_page)
+
+
 func _run_match() -> void:
 	if match_busy or room_open:
 		return
 	match_busy = true
+	queue_generation += 1
+	var generation := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
-	match_status = "Searching current ladder on %s..." % queued_map
+	var duration := randi_range(SEARCH_MIN_SECONDS, SEARCH_MAX_SECONDS)
+	_set_match_status("Searching ladder · %s · 00:00" % queued_map)
 	_show_page("FACEIT")
-	await get_tree().create_timer(0.75).timeout
+	for elapsed in range(1, duration + 1):
+		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
+		if generation != queue_generation or not match_busy:
+			return
+		_set_match_status("Searching ladder · %s · 00:%02d" % [queued_map, elapsed])
 	pending_lobby = FaceitWorld.make_lobby(career, queued_party, queued_map)
-	match_status = "Match found · waiting for your confirmation."
-	if active_page == "FACEIT" and is_instance_valid(match_status_label):
-		match_status_label.text = match_status
+	_set_match_status("Match found · waiting for your confirmation.")
+	if active_page == "FACEIT":
+		_show_page("FACEIT")
 	accept_dialog = ConfirmationDialog.new()
 	accept_dialog.title = "FACEIT · MATCH FOUND"
-	accept_dialog.dialog_text = "5v5 · %s · %s\n9/10 players ready. Accept to join the match room." % [pending_lobby["map"], pending_lobby["server"]]
 	accept_dialog.ok_button_text = "ACCEPT"
 	accept_dialog.cancel_button_text = "DECLINE"
 	accept_dialog.confirmed.connect(_accept_match)
 	accept_dialog.canceled.connect(_decline_match)
 	add_child(accept_dialog)
 	accept_dialog.popup_centered(Vector2i(430, 180))
+	for remaining in range(ACCEPT_SECONDS, 0, -1):
+		if generation != queue_generation or not is_instance_valid(accept_dialog):
+			return
+		accept_dialog.dialog_text = "5v5 · %s · %s\n9/10 players ready · Accept within %ds" % [pending_lobby["map"], pending_lobby["server"], remaining]
+		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
+	if generation == queue_generation and not room_open:
+		_decline_match(true)
 
 
 func _close_accept_dialog() -> void:
 	if is_instance_valid(accept_dialog):
+		accept_dialog.hide()
 		accept_dialog.queue_free()
 		accept_dialog = null
 
 
-func _decline_match() -> void:
+func _decline_match(expired: bool = false) -> void:
 	if pending_lobby.is_empty() or room_open:
 		return
+	queue_generation += 1
 	_close_accept_dialog()
 	pending_lobby = {}
 	match_busy = false
-	match_status = "Match declined. Ready to search again."
+	_set_match_status("Acceptance expired. Ready to search again." if expired else "Match declined. Ready to search again.")
 	_show_page(active_page)
 
 
 func _accept_match() -> void:
 	if not match_busy or pending_lobby.is_empty() or room_open:
 		return
+	queue_generation += 1
 	_close_accept_dialog()
 	room_open = true
 	room_round = 0
+	room_stage = "WARMUP"
+	scoreboard_sort = "RATING"
+	scoreboard_ascending = false
 	var simulator := MatchSimulator.new()
 	room_result = simulator.simulate_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	_show_page("FACEIT")
+	for remaining in range(int(WARMUP_SECONDS), 0, -1):
+		room_stage = "WARMUP · %ds" % remaining
+		_update_room_score()
+		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
 	var rounds: Array = room_result["rounds"]
 	for i in range(rounds.size()):
-		await get_tree().create_timer(0.10).timeout
+		if i == 12 or i == 24:
+			room_stage = "HALFTIME · SIDE SWITCH" if i == 12 else "OVERTIME · MR3"
+			_update_room_score()
+			await get_tree().create_timer(BREAK_SECONDS * match_pacing_scale).timeout
+		room_stage = "LIVE"
+		_update_room_score()
+		await get_tree().create_timer(ROUND_SECONDS * match_pacing_scale).timeout
 		room_round = i + 1
 		_update_room_score()
 	_finish_match(room_result)
@@ -692,9 +751,16 @@ func _build_match_room() -> void:
 	room_phase_label = _label("MATCH FOUND", 12, FACEIT_ORANGE, true)
 	room_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(room_phase_label)
+	room_note_label = _label("", 10, MUTED, false)
+	room_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mid.add_child(room_note_label)
 	var b := _card(summary, "TEAM " + str(lobby["theirs"][0]["name"]).to_upper(), "", 0)
 	b.add_child(_label("AVG ELO %.0f" % float(lobby["enemy_avg"]), 17, TEXT, true))
 	b.add_child(_label("WIN %s  /  LOSS %s" % [_signed(-int(lobby["loss"])), _signed(-int(lobby["gain"]))], 12, FACEIT_ORANGE, true))
+	if not match_busy:
+		StatsUI.build_scoreboard(self, page_container, room_result)
+		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
 	page_container.add_child(columns)
@@ -707,9 +773,6 @@ func _build_match_room() -> void:
 		team.add_child(_label("YOUR TEAM" if side == "ours" else "OPPONENTS", 12, MUTED, true))
 		for p in lobby[side]:
 			_add_faceit_player(team, p)
-	if not match_busy:
-		StatsUI.build_scoreboard(self, page_container, room_result)
-		page_container.add_child(_button("BACK TO MATCHMAKING", Callable(self, "_close_room"), true))
 	_update_room_score()
 
 
@@ -754,7 +817,11 @@ func _update_room_score() -> void:
 	if room_round > 0 and room_round <= rounds.size():
 		var entry: Dictionary = rounds[room_round - 1]
 		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
-		room_phase_label.text = "ROUND %d  ·  %s" % [room_round, entry["side"]]
+		room_phase_label.text = "ROUND %d / %s" % [room_round, entry["side"]]
+		if is_instance_valid(room_note_label):
+			room_note_label.text = str(entry["note"])
+	if match_busy and (room_stage != "LIVE" or room_round == 0):
+		room_phase_label.text = room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE"
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % ["VICTORY" if bool(room_result["won"]) else "DEFEAT", _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)

@@ -37,6 +37,14 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 25
+		if table.columns == 12 or table.columns == 11:
+			var widths: Array = [48, 120, 60, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.columns == 12 else [138, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
+			label.custom_minimum_size.x = float(widths[i])
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.tooltip_text = str(values[i])
+			label.mouse_filter = Control.MOUSE_FILTER_PASS
+			if i >= (4 if table.columns == 12 else 2):
+				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		table.add_child(label)
 
@@ -63,7 +71,7 @@ static func build_ladder(ui) -> void:
 		ui.ladder_filter = value
 		ui.ladder_page = 0
 		ui._show_page("LADDER"))
-	_picker(ui, controls, ["ELO", "WIN RATE", "MATCHES", "K/D", "HS %", "AVG KILLS"], ui.ladder_sort, func(value: String):
+	_picker(ui, controls, ["ELO", "RATING", "ADR", "WIN RATE", "MATCHES", "K/D", "HS %", "AVG KILLS"], ui.ladder_sort, func(value: String):
 		ui.ladder_sort = value
 		ui.ladder_page = 0
 		ui._show_page("LADDER"))
@@ -104,21 +112,23 @@ static func build_ladder(ui) -> void:
 		elif sort_mode == "MATCHES":
 			av = float(a["matches"])
 			bv = float(b["matches"])
-		elif sort_mode in ["K/D", "HS %", "AVG KILLS"]:
-			var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills"}[sort_mode]
+		elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
+			var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
 			av = float(a[key]) if int(a["count"]) > 0 else -1.0
 			bv = float(b[key]) if int(b["count"]) > 0 else -1.0
 		return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
 	var pages := maxi(1, ceili(float(filtered.size()) / 12.0))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
-	var table := _grid(card, 10)
-	_cells(ui, table, ["RANK", "PLAYER", "REGION", "TIER", "ELO", "PLAYED", "WR %", "K/D", "HS %", "AVG K"], MUTED, true)
+	card.add_child(ui._label("Recent 20 games · ADR and rating use available detailed records · background matches use aggregate estimates.", 10, MUTED, false))
+	var table := _grid(card, 12)
+	table.add_theme_constant_override("h_separation", 7)
+	_cells(ui, table, ["RANK", "PLAYER", "REGION", "TIER", "ELO", "PLAYED", "WR %", "K/D", "HS %", "AVG K", "ADR", "RATING"], MUTED, true)
 	var offset := int(ui.ladder_page) * 12
 	for i in range(offset, mini(offset + 12, filtered.size())):
 		var entry: Dictionary = filtered[i]
 		var played := int(entry["matches"])
 		var has_stats := int(entry["count"]) > 0
-		_cells(ui, table, ["#%d" % int(entry["rank"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), entry["country"], entry["tier"], str(int(entry["elo"])), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["avg_kills"]) if has_stats else "—"], GREEN if entry["id"] == "you" else WHITE)
+		_cells(ui, table, ["#%d" % int(entry["rank"]), str(entry["name"]) + (" (YOU)" if entry["id"] == "you" else ""), entry["country"], entry["tier"], str(int(entry["elo"])), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", "%.2f" % float(entry["kd"]) if has_stats else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["avg_kills"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], GREEN if entry["id"] == "you" else WHITE)
 	if filtered.is_empty():
 		card.add_child(ui._label("No matching players.", 14, MUTED, false))
 	var footer := _row(card)
@@ -215,17 +225,61 @@ static func build_stats(ui) -> void:
 	nav.add_child(next)
 	build_scoreboard(ui, ui.page_container, career.get("last_match", {}))
 
+static func scoreboard_value(p: Dictionary, key: String, rounds: int) -> float:
+	match key:
+		"K/D":
+			return float(p["kills"]) / float(p["deaths"]) if int(p["deaths"]) > 0 else -1.0
+		"ADR":
+			return float(p["damage"]) / maxf(1.0, rounds)
+		"HS %":
+			return 100.0 * float(p["headshots"]) / float(p["kills"]) if int(p["kills"]) > 0 else -1.0
+		"KAS %":
+			return 100.0 * float(p["kas"]) / maxf(1.0, rounds)
+		_:
+			return float(p.get(key.to_lower(), 0.0))
+
+static func sorted_team(players: Array, team_id: int, key: String, ascending: bool, rounds: int) -> Array:
+	var team: Array = players.filter(func(p: Dictionary) -> bool: return int(p["team"]) == team_id)
+	team.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var av := scoreboard_value(a, key, rounds)
+		var bv := scoreboard_value(b, key, rounds)
+		if av < 0.0 or bv < 0.0:
+			if av != bv:
+				return av >= 0.0
+		if av != bv:
+			return av < bv if ascending else av > bv
+		if int(a["kills"]) != int(b["kills"]):
+			return int(a["kills"]) > int(b["kills"])
+		return str(a["id"]) < str(b["id"]))
+	return team
+
 static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var players: Array = result.get("scoreboard", [])
 	if players.size() != 10:
 		return
 	var rounds: Array = result.get("rounds", [])
-	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "10 PLAYERS / SIMULATED ROUND EVENTS", 0)
+	var mvp_index := int(result.get("mvp_index", -1))
+	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
+	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  NEXT ROUND RATING" % [result.get("map", ""), rounds.size()], 0)
+	var own: Dictionary = players[0]
+	card.add_child(ui._label("YOUR PERFORMANCE  ·  %d / %d / %d  K/D/A  ·  ADR %.1f  ·  RATING %.2f" % [int(own["kills"]), int(own["deaths"]), int(own["assists"]), scoreboard_value(own, "ADR", rounds.size()), float(own["rating"])], 14, GREEN, true))
+	var controls := _row(card)
+	controls.add_child(ui._label("SORT BY", 11, MUTED, true))
+	_picker(ui, controls, ["RATING", "KILLS", "DEATHS", "ASSISTS", "K/D", "ADR", "HS %", "KAS %", "MULTI"], ui.scoreboard_sort, func(value: String):
+		ui.scoreboard_sort = value
+		ui.scoreboard_ascending = false
+		ui._show_page(ui.active_page))
+	controls.add_child(ui._button("ASCENDING" if ui.scoreboard_ascending else "DESCENDING", func():
+		ui.scoreboard_ascending = not ui.scoreboard_ascending
+		ui._show_page(ui.active_page), false))
 	for team_id in range(2):
-		card.add_child(ui._label("YOUR TEAM" if team_id == 0 else str(result.get("opponent", "OPPONENT")), 14, GREEN if team_id == 0 else RED, true))
-		var table := _grid(card, 10)
-		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "RATING"], MUTED, true)
-		for i in range(team_id * 5, team_id * 5 + 5):
-			var p: Dictionary = players[i]
-			var display_name := str(p["name"]) + (" ★" if i == int(result.get("mvp_index", -1)) else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), Stats.ratio(p["damage"], rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), "%.2f" % float(p["rating"])], GREEN if i == 0 else WHITE)
+		var score: int = int(result["our_score"] if team_id == 0 else result["enemy_score"])
+		var team_title := "YOUR TEAM" if team_id == 0 else str(result.get("opponent", "OPPONENT"))
+		card.add_child(ui._label("%s  ·  %d ROUNDS WON" % [team_title, score], 14, GREEN if team_id == 0 else RED, true))
+		var table := _grid(card, 11)
+		table.add_theme_constant_override("h_separation", 8)
+		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
+		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
+			var display_name := str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE)
+	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
