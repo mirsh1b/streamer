@@ -222,3 +222,9 @@ The matchmaking and profile banners use decorative crops of the approved generat
 ## Original soundtrack
 
 Ten original electronic instrumental loops (16 bars, 22–35 seconds each, stereo 22.05 kHz PCM16) are included under `assets/music/`. The permanent Soundtrack autoload plays them sequentially, shuffled or repeated, across all menu and career transitions. Both settings screens provide track selection, previous/next, play/pause, independent music volume and enable/disable. Music preferences live in `user://next_round_music.cfg`, separate from career files. No third-party recordings, network requests or runtime synthesis. The tracks were procedurally composed and rendered at build time for this project; they are not commercial artist recordings. Headless tests suppress autoplay.
+
+## Безопасный запуск и диагностика
+
+На Windows запустите `Start-Verified.cmd -Godot "C:\\path\\Godot_v4.7.2-stable_win64_console.exe"` (или задайте переменную `GODOT_EXE`). Для расширенной проверки добавьте `-Deep`. Скрипт проверяет импорт, компиляцию игровых скриптов, независимость SaveManager, восстановление трёх тестовых слотов и главное меню; если проверка не проходит, игру не запускает. Отчёты находятся в `test-output/`. Обычный F5 остаётся доступен, а при запуске карьеры действует встроенная проверка зависимостей.
+
+В игре StartupHealth ведёт отдельный журнал `user://logs/startup-health.txt`; на Windows это `%APPDATA%\\Godot\\app_userdata\\NEXT ROUND\\logs\\startup-health.txt`. При повреждении основного файла SaveManager пытается восстановить проверенную `.tmp` или `.bak` и сохраняет исходник в `.corrupt.*`, а копию источника в `.recovered.*`. Если валидной копии нет, слот не перезаписывается автоматически. Ошибки исходного кода требуют исправления разработчиком; система не пытается переписывать GDScript на машине игрока.
