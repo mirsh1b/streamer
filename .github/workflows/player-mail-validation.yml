@@ -24,6 +24,13 @@ jobs:
           mkdir -p test-output
           godot --headless --path . --import 2>&1 | tee test-output/mail-import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/mail-import.log; then exit 1; fi
+      - name: Validate malformed mailbox and other save recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/state_integrity_test.gd 2>&1 | tee test-output/mail-recovery.log
+          grep -F 'PASS: malformed mailbox recovery' test-output/mail-recovery.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' test-output/mail-recovery.log; then exit 1; fi
       - name: Exercise actual career mailbox
         shell: bash
         run: |

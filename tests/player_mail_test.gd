@@ -68,7 +68,7 @@ func _run() -> void:
 	Mail.sync(flood)
 	var repaired := letter(flood,"TRIAL","POL")
 	assert(not repaired.is_empty() and not Mail.opportunity(flood,repaired).is_empty())
-	var count := Mail.state(flood)["messages"].size()
+	var count: int = Mail.state(flood)["messages"].size()
 	Mail.sync(flood)
 	assert(Mail.state(flood)["messages"].size()==count)
 	# Flood past the dedup index limit too. No duplicate actionable mail.

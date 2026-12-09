@@ -47,14 +47,22 @@ jobs:
         env:
           CASES: ${{ matrix.cases }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
           failed=0
           for case in $CASES; do
             log="test-output/audit-$case.log"
             export XDG_DATA_HOME="$RUNNER_TEMP/nr-audit-$case"
             mkdir -p "$XDG_DATA_HOME"
-            timeout 300s xvfb-run -a -s "-screen 0 3840x2160x24" godot --audio-driver Dummy --rendering-method gl_compatibility --path . --script "res://tests/$case.gd" >"$log" 2>&1
-            code=$?
+            # Only actual UI scenarios need a display. CPU simulations should
+            # not compete with software rasterization on the hosted runner.
+            case "$case" in
+              startup_test|menu_test|platform_layout_test|ui_smoke_test|player_mail_test|hltv_portal_test)
+                command=(xvfb-run -a -s "-screen 0 3840x2160x24" godot --audio-driver Dummy --rendering-method gl_compatibility) ;;
+              *) command=(godot --headless) ;;
+            esac
+            code=0
+            timeout 300s "${command[@]}" --path . --script "res://tests/$case.gd" >"$log" 2>&1 || code=$?
+            # Record failure and continue even when a test times out.
             if [ "$code" -ne 0 ] || grep -Eq 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$log" || ! grep -q 'PASS:' "$log"; then
               echo "FAIL $case (exit $code)" | tee -a test-output/audit-summary.txt
               tail -30 "$log"
