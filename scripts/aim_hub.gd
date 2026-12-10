@@ -241,7 +241,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 	var candidates: Array = []
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
-		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,int(c.get("day",1))):
+		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,int(c.get("day",1))) or Activity.faceit_busy(c,id) or Activity.dm_busy(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))) or Activity.aim_busy(p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))):
 			continue
 		var weight := activity_weight(c,p,true,-1,first_prize)
 		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
