@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Chemistry=preload("res://scripts/team_chemistry.gd")
 const UI=preload("res://scripts/interface_ui.gd")
 const World=preload("res://scripts/faceit_world.gd")
@@ -203,11 +204,14 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			var details:=stack(content,2)
 			var nick:=label(details,nickname,14,CYAN if i==selected else WHITE)
 			nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			label(details,"%d ELO"%elo,12,MUTED)
+			var person: Dictionary = c if item.get("mine",false) else World.profile(c,str(item["id"]))
+			var sub := label(details,AgeUI.append_caption("%d ELO"%elo,person,int(c.get("day",1)),ui.ui_language),12,MUTED)
+			sub.name="ChemistryPartnerAge"
+			sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			var chemistry:=label(content,"%.1f"%float(item["score"]),16,tint(float(item["score"])))
 			chemistry.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			_ignore_mouse(content)
-			b.tooltip_text="%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])]
+			b.tooltip_text=AgeUI.append_caption("%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])],person,int(c.get("day",1)),ui.ui_language)
 		var nav:=row(right)
 		var prev:=button(nav,"←","ChemistryPrev",select.bind(ui,id,str(candidates[maxi(0,first-limit)]["id"])))
 		prev.disabled=page==0
