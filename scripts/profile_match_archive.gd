@@ -16,37 +16,55 @@ static func state(c: Dictionary) -> Dictionary:
 static func _keep(history: Variant,used: Dictionary) -> void:
 	if not history is Array: return
 	for entry in history:
-		if entry is Dictionary and not str(entry.get("profile_match_id","")).is_empty():
-			used[str(entry["profile_match_id"])] = true
+		if not entry is Dictionary: continue
+		var id := str(entry.get("profile_match_id",""))
+		if not id.is_empty(): used[id] = true
+
+static func _keep_history(record: Variant,used: Dictionary) -> void:
+	if not record is Dictionary: return
+	for key in ["history","faceit_history","match_archive"]:
+		_keep(record.get(key,[]),used)
+
+static func _keep_account(record: Variant,used: Dictionary) -> void:
+	if not record is Dictionary: return
+	_keep_history(record,used)
+	# Transferred and retired accounts can retain different rows in their
+	# serialized payload than in the current NPC's short recent history.
+	_keep_history(record.get("faceit_account_payload",{}),used)
+
+static func _prehistory_card_exists(maps: Array,id: Variant) -> bool:
+	var key := str(id)
+	if not key.is_valid_int(): return false
+	var serial := int(key)
+	if serial<1 or serial>maps.size() or str(serial)!=key: return false
+	var card: Variant = maps[serial-1]
+	return card is Dictionary and card.get("scoreboard") is Array and card["scoreboard"].size()==10
 
 static func prune(c: Dictionary) -> void:
 	var s := state(c)
 	var used := {}
-	_keep(c.get("faceit_history",[]),used)
-	_keep(c.get("match_archive",[]),used)
+	_keep_history(c,used)
 	for p in c.get("faceit_players",[]):
-		if p is Dictionary:
-			_keep(p.get("history",[]),used)
-			_keep(p.get("faceit_account_payload",{}).get("match_archive",[]),used)
+		_keep_account(p,used)
 	var accounts: Dictionary = c.get("faceit_accounts",{})
 	for p in accounts.get("npc",{}).values():
-		if p is Dictionary:
-			_keep(p.get("history",[]),used)
-			_keep(p.get("faceit_account_payload",{}).get("match_archive",[]),used)
+		_keep_account(p,used)
 	for p in accounts.get("own",{}).values():
-		if p is Dictionary:
-			_keep(p.get("data",{}).get("faceit_history",[]),used)
-			_keep(p.get("data",{}).get("match_archive",[]),used)
+		if p is Dictionary: _keep_history(p.get("data",{}),used)
 	var generations: Dictionary = c.get("npc_generations",{})
 	for key in ["retired","retired_aliases"]:
 		for p in generations.get(key,{}).values():
-			if p is Dictionary: _keep(p.get("history",[]),used)
+			_keep_account(p,used)
 	for id in s["maps"].keys():
 		if not used.has(id): s["maps"].erase(id)
-	# Private attribution shares the lifetime of the existing public card.
+	# World generation moves version-2 cards into a permanent, indexed archive.
+	# Keep existing private evidence for those cards too; never backfill it.
 	if s.get("identity_by_match") is Dictionary:
+		var archive: Variant = c.get("world_prehistory",{})
+		var maps: Array = archive["maps"] if archive is Dictionary and int(archive.get("version",0))==2 and archive.get("maps") is Array else []
 		for id in s["identity_by_match"].keys():
-			if not s["maps"].has(id): s["identity_by_match"].erase(id)
+			if not s["maps"].has(id) and not _prehistory_card_exists(maps,id):
+				s["identity_by_match"].erase(id)
 
 static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1) -> String:
 	var card := Snapshot.match_card(result)
