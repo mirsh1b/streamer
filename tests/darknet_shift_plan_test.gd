@@ -23,5 +23,9 @@ func _initialize()->void:
 			checked+=1
 	assert(S.choose("empty",1,[0,15,30,45,60,75],[],true)["start"]==-1)
 	assert(S.slots(Vector2i(1200,240),Vector2i(1200,240),2).has(0))
+	var day_slots:=S.slots(Vector2i(600,1320),Vector2i(600,1320),2)
+	var late:=S.choose("late",2,day_slots,[],false,1207)
+	assert(int(late["start"])>=1207 and int(late["end"])<=1320)
+	assert(S.choose("too_late",2,day_slots,[],false,1260)["start"]==-1)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)
 	quit()

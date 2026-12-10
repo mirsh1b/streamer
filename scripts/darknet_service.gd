@@ -831,7 +831,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
-	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {})
+	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)))
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
 	if not helper.is_empty(): s["npc_helpers"][helper]=executor
@@ -938,7 +938,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for id in excluded: occupied[Accounts.owner_id(str(id))]=true
 	for executor in s["npc_active"].keys():
 		var a: Dictionary=s["npc_active"][executor]
-		if occupied.has(executor) or occupied.has(a["client"]) or occupied.has(str(a.get("helper",""))): continue
+		if occupied.has(executor) or occupied.has(a["client"]) or occupied.has(str(a.get("helper",""))):
+			var partner:=str(a.get("helper",""))
+			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,partner) if not partner.is_empty() else {})
+			continue
 		# NPC clients grant the same progress-based extension as humans can.
 		if str(a["client"])!="you": extend_order(c,a,str(executor),day)
 		if not close_npc(c,str(executor),day):

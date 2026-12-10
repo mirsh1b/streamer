@@ -144,8 +144,8 @@ static func overlap(lead: Dictionary,partner: Dictionary,day: int) -> bool:
 		if int(Shift.choose("overlap",d,_slots(lead,d),_slots(partner,d),true)["start"])>=0: return true
 	return false
 
-static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={}) -> void:
+static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={},not_before: int=0) -> void:
 	if int(contract.get("work_shift",{}).get("day",0))==day: return
 	if int(contract.get("ready_day",0))>0 or day>int(contract.get("deadline",0)): return
 	var paired:=not str(contract.get("helper","")).is_empty()
-	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day),_slots(partner,day) if paired else [],paired)
+	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day),_slots(partner,day) if paired else [],paired,not_before)

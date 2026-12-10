@@ -15,13 +15,13 @@ static func slots(today: Vector2i, yesterday: Vector2i, day: int) -> Array:
 		if available: result.append(minute)
 	return result
 
-static func choose(token: String,day: int,lead: Array,partner: Array=[],paired: bool=false) -> Dictionary:
+static func choose(token: String,day: int,lead: Array,partner: Array=[],paired: bool=false,not_before: int=0) -> Dictionary:
 	var other: Dictionary={}
 	if paired:
 		for minute in partner: other[int(minute)]=true
 	var available: Dictionary={}
 	for minute in lead:
-		if not paired or other.has(int(minute)): available[int(minute)]=true
+		if int(minute)>=not_before and (not paired or other.has(int(minute))): available[int(minute)]=true
 	var options: Array=[]
 	for minute in range(0,1440,STEP):
 		var duration:=0
