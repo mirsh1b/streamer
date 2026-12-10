@@ -649,7 +649,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if fixed.size() >= PARTY_LIMIT + 1:
 			break
 		var owner := Accounts.owner_id(str(id))
-		if not used.has(owner) and by_id.has(id) and not live.has(owner) and Rules.party_reason(career, str(id)).is_empty():
+		if not used.has(owner) and by_id.has(id) and not DarknetDuo.loan(by_id[id]) and not live.has(owner) and Rules.party_reason(career, str(id)).is_empty():
 			fixed.append(by_id[id])
 			used[owner] = true
 	if fixed.size() != party.size()+1:
@@ -673,6 +673,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
 	for p in table:
+		if DarknetDuo.loan(p): continue
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
 		if queued_only and not queued_owners.has(owner): continue
@@ -905,6 +906,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
+const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -967,7 +969,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				if bool(record.get("darknet_contract",false)):
 					var services = load("res://scripts/darknet_service.gd")
 					details[id]["elo_delta"]=int(record["elo"])-before_elo
-					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]))
+					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]),result)
 				TrainingPlan.observe(person,details[id],int(career["day"]))
 				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
@@ -1032,9 +1034,13 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true)
 		else:
-			players.append(Accounts.background_profile(career, p, day, aliases))
+			var profile:=Accounts.background_profile(career,p,day,aliases)
+			if not profile.is_empty(): players.append(profile)
+	# Keep duo loans out of ordinary draws. A pair is admitted only together.
+	var duo_loans:=players.filter(func(p):return DarknetDuo.loan(p))
+	players=players.filter(func(p):return not DarknetDuo.loan(p))
 	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
-	while players.size() % 10 != 0:
+	while duo_loans.is_empty() and players.size() % 10 != 0:
 		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
 		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
@@ -1044,13 +1050,20 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	var group_parties: Array = []
 	var social_groups := NPCParties.form(players,day,1080,career)
 	while players.size() >= 10:
+		var paid_pair:=DarknetDuo.pair(duo_loans+players) if not duo_loans.is_empty() else []
 		var window := players.slice(0,mini(30,players.size()))
-		var party: Array = NPCParties.take(social_groups,window,3,rng) if rng.randf()<0.65 else []
+		var party: Array=paid_pair if not paid_pair.is_empty() else (NPCParties.take(social_groups,window,3,rng) if rng.randf()<0.65 else [])
 		var group := party.duplicate()
 		for member in party:
 			players.erase(member)
+			duo_loans.erase(member)
+		if not paid_pair.is_empty():
+			var center:=float(paid_pair[0]["elo"])
+			players.sort_custom(func(a,b):return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
 		while group.size()<10:
 			group.append(players.pop_front())
+		if not paid_pair.is_empty():
+			players.sort_custom(func(a,b):return int(a["elo"])>int(b["elo"]))
 		if party.is_empty():
 			for i in range(9,0,-1):
 				var j := rng.randi_range(0,i)
@@ -1064,6 +1077,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		job["lobby"]["party_groups"]=group_parties[-1]
 		job["lobby"]["simulation_day"]=day
 		job["lobby"]["cs_meta"]=meta_snapshot
 		Chemistry.freeze(career,job["lobby"],day)
@@ -1119,7 +1133,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			if bool(record.get("darknet_contract",false)):
 				var services = load("res://scripts/darknet_service.gd")
 				entry["elo_delta"]=int(record["elo"])-before_elo
-				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day)
+				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 			if day>0: TrainingPlan.observe(person,entry,day)
 			NPCParties.record_ranked(person,int(deltas[id]),day)
 			Activity.record(person,day,0,true)
@@ -1196,7 +1210,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 # Freeze match-relevant data without duplicating long career histories.
 static func live_snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology"]:
+	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_deboost","darknet_duo_partner"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -1278,7 +1292,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		if bool(record.get("darknet_contract",false)):
 			var services = load("res://scripts/darknet_service.gd")
 			entry["elo_delta"]=int(record["elo"])-before_elo
-			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day)
+			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 		TrainingPlan.observe(person,entry,day)
 		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
 		Activity.record(person,day,minute)

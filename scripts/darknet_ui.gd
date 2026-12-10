@@ -422,6 +422,8 @@ func _customer_order() -> void:
 		if not executor.is_empty():
 			var a:=Trade.find(c,executor,str(row["uid"]))
 			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
+			var helper:=str(row.get("helper",""))
+			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
 			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
 		else:
 			_label(box,trn("Деньги зарезервированы. Если ELO изменится до принятия, заказ будет отменён.","Funds reserved. Changing Elo before assignment cancels the order."),12,MUTED)
@@ -460,7 +462,7 @@ func _boost() -> void:
 	var s := Service.state(c)
 	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
 	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 14–28 дней, комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 14–28 days, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
-	_label(box,trn("NPC: %d в работе · %d выполнено · %d сорвано","NPC: %d active · %d completed · %d failed")%[s["npc_active"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
+	_label(box,trn("NPC: %d в работе · %d в дуо · %d выполнено · %d сорвано","NPC: %d active · %d duo · %d completed · %d failed")%[s["npc_active"].size(),s["npc_helpers"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)

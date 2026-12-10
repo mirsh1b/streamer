@@ -30,7 +30,7 @@ static func person(c: Dictionary, owner: String) -> Dictionary:
 static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 	if Moderation.banned(c,owner,day): return false
 	var services: Dictionary=c.get("darknet_service",{})
-	if owner in [str(services.get("active",{}).get("client","")),str(services.get("active",{}).get("helper",""))] or services.get("npc_clients",{}).has(owner) or services.get("npc_active",{}).has(owner): return false
+	if owner in [str(services.get("active",{}).get("client","")),str(services.get("active",{}).get("helper",""))] or services.get("npc_clients",{}).has(owner) or services.get("npc_active",{}).has(owner) or services.get("npc_helpers",{}).has(owner): return false
 	if owner=="you": return true
 	if not owner.begins_with("npc_") or owner.trim_prefix("npc_").contains("_") or Special.is_identity(owner): return false
 	var p := person(c,owner)

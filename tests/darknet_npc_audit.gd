@@ -6,6 +6,8 @@ const World=preload("res://scripts/faceit_world.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
 const Trade=preload("res://scripts/darknet_trade.gd")
 const Service=preload("res://scripts/darknet_service.gd")
+const Duo=preload("res://scripts/darknet_duo.gd")
+const Parties=preload("res://scripts/npc_parties.gd")
 const Finance=preload("res://scripts/skin_market.gd")
 const Pro=preload("res://scripts/pro_career.gd")
 const Mod=preload("res://scripts/faceit_moderation.gd")
@@ -23,6 +25,7 @@ func _run()->void:
 	var days:=int(args[0]) if not args.is_empty() else 180
 	var maps:=0
 	var contract_maps:=0
+	var duo_maps:=0
 	var saver:=Save.new()
 	saver.set("save_path","user://darknet_npc_audit.json")
 	for day in range(1,days+1):
@@ -49,30 +52,44 @@ func _run()->void:
 		var used:= {}
 		for j in range(2):
 			var available:=jobs.filter(func(p):return not used.has(Accounts.owner_id(str(p["id"]))))
-			if available.is_empty(): break
-			var center:=int(available[0]["elo"])
-			var group: Array=[]
+			var free:=pool.filter(func(p):return not used.has(Accounts.owner_id(str(p["id"]))))
+			var paid_pair:=Duo.pair(free)
+			available=available.filter(func(p):return not Duo.loan(p))
+			if paid_pair.is_empty() and available.is_empty(): break
+			var center:=int(paid_pair[0]["elo"]) if not paid_pair.is_empty() else int(available[0]["elo"])
+			var group: Array=paid_pair.duplicate()
+			for p in group: used[Accounts.owner_id(str(p["id"]))]=true
 			for p in available:
+				if used.has(Accounts.owner_id(str(p["id"]))): continue
 				if absi(int(p["elo"])-center)<=400 and group.size()<6:
 					group.append(p)
 					used[Accounts.owner_id(str(p["id"]))]=true
-					contract_maps+=1
 			pool.sort_custom(func(a,b):return absi(int(a["elo"])-center)<absi(int(b["elo"])-center))
 			for p in pool:
 				var id:=Accounts.owner_id(str(p["id"]))
-				if used.has(id): continue
+				if used.has(id) or Duo.loan(p): continue
 				group.append(p)
 				used[id]=true
 				if group.size()==10: break
 			if group.size()!=10: continue
-			var rng:=RandomNumberGenerator.new()
-			rng.seed=day*7919+j*53
-			for i in range(9,0,-1):
-				var n:=rng.randi_range(0,i)
-				var tmp: Dictionary=group[i]
-				group[i]=group[n]
-				group[n]=tmp
-			engine_jobs.append(Batch.job(group.slice(0,5),group.slice(5,10),"MIRAGE",day*7919+j*53))
+			for p in group:
+				if p in jobs: contract_maps+=1
+			var members:=Parties.ids(paid_pair)
+			if not paid_pair.is_empty():
+				var balanced:=Parties.balance(group,members)
+				group=balanced[0]+balanced[1]
+				duo_maps+=1
+			else:
+				var rng:=RandomNumberGenerator.new()
+				rng.seed=day*7919+j*53
+				for i in range(9,0,-1):
+					var n:=rng.randi_range(0,i)
+					var tmp: Dictionary=group[i]
+					group[i]=group[n]
+					group[n]=tmp
+			var job:=Batch.job(group.slice(0,5),group.slice(5,10),"MIRAGE",day*7919+j*53)
+			job["lobby"]["party_groups"]=[] if members.is_empty() else [members]
+			engine_jobs.append(job)
 		var batch:=Batch.new()
 		if not engine_jobs.is_empty():
 			var results:=batch.run(engine_jobs,true,true)
@@ -82,6 +99,9 @@ func _run()->void:
 				maps+=1
 		assert(int(state["npc_accepted"])==int(state["npc_completed"])+int(state["npc_failed"])+state["npc_active"].size())
 		assert(state["npc_active"].size()==state["npc_clients"].size())
+		for helper in state["npc_helpers"]:
+			var lead: String=str(state["npc_helpers"][helper])
+			assert(state["npc_active"][lead]["helper"]==helper and not state["npc_active"].has(helper))
 		for executor in state["npc_active"]:
 			var a: Dictionary=state["npc_active"][executor]
 			assert(a["tier"]!="T1")
@@ -100,7 +120,7 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")

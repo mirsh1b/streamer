@@ -417,7 +417,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	var owner_key := str(p["id"])
 	var services: Dictionary=c.get("darknet_service",{})
-	if str(services.get("active",{}).get("client",""))==owner_key or services.get("npc_clients",{}).has(owner_key) or services.get("npc_active",{}).has(owner_key): return false
+	if str(services.get("active",{}).get("client",""))==owner_key or services.get("npc_clients",{}).has(owner_key) or services.get("npc_active",{}).has(owner_key) or services.get("npc_helpers",{}).has(owner_key): return false
 	if Special.is_identity(owner_key): return false
 	if not established and not Registration.can_pay(c, owner_key):
 		return false
@@ -516,6 +516,10 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		if day>int(active["deadline"]) or service.worker_tier(c,p)=="T1" or moderation.banned(c,str(p["id"]),day) or moderation.banned(c,str(active["client"]),day): return {}
 		if int(active.get("ready_day",0))>0: return {}
 		view["darknet_deboost"]=active["kind"]=="DEBOOST"
+		var helper:=str(active.get("helper",""))
+		if not helper.is_empty():
+			if moderation.banned(c,helper,day) or service.worker_tier(c,owner(c,helper))=="T1": return {}
+			view["darknet_duo_partner"]=helper
 	return view
 
 static func primary_profile(p: Dictionary) -> Dictionary:
@@ -546,6 +550,8 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	if not contract.is_empty():
 		var loan := npc_profile(c,str(contract["slot"]))
 		if not loan.is_empty(): return loan
+	if c.get("darknet_service",{}).get("npc_helpers",{}).has(str(p["id"])):
+		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var alternatives: Array = by_owner.get(p["id"], []).filter(func(a):return not bool(a.get("darknet_contract",false)))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}

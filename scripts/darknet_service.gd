@@ -4,6 +4,7 @@ extends RefCounted
 const Trade = preload("res://scripts/darknet_trade.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Ledger = preload("res://scripts/darknet_order_ledger.gd")
+const Duo = preload("res://scripts/darknet_duo.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Wallet = preload("res://scripts/faceit_registration.gd")
@@ -19,7 +20,7 @@ static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("darknet_service", {}) if c.get("darknet_service", {}) is Dictionary else {}
 	if not s.get("active") is Dictionary: s["active"] = {}
 	if not s.get("history") is Array: s["history"] = []
-	for key in ["npc_active", "npc_clients", "reputation", "posted", "posted_clients", "posted_uids"]:
+	for key in ["npc_active", "npc_clients", "reputation", "posted", "posted_clients", "posted_uids", "npc_helpers"]:
 		if not s.get(key) is Dictionary: s[key] = {}
 	if not s.get("npc_history") is Array: s["npc_history"] = []
 	for key in ["npc_paid", "npc_fees", "npc_completed", "npc_failed", "npc_accepted"]:
@@ -44,7 +45,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 	for p in c.get("faceit_players", []):
 		var id := str(p.get("id", ""))
 		var roll := posmod(hash(id+"/service/"+str(week)), 1000)
-		if roll>=180 or recent.has(id) or s["posted_clients"].has(id) or s["npc_clients"].has(id) or s["npc_active"].has(id) or bool(p.get("faceit_no_account", false)): continue
+		if roll>=180 or recent.has(id) or s["posted_clients"].has(id) or s["npc_clients"].has(id) or s["npc_active"].has(id) or s["npc_helpers"].has(id) or bool(p.get("faceit_no_account", false)): continue
 		var history_rows: Array=p.get("history",[])
 		var losses:=0
 		var gain:=0
@@ -226,7 +227,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var person:=Trade.person(c,owner)
 	var day:=int(c.get("day",1))
 	var s:=state(c)
-	if owner==str(active["client"]) or person.is_empty() or s["npc_active"].has(owner) or s["npc_clients"].has(owner) or s["posted_clients"].has(owner) or not worker_allowed(c,person,day) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
+	if owner==str(active["client"]) or person.is_empty() or s["npc_active"].has(owner) or s["npc_clients"].has(owner) or s["npc_helpers"].has(owner) or s["posted_clients"].has(owner) or not worker_allowed(c,person,day) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0 or Balance.skill_elo(float(person.get("skill",34.0)))<int(active["target"]): return false
 	var rules=load("res://scripts/faceit_rules.gd")
 	if not str(rules.party_reason(c,id)).is_empty() or not bool(rules.available(c,id,day,int(c.get("calendar",{}).get("minute",1140)))): return false
@@ -425,14 +426,47 @@ static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -
 		return true
 	return false
 
-static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int) -> bool:
+static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int) -> bool:
+	if helper.is_empty() or helper in [executor,str(offer["client"]),"you"]: return false
+	var s:=state(c)
+	if s["npc_active"].has(helper) or s["npc_clients"].has(helper) or s["npc_helpers"].has(helper) or s["posted_clients"].has(helper): return false
+	if helper in [str(s["active"].get("client","")),str(s["active"].get("helper",""))]: return false
+	var p:=Trade.person(c,helper)
+	var lead:=Trade.person(c,executor)
+	if p.is_empty() or lead.is_empty() or not worker_allowed(c,p,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
+	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
+	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or absi(int(p["elo"])-int(offer["start"]))>Duo.MAX_GAP: return false
+	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
+	var parties=load("res://scripts/npc_parties.gd")
+	var bond: Dictionary=parties.bond(lead,p)
+	var reverse: Dictionary=parties.bond(p,lead)
+	if not bool(parties.friends(lead,p)) or not bool(parties.friends(p,lead)): return false
+	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
+	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<clampi(mini(int(bond["trust"]),int(reverse["trust"])),20,90)
+
+static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array) -> String:
+	# Joint work is exceptional: splitting these small fees rarely pays well.
+	if offer["kind"]!="BOOST" or posmod(hash(str(offer["id"])+"/duo"),100)>=30: return ""
+	var person:=Trade.person(c,executor)
+	if worker_tier(c,person)!="": return ""
+	var life: Dictionary=person.get("career_life",{})
+	var known: Dictionary={}
+	for id in life.get("relations",{}): known[id]=true
+	for id in life.get("social_bonds",{}): known[id]=true
+	for w in workers:
+		var helper:=str(w["id"])
+		if known.has(helper) and helper_allowed(c,offer,executor,helper,day): return helper
+	return ""
+
+static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="") -> bool:
 	var s := state(c)
 	var client := str(offer["client"])
 	var person := Trade.person(c,executor)
 	if bool(s.get("posted_initialized",false)):
 		var posted: Dictionary=s["posted"].get(str(offer.get("id","")),{})
 		if posted.is_empty() or posted!=offer or not _valid_post(c,posted,day): return false
-	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor): return false
+	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor) or s["npc_helpers"].has(executor): return false
+	if not helper.is_empty() and (worker_tier(c,person)!="" or not helper_allowed(c,offer,executor,helper,day)): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day): return false
 	if s["npc_clients"].has(client) or s["npc_active"].has(client) or not Trade.eligible(c,client,day) or Trade.busy(c,client) or Trade.busy(c,executor): return false
@@ -462,8 +496,10 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 		debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))+cost
 	var active := offer.duplicate(true)
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
+	active["helper"]=helper
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
+	if not helper.is_empty(): s["npc_helpers"][helper]=executor
 	s["npc_accepted"]=int(s["npc_accepted"])+1
 	return true
 
@@ -471,8 +507,10 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	var executor := str(active["executor"])
 	var a := Trade.find(c,executor,str(active["uid"]))
 	if a.is_empty(): return "MISSING"
-	if Moderation.banned(c,executor,day) or Moderation.banned(c,str(active["client"]),day): return "BANNED"
+	var helper:=str(active.get("helper",""))
+	if Moderation.banned(c,executor,day) or Moderation.banned(c,str(active["client"]),day) or (not helper.is_empty() and Moderation.banned(c,helper,day)): return "BANNED"
 	if int(active.get("ready_day",0))>0: return "READY"
+	if not helper.is_empty() and (worker_tier(c,Trade.person(c,helper))=="T1" or bool(Trade.person(c,helper).get("faceit_no_account",false))): return "INELIGIBLE"
 	if worker_tier(c,Trade.person(c,executor))=="T1": return "INELIGIBLE"
 	if day>int(active["deadline"]): return "EXPIRED"
 	var elo := int(a["data"]["elo"])
@@ -480,12 +518,14 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	return "READY" if maps>=MIN_MAPS and Terms.achieved(active,elo,maps)>=Terms.distance(active) else "ACTIVE"
 
 # Called after actual match settlement for human lobbies, background and LIVE.
-static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,delta: int,day: int) -> void:
+static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,delta: int,day: int,result: Dictionary={}) -> void:
 	if not bool(record.get("darknet_contract",false)): return
 	var executor := str(record.get("owner",""))
 	var active: Dictionary=state(c)["npc_active"].get(executor,{})
 	if active.is_empty() or active["slot"]!=record["id"] or active["uid"]!=record.get("account_uid"): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
+	var helper:=str(active.get("helper",""))
+	if not helper.is_empty() and not Duo.played(result,str(record["id"]),helper): return
 	if Terms.record(active,match_id,delta,int(record["elo"]),day,MIN_MAPS) and str(active["client"])=="you":
 		var rows: Array=record.get("history",[])
 		if not rows.is_empty() and str(rows[-1].get("profile_match_id",""))==match_id:
@@ -537,7 +577,9 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var a := Trade.find(c,executor,str(active["uid"]))
 	var debit := Wallet.wallet(c,client)
 	var credit := Wallet.wallet(c,executor)
-	if a.is_empty() or (client!="you" and Trade.person(c,client).is_empty()) or debit.is_empty() or credit.is_empty(): return false
+	var helper:=str(active.get("helper",""))
+	var helper_wallet:=Wallet.wallet(c,helper) if not helper.is_empty() else {}
+	if a.is_empty() or (client!="you" and Trade.person(c,client).is_empty()) or debit.is_empty() or credit.is_empty() or (not helper.is_empty() and helper_wallet.is_empty()): return false
 	var queue=load("res://scripts/shared_faceit_queue.gd")
 	var at: int=queue.stamp(day,int(c.get("calendar",{}).get("minute",0)))
 	queue.leave(c,executor,at)
@@ -551,8 +593,14 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var fee := int(settlement["fee"])
 	var paid := int(settlement["paid"])
 	var returned := int(settlement["refund"])
-	credit["balance"]=int(credit["balance"])+paid
-	credit["darknet_service_earned"]=int(credit.get("darknet_service_earned",0))+paid
+	var share:=Ledger.share(paid,not helper.is_empty())
+	credit["balance"]=int(credit["balance"])+paid-share
+	credit["darknet_service_earned"]=int(credit.get("darknet_service_earned",0))+paid-share
+	if not helper.is_empty():
+		helper_wallet["balance"]=int(helper_wallet["balance"])+share
+		helper_wallet["darknet_service_earned"]=int(helper_wallet.get("darknet_service_earned",0))+share
+		_reputation(s,helper,success,share)
+		s["npc_helpers"].erase(helper)
 	debit["balance"]=int(debit["balance"])+returned
 	debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))-returned
 	var counter := "npc_completed" if success else "npc_failed"
@@ -561,10 +609,10 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	s["npc_fees"]=int(s["npc_fees"])+fee
 	var row := active.duplicate(true)
 	row.erase("return_meta")
-	row.merge({"closed":day,"status":"COMPLETED" if success else status,"paid":paid,"fee":fee,"refund":returned,"final_elo":a["data"]["elo"],"maps":maps})
+	row.merge({"closed":day,"status":"COMPLETED" if success else status,"paid":paid,"executor_paid":paid-share,"helper_paid":share,"fee":fee,"refund":returned,"final_elo":a["data"]["elo"],"maps":maps})
 	s["npc_history"].push_front(row)
 	if s["npc_history"].size()>200: s["npc_history"].pop_back()
-	_reputation(s,executor,success,paid)
+	_reputation(s,executor,success,paid-share)
 	s["npc_active"].erase(executor)
 	s["npc_clients"].erase(client)
 	return true
@@ -601,7 +649,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	var workers: Array=[]
 	for p in c.get("faceit_players",[]):
 		var id := str(p.get("id",""))
-		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["posted_clients"].has(id) or not worker_allowed(c,p,day): continue
+		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["npc_helpers"].has(id) or s["posted_clients"].has(id) or not worker_allowed(c,p,day): continue
 		if id in [str(human.get("client","")),str(human.get("helper",""))] or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: continue
 		workers.append({"id":id,"ability":Balance.skill_elo(float(p.get("skill",34.0))),"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
 	# At most two assignments per day. Competition consumes the same offers
@@ -622,8 +670,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				var parties=load("res://scripts/npc_parties.gd")
 				var bond: Dictionary=parties.bond(person,Trade.person(c,client))
 				if int(bond.get("tension",0))>=45: continue
-			if accept_npc(c,job,str(worker["id"]),day):
+			var helper:=choose_helper(c,job,str(worker["id"]),day,workers)
+			if accept_npc(c,job,str(worker["id"]),day,helper):
 				workers.erase(worker)
+				if not helper.is_empty(): workers=workers.filter(func(w):return str(w["id"])!=helper)
 				assigned+=1
 				break
 

@@ -2,6 +2,7 @@ extends RefCounted
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Queue = preload("res://scripts/shared_faceit_queue.gd")
@@ -105,16 +106,21 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		excluded_owners[Accounts.owner_id(str(id))] = true
 	var candidates: Array = []
 	var rare: Array = []
-	var aliases := Accounts.aliases_by_owner(career) if clock_driven else {}
+	var contracts: Dictionary=career.get("darknet_service",{}).get("npc_active",{})
+	var aliases := Accounts.aliases_by_owner(career) if clock_driven or not contracts.is_empty() else {}
 	var by_id := {}
+	var duo_loans: Array=[]
 	for p in career["faceit_players"]: by_id[str(p["id"])] = p
 	for owner in Queue.entries_of(career):
 		if busy.has(owner) or excluded_owners.has(owner): continue
 		var p: Dictionary = by_id.get(owner,{})
 		if p.is_empty() or Moderation.banned(career,str(owner),day) or not Activity.can_play(career,p,day,at): continue
-		var profile := Accounts.background_profile(career,p,day,aliases) if clock_driven else Accounts.primary_profile(p)
+		var profile := Accounts.background_profile(career,p,day,aliases) if clock_driven or contracts.has(owner) else Accounts.primary_profile(p)
 		if profile.is_empty() or Moderation.banned(career,str(profile["id"]),day): continue
-		if World.potential_account_buyer(profile):
+		if DarknetDuo.loan(profile):
+			duo_loans.append(profile)
+			continue
+		if World.potential_account_buyer(profile) and not career.get("darknet_service",{}).get("npc_helpers",{}).has(owner):
 			rare.append(profile)
 		else:
 			candidates.append(profile)
@@ -152,6 +158,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 				chosen_wait = wait
 		if not urgent.is_empty() and rng.randf()<0.45:
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
+		var paid_pair:=DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
+		if not paid_pair.is_empty(): chosen=paid_pair[0]
 		var center := float(chosen["elo"])
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
 		var global_queue := Rules.night_queue(hour) or rng.randf() < 0.15
@@ -163,14 +171,19 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			if preferred.size() >= 10:
 				pool = preferred
 		if not chosen in pool:
-			pool[pool.size()-1] = chosen
+			if not paid_pair.is_empty(): pool.append(chosen)
+			else: pool[pool.size()-1] = chosen
+		if not paid_pair.is_empty() and not paid_pair[1] in pool: pool.append(paid_pair[1])
 		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
 		var special: Dictionary = {}
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
 			special = eligible[rng.randi_range(0, eligible.size() - 1)]
 			rare.erase(special)
 		var npc_group: Array = []
-		if rng.randf()<0.75:
+		if not paid_pair.is_empty():
+			npc_group=[paid_pair[1]]
+			pool.erase(paid_pair[1])
+		elif rng.randf()<0.75:
 			var social_groups := NPCParties.form(candidates,day,at,career).filter(func(group: Array) -> bool: return not chosen in group)
 			npc_group = NPCParties.take(social_groups,pool,3,rng)
 		var ours: Array = []
@@ -199,8 +212,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 				ours.append(p)
 			else:
 				theirs.append(p)
+		var party_members: Array=NPCParties.ids(paid_pair) if not paid_pair.is_empty() else NPCParties.ids(npc_group)
 		if not npc_group.is_empty():
-			var balanced := NPCParties.balance(ours+theirs,NPCParties.ids(npc_group))
+			var balanced := NPCParties.balance(ours+theirs,party_members)
 			ours = balanced[0]
 			theirs = balanced[1]
 		elif wide_queue:
@@ -218,6 +232,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var rejected := Queue.invite(career,invitation,day,at)
 		if not rejected.is_empty():
 			candidates = candidates.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
+			duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
 			continue
 		Queue.consume(career,invitation)
 		var owners := {}
@@ -226,10 +241,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			owners[owner] = true
 			Activity.recover_break(by_id[owner],day,at)
 		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
+		duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
-		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if npc_group.is_empty() else [NPCParties.ids(npc_group)]}
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if party_members.is_empty() else [party_members]}
 		var seed_value := absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value

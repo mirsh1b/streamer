@@ -1,0 +1,43 @@
+name: DARKNET integration validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/darknet_*.gd'
+      - 'tests/darknet_*.gd'
+      - '.github/workflows/darknet-validation.yml'
+  workflow_dispatch:
+jobs:
+  darknet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          timeout 120s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/*.log; then exit 1; fi
+          grep -F 'PASS: all production scripts loaded' test-output/compile.log
+      - name: Accounts, escrow, NPCs and actual LIVE duo
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in darknet_trade_test darknet_service_test darknet_service_terms_test darknet_order_ledger_test darknet_customer_test darknet_npc_test darknet_duo_rules_test darknet_duo_integration_test live_faceit_test npc_parties_integration darknet_ui_test; do
+            timeout 300s godot --headless --path . --script "res://tests/${test}.gd" 2>&1 | tee "test-output/${test}.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/${test}.log"; then exit 1; fi
+            grep -F 'PASS' "test-output/${test}.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: darknet-integration-logs
+          path: test-output/
