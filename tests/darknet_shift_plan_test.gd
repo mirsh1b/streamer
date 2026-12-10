@@ -33,5 +33,24 @@ func _initialize()->void:
 	var late:=S.choose("late",2,day_slots,[],false,1207)
 	assert(int(late["start"])>=1207 and int(late["end"])<=1320)
 	assert(S.choose("too_late",2,day_slots,[],false,1260)["start"]==-1)
+	var intensive_checked:=0
+	for day in range(1,366):
+		var x:=S.slots_in_windows([Vector2i(480,690),Vector2i(900,1320)])
+		var y:=S.slots_in_windows([Vector2i(540,690),Vector2i(960,1260)])
+		for budget in [240,360,450,540]:
+			var plan:=S.intensive("intensive",day,x,y,true,570,budget)
+			assert(plan==S.intensive("intensive",day,x,y,true,570,budget))
+			assert(int(plan["planned_minutes"])<=budget and int(plan["planned_minutes"])>=240)
+			assert(not S.inside(plan,day,750) and not S.inside(plan,day,555))
+			var actual:=0
+			for minute in range(0,1440,15):
+				if S.inside(plan,day,minute):
+					assert(minute in x and minute in y and minute>=570)
+					actual+=15
+			assert(actual==int(plan["planned_minutes"]))
+			intensive_checked+=1
+	assert(S.intensive("empty",1,[],[],true)["planned_minutes"]==0)
+	assert(S.intensive("long",1,S.slots(Vector2i(600,1320),Vector2i(600,1320),1),[],false,600,540)["planned_minutes"]==540)
+	print("PASS intensive shift combinations: ",intensive_checked)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)
 	quit()

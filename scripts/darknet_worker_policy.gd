@@ -23,34 +23,42 @@ static func quote(base: int, percent: int) -> int:
 	if base<=0: return 0
 	return maxi(1,roundi(float(base)*percent/100.0))
 
-const MAX_STANDARD_DAYS := 336
-const MAX_WORK_DAYS := 364
+const MAX_STANDARD_DAYS := 70
+const MAX_WORK_DAYS := 84
 
 # Both directions use the actual rating distance, including changed targets.
 # These are contractual deadlines, not simulated or promised outcomes.
 static func standard_days(distance: int) -> int:
 	var gap:=absi(distance)
-	if gap<=50: return 35
-	if gap<=75: return 42
-	if gap<=125: return 56
-	if gap<=200: return 84
-	if gap<=350: return 126
-	if gap<=500: return 182
-	if gap<=750: return 252
+	if gap<=50: return 14
+	if gap<=75: return 18
+	if gap<=125: return 24
+	if gap<=200: return 30
+	if gap<=350: return 40
+	if gap<=500: return 49
+	if gap<=750: return 60
 	return MAX_STANDARD_DAYS
 
 static func work_term(job: Dictionary) -> int:
-	var term:=clampi(int(job.get("term",21)),7,MAX_STANDARD_DAYS)
 	if job.has("start") and job.has("target"):
-		term=maxi(term,standard_days(int(job["target"])-int(job["start"])))
-	return term
+		return standard_days(int(job["target"])-int(job["start"]))
+	return clampi(int(job.get("term",21)),7,MAX_STANDARD_DAYS)
 
 static func search_days(distance: int) -> int:
 	var gap:=absi(distance)
 	return 14 if gap<=125 else (21 if gap<=350 else 28)
 
 static func counter_days(term: int) -> int:
-	return mini(28,maxi(7,ceili(float(term)/28.0)*7))
+	return 7 if term<=30 else 14
+
+# A paid shift competes for existing free time, never changes availability.
+# Base targets are scheduling intentions, not daily match quotas.
+static func daily_work_minutes(distance: int) -> int:
+	var gap:=absi(distance)
+	return 240 if gap<=75 else (360 if gap<=200 else (450 if gap<=500 else 540))
+
+static func planned_map_capacity(minutes: int,quota: int,weekly_remaining: int,budget: int=540) -> int:
+	return maxi(0,mini(mini(quota,weekly_remaining),floori(float(mini(minutes,budget))/90.0)))
 
 # Keep the exact near-term calendar and estimate the distant weeks from the
 # last three complete forecast weeks. No hundreds of per-worker day scans.

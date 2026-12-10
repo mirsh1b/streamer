@@ -297,7 +297,7 @@ static func npc_capacity(c: Dictionary,person: Dictionary,day: int,days: int=28)
 			var quota:=Activity.daily_limit(p,at)
 			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
 			daily=mini(quota,floori(float(minutes)/90.0))
-		var count:=mini(mini(daily,1),maxi(0,weekly-taken)) # One conservative paid map per scheduled shift; ordinary queue remains unrestricted.
+		var count:=mini(mini(daily,6),maxi(0,weekly-taken)) # Forecast several maps, never change the actual player quota.
 		used[wk]=taken+count
 		result.append(int(result[-1])+count)
 	return result
@@ -312,8 +312,12 @@ static func player_capacity(c: Dictionary,day: int,days: int=28) -> Array:
 		result.append(int(result[-1])+count)
 	return result
 
-static func bid_capacity(curve: Array,day: int,due: int) -> int:
-	return Policy.projected_capacity(curve,maxi(0,due-day+1))
+static func bid_capacity(curve: Array,day: int,due: int,distance: int=1000,npc: bool=false) -> int:
+	var days:=maxi(0,due-day+1)
+	var capacity:=Policy.projected_capacity(curve,days)
+	if npc and capacity>=0:
+		return mini(capacity,days*Policy.planned_map_capacity(1440,99,99,Policy.daily_work_minutes(distance)))
+	return capacity
 
 # The NPC market and the player use exactly the same available worker pool.
 static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Dictionary:
@@ -349,7 +353,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			var score:=_bid(row,job)
 			if score<0: continue
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
-			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]))
+			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]),Terms.distance(job),str(worker["id"])!="you")
 			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
 			row["estimated_maps"]=needed
 			row["scheduled_maps"]=capacity
@@ -873,7 +877,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"term":Policy.work_term(offer),"deadline":terms["due"],"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["deadline"]=terms["due"]
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
-	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]))
+	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]),Terms.distance(offer),true)
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)

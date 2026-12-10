@@ -68,5 +68,47 @@ static func choose(token: String,day: int,lead: Array,partner: Array=[],paired: 
 	var offset:=posmod(hash(token+"/shift/"+str(day)),options.size())
 	return options[offset]
 
+# Allocate multiple non-overlapping work windows, preferring longer contiguous
+# slots over fragmented time. The ordinary queue enforces all live constraints.
+static func intensive(token: String,day: int,lead: Array,partner: Array=[],paired: bool=false,not_before: int=0,budget: int=360) -> Dictionary:
+	var other: Dictionary={}
+	for minute in partner: other[int(minute)]=true
+	var available: Dictionary={}
+	for minute in lead:
+		if int(minute)>=not_before and (not paired or other.has(int(minute))): available[int(minute)]=true
+	var runs: Array=[]
+	var cursor:=0
+	while cursor<1440:
+		if not available.has(cursor):
+			cursor+=STEP
+			continue
+		var start:=cursor
+		while cursor<1440 and available.has(cursor): cursor+=STEP
+		if cursor-start>=MINUTES: runs.append(Vector2i(start,cursor))
+	runs.sort_custom(func(a,b):
+		var length_a: int=a.y-a.x
+		var length_b: int=b.y-b.x
+		return length_a>length_b if length_a!=length_b else a.x<b.x)
+	var windows: Array=[]
+	var remaining:=clampi(budget,MINUTES,540)
+	var planned:=0
+	for run in runs:
+		if remaining<MINUTES: break
+		var duration:=mini(remaining,int(run.y)-int(run.x))
+		duration=floori(float(duration)/STEP)*STEP
+		if duration<MINUTES: continue
+		var choices:=floori(float(int(run.y)-int(run.x)-duration)/STEP)+1
+		var start:=int(run.x)+STEP*posmod(hash(token+"/intensive/"+str(day)+"/"+str(run.x)),choices)
+		windows.append({"start":start,"end":start+duration})
+		remaining-=duration
+		planned+=duration
+	windows.sort_custom(func(a,b):return int(a["start"])<int(b["start"]))
+	return {"day":day,"start":int(windows[0]["start"]) if not windows.is_empty() else -1,"end":int(windows[-1]["end"]) if not windows.is_empty() else -1,"windows":windows,"planned_minutes":planned}
+
 static func inside(shift: Dictionary,day: int,minute: int) -> bool:
-	return int(shift.get("day",0))==day and int(shift.get("start",-1))>=0 and minute>=int(shift["start"]) and minute<int(shift["end"])
+	if int(shift.get("day",0))!=day: return false
+	if shift.has("windows"):
+		for window in shift["windows"]:
+			if minute>=int(window["start"]) and minute<int(window["end"]): return true
+		return false
+	return int(shift.get("start",-1))>=0 and minute>=int(shift["start"]) and minute<int(shift["end"])

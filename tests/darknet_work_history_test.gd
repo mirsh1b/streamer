@@ -25,6 +25,13 @@ func _initialize()->void:
 	assert(W.customer(s,"client")["repeat_worker"]==1 and W.customer(s,"client")["repeated"]==1)
 	W.note_customer(s,"client","npc_1",60,"BANNED")
 	assert(W.customer(s,"client")["preferred"]=="" and W.customer(s,"client")["next_day"]==144)
+	var job: Dictionary={"start":1000,"target":1200,"accepted":1,"deadline":31,"net_match_delta":0}
+	assert(W.work_budget(job,1)==360 and W.work_budget(job,15)==480)
+	job["net_match_delta"]=150
+	assert(W.work_budget(job,15)==360 and W.work_budget(job,29)==480)
+	job["target"]=800
+	job["net_match_delta"]=-150
+	assert(W.work_budget(job,15)==360)
 	var observed: Dictionary={"id":"job","deadline":20}
 	W.observe(observed,"npc_1",10,"AT WORK")
 	W.observe(observed,"npc_1",10,"RECOVERING")

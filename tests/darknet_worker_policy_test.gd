@@ -53,6 +53,10 @@ func _initialize()->void:
 	assert(P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},1300)>P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},3000))
 	assert(P.schedule_penalty(20,5)>P.schedule_penalty(20,15) and P.schedule_penalty(20,20)==0)
 	assert(P.contract_terms(100,100,{"created":10,"search_deadline":24,"deadline":24,"term":14},24)["due"]==38)
+	assert(P.standard_days(50)==14 and P.standard_days(200)==30 and P.standard_days(1000)==70)
+	assert(P.work_term({"start":650,"target":1650,"term":336})==70)
+	assert(P.planned_map_capacity(540,3,2)==2 and P.planned_map_capacity(540,10,20)==6)
+	assert(P.daily_work_minutes(50)<P.daily_work_minutes(200) and P.daily_work_minutes(200)<P.daily_work_minutes(1000))
 	var long_checked:=0
 	var last_term:=0
 	for gap in range(1,1001):

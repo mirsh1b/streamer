@@ -4,6 +4,7 @@ const REVIEW_LIMIT := 32
 const LINK_LIMIT := 32
 const Shift = preload("res://scripts/darknet_shift_plan.gd")
 const Dates = preload("res://scripts/career_dates.gd")
+const Policy = preload("res://scripts/darknet_worker_policy.gd")
 static func profile(s: Dictionary,id: String) -> Dictionary:
 	return s.get("work_profiles",{}).get(id,{})
 
@@ -144,8 +145,23 @@ static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary=
 		if int(Shift.choose("overlap",d,_slots(lead,d,c,minute),_slots(partner,d,c,minute),true)["start"])>=0: return true
 	return false
 
+# Compare real earned rating with elapsed contract time. Behind schedule?
+# Prioritize additional free slots, without overriding sleep or match limits.
+static func work_budget(contract: Dictionary,day: int) -> int:
+	var gap:=absi(int(contract.get("target",0))-int(contract.get("start",0)))
+	var base:=Policy.daily_work_minutes(gap)
+	var accepted:=int(contract.get("accepted",day))
+	var due:=int(contract.get("deadline",day))
+	var duration:=maxi(1,due-accepted)
+	var elapsed:=clampi(day-accepted,0,duration)
+	var direction:=1 if int(contract.get("target",0))>=int(contract.get("start",0)) else -1
+	var progress:=clampi(direction*int(contract.get("net_match_delta",0)),0,gap)
+	var behind:=elapsed>=3 and progress*duration<gap*elapsed
+	var urgent:=due-day<=maxi(3,ceili(float(duration)*0.25))
+	return mini(540,base+(120 if behind or urgent else 0))
+
 static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={},not_before: int=0,c: Dictionary={}) -> void:
 	if int(contract.get("work_shift",{}).get("day",0))==day: return
 	if int(contract.get("ready_day",0))>0 or day>int(contract.get("deadline",0)): return
 	var paired:=not str(contract.get("helper","")).is_empty()
-	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day,c,not_before),_slots(partner,day,c,not_before) if paired else [],paired,not_before)
+	contract["work_shift"]=Shift.intensive(str(contract.get("id","")),day,_slots(lead,day,c,not_before),_slots(partner,day,c,not_before) if paired else [],paired,not_before,work_budget(contract,day))
