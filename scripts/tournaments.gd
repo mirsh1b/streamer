@@ -164,7 +164,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		wins_a += int(a_score > b_score)
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score
-		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "overtime_rules_version":int(result.get("overtime_rules_version",2))})
+		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
 	var winner := a if wins_a > wins_b else b
 	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag}
 

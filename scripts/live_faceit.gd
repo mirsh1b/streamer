@@ -286,6 +286,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			lobby["auto_role_seed"] = seed_value
 		lobby["match_start"] = absolute
 		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
+		lobby["rating_model_version"] = Simulator.RatingV2.CURRENT
 		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
 		lobby["ranked_grief_v1"]=true
 		lobby["grief_day"]=day
@@ -311,8 +312,10 @@ func engine(game: Dictionary) -> Simulator:
 		var frozen: Dictionary = game["lobby"]
 		# Missing versions belong to rooms saved before those rule changes.
 		# Never mutate the persisted lobby during deterministic replay.
-		if not frozen.has("round_balance_model") or not frozen.has("overtime_rules_version"):
+		if not frozen.has("round_balance_model") or not frozen.has("overtime_rules_version") or not frozen.has("rating_model_version"):
 			frozen = frozen.duplicate()
+			if not frozen.has("rating_model_version"):
+				frozen["rating_model_version"] = Simulator.RatingV2.LEGACY
 			if not frozen.has("round_balance_model"):
 				frozen["round_balance_model"] = 1
 			if not frozen.has("overtime_rules_version"):

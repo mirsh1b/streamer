@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 
 # Public account graph: one edge per follower and target, stored compactly.
 # No fabricated starting followers; real settled matches earn recognition.
@@ -97,11 +98,13 @@ static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
 		if rank<=TOP_LIMIT: out[id]=rank
 	return out
 
-static func chance(rank: int,rating: float,won: bool,is_mvp: bool,rounds: int) -> float:
-	if rank<1 or rank>TOP_LIMIT or rounds<12 or rating<1.30:
+static func chance(rank: int,rating: float,won: bool,is_mvp: bool,rounds: int,version: int=RatingV2.LEGACY) -> float:
+	# Fixed threshold shift from held-out V4 data, not a change to the earned rating.
+	var minimum := 1.42 if version==RatingV2.CURRENT else 1.30
+	if rank<1 or rank>TOP_LIMIT or rounds<12 or rating<minimum:
 		return 0.0
 	var visibility := 1.0+0.9*float(TOP_LIMIT-rank)/float(TOP_LIMIT-1)
-	var quality := clampf((rating-1.25)*0.20,0.0,0.18)
+	var quality := clampf((rating-(minimum-0.05))*0.20,0.0,0.18)
 	return clampf((quality+(0.025 if won else 0.0)+(0.035 if is_mvp else 0.0))*visibility,0.0,0.50)
 
 static func _owner(id: String) -> String:
@@ -152,7 +155,7 @@ static func observe(c: Dictionary,result: Dictionary,eligible: Dictionary,day: i
 		var rank := int(eligible.get(id,0))
 		var rating := float(row.get("rating",0.0))
 		var won := bool(result.get("won",false))==(int(row.get("team",0))==0)
-		var probability := chance(rank,rating,won,is_equal_approx(rating,best),rounds)
+		var probability := chance(rank,rating,won,is_equal_approx(rating,best),rounds,RatingV2.version_of(row))
 		if probability<=0.0:
 			continue
 		var target := key(c,id)

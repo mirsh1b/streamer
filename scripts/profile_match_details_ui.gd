@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
 const UI = preload("res://scripts/interface_ui.gd")
@@ -336,7 +337,27 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	nickname.tooltip_text=nickname.text
 	_hero_label(ui,focus_row,"K/D/A   %s / %s / %s"%[_metric(entry,"kills"),_metric(entry,"deaths"),_metric(entry,"assists")],17,ORANGE)
-	_hero_label(ui,focus_row,"Rating   "+_metric(entry,"rating",2),17,ORANGE)
+	var rating_row: Dictionary=entry.duplicate()
+	for player in card.get("scoreboard",[]):
+		if str(player["id"])==id: rating_row.merge(player,true);break
+	var rating_version:=RatingV2.version_of(rating_row)
+	_hero_label(ui,focus_row,"Rating %d.0   "%rating_version+_metric(rating_row,"rating",2),17,ORANGE)
+	# Show real recorded contributions only; older scores are never reconstructed.
+	var count:=int(rating_row.get("rounds",maxi(0,own+opponent)))
+	if rating_version==RatingV2.CURRENT and count>0 and rating_row.has("impact_points") and rating_row.has("team_points") and rating_row.has("objective_points") and rating_row.has("kas"):
+		var explanation:=_panel(body,Color("#15171a"),Color("#35383d"))
+		_label(ui,explanation,loc(ui,"RATING 2.0 · ВКЛАД В МАТЧ","RATING 2.0 · MATCH CONTRIBUTION"),14,ORANGE,true)
+		var metrics:=HFlowContainer.new()
+		metrics.add_theme_constant_override("h_separation",12)
+		explanation.add_child(metrics)
+		var parts:=RatingV2.components(rating_row,count)
+		for i in range(parts.size()):
+			var tile:=VBoxContainer.new()
+			tile.custom_minimum_size.x=96
+			metrics.add_child(tile)
+			_label(ui,tile,RatingV2.COMPONENTS[i],11,MUTED,true)
+			_hero_label(ui,tile,"+%.3f"%parts[i],18,WHITE)
+		_label(ui,explanation,loc(ui,"Итог — сумма вкладов с округлением; без бонусов за Elo или роль.","Total is the rounded sum of contributions; no Elo or role bonuses."),12,MUTED)
 	if card.is_empty():
 		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
 		var note := _label(ui,legacy,loc(ui,"В старом сохранении сохранилась только индивидуальная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)

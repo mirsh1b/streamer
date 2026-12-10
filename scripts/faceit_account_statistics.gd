@@ -1,4 +1,6 @@
 extends RefCounted
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 # Compact account-level totals; the rolling last 20 rows are not lifetime data.
 const COUNTERS := ["kills","deaths","assists","damage","headshots","multi","kas"]
 static func _add(s: Dictionary,row: Dictionary) -> void:
@@ -9,11 +11,12 @@ static func _add(s: Dictionary,row: Dictionary) -> void:
 	var scores:=str(row.get("score","")).split(":")
 	var won_rounds:=int(scores[0]) if scores.size()==2 and scores[0].is_valid_int() else 0
 	for b in [s["stats_totals"],bucket]:
+		RatingV2.record_rating(b,row)
 		b["matches"]=int(b.get("matches",0))+1
 		b["wins"]=int(b.get("wins",0))+int(bool(row["won"]))
 		b["rounds"]=int(b.get("rounds",0))+int(row["rounds"])
 		b["round_wins"]=int(b.get("round_wins",0))+won_rounds
-		b["overtimes"]=int(b.get("overtimes",0))+int(int(row["rounds"])>24)
+		b["overtimes"]=int(b.get("overtimes",0))+int(int(row["rounds"])>MatchFormat.regulation(MatchFormat.version_of(row)))
 		for key in COUNTERS: b[key]=int(b.get(key,0))+int(row.get(key,0))
 		b["rating_sum"]=float(b.get("rating_sum",0.0))+float(row["rating"])
 		b["best_kills"]=maxi(int(b.get("best_kills",0)),int(row["kills"]))

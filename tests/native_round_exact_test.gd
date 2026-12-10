@@ -16,6 +16,7 @@ func _initialize() -> void:
 		var job := Batch.job(fixture.slice(0,5),fixture.slice(5,10),["MIRAGE","NUKE","INFERNO","ANCIENT","ANUBIS"][trial%5],777+trial)
 		var lobby: Dictionary=job["lobby"]
 		lobby["round_balance_model"]=1+trial%4
+		lobby["rating_model_version"]=1+floori(float(trial)/12.0)%2
 		lobby["overtime_rules_version"]=1+trial/4%3
 		lobby["ranked_grief_v1"]=true
 		var a:=EngineModel.new()
@@ -56,5 +57,5 @@ func _initialize() -> void:
 		rounds+=count
 		native_count+=b.native_round_count
 	assert(rounds==native_count,"Native silently fell back")
-	print("PASS exact native complete combat ",rounds," rounds / 160 matches, RNG, equipment, events, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
+	print("PASS exact native complete combat ",rounds," rounds / 160 matches, RNG, equipment, events, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
 	quit()

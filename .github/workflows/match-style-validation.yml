@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/match_performance.gd'
+      - 'scripts/match_rating_v2.gd'
+      - 'tests/match_rating_v2_test.gd'
       - 'scripts/ranked_match_model.gd'
       - 'scripts/faceit_round_model.gd'
       - 'scripts/player_form.gd'
@@ -47,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [faceit_round_v4_test, ranked_match_model_test, match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test, cs_meta_schedule_test, cs_meta_engine_test, team_chemistry_test, team_chemistry_balance_test, club_party_preference_test]
+        test: [match_rating_v2_test, faceit_round_v4_test, ranked_match_model_test, match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test, cs_meta_schedule_test, cs_meta_engine_test, team_chemistry_test, team_chemistry_balance_test, club_party_preference_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

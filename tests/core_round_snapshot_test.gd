@@ -35,6 +35,7 @@ func _run() -> void:
 		var job := Batch.job(profiles.slice(first,first+5),profiles.slice(first+5,first+10),map_name,84000+n)
 		var lobby: Dictionary = job["lobby"]
 		lobby["round_balance_model"] = 1+n%4
+		lobby["rating_model_version"] = 1+floori(float(n)/4.0)%2
 		lobby["overtime_rules_version"] = 1+floori(float(n)/3.0)%3
 		lobby["ranked_grief_v1"] = true
 		for person in lobby["ours"]+lobby["theirs"]: person["grief_protected"] = false
@@ -65,15 +66,17 @@ func _run() -> void:
 		if n%10==0:
 			var frozen := lobby.duplicate(true)
 			frozen.erase("round_balance_model")
+			frozen.erase("rating_model_version")
 			frozen["map"]=map_name
 			var game := {"id":"probe","lobby":frozen,"seed":int(job["seed"]),"rounds":8}
 			var live := Live.new()
 			var restored := live.engine(game)
 			var expected := frozen.duplicate(true)
 			expected["round_balance_model"]=1
+			expected["rating_model_version"]=Sim.RatingV2.LEGACY
 			b.start_match({},map_name,int(job["seed"]),expected)
 			for i in range(8): b.play_round()
-			assert(restored.result==b.result and not game["lobby"].has("round_balance_model"))
+			assert(restored.result==b.result and not game["lobby"].has("round_balance_model") and not game["lobby"].has("rating_model_version"))
 	print("PASS 60 matches / ",rounds," rounds, identical purchases, ledger, RNG, player state, chemistry, grief policy and legacy replay")
 	var save := Save.new()
 	var archive := {"match_count":1,"maps":[{"id":"pre_1","rows":[{"id":"npc_0","kills":19}]}]}

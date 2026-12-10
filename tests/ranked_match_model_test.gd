@@ -34,6 +34,7 @@ func lobby_for(players: Array, seed: int, version: int=Model.VERSION) -> Diction
 	var lobby: Dictionary=job["lobby"]
 	lobby["map"]=map_name
 	lobby["round_balance_model"]=version
+	lobby["rating_model_version"]=Sim.RatingV2.CURRENT
 	lobby["overtime_rules_version"]=Sim.ScoreRules.CURRENT
 	return lobby
 

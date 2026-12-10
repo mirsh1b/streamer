@@ -15,7 +15,7 @@ static func match_card(result: Dictionary) -> Dictionary:
 		ids[id]=true
 		sides[side]+=1
 		var p := {"id":id.left(128),"name":str(raw.get("name",id)).left(100),"team":side}
-		for key in ["kills","deaths","assists","rating","damage","headshots","elo","elo_before","elo_after","elo_delta","elo_delta_actual","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
+		for key in ["kills","deaths","assists","rating","damage","headshots","rounds","kas","rating_model_version","impact_points","team_points","objective_points","elo","elo_before","elo_after","elo_delta","elo_delta_actual","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
 			var v = raw.get(key)
 			if v is int or v is float: p[key]=v
 			elif v is String: p[key]=v.left(80)
@@ -26,6 +26,7 @@ static func match_card(result: Dictionary) -> Dictionary:
 	if a<0 or b<0: return {}
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
 	if result.has("overtime_rules_version"): card["overtime_rules_version"] = int(result["overtime_rules_version"])
+	if result.has("rating_model_version"): card["rating_model_version"] = int(result["rating_model_version"])
 	return card
 
 # Keep only one character per real round, not the event ledger.

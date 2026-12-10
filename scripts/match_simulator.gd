@@ -4,6 +4,7 @@ var meta_snapshot: Dictionary = {}
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const ScoreRules = preload("res://scripts/match_score_rules.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
@@ -58,6 +59,7 @@ var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
 const ROUND_BALANCE_VERSION := RoundV4.VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
+var rating_model_version := RatingV2.CURRENT
 var overtime_rules_version := ScoreRules.CURRENT
 var pair_scores: Array = []
 var pair_opportunities: Array[int] = []
@@ -93,6 +95,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	# Roll from the immutable lobby before attribute/role migration touches it.
 	grief_plan=RankedGrief.plan(lobby.get("ours",[])+lobby.get("theirs",[]),lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
+	rating_model_version = clampi(int(lobby.get("rating_model_version",RatingV2.CURRENT)),RatingV2.LEGACY,RatingV2.CURRENT)
 	overtime_rules_version = clampi(int(lobby.get("overtime_rules_version",ScoreRules.CURRENT)),ScoreRules.LEGACY,ScoreRules.CURRENT)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
 	if not lobby.is_empty() and int(meta_snapshot["serial"])>0:
@@ -202,6 +205,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			row["pro_game_factor"]=pro_factor
 		for key in COUNTERS:
 			row[key] = 0
+		if rating_model_version==RatingV2.CURRENT:
+			row.merge(RatingV2.blank())
+			row["rating_model_version"]=rating_model_version
 		board.append(row)
 		var ac_mode := "" if human else AntiCheat.mode(profile)
 		# Official maps are rarely compromised even by habitual FACEIT offenders.
@@ -233,6 +239,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	result["round_balance_model"] = round_balance_model
+	result["rating_model_version"] = rating_model_version
 	result["overtime_rules_version"] = overtime_rules_version
 	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
@@ -808,6 +815,8 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	_event(events, "round_end", -1, -1, "%s win · %s" % ["CT" if winner == ct_team else "T", reason])
 	var round_kills: Array[int] = [0, 0]
 	var board: Array = result["scoreboard"]
+	# Both native and fallback paths have produced the same ordered ledger here.
+	var rating_contributions:=RatingV2.round_contributions(events,buys,winner) if rating_model_version==RatingV2.CURRENT else []
 	for side in range(2):
 		if side == winner:
 			loss_streak[side] = maxi(0, loss_streak[side] - 1)
@@ -826,6 +835,8 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			for key in COUNTERS:
 				board[i][key] += int(d[key])
 			board[i]["rounds"] = index + 1
+			if rating_model_version==RatingV2.CURRENT:
+				for field in RatingV2.FIELDS: board[i][field]+=rating_contributions[i][field]
 			board[i]["rating"] = _rating(board[i], index + 1)
 			var p: Dictionary = players[i]
 			p["saved"] = alive[side].has(i)
@@ -978,6 +989,7 @@ func resolve_incident(event: Dictionary,action: String) -> void:
 	incident_history = previous
 	incident_pending = {}
 func _rating(p: Dictionary, count: int) -> float:
+	if rating_model_version==RatingV2.CURRENT: return RatingV2.calculate(p,count)
 	return RatingModel.calculate(float(p["kills"]),float(p["deaths"]),float(p["assists"]),float(p["kas"])/maxf(1.0,count),count)
 
 func _finish() -> void:

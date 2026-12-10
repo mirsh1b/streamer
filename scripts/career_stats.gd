@@ -1,5 +1,6 @@
 extends RefCounted
 const RatingModel = preload("res://scripts/match_rating.gd")
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
@@ -112,6 +113,7 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	var map_data: Dictionary = maps.get(map_name, {}) if maps.get(map_name,{}) is Dictionary else {}
 	Schema.fill(map_data,empty_stats())
 	for bucket in [totals, map_data]:
+		RatingV2.record_rating(bucket,personal)
 		var records := format_records(bucket)
 		var format := MatchFormat.label(MatchFormat.version_of(result))
 		var record: Dictionary = records.get(format,{"matches":0,"best_kills":0,"best_rating":0.0})
@@ -141,6 +143,10 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career["elo"]))
 	var archive: Array = career.get("match_archive", [])
 	archive.append({"day": int(career.get("day",1)), "number": int(career["matches"]), "map": map_name, "role": personal["role"], "form": personal.get("form",55.0), "fatigue": personal.get("fatigue",0.0), "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
+	RatingV2.copy_evidence(archive[-1],personal)
+	if RatingV2.version_of(personal)==RatingV2.CURRENT:
+		for field in ["damage","kas","rounds"]: archive[-1][field]=personal[field]
+	archive[-1]["overtime_rules_version"]=MatchFormat.version_of(result)
 	var news_card := preload("res://scripts/news_event_snapshot.gd").match_card(result)
 	if not news_card.is_empty(): archive[-1]["news_match"]=news_card
 	if result.has("profile_match_id"): archive[-1]["profile_match_id"]=result["profile_match_id"]

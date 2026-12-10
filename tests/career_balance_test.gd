@@ -33,7 +33,7 @@ func _initialize() -> void:
 		rounds += count
 		for row in result["scoreboard"]:
 			var rating := float(row["rating"])
-			assert(rating==RatingModel.calculate(float(row["kills"]),float(row["deaths"]),float(row["assists"]),float(row["kas"])/count,count))
+			assert(rating==Sim.RatingV2.calculate(row,count) and Sim.RatingV2.version_of(row)==Sim.RatingV2.CURRENT)
 			sum += rating
 			below_one += int(rating<1.0)
 			assert(rating<=float(result["scoreboard"][int(result["mvp_index"])]["rating"]))

@@ -48,7 +48,7 @@ static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b
 		return false
 	var s := state(c)
 	s["serial"] = int(s["serial"])+1
-	s["maps"].append({"id":int(s["serial"]),"day":day,"a":tag_a,"b":tag_b,"tier":tier,"event":event_name,"map":str(result.get("map","")),"score_a":a_score,"score_b":b_score,"rounds":rounds,"overtime_rules_version":int(result.get("overtime_rules_version",2)),"rows":rows})
+	s["maps"].append({"id":int(s["serial"]),"day":day,"a":tag_a,"b":tag_b,"tier":tier,"event":event_name,"map":str(result.get("map","")),"score_a":a_score,"score_b":b_score,"rounds":rounds,"overtime_rules_version":int(result.get("overtime_rules_version",2)),"rating_model_version":int(result.get("rating_model_version",1)),"rows":rows})
 	if s["maps"].size() > MAX_MAPS:
 		var excess: int = s["maps"].size()-MAX_MAPS
 		s["maps"] = s["maps"].slice(excess)

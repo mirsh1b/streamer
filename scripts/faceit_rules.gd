@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -231,19 +232,23 @@ static func match_impression(c: Dictionary,result: Dictionary) -> Dictionary:
 			break
 	var opposition := float(lobby.get("enemy_avg",own_elo))
 	var difficulty := clampf((opposition-float(own_elo))/900.0,-0.35,0.45)
-	var impact := (rating-1.0)*1.0 + clampf((kast-0.65)*0.50,-0.18,0.18) + minf(0.16,assists*0.4) + minf(0.18,float(trades)*0.035) + minf(0.24,float(clutches)*0.12) + minf(0.12,float(opens)*0.025)
-	if rating >= 1.15:
+	var modern:=RatingV2.version_of(row)==RatingV2.CURRENT
+	var extra_context:=clampf((kast-0.65)*0.50,-0.18,0.18)+minf(0.16,assists*0.4)+minf(0.18,float(trades)*0.035)+minf(0.24,float(clutches)*0.12)+minf(0.12,float(opens)*0.025)
+	# V2 already includes those actions, so avoid amplifying the same events twice.
+	var impact := (rating-1.0)+(extra_context*0.5 if modern else extra_context)
+	var strong_rating:=1.25 if modern else 1.15
+	if rating >= strong_rating:
 		impact += difficulty*0.40
 	if bool(result.get("won",false)):
 		impact += 0.07
-	if not board.is_empty() and int(result.get("mvp_index",-1)) == own_index and rating >= 1.15:
+	if not board.is_empty() and int(result.get("mvp_index",-1)) == own_index and rating >= strong_rating:
 		impact += 0.10
 	var reason := "MADE A GOOD IMPRESSION"
 	if clutches > 0:
 		reason = "REMEMBERS YOUR CLUTCH"
 	elif assists >= 0.20 or trades >= 3:
 		reason = "LIKED YOUR TEAMPLAY"
-	elif rating >= 1.35:
+	elif rating >= (1.46 if modern else 1.35):
 		reason = "IMPRESSED BY YOUR PERFORMANCE"
 	elif opens >= 3:
 		reason = "LIKED YOUR OPENING DUELS"

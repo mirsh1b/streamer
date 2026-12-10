@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const Special = preload("res://scripts/special_npc.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
@@ -90,6 +91,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 				p["peak_elo"] = maxi(int(p["peak_elo"]), int(p["elo"]))
 			var entry := {"id": id, "team": side, "role": row["role"], "kills": row["kills"], "deaths": row["deaths"], "assists": row["assists"], "damage": row["damage"], "headshots": row["headshots"], "kas": row["kas"], "multi": row["multi"], "rating": row["rating"], "rounds": rounds, "won": won == (side == 0), "map": result["map"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])], "elo_before": before, "elo_delta": change, "elo_after": p["elo"], "engine_version": result["engine_version"], "prehistory_id": match_id, "day": day}
 			entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
+			RatingV2.copy_evidence(entry,row)
 			Accounts.DetailStats.record_match(p,entry,change)
 			p["history"].append(entry)
 			while p["history"].size() > 20:
@@ -101,7 +103,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
-		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rows": rows})
+		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1)), "rows": rows})
 		archive["rounds"] = int(archive["rounds"]) + rounds
 	return true
 
