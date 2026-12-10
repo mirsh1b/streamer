@@ -217,7 +217,7 @@ static func _link_nav_item(ui, nav: VBoxContainer, title: String, key: String, n
 	button.add_theme_font_size_override("font_size",15)
 	nav.add_child(button)
 
-static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary) -> void:
+static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: bool = false) -> void:
 	var ru: bool = ui.ui_language=="ru"
 	nav.name = "LinkNavigation"
 	nav.add_theme_constant_override("separation",5)
@@ -227,6 +227,13 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary) -> void:
 	nav.add_child(_link_divider())
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
+	if guest:
+		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
+		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
+		nav.add_child(_link_label("FACEIT нужен для пати и личных диалогов." if ru else "FACEIT is required for parties and private messages.",13,Color("#9fa9c2")))
+		var login := _link_button(ui,"FACEIT  ↗",Callable(ui.browser_shell,"open_site").bind("faceit"),false,Color("#ed985b"))
+		nav.add_child(login)
+		return
 	_link_nav_item(ui,nav,"▣  Диалоги" if ru else "▣  Messages","MESSAGES","LinkSection_SOCIAL",purple)
 	_link_nav_item(ui,nav,"♧  Друзья" if ru else "♧  Friends","FRIENDS","SocialTabFRIENDS",purple)
 	var pending := 0
@@ -259,13 +266,15 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary) -> void:
 	var find := _link_button(ui,"＋  Найти игрока" if ru else "＋  Find a player",Callable(ui,"_show_page").bind("LADDER"),true,cyan)
 	find.custom_minimum_size.y = 42
 	nav.add_child(find)
+	_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 	var back := _link_button(ui,"FACEIT  ↗",Callable(ui,"_faceit_open_play"),false,Color("#ed985b"))
 	back.name = "FaceitSocialBack"
 	nav.add_child(back)
 
 const LinkSections = preload("res://scripts/link_sections.gd")
 
-static func _link_social(ui, state: Dictionary) -> void:
+static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
+	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE"]: ui.social_tab="LINK_PROFILE"
 	var ru: bool = ui.ui_language=="ru"
 	ui.shell_topbar.hide()
 	ui.shell_background.color = Color("#0c1019")
@@ -280,7 +289,7 @@ static func _link_social(ui, state: Dictionary) -> void:
 	nav_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	root.add_child(nav_scroll)
 	var nav := _link_panel(nav_scroll,Color("#111622"),0.20)
-	_link_navigation(ui,nav,state)
+	_link_navigation(ui,nav,state,guest)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -291,6 +300,7 @@ static func _link_social(ui, state: Dictionary) -> void:
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(notice)
 	match ui.social_tab:
+		"LINK_PROFILE": LinkSections.identity(ui,content)
 		"INCOMING": _social_requests(ui,state,"IN",content)
 		"OUTGOING": _social_requests(ui,state,"OUT",content)
 		"INVITES": _social_invites(ui,state,content)
@@ -302,6 +312,9 @@ static func _link_social(ui, state: Dictionary) -> void:
 		_:
 			var contacts := _contacts(ui,state,Rules.live_owners(ui.career))
 			_social_workspace(ui,state,contacts,content)
+
+static func link_guest(ui) -> void:
+	_link_social(ui,{"community":"","qualification":{},"community_stats":{},"blocked":[],"muted":[]},true)
 
 static func social(ui) -> void:
 	var state := Rules.social(ui.career)

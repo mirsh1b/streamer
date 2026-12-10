@@ -10,11 +10,17 @@ func _run() -> void:
 	var c := {"player_name":"LinkProbe","day":1,"elo":650,"calendar":{"minute":480},"faceit_players":[]}
 	var group: String=Rules.COMMUNITIES[0]
 	assert(not Store.post(c,group,"hello"))
-	assert(Rules.join_community(c,group))
+	assert(not Store.set_membership(c,group,true))
+	assert(not Store.register(c,"x"))
+	assert(Store.register(c,"LinkProbe"))
+	assert(Store.set_membership(c,group,true))
+	assert(str(Rules.social(c)["community"]).is_empty())
 	assert(not Store.post(c,group,"   "))
 	assert(not Store.post(c,group,"x".repeat(301)))
 	assert(Store.post(c,group,"hello"))
 	assert(not Store.post(c,group,"hello"))
+	assert(Store.posts(c,group)[0]["name"]=="LinkProbe")
+	assert(Store.register(c,"NewLinkName"))
 	assert(Store.posts(c,group)[0]["name"]=="LinkProbe")
 	var id := "npc_0999"
 	group=Rules.community_for(id)
@@ -37,7 +43,7 @@ func _run() -> void:
 	Store.observe(c,chosen+"2",result,people,1,720)
 	assert(Store.posts(c,group).size()==before+1)
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
-	assert(Store.state(restored)["nickname"]=="LinkProbe")
+	assert(Store.state(restored)["nickname"]=="NewLinkName")
 	assert(Store.posts(restored,group).size()==before+1)
 	for i in range(120): Store.append(restored,group,{"id":"you","text":str(i)})
 	assert(Store.posts(restored,group).size()==Store.MAX_POSTS)

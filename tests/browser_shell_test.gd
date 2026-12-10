@@ -81,6 +81,16 @@ func _run() -> void:
 	assert(mem["order"].find("market")==market_index-1)
 	browser.call("open_site","messages")
 	assert("faceit" in browser.call("visible_sites") and "messages" in browser.call("visible_sites"))
+	var accounts := preload("res://scripts/faceit_accounts.gd")
+	accounts.sign_out(game.get("career"))
+	assert(not accounts.signed_in(game.get("career")))
+	game.call("_show_page","SOCIAL")
+	game.call("_set_social_tab","LINK_PROFILE")
+	var identity := game.find_child("LinkIdentityName",true,false) as LineEdit
+	assert(identity!=null,"LINK public profile must work before FACEIT login")
+	identity.text="IndependentLink"
+	(game.find_child("LinkIdentitySave",true,false) as Button).pressed.emit()
+	assert(preload("res://scripts/link_channel_store.gd").state(game.get("career"))["nickname"]=="IndependentLink")
 	for pinned in mem["pinned"].duplicate():
 		assert(browser.call("toggle_pin",pinned))
 	for site in ["team","scene","messages","market","skins","settings"]:
@@ -128,7 +138,8 @@ func _run() -> void:
 	var join := game.find_child("LinkCommunityJoin",true,false) as Button
 	assert(join!=null and not join.disabled)
 	join.pressed.emit()
-	assert(not str(preload("res://scripts/faceit_rules.gd").social(game.get("career"))["community"]).is_empty())
+	assert(preload("res://scripts/link_channel_store.gd").state(game.get("career"))["memberships"].size()==1)
+	assert(str(preload("res://scripts/faceit_rules.gd").social(game.get("career"))["community"]).is_empty())
 	var public_input := game.find_child("LinkPublicInput",true,false) as LineEdit
 	assert(public_input!=null and public_input.editable)
 	public_input.text="Browser public probe"
@@ -137,8 +148,9 @@ func _run() -> void:
 	assert(public_send!=null and not public_send.disabled)
 	public_send.pressed.emit()
 	var channel_state := preload("res://scripts/link_channel_store.gd")
-	var joined_group: String=preload("res://scripts/faceit_rules.gd").social(game.get("career"))["community"]
+	var joined_group: String=channel_state.state(game.get("career"))["memberships"][0]
 	assert(channel_state.posts(game.get("career"),joined_group).back()["text"]=="Browser public probe")
+	assert(channel_state.posts(game.get("career"),joined_group).back()["name"]=="IndependentLink")
 	(game.find_child("LinkChannel1",true,false) as Button).pressed.emit()
 	assert(int(game.get_meta("LinkClassicChannel"))==1)
 	(game.find_child("LinkSection_HQ",true,false) as Button).pressed.emit()

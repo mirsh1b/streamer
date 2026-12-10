@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Career-local LINK identities and public channel history. FACEIT account
-# permissions still gate community membership; a switch does not rename old posts.
+# Career-local LINK identity, public memberships and channel history.
+# FACEIT qualifier membership is separate; switching accounts cannot rename old posts.
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const MAX_POSTS := 100
@@ -13,7 +13,36 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("last_npc") is Dictionary: s["last_npc"]={}
 	if not s.get("nickname") is String or str(s["nickname"]).strip_edges().is_empty():
 		s["nickname"]=str(c.get("player_name","ROOKIE")).left(32)
+	if not s.get("memberships") is Array: s["memberships"]=[]
+	if not s.get("registered") is bool:
+		s["registered"]=false
+		# Migrate players who already wrote in the first public-chat release.
+		for group in Rules.COMMUNITIES:
+			var history: Variant=s["channels"].get(group,[])
+			if history is Array and history.any(func(row): return row is Dictionary and row.get("id","")=="you"):
+				s["registered"]=true
+				if not group in s["memberships"]: s["memberships"].append(group)
 	return s
+
+static func register(c: Dictionary, raw: String) -> bool:
+	var name := raw.strip_edges()
+	if name.length()<2 or name.length()>32: return false
+	for i in range(name.length()):
+		if name.unicode_at(i)<32 or name.unicode_at(i)==127: return false
+	var s := state(c)
+	s["nickname"]=name
+	s["registered"]=true
+	return true
+
+static func member(c: Dictionary, group: String) -> bool:
+	return group in Rules.COMMUNITIES and group in state(c)["memberships"]
+
+static func set_membership(c: Dictionary, group: String, joined: bool) -> bool:
+	var s := state(c)
+	if not group in Rules.COMMUNITIES or not bool(s["registered"]): return false
+	if joined and not group in s["memberships"]: s["memberships"].append(group)
+	elif not joined: s["memberships"].erase(group)
+	return true
 
 static func posts(c: Dictionary, group: String) -> Array:
 	if not group in Rules.COMMUNITIES: return []
@@ -28,7 +57,7 @@ static func append(c: Dictionary, group: String, entry: Dictionary) -> void:
 
 static func post(c: Dictionary, group: String, raw: String) -> bool:
 	var text := raw.strip_edges()
-	if not group in Rules.COMMUNITIES or Rules.social(c)["community"]!=group or text.is_empty() or text.length()>300: return false
+	if not bool(state(c)["registered"]) or not member(c,group) or text.is_empty() or text.length()>300: return false
 	var rows := posts(c,group)
 	var at := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	if not rows.is_empty() and rows.back() is Dictionary and rows.back().get("id","")=="you" and rows.back().get("text","")==text and int(rows.back().get("at",-1))==at: return false

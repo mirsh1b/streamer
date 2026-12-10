@@ -711,6 +711,8 @@ func _show_page(page_id: String) -> void:
 			if FaceitAccounts.signed_in(career):
 				FaceitUI.social(self)
 				# Friends remains a dedicated two-pane workspace. Live previews belong to the career hub.
+			elif not faceit_workspace:
+				FaceitUI.link_guest(self)
 			else:
 				_add_page_header("From faceit to legend / SOCIAL","FRIENDS" if faceit_workspace else "LINK","")
 				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
@@ -5030,7 +5032,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE"]:
 		return
 	social_tab = tab
 	_show_page("SOCIAL")

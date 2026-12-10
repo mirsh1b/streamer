@@ -7,6 +7,7 @@ const Sessions = preload("res://scripts/party_sessions.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
 const RED := Color("#ee718b")
@@ -107,19 +108,29 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i).name="LinkChannel%d"%i
 	var body := panel(row,Color("#151a26"),1.55)
 	label(body,selected,24)
-	var joined: bool=s.get("community","")==selected
-	label(body,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество FACEIT","Open FACEIT community"),13,CYAN if joined else MUTED)
-	var join := button(ui,body,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),Callable(ui,"_join_community").bind("" if joined else selected),PURPLE,true)
+	var registered: bool=Channels.state(ui.career)["registered"]
+	var joined: bool=Channels.member(ui.career,selected)
+	label(body,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество LINK","Open LINK community"),13,CYAN if joined else MUTED)
+	var join := button(ui,body,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),func():
+		if Channels.set_membership(ui.career,selected,not joined): ui._save_faceit_social(),PURPLE,true)
 	join.name="LinkCommunityJoin"
-	join.disabled=join.disabled or s["qualification"].get("status","")=="ACTIVE"
+	join.disabled=join.disabled or not registered
+	if not registered:
+		button(ui,body,loc(ui,"Создать профиль LINK","Create LINK profile"),Callable(ui,"_set_social_tab").bind("LINK_PROFILE"),PURPLE,true)
 	match channel:
 		1:
 			label(body,loc(ui,"Правила сообщества","Community rules"),19,PURPLE)
 			label(body,loc(ui,"Уважай игроков, учитывай их расписание. Доступность пати и согласие определяет симуляция. Жалобы рассматриваются на FACEIT.","Respect players and their schedules. Availability and consent are determined by the simulation. Reports are reviewed on FACEIT."),15)
 		2:
 			label(body,loc(ui,"Поиск реальной группы","Find a real group"),19,RED)
-			button(ui,body,loc(ui,"Открыть Underground","Open Underground"),Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
+			var lfg_link := button(ui,body,loc(ui,"Открыть Underground","Open Underground"),Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
+			lfg_link.disabled=lfg_link.disabled or not Accounts.signed_in(ui.career)
 		3:
+			if not Accounts.signed_in(ui.career):
+				label(body,loc(ui,"Квалификация доступна после входа в FACEIT. Профиль и сообщества LINK останутся твоими.","Sign into FACEIT to enter the qualifier. Your LINK profile and communities remain yours."),15,MUTED)
+			var faceit_joined: bool=s.get("community","")==selected
+			var connect := button(ui,body,loc(ui,"Покинуть сообщество FACEIT","Leave FACEIT community") if faceit_joined else loc(ui,"Вступить в сообщество FACEIT","Join FACEIT community"),Callable(ui,"_join_community").bind("" if faceit_joined else selected),CYAN,true)
+			connect.disabled=connect.disabled or not Accounts.signed_in(ui.career) or s["qualification"].get("status","")=="ACTIVE"
 			var progress: Dictionary=s["community_stats"].get(selected,{})
 			label(body,"%s  ·  %d %s  ·  %d/%d"%[Rules.community_rank(int(progress.get("points",0))),int(progress.get("points",0)),loc(ui,"очков","points"),int(progress.get("wins",0)),int(progress.get("played",0))],18,CYAN)
 			label(body,"PROSPECT QUALIFIER",19)
@@ -127,7 +138,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 			label(body,loc(ui,"1400 Elo · 15 матчей · 3 победы из 5","1400 Elo · 15 matches · 3 wins out of 5"),13,MUTED)
 			label(body,"%s · %d/5 · %d W"%[ui._t(str(q.get("status","NOT ENTERED"))),int(q.get("played",0)),int(q.get("wins",0))],15)
 			var enter := button(ui,body,loc(ui,"Участвовать","Enter qualifier"),Callable(ui,"_enter_qualification"),PURPLE,true)
-			enter.disabled=enter.disabled or not joined or int(ui.career["elo"])<1400 or int(ui.career["matches"])<15 or q.get("status","")=="ACTIVE" or int(q.get("season",0))==Rules.season_number(ui.career)
+			enter.disabled=enter.disabled or not Accounts.signed_in(ui.career) or not faceit_joined or int(ui.career["elo"])<1400 or int(ui.career["matches"])<15 or q.get("status","")=="ACTIVE" or int(q.get("season",0))==Rules.season_number(ui.career)
 		_:
 			general(ui,body,s,selected,joined)
 	var members := panel(row,Color("#111622"),0.95)
@@ -190,7 +201,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	input.name="LinkPublicInput"
 	input.placeholder_text=loc(ui,"Написать в #общий…","Message #general…") if joined else loc(ui,"Вступи в сообщество, чтобы писать","Join the community to post")
 	input.max_length=300
-	input.editable=joined and not ui.match_busy and not ui.activity_busy and not ui.planner_running
+	input.editable=joined and bool(Channels.state(ui.career)["registered"]) and not ui.match_busy and not ui.activity_busy and not ui.planner_running
 	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size.y=42
 	composer.add_child(input)
@@ -204,6 +215,29 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	send.disabled=not input.editable or input.text.strip_edges().is_empty()
 	input.text_changed.connect(func(value): send.disabled=not input.editable or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
+
+static func identity(ui, parent: Control) -> void:
+	var card := panel(parent,Color("#151a26"))
+	card.name="LinkIdentityPanel"
+	var s := Channels.state(ui.career)
+	label(card,loc(ui,"ПРОФИЛЬ LINK","LINK PROFILE"),24,PURPLE)
+	card.add_child(Art.view(Art.avatar("link_player"),Vector2(80,80)))
+	label(card,loc(ui,"Отдельная публичная личность","Independent public identity"),19)
+	label(card,loc(ui,"Имя и публичные сообщества LINK хранятся отдельно от аккаунтов FACEIT. Личные диалоги и приглашения пока используют текущий FACEIT-профиль.","LINK name and public communities are stored separately from FACEIT accounts. Private messages and party invitations still use the current FACEIT profile."),14,MUTED)
+	var edit := LineEdit.new()
+	edit.name="LinkIdentityName"
+	edit.text=str(s["nickname"])
+	edit.max_length=32
+	edit.custom_minimum_size.y=42
+	card.add_child(edit)
+	var notice := label(card,"",13,RED)
+	var save := button(ui,card,loc(ui,"Сохранить имя","Save name") if bool(s["registered"]) else loc(ui,"Создать профиль","Create profile"),func():
+		if ui.match_busy or ui.activity_busy or ui.planner_running: return
+		if Channels.register(ui.career,edit.text): ui._save_faceit_social()
+		else: notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters."),PURPLE,true)
+	save.name="LinkIdentitySave"
+	label(card,loc(ui,"Сообщества: %d / %d","Communities: %d / %d")%[s["memberships"].size(),Rules.COMMUNITIES.size()],15,CYAN)
+	button(ui,card,loc(ui,"Открыть LINK Classic","Open LINK Classic"),Callable(ui,"_set_social_tab").bind("COMMUNITY"),PURPLE)
 
 static func hq(ui, parent: Control) -> void:
 	var tabs := HBoxContainer.new()
