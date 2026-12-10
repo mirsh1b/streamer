@@ -215,7 +215,9 @@ func _run() -> void:
 	for index in range(3):
 		mode_tabs.current_tab=index
 		for frame in range(3): await process_frame
-		assert(not scroll.get_h_scroll_bar().visible)
+		# Language changes rebuild the workspace and free the former scroll.
+		scroll=game.get("page_scroll") as ScrollContainer
+		assert(is_instance_valid(scroll) and not scroll.get_h_scroll_bar().visible)
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/profile-mode-%d.png"%index)==OK)
 	var pro_period := mode_root.find_child("ProfileProPeriod",true,false) as OptionButton
