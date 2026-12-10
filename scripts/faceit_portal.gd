@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ProfileFinish = preload("res://scripts/faceit_profile_finish.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
@@ -249,7 +250,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var portrait_size := 88.0 if compact else 112.0
 	var portrait := Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size))
 	if Special.is_identity(str(profile["id"])): portrait.name="EvilArthasAvatar"
-	row.add_child(portrait)
+	ProfileFinish.portrait(row,portrait)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
@@ -304,7 +305,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	for control in buttons.get_children():
 		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
 	var elo_box := VBoxContainer.new()
-	elo_box.custom_minimum_size.x=105 if compact else 144
+	elo_box.custom_minimum_size.x=124 if compact else 160
 	elo_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	row.add_child(elo_box)
 	var elo_caption := ProfileHUD.label(ui,elo_box,"FACEIT ELO",11,ProfileHUD.MUTED,true)
@@ -315,6 +316,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var gain := Rules.season_gain(ui.career,profile)
 	var season := ProfileHUD.label(ui,elo_box,words(ui,"Season %+d","Сезон %+d")%gain,12,ProfileHUD.GREEN if gain>0 else ProfileHUD.RED if gain<0 else ProfileHUD.MUTED,true)
 	season.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	ProfileFinish.rank_meter(elo_box,int(profile["elo"]),ui.ui_language=="ru")
 	var social := VBoxContainer.new()
 	social.name="ProfileHudSocialSlot"
 	social.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -621,9 +623,15 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
 			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
-		line(ui,row,"W" if won else "L",12,Color("#61d66c") if won else Color("#f27479"),true)
+		var result_label := line(ui,row,"W" if won else "L",12,Color("#61d66c") if won else Color("#f27479"),true)
+		if hud: ProfileFinish.result_badge(result_label,won)
 		var desc := line(ui,row,("%s  %s" % [map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if hud:
+			desc.add_theme_font_size_override("font_size",13)
+			desc.autowrap_mode=TextServer.AUTOWRAP_OFF
+			desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			desc.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
 		var rt_label := line(ui,row,"%.2f" % float(item["rating"]) if item.has("rating") else "—",13,ProfileHUD.GREEN if float(item.get("rating",-1))>=1.0 else ProfileHUD.RED if item.has("rating") else MUTED,true)
 		if hud:
@@ -644,6 +652,10 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 			var hit:=card.get_child(card.get_child_count()-1) as Button
 			hit.custom_minimum_size.y=40
 			ProfileHUD.button(ui,hit)
+			var match_style:=hit.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			match_style.border_width_left=3
+			match_style.border_color=Color("#315b45") if won else Color("#643a42")
+			hit.add_theme_stylebox_override("normal",match_style)
 	if str(profile["id"])=="you":
 		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),Callable(ui,"_show_page").bind("STATS"),false)
 		more.disabled = ui.match_busy or ui.activity_busy
