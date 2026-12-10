@@ -3,6 +3,33 @@ extends RefCounted
 # Compact sparse calendar buckets, one per active identity/day. Lifetime
 # totals stay in their original ledgers. Only the rolling year is retained.
 const DAYS := 365
+# A per-book proof of the last validated canonical day-key set. Old saves
+# lack it and take the exact existing scan before using the fast path.
+const RETENTION_CHECK := "_retention_checked_day"
+
+static func _prune_days(book: Dictionary,days: Dictionary,day: int) -> void:
+	var previous := int(book["last"])
+	if previous==day: return
+	var cutoff := day-DAYS+1
+	var checked: bool = book.has(RETENTION_CHECK) and book[RETENTION_CHECK]==previous
+	if checked and day<previous:
+		# An out-of-order event lowers the cutoff, so nothing can expire.
+		# The next forward event will remove any newly expired late bucket.
+		pass
+	elif checked and day-previous<=days.size():
+		for expired in range(previous-DAYS+1,cutoff): days.erase(str(expired))
+	else:
+		var canonical := true
+		for key in days.keys():
+			var stamp := int(key)
+			if stamp<cutoff: days.erase(key)
+			elif not key is String or str(stamp)!=key: canonical=false
+		if not canonical:
+			book.erase(RETENTION_CHECK)
+			book["last"] = day
+			return
+	book[RETENTION_CHECK] = day
+	book["last"] = day
 
 static func bucket(state: Dictionary,id: String,day: int) -> Dictionary:
 	if not state.get("profile_days") is Dictionary:
@@ -10,10 +37,7 @@ static func bucket(state: Dictionary,id: String,day: int) -> Dictionary:
 	var ledger: Dictionary = state["profile_days"]
 	var book: Dictionary = ledger.get(id,{"since":day,"last":-1,"days":{}})
 	var days: Dictionary = book["days"]
-	if int(book["last"])!=day:
-		for key in days.keys():
-			if int(key)<day-DAYS+1: days.erase(key)
-		book["last"] = day
+	_prune_days(book,days,day)
 	var key := str(day)
 	var entry: Dictionary = days.get(key,{})
 	days[key] = entry
