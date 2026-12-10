@@ -102,7 +102,12 @@ func _initialize() -> void:
 	assert(schedules.size()>20 and night_day>0 and leave_day>0)
 	var empty := Data.fresh_career()
 	Form.ensure(pro)["fatigue"]=0.0
-	assert(A.can_play(empty,pro,night_day,120))
+	var night_window := A.schedule(pro,night_day)
+	assert(night_window.x>night_window.y)
+	assert(A.scheduled_at(pro,night_day,night_window.x))
+	assert(A.scheduled_at(pro,night_day+1,120))
+	assert(A.scheduled_at(pro,night_day+1,night_window.y-1))
+	assert(not A.scheduled_at(pro,night_day+1,night_window.y) or A.schedule(pro,night_day+1).x<=night_window.y)
 	Form.ensure(worker)["fatigue"]=0.0
 	var at := A.schedule(worker,leave_day).x
 	for i in range(10):
