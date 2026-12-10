@@ -1,0 +1,31 @@
+extends SceneTree
+const Finish=preload("res://scripts/faceit_profile_finish.gd")
+const Badge=preload("res://scripts/faceit_level_badge.gd")
+func _initialize(): call_deferred("run")
+func run():
+	for elo in range(0,6001):
+		var p:=Finish.rank_progress(elo)
+		assert(p["level"]==Badge.level(elo))
+		assert(float(p["fraction"])>=0 and float(p["fraction"])<=1)
+		if int(p["next"])>=0:
+			assert(int(p["remaining"])>0 and Badge.level(int(p["next"]))==int(p["level"])+1)
+		else: assert(int(p["level"])==20)
+	var body:=VBoxContainer.new()
+	root.add_child(body)
+	Finish.rank_meter(body,2655,true)
+	assert(body.get_node("ProfileHudRankProgress").text=="До ур. 14: 201 ELO")
+	var n:=body.get_child_count()
+	Finish.percent_meter(body,-1.0,Finish.WARM)
+	assert(body.get_child_count()==n)
+	Finish.percent_meter(body,45.0,Finish.GREEN)
+	assert(is_equal_approx((body.get_child(n) as ProgressBar).value,0.45))
+	var image:=TextureRect.new()
+	image.custom_minimum_size=Vector2(88,88)
+	Finish.portrait(body,image)
+	assert(image.get_parent().name=="ProfileHudPortraitFrame")
+	var l:=Finish.small_label(body,"W")
+	Finish.result_badge(l,true)
+	assert(l.custom_minimum_size.x==27)
+	await process_frame
+	print("PASS: 6001 Elo values, every level boundary, progress display, missing percentage, portrait and result badge")
+	quit()
