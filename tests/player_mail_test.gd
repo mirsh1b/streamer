@@ -196,6 +196,8 @@ func _run() -> void:
 	await press("MailClose")
 	await press("MailOpen_"+str(offer["id"]))
 	assert(body.find_child("MailAccept",true,false)!=null)
+	var archive_offer := body.find_child("MailArchive",true,false) as Button
+	assert(archive_offer!=null and archive_offer.disabled and archive_offer.tooltip_text.contains("\n"))
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw

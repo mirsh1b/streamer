@@ -281,6 +281,8 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 		detail.add_child(summary)
 	var actions := HFlowContainer.new()
 	detail.add_child(actions)
+	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
+	var busy_reason: String = ui._t("Finish the current activity first.")
 	if not active.is_empty():
 		var titles := {"TRIAL":loc(ui,"Accept trial","Принять приглашение"),"OFFER":loc(ui,"Sign contract","Подписать контракт"),"INTRO":loc(ui,"Accept friendship","Принять заявку"),"MIX":loc(ui,"Join mix","Вступить в микс")}
 		var accept := button(ui,actions,str(titles[selected["kind"]]),"MailAccept",Callable(ui,"_mail_action").bind("accept",int(selected["id"])),true)
@@ -300,14 +302,19 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 					var blocked := Network.mix_reason(ui.career,active)
 					if not blocked.is_empty():
 						reason=loc(ui,"The players are unavailable or queue rules prevent joining. Try later.","Игроки заняты или правила поиска не позволяют вступить. Попробуй позже.")
-		accept.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or not reason.is_empty()
+		accept.disabled=busy or not reason.is_empty()
+		UISizes.set_button_hint(accept,busy_reason if busy else reason)
 		if not reason.is_empty():
 			var explanation: Label = ui._label(reason,12,ui.MUTED,false)
 			explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			detail.add_child(explanation)
-		button(ui,actions,loc(ui,"Decline","Отклонить"),"MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"]))).disabled=ui.match_busy or ui.activity_busy or ui.planner_running or (selected["kind"]=="INTRO" and (Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career)))
+		var decline := button(ui,actions,loc(ui,"Decline","Отклонить"),"MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"])))
+		decline.disabled=busy or (selected["kind"]=="INTRO" and (Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career)))
+		UISizes.set_button_hint(decline,busy_reason if busy else loc(ui,"Sign in to your main FACEIT account","Войди в основной аккаунт FACEIT"))
 		if selected["kind"] in ["TRIAL","OFFER"]:
 			button(ui,actions,loc(ui,"Compare / negotiate","Сравнить / обсудить условия"),"MailTransfers",Callable(ui,"_show_page").bind("CAREER")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 		elif selected["kind"]=="INTRO" and Accounts.active_id(ui.career)=="main" and Accounts.signed_in(ui.career):
 			button(ui,actions,loc(ui,"Open profile","Открыть профиль"),"MailContact",Callable(ui,"_open_profile").bind(str(selected["tag"]),"SOCIAL")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
-	button(ui,actions,loc(ui,"Restore","Вернуть во входящие") if bool(selected.get("archived",false)) else loc(ui,"Archive","В архив"),"MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"]))).disabled=not active.is_empty() or ui.match_busy or ui.activity_busy or ui.planner_running
+	var archive := button(ui,actions,loc(ui,"Restore","Вернуть во входящие") if bool(selected.get("archived",false)) else loc(ui,"Archive","В архив"),"MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"])))
+	archive.disabled=not active.is_empty() or busy
+	UISizes.set_button_hint(archive,busy_reason if busy else loc(ui,"Respond to the active offer before archiving.","Сначала ответь на действующее предложение."))

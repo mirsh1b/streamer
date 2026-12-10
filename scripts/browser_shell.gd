@@ -867,9 +867,13 @@ func _set_enabled() -> void:
 	reload.disabled = busy
 	SharedUI.set_button_hint(reload,busy_hint,tr_ui("Обновить страницу","Reload page"))
 	add.disabled = busy
+	SharedUI.set_button_hint(add,busy_hint,tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs"))
 	overflow.disabled = busy
+	SharedUI.set_button_hint(overflow,busy_hint,tr_ui("Остальные открытые вкладки","Other open tabs"))
 	address.editable = not busy
+	address.tooltip_text = busy_hint if busy else tr_ui("Внутренний адрес сайта NEXT ROUND","Internal NEXT ROUND site address")
 	go_button.disabled = busy
+	SharedUI.set_button_hint(go_button,busy_hint,tr_ui("Перейти","Go"))
 	skin_shortcut.disabled = busy
 	SharedUI.set_button_hint(skin_shortcut,busy_hint,tr_ui("Открыть торговую площадку скинов","Open skin market"))
 	notification_button.disabled = busy

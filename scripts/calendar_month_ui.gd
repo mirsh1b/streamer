@@ -1,4 +1,5 @@
 extends RefCounted
+const SharedUI = preload("res://scripts/interface_ui.gd")
 
 const INK := Color("#eef5ff")
 const MUTED := Color("#95a9bf")
@@ -32,6 +33,9 @@ static func _action(button: Button) -> void:
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",CYAN)
+	button.add_theme_color_override("font_hover_pressed_color",CYAN)
+	button.add_theme_color_override("font_focus_color",INK)
+	button.add_theme_stylebox_override("hover_pressed",button.get_theme_stylebox("pressed"))
 	var focus := _surface(Color.TRANSPARENT,CYAN,8)
 	focus.set_border_width_all(2)
 	button.add_theme_stylebox_override("focus",focus)
@@ -113,6 +117,7 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	edit.name = "CalendarEditSelected"
 	edit.text = "Изменить план  ›" if ru else "Edit plan  ›"
 	edit.disabled = busy
+	SharedUI.set_button_hint(edit,"Сначала заверши текущую активность." if ru else "Finish the current activity first.")
 	edit.custom_minimum_size.y = 34
 	_action(edit)
 	edit.pressed.connect(callback.bind(int(row["day"])))
@@ -182,6 +187,7 @@ static func _agenda(parent: Control, rows: Array, today: int, ru: bool, busy: bo
 			button.add_theme_stylebox_override("hover",agenda_hover)
 			button.add_theme_color_override("font_color",GOLD)
 			button.disabled = busy
+			SharedUI.set_button_hint(button,"Сначала заверши текущую активность." if ru else "Finish the current activity first.",button.tooltip_text)
 			button.pressed.connect(select_day.bind(day))
 			col.add_child(button)
 			shown+=1
@@ -226,6 +232,8 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	grid.add_child(button)
 	var events: PackedStringArray = row["events"]
 	button.tooltip_text = str(row["date"])+"\n"+"\n".join(events)
+	var blocked_reason := ("Сначала заверши текущую активность." if ru else "Finish the current activity first.") if busy else ("Прошедший день нельзя изменить." if ru else "Past days cannot be edited.")
+	SharedUI.set_button_hint(button,blocked_reason,button.tooltip_text)
 	var inset := _margin(button,7 if compact else 9)
 	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var body := VBoxContainer.new()
@@ -282,6 +290,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	jump.text = "Сегодня" if ru else "Today"
 	jump.custom_minimum_size = Vector2(80,34)
 	jump.disabled = busy
+	SharedUI.set_button_hint(jump,"Сначала заверши текущую активность." if ru else "Finish the current activity first.")
 	_action(jump)
 	jump.pressed.connect(callback.bind(today))
 	heading.add_child(jump)

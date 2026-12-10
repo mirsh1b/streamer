@@ -891,7 +891,8 @@ func _run() -> void:
 	_career_navigation(game,"CALENDAR")
 	assert(not game.get("clock_running"),"Opening calendar must pause running time")
 	game.call("_set_planner_days",0)
-	assert((calendar_body.find_child("CalendarStartSimulation",true,false) as Button).disabled)
+	var blocked_start := calendar_body.find_child("CalendarStartSimulation",true,false) as Button
+	assert(blocked_start.disabled and blocked_start.tooltip_text.contains("\n"))
 	game.call("_simulate_calendar_days")
 	assert(not game.get("planner_running"),"No duration must not start a simulation")
 	game.call("_select_page_section","WEEK")
@@ -919,7 +920,8 @@ func _run() -> void:
 	game.call("_process",100.0)
 	assert(int(career["day"])==selected_day and int(career["calendar"]["minute"])==selected_minute)
 	assert(not game.get("planner_running") and not game.get("activity_busy"))
-	assert(not (calendar_body.find_child("CalendarStartSimulation",true,false) as Button).disabled)
+	var available_start := calendar_body.find_child("CalendarStartSimulation",true,false) as Button
+	assert(not available_start.disabled and available_start.tooltip_text==available_start.text)
 	_press_named(calendar_body,"PlannerPreset1")
 	var plan_count := calendar_body.find_child("PlannerMatchCount",true,false) as SpinBox
 	assert(is_instance_valid(plan_count))

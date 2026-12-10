@@ -1115,6 +1115,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	map_picker_ref = map_picker
 	map_picker.custom_minimum_size = Vector2(130,32)
 	map_picker.disabled = match_busy or activity_busy
+	InterfaceUI.set_button_hint(map_picker,_t("Finish the current activity first."),_t("MAP"))
 	for map_name in VisualAssets.MAPS:
 		map_picker.add_item(map_name)
 	map_picker.select(maxi(0,VisualAssets.MAPS.find(selected_map)))
@@ -1125,14 +1126,19 @@ func _build_faceit_queue(parent: Control) -> void:
 	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
 	find_match_button.name = "FindMatch"
 	find_match_button.custom_minimum_size.y = 46
-	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career,"FACEIT").is_empty())
+	var reason := Calendar.reason(career,"FACEIT")
+	var queue_reason := _t("Finish the current activity first.") if activity_busy else (_t("Awaiting match acceptance.") if match_busy and not searching else (_t(reason) if not match_busy else ""))
+	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not reason.is_empty())
 	if not match_busy and PartySessions.break_wait_possible(career,party_ids):
 		find_match_button.disabled = true
+		if queue_reason.is_empty(): queue_reason = _t("Your party members are on a break.")
 	if not match_busy and party_ids.size()==3:
 		find_match_button.disabled = true
+		if queue_reason.is_empty(): queue_reason = _t("FOUR STACK NOT ALLOWED")
 		var warning_four := _label("FOUR STACK NOT ALLOWED",12,RED,true)
 		warning_four.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		parent.add_child(warning_four)
+	InterfaceUI.set_button_hint(find_match_button,queue_reason)
 	parent.add_child(find_match_button)
 	var condition := Form.ensure(career)
 	var day_state := Calendar.state(career)
@@ -1140,7 +1146,6 @@ func _build_faceit_queue(parent: Control) -> void:
 	fatigue_line.name = "FaceitFatigue"
 	fatigue_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(fatigue_line)
-	var reason := Calendar.reason(career,"FACEIT")
 	if not reason.is_empty() and not match_busy:
 		var warning := _label(reason,12,RED,false)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1149,11 +1154,15 @@ func _build_faceit_queue(parent: Control) -> void:
 		parent.add_child(recovery)
 		var rest := _button("REST",Callable(self,"_calendar_rest"),false)
 		rest.disabled = activity_busy or not Calendar.reason(career,"REST").is_empty()
+		InterfaceUI.set_button_hint(rest,_t("Finish the current activity first.") if activity_busy else _t(Calendar.reason(career,"REST")))
 		recovery.add_child(rest)
 		var sleep := _button("END DAY / SLEEP",Callable(self,"_calendar_sleep"),false)
 		sleep.disabled = activity_busy
+		InterfaceUI.set_button_hint(sleep,_t("Finish the current activity first."))
 		recovery.add_child(sleep)
-	match_status_label = _label(InterfaceUI.event_text(match_status,ui_language) if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча"),13,TEXT,true)
+	var queue_status := InterfaceUI.event_text(match_status,ui_language) if not match_status.is_empty() else FaceitPortal.words(self,"Ready to queue","Готов к поиску матча")
+	if find_match_button.disabled and not queue_reason.is_empty(): queue_status = queue_reason
+	match_status_label = _label(queue_status,13,RED if find_match_button.disabled and not match_busy else TEXT,true)
 	match_status_label.name = "FaceitQueueStatus"
 	match_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(match_status_label)
@@ -1403,9 +1412,11 @@ func _build_training() -> void:
 	overview.add_child(recovery)
 	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
 	rest.disabled = match_busy or activity_busy or not Calendar.reason(career, "REST").is_empty()
+	InterfaceUI.set_button_hint(rest,_t("Finish the current activity first.") if match_busy or activity_busy else _t(Calendar.reason(career,"REST")))
 	recovery.add_child(rest)
 	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
 	sleep.disabled = match_busy or activity_busy
+	InterfaceUI.set_button_hint(sleep,_t("Finish the current activity first."))
 	recovery.add_child(sleep)
 
 	# Keep cost, daily load and the real calendar restriction on the session tab.
@@ -1493,7 +1504,8 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	# Avoid six deep-copy forecasts while the calendar blocks training.
 	var forecast := Attributes.preview_training(career,category,factor) if reason.is_empty() else {"gain":0.0,"units":0.0}
 	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units",0.0))<=0.00001
-	button.tooltip_text = _t(description) if reason.is_empty() else _t(reason)+"\n"+_t(description)
+	var blocked_reason := _t("Finish the current activity first.") if match_busy or activity_busy else (_t(reason) if not reason.is_empty() else _t("Daily learning budget exhausted."))
+	InterfaceUI.set_button_hint(button,blocked_reason,button.text+"\n"+_t(description))
 	button.custom_minimum_size = Vector2(102 if wide else 0,32)
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	CyberDesign.action(button,true)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Planner = preload("res://scripts/career_planner.gd")
+const UI = preload("res://scripts/interface_ui.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 
@@ -91,14 +92,17 @@ static func build(ui, parent: Control) -> void:
 	var previous: Button = ui._button("PREVIOUS",Callable(ui,"_select_planner_day").bind(maxi(int(c["day"]),day-1)),false)
 	previous.name = "PlannerPreviousDay"
 	previous.disabled = busy or day<=int(c["day"])
+	UI.set_button_hint(previous,ui._t("Finish the current activity first.") if busy else ui._t("Current day cannot be moved back."))
 	date_row.add_child(previous)
 	var next: Button = ui._button("NEXT",Callable(ui,"_select_planner_day").bind(day+1),false)
 	next.name = "PlannerNextDay"
 	next.disabled = busy or day>=Calendar.Dates.month_bounds(int(c["day"])).y
+	UI.set_button_hint(next,ui._t("Finish the current activity first.") if busy else ui._t("No more days in this month."))
 	date_row.add_child(next)
 	var today: Button = ui._button("TODAY",Callable(ui,"_select_planner_day").bind(int(c["day"])),false)
 	today.name = "PlannerToday"
 	today.disabled = busy
+	UI.set_button_hint(today,ui._t("Finish the current activity first."))
 	date_row.add_child(today)
 	var inputs := HFlowContainer.new()
 	card.add_child(inputs)
@@ -184,14 +188,17 @@ static func build(ui, parent: Control) -> void:
 	var save_day: Button = ui._button("SAVE THIS DATE",func(): _apply(ui,day,picks,count,map_picker,extra,false),true)
 	save_day.name = "PlannerSaveDate"
 	save_day.disabled = busy
+	UI.set_button_hint(save_day,ui._t("Finish the current activity first."))
 	actions.add_child(save_day)
 	var save_week: Button = ui._button("REPEAT EVERY WEEK",func(): _apply(ui,day,picks,count,map_picker,extra,true),false)
 	save_week.name = "PlannerSaveWeek"
 	save_week.disabled = busy
+	UI.set_button_hint(save_week,ui._t("Finish the current activity first."))
 	actions.add_child(save_week)
 	var reset: Button = ui._button("USE WEEKLY PLAN",Callable(ui,"_clear_planner_day").bind(day),false)
 	reset.name = "PlannerResetDate"
 	reset.disabled = busy
+	UI.set_button_hint(reset,ui._t("Finish the current activity first."))
 	actions.add_child(reset)
 	card.add_child(ui._label("Тренировки → DM → 1 на 1 → FACEIT. Отдых и клубные матчи имеют приоритет." if ui.ui_language=="ru" else "Training → DM → 1v1 → FACEIT. Rest and club fixtures take priority.",12,ui.MUTED,false))
 
@@ -221,6 +228,7 @@ static func build_simulation(ui, parent: Control) -> void:
 		var preset: Button = ui._button("%d" % value,func(): days.value=value,false)
 		preset.name = "PlannerPreset" + str(value)
 		preset.disabled = busy
+		UI.set_button_hint(preset,ui._t("Finish the current activity first."),("%d дн." if ru else "%d days")%value)
 		line.add_child(preset)
 	var status: Label = ui._label("",14,ui.ACCENT,true)
 	status.name = "CalendarSimulationStatus"
