@@ -78,9 +78,10 @@ static func letter_style(tint: Color, fresh: bool, hover: bool = false) -> Style
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#172638") if hover else (Color("#142131") if fresh else Color("#101a26"))
 	style.border_color = tint if hover else Color("#263c4f").lerp(tint,0.32 if fresh else 0.0)
-	style.set_border_width_all(1)
-	style.border_width_left = 3 if fresh else 1
-	style.set_corner_radius_all(7)
+	style.set_border_width_all(0)
+	style.border_width_bottom=1
+	style.border_width_left = 3 if fresh else 0
+	style.set_corner_radius_all(2)
 	style.content_margin_left=8
 	style.content_margin_right=8
 	style.content_margin_top=5
@@ -116,35 +117,31 @@ static func build(ui,parent: Control) -> void:
 			continue
 		pending_offers += int(m.get("kind","") in ["TRIAL","OFFER"])
 		pending_network += int(is_connection(m))
-	var summary := HFlowContainer.new()
-	summary.add_theme_constant_override("h_separation",8)
-	summary.add_theme_constant_override("v_separation",6)
-	box.add_child(summary)
-	box.move_child(summary,0)
-	for spec in [[loc(ui,"UNREAD","НЕПРОЧИТАННЫЕ"),unread,"message"],[loc(ui,"OFFERS","ПРЕДЛОЖЕНИЯ"),pending_offers,"contract"],[loc(ui,"CONNECTIONS","СВЯЗИ"),pending_network,"network"]]:
-		var tint := letter_tint(str(spec[2]))
-		var tile := PanelContainer.new()
-		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size.x=150
-		var skin := letter_style(tint,true)
-		skin.bg_color=Color("#142131").lerp(tint,0.045)
-		skin.set_content_margin_all(10)
-		tile.add_theme_stylebox_override("panel",skin)
-		summary.add_child(tile)
-		var tile_row := HBoxContainer.new()
-		tile_row.add_theme_constant_override("separation",10)
-		tile.add_child(tile_row)
-		var art := TextureRect.new()
-		art.texture=letter_icon(str(spec[2]))
-		art.custom_minimum_size=Vector2(34,34)
-		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tile_row.add_child(art)
-		var values := VBoxContainer.new()
-		values.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile_row.add_child(values)
-		values.add_child(ui._label(str(spec[0]),11,tint,true))
-		values.add_child(ui._label(str(spec[1]),24,ui.TEXT,true))
+	# Mail is an editorial list, not a dashboard of interchangeable KPI cards.
+	var masthead := HFlowContainer.new()
+	masthead.add_theme_constant_override("h_separation",16)
+	masthead.add_theme_constant_override("v_separation",4)
+	box.add_child(masthead)
+	box.move_child(masthead,0)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",1)
+	masthead.add_child(identity)
+	identity.add_child(ui._label(loc(ui,"CAREER CORRESPONDENCE","КАРЬЕРНАЯ ПЕРЕПИСКА"),11,Color("#a994f5"),true))
+	identity.add_child(ui._label(loc(ui,"Mailbox","Почта"),29,ui.TEXT,true))
+	var count_line := ui._label(loc(ui,"%d unread · %d offers · %d connections","Новых: %d · Предложений: %d · Связей: %d")%[unread,pending_offers,pending_network],13,ui.MUTED,false)
+	count_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	identity.add_child(count_line)
+	var emblem := TextureRect.new()
+	emblem.texture=letter_icon("message")
+	emblem.custom_minimum_size=Vector2(48,48)
+	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	masthead.add_child(emblem)
+	var rule := HSeparator.new()
+	box.add_child(rule)
+	box.move_child(rule,1)
 	for spec in [["ALL","Входящие","Inbox"],["UNREAD","Непрочитанные","Unread"],["OFFERS","Предложения","Offers"],["NETWORK","Связи","Connections"],["ARCHIVE","Архив","Archive"]]:
 		var caption := loc(ui,str(spec[2]),str(spec[1]))
 		if spec[0]=="UNREAD" and unread>0: caption += " (%d)"%unread
