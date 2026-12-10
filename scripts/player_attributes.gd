@@ -765,49 +765,34 @@ static func train_role(profile: Dictionary, role: String, intensity: float = 1.0
 	_player_growth(profile, data, "ROLE", ROLE_KEYS[role], 0.0, intensity)
 	profile["skill"] = overall(data)
 
-static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
+# Autonomous practice is a 30-minute role drill, not a second growth formula.
+# A 90-minute manual drill earns the same credit per minute.
+static func train_npc(profile: Dictionary, role: String, intensity: float, activity_day: int = -2147483648) -> void:
 	var data := ensure(profile)
-	_note_training(data, 1.0)
-	var quality := Injuries.practice_factor(Injuries.condition(profile))
-	_improve(data, ROLE_KEYS.get(role, MENTAL), gain * quality)
-	# Rare prospects also train fundamentals outside their primary role.
-	# For new prodigies, accelerated early growth is still subject to age,
-	# individual caps, motivation, injury and actual training frequency.
-	if data["talent_class"] in ["TALENT","PRODIGY"]:
-		var broad := gain*0.22
-		if profile.has("debut_day") and data["talent_class"]=="PRODIGY" and float(data["age_exact"])<26.0:
-			broad+=gain*1.1*clampf((age_ceiling(data)-overall(data))/25.0,0.0,1.0)
-		_improve(data,MECHANICS+MENTAL,broad*quality)
-	if data.has("prospect_rust"): _recover_prospect_rust(profile,data,quality)
+	var credit := _player_growth(profile,data,"ROLE",ROLE_KEYS.get(role,MENTAL),0.0,intensity,activity_day,30.0/90.0)
+	if credit>0.0 and data.has("prospect_rust"):
+		_recover_prospect_rust(profile,data,practice_quality(profile))
 	profile["skill"] = overall(data)
 
 # Short aim duels improve mechanics, not tactical/communication skills or map knowledge.
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 
-static func practice_aim(profile: Dictionary, mode: String) -> void:
+static func practice_aim(profile: Dictionary, mode: String, activity_day: int = -2147483648) -> void:
 	var data := ensure(profile)
 	var keys: Array = {"RIFLE": ["aim", "spray", "crosshair"], "PISTOL": ["aim", "movement", "reaction"], "AWP": ["aim", "reaction", "crosshair"]}.get(mode, ["aim"])
-	_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
+	var day := int(data["age_day"]) if activity_day == -2147483648 else activity_day
+	_player_growth(profile, data, "AIM_DUEL", keys, 0.0,1.0,day)
 	if not bool(data["is_player"]):
-		AdaptiveTraining.practice(profile,int(data.get("age_day",1)),15)
+		AdaptiveTraining.practice(profile,day,15)
 	profile["skill"] = overall(data)
 
 
-# DM consumes the same bounded learning ledger as all other activities.
+# Both manual DM steps and autonomous DM segments settle the same three-minute unit.
+# The NPC caller reuses the already validated development dictionary for a batch.
+static func practice_dm_credit(profile: Dictionary,data: Dictionary,keys: Array,quality: float,activity_day: int,unit_scale: float = 1.0) -> void:
+	_player_growth(profile,data,"DEATHMATCH",keys,0.0,quality,activity_day,unit_scale)
+
 static func practice_dm(profile: Dictionary, keys: Array, quality: float) -> Dictionary:
 	var data := ensure(profile)
-	_player_growth(profile,data,"DEATHMATCH",keys,0.0,quality)
-	return progress_state(data)["last"].get("attributes",{}).duplicate(true)
-
-# NPC DM is capped by the server ledger and only develops mechanical skills.
-# Respect the same age, talent ceilings and injury quality as regular training.
-static func practice_dm_npc(profile: Dictionary,keys: Array,windows: float) -> void:
-	var data := ensure(profile)
-	var mechanical := []
-	for key in keys:
-		if key in MECHANICS and not key in mechanical:
-			mechanical.append(key)
-	if mechanical.is_empty() or windows<=0.0:
-		return
-	_improve(data,mechanical,0.08*windows*practice_quality(profile)*Injuries.practice_factor(Injuries.condition(profile)))
-	profile["skill"] = overall(data)
+	practice_dm_credit(profile,data,keys,quality,int(data["age_day"]))
+	return data["practice_v2"]["last"].get("attributes",{}).duplicate(true)

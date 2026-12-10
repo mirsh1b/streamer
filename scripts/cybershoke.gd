@@ -386,6 +386,12 @@ static func npc_minutes(p: Dictionary,day: int) -> int:
 	var ledger: Dictionary = p.get("dm_practice",{}) if p.get("dm_practice",{}) is Dictionary else {}
 	return int(ledger.get("minutes",0)) if int(ledger.get("day",-1))==day else 0
 
+# Same fatigue/strain per three-minute DM step for every physical player.
+static func _dm_condition_load(form: Dictionary,minutes: int) -> void:
+	var units := float(minutes)/float(STEP)
+	form["fatigue"] = minf(100.0,float(form["fatigue"])+0.8*units)
+	form["strain"] = minf(60.0,Form.strain(form)+0.08*units)
+
 static func _npc_load(p: Dictionary,weapon: String,style: String,day: int,minutes: int,opponents: int) -> void:
 	if minutes<=0 or opponents<1:
 		return
@@ -393,9 +399,20 @@ static func _npc_load(p: Dictionary,weapon: String,style: String,day: int,minute
 	var credit := mini(minutes,maxi(0,NPC_DM_LIMIT-before))
 	p["dm_practice"] = {"day":day,"minutes":mini(NPC_DM_LIMIT,before+minutes)}
 	var form := Form.ensure(p)
-	form["fatigue"] = minf(100.0,float(form["fatigue"])+float(minutes)*0.16)
+	var data: Dictionary = Attributes.ensure(p) if credit>0 and opponents>=2 else {}
+	var keys := focus(weapon,style)
+	var quality := clampf(float(opponents)/10.0,0.65,1.0)
+	var remaining := minutes
+	var practice_remaining := credit
+	while remaining>0:
+		var step := mini(STEP,remaining)
+		_dm_condition_load(form,step)
+		if practice_remaining>0 and not data.is_empty():
+			var trained := mini(step,practice_remaining)
+			Attributes.practice_dm_credit(p,data,keys,quality,day,float(trained)/float(STEP))
+			practice_remaining-=trained
+		remaining-=step
 	if credit>0 and opponents>=2:
-		Attributes.practice_dm_npc(p,focus(weapon,style),float(credit)/15.0*clampf(float(opponents)/10.0,0.65,1.0))
 		TrainingPlan.practice(p,day,credit,true)
 
 static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
@@ -1289,8 +1306,7 @@ static func train_step(c: Dictionary) -> bool:
 	by_weapon[weapon] = weapon_stat
 	active["weapon_stats"] = by_weapon
 	var form := Form.ensure(c)
-	form["fatigue"] = minf(100.0,float(form["fatigue"])+0.8)
-	form["strain"] = minf(60.0,Form.strain(form)+0.08)
+	_dm_condition_load(form,STEP)
 	if opponents>=2:
 		var gains := Attributes.practice_dm(c,focus(str(active["weapon"]),str(active["style"])),clampf(float(opponents)/10.0,0.65,1.0))
 		for key in gains:

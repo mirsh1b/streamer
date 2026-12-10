@@ -69,6 +69,8 @@ func _match_parity() -> void:
 	for map_name in A.MAPS: hd["maps"][map_name]=30.0
 	hd["potential"]=99.0
 	hd["start_ceiling"]=70.0
+	# Equal effective map/attribute caps: control for individual potential.
+	hd["talent_class"]="ORDINARY"
 	var npc: Dictionary = human.duplicate(true)
 	npc["id"]="npc_987654321"
 	npc["matches"]=0
@@ -101,5 +103,20 @@ func _match_parity() -> void:
 	A.practice(npc,"MIRAGE","RIFLER",1.0,true,"FACEIT",24,32)
 	assert(float(nd["attributes"]["aim"])>float(capped["aim"]))
 	var persisted: Dictionary=JSON.parse_string(JSON.stringify(npc))
-	assert(A.ensure(persisted)["practice_v2"]==nd["practice_v2"])
+	var loaded: Dictionary = A.ensure(persisted)["practice_v2"]
+	assert(int(loaded["day"])==32 and is_equal_approx(float(loaded["used"]),float(nd["practice_v2"]["used"])))
+	assert(int(loaded["counts"]["FACEIT"])==int(nd["practice_v2"]["counts"]["FACEIT"]))
+	# Training, aim and DM all consume the same daily budget, not separate farms.
+	A.train_npc(npc,"RIFLER",1.0,32)
+	assert(nd["practice_v2"]["sources"].has("ROLE"))
+	A.practice_aim(npc,"RIFLE",32)
+	assert(nd["practice_v2"]["sources"].has("AIM_DUEL"))
+	A.practice_dm_credit(npc,nd,["aim","spray"],1.0,32)
+	assert(nd["practice_v2"]["sources"].has("DEATHMATCH"))
+	assert(is_equal_approx(float(nd["practice_v2"]["used"]),0.8+0.9/3.0+0.18+0.045))
+	for i in range(50): A.train_npc(npc,"RIFLER",1.0,32)
+	assert(is_equal_approx(float(nd["practice_v2"]["used"]),A.DAILY_PRACTICE_LIMIT))
+	var full: Dictionary=nd["attributes"].duplicate(true)
+	A.practice_dm_credit(npc,nd,["aim"],1.0,32)
+	assert(nd["attributes"]==full,"DM bypassed the shared daily practice budget")
 	print("PASS: player/NPC identical match learning, 90 maps over 30 days, overflow, persistence; OVR gain=",delta)
