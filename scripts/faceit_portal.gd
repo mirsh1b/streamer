@@ -228,7 +228,7 @@ static func avatars(ui) -> void:
 		button.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 		grid.add_child(button)
 
-static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
+static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String = "", club_name: String = "") -> void:
 	var card := panel(ui,ui.page_container)
 	card.name = "FaceitProfileBanner"
 	var compact: bool = ui.get_viewport_rect().size.y<820.0
@@ -281,6 +281,12 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 		add.disabled = ui.match_busy or ui.activity_busy or (not friend and status != "PENDING" and not reason.is_empty())
 		add.tooltip_text = ui._t(reason) if not reason.is_empty() else ui._t(Rules.impression_label(ui.career,id))
 		buttons.add_child(add)
+	if not club_tag.is_empty() and not club_name.is_empty():
+		var team_link: Button = orange_button(ui,club_name+"  ↗",Callable(ui,"_open_club_page").bind(club_tag),false)
+		team_link.name = "FaceitProfileTeamLink"
+		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
+		team_link.tooltip_text = words(ui,"Open club profile","Открыть страницу команды")
+		buttons.add_child(team_link)
 	for control in buttons.get_children():
 		if control is Button: control.custom_minimum_size.y = 28 if compact else 32
 	if ui.get_viewport_rect().size.x>=1000.0:

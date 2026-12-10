@@ -125,7 +125,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		team_link.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		team_link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		team_link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open
+		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
 		team_link.tooltip_text = localized_text(ui,"Open club profile","Открыть страницу команды")
 		affiliation.add_child(team_link)
 	else:

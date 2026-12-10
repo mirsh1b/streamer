@@ -936,13 +936,8 @@ static func profile(ui) -> void:
 	var development := Attributes.ensure(p)
 	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL"))
 	if ui.faceit_workspace:
-		Portal.profile_banner(ui,p,rank)
 		var club_tag := ProfileLayout.club_tag(ui.career,p)
-		if not club_tag.is_empty():
-			var team_link: Button = ui._button(ProfileLayout.club_name(club_tag)+"  ↗",Callable(ui,"_open_club_page").bind(club_tag),false)
-			team_link.name = "FaceitProfileTeamLink"
-			team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open
-			ui.page_container.add_child(team_link)
+		Portal.profile_banner(ui,p,rank,club_tag,ProfileLayout.club_name(club_tag) if not club_tag.is_empty() else "")
 
 	else:
 		if Accounts.signed_in(ui.career):
