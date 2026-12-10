@@ -1,5 +1,6 @@
 extends SceneTree
 const ContractView=preload("res://scripts/darknet_contract_panel.gd")
+const EloChart=preload("res://scripts/darknet_contract_chart.gd")
 func _initialize()->void:
 	call_deferred("_run")
 func _run()->void:
@@ -13,7 +14,7 @@ func _run()->void:
 					assert(m["expected"]<=goal)
 					if earned>=goal: assert(m["pace"]=="MIN_MAPS")
 					count+=1
-	var row: Dictionary={"start":1800,"target":2000,"accepted":1,"deadline":31,"escrow":14,"recent_results":[{"day":9,"delta":25},{"day":9,"delta":-25}],"work_shift":{"day":10,"planned_minutes":360}}
+	var row: Dictionary={"start":1800,"target":2000,"accepted":1,"deadline":31,"escrow":14,"recent_results":[{"day":9,"delta":25,"elo":1850},{"day":9,"delta":-25,"elo":1825}],"work_shift":{"day":10,"planned_minutes":360}}
 	var progress: Dictionary={"status":"ACTIVE","maps":12,"elo":1850,"achieved":50,"refund":11,"payable":3}
 	assert(ContractView.metrics(row,progress,10)["pace"]=="BEHIND")
 	assert(ContractView.metrics(row,progress,10)["shift_minutes"]==360)
@@ -23,6 +24,10 @@ func _run()->void:
 	await process_frame
 	assert(panel.find_child("DarknetEloProgress",true,false).value==50)
 	assert(panel.find_child("DarknetTimeProgress",true,false).value==9)
+	var chart:=panel.find_child("DarknetEloChart",true,false)
+	assert(chart.series.size()==2 and chart.series[0]["elo"]==1825 and chart.series[1]["elo"]==1850)
+	assert(EloChart.samples([{"delta":25},null]).is_empty())
+	assert(EloChart.bounds([{"elo":1850}],1850)==Vector2i(1825,1875))
 	panel.setup(row,progress,10,false,"en")
 	await process_frame
 	assert(panel.find_child("DarknetMapProgress",true,false).value==3)

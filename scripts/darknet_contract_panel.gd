@@ -1,5 +1,6 @@
 extends VBoxContainer
 # Shared read-only contract view. It never simulates matches or changes money.
+const EloChart = preload("res://scripts/darknet_contract_chart.gd")
 const BG := Color("#12141b")
 const EDGE := Color("#343a48")
 const TEXT := Color("#eef1f7")
@@ -128,6 +129,11 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 	if recent.is_empty():
 		_label(self,_tr("Нет записей с момента обновления. Старые результаты не подменяются.","No entries since the update. Older results are not fabricated."),12,MUTED)
 	else:
+		if not EloChart.samples(recent).is_empty():
+			var chart:=EloChart.new()
+			add_child(chart)
+			chart.setup(recent,int(row.get("target",0)))
+			_label(self,_tr("ELO по засчитанным матчам · пунктир — цель · числа снизу — игровые дни","Elo from credited maps · dashed line = target · bottom labels = game days"),11,MUTED)
 		var chips:=_flow(self)
 		for entry in recent.slice(0,6):
 			var delta:=int(entry.get("delta",0))
