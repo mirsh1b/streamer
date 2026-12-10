@@ -102,14 +102,14 @@ static func _return(s: Dictionary,id: String,amount: int) -> bool:
 
 static func buy(c: Dictionary, id: String) -> bool:
 	var s := state(c)
-	var ids := clean(s["own"])
+	var ids := Cases.account_inventory(c)
+	if Cases.account_uid(c).is_empty(): return false
 	var price := price_in(s,id)
 	if price<=0 or ids.has(id) or ids.size()>=MAX_ITEMS or wallet(c)<price: return false
 	if not _take(s,id,price): return false
 	var pro: Dictionary = c["pro_career"]
 	pro["balance"] = wallet(c)-price
 	ids.append(id)
-	s["own"] = ids
 	_record(s,int(c.get("day",1)),"you",id,price,true)
 	return true
 
@@ -117,25 +117,25 @@ static func buy(c: Dictionary, id: String) -> bool:
 # It is not a market sale and must never manufacture trading volume.
 static func grant_drop(c: Dictionary,id: String) -> bool:
 	var s := state(c)
-	var ids := clean(s["own"])
+	var ids := Cases.account_inventory(c)
+	if Cases.account_uid(c).is_empty(): return false
 	if item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS or int(s["stock"].get(id,0))<=0:
 		return false
 	s["stock"][id] = int(s["stock"][id])-1
 	ids.append(id)
-	s["own"] = ids
 	return true
 
 static func sell(c: Dictionary, id: String) -> bool:
 	var s := state(c)
-	var ids := clean(s["own"])
+	var ids := Cases.account_inventory(c)
+	if Cases.account_uid(c).is_empty(): return false
 	var price := floori(float(price_in(s,id))*0.95)
 	if not ids.has(id) or not _return(s,id,price): return false
 	if not c.get("pro_career") is Dictionary: c["pro_career"] = {}
 	var pro: Dictionary = c["pro_career"]
 	pro["balance"] = wallet(c)+price
 	ids.erase(id)
-	s["own"] = ids
-	s["player_listings"].erase(id)
+	if Cases.account_uid(c)=="faceit_you_main": s["player_listings"].erase(id)
 	_record(s,int(c.get("day",1)),"you",id,price,false)
 	return true
 
