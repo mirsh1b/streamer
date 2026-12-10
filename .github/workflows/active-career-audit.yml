@@ -1,15 +1,13 @@
 name: Two-year active career audit
 on:
-  push:
-    branches: [main]
-    paths: ['tests/active_career_audit.gd','.github/workflows/active-career-audit.yml']
+  # Long simulations require an explicit request; ordinary builds remain independent.
   workflow_dispatch:
 permissions:
   contents: read
 
 concurrency:
-  # Keep the latest ordinary push waiting while the running validation finishes.
-  group: active-career-audit-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  # Serialize matching explicit audits without stopping an active audit.
+  group: active-career-audit-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

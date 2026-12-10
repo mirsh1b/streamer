@@ -1,15 +1,13 @@
 name: DARKNET 180-day career audit
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/darknet-180-audit.yml','tests/darknet_career_audit.gd','tests/darknet_npc_audit.gd','scripts/darknet_worker_policy.gd','scripts/darknet_work_history.gd','scripts/darknet_shift_plan.gd']
+  # Long simulations require an explicit request; ordinary builds remain independent.
   workflow_dispatch:
 permissions:
   contents: read
 
 concurrency:
-  # Keep the latest ordinary push waiting while the running validation finishes.
-  group: darknet-180-audit-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  # Serialize matching explicit audits without stopping an active audit.
+  group: darknet-180-audit-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

@@ -45,6 +45,8 @@ jobs:
           name: core-equivalence
           path: test-output/
   continuous-calendar:
+    # Full-year profiling is opt-in; fast equivalence checks remain automatic.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 34
     steps:

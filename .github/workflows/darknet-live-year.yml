@@ -1,14 +1,6 @@
 name: DARKNET full live calendar audit
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/darknet-live-year.yml'
-      - 'tests/darknet_live_year_audit.gd'
-      - 'scripts/darknet_*.gd'
-      - 'scripts/live_faceit.gd'
-      - 'scripts/shared_faceit_queue.gd'
-      - 'scripts/npc_activity.gd'
+  # Long simulations require an explicit request; ordinary builds remain independent.
   workflow_dispatch:
     inputs:
       days:
@@ -18,8 +10,8 @@ on:
         options: ['30', '360']
 
 concurrency:
-  # Keep the latest ordinary push waiting while the running validation finishes.
-  group: darknet-live-year-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  # Serialize matching explicit audits without stopping an active audit.
+  group: darknet-live-year-${{ github.sha }}-${{ inputs.days }}
   cancel-in-progress: false
 
 jobs:

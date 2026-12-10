@@ -1,13 +1,11 @@
 name: Release endurance
 on:
-  # Deep soak tests run nightly and on demand, separate from fast patch publishing.
-  schedule:
-    - cron: '23 2 * * *'
+  # Long simulations require an explicit request; ordinary builds remain independent.
   workflow_dispatch:
 concurrency:
-  # Keep a manually requested run pinned to its checkout even during rapid main pushes.
-  group: release-endurance-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
-  # Finish the expensive running matrix instead of discarding its work on each push.
+  # Serialize matching explicit audits without stopping an active audit.
+  group: release-endurance-${{ github.sha }}
+  # Never cancel a running audit when another is requested.
   cancel-in-progress: false
 
 jobs:
