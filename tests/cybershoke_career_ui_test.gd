@@ -61,21 +61,54 @@ func _run() -> void:
 			entry["departure_bucket"]=999999
 			rows.append(entry)
 		s["servers"][0]["rows"]=rows
-		for i in range(4):
-			DM._simulate(c,0,15,DM.stamp(c)+15)
-			Calendar.state(c)["minute"]+=15
-	assert(CareerDM.ladder(s,1).size()==12)
+		s["servers"][0]["last"]=DM.stamp(c)
+		if day<16:
+			Calendar.state(c)["energy"]=100
+			Form.ensure(c)["fatigue"]=0.0
+			assert(DM.join(c,0,"AK-47","TAP"))
+			for i in range(10):
+				assert(DM.train_step(c))
+				DM._simulate(c,0,3,DM.stamp(c)+3)
+				Calendar.state(c)["minute"]+=3
+			assert(DM.finish(c)["minutes"]==30)
+			for i in range(2):
+				DM._simulate(c,0,15,DM.stamp(c)+15)
+				Calendar.state(c)["minute"]+=15
+		else:
+			for i in range(4):
+				DM._simulate(c,0,15,DM.stamp(c)+15)
+				Calendar.state(c)["minute"]+=15
+	assert(DM.personal(c)["minutes"]==120)
+	assert(CareerDM.ladder(s,1).size()==13)
 	game.call("_dm_open_platform_profile",who)
 	await process_frame
 	assert(body.find_child("DMProfilePicker",true,false) is OptionButton)
 	assert(body.find_child("DMProfileHistory",true,false) is Tree)
 	assert(body.find_child("DMProfileChart",true,false)!=null)
 	await _snap("dm-career-profile")
+	var profile_search := body.find_child("DMProfileSearch",true,false) as LineEdit
+	profile_search.text="__no_such_dm_player__"
+	profile_search.text_changed.emit(profile_search.text)
+	await process_frame
+	assert(body.find_child("DMProfileChart",true,false)==null)
+	profile_search.text=""
+	profile_search.text_changed.emit("")
+	await process_frame
+	assert(body.find_child("DMProfileChart",true,false)!=null)
 	game.call("_dm_tab","SEASON")
 	await process_frame
 	var board := body.find_child("DMSeasonBoard",true,false) as Tree
-	assert(board!=null and board.get_root().get_child_count()==12)
+	assert(board!=null and board.get_root().get_child_count()==13)
 	await _snap("dm-career-season")
+	var season_search := body.find_child("DMSeasonSearch",true,false) as LineEdit
+	season_search.text=who
+	season_search.text_changed.emit(who)
+	assert(board.get_root().get_child_count()==1)
+	board.get_root().get_first_child().select(0)
+	board.item_activated.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("dm_tab")=="PROFILES" and str(game.get_meta("dm_platform_profile"))==who)
 	game.call("_dm_tab","COACH")
 	await process_frame
 	Contracts.state(c)["balance"]=150

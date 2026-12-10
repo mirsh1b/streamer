@@ -1340,6 +1340,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
 	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",326)
 	studio_tree(tree)
+	tree.select_mode=Tree.SELECT_ROW
 	tree.set_column_expand(0,false)
 	tree.set_column_custom_minimum_width(0,50)
 	var render := func():
@@ -1362,6 +1363,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			var values := [i+1,r["name"],member,a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"]]
 			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
 			item.set_metadata(0,id)
+			for col in range(tree.columns): item.set_selectable(col,true)
 			item.set_icon(1,Art.account_avatar(ui.career,id))
 			item.set_icon_max_width(1,25)
 			item.set_custom_color(6,STUDIO_MINT)
