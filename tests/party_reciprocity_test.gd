@@ -71,7 +71,10 @@ func _initialize() -> void:
 	assert(received,"Active friend never returned an invitation")
 	assert(Memory.recent(state,id,"incoming",int(c["day"]))==1)
 	assert(Memory.recent(state,id,"accepted",int(c["day"]))==1)
+	# Registration is paid; supply exactly the fee without bypassing the debit.
+	c["pro_career"]["balance"]=100
 	assert(Accounts.create(c,"ReciprocityAlt"))
+	assert(int(c["pro_career"]["balance"])==0)
 	assert(Rules.social(c)["party_reciprocity"].is_empty())
 	assert(Accounts.switch(c,"main"))
 	state=Rules.social(c)
