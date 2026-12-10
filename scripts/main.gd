@@ -177,6 +177,9 @@ var planner_target_day := 0
 var planner_step_name := ""
 var planner_drafts: Dictionary = {}
 var planner_running := false
+var planner_profile: Dictionary = {}
+var planner_pending_page := ""
+var planner_pending_site := ""
 var planner_cancel := false
 var calendar_start_stamp := ""
 var room_quick_sim := false
@@ -820,7 +823,13 @@ func _sync_faceit_shell() -> void:
 
 
 func _open_career_page(page_id: String) -> void:
-	if match_busy or activity_busy or planner_running:
+	if planner_running:
+		if page_id != "CALENDAR":
+			planner_pending_page = page_id
+			planner_pending_site = ""
+			_cancel_calendar_simulation()
+		return
+	if match_busy or activity_busy:
 		return
 	# Explicit career navigation must never inherit an embedded site session.
 	if faceit_workspace and page_id!="FACEIT":
@@ -3677,7 +3686,7 @@ func _refresh_clock() -> void:
 	for node in nav_buttons.values():
 		var nav_button := node as Button
 		if is_instance_valid(nav_button):
-			nav_button.disabled = navigation_locked
+			nav_button.disabled = navigation_locked and not planner_running
 	if is_instance_valid(career_sidebar):
 		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
 		if is_instance_valid(main_menu):
@@ -3787,21 +3796,31 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	excluded.append_array(party_ids)
-	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()))
+	var started := Time.get_ticks_usec()
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile)
+	planner_profile["calendar_us"] = int(planner_profile.get("calendar_us",0))+Time.get_ticks_usec()-started
+	started = Time.get_ticks_usec()
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
+	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started
 
 
 func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: SceneTree = null) -> void:
+	var started := Time.get_ticks_usec()
 	var dm_occupied := DM.advance(career,start,minutes,excluded)
+	if planner_running:
+		planner_profile["dm_us"] = int(planner_profile.get("dm_us",0))+Time.get_ticks_usec()-started
+	started = Time.get_ticks_usec()
 	var reserved := excluded.duplicate()
 	reserved.append_array(dm_occupied)
 	if tree != null:
 		await live_world.advance(career,start,minutes,reserved,tree)
 	else:
 		live_world.advance(career,start,minutes,reserved)
+	if planner_running:
+		planner_profile["live_us"] = int(planner_profile.get("live_us",0))+Time.get_ticks_usec()-started
 
 
 func _build_clock_controls(parent: Control, global: bool = false) -> void:
@@ -3878,9 +3897,14 @@ func _refresh_time_controls() -> void:
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_toggle_buttons.remove_at(index)
 			continue
-		button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
-		button.tooltip_text = button.text
-		button.disabled = busy or (not room_clock and night and not running)
+		if planner_running:
+			button.text = ("СОХРАНЕНИЕ" if planner_step_name=="SAVE" else ("ОСТАНОВКА" if planner_cancel else "СТОП")) if ui_language=="ru" else ("SAVING" if planner_step_name=="SAVE" else ("STOPPING" if planner_cancel else "STOP"))
+			button.tooltip_text = "Завершить текущую активность и сохранить" if ui_language=="ru" else "Finish current activity and save"
+			button.disabled = planner_cancel
+		else:
+			button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
+			button.tooltip_text = button.text
+			button.disabled = busy or (not room_clock and night and not running)
 	for index in range(clock_speed_buttons.size()-1,-1,-1):
 		var button := clock_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
@@ -4039,7 +4063,10 @@ func _process(delta: float) -> void:
 
 
 func _toggle_clock() -> void:
-	if not startup_complete or activity_busy or planner_running:
+	if planner_running:
+		_cancel_calendar_simulation()
+		return
+	if not startup_complete or activity_busy:
 		return
 	if _playing_room():
 		if not room_quick_sim:
@@ -4077,11 +4104,11 @@ func _timed_activity(kind: String, minutes: int) -> void:
 		_refresh_clock()
 
 
-func _finish_activity() -> void:
+func _finish_activity(save_result: int = -1) -> void:
 	activity_busy = false
 	activity_name = ""
 	activity_progress = 0
-	var saved := SaveManager.stage_career(career)
+	var saved := SaveManager.stage_career(career) if save_result<0 else save_result==1
 	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
 	activity_return_page = ""
 	_show_page(destination)
@@ -4237,7 +4264,9 @@ func _refresh_planner_controls() -> void:
 		if planner_running:
 			var done := clampi(day-planner_start_day,0,planner_target_day-planner_start_day)
 			status.text = ("%d / %d дней · %s" if ru else "%d / %d days · %s") % [done,planner_target_day-planner_start_day,Calendar.stamp(career)]
-			if planner_cancel:
+			if planner_step_name=="SAVE":
+				status.text += " · " + ("Сохранение на диск" if ru else "Saving to disk")
+			elif planner_cancel:
 				status.text += " · " + ("Остановка после текущей активности" if ru else "Stopping after current activity")
 			elif not planner_step_name.is_empty():
 				status.text += " · " + _t(planner_step_name)
@@ -4254,10 +4283,18 @@ func _refresh_planner_controls() -> void:
 		stop.disabled = not planner_running or planner_cancel
 
 
+func _request_planner_site(site: String) -> void:
+	if planner_running:
+		planner_pending_site = site
+		planner_pending_page = ""
+		_cancel_calendar_simulation()
+
+
 func _cancel_calendar_simulation() -> void:
 	if planner_running:
 		planner_cancel = true
 		_refresh_planner_controls()
+		_refresh_time_controls()
 
 
 func _simulate_calendar_days() -> void:
@@ -4277,6 +4314,10 @@ func _simulate_calendar_days() -> void:
 		return
 	planner_running = true
 	planner_cancel = false
+	planner_profile = {"calendar_us":0,"midnight_us":0,"dm_us":0,"live_us":0,"social_us":0,"checkpoint_submit_us":0}
+	planner_pending_page = ""
+	planner_pending_site = ""
+	var run_started := Time.get_ticks_usec()
 	activity_busy = true
 	activity_return_page = "CALENDAR"
 	activity_name = "SIMULATE DAYS"
@@ -4299,10 +4340,28 @@ func _simulate_calendar_days() -> void:
 		# A planner step is fully settled: checkpoint only if the wall-clock timer is due.
 		if Time.get_ticks_msec() >= next_autosave_ms or SaveManager.retry_due():
 			Planner.report(career,before,days,true)
+			var checkpoint_started := Time.get_ticks_usec()
 			_periodic_checkpoint()
+			planner_profile["checkpoint_submit_us"] = int(planner_profile["checkpoint_submit_us"])+Time.get_ticks_usec()-checkpoint_started
 		_refresh_clock()
 		await get_tree().process_frame
 	Planner.report(career,before,days,int(career["day"])<target)
+	# Only settled activities reach this point. Keep the planner lock until
+	# the newest immutable checkpoint has reached disk, without blocking frames.
+	planner_cancel = true
+	planner_step_name = "SAVE"
+	_refresh_planner_controls()
+	_refresh_time_controls()
+	await get_tree().process_frame
+	var save_started := Time.get_ticks_usec()
+	var final_saved := SaveManager.queue_social_save(career)
+	if final_saved:
+		final_saved = await SaveManager.flush_queued_saves()
+	planner_profile["final_save_us"] = Time.get_ticks_usec()-save_started
+	planner_profile["total_us"] = Time.get_ticks_usec()-run_started
+	planner_profile["days"] = int(career["day"])-int(before["day"])
+	planner_profile["saved"] = final_saved
+	print("PLANNER_PROFILE ",JSON.stringify(planner_profile))
 	planner_running = false
 	planner_days = 0
 	planner_step_name = ""
@@ -4311,7 +4370,16 @@ func _simulate_calendar_days() -> void:
 		if int(key)<planner_day:
 			planner_drafts.erase(key)
 	calendar_week_offset = 0
-	_finish_activity()
+	var pending_page := planner_pending_page
+	var pending_site := planner_pending_site
+	planner_pending_page = ""
+	planner_pending_site = ""
+	_finish_activity(1 if final_saved else 0)
+	if final_saved and not close_requested:
+		if not pending_site.is_empty() and is_instance_valid(browser_shell):
+			browser_shell.open_site(pending_site)
+		elif not pending_page.is_empty():
+			_open_career_page(pending_page)
 
 
 func _calendar_change_week(direction: int) -> void:

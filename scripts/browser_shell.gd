@@ -477,6 +477,9 @@ func restore_all_sites() -> bool:
 	return true
 
 func open_site(site: String) -> void:
+	if bool(game.get("planner_running")) and SITES.has(site):
+		game.call("_request_planner_site",site)
+		return
 	if _busy() or not SITES.has(site):
 		return
 	_ensure(site)
@@ -790,7 +793,7 @@ func _set_enabled() -> void:
 	notification_button.disabled = busy
 	social_notification_button.disabled = busy
 	for node in tabs.find_children("*","Button",true,false):
-		node.disabled = busy
+		node.disabled = busy and not (bool(game.get("planner_running")) and str(node.name).begins_with("BrowserTab_"))
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(game) and _busy()!=_last_busy:

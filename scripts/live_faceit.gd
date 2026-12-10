@@ -120,6 +120,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			candidates.append(profile)
 	target = mini(room_limit,active.size()+floori(float(candidates.size())/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
+	# The daily urgency classification is deterministic within this spawn batch.
+	var eager_ids := {}
+	for candidate in candidates:
+		if Activity.day_type(candidate,day) in ["DAY LEAVE","MARATHON","LATE NIGHT"]:
+			eager_ids[str(candidate["id"])] = true
 	var started := 0
 	var attempts := 0
 	var spawn_limit := 4 if clock_driven else 2
@@ -133,7 +138,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var anchor := rng.randi_range(0,candidates.size()-1)
 		if int(s["serial"]) % 4 == 0:
 			anchor = rng.randi_range(0,mini(60,candidates.size()-1))
-		var urgent: Array = candidates.filter(func(p: Dictionary) -> bool: return Activity.marathon(p,day) or Activity.day_type(p,day)=="LATE NIGHT")
+		var urgent: Array = candidates.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"])))
 		var chosen: Dictionary = candidates[anchor]
 		# Prefer long-waiting players from the same rating neighbourhood.
 		var anchor_elo := int(chosen["elo"])
@@ -180,7 +185,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			elif i==9 and not special.is_empty():
 				selected = special
 			else:
-				var eager: Array = pool.filter(func(p: Dictionary) -> bool: return Activity.marathon(p,day) or Activity.day_type(p,day)=="LATE NIGHT") if i<=2 else []
+				var eager: Array = pool.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"]))) if i<=2 else []
 				if not eager.is_empty() and rng.randf()<0.6:
 					selected = eager[rng.randi_range(0,eager.size()-1)]
 					pool.erase(selected)

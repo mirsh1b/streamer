@@ -208,7 +208,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable()) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}) -> void:
 	var s := state(c)
 	var remaining := maxi(0, minutes)
 	var clock_driven := live_progress.is_valid()
@@ -268,6 +268,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
 				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
 		if next_minute >= 1440:
+			var midnight_started := Time.get_ticks_usec()
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
 			s["minute"] = next_minute - 1440
@@ -295,6 +296,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				World.advance_world(c,excluded,-1,null,clock_driven)
 			Pro.tick(c)
 			PersonalNewsData.capture(c)
+			if profile.has("midnight_us"):
+				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started
 		Aim.sync_cups(c)
 		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
 			await tree.process_frame
