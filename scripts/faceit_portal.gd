@@ -1,4 +1,5 @@
 extends RefCounted
+const GameBrand = preload("res://scripts/game_brand.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -386,7 +387,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
-	line(ui,nav,"From faceit to legend  /  CS2",10,MUTED,true)
+	nav.add_child(GameBrand.view(Vector2(0,54),false,"FaceitCareerBrand"))
 
 	var link := orange_button(ui,words(ui,"PLAY","ИГРАТЬ"),Callable(ui,"_faceit_open_play"),false)
 	link.name = "FaceitTopPlay"

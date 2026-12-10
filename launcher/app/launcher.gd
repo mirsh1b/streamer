@@ -303,11 +303,15 @@ func button(text: String, r: Rect2, action: Callable, accent: bool = false, pare
 func build() -> void:
 	panel(Rect2(15,15,1618,888),"0c0c0f","303035")
 	panel(Rect2(15,15,1618,100),"0d0d10","26262a")
-	var logo := Polygon2D.new()
-	logo.polygon = PackedVector2Array([Vector2(42,94),Vector2(58,52),Vector2(79,45),Vector2(88,52),Vector2(111,28),Vector2(99,76),Vector2(79,64)])
-	logo.color = ORANGE
+	var logo := TextureRect.new()
+	logo.name = "LauncherBrandHeader"
+	logo.position = Vector2(28,24)
+	logo.size = Vector2(260,82)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.texture = preload("res://ftl-brand-compact.webp")
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(logo)
-	label("FROM FACEIT\nTO LEGEND",Rect2(117,29,176,71),20,WHITE,true)
 	for i in range(4):
 		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
 		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
@@ -316,16 +320,14 @@ func build() -> void:
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"
 	var hero := TextureRect.new()
+	hero.name = "LauncherBrandHero"
 	hero.position = Vector2(16,118)
 	hero.size = Vector2(1091,334)
 	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode = TextureRect.STRETCH_SCALE
-	hero.texture = load("res://hero_brand.svg")
+	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero.texture = preload("res://ftl-brand.webp")
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero)
-	label("FROM FACEIT",Rect2(55,171,575,68),53,WHITE,true)
-	label("TO LEGEND",Rect2(55,240,575,86),69,Color("#ff573c"),true)
-	label("ПУТЬ КИБЕРСПОРТСМЕНА",Rect2(58,340,540,40),22,MUTED,true)
 	play = button("▶  ИГРАТЬ",Rect2(40,471,242,74),launch_installed,true)
 	play.name = "Play"
 	update_button = button("↻  ОБНОВИТЬ",Rect2(294,471,198,74),update_game)

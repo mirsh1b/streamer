@@ -1,5 +1,7 @@
 extends Control
 
+const GameBrand = preload("res://scripts/game_brand.gd")
+
 const Settings = preload("res://scripts/game_settings.gd")
 const MusicUI = preload("res://scripts/music_settings_ui.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
@@ -76,15 +78,13 @@ func _build_boot_notice() -> void:
 	menu_boot_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	menu_boot_notice.offset_left = -260
 	menu_boot_notice.offset_right = 260
-	menu_boot_notice.offset_top = -85
-	menu_boot_notice.offset_bottom = 85
+	menu_boot_notice.offset_top = -130
+	menu_boot_notice.offset_bottom = 130
 	var box := VBoxContainer.new()
 	menu_boot_notice.add_child(box)
-	var title := Label.new()
-	title.text = "From faceit to legend"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size",26)
-	box.add_child(title)
+	var boot_brand := GameBrand.view(Vector2(230,110),false,"BootBrand")
+	boot_brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(boot_brand)
 	menu_boot_label = Label.new()
 	menu_boot_label.text = "Загрузка главного меню… / Starting menu…"
 	menu_boot_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -271,14 +271,8 @@ func _build_shell() -> void:
 	margin.add_child(frame)
 	var top := HBoxContainer.new()
 	frame.add_child(top)
-	var mark := PanelContainer.new()
-	mark.custom_minimum_size = Vector2(42, 32)
-	mark.add_theme_stylebox_override("panel", _style(Color("#281316"), Color("#c42a36"), 5))
-	top.add_child(mark)
-	var monogram := _label("FL", 18, LIME)
-	monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.add_child(monogram)
-	top.add_child(_label("From faceit to legend", 24, TEXT))
+	top.add_child(GameBrand.view(Vector2(116,58),false,"MenuHeaderBrand"))
+	top.add_child(_label("From faceit to legend", 20, TEXT))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(space)
@@ -420,8 +414,7 @@ func _build_home() -> void:
 	var manage := _button("NEW CAREER / LOAD GAME", _show_view.bind("SLOTS"))
 	manage.disabled = menu_boot_pending
 	copy.add_child(manage)
-	var art := HeroArt.new()
-	art.custom_minimum_size = Vector2(180, 175)
+	var art := GameBrand.view(Vector2(180,175),true,"BaseHomeBrand")
 	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	art.size_flags_stretch_ratio = 0.8
 	split.add_child(art)
@@ -576,7 +569,10 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	column.custom_minimum_size.x = minf(680.0, maxf(260.0, size.x - 72.0))
 	column.add_theme_constant_override("separation", 14)
 	margin.add_child(column)
-	column.add_child(_label("From faceit to legend  /  WORLD ENGINE", 16, LIME))
+	var loading_brand := GameBrand.view(Vector2(0,104),false,"LoadingBrand")
+	loading_brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(loading_brand)
+	column.add_child(_label("WORLD ENGINE", 16, LIME))
 	column.add_child(_label(_loading_text("СОЗДАНИЕ МИРА", "CREATING WORLD") if new_world else _loading_text("ЗАГРУЗКА КАРЬЕРЫ", "LOADING CAREER"), 36, TEXT, true))
 	if not nickname.is_empty():
 		column.add_child(_label(_loading_text("Карьера", "Career") + " / " + nickname, 17, MUTED, true))

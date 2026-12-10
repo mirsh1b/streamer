@@ -53,6 +53,9 @@ func _run() -> void:
 	assert(root.title == "From faceit to legend")
 	assert(menu.find_child("BrandHomeSettings",true,false)!=null)
 	assert(menu.find_child("BrandHomeExit",true,false)!=null)
+	var art := menu.find_child("HomeBrand",true,false) as TextureRect
+	assert(art!=null and art.is_visible_in_tree() and art.texture.get_size()==Vector2(1440,720))
+	assert(art.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and art.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and art.mouse_filter==Control.MOUSE_FILTER_IGNORE)
 	action.pressed.emit()
 	assert(menu.get("current_view")=="SLOTS")
 	menu.call("_show_view","HOME")

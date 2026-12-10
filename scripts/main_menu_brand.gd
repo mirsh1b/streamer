@@ -84,9 +84,10 @@ func _build_home() -> void:
 		margin.add_theme_constant_override("margin_" + side, 46 if side == "left" else 24)
 	content.add_child(margin)
 	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation",24)
 	margin.add_child(split)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 620
+	left.custom_minimum_size.x = 420
 	left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 10)
@@ -94,8 +95,7 @@ func _build_home() -> void:
 	var top_gap := Control.new()
 	top_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(top_gap)
-	left.add_child(_brand_title("FROM FACEIT", 76, BRAND_WHITE))
-	left.add_child(_brand_title("TO LEGEND", 100, BRAND_RED))
+	left.add_child(_brand_title("ТВОЯ КАРЬЕРА" if ui_language == "ru" else "YOUR CAREER", 42, BRAND_WHITE))
 	var subtitle := _label("ПУТЬ КИБЕРСПОРТСМЕНА" if ui_language == "ru" else "THE ROAD TO PRO", 17, Color("#c5aeb0"))
 	left.add_child(subtitle)
 	var gap := Control.new()
@@ -128,10 +128,10 @@ func _build_home() -> void:
 	var build := _label(BuildInfo.diagnostic(), 12, Color("#978486"), true)
 	build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(build)
-	var blank := Control.new()
-	blank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	blank.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(blank)
+	var artwork := GameBrand.view(Vector2(400,200),true,"HomeBrand")
+	artwork.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	artwork.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_child(artwork)
 
 func _draw() -> void:
 	if current_view != "HOME":
@@ -169,10 +169,6 @@ func _draw() -> void:
 		var point := Vector2(rng.randf_range(715, 1600), rng.randf_range(50, 900))
 		if point.x > 1190.0 - point.y * 0.56:
 			draw_circle(point, rng.randf_range(0.4, 1.4), Color(1.0, 0.19, 0.09, rng.randf_range(0.02, 0.12)))
-	# An original angular F/L insignia replaces the old NR monogram.
-	draw_polygon(PackedVector2Array([Vector2(1025, 365), Vector2(1175, 238), Vector2(1520, 238), Vector2(1450, 340), Vector2(1230, 340), Vector2(1175, 420), Vector2(1390, 420), Vector2(1320, 519), Vector2(1107, 519), Vector2(940, 758), Vector2(805, 758)]), PackedColorArray([Color("#de1021"), Color("#fc3331"), Color("#ff322f"), Color("#c70e19"), Color("#c70e19"), Color("#f3292e"), Color("#ec1520"), Color("#b70c1c"), Color("#d11a26"), Color("#940915"), Color("#d10f20")]))
-	draw_polygon(PackedVector2Array([Vector2(1480, 380), Vector2(1600, 380), Vector2(1358, 710), Vector2(1600, 710), Vector2(1525, 810), Vector2(1185, 810)]), PackedColorArray([Color("#ee1926"), Color("#ff3038"), Color("#ac101a"), Color("#e6202a"), Color("#a30c18"), Color("#8b0813")]))
-	draw_colored_polygon(PackedVector2Array([Vector2(1240, 190), Vector2(1248, 88), Vector2(1310, 139), Vector2(1412, 55), Vector2(1390, 160)]), Color("#ff3038"))
 	for i in range(4):
 		var x := 54.0 + i * 18.0
 		draw_line(Vector2(x, 20), Vector2(x + 11, 10), BRAND_RED, 5.0, true)

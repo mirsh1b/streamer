@@ -1,4 +1,5 @@
 extends Control
+const GameBrand = preload("res://scripts/game_brand.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const CTPositions = preload("res://scripts/ct_positions.gd")
@@ -387,25 +388,9 @@ func _build_shell() -> void:
 	side_column.add_theme_constant_override("separation", 4)
 	side_margin.add_child(side_column)
 
-	var brand_row := HBoxContainer.new()
-	brand_row.add_theme_constant_override("separation", 9)
-	side_column.add_child(brand_row)
-
-	var brand_mark := PanelContainer.new()
-	brand_mark.custom_minimum_size = Vector2(38, 38)
-	brand_mark.add_theme_stylebox_override("panel", CyberDesign.panel(CyberDesign.PINK, true))
-	brand_row.add_child(brand_mark)
-	var brand_mark_label := _label("FL", 17, CyberDesign.CYAN, true)
-	brand_mark_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	brand_mark_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	brand_mark.add_child(brand_mark_label)
-
-	var brand_text := VBoxContainer.new()
-	brand_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brand_text.add_theme_constant_override("separation", 0)
-	brand_row.add_child(brand_text)
-	brand_text.add_child(_label("From faceit to legend", 19, CyberDesign.WHITE, true))
-	brand_text.add_child(_label("PRO CAREER SIMULATOR", 9, MUTED, true))
+	var brand := GameBrand.view(Vector2(0,78),false,"CareerBrand")
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_column.add_child(brand)
 
 	var brand_rule := HSeparator.new()
 	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#294660"), Color("#294660"), 0))

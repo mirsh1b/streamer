@@ -22,6 +22,11 @@ func _run() -> void:
 	await process_frame
 	var browser := game.get("browser_shell") as Control
 	assert(browser!=null)
+	var brand := game.find_child("CareerBrand",true,false) as TextureRect
+	assert(brand!=null and brand.is_visible_in_tree() and brand.texture.get_size()==Vector2(600,336))
+	assert(brand.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and brand.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and brand.mouse_filter==Control.MOUSE_FILTER_IGNORE)
+	var home_tab := browser.find_child("BrowserTab_home",true,false) as Button
+	assert(home_tab!=null and home_tab.icon==brand.texture)
 	var mem: Dictionary = game.get("browser_state")
 	assert(mem["active"]=="home")
 	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])

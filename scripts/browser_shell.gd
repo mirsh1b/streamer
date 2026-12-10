@@ -1,4 +1,5 @@
 extends VBoxContainer
+const GameBrand = preload("res://scripts/game_brand.gd")
 
 # A local browser shell: no external web requests, no duplicate simulations.
 const SharedUI = preload("res://scripts/interface_ui.gd")
@@ -760,8 +761,8 @@ func _update(force: bool = false) -> void:
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
 			button.custom_minimum_size = Vector2(74,34)
-			button.icon = Art.nav_icon(str(SITES[id][0]))
-			button.add_theme_constant_override("icon_max_width",16)
+			button.icon = GameBrand.COMPACT if id=="home" else Art.nav_icon(str(SITES[id][0]))
+			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 16)
 			if site==id:
 				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke"] else Color("#65d9e3")))
 				var selected_style := SharedUI.surface(PANEL,accent,6)
