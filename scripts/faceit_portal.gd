@@ -304,6 +304,13 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			nick.disabled = live or id.is_empty()
 			LevelBadge.attach(info,nick,int(player.get("elo",-1)),ui.ui_language=="ru",0.0,24.0,int(player.get("rank",0)))
 			ui._add_prospect_badge(info,preload("res://scripts/player_attributes.gd").prospect_kind(player))
+			if id!="you" and not id.begins_with("you:"):
+				var owner: Dictionary = Accounts.owner(ui.career,id)
+				var psychology: Dictionary = owner.get("ranked_psychology",{})
+				if str(psychology.get("reaction",""))=="CHASE" and int(psychology.get("until",0))>=int(ui.career.get("day",1)):
+					var tilt := line(ui,info,words(ui,"TILTED","В ТИЛЬТЕ"),11,Color("#ff9a45"),true)
+					tilt.name = "TiltBadge"
+					tilt.tooltip_text = words(ui,"Chasing lost Elo after a losing streak.","Пытается отыграть потерянное ELO после серии поражений.")
 			line(ui,info,"%d ELO · %s · #%d" % [int(player.get("elo",0)),"LVL %d"%LevelBadge.level(int(player.get("elo",650))),int(player.get("rank",0))],11,ORANGE,true)
 			var stats: Dictionary = player.get("stats",{})
 			line(ui,entry,"%d %s · %s" % [int(player.get("matches",0)),words(ui,"MATCHES","МАТЧЕЙ"),str(player.get("role",player.get("preferred_role","")))],11,MUTED)
