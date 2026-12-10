@@ -161,8 +161,16 @@ func _stat(parent: Control, heading: String, value: String, ink: Color = TEXT) -
 	return _label(cell,value,22,ink)
 
 func _section(parent: Control, title: String, description: String) -> void:
-	_label(parent,title,26,TEXT)
+	var prompt := HBoxContainer.new()
+	prompt.add_theme_constant_override("separation",10)
+	parent.add_child(prompt)
+	_label(prompt,">_",25,RED)
+	var name_label := _label(prompt,title,26,TEXT)
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(parent,description,13,MUTED)
+	var rule := HSeparator.new()
+	parent.add_child(rule)
 
 func _progress(parent: Control,done: int,total: int,caption: String) -> void:
 	_label(parent,caption,13,MUTED)
