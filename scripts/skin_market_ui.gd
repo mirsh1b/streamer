@@ -55,6 +55,8 @@ var wide_layout := false
 var compact_layout := false
 var pending_amount := -1
 var pending_mode := ""
+var pending_uid := ""
+const AccountCases = preload("res://scripts/skin_cases.gd")
 var listing_dialog: ConfirmationDialog
 var listing_price: SpinBox
 var listing_demand: Label
@@ -94,7 +96,7 @@ func loc(ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
 
 func owns() -> bool:
-	return str(person.get("id",""))=="you" and str(ui.career.get("faceit_accounts",{}).get("active","main"))=="main"
+	return str(person.get("id",""))=="you" and not AccountCases.account_uid(ui.career).is_empty()
 
 func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	ui = host
@@ -626,7 +628,8 @@ func _show_item(ids: Array) -> void:
 		if offers.is_empty(): inspector.add_child(_label(loc("Нет активных лотов","No active listings"),12,MUTED))
 
 func _confirm(id: String) -> void:
-	if not owns() or not _peer_allowed(): return
+	if not _cases_allowed(): return
+	pending_uid=AccountCases.account_uid(ui.career)
 	ui._pause_clock(false)
 	pending_peer={}
 	pending = id
@@ -640,6 +643,9 @@ func _trade() -> void:
 	if not pending_peer.is_empty():
 		_settle_peer()
 		return
+	if pending_uid!=AccountCases.account_uid(ui.career):
+		pending=""
+		return
 	if not owns() or pending.is_empty() or ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running: return
 	if market_view!=pending_mode or pending_amount!=(Market.price(ui.career,pending) if pending_mode=="market" else Market.sell_price(pending,ui.career)):
 		pending=""
@@ -647,7 +653,8 @@ func _trade() -> void:
 		refresh()
 		return
 	var market := Market.state(ui.career)
-	var previous := {}
+	AccountCases.account_inventory(ui.career)
+	var previous := {"account_items":market.get("account_items",{}).duplicate(true)}
 	for key in ["own","stock","flow","recent","player_history","player_listings"]:
 		previous[key] = market[key].duplicate(true)
 	for key in ["treasury","volume","transactions"]:
@@ -677,10 +684,10 @@ func _empty_peer(text: String) -> void:
 	list.add_child(label)
 
 func _cases_allowed() -> bool:
-	return str(person.get("id",""))=="you" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running and not load("res://scripts/skin_cases.gd").account_uid(ui.career).is_empty()
+	return str(person.get("id",""))=="you" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running and not AccountCases.account_uid(ui.career).is_empty()
 
 func _peer_allowed() -> bool:
-	return str(ui.career.get("faceit_accounts",{}).get("active","main"))=="main" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running
+	return AccountCases.account_uid(ui.career)=="faceit_you_main" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running
 
 func _refresh_peer() -> void:
 	if not _peer_allowed():
