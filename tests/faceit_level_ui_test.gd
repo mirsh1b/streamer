@@ -62,6 +62,14 @@ func _run() -> void:
 	career["last_match"]=result
 	game.call("_open_previous_room")
 	await frames()
+	assert(game.get("page_sections")["OVERVIEW"].visible)
+	var matchroom := game.find_child("FaceitRoomOverview",true,false)
+	assert(matchroom.find_children("MatchroomProfile*","Button",true,false).size()==10)
+	assert(game.get("room_score_label").text=="%d : %d"%[result["our_score"],result["enemy_score"]])
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	await shot("room-720")
+	game.call("_select_page_section","BOARD")
+	await frames()
 	var board:=game.find_child("FaceitLiveBoard",true,false) as Control
 	assert(board!=null)
 	var badges:=board.find_children("FaceitLevelBadge*","TextureRect",true,false)
@@ -88,6 +96,9 @@ func _run() -> void:
 	root.size=Vector2i(1920,1080)
 	await frames()
 	await shot("after-1080")
+	game.call("_select_page_section","OVERVIEW")
+	await frames()
+	await shot("room-1080")
 	game.call("_select_page_section","STATS")
 	await frames()
 	var visible:=0

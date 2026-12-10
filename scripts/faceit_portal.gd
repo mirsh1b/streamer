@@ -2,6 +2,7 @@ extends RefCounted
 
 const UISizes = preload("res://scripts/interface_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
+const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -270,76 +271,58 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	if ui.get_viewport_rect().size.x>=1000.0:
 		row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(122,58) if compact else Vector2(180,80)))
 
+static func _room_extras(ui,box: Control,p: Dictionary) -> void:
+	var id := str(p.get("id",""))
+	ui._add_prospect_badge(box,preload("res://scripts/player_attributes.gd").prospect_kind(p))
+	var psychology: Dictionary=Accounts.owner(ui.career,id).get("ranked_psychology",{}) if id!="you" and not id.begins_with("you:") else {}
+	if str(psychology.get("reaction",""))=="CHASE" and int(psychology.get("until",0))>=int(ui.career.get("day",1)):
+		var tilt := line(ui,box,words(ui,"TILTED","В ТИЛЬТЕ"),11,ORANGE,true)
+		tilt.name="TiltBadge"
+		tilt.tooltip_text=words(ui,"Chasing lost Elo after a losing streak.","Пытается отыграть потерянное ELO после серии поражений.")
+
 static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
-	var layout := HFlowContainer.new()
-	layout.name = "FaceitRoomOverview"
-	layout.add_theme_constant_override("h_separation",8)
-	layout.add_theme_constant_override("v_separation",8)
-	(ui.page_container if parent==null else parent).add_child(layout)
-	for column in range(3):
-		if column==1:
-			var middle := panel(ui,layout,words(ui,"MATCH DETAILS","ДЕТАЛИ МАТЧА"),185)
-			line(ui,middle,"CS2  ·  5V5  ·  BO1",15,WHITE,true)
-			line(ui,middle,words(ui,"SERVER","СЕРВЕР"),11,MUTED,true)
-			line(ui,middle,"EU CENTRAL",15,WHITE,true)
-			var map_name := str(lobby.get("map","MIRAGE"))
-			line(ui,middle,words(ui,"MAP","КАРТА"),11,MUTED,true)
-			middle.add_child(Art.view(Art.map_art(map_name),Vector2(140,78)))
-			line(ui,middle,map_name,18,ORANGE,true)
-			line(ui,middle,"ELO %+d / %+d" % [int(lobby.get("gain",0)),int(lobby.get("loss",0))],13,ORANGE,true)
-			if not live:
-				middle.add_child(orange_button(ui,words(ui,"BACK TO MATCHMAKING","В МАТЧМЕЙКИНГ"),Callable(ui,"_close_room")))
-			else:
-				line(ui,middle,words(ui,"Live statistics update below.","Статистика обновляется ниже."),11,MUTED)
-			continue
-		var side := 0 if column==0 else 1
-		var heading := words(ui,"YOUR TEAM","ТВОЯ КОМАНДА") if side==0 else words(ui,"OPPONENTS","СОПЕРНИКИ")
-		var team_box := panel(ui,layout,heading,250)
-		team_box.name = "FaceitTeam"+str(side)
-		for player in lobby.get("ours" if side==0 else "theirs",[]):
-			if not player is Dictionary:
-				continue
-			var entry := panel(ui,team_box)
-			entry.add_theme_constant_override("separation",3)
-			var row := HBoxContainer.new()
-			entry.add_child(row)
-			var id := str(player.get("id",""))
-			row.add_child(Art.view(Art.account_avatar(ui.career,id,str(player.get("account_id",""))),Vector2(42,42)))
-			var info := VBoxContainer.new()
-			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(info)
-			var nick: Button = ui._button(NPCParties.label(lobby,id)+str(player.get("name","—")),Callable(ui,"_open_profile").bind(id),false)
-			nick.add_theme_color_override("font_color",NPCParties.tint(lobby,id,WHITE))
-			nick.add_theme_color_override("font_disabled_color",NPCParties.tint(lobby,id,WHITE))
-			nick.custom_minimum_size.y = 24
-			nick.clip_text = true
-			nick.disabled = live or id.is_empty()
-			LevelBadge.attach(info,nick,int(player.get("elo",-1)),ui.ui_language=="ru",0.0,24.0,int(player.get("rank",0)))
-			ui._add_prospect_badge(info,preload("res://scripts/player_attributes.gd").prospect_kind(player))
-			if id!="you" and not id.begins_with("you:"):
-				var owner: Dictionary = Accounts.owner(ui.career,id)
-				var psychology: Dictionary = owner.get("ranked_psychology",{})
-				if str(psychology.get("reaction",""))=="CHASE" and int(psychology.get("until",0))>=int(ui.career.get("day",1)):
-					var tilt := line(ui,info,words(ui,"TILTED","В ТИЛЬТЕ"),11,Color("#ff9a45"),true)
-					tilt.name = "TiltBadge"
-					tilt.tooltip_text = words(ui,"Chasing lost Elo after a losing streak.","Пытается отыграть потерянное ELO после серии поражений.")
-			line(ui,info,"%d ELO · %s · #%d" % [int(player.get("elo",0)),"LVL %d"%LevelBadge.level(int(player.get("elo",650))),int(player.get("rank",0))],11,ORANGE,true)
-			var stats: Dictionary = player.get("stats",{})
-			line(ui,entry,"%d %s · %s" % [int(player.get("matches",0)),words(ui,"MATCHES","МАТЧЕЙ"),str(player.get("role",player.get("preferred_role","")))],11,MUTED)
-			if int(stats.get("count",0))>0:
-				line(ui,entry,"20: %.0f%% WR · %.2f K/D · %.2f RTG" % [float(stats.get("winrate",0)),float(stats.get("kd",0)),float(stats.get("rating",0))],11,WHITE)
-			else:
-				line(ui,entry,words(ui,"No recent match data","Нет данных последних матчей"),11,MUTED)
-			ui._add_match_friend_action(entry,id)
-	var side_panel := _column(layout,220,0.8)
-	var party := panel(ui,side_panel,words(ui,"PARTY","ПАТИ"))
-	line(ui,party,"%d / 5" % (ui.party_ids.size()+1),18,ORANGE,true)
-	line(ui,party,Accounts.nickname(ui.career),12,WHITE,true)
-	for id in ui.party_ids:
-		var player := World.profile(ui.career,str(id))
-		if not player.is_empty():
-			line(ui,party,str(player["name"]),12,MUTED)
-	return side_panel
+	var root := Matchroom.column(ui.page_container if parent==null else parent)
+	root.name="FaceitRoomOverview"
+	var wide: bool=ui.get_viewport_rect().size.x>=1000
+	var cols := Matchroom.layout(root,wide)
+	cols[0].name="FaceitTeam0"
+	cols[2].name="FaceitTeam1"
+	for side in range(2):
+		var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
+		for p in roster:
+			if not p is Dictionary: continue
+			var player: Dictionary=p.duplicate(false)
+			player["captain"]=p==roster[0]
+			player["name_tint"]=NPCParties.tint(lobby,str(p["id"]),WHITE)
+			player["name"]=NPCParties.label(lobby,str(p["id"]))+str(p["name"])
+			Matchroom.player(ui,cols[side*2],player,p.get("stats",{}),false,Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload))
+	var middle: VBoxContainer=cols[1]
+	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
+	Matchroom.label(middle,"EU CENTRAL  ·  ELO %+d / %+d"%[int(lobby.get("gain",0)),int(lobby.get("loss",0))],12,Matchroom.MUTED)
+	if not live:
+		Matchroom.action(middle,words(ui,"WATCH DEMO","СМОТРЕТЬ РАУНДЫ"),Callable(ui,"_select_page_section").bind("EVENTS"))
+		Matchroom.action(middle,words(ui,"BACK TO MATCHMAKING","В МАТЧМЕЙКИНГ"),Callable(ui,"_close_room"),true)
+		Matchroom.action(middle,words(ui,"CONTACT / REPORT PLAYER","ЖАЛОБА НА ИГРОКА"),Callable(ui,"_select_page_section").bind("SOCIAL"))
+	elif not ui.role_selecting:
+		Matchroom.action(middle,words(ui,"LIVE SCOREBOARD","ТАБЛИЦА МАТЧА"),Callable(ui,"_select_page_section").bind("BOARD"),true)
+		Matchroom.label(middle,words(ui,"The match will result automatically.","Матч завершится автоматически."),12,Matchroom.MUTED)
+	var contacts := Matchroom.column(middle)
+	contacts.hide()
+	ui._add_match_friend_notice(contacts)
+	var toggle := Matchroom.action(middle,words(ui,"PLAYER ACTIONS","ДЕЙСТВИЯ С ИГРОКАМИ"),func(): contacts.visible=not contacts.visible)
+	toggle.name="MatchroomPlayerActions"
+	middle.move_child(toggle,contacts.get_index())
+	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
+		if str(p.get("id",""))=="you": continue
+		Matchroom.label(contacts,str(p.get("name","")),12)
+		ui._add_match_friend_action(contacts,str(p.get("id","")))
+	if not ui.party_ids.is_empty():
+		var party := Matchroom.panel(middle)
+		Matchroom.label(party,words(ui,"PARTY","ПАТИ")+"  %d / 5"%(ui.party_ids.size()+1),13)
+		for id in ui.party_ids:
+			var person := World.profile(ui.career,str(id))
+			if not person.is_empty(): Matchroom.label(party,str(person["name"]),12,Matchroom.MUTED)
+	return middle
 
 # Dedicated platform chrome. The career shell remains alive but hidden.
 static func _clear(parent: Control) -> void:

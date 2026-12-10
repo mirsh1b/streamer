@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
@@ -183,3 +184,49 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	var note := _label(parent,loc(ui,"ELO — из записи матча; * — текущий рейтинг, если старый матч его не сохранил. Нажми на игрока, чтобы открыть профиль.","Elo is recorded at the match; * is current Elo when the archive has none. Click any player to view their profile."),0,Design.MUTED,11)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
+# The historical room uses recorded results; unavailable recent snapshots are
+# explicitly labelled current rather than passed off as historical data.
+static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus: String,width: float,review: Callable=Callable()) -> void:
+	var teams: Array=[[],[]]
+	for p in card["scoreboard"]: teams[int(p["team"])].append(p)
+	var header := Matchroom.header(ui,parent,teams,int(card["our_score"]),int(card["enemy_score"]),loc(ui,"Завершён","Finished"))
+	Matchroom.set_score(header["score"],int(card["our_score"]),int(card["enemy_score"]),true)
+	var tabs := Matchroom.horizontal(parent)
+	var room := Matchroom.column(parent)
+	var scoreboard := Matchroom.column(parent)
+	scoreboard.hide()
+	var room_tab := Matchroom.action(tabs,loc(ui,"МАТЧ","MATCH ROOM"),func(): room.show(); scoreboard.hide())
+	room_tab.name="NewsMatchRoomTab"
+	var stats_tab := Matchroom.action(tabs,loc(ui,"ТАБЛИЦА","SCOREBOARD"),func(): room.hide(); scoreboard.show())
+	stats_tab.name="NewsMatchStatsTab"
+	room_tab.custom_minimum_size.x=125
+	stats_tab.custom_minimum_size.x=125
+	var group := ButtonGroup.new()
+	for tab in [room_tab,stats_tab]:
+		tab.toggle_mode=true
+		tab.button_group=group
+		tab.add_theme_stylebox_override("pressed",_style(Matchroom.ORANGE,Matchroom.ORANGE))
+		tab.add_theme_color_override("font_pressed_color",Matchroom.WHITE)
+	room_tab.set_pressed_no_signal(true)
+	var cols := Matchroom.layout(room,width>=800)
+	for side in range(2):
+		for p in teams[side]:
+			var player: Dictionary=p.duplicate(false)
+			var elo := rating(ui.career,p)
+			player["elo"]=int(elo["elo"])
+			player["elo_current"]=bool(elo["current"])
+			player["captain"]=p==teams[side][0]
+			var profile := World.profile(ui.career,str(p["id"])) if str(p["id"])!="you" else {}
+			if profile.has("matches"): player["matches"]=profile["matches"]
+			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p))
+	var middle: VBoxContainer=cols[1]
+	Matchroom.map_panel(ui,middle,str(card["map"]))
+	Matchroom.label(middle,loc(ui,"Сохранённый результат матча","Recorded match result"),12,Matchroom.MUTED)
+	if review.is_valid(): Matchroom.action(middle,loc(ui,"СМОТРЕТЬ РАУНДЫ","WATCH DEMO"),review)
+	else:
+		var demo := Matchroom.action(middle,loc(ui,"РАУНДЫ НЕ СОХРАНЕНЫ","DEMO UNAVAILABLE"),func(): pass)
+		demo.disabled=true
+	Matchroom.action(middle,loc(ui,"ТАБЛИЦА МАТЧА","SCOREBOARD"),func(): room.hide(); scoreboard.show(); stats_tab.set_pressed_no_signal(true),true)
+	Matchroom.action(middle,loc(ui,"НАЗАД К НОВОСТЯМ","BACK TO NEWS"),func(): dialog.hide(); dialog.queue_free())
+	build(ui,dialog,scoreboard,card,focus,width)

@@ -201,6 +201,10 @@ func _run() -> void:
 	var event := game.find_child("NewsEventDialog",true,false) as AcceptDialog
 	assert(event!=null and event.visible)
 	for frame in range(6): await process_frame
+	assert(event.find_children("MatchroomProfile*","Button",true,false).size()==10)
+	assert(not event.find_child("NewsMatchTeams",true,false).is_visible_in_tree())
+	(event.find_child("NewsMatchStatsTab",true,false) as Button).pressed.emit()
+	for frame in range(6): await process_frame
 	var teams := event.find_child("NewsMatchTeams",true,false)
 	assert(teams is HBoxContainer)
 	var buttons := event.find_children("NewsMatchPlayer*","Button",true,false)
@@ -235,6 +239,8 @@ func _run() -> void:
 	News._read_story(game,story)
 	await process_frame
 	event=game.get_node_or_null("NewsEventDialog") as AcceptDialog
+	(event.find_child("NewsMatchStatsTab",true,false) as Button).pressed.emit()
+	await process_frame
 	buttons=event.find_children("NewsMatchPlayer*","Button",true,false)
 	buttons[5].pressed.emit()
 	await process_frame

@@ -569,6 +569,8 @@ static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 	var hs := 0
 	var damage := 0.0
 	var detailed_rounds := 0
+	var kr_kills := 0
+	var kr_rounds := 0
 	var rating_sum := 0.0
 	var rated := 0
 	for i in range(history.size()-sample_size,history.size()):
@@ -588,6 +590,9 @@ static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 		wins += int(bool(entry.get("won", false)))
 		kills += k
 		deaths += d
+		if rounds>0:
+			kr_kills+=k
+			kr_rounds+=rounds
 		if _valid_counter(entry.get("headshots")): hs+=mini(k,int(entry["headshots"]))
 		var raw_damage: Variant=entry.get("damage")
 		if rounds>0 and (raw_damage is int or raw_damage is float) and is_finite(float(raw_damage)) and float(raw_damage)>=0.0:
@@ -597,7 +602,7 @@ static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 		if (raw_rating is int or raw_rating is float) and is_finite(float(raw_rating)) and float(raw_rating)>=0.0:
 			rating_sum += float(raw_rating)
 			rated += 1
-	return {"count":count,"sample_size":sample_size,"kills":kills,"deaths":deaths,"kd_available":count>0 and deaths>0,"winrate":100.0*wins/maxf(1.0,count),"avg_kills":float(kills)/maxf(1.0,count),"kd":float(kills)/maxf(1.0,deaths),"hs":100.0*hs/maxf(1.0,kills),"adr":damage/float(detailed_rounds) if detailed_rounds>0 else -1.0,"rating":rating_sum/float(rated) if rated>0 else -1.0}
+	return {"count":count,"sample_size":sample_size,"kills":kills,"deaths":deaths,"kd_available":count>0 and deaths>0,"kr_available":kr_rounds>0,"kr":float(kr_kills)/maxf(1.0,kr_rounds),"winrate":100.0*wins/maxf(1.0,count),"avg_kills":float(kills)/maxf(1.0,count),"kd":float(kills)/maxf(1.0,deaths),"hs":100.0*hs/maxf(1.0,kills),"adr":damage/float(detailed_rounds) if detailed_rounds>0 else -1.0,"rating":rating_sum/float(rated) if rated>0 else -1.0}
 
 static func squad(career: Dictionary) -> Array:
 	return career.get("faceit_players", []).slice(0, 4)

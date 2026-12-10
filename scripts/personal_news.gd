@@ -4,6 +4,7 @@ const MailUI = preload("res://scripts/player_mail_ui.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Event = preload("res://scripts/news_event_snapshot.gd")
 const CSUpdates = preload("res://scripts/cs_updates_ui.gd")
+const FaceitTheme = preload("res://scripts/faceit_portal.gd")
 const MatchBoard = preload("res://scripts/news_match_scoreboard.gd")
 const LIMIT := 60
 const ORANGE := Color("#ff954c")
@@ -215,7 +216,10 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if card.is_empty() and source=="NPC_MATCH": card=Event.legacy_match(ui.career,row)
 		if not card.is_empty():
 			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
-			MatchBoard.build(ui,dialog,content,card,focus,content_width)
+			dialog.theme=FaceitTheme.platform_theme()
+			var review := Callable()
+			if Data.can_review_match(ui.career,row): review=func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row)
+			MatchBoard.build_room(ui,dialog,content,card,focus,content_width,review)
 			_event_line(ui,content,_t(ui,"Сохранённая таблица завершённого матча. Журнал раундов доступен только для последнего собственного матча.","Recorded final scoreboard. Round log is available only for the latest personal match."),12)
 		else:
 			var stats := []

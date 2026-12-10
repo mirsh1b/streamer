@@ -1,0 +1,231 @@
+extends RefCounted
+const Art = preload("res://scripts/visual_assets.gd")
+const Badge = preload("res://scripts/faceit_level_badge.gd")
+const UI = preload("res://scripts/interface_ui.gd")
+const BG := Color("#171717")
+const EDGE := Color("#333333")
+const ORANGE := Color("#ff5500")
+const WHITE := Color("#f1f1f1")
+const MUTED := Color("#a3a6ad")
+const GREEN := Color("#2bd451")
+static var _avatar_material: ShaderMaterial
+static var _bold_font: SystemFont
+
+static func avatar(ui,p: Dictionary,dimensions: Vector2) -> TextureRect:
+	if _avatar_material==null:
+		var shader := Shader.new()
+		shader.code="shader_type canvas_item; void fragment(){ COLOR.a *= 1.0-smoothstep(0.47,0.5,length(UV-vec2(0.5))); }"
+		_avatar_material=ShaderMaterial.new()
+		_avatar_material.shader=shader
+	var image := Art.view(Art.account_avatar(ui.career,str(p.get("id","")),str(p.get("account_id",""))),dimensions)
+	image.material=_avatar_material
+	return image
+
+static func bold() -> SystemFont:
+	if _bold_font==null:
+		_bold_font=SystemFont.new()
+		_bold_font.font_names=PackedStringArray(["Segoe UI","Noto Sans","DejaVu Sans"])
+		_bold_font.font_weight=700
+	return _bold_font
+
+static func loc(ui,ru: String,en: String) -> String:
+	return ru if ui.ui_language=="ru" else en
+
+static func label(parent: Control,caption: String,px: int=13,ink: Color=WHITE) -> Label:
+	var l := Label.new()
+	l.text=caption
+	l.add_theme_font_size_override("font_size",px)
+	if px>=14: l.add_theme_font_override("font",bold())
+	l.add_theme_color_override("font_color",ink)
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+static func column(parent: Control,stretch: bool=true) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation",7)
+	if stretch: v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(v)
+	return v
+
+static func horizontal(parent: Control,gap: int=7) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",gap)
+	parent.add_child(row)
+	return row
+
+static func panel(parent: Control,fill: Color=BG) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel",UI.surface(fill,EDGE,3))
+	parent.add_child(p)
+	var v := column(p)
+	v.add_theme_constant_override("separation",4)
+	return v
+
+static func action(parent: Control,caption: String,callback: Callable,primary: bool=false) -> Button:
+	var b := Button.new()
+	b.text=caption
+	b.clip_text=true
+	b.add_theme_font_override("font",bold())
+	b.custom_minimum_size.y=34
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal",UI.surface(ORANGE if primary else BG,ORANGE if primary else BG,3))
+	b.add_theme_stylebox_override("hover",UI.surface(Color("#e84e00") if primary else Color("#29221e"),ORANGE,3))
+	b.add_theme_stylebox_override("pressed",UI.surface(Color("#c84000") if primary else Color("#2e241d"),ORANGE,3))
+	b.add_theme_color_override("font_color",WHITE if primary else ORANGE)
+	b.add_theme_color_override("font_hover_color",WHITE)
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String) -> Dictionary:
+	var box := panel(parent)
+	box.name="MatchroomHeader"
+	var row := horizontal(box,10)
+	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
+	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
+	var left := label(row,"team_"+str(first.get("name","A")),16)
+	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	left.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	left.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(avatar(ui,first,Vector2(42,42)))
+	var sa := label(row,str(a),34)
+	sa.custom_minimum_size.x=54
+	sa.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var mid := column(row,false)
+	mid.custom_minimum_size.x=158
+	for text in ["5v5 · EU",status,"Best of 1"]:
+		var l := label(mid,text,13 if mid.get_child_count()==1 else 11,WHITE if mid.get_child_count()==1 else MUTED)
+		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var sb := label(row,str(b),34)
+	sb.custom_minimum_size.x=54
+	sb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(avatar(ui,second,Vector2(42,42)))
+	var right := label(row,"team_"+str(second.get("name","B")),16)
+	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	right.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var phase := mid.get_child(1) as Label
+	var total_a := 0.0
+	var total_b := 0.0
+	var valid: bool = teams[0].size()==5 and teams[1].size()==5
+	for p in teams[0]+teams[1]:
+		if int(p.get("elo",p.get("elo_before",0)))<100: valid=false
+	for p in teams[0]: total_a+=float(p.get("elo",p.get("elo_before",0)))
+	for p in teams[1]: total_b+=float(p.get("elo",p.get("elo_before",0)))
+	if valid:
+		var balance := ProgressBar.new()
+		balance.show_percentage=false
+		balance.custom_minimum_size=Vector2(124,9)
+		balance.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		balance.value=100.0/(1.0+pow(10.0,(total_b-total_a)/2000.0))
+		balance.add_theme_stylebox_override("background",UI.surface(Color("#30231b"),Color("#4a2d1d"),2))
+		balance.add_theme_stylebox_override("fill",UI.surface(ORANGE,ORANGE,2))
+		balance.tooltip_text=loc(ui,"Оценка шанса победы по ELO до матча","Pre-match Elo win estimate")
+		box.add_child(balance)
+	var combined := label(box,"%d : %d"%[a,b])
+	combined.hide()
+	combined.set_meta("left",sa)
+	combined.set_meta("right",sb)
+	set_score(combined,a,b,false)
+	return {"score":combined,"phase":phase}
+
+static func set_score(combined: Label,a: int,b: int,finished: bool) -> void:
+	combined.text="%d : %d"%[a,b]
+	var sa := combined.get_meta("left") as Label
+	var sb := combined.get_meta("right") as Label
+	sa.text=str(a)
+	sb.text=str(b)
+	sa.add_theme_color_override("font_color",GREEN if finished and a>b else WHITE if not finished or a==b else MUTED)
+	sb.add_theme_color_override("font_color",GREEN if finished and b>a else WHITE if not finished or a==b else MUTED)
+
+static func stat(parent: Control,value: String,caption: String) -> void:
+	if parent.get_child_count()>0:
+		var divider := VSeparator.new()
+		var rule := StyleBoxLine.new()
+		rule.color=EDGE
+		rule.vertical=true
+		rule.thickness=1
+		divider.add_theme_constant_override("separation",1)
+		divider.add_theme_stylebox_override("separator",rule)
+		parent.add_child(divider)
+	var cell := column(parent)
+	cell.add_theme_constant_override("separation",1)
+	var amount := label(cell,value,12,WHITE)
+	amount.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var heading := label(cell,caption,10,MUTED)
+	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.tooltip_text=caption
+	amount.tooltip_text=value
+
+static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable()) -> void:
+	var box := panel(parent,Color("#191919"))
+	var row := horizontal(box,6)
+	var id := str(p.get("id",""))
+	row.add_child(avatar(ui,p,Vector2(40,40)))
+	var names := column(row)
+	names.add_theme_constant_override("separation",0)
+	var nick := action(names,str(p.get("name",id))+(" ♛" if bool(p.get("captain",false)) else ""),open)
+	nick.name="MatchroomProfile"
+	nick.set_meta("profile_id",id)
+	nick.custom_minimum_size.y=22
+	nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
+	nick.tooltip_text=str(p.get("name",id))
+	var role := label(names,str(p.get("role",p.get("preferred_role","EU"))),10,MUTED)
+	role.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var elo := int(p.get("elo",-1))
+	label(row,(str(elo)+("*" if bool(p.get("elo_current",false)) else "")) if elo>=100 else "—",12,MUTED)
+	if elo>=100: row.add_child(Badge.make(elo,ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE,int(p.get("rank",0))))
+	var divider := HSeparator.new()
+	var rule := StyleBoxLine.new()
+	rule.color=EDGE
+	rule.thickness=1
+	divider.add_theme_constant_override("separation",1)
+	divider.add_theme_stylebox_override("separator",rule)
+	box.add_child(divider)
+	var headings := horizontal(box,5)
+	var overall := label(headings,loc(ui,"Всего","Overall"),11,MUTED)
+	overall.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var recent := label(headings,loc(ui,"Последние 20 (сейчас)" if current else "Последние 20", "Last 20 (current)" if current else "Last 20"),11,MUTED)
+	recent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	recent.size_flags_stretch_ratio=3.0
+	recent.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var metrics := horizontal(box,5)
+	var known := int(stats.get("count",0))>0
+	stat(metrics,str(p.get("matches","—")),loc(ui,"Матчи","Matches"))
+	stat(metrics,"%.0f%%"%float(stats["winrate"]) if known and stats.has("winrate") else "—",loc(ui,"Победы","Win rate"))
+	stat(metrics,"%.0f/%.0f%%"%[float(stats["avg_kills"]),float(stats["hs"])] if known and stats.has("avg_kills") and stats.has("hs") else "—","K / HS")
+	var kd := "%.2f"%float(stats["kd"]) if known and bool(stats.get("kd_available",false)) else "—"
+	var kr := "%.2f"%float(stats["kr"]) if known and bool(stats.get("kr_available",false)) else "—"
+	stat(metrics,kd+"/"+kr,"K/D / K/R")
+	if extra.is_valid(): extra.call(box,p)
+
+static func layout(parent: Control,wide: bool) -> Array:
+	var frame: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
+	frame.name="MatchroomColumns"
+	frame.add_theme_constant_override("separation",16)
+	parent.add_child(frame)
+	var a := column(frame)
+	var middle := column(frame)
+	var b := column(frame)
+	if not wide: frame.move_child(middle,0)
+	return [a,middle,b]
+
+static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) -> void:
+	var heading := horizontal(parent)
+	var name := label(heading,loc(ui,"Карта","Map"),14)
+	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var veto_info := column(parent)
+	veto_info.hide()
+	var veto := action(heading,"ⓘ Veto",func(): veto_info.visible=not veto_info.visible)
+	veto.custom_minimum_size.x=70
+	veto.disabled=votes.is_empty()
+	veto.tooltip_text=loc(ui,"Нет сохранённых голосов","No recorded votes") if votes.is_empty() else loc(ui,"Голоса за карту","Map votes")
+	for key in votes: label(veto_info,"%s  ·  %s"%[key,votes[key]],12,MUTED)
+	var map := panel(parent,Color("#222222"))
+	var row := horizontal(map)
+	row.add_child(Art.view(Art.map_art(map_name),Vector2(62,36)))
+	label(row,map_name.capitalize(),14)

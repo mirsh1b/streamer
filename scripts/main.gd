@@ -1,5 +1,6 @@
 extends Control
 const GameBrand = preload("res://scripts/game_brand.gd")
+const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const CTPositions = preload("res://scripts/ct_positions.gd")
@@ -1738,7 +1739,7 @@ func _accept_match() -> void:
 	role_selecting = true
 	room_round = 0
 	room_details_open = false
-	section_preferences["MATCH"]="BOARD"
+	section_preferences["MATCH"]="OVERVIEW"
 	section_preferences["NEGOTIATION"]="ROLES"
 	requested_role = str(career["preferred_role"])
 	requested_ct = ""
@@ -2584,8 +2585,7 @@ func _refresh_match_friend_buttons() -> void:
 		var button := node as Button
 		if is_instance_valid(button) and button.has_meta("match_friend_id"):
 			_update_match_friend_button(button,str(button.get_meta("match_friend_id")))
-	var notice := page_container.find_child("MatchFriendNotice",true,false) as Label
-	if is_instance_valid(notice):
+	for notice in page_container.find_children("MatchFriendNotice*","Label",true,false):
 		notice.text = match_friend_notice
 		notice.visible = not match_friend_notice.is_empty()
 
@@ -2697,7 +2697,7 @@ func _finish_match(result: Dictionary) -> void:
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
-	section_preferences["MATCH"]="BOARD"
+	section_preferences["MATCH"]="OVERVIEW"
 	pending_lobby = {}
 	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.stage_career(career)
@@ -2715,7 +2715,7 @@ func _open_previous_room() -> void:
 	if match_busy or activity_busy:
 		return
 	room_details_open = false
-	section_preferences["MATCH"]="BOARD"
+	section_preferences["MATCH"]="OVERVIEW"
 	room_result = career.get("last_match", {})
 	if room_result.get("lobby", {}).is_empty():
 		return
@@ -2737,38 +2737,15 @@ func _build_match_room() -> void:
 		room_open = false
 		_build_faceit()
 		return
-	# Score and actions are not buried beneath roster cards or journals.
-	var header := _match_panel(fixed_page_bar)
-	var summary := HBoxContainer.new()
-	header.add_child(summary)
-	summary.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby.get("map","MIRAGE"))),Vector2(70,38)))
-	var map_info := VBoxContainer.new()
-	map_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary.add_child(map_info)
-	map_info.add_child(_label(str(lobby.get("map","MIRAGE")).to_upper()+" · 5V5",15,FACEIT_ORANGE,true))
-	map_info.add_child(_label("ELO %s / %s" % [_signed(int(lobby.get("gain",0))),_signed(int(lobby.get("loss",0)))],11,MUTED,false))
-	var left := _label(_match_team_name(0),13,TEXT,true)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	summary.add_child(left)
-	room_score_label = _label("0 : 0",32,TEXT,true)
-	room_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	summary.add_child(room_score_label)
-	var right := _label(_match_team_name(1),13,TEXT,true)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	summary.add_child(right)
-	room_phase_label = _label("MATCH FOUND",12,FACEIT_ORANGE,true)
-	room_phase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	room_phase_label.custom_minimum_size.x = 100
-	summary.add_child(room_phase_label)
-	var options := [["BOARD","Счёт","Scoreboard"],["OVERVIEW","Составы","Teams"],["EVENTS","Раунды","Rounds"]]
+	var top := Matchroom.header(self,fixed_page_bar,[lobby.get("ours",[]),lobby.get("theirs",[])],0,0,"MATCH FOUND")
+	room_score_label=top["score"]
+	room_phase_label=top["phase"]
+	var options := [["OVERVIEW","Матч","Match room"],["BOARD","Счёт","Scoreboard"],["EVENTS","Раунды","Rounds"]]
 	if not match_busy:
 		options.append(["STATS","Статистика","Advanced stats"])
 		options.append(["ANALYSIS","Разбор матча","Match review"])
 		options.append(["SOCIAL","После матча","Post-match"])
-	var tabs := _section_bar("MATCH",options,"BOARD")
+	var tabs := _section_bar("MATCH",options,"OVERVIEW")
 	if not match_busy:
 		var back := _button("BACK TO MATCHMAKING",Callable(self,"_close_room"),false)
 		back.name = "RoomBack"
@@ -2811,7 +2788,7 @@ func _build_match_room() -> void:
 		MatchAnalysis.build(self,analysis,room_result)
 		var social := _section_content("SOCIAL")
 		FaceitUI.post_match(self,social,room_result)
-	_finish_sections("BOARD")
+	_finish_sections("OVERVIEW")
 	_update_room_score()
 
 func _toggle_match_details() -> void:
@@ -2918,6 +2895,11 @@ func _update_room_score() -> void:
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % [_t("VICTORY" if bool(room_result["won"]) else "DEFEAT"), _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)
+	if room_score_label.has_meta("left"):
+		var scores := room_score_label.text.split(":")
+		var a := int(room_result.get("our_score",0)) if not match_busy else int(scores[0])
+		var b := int(room_result.get("enemy_score",0)) if not match_busy else int(scores[1])
+		Matchroom.set_score(room_score_label,a,b,not match_busy)
 
 
 func _on_map_selected(index: int) -> void:
