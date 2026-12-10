@@ -1,4 +1,5 @@
 extends RefCounted
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const ChemistryUI = preload("res://scripts/team_chemistry_ui.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -434,6 +435,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	nick.clip_text = true
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
+	AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
 	subtitle.name = "SocialPresence"
