@@ -76,6 +76,7 @@ static func repair(c: Dictionary, accounts: Dictionary) -> void:
 		_history(service.get(key),marks)
 	for uid in _dict(service.get("posted_uids")):
 		_observe(uid,marks)
+	_history(_dict(c.get("faceit_moderation")).get("loss_ledger"),marks)
 	# Counters are monotonic; do not lower an existing valid high-water mark.
 	accounts["next_alt_serial"]=maxi(_counter(accounts.get("next_alt_serial",1)),int(marks["you"]))
 	var serials := _dict(accounts.get("next_npc_serial"))

@@ -996,6 +996,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				var before_elo:=int(record["elo"])
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
 				MatchArchive.record_elo(career,match_id,details[id])
+				Moderation.record_npc_loss(career,record,details[id],result,int(career["day"]))
 				if bool(record.get("darknet_contract",false)):
 					var services = load("res://scripts/darknet_service.gd")
 					details[id]["elo_delta"]=int(record["elo"])-before_elo
@@ -1167,6 +1168,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var before_elo:=int(record["elo"])
 			_append(record, entry, int(deltas[id]))
 			MatchArchive.record_elo(career,match_id,entry)
+			Moderation.record_npc_loss(career,record,entry,result,day)
 			if bool(record.get("darknet_contract",false)):
 				var services = load("res://scripts/darknet_service.gd")
 				entry["elo_delta"]=int(record["elo"])-before_elo
@@ -1331,6 +1333,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))
 		MatchArchive.record_elo(career,match_id,entry)
+		Moderation.record_npc_loss(career,record,entry,result,day)
 		if bool(record.get("darknet_contract",false)):
 			var services = load("res://scripts/darknet_service.gd")
 			entry["elo_delta"]=int(record["elo"])-before_elo

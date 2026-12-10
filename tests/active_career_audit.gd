@@ -60,7 +60,7 @@ func ledger() -> int:
 	for p in c["faceit_players"]:
 		if not bool(p.get("faceit_no_account",false)): total+=int(p["elo"])
 	for alias in a["npc"].values(): total+=int(alias["elo"])
-	return total-int(a["minted_elo"])+int(c.get("faceit_season_clock",{}).get("npc_removed",0))+Generations.ledger_adjustment(c)+own_removed
+	return total-int(a["minted_elo"])+int(c.get("faceit_season_clock",{}).get("npc_removed",0))+Generations.ledger_adjustment(c)+own_removed-int(c.get("faceit_moderation",{}).get("total_refunded_elo",0))
 
 func check_world() -> String:
 	var ids := Life.index(c)

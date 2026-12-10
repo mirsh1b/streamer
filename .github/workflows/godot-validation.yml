@@ -51,6 +51,15 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Verify controller-neutral activity and refund accounting
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 45s godot --headless --path . --script res://tests/controller_activity_parity_test.gd 2>&1 | tee test-output/controller-activity-parity.log
+          grep -F 'PASS: 450 identical-duration controller condition and motivation cases' test-output/controller-activity-parity.log
+          timeout 45s godot --headless --path . --script res://tests/faceit_refund_parity_test.gd 2>&1 | tee test-output/refund-parity.log
+          grep -F 'PASS: equal actual Elo compensation' test-output/refund-parity.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/controller-activity-parity.log test-output/refund-parity.log; then exit 1; fi
       - name: Validate identity foundation fixtures
         shell: bash
         run: |

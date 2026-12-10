@@ -5,6 +5,7 @@ const Schema = preload("res://scripts/save_schema.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const CommunityParties = preload("res://scripts/npc_parties.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
+const RefundLedger = preload("res://scripts/faceit_refund_ledger.gd")
 const REASONS := ["SMURFING", "ACCOUNT BUYING", "TOXICITY", "CHEATING", "GRIEFING"]
 const BAN_CHANCE := 0.005
 const MIN_REPORTERS := 3
@@ -74,10 +75,6 @@ static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Diction
 		return
 	var account := Accounts.active_id(c)
 	var match_number := int(c["matches"])
-	var key := "%s:%d" % [account, match_number]
-	var ledger: Dictionary = state(c)["loss_ledger"]
-	if ledger.has(key):
-		return
 	var opponents: Array = []
 	var teammates: Array = []
 	for p in lobby.get("theirs", []):
@@ -86,68 +83,58 @@ static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Diction
 	for p in lobby.get("ours", []):
 		var id := str(p.get("id", ""))
 		if not id.is_empty() and id != "you": teammates.append(id)
-	ledger[key] = {"account": account, "match": match_number, "day": int(c.get("day", 1)), "lost": lost, "opponents": opponents, "teammates": teammates, "cheating_opponents": opponents.filter(func(id): return result.get("anticheat_evidence",{}).has(id)), "refunded": false}
+	RefundLedger.store(state(c),{"account":account,"uid":RefundLedger.slot_uid(c,"you:"+account),"human":true,"participant":"you","match":match_number,"match_id":str(result.get("profile_match_id","")),"day":int(c.get("day",1)),"lost":lost,"opponents":opponents,"teammates":teammates,"cheating_opponents":opponents.filter(func(id):return result.get("anticheat_evidence",{}).has(id)),"refunded":false})
 
-static func _eligible_losses(c: Dictionary, account: String, target: String, reason: String, day: int) -> Array:
-	# A smurf/cheater on the opposing team or an account buyer/griefer on
-	# the player's team may invalidate a loss. Toxicity alone does not.
-	var side := "opponents" if reason in ["SMURFING", "CHEATING"] else ("teammates" if reason in ["ACCOUNT BUYING", "GRIEFING"] else "")
-	var keys: Array = []
-	if side.is_empty(): return keys
-	var ledger: Dictionary = state(c)["loss_ledger"]
-	for key in ledger:
-		var loss: Dictionary = ledger[key]
-		var age := day-int(loss.get("day", 0))
-		if str(loss.get("account", "")) == account and age >= 0 and age <= REPORT_COOLDOWN and not bool(loss.get("refunded", false)) and target in loss.get(side, []):
-			keys.append(key)
-	return keys
+# Both background and interactive settlements record the floor-adjusted delta
+# against the actual account UID. This is not a second result settlement.
+static func record_npc_loss(c: Dictionary,record: Dictionary,entry: Dictionary,result: Dictionary,day: int) -> void:
+	var lost := -int(entry.get("elo_delta_actual",0))
+	var serial := str(entry.get("profile_match_id",""))
+	var id := str(entry.get("id",""))
+	if day<1 or id.is_empty() or id=="you" or lost<=0 or bool(entry.get("won",true)) or not serial.is_valid_int() or int(serial)<=0: return
+	var uid := RefundLedger.record_uid(record,id)
+	if uid.is_empty(): return
+	var opponents := []
+	var teammates := []
+	var cheating := []
+	for row in result.get("scoreboard",[]):
+		var other := str(row.get("id",""))
+		if other.is_empty() or other==id: continue
+		var key := account_key(c,other)
+		if int(row.get("team",-1))==int(entry.get("team",-2)): teammates.append(key)
+		else:
+			opponents.append(key)
+			if result.get("anticheat_evidence",{}).has(other): cheating.append(key)
+	RefundLedger.store(state(c),{"account":id,"uid":uid,"human":false,"participant":id,"match":int(record.get("matches",0)),"match_id":serial,"day":day,"lost":lost,"opponents":opponents,"teammates":teammates,"cheating_opponents":cheating,"refunded":false})
 
-static func _refund_confirmed(c: Dictionary, item: Dictionary, day: int) -> void:
+static func _eligible_losses(c: Dictionary,reporter: String,target: String,reason: String,day: int) -> Array:
+	return RefundLedger.eligible(c,state(c),reporter,target,reason,day,REPORT_COOLDOWN)
+
+static func _refund_confirmed(c: Dictionary,item: Dictionary,day: int) -> void:
 	var s := state(c)
-	var ledger: Dictionary = s["loss_ledger"]
 	var accounts := Accounts.state(c)
-	var refunds := {}
-	var claims: Array = item["reports"].duplicate(true)
-	if item["reason"]=="CHEATING":
-		var by_account := {}
-		for key in ledger:
-			var loss: Dictionary = ledger[key]
-			if loss.get("refunded",false) or not item["target"] in loss.get("cheating_opponents",[]): continue
-			var account := str(loss["account"])
-			if not by_account.has(account): by_account[account]=[]
-			by_account[account].append(key)
-		claims.clear()
-		for account in by_account:
-			claims.append({"reporter":"you:"+str(account),"loss_keys":by_account[account]})
-	for report in claims:
-		var reporter := str(report.get("reporter", ""))
-		if not reporter.begins_with("you:"): continue
-		var account := reporter.trim_prefix("you:")
-		if not accounts["own"].has(account): continue
-		var data: Dictionary = c if account == str(accounts["active"]) else accounts["own"][account]["data"]
-		var amount := 0
-		var count := 0
-		for key in report.get("loss_keys", []):
-			if not ledger.has(key): continue
-			var loss: Dictionary = ledger[key]
-			if str(loss.get("account", "")) != account or bool(loss.get("refunded", false)): continue
-			var points := maxi(0, int(loss.get("lost", 0)))
-			if points == 0: continue
-			loss["refunded"] = true
-			loss["case"] = int(item["number"])
-			amount += points
-			count += 1
-			for row in data.get("match_archive", []):
-				if int(row.get("number", -1)) == int(loss["match"]):
-					row["elo_refunded"] = points
-					break
-		if amount <= 0: continue
-		data["elo"] = int(data.get("elo", 650)) + amount
-		data["peak_elo"] = maxi(int(data.get("peak_elo", 650)), int(data["elo"]))
-		s["total_refunded_elo"] = int(s["total_refunded_elo"]) + amount
-		refunds[account] = int(refunds.get(account, 0)) + amount
-		Mail.send(c, "faceit-refund:%d:%s" % [int(item["number"]),account], "INFO", "FACEIT", "FACEIT_ELO_REFUND", "", "", 0, day, {"elo":amount,"matches":count,"account":str(accounts["own"][account]["name"]),"case":int(item["number"])})
-	item["refunds"] = refunds
+	var refunds: Dictionary=item.get("refunds",{})
+	var by_uid: Dictionary=item.get("refund_uids",{})
+	var npc_refunds: Dictionary=item.get("npc_refunds",{})
+	var mail_counts := {}
+	var mail_amounts := {}
+	for credit in RefundLedger.settle(c,s,item):
+		var slot := str(credit["slot"])
+		var uid := str(credit["uid"])
+		var points := int(credit["points"])
+		s["total_refunded_elo"]=int(s["total_refunded_elo"])+points
+		by_uid[uid]=int(by_uid.get(uid,0))+points
+		if bool(credit["human"]):
+			refunds[slot]=int(refunds.get(slot,0))+points
+			mail_counts[slot]=int(mail_counts.get(slot,0))+1
+			mail_amounts[slot]=int(mail_amounts.get(slot,0))+points
+		else:
+			npc_refunds[uid]=int(npc_refunds.get(uid,0))+points
+	for slot in mail_counts:
+		Mail.send(c,"faceit-refund:%d:%s"%[int(item["number"]),slot],"INFO","FACEIT","FACEIT_ELO_REFUND","","",0,day,{"elo":mail_amounts[slot],"matches":mail_counts[slot],"account":str(accounts["own"][slot]["name"]),"case":int(item["number"])})
+	item["refunds"]=refunds
+	item["refund_uids"]=by_uid
+	item["npc_refunds"]=npc_refunds
 
 static func _submit(c: Dictionary, reporter: String, target: String, reason: String, day: int, evidence: bool = false) -> bool:
 	if not _can_submit(c, reporter, target, reason, day):
@@ -163,8 +150,8 @@ static func _submit(c: Dictionary, reporter: String, target: String, reason: Str
 	if reports.size() >= 16:
 		return false
 	var report := {"reporter": reporter, "day": day, "evidence": evidence}
-	if reporter.begins_with("you:"):
-		report["loss_keys"] = _eligible_losses(c, reporter.trim_prefix("you:"), target, reason, day)
+	report["account_uid"]=RefundLedger.slot_uid(c,reporter)
+	report["loss_keys"]=_eligible_losses(c,reporter,target,reason,day)
 	reports.append(report)
 	s["total_reports"] = int(s["total_reports"]) + 1
 	return true
@@ -237,7 +224,7 @@ static func observe(c: Dictionary, group: Array, rows: Dictionary, day: int, rng
 				encounters[p["id"]] = day
 		social["moderation_encounters"] = encounters
 		c["faceit_social"] = social
-	var chance := 0.10 if human_match else 0.025
+	var chance := 0.025 # Same autonomous report probability in every ranked match.
 	for target in group:
 		var id := str(target["id"])
 		var reason := _signal(target, rows.get(id, {}))
@@ -352,10 +339,7 @@ static func review(c: Dictionary, day: int) -> void:
 			log.pop_back()
 	# The report window is seven days, plus three days for review. Keep a
 	# generous margin for delayed review; records cannot be reused afterward.
-	var ledger: Dictionary = s["loss_ledger"]
-	for key in ledger.keys():
-		if day-int(ledger[key].get("day", day))>(90 if not ledger[key].get("cheating_opponents",[]).is_empty() else 21):
-			ledger.erase(key)
+	RefundLedger.prune(s,day)
 	for id in s["bans"].keys():
 		if int(s["bans"][id]) <= day:
 			s["bans"].erase(id)
@@ -377,7 +361,8 @@ static func personal_cases(c: Dictionary) -> Array:
 			if report["reporter"] == id:
 				outgoing = true
 				personal=report
-		var refund := int(item.get("refunds",{}).get(Accounts.active_id(c),0))
+		var uid := RefundLedger.slot_uid(c,id)
+		var refund := int(item.get("refund_uids",{}).get(uid,0)) if item.has("refund_uids") else int(item.get("refunds",{}).get(Accounts.active_id(c),0))
 		if outgoing or item["target"]==id or refund>0:
 			result.append({"number":item["number"],"target":item["target"],"reason":item["reason"],"status":item["status"],"due":item["due"],"opened":item.get("opened",0),"closed":item.get("closed",0),"ban_days":item.get("ban_days",0),"outgoing":outgoing,"elo_refund":refund,"automatic":bool(item.get("automatic",false)),"description":str(personal.get("description","")),"match":int(personal.get("match",-1))})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["number"]) > int(b["number"]))
