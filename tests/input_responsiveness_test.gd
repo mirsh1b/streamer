@@ -27,8 +27,10 @@ func _run() -> void:
 	var c: Dictionary = game.get("career")
 	var toggle := game.find_child("GlobalTimeToggle",true,false) as Button
 	assert(is_instance_valid(toggle) and not toggle.disabled)
-	# A previous save may still be writing when the user pauses.
-	assert(saves.call("queue_autosave",c))
+	# Ordinary clicks must not write or queue a career checkpoint.
+	var digest := FileAccess.get_sha256(path)
+	var deadline := int(game.get("next_autosave_ms"))
+	assert(deadline-Time.get_ticks_msec()>290000 and deadline-Time.get_ticks_msec()<=300000)
 	toggle.pressed.emit()
 	assert(game.get("clock_running"))
 	Clock.state(c)["minute"] = 603
@@ -36,18 +38,25 @@ func _run() -> void:
 	toggle.pressed.emit()
 	print("Pause handler ms: ",(Time.get_ticks_usec()-start)/1000.0)
 	assert(not game.get("clock_running"))
-	assert(int(game.get("clock_pause_save_frame"))>Engine.get_process_frames(),"Pause must schedule, not block on disk")
-	# Rapid resume/pause coalesces to the most recent career, not the old snapshot.
 	toggle.pressed.emit()
 	assert(game.get("clock_running"))
 	Clock.state(c)["minute"] = 606
 	toggle.pressed.emit()
 	assert(not game.get("clock_running"))
 	for frame in range(5): await process_frame
-	assert(int(game.get("clock_pause_save_frame"))==-1)
+	assert(int(game.get("next_autosave_ms"))==deadline)
+	assert(saves.call("_finish_autosave",true))
+	assert(FileAccess.get_sha256(path)==digest,"Pause must not save")
+	assert(not FileAccess.file_exists(path+".browser.json"),"Browser actions must not create a save before checkpoint")
+	# Model five real minutes passing without waiting five minutes in CI.
+	game.set("next_autosave_ms",Time.get_ticks_msec()-1)
+	await process_frame
+	await process_frame
+	assert(int(game.get("next_autosave_ms"))>Time.get_ticks_msec()+290000)
 	assert(saves.call("_finish_autosave",true))
 	assert(int(saves.call("_read",path)["calendar"]["minute"])==606)
 	assert(not saves.call("_read",path+".bak").is_empty())
+	assert(FileAccess.file_exists(path+".browser.json"))
 	var browser := game.get("browser_shell") as Control
 	var page := game.get("page_container") as Control
 	browser.call("open_site","cybershoke")
@@ -59,7 +68,7 @@ func _run() -> void:
 	assert(page.get_child(0)!=retained,"Explicit reload must still rebuild")
 	browser.call("open_site","home")
 	assert(game.get("active_page")=="OVERVIEW")
-	# Closing immediately, before the next-frame snapshot, must still save.
+	# Closing before the next periodic checkpoint must still save.
 	toggle.pressed.emit()
 	Clock.state(c)["minute"] = 609
 	toggle.pressed.emit()
@@ -68,5 +77,5 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	assert(saves.call("_finish_autosave",true))
-	print("PASS: pause without waiting, newest snapshot, backup, repeated tab, explicit reload, immediate close")
+	print("PASS: pause without writing, real-time autosave while paused, backup, repeated tab, explicit reload, immediate close")
 	quit()
