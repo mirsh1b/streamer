@@ -154,6 +154,7 @@ var clock_sleep_buttons: Array[Button] = []
 var clock_accumulator := 0.0
 var clock_save_minutes := 0
 var clock_save_pending := 0
+var clock_pause_save_frame := -1
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
@@ -592,30 +593,6 @@ func _show_page(page_id: String) -> void:
 	active_page = page_id
 	if page_container == null:
 		return
-	_apply_page_theme(page_id)
-	# Standalone sites do not need an empty or unrelated career sidebar.
-	var local_pages: Array = BrowserShell.local_pages(page_id)
-	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
-	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
-	if page_id == "AIM":
-		shell_background.color = AimUI.BG
-		page_container.theme = AimUI.platform_theme()
-		page_scroll.theme = AimUI.platform_theme()
-		page_scroll.add_theme_stylebox_override("panel",_make_style(AimUI.BG,AimUI.BG,0))
-
-	if page_id == "CYBERSHOKE":
-		shell_background.color = DMUI.BG
-		page_container.theme = DMUI.platform_theme()
-		page_scroll.theme = DMUI.platform_theme()
-		page_scroll.add_theme_stylebox_override("panel",_make_style(DMUI.BG,DMUI.BG,0))
-
-	if page_id == "DARKNET":
-		var site = load("res://scripts/darknet_ui.gd")
-		shell_background.color = site.BG
-		page_container.theme = site.platform_theme()
-		page_scroll.theme = page_container.theme
-		page_scroll.add_theme_stylebox_override("panel",_make_style(site.BG,site.BG,0))
-
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
 	page_container.modulate.a = 1.0
@@ -640,6 +617,31 @@ func _show_page(page_id: String) -> void:
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
+	# Detach the outgoing controls before propagating the incoming site theme.
+	_apply_page_theme(page_id)
+	# Standalone sites do not need an empty or unrelated career sidebar.
+	var local_pages: Array = BrowserShell.local_pages(page_id)
+	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
+	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
+	if page_id == "AIM":
+		shell_background.color = AimUI.BG
+		page_container.theme = AimUI.platform_theme()
+		page_scroll.theme = AimUI.platform_theme()
+		page_scroll.add_theme_stylebox_override("panel",_make_style(AimUI.BG,AimUI.BG,0))
+
+	if page_id == "CYBERSHOKE":
+		shell_background.color = DMUI.BG
+		page_container.theme = DMUI.platform_theme()
+		page_scroll.theme = DMUI.platform_theme()
+		page_scroll.add_theme_stylebox_override("panel",_make_style(DMUI.BG,DMUI.BG,0))
+
+	if page_id == "DARKNET":
+		var site = load("res://scripts/darknet_ui.gd")
+		shell_background.color = site.BG
+		page_container.theme = site.platform_theme()
+		page_scroll.theme = page_container.theme
+		page_scroll.add_theme_stylebox_override("panel",_make_style(site.BG,site.BG,0))
+
 	if changed_page:
 		page_scroll.set_deferred("scroll_vertical", 0)
 		page_scroll.set_deferred("scroll_horizontal", 0)
@@ -3927,16 +3929,32 @@ func prepare_close() -> bool:
 func _pause_clock(save: bool = true) -> void:
 	clock_running = false
 	clock_accumulator = 0.0
-	if save:
-		if SaveManager.save_career(career):
-			clock_save_minutes = 0
-			clock_save_pending = 0
 	_refresh_clock()
+	# The button must not wait for a disk write or even the deep snapshot copy.
+	# Give the paused controls a frame to paint, then queue the latest state.
+	# Explicit save/close/slot changes still drain writes synchronously.
+	if save and clock_pause_save_frame < 0:
+		clock_pause_save_frame = Engine.get_process_frames() + 2
+
+
+func _flush_pause_save() -> void:
+	if clock_pause_save_frame < 0 or Engine.get_process_frames() < clock_pause_save_frame:
+		return
+	# Never snapshot a half-settled match, sleep, or planner transaction.
+	if match_busy or activity_busy or planner_running:
+		return
+	clock_pause_save_frame = -1
+	if SaveManager.queue_social_save(career):
+		clock_save_minutes = 0
+		clock_save_pending = 0
+	else:
+		clock_save_minutes = maxi(60,clock_save_minutes)
 
 
 func _process(delta: float) -> void:
 	if not startup_complete or career.is_empty():
 		return
+	_flush_pause_save()
 	# A paused career or an open role dialog must not suppress disk recovery.
 	if not match_busy and not activity_busy and not planner_running and SaveManager.retry_due():
 		_queue_clock_save()
