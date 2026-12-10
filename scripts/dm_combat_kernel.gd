@@ -17,22 +17,36 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 	var headshots := PackedFloat64Array()
 	var counters: Array = []
 	var tilts: Array[bool] = []
+	var humans: Array[bool] = []
+	var remaining: Array[float] = []
+	var left_edges: Array[float] = []
+	# Both exclusions depend only on the frozen contact weights.
+	for j in range(n):
+		remaining.append(total_weight-weights[j])
+		left_edges.append(prefix[j]-weights[j])
 	for row in rows:
 		var id: Variant = row["id"]
 		ids.append(id)
+		humans.append(id=="you")
 		powers.append(float(fluctuating[id]))
 		headshots.append(clampf(float(row["hs_rate"])+float(row.get("rhythm",{}).get("modifier",0.0))*0.002,0.03,0.90))
 		counters.append(counts[id])
 		tilts.append(row.get("habit","")=="TILT")
 	# Lazy directed-pair cache: short slices need not calculate unused pairs.
 	# Float64 preserves the original arithmetic, including asymmetric rounding.
+	var kills := PackedInt64Array()
+	var deaths := PackedInt64Array()
+	var hs_counts := PackedInt64Array()
+	kills.resize(n)
+	deaths.resize(n)
+	hs_counts.resize(n)
 	var chances := PackedFloat64Array()
 	chances.resize(n*n)
 	chances.fill(-1.0)
 	for i in range(events):
 		var a := clampi(prefix.bsearch(rng.randf()*total_weight,false),0,n-1)
-		var value := rng.randf()*(total_weight-weights[a])
-		var left := prefix[a]-weights[a]
+		var value := rng.randf()*remaining[a]
+		var left := left_edges[a]
 		if value>=left: value+=weights[a]
 		var b := clampi(prefix.bsearch(value,false),0,n-1)
 		if b==a: b=(a+1)%n
@@ -43,24 +57,28 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 			chances[pair]=chance
 		var winner := a if rng.randf()<chance else b
 		var loser := b if winner==a else a
-		var won: Array = counters[winner]
-		var lost: Array = counters[loser]
-		won[0]+=1
-		lost[1]+=1
+		kills[winner]+=1
+		deaths[loser]+=1
 		if tilts[winner]: rows[winner]["death_streak"]=0
 		if tilts[loser]:
 			var row: Dictionary=rows[loser]
-			row["death_streak"]=int(row.get("death_streak",0))+1
-			row["worst_streak"]=maxi(int(row.get("worst_streak",0)),int(row["death_streak"]))
-		won[2]+=int(rng.randf()<headshots[winner])
-		if connected and (ids[winner]=="you" or ids[loser]=="you"):
-			var contact := str(ids[loser] if ids[winner]=="you" else ids[winner])
+			var streak := int(row.get("death_streak",0))+1
+			row["death_streak"]=streak
+			row["worst_streak"]=maxi(int(row.get("worst_streak",0)),streak)
+		hs_counts[winner]+=int(rng.randf()<headshots[winner])
+		if connected and (humans[winner] or humans[loser]):
+			var contact := str(ids[loser] if humans[winner] else ids[winner])
 			var encounter: Dictionary = encounters.get(contact,{"wins":0,"losses":0})
-			var result_key := "wins" if ids[winner]=="you" else "losses"
+			var result_key := "wins" if humans[winner] else "losses"
 			encounter[result_key]=int(encounter[result_key])+1
 			encounters[contact]=encounter
-			var own_win := int(ids[winner]=="you")
+			var own_win := int(humans[winner])
 			var entry: Array=slice_pairs.get(contact,[0,0])
 			entry[0]=int(entry[0])+own_win
 			entry[1]=int(entry[1])+1-own_win
 			slice_pairs[contact]=entry
+	for j in range(n):
+		var counter: Array = counters[j]
+		counter[0]+=kills[j]
+		counter[1]+=deaths[j]
+		counter[2]+=hs_counts[j]

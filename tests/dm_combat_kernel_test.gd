@@ -70,16 +70,17 @@ func _initialize() -> void:
 			weights.append(weight)
 			total_weight+=weight
 			prefix.append(total_weight)
-			counts[id]=[0,0,0]
+			counts[id]=[12+i,5+i,4+i] if trial%4==0 else [0,0,0]
 		var expected:=float(n*[1,3,15][trial%3])*clampf(float(n-1)/13.0,0.16,1.0)*3.5
 		var events:=floori(expected)+int(gen.randf()<fposmod(expected,1.0))
+		if trial%11==0: events=0
 		var rows2:=rows.duplicate(true)
-		var pairs1: Dictionary={}
-		var pairs2: Dictionary={}
+		var pairs1: Dictionary={"npc_1":[3,7]} if connected and trial%4==0 else {}
+		var pairs2: Dictionary=pairs1.duplicate(true)
 		var c1:=counts.duplicate(true)
 		var c2:=counts.duplicate(true)
-		var e1: Dictionary={}
-		var e2: Dictionary={}
+		var e1: Dictionary={"npc_1":{"wins":3,"losses":7}} if connected and trial%4==0 else {}
+		var e2: Dictionary=e1.duplicate(true)
 		var r1:=RandomNumberGenerator.new()
 		var r2:=RandomNumberGenerator.new()
 		r1.seed=gen.randi()
@@ -93,9 +94,10 @@ func _initialize() -> void:
 		assert(c1==c2 and e1==e2 and pairs1==pairs2 and rows==rows2 and r1.state==r2.state,"Mismatch at trial %d"%trial)
 		var kills:=0
 		var deaths:=0
-		for count in c2.values():
-			kills+=int(count[0])
-			deaths+=int(count[1])
+		for id in c2:
+			var count: Array=c2[id]
+			kills+=int(count[0])-int(counts[id][0])
+			deaths+=int(count[1])-int(counts[id][1])
 			assert(int(count[2])<=int(count[0]))
 		assert(kills==events and deaths==events)
 		total_events+=events
