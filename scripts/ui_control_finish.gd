@@ -62,4 +62,44 @@ static func polish(theme: Theme, bg: Color, raised: Color, edge: Color, accent: 
 	tip.content_margin_top = 6
 	tip.content_margin_bottom = 6
 	theme.set_color("font_color","TooltipLabel",text)
+	# Cohesive tactile controls across career, FACEIT, AIM and browser themes.
+	# Inherit existing content margins to avoid changing compact layout geometry.
+	for kind in ["Button","OptionButton"]:
+		var normal := paint(theme,kind,"normal",raised,edge.lerp(raised,0.22),6)
+		normal.border_width_bottom=2
+		var hover := paint(theme,kind,"hover",raised.lerp(accent,0.11),edge.lerp(accent,0.70),6)
+		hover.border_width_bottom=2
+		var down := paint(theme,kind,"pressed",raised.lerp(accent,0.23),accent.darkened(0.18),6)
+		down.border_width_bottom=2
+		paint(theme,kind,"hover_pressed",down.bg_color,accent,6).border_width_bottom=2
+		paint(theme,kind,"disabled",bg.lerp(raised,0.45),edge.lerp(bg,0.45),6)
+		var focus := paint(theme,kind,"focus",Color.TRANSPARENT,accent.lightened(0.12),6)
+		focus.set_border_width_all(2)
+		focus.draw_center=false
+		theme.set_color("font_color",kind,text)
+		theme.set_color("font_hover_color",kind,text)
+		theme.set_color("font_pressed_color",kind,text)
+		theme.set_color("font_disabled_color",kind,muted.lerp(bg,0.25))
+	for kind in ["LineEdit","TextEdit"]:
+		paint(theme,kind,"normal",bg.lerp(raised,0.15),edge,6)
+		var input_focus := paint(theme,kind,"focus",Color.TRANSPARENT,accent,6)
+		input_focus.draw_center=false
+		input_focus.set_border_width_all(2)
+	for kind in ["TabBar","TabContainer"]:
+		var tab := paint(theme,kind,"tab_selected",raised.lerp(accent,0.10),accent,5)
+		tab.set_border_width_all(0)
+		tab.border_width_bottom=2
+		var idle := paint(theme,kind,"tab_unselected",bg.lerp(raised,0.25),edge,5)
+		idle.set_border_width_all(0)
+		idle.border_width_bottom=1
+		var over := paint(theme,kind,"tab_hovered",raised.lerp(accent,0.06),edge.lerp(accent,0.55),5)
+		over.set_border_width_all(0)
+		over.border_width_bottom=2
+	paint(theme,"ProgressBar","background",bg,edge.lerp(bg,0.5),4)
+	paint(theme,"ProgressBar","fill",accent,accent.lightened(0.08),4)
+	var popup := paint(theme,"PopupMenu","panel",raised,edge.lerp(accent,0.28),7)
+	popup.shadow_color=Color(0,0,0,0.32)
+	popup.shadow_size=5
+	popup.shadow_offset=Vector2(0,3)
+	paint(theme,"PopupMenu","hover",raised.lerp(accent,0.16),edge.lerp(accent,0.45),4)
 	NativeIcons.apply(theme,bg,raised,edge,accent,text,muted)
