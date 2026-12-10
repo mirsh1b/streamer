@@ -104,6 +104,12 @@ func _run()->void:
 					if Rules.request_party(c,friend,true,Trade.busy(c,Accounts.owner_id(friend)),false)=="PARTY INVITATION ACCEPTED" and Service.add_helper(c,friend):
 						party=[friend]
 						break
+				if str(active.get("helper","")).is_empty():
+					for candidate in Service.helper_candidates(c):
+						duo_attempts+=1
+						if Service.invite_helper(c,str(candidate)):
+							party=[str(candidate)]
+							break
 			var helper:=str(active.get("helper_account",""))
 			var party_ready:=helper.is_empty()
 			if not helper.is_empty():

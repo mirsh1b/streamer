@@ -440,7 +440,11 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 		return reservation
 	var s := social(c)
 	var p := contact_profile(c,id)
-	var guest: bool = Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
+	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
+	# A consented paid teammate stays inviteable across login/save, but is
+	# not silently added to the account's friends or given a rating exception.
+	var contracted: bool=not contract.is_empty() and Accounts.active_id(c)==str(contract.get("slot","")) and id==str(contract.get("helper_account","")) and int(c.get("day",1))<=int(contract.get("deadline",0)) and int(contract.get("ready_day",0))==0
+	var guest: bool = contracted or Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
 	if _gap(c,p) > party_gap(c) and not mixed_friend_day(c,s,id):

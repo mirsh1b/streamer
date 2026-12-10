@@ -101,6 +101,10 @@ static func party(ui, card: Control) -> void:
 		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))
 	var friends: Array = sorted_friends(state)
+	var contract: Dictionary=ui.career.get("darknet_service",{}).get("active",{})
+	var paid_partner:=str(contract.get("helper_account",""))
+	if not paid_partner.is_empty() and Accounts.active_id(ui.career)==str(contract.get("slot","")) and not paid_partner in friends:
+		friends.push_front(paid_partner)
 	for id in ui.party_ids:
 		if id in friends:
 			friends.erase(id)

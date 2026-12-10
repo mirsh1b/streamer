@@ -399,6 +399,8 @@ func _service_action(kind: String, token: String = "") -> void:
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
+	if kind=="invite_duo":
+		notice=trn("Напарник согласился. Пригласи его в FACEIT перед матчем.","Partner accepted. Invite them in FACEIT before a match.") if ok else trn("Исполнитель не согласился или сейчас недоступен.","Executor declined or is unavailable.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
@@ -489,6 +491,12 @@ func _boost() -> void:
 			_label(box,trn("Для совместного исполнения пригласи напарника обычным способом в FACEIT и вернись сюда до первого матча. После повторного входа пригласи того же участника.","Invite a teammate normally in FACEIT, return here before your first match and invite the same teammate again after login."),12,MUTED)
 			for helper in host.party_ids:
 				_button(box,trn("Предложить совместную работу: %s","Offer a duo job: %s")%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("duo",str(helper)))
+			var candidates:=Service.helper_candidates(c)
+			for helper in candidates:
+				if helper in host.party_ids: continue
+				_button(box,trn("Предложить договор: %s","Offer contract: %s")%Data.alias(str(helper)),_service_action.bind("invite_duo",str(helper)))
+			if candidates.is_empty() and host.party_ids.is_empty():
+				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
 		var status := str(p.get("status",""))
 		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract")}.get(status,status)),14,RED if status!="READY" else GREEN)
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)

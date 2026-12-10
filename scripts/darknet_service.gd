@@ -223,7 +223,7 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 		ac["active"]=slot
 		ac["signed_in"]=false
 
-static func add_helper(c: Dictionary,id: String) -> bool:
+static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or active.get("kind","")!="BOOST" or Accounts.session_busy(c) or Accounts.active_id(c)!=str(active["slot"]) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty(): return false
 	if int(active.get("escrow",0))-Trade.fee(int(active.get("escrow",0)))<2: return false
@@ -233,6 +233,40 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var s:=state(c)
 	if owner==str(active["client"]) or person.is_empty() or s["npc_active"].has(owner) or s["npc_clients"].has(owner) or s["npc_helpers"].has(owner) or s["posted_clients"].has(owner) or not worker_allowed(c,person,day) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0 or Balance.skill_elo(float(person.get("skill",34.0)))<int(active["target"]): return false
+	return true
+
+# Display only actual available workers. Their private character skill is never
+# published. They can refuse a paid invitation through normal social consent.
+static func helper_candidates(c: Dictionary,limit: int=6) -> Array:
+	var result: Array=[]
+	var active: Dictionary=state(c)["active"]
+	if active.is_empty() or active.get("kind","")!="BOOST" or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]): return result
+	if int(active.get("escrow",0))-Trade.fee(int(active.get("escrow",0)))<2: return result
+	var rules=load("res://scripts/faceit_rules.gd")
+	var day:=int(c.get("day",1))
+	var minute:=int(c.get("calendar",{}).get("minute",1140))
+	var elo:=int(c.get("elo",650))
+	for p in c.get("faceit_players",[]):
+		var id:=str(p.get("id",""))
+		if absi(int(p.get("elo",650))-elo)>Duo.MAX_GAP: continue
+		if not _can_offer_helper(c,id) or not bool(rules.available(c,id,day,minute)) or not bool(rules.can_message(c,id)): continue
+		result.append(id)
+	var totals:=state(c)
+	result.sort_custom(func(a,b):return rating(totals,str(a))>rating(totals,str(b)) if rating(totals,str(a))!=rating(totals,str(b)) else str(a)<str(b))
+	return result.slice(0,limit)
+
+static func invite_helper(c: Dictionary,id: String) -> bool:
+	if not _can_offer_helper(c,id): return false
+	var rules=load("res://scripts/faceit_rules.gd")
+	var party: Array=[]
+	if str(rules.chat_party(c,id,party))!="PARTY INVITATION ACCEPTED": return false
+	return id in party and add_helper(c,id)
+
+static func add_helper(c: Dictionary,id: String) -> bool:
+	if not _can_offer_helper(c,id): return false
+	var active: Dictionary=state(c)["active"]
+	var owner:=Accounts.owner_id(id)
+	var day:=int(c.get("day",1))
 	var rules=load("res://scripts/faceit_rules.gd")
 	if not str(rules.party_reason(c,id)).is_empty() or not bool(rules.available(c,id,day,int(c.get("calendar",{}).get("minute",1140)))): return false
 	active["helper"]=owner
@@ -283,7 +317,7 @@ static func progress(c: Dictionary) -> Dictionary:
 	var status := "ACTIVE"
 	if Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])) or (not str(active.get("helper","")).is_empty() and Moderation.banned(c,str(active["helper"]))): status="BANNED"
 	elif int(active.get("ready_day",0))>0: status="READY"
-	elif player_tier(c)=="T1" or (not str(active.get("helper","")).is_empty() and worker_tier(c,Trade.person(c,str(active["helper"])))=="T1"): status="INELIGIBLE"
+	elif player_tier(c)=="T1" or (not str(active.get("helper","")).is_empty() and (worker_tier(c,Trade.person(c,str(active["helper"])))=="T1" or bool(Trade.person(c,str(active["helper"])).get("faceit_no_account",false)))): status="INELIGIBLE"
 	elif int(c.get("day",1))>int(active["deadline"]): status="EXPIRED"
 	elif reached: status="READY"
 	var settlement := Terms.settlement(active,done,status=="READY",status=="BANNED")
@@ -364,7 +398,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged := c.duplicate(true)
-	var ok := accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+	var ok := accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if not ok or not bool(persist.call(staged)): return false
 	c.clear()
 	c.merge(staged)
