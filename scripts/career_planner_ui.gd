@@ -36,6 +36,48 @@ static func workload(ui,plan: Dictionary) -> String:
 		return "Нагрузка: ~%d ч %02d мин · %d энергии (без отдыха)"%[floori(float(minutes)/60.0),minutes%60,energy]
 	return "Workload: ~%dh %02dm · %d energy (before rest)"%[floori(float(minutes)/60.0),minutes%60,energy]
 
+# Planned activity durations, not fixed start times. No simulation or state writes.
+static func preview_strip(ui, parent: Control) -> HBoxContainer:
+	var track := HBoxContainer.new()
+	track.name="PlannerActivityPreview"
+	track.add_theme_constant_override("separation",3)
+	parent.add_child(track)
+	var captions := ["Тренировки","DM","1 на 1","FACEIT"] if ui.ui_language=="ru" else ["Training","DM","1v1","FACEIT"]
+	var colors := [Color("#64d9e3"),Color("#b69aff"),Color("#ffab69"),Color("#51d9a5")]
+	for i in range(4):
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var skin := StyleBoxFlat.new()
+		skin.bg_color=Color("#111e2a")
+		skin.border_color=colors[i].darkened(0.55)
+		skin.set_border_width_all(1)
+		skin.border_width_top=2
+		skin.set_corner_radius_all(6)
+		skin.content_margin_left=4
+		skin.content_margin_right=4
+		skin.content_margin_top=3
+		skin.content_margin_bottom=3
+		tile.add_theme_stylebox_override("panel",skin)
+		track.add_child(tile)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation",2)
+		tile.add_child(col)
+		var title: Label=ui._label(captions[i],11,colors[i],true)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(title)
+		var value: Label=ui._label("—",14,ui.TEXT,true)
+		value.name="PlannerPreviewMinutes%d"%i
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(value)
+	return track
+
+static func update_preview(ui, track: Control, plan: Dictionary) -> void:
+	var minutes := [plan["training"].size()*Calendar.TRAIN_MINUTES,int(plan.get("dm_minutes",0)),int(plan.get("aim_duels",0))*Calendar.AIM_MINUTES,int(plan["matches"])*Calendar.MATCH_RESERVE]
+	for i in range(minutes.size()):
+		var value := track.find_child("PlannerPreviewMinutes%d"%i,true,false) as Label
+		value.text="%d %s"%[int(minutes[i]),"мин" if ui.ui_language=="ru" else "min"]
+
 static func build(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var busy: bool = ui.activity_busy or ui.match_busy or ui.planner_running
@@ -117,6 +159,8 @@ static func build(ui, parent: Control) -> void:
 	estimate.name="PlannerWorkload"
 	estimate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(estimate)
+	var preview := preview_strip(ui,card)
+	update_preview(ui,preview,p)
 	var draft_notice: Label = ui._label("Несохранённые изменения расписания. Сохрани перед симуляцией." if ui.ui_language=="ru" else "Unsaved schedule changes. Save before simulating.",12,ui.MUTED,true)
 	draft_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	draft_notice.visible = ui.planner_drafts.has(str(day))
@@ -124,7 +168,9 @@ static func build(ui, parent: Control) -> void:
 	var remember := func(_value):
 		ui._remember_planner_draft(day,_read_plan(picks,count,map_picker,extra))
 		draft_notice.visible = ui.planner_drafts.has(str(day))
-		estimate.text=workload(ui,_read_plan(picks,count,map_picker,extra))
+		var plan := _read_plan(picks,count,map_picker,extra)
+		estimate.text=workload(ui,plan)
+		update_preview(ui,preview,plan)
 	for choice in picks:
 		choice.item_selected.connect(remember)
 	count.value_changed.connect(remember)

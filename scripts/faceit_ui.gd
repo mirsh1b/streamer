@@ -48,8 +48,9 @@ static func party(ui, card: Control) -> void:
 	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
 	var roster := HBoxContainer.new()
 	roster.name = "FaceitPartySlots"
-	roster.add_theme_constant_override("separation",10)
+	roster.add_theme_constant_override("separation",6)
 	card.add_child(roster)
+	var portrait_size := 44.0 if ui.get_viewport_rect().size.y<820.0 else 56.0
 	var ids: Array = ["","","you","",""]
 	var positions := [1,3,0,4]
 	for i in range(mini(4,ui.party_ids.size())):
@@ -60,22 +61,25 @@ static func party(ui, card: Control) -> void:
 		var occupied := id=="you" or not profile.is_empty()
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(72,94)
-		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#25201c") if occupied else Color("#181818"),Portal.ORANGE if occupied else Color("#303030"),8))
+		tile.custom_minimum_size = Vector2(68,portrait_size+58)
+		var skin: StyleBoxFlat = ui._make_style(Color("#29221e") if occupied else Color("#1c1c20"),Portal.ORANGE if id=="you" else Color("#72523d") if occupied else Color("#343439"),9)
+		skin.border_width_top=3 if id=="you" else 1
+		tile.add_theme_stylebox_override("panel",skin)
 		roster.add_child(tile)
 		var content := VBoxContainer.new()
 		content.add_theme_constant_override("separation",4)
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_child(content)
-		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(36,36)) if occupied else null
+		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size)) if occupied else null
 		if occupied:
 			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			content.add_child(picture)
 		else:
 			var invite := Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
 			invite.name = "FaceitEmptySlot"+str(i)
-			invite.custom_minimum_size = Vector2(0,36)
-			invite.add_theme_font_size_override("font_size",32)
+			invite.custom_minimum_size = Vector2(0,portrait_size)
+			invite.add_theme_font_size_override("font_size",28)
+			invite.add_theme_stylebox_override("normal",ui._make_style(Color("#232328"),Color("#424248"),8))
 			invite.disabled = ui.match_busy or ui.activity_busy
 			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)

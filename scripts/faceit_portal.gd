@@ -496,9 +496,19 @@ static func _metric_row(ui, parent: Control, profile: Dictionary, stats: Diction
 	var row := _flow(parent)
 	var rated := int(stats["count"])>0
 	for item in [["Rating","%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],["K/D","%.2f" % float(stats["kd"]) if rated else "—"],["ADR","%.1f" % float(stats["adr"]) if float(stats["adr"])>=0 else "—"],["HS%","%.0f%%" % float(stats["hs"]) if rated else "—"],[words(ui,"Wins","Победы"),"%.0f%%" % float(stats["winrate"]) if rated else "—"]]:
-		var tile := _column(row,48)
-		line(ui,tile,str(item[0]),10,MUTED)
-		line(ui,tile,str(item[1]),19,WHITE,true)
+		var frame := PanelContainer.new()
+		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		frame.custom_minimum_size.x=54
+		var skin: StyleBoxFlat=ui._make_style(Color("#202024"),Color("#3d3936"),7)
+		skin.border_width_top=2
+		frame.add_theme_stylebox_override("panel",skin)
+		row.add_child(frame)
+		var tile := _column(frame,48)
+		tile.add_theme_constant_override("separation",2)
+		var caption := line(ui,tile,str(item[0]),10,MUTED)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var number := line(ui,tile,str(item[1]),19,ORANGE if str(item[0])=="Rating" else WHITE,true)
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 static func _trend(ui, parent: Control, profile: Dictionary) -> void:
 	var samples: Array = []
