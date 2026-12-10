@@ -38,7 +38,7 @@ const EPOCH := 1767571200 # 2026-01-05, Monday
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
-	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "matches_since_break": 0, "last_sleep_minutes": 0, "history": []}
+	var defaults := {"minute": MORNING, "energy": 100, "training": 0, "matches": 0, "aim": 0, "matches_since_break": 0, "last_sleep_minutes": 0, "awake_minutes": 0, "activity_starts": [], "history": []}
 	Schema.fill(s,defaults)
 	s["minute"] = clampi(int(s["minute"]), 0, 1439)
 	s["energy"] = clampi(int(s["energy"]), 0, 100)
@@ -66,6 +66,28 @@ static func minutes_to_morning(c: Dictionary) -> int:
 	var minute := int(state(c)["minute"])
 	return MORNING - minute if minute < MORNING else 1440 - minute + MORNING
 
+static func recent_count(c: Dictionary, kind: String) -> int:
+	var s := state(c)
+	var now := (int(c.get("day",1))-1)*1440+int(s["minute"])
+	var entries: Array = s["activity_starts"] if s["activity_starts"] is Array else []
+	var kept: Array = []
+	var count := 0
+	for entry in entries:
+		if not entry is Dictionary: continue
+		var elapsed := now-int(entry.get("at",-100000))
+		if elapsed<0 or elapsed>=1440: continue
+		kept.append(entry)
+		if str(entry.get("kind",""))==kind: count+=1
+	s["activity_starts"]=kept
+	return count
+
+static func mark_activity(c: Dictionary, kind: String, count: int = 1) -> void:
+	recent_count(c,kind)
+	var s := state(c)
+	var now := (int(c.get("day",1))-1)*1440+int(s["minute"])
+	for i in range(count):
+		s["activity_starts"].append({"at":now,"kind":kind})
+
 static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if not kind in ["FACEIT","OFFICIAL","TRIAL","TRAINING","REST","AIM_DUEL"]:
 		return "Unknown activity."
@@ -80,9 +102,9 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if kind == "AIM_DUEL":
 		duration = AIM_MINUTES
 		cost = AIM_ENERGY
-		if int(s["aim"]) >= (MAX_AIM_CUP if cup else MAX_AIM):
+		if maxi(int(s["aim"]),recent_count(c,"AIM")) >= (MAX_AIM_CUP if cup else MAX_AIM):
 			return "Daily aim duel limit reached."
-	if kind != "FACEIT" and (minute < MORNING or minute + duration > NIGHT):
+	if kind in ["OFFICIAL","TRIAL"] and (minute < MORNING or minute + duration > NIGHT):
 		return "Not enough time today. Rest or advance to morning."
 	if int(s["energy"]) < cost:
 		return "Not enough energy. Take a break or sleep."
@@ -90,11 +112,11 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Too tired to play or train. Rest or sleep."
 	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches_since_break"]) >= MAX_STRAIGHT_MATCHES:
 		return "Three matches without a break. Rest for 60 minutes."
-	if kind == "TRAINING" and int(s["training"]) >= MAX_TRAINING:
+	if kind == "TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN")) >= MAX_TRAINING:
 		return "Daily training limit reached."
 	if kind == "TRAINING" and Attributes.remaining_practice(c) <= 0.00001:
 		return "Daily learning budget exhausted."
-	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches"]) >= MAX_MATCHES:
+	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and maxi(int(s["matches"]),recent_count(c,"MATCH")) >= MAX_MATCHES:
 		return "Daily match limit reached."
 	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:
 		return "Club match scheduled at 18:00. Leave time for it."
@@ -107,12 +129,15 @@ static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
 	if kind == "TRAINING":
 		s["energy"] = int(s["energy"]) - TRAIN_ENERGY
 		s["training"] = int(s["training"]) + 1
+		mark_activity(c,"TRAIN")
 	elif kind == "AIM_DUEL":
 		s["energy"] = int(s["energy"]) - AIM_ENERGY
 		s["aim"] = int(s["aim"]) + 1
+		mark_activity(c,"AIM")
 	elif kind in ["FACEIT", "OFFICIAL", "TRIAL"]:
 		s["energy"] = int(s["energy"]) - MATCH_ENERGY
 		s["matches"] = int(s["matches"]) + 1
+		mark_activity(c,"MATCH")
 		s["matches_since_break"] = int(s["matches_since_break"]) + 1
 	return true
 
@@ -136,6 +161,9 @@ static func complete_sleep(c: Dictionary, minutes: int) -> void:
 	Form.update(c, "SLEEP", int(c.get("day", 1)), 1.0, false, 24, false, slept)
 	if slept >= MIN_SLEEP_MINUTES:
 		s["matches_since_break"] = 0
+		s["awake_minutes"] = 0
+	else:
+		s["awake_minutes"] = maxi(0,int(s["awake_minutes"])-slept*2)
 
 static func fatigue_label(c: Dictionary) -> String:
 	var value := float(Form.ensure(c)["fatigue"])
@@ -176,18 +204,21 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			step = mini(step,15)
 			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
 		s["minute"] = minute + step
+		s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
 			var reserve := Cups.player_reserve(c, int(c["day"]))
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
-			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and int(s["matches"]) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			Cups.advance(c, allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played
+				mark_activity(c,"MATCH",played)
+				s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+60*played)
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				if live_progress.is_valid():
 					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
