@@ -57,7 +57,7 @@ static func button(parent: Control,text: String,id: String,callback: Callable,se
 	var b:=Button.new()
 	b.name=id
 	b.text=text
-	b.custom_minimum_size.y=30
+	b.custom_minimum_size.y=UI.BUTTON_HEIGHT
 	b.add_theme_font_size_override("font_size",12)
 	b.add_theme_stylebox_override("normal",UI.surface(Color("#203b45") if selected else Color("#192735"),CYAN if selected else LINE,5))
 	b.add_theme_stylebox_override("hover",UI.surface(Color("#294755"),CYAN,5))
@@ -187,7 +187,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			var nickname: String=loc(ui,"С тобой","With you") if item.get("mine",false) else str(item["name"])
 			var elo:=int(item.get("elo",650))
 			var b:=button(right,"","ChemistryPartner_%d"%i,select.bind(ui,id,str(item["id"])),i==selected)
-			b.custom_minimum_size.y=58
+			b.custom_minimum_size.y=UI.PLAYER_CARD_HEIGHT
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			var content:=HBoxContainer.new()
 			b.add_child(content)
@@ -197,7 +197,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			content.offset_top=6
 			content.offset_bottom=-6
 			content.add_theme_constant_override("separation",8)
-			var avatar:=Art.view(Art.account_avatar(c,"you" if item.get("mine",false) else str(item["id"])),Vector2(40,40))
+			var avatar:=Art.view(Art.account_avatar(c,"you" if item.get("mine",false) else str(item["id"])),Vector2(UI.LIST_AVATAR,UI.LIST_AVATAR))
 			content.add_child(avatar)
 			var details:=stack(content,2)
 			var nick:=label(details,nickname,14,CYAN if i==selected else WHITE)
