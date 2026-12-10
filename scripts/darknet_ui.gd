@@ -11,6 +11,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const ContractView = preload("res://scripts/darknet_contract_panel.gd")
+const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const BG := Color("#101116")
 const PANEL := Color("#191b22")
@@ -853,12 +854,16 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 		_stat(metrics,trn("Итог по бусту","Boost net cash"),("$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>=0 else AMBER)
 	var months:=Service.Business.year_months(totals,"you",year)
 	_label(card,trn("Доходы и расходы · 12 месяцев","Income and expenses · 12 months"),16)
-	var maximum:=1
-	for data in months: maximum=maxi(maximum,maxi(int(data["earned"]),int(data["spent"])))
+	var legend:=_flow(card)
+	_label(legend,trn("● Выплаты","● Payouts"),12,GREEN)
+	_label(legend,trn("● Расходы","● Spending"),12,AMBER)
+	var chart:=FinanceChart.new()
+	card.add_child(chart)
+	chart.setup(months,int(key.substr(5,2)) if year==current_year else 12,host.ui_language)
 	for data in months:
 		var month:=str(data["month"])
 		if month>key: continue
-		_progress(card,int(data["earned"]),maximum,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]])
+		_label(card,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]],13,MUTED)
 	_label(card,trn("Учитываются закрытые договоры. Старые данные — только сохранившаяся история; активный резерв не считается доходом.","Closed contracts only. Older data covers retained history; active escrow is not income."),11,MUTED)
 
 func _deals() -> void:

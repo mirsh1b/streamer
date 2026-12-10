@@ -42,8 +42,8 @@ func _initialize()->void:
 	assert(B.reserved_for({"preferred_worker":"you","preferred_until":8},8)=="")
 	var closed: Dictionary={"status":"COMPLETED","client":"client","closed":32,"kind":"BOOST","completion_forecast":{"percent":70},"paid":1,"maps":3}
 	B.record(s,closed,"you")
-	assert(s["forecast_calibration"]["7"]["orders"]==1 and s["forecast_calibration"]["7"]["completed"]==1)
-	assert(is_equal_approx(float(s["forecast_calibration"]["7"]["brier_sum"]),0.09))
+	assert(s["forecast_calibration"]["1:7"]["orders"]==1 and s["forecast_calibration"]["1:7"]["completed"]==1)
+	assert(is_equal_approx(float(s["forecast_calibration"]["1:7"]["brier_sum"]),0.09))
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},20)==0)
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},21)>0)
 	assert(B.extension_days({"term":70})==14 and B.extension_days({"term":14})==3)

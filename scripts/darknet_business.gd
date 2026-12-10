@@ -38,7 +38,7 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 	var percent:=int(estimate.get("percent",-1))
 	if percent>=0:
 		var all: Dictionary=s.get("forecast_calibration",{})
-		var bucket:=str(mini(9,floori(float(percent)/10.0)))
+		var bucket:=str(int(estimate.get("model",1)))+":"+str(mini(9,floori(float(percent)/10.0)))
 		var summary: Dictionary=all.get(bucket,{"orders":0,"expected_sum":0,"completed":0,"brier_sum":0.0})
 		summary["orders"]=int(summary["orders"])+1
 		summary["expected_sum"]=int(summary["expected_sum"])+percent
@@ -47,6 +47,13 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 		summary["brier_sum"]=float(summary["brier_sum"])+error*error
 		all[bucket]=summary
 		s["forecast_calibration"]=all
+	var request: Dictionary=row.get("extension_request",{})
+	if not request.is_empty():
+		var counters: Dictionary=s.get("business_extensions",{})
+		var status:=str(request.get("status","PENDING"))
+		counters[status]=int(counters.get(status,0))+1
+		if status=="ACCEPTED" and success: counters["accepted_completed"]=int(counters.get("accepted_completed",0))+1
+		s["business_extensions"]=counters
 	var evidence: Dictionary=s.get("business_evidence",{})
 	var data: Dictionary=evidence.get(worker,{})
 	_accumulate(data,row,maps,day,success)
@@ -110,12 +117,13 @@ static func market_report(s: Dictionary) -> Dictionary:
 			earned+=int(row.get("earned",0))
 			spent+=int(row.get("spent",0))
 			fees+=int(row.get("fee",0))
+	var extension_counts: Dictionary=s.get("business_extensions",{})
 	var repeat:=0
 	var loyal:=0
 	for customer in s.get("customer_memory",{}).values():
 		repeat+=int(customer.get("repeated",0))
 		loyal+=int(customer.get("repeat_worker",0))
-	return {"earned":earned,"spent":spent,"fees":fees,"repeat_orders":repeat,"same_worker":loyal,"calibration":s.get("forecast_calibration",{})}
+	return {"earned":earned,"spent":spent,"fees":fees,"repeat_orders":repeat,"same_worker":loyal,"extensions":extension_counts,"calibration":s.get("forecast_calibration",{})}
 
 static func months(s: Dictionary,id: String) -> Array:
 	var keys: Array=s.get("business_months",{}).get(id,{}).keys()

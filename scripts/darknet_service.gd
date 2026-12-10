@@ -92,7 +92,8 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 	if at_day<0:
 		result.sort_custom(func(a,b): return absi(int(a["start"])-current)<absi(int(b["start"])-current) if absi(int(a["start"])-current)!=absi(int(b["start"])-current) else str(a["id"])<str(b["id"]))
 	else:
-		result.sort_custom(func(a,b):return int(a.get("repeat_priority",0))>int(b.get("repeat_priority",0)) if int(a.get("repeat_priority",0))!=int(b.get("repeat_priority",0)) else hash(str(a["id"])+str(day))<hash(str(b["id"])+str(day)))
+		var prefer_repeat:=posmod(day,3)!=0
+		result.sort_custom(func(a,b):return int(a.get("repeat_priority",0))>int(b.get("repeat_priority",0)) if prefer_repeat and int(a.get("repeat_priority",0))!=int(b.get("repeat_priority",0)) else hash(str(a["id"])+str(day))<hash(str(b["id"])+str(day)))
 	return result.slice(0,limit)
 
 # A posted order owns a single escrow; the two executor paths consume it.
