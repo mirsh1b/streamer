@@ -14,6 +14,7 @@ const FILES := {
 # Decorative, stylised inventory silhouettes, hand drawn in SVG.
 static var cache: Dictionary = {}
 static var icon_cache: Dictionary = {}
+static var glow_cache: Dictionary = {}
 
 static func _fallback(weapon: String) -> Texture2D:
 	var shape := ""
@@ -90,3 +91,28 @@ static func category(weapon: String) -> String:
 	if weapon=="AWP": return "SNIPER"
 	if weapon in ["AK-47","M4A1-S","M4A4"]: return "RIFLE"
 	return "PISTOL"
+
+# Cached decorative lighting; keeps original inventory pixels unchanged.
+static func tint(weapon: String) -> Color:
+	match category(weapon):
+		"SNIPER": return Color("#9ce0b1")
+		"PISTOL": return Color("#c5b2ff")
+	return Color("#8fded9")
+
+static func glow(weapon: String) -> Texture2D:
+	var kind := category(weapon)
+	if glow_cache.has(kind): return glow_cache[kind]
+	var light := tint(weapon)
+	var base := Color("#141e2c")
+	var gradient := Gradient.new()
+	gradient.offsets=PackedFloat32Array([0.0,0.44,1.0])
+	gradient.colors=PackedColorArray([base.lerp(light,0.28),base.lerp(light,0.12),base])
+	var background := GradientTexture2D.new()
+	background.width=384
+	background.height=160
+	background.fill=GradientTexture2D.FILL_RADIAL
+	background.fill_from=Vector2(0.69,0.48)
+	background.fill_to=Vector2(0.02,0.95)
+	background.gradient=gradient
+	glow_cache[kind]=background
+	return background
