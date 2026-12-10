@@ -78,9 +78,9 @@ func _initialize() -> void:
 	s["friend_offer"]={"owner":p["id"],"name":p["name"],"id":first,"kind":"BUY","created":1,"expires":8}
 	var offer := Peer.friend_offer(c)
 	assert(not offer.is_empty())
-	c["faceit_accounts"]={"active":"alt"}
+	c["faceit_accounts"]={"active":"alt_1","own":{"main":{"account_uid":"faceit_you_main","owner":"you"},"alt_1":{"account_uid":"faceit_you_alt_1","owner":"you"}},"signed_in":true}
 	assert(Peer.friend_offer(c).is_empty() and not Peer.accept_friend(c,offer))
-	c["faceit_accounts"]={"active":"main"}
+	c["faceit_accounts"]["active"]="main"
 	c["day"]=8
 	assert(Peer.friend_offer(c).is_empty() and not Peer.accept_friend(c,offer))
 	c["day"]=2
@@ -124,9 +124,17 @@ func _test_player_listing() -> void:
 	assert(not Peer.post_player_listing(c,id,ask))
 	assert(Market.wallet(c)==cash and id in s["own"])
 	assert(Peer.player_listings(c).size()==1)
-	c["faceit_accounts"]={"active":"alt"}
+	# A signed-out, missing or transferred account cannot access the primary inventory.
+	var valid_account := {"active":"main","own":{"main":{"account_uid":"faceit_you_main","owner":"you"}},"signed_in":true}
+	for invalid in [{"active":"main","own":{},"signed_in":true}, {"active":"main","own":{"main":{"account_uid":"faceit_you_main","owner":"npc"}},"signed_in":true}, {"active":"main","own":{"main":{"account_uid":"faceit_you_main","owner":"you"}},"signed_in":false}, {"active":"main","own":{"main":{"account_uid":"other_uid","owner":"you"}},"signed_in":true}]:
+		c["faceit_accounts"]=invalid
+		assert(Peer.player_listings(c).is_empty() and not Peer.cancel_player_listing(c,id) and not Peer.match_listing(c,s,f,p["id"],id,10,{}),"Invalid account must not trade primary inventory")
+		assert(id in s["own"] and Market.wallet(c)==cash)
+	c["faceit_accounts"]=valid_account
+	assert(Peer.player_listings(c).size()==1)
+	c["faceit_accounts"]={"active":"alt_1","own":{"main":{"account_uid":"faceit_you_main","owner":"you"},"alt_1":{"account_uid":"faceit_you_alt_1","owner":"you"}},"signed_in":true}
 	assert(Peer.player_listings(c).is_empty() and not Peer.match_listing(c,s,f,p["id"],id,10,{}))
-	c["faceit_accounts"]={"active":"main"}
+	c["faceit_accounts"]["active"]="main"
 	c["day"]=24
 	assert(Peer.player_listing(c,id).is_empty())
 	Peer.prune_player_listings(s,24)

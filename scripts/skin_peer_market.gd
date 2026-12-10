@@ -3,6 +3,7 @@ extends RefCounted
 # treasury is touched by a private transfer. Only the day loop posts listings.
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const History = preload("res://scripts/skin_market_history.gd")
+const Cases = preload("res://scripts/skin_cases.gd")
 static var _metadata: Dictionary = {}
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -32,7 +33,7 @@ static func quote(s: Dictionary,id: String) -> int:
 	return int(_meta(id).get("price",0))
 
 static func _main(c: Dictionary) -> bool:
-	return str(c.get("faceit_accounts",{}).get("active","main"))=="main"
+	return Cases.account_uid(c)=="faceit_you_main"
 
 static func _social(c: Dictionary) -> Dictionary:
 	return c.get("faceit_social",{})
