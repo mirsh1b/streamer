@@ -1,5 +1,6 @@
 extends Control
 const BuildInfo = preload("res://build_info.gd")
+const Maintenance = preload("res://maintenance.gd")
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
 const Build = preload("res://build_version.gd")
@@ -34,6 +35,8 @@ var launch_worker: Thread
 var launch_session := ""
 var native_game_pid := -1
 var migration_worker: Thread
+var disk_worker: Thread
+var storage_worker: Thread
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
 var play: Button
@@ -363,7 +366,7 @@ func build() -> void:
 	progress.add_theme_stylebox_override("fill",style(ORANGE,ORANGE,8))
 	add_child(progress)
 	percent = label("0%",Rect2(1034,604,70,37),22,WHITE,true)
-	details = label("Сборки загружаются из GitHub Releases",Rect2(526,641,280,30),16,MUTED)
+	details = label("Сборки из GitHub Releases",Rect2(526,641,280,30),14,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
 	recovery_button = button("Папка игры",Rect2(812,646,180,30),launch_recovery)
 	recovery_button.name = "LaunchRecovery"
@@ -459,9 +462,15 @@ func show_tab(tab: int) -> void:
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
 			button("Открыть сохранения",Rect2(35,330,300,52),func(): open_folder(game_data_path()),false,overlay).name = "OpenSaves"
+			button("Создать резервную копию",Rect2(350,330,350,52),manual_backup,false,overlay).name = "BackupCareer"
+			button("Резервные копии",Rect2(715,330,270,52),func(): open_folder(backup_path()),false,overlay).name = "OpenBackups"
 			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,400,1400,40),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
 			label("Сохранения остаются в AppData · перенос папки игры их не удаляет.",Rect2(35,435,1400,30),16,MUTED,false,overlay)
 			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,465,1400,45),20,ORANGE,false,overlay)
+			var storage_label := label("Проверка диска…",Rect2(35,525,1400,40),19,WHITE,false,overlay)
+			storage_label.name="StorageInfo"
+			show_storage.call_deferred(storage_label)
+			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,575,1400,35),16,MUTED,false,overlay)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and selected_tab!=0:
@@ -470,6 +479,59 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func game_data_path() -> String:
 	return OS.get_user_data_dir().get_base_dir().path_join("NEXT ROUND")
+
+func backup_path() -> String:
+	return ProjectSettings.globalize_path("user://career-backups")
+
+func run_disk(task: Callable) -> Variant:
+	if disk_worker!=null: return null
+	disk_worker=Thread.new()
+	if disk_worker.start(task)!=OK:
+		disk_worker=null
+		return null
+	while disk_worker.is_alive(): await get_tree().process_frame
+	var result: Variant=disk_worker.wait_to_finish()
+	disk_worker=null
+	return result
+
+func backup_career(reason: String) -> bool:
+	status.text="Резервное копирование карьеры…"
+	var result: Variant=await run_disk(Callable(Maintenance,"snapshot").bind(game_data_path(),backup_path(),str(local.get("commit","")),reason))
+	if not result is Dictionary or not result.get("ok",false):
+		var error := str(result.get("error","Не удалось начать резервное копирование")) if result is Dictionary else "Не удалось начать резервное копирование"
+		report_download_error(error)
+		status.text="Карьера не скопирована · операция отменена"
+		return false
+	log_download("Резервная копия: "+JSON.stringify(result))
+	status.text="Сохранения не найдены" if int(result.get("count",0))==0 else "Резервная копия проверена · файлов: %d"%int(result["count"])
+	return true
+
+func manual_backup() -> void:
+	if busy or _game_running():
+		if is_instance_valid(tab_status): tab_status.text="Сначала закрой игру и заверши обновление"
+		return
+	busy=true
+	refresh()
+	await backup_career("manual")
+	busy=false
+	if is_instance_valid(tab_status): tab_status.text=status.text
+	refresh()
+
+func show_storage(target: Label) -> void:
+	if not is_instance_valid(target): return
+	if busy or _game_running() or storage_worker!=null:
+		target.text="Диск: завершите текущую операцию для проверки"
+		return
+	storage_worker=Thread.new()
+	if storage_worker.start(Callable(Maintenance,"storage").bind(U.root()))!=OK:
+		storage_worker=null
+		target.text="Не удалось проверить диск"
+		return
+	while storage_worker.is_alive(): await get_tree().process_frame
+	var data: Dictionary=storage_worker.wait_to_finish()
+	storage_worker=null
+	if is_instance_valid(target):
+		target.text="Версий: %d · Занято %.1f МБ · Свободно %.1f ГБ"%[data["versions"],float(data["bytes"])/1048576.0,float(data["free"])/1073741824.0]
 
 func open_link(path: String) -> void:
 	var result := _open_external(path)
@@ -596,7 +658,7 @@ func install_self() -> bool:
 			downloading = false
 			status.text = "Распаковка и проверка лаунчера…"
 			await get_tree().process_frame
-			good = SelfUpdate.unpack(packed,part,m)
+			good = (await run_disk(Callable(SelfUpdate,"unpack").bind(packed,part,m)))==true
 		DirAccess.remove_absolute(packed)
 	if not good:
 		download_total = int(m["size"])
@@ -762,6 +824,8 @@ func native_patch_range(job: Dictionary, url: String, total: int) -> bool:
 func _exit_tree() -> void:
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
+	if disk_worker!=null and disk_worker.is_started(): disk_worker.wait_to_finish()
+	if storage_worker!=null and storage_worker.is_started(): storage_worker.wait_to_finish()
 
 func file_matches(path: String, size: int, digest: String) -> bool:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -1192,8 +1256,17 @@ func launch_installed(force_direct: bool=false) -> void:
 func repair_files() -> void:
 	if busy or _game_running(): return
 	if U.valid(local):
-		if U.verify(local):
+		busy=true
+		status.text="Проверка файлов…"
+		refresh()
+		var verified: Variant=await run_disk(Callable(U,"verify").bind(local.duplicate(true)))
+		busy=false
+		refresh()
+		if verified==true:
 			status.text = "Файлы исправны · SHA-256 совпадает"
+			return
+		if verified==null:
+			status.text="Не удалось запустить проверку файлов"
 			return
 		await install(local)
 		return
@@ -1210,6 +1283,14 @@ func install(m: Dictionary) -> bool:
 		busy = false
 		status.text = "Нет доступа к папке установки"
 		report_download_error("Создание папки · код %d" % folder_error)
+		refresh()
+		return false
+	status.text="Проверка места на диске…"
+	var space: Variant=await run_disk(Callable(Maintenance,"space_plan").bind(m,folder))
+	if not space is Dictionary or not space.get("ok",false):
+		return patch_failed(str(space.get("error","Недостаточно места")) if space is Dictionary else "Не удалось проверить диск")
+	if local.get("commit")!=m["commit"] and not await backup_career("update"):
+		busy=false
 		refresh()
 		return false
 	progress.value = 0
@@ -1253,7 +1334,7 @@ func install(m: Dictionary) -> bool:
 			status.text = "Извлечение игрового пакета…"
 			details.text = "Без повторного скачивания PCK"
 			await get_tree().process_frame
-			if U.extract_pack(folder.path_join("NextRound.exe"),part,size,str(m["files"][n]["sha256"])) and DirAccess.rename_absolute(part,target)==OK:
+			if (await run_disk(Callable(U,"extract_pack").bind(folder.path_join("NextRound.exe"),part,size,str(m["files"][n]["sha256"]))))==true and DirAccess.rename_absolute(part,target)==OK:
 				log_download("PCK извлечён из EXE; сэкономлено %d байт" % size)
 				continue
 			DirAccess.remove_absolute(part)
@@ -1273,10 +1354,11 @@ func install(m: Dictionary) -> bool:
 			refresh()
 			return false
 		download_done += size
-	return finish_install(m)
+	return await finish_install(m)
 
 func finish_install(m: Dictionary) -> bool:
-	if not U.activate(m):
+	status.text="Проверка и активация сборки…"
+	if (await run_disk(Callable(U,"activate").bind(m)))!=true:
 		busy = false
 		status.text = "Не удалось активировать сборку"
 		report_download_error("Проверка файлов или запись current.json не удалась")
@@ -1391,9 +1473,9 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 		status.text = "Извлечение игрового пакета…"
 		details.text = "Без повторного скачивания PCK"
 		await get_tree().process_frame
-		if not U.extract_pack(target,pack+".part",pack_size,pack_hash) or DirAccess.rename_absolute(pack+".part",pack)!=OK:
+		if (await run_disk(Callable(U,"extract_pack").bind(target,pack+".part",pack_size,pack_hash)))!=true or DirAccess.rename_absolute(pack+".part",pack)!=OK:
 			return patch_failed("Не удалось проверить игровой пакет. Старая версия сохранена.")
-	return finish_install(m)
+	return await finish_install(m)
 
 func patch_failed(message: String) -> bool:
 	downloading=false
@@ -1408,13 +1490,27 @@ func rollback() -> void:
 		status.text = "Сначала заверши загрузку или закрой игру"
 		return
 	var prev := U.read(U.state_path("current.bak"))
-	if U.activate(prev):
+	if not U.valid(prev):
+		status.text="Нет исправной предыдущей версии"
+		return
+	busy=true
+	refresh()
+	if not await backup_career("rollback"):
+		busy=false
+		refresh()
+		return
+	status.text="Проверка резервной версии…"
+	var restored: Variant=await run_disk(Callable(U,"activate").bind(prev))
+	busy=false
+	if restored==true:
 		local = prev
 		pinned_commit = str(prev["commit"])
 		_save_settings()
 		status.text = "Восстановлена предыдущая версия"
 		refresh()
-	else: status.text = "Нет исправной предыдущей версии"
+	else:
+		status.text = "Нет исправной предыдущей версии"
+		refresh()
 
 func resume_updates() -> void:
 	if busy or _game_running():
@@ -1449,6 +1545,8 @@ func _process(_delta: float) -> void:
 			speed_sample_ms = now
 			speed_sample_bytes = amount
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
+		var eta := " · осталось ~%d сек."%ceili(float(maxi(0,download_total-amount))/1048576.0/speed_mbps) if speed_mbps>0.01 else ""
+		details.tooltip_text=details.text+eta
 	if game_pid>0:
 		var now := Time.get_ticks_msec()
 		if now-launch_poll_ms>=500 and (not game_ready or launch_cancelled):

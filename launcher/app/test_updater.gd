@@ -1,6 +1,7 @@
 extends SceneTree
 const U = preload("res://updater.gd")
 const BuildInfo = preload("res://build_info.gd")
+const Maintenance = preload("res://maintenance.gd")
 func fixture(ch: String, data: String) -> Dictionary:
 	var m := {"commit":ch.repeat(40),"files":{}}
 	var path := U.directory(m)
@@ -12,6 +13,52 @@ func fixture(ch: String, data: String) -> Dictionary:
 		f.close()
 		m["files"][n] = {"size":(data+n).to_utf8_buffer().size(),"sha256":FileAccess.get_sha256(path.path_join(n))}
 	return m
+func put(path: String, data: PackedByteArray) -> void:
+	var f := FileAccess.open(path,FileAccess.WRITE)
+	assert(f!=null)
+	f.store_buffer(data)
+	f.close()
+
+func test_maintenance() -> void:
+	var source := "user://qa-career"
+	var dest := "user://qa-backups"
+	assert(DirAccess.make_dir_recursive_absolute(source.path_join("careers"))==OK)
+	var sample := PackedByteArray([31,139,8,0,255,1,2,3])
+	put(source.path_join("careers/career_1.json"),sample)
+	put(source.path_join("careers/career_1.json.bak"),"legacy backup".to_utf8_buffer())
+	put(source.path_join("careers/career_1.json.pre_roles_v3.bak"),sample)
+	put(source.path_join("careers/.legacy_imported"),PackedByteArray())
+	put(source.path_join("next_round_career.json"),sample)
+	put(source.path_join("careers/unrelated.txt"),sample)
+	var result := Maintenance.snapshot(source,dest,"a".repeat(40),"update")
+	assert(result.get("ok",false) and int(result["count"])==5,str(result))
+	var path := str(result["path"])
+	assert(FileAccess.get_file_as_bytes(path.path_join("careers/career_1.json"))==sample)
+	assert(not FileAccess.file_exists(path.path_join("careers/unrelated.txt")))
+	assert(FileAccess.file_exists(path.path_join("careers/.legacy_imported")))
+	var same := Maintenance.snapshot(source,dest,"b".repeat(40),"update")
+	assert(same.get("reused",false) and same["path"]==path,str(same))
+	put(source.path_join("careers/career_1.json"),"new save".to_utf8_buffer())
+	var changed := Maintenance.snapshot(source,dest,"b".repeat(40),"rollback")
+	assert(changed.get("ok",false) and changed["path"]!=path)
+	assert(FileAccess.get_file_as_bytes(path.path_join("careers/career_1.json"))==sample)
+	assert(FileAccess.get_file_as_string(source.path_join("careers/career_1.json"))=="new save")
+	put(str(changed["path"]).path_join("careers/career_1.json"),"bad".to_utf8_buffer())
+	var repaired := Maintenance.snapshot(source,dest,"b".repeat(40),"manual")
+	assert(repaired.get("ok",false) and repaired["path"]!=changed["path"])
+	assert(Maintenance.snapshot("user://no-career",dest,"","manual").get("count",-1)==0)
+	put("user://blocked-destination",sample)
+	assert(not Maintenance.snapshot(source,"user://blocked-destination","","update").get("ok",false))
+	assert(FileAccess.get_file_as_string(source.path_join("careers/career_1.json"))=="new save")
+	var m := fixture("e","storage")
+	assert(Maintenance.space_plan(m,U.directory(m)).get("required",-1)==0)
+	assert(DirAccess.remove_absolute(U.directory(m).path_join("NextRound.pck"))==OK)
+	assert(Maintenance.space_plan(m,U.directory(m))["required"]==m["files"]["NextRound.pck"]["size"])
+	assert(Maintenance.storage(U.root())["versions"]>=1)
+	assert(not Maintenance.space_plan({},U.root()).get("ok",false))
+	assert(not Maintenance.capacity(1024,1023)["ok"] and Maintenance.capacity(1024,1024)["ok"])
+	print("PASS: opaque save snapshots, deduplication, corrupted backup recovery, failure safety and storage preflight")
+
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
@@ -86,6 +133,7 @@ func run() -> void:
 	assert(U.read(U.state_path("current.bak"))["commit"]==first["commit"])
 	assert(U.read("user://current.json")["commit"]==first["commit"],"Migration changed legacy metadata")
 	OS.unset_environment("NR_TEST_INSTALL_ROOT")
+	test_maintenance()
 	print("PASS: portable install, verified legacy migration, staged bytes, rollback and old install preserved")
 	print("PASS: manifest bounds, SHA-256, activation, previous-version recovery and corruption rejection")
 	quit()
