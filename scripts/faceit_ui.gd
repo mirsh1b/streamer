@@ -509,10 +509,14 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 		var bond := Dialogue.bond(s, id)
 		var status := _social_status(ui, id, live)
 		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if status in ["IN MATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"] else 3))
-		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"])})
+		var latest: Array=Dialogue.thread_messages(s,id) if ui.social_tab=="MESSAGES" else []
+		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if bool(a["favorite"]) != bool(b["favorite"]):
 			return bool(a["favorite"])
+		if ui.social_tab=="MESSAGES":
+			if (int(a["unread"])>0)!=(int(b["unread"])>0): return int(a["unread"])>0
+			if int(a["last_serial"])!=int(b["last_serial"]): return int(a["last_serial"])>int(b["last_serial"])
 		if int(a["priority"]) != int(b["priority"]):
 			return int(a["priority"]) < int(b["priority"])
 		if int(a["trust"]) != int(b["trust"]):

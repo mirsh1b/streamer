@@ -115,6 +115,23 @@ func _run() -> void:
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	(game.find_child("LinkGroupLeave",true,false) as Button).pressed.emit()
 	assert(not G.allowed(c,key))
+	# Display only actionable career mail, not a fictional offer generator.
+	var mail := preload("res://scripts/player_mail.gd")
+	var contract := preload("res://scripts/career_contract_data.gd").state(c)
+	var expires := int(c["day"])+5
+	var offer := {"tag":"NAVI","expires":expires}
+	contract["invitations"].append(offer)
+	mail.send(c,"living-ui-trial","TRIAL","NAVI","TRIAL_INVITE","","NAVI",expires,-1,offer)
+	game.call("_set_social_tab","PARTNERS")
+	var opportunities := game.find_child("LinkHQCareerMail",true,false) as Button
+	assert(opportunities!=null and opportunities.text.contains("(1)"))
+	await _shot("link_living_hq.png")
+	contract["invitations"].erase(offer)
+	game.call("_set_social_tab","PARTNERS")
+	opportunities=game.find_child("LinkHQCareerMail",true,false) as Button
+	assert(opportunities!=null and opportunities.text.contains("(0)"))
+	opportunities.pressed.emit()
+	assert(game.get("active_page")=="INBOX")
 	print("PASS LINK living UI: actual simulated result, invite, join, plan result, reactions, quote, search, compact layout, leave")
 	game.queue_free()
 	await process_frame

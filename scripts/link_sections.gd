@@ -10,6 +10,7 @@ const Channels = preload("res://scripts/link_channel_store.gd")
 const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const Studio = preload("res://scripts/studio_art.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const CareerMail = preload("res://scripts/player_mail.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
 const RED := Color("#ee718b")
@@ -484,6 +485,28 @@ static func hq(ui, parent: Control) -> void:
 		label(empty,loc(ui,"Договорись с напарником заранее — время и доступность проверяются симуляцией.","Arrange a session with a teammate — timing and availability are checked by the simulation."),14,MUTED)
 	button(ui,center,loc(ui,"Договориться о тренировке или матчах","Schedule practice or games"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
 	button(ui,center,loc(ui,"Календарь карьеры","Career calendar"),Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
+	career_opportunities(ui,center)
+
+static func career_opportunities(ui,parent: Control) -> void:
+	var card := panel(parent,Color("#18212c"))
+	card.name="LinkHQOpportunities"
+	label(card,loc(ui,"Карьерные возможности","Career opportunities"),19,CYAN)
+	var opportunities: Array=[]
+	for letter in ui.career.get("player_mail",{}).get("messages",[]):
+		if letter is Dictionary and not CareerMail.opportunity(ui.career,letter).is_empty(): opportunities.append(letter)
+	if opportunities.is_empty():
+		label(card,loc(ui,"Нет активных приглашений. Новые предложения появляются только из событий карьеры.","No active invitations. New opportunities arise only from career events."),13,MUTED)
+	else:
+		for letter in opportunities.slice(0,3):
+			var row := HBoxContainer.new()
+			card.add_child(row)
+			var kind := str(letter.get("kind",""))
+			var titles := {"TRIAL":loc(ui,"Просмотр","Trial"),"OFFER":loc(ui,"Контракт","Contract"),"INTRO":loc(ui,"Рекомендация","Introduction"),"MIX":loc(ui,"Микс","Mix invitation")}
+			label(row,str(letter.get("sender",""))+" · "+str(titles.get(kind,kind)),14).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			chip(row,loc(ui,"до дня %d","until day %d")%int(letter.get("expires",0)),CYAN)
+	var inbox := button(ui,card,loc(ui,"Открыть приглашения (%d)","Open invitations (%d)")%opportunities.size(),Callable(ui.browser_shell,"open_site").bind("mail"),CYAN,not opportunities.is_empty())
+	inbox.name="LinkHQCareerMail"
+	LinkVisuals.decorate(inbox,"ARROW",CYAN,18)
 
 static func lfg(ui, parent: Control) -> void:
 	var layout := columns(ui,parent)
