@@ -2,17 +2,17 @@ extends RefCounted
 
 const BaseUI = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
-const BG := Color("#171e27")
-const PANEL := Color("#222c38")
-const ALT := Color("#2a3746")
+const BG := Color("#141c26")
+const PANEL := Color("#202b38")
+const ALT := Color("#2a3949")
 const CYAN := Color("#8cb3d7")
 const PINK := Color("#bb9abb")
 const VIOLET := Color("#a69ac5")
 const GREEN := Color("#82bf92")
 const RED := Color("#e18486")
 const GOLD := Color("#d7b87a")
-const WHITE := Color("#e9edf2")
-const MUTED := Color("#a4b1bf")
+const WHITE := Color("#f0f4f9")
+const MUTED := Color("#afbecd")
 const LINE := Color("#3b4858")
 const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","CAREER","ROSTER","SCENE","TOURNAMENTS","PRO_STATS","AWARDS","INBOX","MENU"]
 const EXTERNAL_PAGES := ["FACEIT","AIM"]
@@ -46,9 +46,10 @@ static func surface_color(color: Color) -> Color:
 	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
-	var style := BaseUI.surface(PANEL, LINE, 5)
-	style.border_width_top = 2 if strong else 1
-	if strong: style.border_color = LINE.lerp(color,0.42)
+	var style := BaseUI.surface(PANEL, LINE, 8)
+	style.border_width_top = 1
+	style.border_width_left = 3 if strong else 1
+	if strong: style.border_color = LINE.lerp(color,0.62)
 	style.shadow_color = Color(0, 0, 0, 0.18)
 	style.shadow_size = 0
 	style.shadow_offset = Vector2.ZERO
@@ -148,9 +149,9 @@ static func meter(ui, parent: Control, title: String, value: float, color: Color
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tile := BaseUI.surface(ALT, LINE.lerp(color,0.32), 4)
+	var tile := BaseUI.surface(ALT.lerp(color,0.035), LINE.lerp(color,0.40), 7)
 	tile.set_border_width_all(0)
-	tile.border_width_left = 2
+	tile.border_width_left = 3
 	tile.border_width_bottom = 1
 	frame.add_theme_stylebox_override("panel", tile)
 	parent.add_child(frame)
@@ -161,7 +162,7 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(caption)
-	var number: Label = ui._label(value, 21, color, true)
+	var number: Label = ui._label(value, 25, color, true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.autowrap_mode = TextServer.AUTOWRAP_OFF if value.length()<=14 else TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(number)
@@ -171,8 +172,9 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size.y = 55
-	var skin := BaseUI.surface(PANEL, LINE.lerp(CYAN,0.25), 5)
-	skin.border_width_bottom = 2
+	var skin := BaseUI.surface(PANEL, LINE.lerp(CYAN,0.25), 8)
+	skin.border_width_left = 3
+	skin.border_width_bottom = 1
 	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)
 	var margin := MarginContainer.new()
