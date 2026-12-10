@@ -74,7 +74,7 @@ static func career_hero(ui, root: Control) -> void:
 	frame.add_theme_stylebox_override("panel", Design.panel(Design.RED, true))
 	root.add_child(frame)
 	var art := TextureRect.new()
-	art.texture = preload("res://assets/career_room.webp")
+	art.texture = Art.optional_webp("res://assets/career_room.webp", "MIRAGE")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
