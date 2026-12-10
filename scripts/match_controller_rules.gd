@@ -1,0 +1,59 @@
+extends RefCounted
+
+# Shared combat inputs. No controller identity, display name or fame bonus.
+const VERSION := 5
+
+static func motivation(p: Dictionary) -> float:
+	var raw: Variant = p.get("dynamic_career",{})
+	var value: Variant = raw.get("motivation",70.0) if raw is Dictionary else 70.0
+	return clampf(float(value),0.0,100.0) if (value is int or value is float) and is_finite(float(value)) else 70.0
+
+static func motivation_modifier(p: Dictionary) -> float:
+	return (motivation(p)-70.0)*0.10
+
+static func match_delta(rating: float, won: bool) -> float:
+	return clampf((rating-1.0)*9.0,-4.5,4.5)+(1.5 if won else -1.5) if is_finite(rating) else 0.0
+
+static func record_match(p: Dictionary, day: int, rating: float, won: bool) -> void:
+	if not is_finite(rating): return
+	var raw: Dictionary = p.get("dynamic_career",{}) if p.get("dynamic_career",{}) is Dictionary else {}
+	raw["motivation"]=snappedf(clampf(motivation(p)+match_delta(rating,won),0.0,100.0),0.1)
+	raw["last_action"]=day
+	p["dynamic_career"]=raw
+
+static func record_recovery(p: Dictionary, day: int, kind: String) -> void:
+	var raw: Dictionary = p.get("dynamic_career",{}) if p.get("dynamic_career",{}) is Dictionary else {}
+	if int(raw.get("last_recovery",-1))!=day:
+		raw["last_recovery"]=day
+		raw["recovery_count"]=0
+	if int(raw.get("recovery_count",0))<2:
+		raw["recovery_count"]=int(raw.get("recovery_count",0))+1
+		raw["motivation"]=snappedf(clampf(motivation(p)+(3.0 if kind=="REST" else 4.0),0.0,100.0),0.1)
+	raw["last_action"]=day
+	p["dynamic_career"]=raw
+
+# Every premade teammate contributes the existing 0.10 per additional member.
+# Merge overlapping/duplicate group records without paying for the same link twice.
+static func party_bonus(lobby: Dictionary, roster: Array, side: int) -> float:
+	if roster.size()!=10 or side not in [0,1]: return 0.0
+	var by_id := {}
+	for i in range(5): by_id[str(roster[side*5+i]["id"])]=i
+	var groups: Array=lobby.get("party_groups",[]).duplicate() if lobby.get("party_groups",[]) is Array else []
+	if lobby.get("party_ids",[]) is Array and not lobby.get("party_ids",[]).is_empty():
+		groups.append(["you"]+lobby["party_ids"])
+	var labels := [0,1,2,3,4]
+	var links := 0
+	for group in groups:
+		if not group is Array: continue
+		var members: Array=[]
+		for id in group:
+			if by_id.has(str(id)): members.append(int(by_id[str(id)]))
+		if members.size()<2: continue
+		var first: int=labels[members[0]]
+		for i in range(1,members.size()):
+			var other: int=labels[members[i]]
+			if first==other: continue
+			for j in range(5):
+				if labels[j]==other: labels[j]=first
+			links+=1
+	return float(links)*0.10

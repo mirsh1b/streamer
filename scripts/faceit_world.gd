@@ -528,7 +528,7 @@ static func rare_account_buyer_roll(rng: RandomNumberGenerator) -> bool:
 static func player_profile(career: Dictionary) -> Dictionary:
 	var roles := Roles.player_data(career)
 	var development := Attributes.ensure(career, "you")
-	return {"condition": Form.ensure(career,"you"), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": Accounts.nickname(career), "account_id": Accounts.active_id(career), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
+	return {"condition": Form.ensure(career,"you"), "dynamic_career": career.get("dynamic_career",{}), "ranked_psychology":career.get("ranked_psychology",{}), "development": development, "preferred_role": roles["preferred_role"], "role_skills": roles["role_skills"], "role_matches": roles["role_matches"], "id": "you", "name": Accounts.nickname(career), "account_id": Accounts.active_id(career), "country": Rules.social(career)["country"], "elo": int(career.get("elo", 650)), "skill": float(career.get("skill", 34.0)), "matches": int(career.get("matches", 0)), "history": career.get("faceit_history", [])}
 
 static func ladder(career: Dictionary) -> Array:
 	var entries: Array = career.get("faceit_players", []).filter(func(p):return not bool(p.get("faceit_no_account",false))).map(func(p):return Accounts.primary_profile(p))
@@ -862,7 +862,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 		out.back()["grief_protected"]=RankedGrief.protected_player(p)
 	return out
 
@@ -1259,6 +1259,7 @@ static func live_snapshot(p: Dictionary) -> Dictionary:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}
 	var life: Dictionary = p.get("career_life",{})
 	out["career_life"] = {"club":life.get("club",""),"mix":life.get("mix","")}
 	out["potential_smurf"] = Accounts.suspected(p,stats(p))

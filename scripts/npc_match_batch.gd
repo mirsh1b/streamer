@@ -23,6 +23,7 @@ static func _snapshot(p: Dictionary) -> Dictionary:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}
 	out["grief_protected"]=RankedGrief.protected_player(p)
 	return out
 

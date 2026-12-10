@@ -3,6 +3,7 @@ const Mail = preload("res://scripts/player_mail.gd")
 
 const Ledger = preload("res://scripts/career_contract_data.gd")
 const ConditionModel = preload("res://scripts/player_form.gd")
+const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const GOALS = ["DEVELOPMENT", "FACEIT FORM", "PRO FORM", "COMEBACK"]
 const TARGETS = {"DEVELOPMENT": 5, "FACEIT FORM": 4, "PRO FORM": 3, "COMEBACK": 4}
 const GOAL_DESCRIPTIONS = {"DEVELOPMENT": "Complete 5 training sessions", "FACEIT FORM": "4 FACEIT matches with rating 1.05+", "PRO FORM": "3 trial or official maps with rating 1.00+", "COMEBACK": "4 competitive maps with rating 1.05+"}
@@ -182,7 +183,7 @@ static func match_result(c: Dictionary, source: String, rating: float, won: bool
 	recent.push_front({"day":day,"source":source,"rating":rating,"won":won})
 	while recent.size()>5:
 		recent.pop_back()
-	_motivate(s,clampf((rating-1.0)*9.0,-4.5,4.5)+(1.5 if won else -1.5))
+	ControllerRules.record_match(c,day,rating,won)
 	if source=="FACEIT" and rating>=1.05:
 		_goal_step(c,"FACEIT FORM")
 	if source in ["OFFICIAL","TRIAL"] and rating>=1.0:
@@ -199,13 +200,7 @@ static func activity(c: Dictionary, kind: String) -> void:
 		_goal_step(c,"DEVELOPMENT")
 		_motivate(s,0.5 if float(ConditionModel.ensure(c)["fatigue"])<65.0 else -1.0)
 	elif kind in ["REST","SLEEP"]:
-		if int(s["last_recovery"])!=day:
-			s["last_recovery"]=day
-			s["recovery_count"]=0
-		if int(s["recovery_count"])<2:
-			s["recovery_count"]=int(s["recovery_count"])+1
-			_motivate(s,3.0 if kind=="REST" else 4.0)
-			# Rest helps motivation; a comeback goal still requires good competitive maps.
+		ControllerRules.record_recovery(c,day,kind)
 	_evaluate(c)
 
 static func released(c: Dictionary, tag: String, reason: String) -> void:

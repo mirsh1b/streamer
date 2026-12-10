@@ -1,4 +1,5 @@
 extends RefCounted
+const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const RoundV4 = preload("res://scripts/faceit_round_model.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
@@ -134,6 +135,8 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	s["confidence"] = _bound(confidence)
 	s["trend"] = trend
 	s["steps"] = int(s["steps"])+1
+	if npc and action=="MATCH": ControllerRules.record_match(p,day,rating,won)
+	if npc and action in ["REST","SLEEP"]: ControllerRules.record_recovery(p,day,action)
 	if not npc:
 		var history: Array = s["history"]
 		history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
@@ -157,6 +160,7 @@ static func npc_sleep(p: Dictionary, day: int) -> void:
 	s["strain"] = snappedf(clampf(strain(s)-8.0*recovery,0.0,60.0),0.1)
 	s["fatigue"] = _bound(maxf(float(s["fatigue"])-48.0*recovery,float(s["strain"])*0.4))
 	s["last_npc_sleep_day"] = day
+	ControllerRules.record_recovery(p,day,"SLEEP")
 
 # NPC sessions are shorter than the user's full training activity.
 static func npc_training_load(p: Dictionary) -> void:

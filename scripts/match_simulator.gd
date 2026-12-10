@@ -8,6 +8,7 @@ const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const ScoreRules = preload("res://scripts/match_score_rules.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
+const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -113,6 +114,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	if round_balance_model>=RoundV4.VERSION and match_stamp<0 and (lobby.is_empty() or lobby.get("ours",[]).any(func(p): return str(p.get("id",""))=="you")):
 		match_stamp=Form.dm_clock(career)
 		if not lobby.is_empty(): lobby["match_start"]=match_stamp
+	var controller_input := {"dynamic_career":career.get("dynamic_career",{}),"ranked_psychology":career.get("ranked_psychology",{}),"matches":career.get("matches",0)}
+	var has_career_input := career.has("development") or career.has("condition") or career.has("skill")
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	var pro_tier := str(lobby.get("pro_tier",""))
@@ -133,9 +136,10 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		enemy_elo = roundi(float(lobby["enemy_avg"]))
 		if not lobby.has("role_plan_ours"):
 			for p in lobby["ours"]:
-				if p["id"] == "you":
+				if p["id"] == "you" and (round_balance_model<ControllerRules.VERSION or has_career_input):
 					p.merge(RoleSystem.player_data(career), true)
-			RoleSystem.prepare(lobby,str(career.get("preferred_role","ENTRY")),false,"",map_name)
+			var requested := str(career.get("preferred_role","ENTRY")) if round_balance_model<ControllerRules.VERSION or has_career_input else ""
+			RoleSystem.prepare(lobby,requested,false,"",map_name)
 		profiles = lobby["ours"] + lobby["theirs"]
 	var tier := GameData.tier_for_elo(enemy_elo)
 	var opponent := _opponent_name(tier)
@@ -164,22 +168,31 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var elo := int(profile.get("elo", our_elo if team_index == 0 else enemy_elo))
 		var skill := float(profile.get("skill", clampf(30.0 + float(elo - 650) * 0.035, 18.0, 95.0)))
 		var human: bool = i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
-		if human:
+		var current_human := human and (round_balance_model<ControllerRules.VERSION or has_career_input or profiles.size()!=10)
+		if current_human:
 			skill = float(career.get("skill", skill))
 		var fallback_role: String = fallback_roles[i] if i<5 else ROLES[i%5]
 		var role := str(profile.get("role", fallback_role))
 		if not ROLES.has(role):
 			role = ROLES[i % 5]
-		var mastery := float(profile.get("role_skill",RoleSystem.skill(personal_roles,role) if human else skill))
+		var mastery := float(profile.get("role_skill",RoleSystem.skill(personal_roles,role) if current_human else skill))
 		var attribute_profile: Dictionary = profile if not profile.is_empty() else {"id": "local_%d" % i, "skill": skill}
-		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
+		var development: Dictionary = player_development if current_human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
-		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
+		var condition: Dictionary = Form.ensure(career,"you") if current_human else Form.ensure(attribute_profile)
 		var participant_warmup := warmup_bonus if human else 0.0
 		if round_balance_model>=RoundV4.VERSION: participant_warmup=RoundV4.warmup_bonus(condition,match_stamp)
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
 		if round_balance_model>=RoundV4.VERSION: condition_power=Form.modifier(condition)+(career_motivation if human else 0.0)+participant_warmup
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
+		if round_balance_model>=ControllerRules.VERSION:
+			var participant := profile.duplicate()
+			if current_human: participant.merge(controller_input,true)
+			participant["development"]=development
+			participant["condition"]=condition
+			participant["id"]=profile.get("id","you" if human else "local_%d"%i)
+			condition_power=Form.modifier(condition)+ControllerRules.motivation_modifier(participant)+participant_warmup
+			tilt=0.0 if not pro_tier.is_empty() else Form.tilt_strength(participant,int(lobby.get("simulation_day",career.get("day",1))))
 		if tilt>0.0:
 			development=development.duplicate(true)
 			var temporary: Dictionary = development["attributes"]
@@ -223,7 +236,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		for i in range(team_index * 5, team_index * 5 + 5):
 			comm += float(players[i]["development"]["attributes"]["communication"]) / 5.0
 		cohesion[team_index] = RoundV4.cohesion(comm,Chemistry.team_mean(pair_scores,team_index)) if round_balance_model>=RoundV4.VERSION else clampf(0.5 + comm / 200.0 - spread / 650.0 + (Chemistry.team_mean(pair_scores,team_index)-50.0)*0.0025, 0.2, 0.9)
-	if profiles.size() == 10:
+	if profiles.size()==10 and round_balance_model>=ControllerRules.VERSION:
+		for side in range(2): cohesion[side]=clampf(cohesion[side]+ControllerRules.party_bonus(lobby,profiles,side),0.05,1.0)
+	elif profiles.size() == 10:
 		cohesion[0] = clampf(cohesion[0] + float(lobby.get("friend_cohesion", 0.0)), 0.05, 1.0)
 		var party: Array = lobby.get("party_ids", [])
 		for i in range(1, 5):
