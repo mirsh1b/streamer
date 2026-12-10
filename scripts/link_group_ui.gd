@@ -33,6 +33,16 @@ static func busy(ui) -> bool:
 static func room_button(ui, parent: Control, key: String, selected: String, tint: Color) -> void:
 	var b := S.button(ui,parent,title(ui,key),func(): select_room(ui,key),tint,key==selected)
 	b.name="LinkRoom_"+key.replace(":","_")
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var room_skin := StyleBoxFlat.new()
+	room_skin.bg_color=Color("#28243b") if key==selected else Color.TRANSPARENT
+	room_skin.border_color=tint
+	room_skin.border_width_left=3 if key==selected else 0
+	room_skin.set_content_margin_all(7)
+	b.add_theme_stylebox_override("normal",room_skin)
+	var hover := room_skin.duplicate() as StyleBoxFlat
+	hover.bg_color=Color("#242a3a")
+	b.add_theme_stylebox_override("hover",hover)
 	V.decorate(b,"TEAM" if key.begins_with("team:") else "FRIENDS" if key.begins_with("group:") else "COMMUNITY",tint if G.allowed(ui.career,key) else MUTED,18)
 	if G.pending(ui.career,key):
 		b.text += "  ·  "+S.loc(ui,"Инвайт","Invite")
