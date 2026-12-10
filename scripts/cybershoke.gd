@@ -2,6 +2,7 @@ extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
 
 const Activity = preload("res://scripts/npc_activity.gd")
+const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -303,7 +304,9 @@ static func hit_chance(p: float, other: float, population: int = CAPACITY) -> fl
 	var contested := lerpf(0.45,0.55,clampf(float(population-2)/18.0,0.0,1.0))
 	return lerpf(clear,messy,contested)
 
-static func npc_weapon(p: Dictionary) -> String:
+static func npc_weapon(p: Dictionary,day: int = -1) -> String:
+	var training := TrainingPlan.current(p,day)
+	if training.get("focus","")=="OPENING": return "AK-47"
 	var data := Attributes.ensure(p)
 	var a: Dictionary = data["attributes"]
 	var seed_value := _personal_choice(p,"dm-weapon-v2",100)
@@ -316,7 +319,19 @@ static func npc_weapon(p: Dictionary) -> String:
 		return str(WEAPONS[4+_personal_choice(p,"dm-pistol",3)])
 	return str(WEAPONS[_personal_choice(p,"dm-rifle",3)])
 
-static func npc_style(p: Dictionary, weapon: String) -> String:
+static func npc_style(p: Dictionary, weapon: String,day: int = -1) -> String:
+	var training := TrainingPlan.current(p,day)
+	if training.get("focus","")=="OPENING" and "TAP" in styles(weapon): return "TAP"
+	if training.get("focus","")=="MECHANICS":
+		var weak: Dictionary = Attributes.ensure(p)["attributes"]
+		var choice := "BALANCED"
+		var least := 999.0
+		for candidate in styles(weapon):
+			var value := Attributes.average(weak,focus(weapon,str(candidate)))
+			if value<least:
+				least=value
+				choice=str(candidate)
+		return choice
 	# A stable personal preference, biased toward the player's strongest skill.
 	var a: Dictionary = Attributes.ensure(p)["attributes"]
 	var options := styles(weapon)
@@ -343,6 +358,7 @@ static func _npc_load(p: Dictionary,weapon: String,style: String,day: int,minute
 	form["fatigue"] = minf(100.0,float(form["fatigue"])+float(minutes)*0.16)
 	if credit>0 and opponents>=2:
 		Attributes.practice_dm_npc(p,focus(weapon,style),float(credit)/15.0*clampf(float(opponents)/10.0,0.65,1.0))
+		TrainingPlan.practice(p,day,credit,true)
 
 static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
 	if str(r["id"])=="you":
@@ -356,6 +372,8 @@ static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
 static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	var strength := power(p,str(r["weapon"]),str(r["style"]))
 	r["power"] = strength
+	r["mechanics"] = mechanical_strength(p,str(r["weapon"]),str(r["style"]))
+	r["club"] = TrainingPlan.club(p) if str(r["id"])!="you" else ""
 	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
 	r["consistency"] = consistency(p)
 	r["tempo"] = tempo(p,str(r["weapon"]))
@@ -365,10 +383,17 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	if str(r["id"])!="you":
 		r["pro"] = Activity.category(p) in Activity.PRO_KINDS
 
+static func mechanical_strength(p: Dictionary,weapon: String,style: String) -> float:
+	var attrs: Dictionary = Attributes.ensure(p)["attributes"]
+	var weights := skill_weights(weapon,style)
+	var total := 0.0
+	for key in weights: total += float(attrs[key])*float(weights[key])
+	return clampf(total,0.0,100.0)
+
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
 	var strength := power(p,weapon,style)
 	var hs_rate := headshot_rate(p,weapon,style)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "mechanics":mechanical_strength(p,weapon,style),"club":TrainingPlan.club(p) if str(p["id"])!="you" else "", "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -383,6 +408,7 @@ static func target_load(server: int, at: int) -> int:
 # Fictional, identity-specific habits. Official fixtures retain priority;
 # the evening before a tournament can be used for a short warm-up.
 static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
+	if camp_for(c,p,day): return Vector2i(19*60,21*60)
 	if Activity.club_day(c,p,day+1):
 		return Vector2i(19*60,20*60)
 	var offset := _personal_choice(p,"dm-time-offset",31)+Activity.life_roll(p,day,"pro-dm-jitter",61)-30
@@ -433,22 +459,37 @@ static func pro_dm_chance(p: Dictionary,category: String) -> int:
 
 # Personal daily training intentions; not a fill-to-target population rule.
 # The same career/day/player always makes the same decisions.
+static func camp_for(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var tag := TrainingPlan.club(p)
+	if tag.is_empty() or Activity.category(p) not in Activity.PRO_KINDS or Special.is_identity(str(p.get("id",""))) or not TrainingPlan.camp_member(p,day):
+		return false
+	var club: Dictionary = c.get("club_market",{}).get("clubs",{}).get(tag,{})
+	for deal in club.get("roster",[]):
+		if str(deal.get("id",""))==str(p["id"]): return true
+	return false
+
+static func camp_target(c: Dictionary,p: Dictionary,day: int,minute: int) -> int:
+	if minute<19*60 or minute>=20*60 or not camp_for(c,p,day): return -1
+	return TrainingPlan.camp_map(TrainingPlan.club(p),day)
+
 static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 	if Special.is_identity(str(p.get("id",""))):
 		return _personal_choice(p,"dm-rare-special/%d"%day,100)<Special.DM_DAY_CHANCE
 	if category in Activity.PRO_KINDS:
-		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<pro_dm_chance(p,category)
+		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<clampi(roundi(float(pro_dm_chance(p,category))*TrainingPlan.motivation(p,day)),2,40)
 	var chance := int({"GRINDER":91,"TALENT":92,"STUDENT":72,"CASUAL":60,"STREAMER":78,"VETERAN":46,"SEMI_PRO":86}.get(category,60))
 	if specialist_bonus(p)>0.0:
 		chance = maxi(chance,94)
 	if posmod(day-1,7)>=5 and category in ["CASUAL","STUDENT","GRINDER","STREAMER"]:
 		chance = mini(98,chance+13)
-	return _personal_choice(p,"dm-day/%d"%day,100)<chance
+	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
 	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15 or not dm_available(c,p,day,minute):
 		return false
 	var category := Activity.category(p)
+	if camp_target(c,p,day,minute)>=0 and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+		return true
 	if not daily_dm_intent(p,day,category):
 		return false
 	var baseline := int({"T1":35,"T2":40,"T3":44,"GRINDER":46,"TALENT":48,"STUDENT":30,"CASUAL":25,"STREAMER":37,"VETERAN":20,"SEMI_PRO":40}.get(category,28))
@@ -474,7 +515,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# Players who have already done a meaningful warm-up are less likely
 	# to begin a second one. The daily 90-minute safety limit is unchanged.
 	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
-	chance *= Activity.daily_mode_interest(p,day,"DM")
+	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)
 	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
@@ -553,6 +594,11 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	for p in players:
 		by_id[str(p["id"])] = p
 	var used := forbidden.duplicate()
+	var camp_candidates := [[],[],[]]
+	if minute>=19*60 and minute<20*60:
+		for p in players:
+			var target := camp_target(c,p,day,minute)
+			if target>=0: camp_candidates[target].append(p)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-roster/%d"%bucket).hash()
 	for index in range(MAPS.size()):
@@ -597,20 +643,23 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			fill_target = mini(target,queue_limit)
 		if not players.is_empty():
 			var offset := rng.randi_range(0,players.size()-1)
-			for j in range(players.size()):
+			var camp: Array = camp_candidates[index]
+			for j in range(players.size()+camp.size()):
 				if rows.size()>=fill_target:
 					break
-				var p: Dictionary = players[(offset+j)%players.size()]
+				var p: Dictionary = camp[j] if j<camp.size() else players[(offset+j-camp.size())%players.size()]
 				var id := str(p["id"])
-				if used.has(id) or posmod((id+"/dm-server").hash(),3)!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
+				var chosen_map := camp_target(c,p,day,minute)
+				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
+				if used.has(id) or chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
 					continue
 				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
 					continue
 				var departure := _departure_bucket(c,p,at)
 				if departure<0: continue
-				var w := npc_weapon(p)
+				var w := npc_weapon(p,day)
 				Activity.recover_break(p,day,minute)
-				var entry := row(p,w,npc_style(p,w))
+				var entry := row(p,w,npc_style(p,w,day))
 				entry["joined_at"] = at
 				entry["departure_bucket"] = departure
 				rows.append(entry)
@@ -671,6 +720,42 @@ static func cancel_queue(c: Dictionary) -> void:
 
 static func can_join(c: Dictionary, index: int) -> bool:
 	return index>=0 and index<MAPS.size() and state(c)["session"].is_empty() and state(c)["servers"][index]["rows"].size()<(PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)
+
+# Read-only metrics, from current rows only. ETA assumes currently planned
+# departures; a real early exit can shorten it, changes can lengthen it.
+static func server_summary(c: Dictionary,index: int) -> Dictionary:
+	var s := state(c)
+	if index<0 or index>=MAPS.size(): return {}
+	var rows: Array = s["servers"][index]["rows"]
+	var now := stamp(c)
+	var total := 0
+	var strength := 0.0
+	var minutes := 0
+	var timed := 0
+	var pros := 0
+	var clubs := {}
+	var departures: Array[int] = []
+	for member in rows:
+		if member["id"]=="you": continue
+		total += int(member["elo"])
+		strength += float(member.get("mechanics",member.get("power",0.0)))
+		pros += int(member.get("pro",false))
+		if member.has("joined_at"):
+			minutes += maxi(0,now-int(member["joined_at"]))
+			timed += 1
+		if member.has("departure_bucket") and int(member["departure_bucket"])*WINDOW>now:
+			departures.append(int(member["departure_bucket"])*WINDOW-now)
+		var tag := str(member.get("club",""))
+		if not tag.is_empty() and bool(member.get("pro",false)): clubs[tag]=int(clubs.get(tag,0))+1
+	var n := rows.size()-int(rows.any(func(r): return r["id"]=="you"))
+	var groups := []
+	for tag in clubs:
+		if int(clubs[tag])>=2: groups.append("%s ×%d"%[tag,clubs[tag]])
+	var limit := PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY
+	var needed := maxi(0,rows.size()-limit+1)
+	departures.sort()
+	var eta := 0 if needed==0 else (departures[needed-1] if departures.size()>=needed else -1)
+	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,n) if n>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"groups":groups,"eta":eta}
 
 static func reason(c: Dictionary) -> String:
 	# The shared calendar blocks training during medical leave in newer careers.

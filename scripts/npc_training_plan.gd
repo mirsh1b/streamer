@@ -1,0 +1,110 @@
+extends RefCounted
+# Small, person-owned learning diary; no forecasts from invented round data.
+const LIMIT := 12
+const KEYS := ["aim","reaction","spray","crosshair","movement"]
+static func _roll(id: String,salt: String,count: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id+"/"+salt).hash()
+	return rng.randi_range(0,count-1)
+
+static func state(p: Dictionary) -> Dictionary:
+	var s: Dictionary = p.get("adaptive_training",{}) if p.get("adaptive_training",{}) is Dictionary else {}
+	if not s.get("matches") is Array: s["matches"] = []
+	if not s.get("plan") is Dictionary: s["plan"] = {}
+	p["adaptive_training"] = s
+	return s
+
+static func current(p: Dictionary,day: int) -> Dictionary:
+	var s: Dictionary = p.get("adaptive_training",{})
+	var v: Dictionary = s.get("plan",{})
+	return v if day>=int(v.get("start",999999)) and day<int(v.get("until",0)) else {}
+
+static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
+	if day<1 or not entry.has("rating") or not entry.has("won") or int(entry.get("rounds",0))<12: return
+	var s := state(p)
+	var rows: Array = s["matches"]
+	var match_id := str(entry.get("profile_match_id",""))
+	if not match_id.is_empty() and match_id!="0" and rows.any(func(r): return str(r.get("id",""))==match_id): return
+	rows.append({"id":match_id,"day":day,"won":bool(entry["won"]),"rating":float(entry["rating"]),"k":int(entry.get("kills",0)),"d":int(entry.get("deaths",0)),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
+	while rows.size()>LIMIT: rows.pop_front()
+	s["new_matches"] = int(s.get("new_matches",0))+1
+	if rows.size()<5 or day<int(s.get("next_review",0)) or int(s["new_matches"])<5: return
+	var recent := rows.filter(func(r): return int(r["day"])>=day-21)
+	if recent.size()<5: return
+	recent = recent.slice(maxi(0,recent.size()-8))
+	var losses := 0
+	var rating := 0.0
+	var ow := 0
+	var ol := 0
+	for r in recent:
+		losses += int(not r["won"])
+		rating += float(r["rating"])
+		if bool(r["opening_known"]):
+			ow += int(r["ow"])
+			ol += int(r["ol"])
+	var streak := 0
+	for i in range(recent.size()-1,-1,-1):
+		if bool(recent[i]["won"]): break
+		streak += 1
+	var focus := ""
+	var reason := ""
+	if ow+ol>=8 and float(ow)/float(ow+ol)<=0.40 and ol>=5:
+		focus = "OPENING"
+		reason = "OPENING_LOSSES"
+	elif rating/recent.size()<0.90 and (streak>=5 or losses*5>=recent.size()*3):
+		focus = "MECHANICS"
+		reason = "LOW_RATING"
+	s["next_review"] = day+7
+	s["new_matches"] = 0
+	if not focus.is_empty():
+		s["plan"] = {"focus":focus,"reason":reason,"start":day+1,"until":day+8,"sample":recent.size(),"losses":losses,"streak":streak,"rating":rating/recent.size(),"opening_win":ow,"opening_loss":ol,"minutes":0}
+	else:
+		s["plan"] = {}
+
+# Some people are diligent, others lose interest during a difficult month.
+# The same individual/date always makes the same choice; no UI re-rolls.
+static func motivation(p: Dictionary,day: int) -> float:
+	var id := str(p.get("id",""))
+	var phase := floori(float(day+_roll(id,"routine-offset",28))/28.0)
+	var base := 0.85+float(_roll(id,"discipline",31))/100.0
+	if _roll(id,"routine/%d"%phase,100)<8:
+		base *= 0.30
+	if not current(p,day).is_empty():
+		base *= 1.35 if base>=0.65 else 1.05
+	return clampf(base,0.20,1.55)
+
+static func practice(p: Dictionary,day: int,minutes: int,dm: bool = false) -> void:
+	if minutes<=0: return
+	var s := state(p)
+	s["last_practice"] = maxi(int(s.get("last_practice",0)),day)
+	var condition: Dictionary = p.get("condition",{})
+	condition["practice_rust"] = maxf(0.0,float(condition.get("practice_rust",0.0))-float(minutes)*0.035)
+	p["condition"] = condition
+	var active := current(p,day)
+	if dm and not active.is_empty(): active["minutes"] = int(active.get("minutes",0))+minutes
+
+static func daily(p: Dictionary,day: int) -> void:
+	var s := state(p)
+	if day<=int(s.get("last_day",0)): return
+	if not s.has("last_practice"): s["last_practice"] = day
+	s["last_day"] = day
+	# Missing deliberate practice for two weeks affects readiness, not permanent
+	# OVR. Actual sessions restore it; actual match results drive club choices.
+	if day-int(s["last_practice"])>=14:
+		var condition: Dictionary = p.get("condition",{})
+		condition["practice_rust"] = minf(4.0,float(condition.get("practice_rust",0.0))+0.12)
+		p["condition"] = condition
+
+static func club(p: Dictionary) -> String:
+	return str(p.get("career_life",{}).get("club",""))
+
+# One prospective public warm-up day per club per 35-day block, not a
+# guaranteed meeting. Admission still needs individual availability and space.
+static func camp_day(tag: String,day: int) -> bool:
+	return not tag.is_empty() and posmod(day-1,35)==_roll(tag,"camp/%d"%floori(float(day-1)/35.0),35)
+
+static func camp_map(tag: String,day: int) -> int:
+	return _roll(tag,"camp-map/%d"%day,3)
+
+static func camp_member(p: Dictionary,day: int) -> bool:
+	return camp_day(club(p),day) and _roll(str(p.get("id","")),"camp-attend/%d"%day,100)<65

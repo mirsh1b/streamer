@@ -165,6 +165,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var access := label("",11,MUTED,false)
 		access.name = "DMAccess%d"%i
 		card.add_child(access)
+		var metrics := label("",11,WHITE,false)
+		metrics.name = "DMMetrics%d"%i
+		card.add_child(metrics)
 		var b := action(card,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
 		b.custom_minimum_size.y = 25
 		b.add_theme_font_size_override("font_size",12)
@@ -470,12 +473,18 @@ static func refresh(ui) -> void:
 	for i in range(DM.MAPS.size()):
 		var count := root.find_child("DMCount%d"%i,true,false) as Label
 		if is_instance_valid(count):
-			var pros := 0
-			for member in s["servers"][i]["rows"]:
-				pros += int(member.get("pro",false) and member["id"]!="you")
+			var metrics := DM.server_summary(c,i)
+			var pros := int(metrics["pros"])
 			count.text = "●  %d / %d  ·  PRO %d"%[s["servers"][i]["rows"].size(),DM.CAPACITY,pros]
 			var occupancy: int = s["servers"][i]["rows"].size()
 			count.modulate = Color(1.0,0.78,0.50) if occupancy>=DM.PUBLIC_CAPACITY else Color.WHITE
+			var line := root.find_child("DMMetrics%d"%i,true,false) as Label
+			if is_instance_valid(line):
+				var eta := int(metrics["eta"])
+				var wait := "≈%dм"%eta if eta>0 and ui.ui_language=="ru" else ("≈%dm"%eta if eta>0 else ("—" if eta<0 else "0"))
+				line.text = "ELO %s · %s %s · %s %s · ⏱ %s"%[str(metrics["avg_elo"]) if int(metrics["avg_elo"])>=0 else "—",localize(ui,"Мех.","Mech."),"%.0f"%float(metrics["mechanics"]) if float(metrics["mechanics"])>=0 else "—",localize(ui,"Сесс.","Sess."),str(metrics["avg_minutes"]) if int(metrics["avg_minutes"])>=0 else "—",wait]
+				line.tooltip_text = localize(ui,"Средний ELO · механика /100 без формы · среднее время на сервере (мин) · ожидаемая очередь для вашего тарифа. Прогноз по текущим выходам, не гарантия.","Mean Elo · mechanics /100 without form · mean elapsed session (min) · estimated queue for your plan. Based on scheduled departures, not guaranteed.")
+				if not metrics["groups"].is_empty(): line.tooltip_text += "\n"+localize(ui,"Одноклубники онлайн: ","Clubmates online: ")+", ".join(metrics["groups"])
 			var access := root.find_child("DMAccess%d"%i,true,false) as Label
 			if is_instance_valid(access):
 				if occupancy>=DM.CAPACITY:
@@ -484,6 +493,10 @@ static func refresh(ui) -> void:
 					access.text = localize(ui,"FREE: очередь · PREMIUM: вход","FREE: queue · PREMIUM: join")
 				else:
 					access.text = localize(ui,"Свободный вход · %d обычных мест","Open · %d public seats")%(DM.PUBLIC_CAPACITY-occupancy)
+				if not metrics["groups"].is_empty():
+					access.text += " · "+str(metrics["groups"][0])
+					access.tooltip_text = localize(ui,"Реально присутствующие одноклубники: ","Clubmates actually present: ")+", ".join(metrics["groups"])
+				else: access.tooltip_text = ""
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
 	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()
@@ -530,6 +543,9 @@ static func refresh(ui) -> void:
 		if connected and not own and p.get("rhythm") is Dictionary:
 			if not hint.is_empty(): hint+="\n"
 			hint+=_rhythm_text(ui,p["rhythm"])
+		if not own and not str(p.get("club","")).is_empty():
+			if not hint.is_empty(): hint+="\n"
+			hint+=localize(ui,"Команда: ","Club: ")+str(p["club"])
 		if bool(p.get("pro",false)) and not own:
 			var profile := Rules.contact_profile(c,str(p["id"]))
 			if not profile.is_empty():

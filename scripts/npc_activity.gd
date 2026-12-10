@@ -264,6 +264,8 @@ static func training_focus(p: Dictionary,day: int) -> int:
 	var offset := personal_roll(p,"career-focus-offset",56)
 	return posmod(floori(float(day+offset-1)/56.0)+phase,3)-1
 
+const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
+
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	if not commitment(c,p,day,0,true).is_empty() or personal_day_off(p,day):
 		return false
@@ -274,7 +276,7 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	if rating_reaction(p,day)=="TRAIN": chance += 25
 	if bool(p.get("faceit_no_account",false)) and p.get("faceit_reentry",{}).get("decision")=="TRAIN":
 		chance+=20
-	chance = clampi(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day),5,95)
+	chance = clampi(roundi(float(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day))*AdaptiveTraining.motivation(p,day)),5,95)
 	return _roll(p,day,"training")<chance
 
 # Fictional, stable individual queue schedules with overnight wraparound.

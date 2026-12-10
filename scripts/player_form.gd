@@ -69,7 +69,7 @@ static func sleep_penalty(state: Dictionary) -> float:
 	return clampf(float(state.get("sleep_debt",0.0)),0.0,12.0)
 
 static func modifier(state: Dictionary) -> float:
-	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10 - Injuries.penalty(state) - sleep_penalty(state)
+	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10 - Injuries.penalty(state) - sleep_penalty(state) - clampf(float(state.get("practice_rust",0.0)),0.0,4.0)
 
 static func effective_ovr(ovr: float, state: Dictionary) -> float:
 	return clampf(ovr+modifier(state),1.0,100.0)

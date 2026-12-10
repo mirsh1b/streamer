@@ -899,6 +899,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
+const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -957,6 +958,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				if record.is_empty():
 					continue
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				TrainingPlan.observe(person,details[id],int(career["day"]))
 				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.1)
@@ -1101,6 +1103,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			_append(record, entry, int(deltas[id]))
+			if day>0: TrainingPlan.observe(person,entry,day)
 			NPCParties.record_ranked(person,int(deltas[id]),day)
 			Activity.record(person,day,0,true)
 			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
@@ -1254,6 +1257,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["profile_match_id"] = match_id
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		_append(record, entry, int(deltas.get(id, 0)))
+		TrainingPlan.observe(person,entry,day)
 		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
 		Activity.record(person,day,minute)
 		Form.update(person,"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)

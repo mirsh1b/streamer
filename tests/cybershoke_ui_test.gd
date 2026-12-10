@@ -43,6 +43,8 @@ func _run() -> void:
 	var body := game.get("page_container") as Control
 	assert(body.find_child("DMScoreboard",true,false)!=null)
 	assert(body.find_child("DMAccess0",true,false) is Label)
+	assert(body.find_child("DMMetrics0",true,false) is Label)
+	assert((body.find_child("DMMetrics0",true,false) as Label).text.contains("ELO"))
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
 	await _snap("dm-servers")

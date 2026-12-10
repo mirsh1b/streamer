@@ -761,6 +761,8 @@ static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
 	profile["skill"] = overall(data)
 
 # Short aim duels improve mechanics, not tactical/communication skills or map knowledge.
+const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
+
 static func practice_aim(profile: Dictionary, mode: String) -> void:
 	var data := ensure(profile)
 	var keys: Array = {"RIFLE": ["aim", "spray", "crosshair"], "PISTOL": ["aim", "movement", "reaction"], "AWP": ["aim", "reaction", "crosshair"]}.get(mode, ["aim"])
@@ -768,6 +770,7 @@ static func practice_aim(profile: Dictionary, mode: String) -> void:
 		_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
 	else:
 		_improve(data, keys, 0.08 * practice_quality(profile) * prospect_growth(profile,int(data.get("age_day",1))))
+		AdaptiveTraining.practice(profile,int(data.get("age_day",1)),15)
 	profile["skill"] = overall(data)
 
 

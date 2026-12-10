@@ -414,6 +414,8 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		Chemistry.record(c,result,day)
 		social_match(fixture["aa"], fixture["bb"], won, rng,c,day)
 
+const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
+
 static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree = null) -> void:
 	var s := ensure(c)
 	Market.state(c)
@@ -440,6 +442,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
 				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
 		Form.npc_sleep(p,day)
+		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
 		var years := age(p, day)
 		var development := Attributes.ensure(p)
@@ -456,6 +459,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			Attributes.train_npc(p, role, gain * 3.0)
 			Roles.train(p, role, gain * 2.5)
 			Form.npc_training_load(p)
+			AdaptiveTraining.practice(p,day,30)
 		# Attribute decay is centralized in sync_age; only role mastery decays here.
 		if years >= 30 and day % 7 == 0:
 			for role in Roles.ROLES:
