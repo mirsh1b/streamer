@@ -1,6 +1,8 @@
 extends SceneTree
 const A = preload("res://scripts/player_attributes.gd")
 const Data = preload("res://scripts/game_data.gd")
+const Form = preload("res://scripts/player_form.gd")
+const DM = preload("res://scripts/cybershoke.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -57,6 +59,7 @@ func _initialize() -> void:
 	assert(is_equal_approx(float(A.ensure(restored)["training_units"]),float(d["training_units"])))
 	assert(A.progress_state(A.ensure(restored))["sources"].has("TEAM"))
 	_match_parity()
+	_condition_parity()
 	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence.")
 	quit()
 
@@ -120,3 +123,35 @@ func _match_parity() -> void:
 	A.practice_dm_credit(npc,nd,["aim"],1.0,32)
 	assert(nd["attributes"]==full,"DM bypassed the shared daily practice budget")
 	print("PASS: player/NPC identical match learning, 90 maps over 30 days, overflow, persistence; OVR gain=",delta)
+
+func _condition_parity() -> void:
+	var human := {"id":"qa_equal_condition","skill":30.0}
+	var hd := A.ensure(human)
+	for key in A.MECHANICS+A.MENTAL: hd["attributes"][key]=30.0
+	Form.ensure(human)
+	var npc: Dictionary = human.duplicate(true)
+	for action in ["MATCH","AIM_DUEL","MATCH"]:
+		Form.update(human,action,1,1.15,true,24,false)
+		Form.update(npc,action,1,1.15,true,24,true)
+		for key in ["form","fatigue","strain","confidence","trend","steps"]:
+			assert(human["condition"][key]==npc["condition"][key],"Different condition by controller: "+key)
+	var strain_before := Form.strain(npc["condition"])
+	Form.npc_sleep(npc,2)
+	assert(Form.strain(npc["condition"])<strain_before)
+	var after := npc["condition"].duplicate(true)
+	Form.npc_sleep(npc,2)
+	assert(npc["condition"]==after,"Sleep recovered twice")
+	# Autonomous batching and ten ordinary manual DM steps share the exact units.
+	var a := {"id":"qa_equal_dm","skill":30.0}
+	var ad := A.ensure(a)
+	Form.ensure(a)
+	var b: Dictionary=a.duplicate(true)
+	for i in range(10):
+		DM._dm_condition_load(a["condition"],DM.STEP)
+		A.practice_dm(a,DM.focus("AK-47","SPRAY"),1.0)
+	DM._npc_load(b,"AK-47","SPRAY",1,30,10)
+	assert(ad["attributes"]==b["development"]["attributes"])
+	assert(is_equal_approx(float(ad["practice_v2"]["used"]),float(b["development"]["practice_v2"]["used"])))
+	assert(is_equal_approx(float(a["condition"]["fatigue"]),float(b["condition"]["fatigue"])))
+	assert(is_equal_approx(Form.strain(a["condition"]),Form.strain(b["condition"])))
+	print("PASS: identical match/aim condition, shared DM steps, overnight strain recovery")

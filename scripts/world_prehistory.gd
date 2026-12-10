@@ -194,6 +194,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 			return
 		for p in players:
 			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true)
+			Form.npc_sleep(p,wave - MAIN_WAVES - ALIAS_WAVES + 1)
 		if progress.is_valid():
 			progress.call("main_matches", archive["maps"].size(), total, int(archive["rounds"]))
 	# Additional accounts play real matches against nine real NPC opponents.
@@ -220,6 +221,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 			return
 		for p in players:
 			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true)
+			Form.npc_sleep(p,wave - ALIAS_WAVES + 1)
 		if progress.is_valid():
 			progress.call("aliases", archive["maps"].size(), total, int(archive["rounds"]))
 	if progress.is_valid():

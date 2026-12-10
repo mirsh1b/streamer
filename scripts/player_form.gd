@@ -86,23 +86,22 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	var volatility := 1.25-consistency*0.006
 	var trend := clampf(float(s["trend"])*0.70 + rng.randfn(0.0,2.4)*volatility,-7.0,7.0)
 	var performance := 0.0
+	# A completed match or duel is the same workload regardless of controller.
+	var reduced_feedback := npc and action not in ["MATCH","AIM_DUEL"]
 	match action:
 		"MATCH":
-			fatigue += ((7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)) * (1.15 if npc and tilt_strength(p,day)>0.0 else 1.0)
-			if not npc:
-				overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
-			performance = clampf((rating-1.0)*(5.0 if npc else 11.0),-2.5 if npc else -5.0,2.5 if npc else 5.0)
-			confidence += clampf((rating-1.0)*(4.0 if npc else 9.0),-2.0 if npc else -4.0,2.0 if npc else 4.0) + ((0.4 if npc else 1.0) if won else (-0.4 if npc else -1.0))
+			fatigue += (12.0 + clampf((rounds-20)*0.24,-2.0,8.0)) * (1.15 if tilt_strength(p,day)>0.0 else 1.0)
+			overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
+			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
+			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
 		"AIM_DUEL":
 			fatigue += 4.0
-			if not npc:
-				overload += 0.6
+			overload += 0.6
 			performance = clampf((rating-1.0)*5.0,-2.0,2.0)
 			confidence += 0.7 if won else -0.5
 		"TRAIN":
 			fatigue += 12.0
-			if not npc:
-				overload += 2.5
+			overload += 2.5
 			performance = 1.5 if fatigue<60.0 else -2.0
 		"REST":
 			fatigue -= 32.0 if npc else 8.0
@@ -111,25 +110,22 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 		"SLEEP":
 			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
 			fatigue -= 48.0 * recovery
-			if not npc:
-				overload -= 8.0 * recovery
+			overload -= 8.0 * recovery
 			performance = 2.0 * recovery
 			confidence += (50.0-confidence)*0.10 * recovery
 		_:
 			fatigue -= 12.0
 	# Short breaks restore acute fatigue, not accumulated overload. Sleep
 	# gradually lowers the floor; days off recover it without a permanent lock.
-	if not npc:
-		overload = snappedf(clampf(overload,0.0,60.0),0.1)
-		fatigue = maxf(fatigue,overload*0.4)
-		s["strain"] = overload
+	overload = snappedf(clampf(overload,0.0,60.0),0.1)
+	fatigue = maxf(fatigue,overload*0.4)
+	s["strain"] = overload
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
-	# NPCs play many autonomous matches; weaker rating feedback prevents
-	# temporary confidence/form from outweighing permanent skill for weeks.
+	# Non-match autonomous rest is still represented by its existing longer activity window.
 	var scale := 0.25 if action=="REST" and not npc else (clampf(float(sleep_minutes)/480.0, 0.0, 1.0) if action=="SLEEP" else 1.0)
-	form += ((55.0-form)*(0.18 if npc else 0.09) + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
-	confidence += (50.0-confidence)*(0.10 if npc else 0.055)
+	form += ((55.0-form)*(0.18 if reduced_feedback else 0.09) + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
+	confidence += (50.0-confidence)*(0.10 if reduced_feedback else 0.055)
 	s["form"] = _bound(form)
 	s["fatigue"] = fatigue
 	s["confidence"] = _bound(confidence)
@@ -154,13 +150,17 @@ static func npc_sleep(p: Dictionary, day: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/sleep/%d" % [str(p["id"]),day]).hash()
 	var minutes := rng.randi_range(360,540)
-	s["fatigue"] = _bound(float(s["fatigue"])-48.0*float(minutes)/480.0)
+	var recovery := clampf(float(minutes)/480.0,0.0,1.125)
+	s["strain"] = snappedf(clampf(strain(s)-8.0*recovery,0.0,60.0),0.1)
+	s["fatigue"] = _bound(maxf(float(s["fatigue"])-48.0*recovery,float(s["strain"])*0.4))
 	s["last_npc_sleep_day"] = day
 
 # NPC sessions are shorter than the user's full training activity.
 static func npc_training_load(p: Dictionary) -> void:
 	var s := ensure(p)
-	s["fatigue"] = _bound(float(s["fatigue"])+7.0)
+	# The autonomous role drill lasts 30 of the manual drill's 90 minutes.
+	s["strain"] = snappedf(clampf(strain(s)+2.5/3.0,0.0,60.0),0.1)
+	s["fatigue"] = _bound(maxf(float(s["fatigue"])+12.0/3.0,float(s["strain"])*0.4))
 
 static func freshness(state: Dictionary) -> float:
 	return 100.0-clampf(float(state.get("fatigue",0.0)),0.0,100.0)

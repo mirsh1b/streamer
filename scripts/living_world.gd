@@ -456,8 +456,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
-			Attributes.train_npc(p, role,1.0,day)
-			Roles.train(p,role,0.45*Attributes.practice_quality(p)*(30.0/90.0))
+			var credit := Attributes.train_npc(p,role,1.0,day)
+			if credit>0.0:
+				Roles.train(p,role,0.45*Attributes.practice_quality(p)*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 			Form.npc_training_load(p)
 			AdaptiveTraining.practice(p,day,30)
 		# Attribute decay is centralized in sync_age; only role mastery decays here.
