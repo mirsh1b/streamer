@@ -51,6 +51,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Validate identity foundation fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 45s godot --headless --path . --script res://tests/identity_foundation_test.gd 2>&1 | tee test-output/identity-foundation.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-foundation.log; then exit 1; fi
+          grep -F 'IDENTITY FOUNDATION: 21 checks; 0 failures' test-output/identity-foundation.log
       - name: Validate month calendar boundaries, controls and responsive layout
         shell: bash
         run: |

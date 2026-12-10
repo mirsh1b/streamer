@@ -1,0 +1,20 @@
+# IDENTITY UPDATE — master plan
+
+All stages are gated: implement, test the human and NPC paths under identical rules, verify save/load, repair regressions, commit without rewriting main. No simulation shortcuts, no balance changes without agreement. Visible changes require comparable in-game captures; do not claim a test or a completed stage without evidence.
+
+| Stage | Scope |
+|---|---|
+| 1 | Identity foundation: stable keys, existing account UID audit, migration and save/load integration |
+| 2 | FACEIT: account/owner/session/operator separation, immutable match attribution |
+| 3 | Independent LINK registration, contacts, messages and presence |
+| 4 | Distinguish account friends from person relationships |
+| 5 | Privacy, verified links, selective disclosure |
+| 6 | Observer-local sparse knowledge, no omniscient NPCs |
+| 7 | Natural recognition, evidence and uncertainty |
+| 8 | Darknet sale/loan integration and social consequences |
+| 9 | Person reputation, HLTV, teams, community qualification |
+| 10 | NPC dialogue, social events and secrets |
+| 11 | Integrated visual rework, RU/EN and in-game comparison |
+| 12 | Long-run simulation, migration, performance, regression and polish |
+
+Stage 1 is split into 1A (read-only audit foundation), 1B (actual legacy normalization and UID invariants, integration with real save lifecycle), 1C (real career/save regression and stable build verification). Do not begin stage 2 until all three pass. Read PROGRESS.md, ARCHITECTURE.md, DECISIONS.md, KNOWN_ISSUES.md and TEST_RESULTS.md before the next change.
