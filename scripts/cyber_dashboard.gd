@@ -1,4 +1,5 @@
 extends RefCounted
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Planner = preload("res://scripts/career_planner.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
@@ -108,7 +109,11 @@ static func career_hero(ui, root: Control) -> void:
 	var nick: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),24,Design.WHITE,true)
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(nick)
-	info.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,false))
+	var identity_meta := HFlowContainer.new()
+	identity_meta.add_theme_constant_override("h_separation",6)
+	info.add_child(identity_meta)
+	AgeUI.chip(identity_meta,c,int(c.get("day",1)),ui.ui_language,Design.CYAN)
+	identity_meta.add_child(ui._label(ui._t(str(c.get("preferred_role","RIFLER"))),12,Design.MUTED,false))
 	var status: Label = ui._label(ui._t(Ledger.status(c)),12,Design.CYAN,true)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(status)
@@ -340,7 +345,11 @@ static func identity(ui, parent: Control) -> void:
 	var nickname: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),27,Design.WHITE,true)
 	nickname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(nickname)
-	text.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,true))
+	var identity_meta := HFlowContainer.new()
+	identity_meta.add_theme_constant_override("h_separation",6)
+	text.add_child(identity_meta)
+	AgeUI.chip(identity_meta,c,int(c.get("day",1)),ui.ui_language,Design.CYAN)
+	identity_meta.add_child(ui._label(ui._t(str(c.get("preferred_role","RIFLER"))),12,Design.MUTED,true))
 	text.add_child(ui._label("%s  ·  %d ELO" % [ui._t(Ledger.status(c)),int(c.get("elo",650))],13,Design.CYAN,true))
 	Design.metric(ui,line,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
 	var medical := Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")
@@ -548,7 +557,9 @@ static func friends(ui, parent: Control) -> void:
 		var line := Design.row(card,true,5)
 		line.add_child(Art.view(Art.account_avatar(ui.career,str(p["id"])),Vector2(29,29)))
 		var info := Design.column(line)
-		var name_label: Label = ui._label(str(p["name"]),13,Design.WHITE,true)
+		var person := World.profile(ui.career,str(p["id"]))
+		var name_label: Label = ui._label(AgeUI.append_caption(str(p["name"]),person,int(ui.career.get("day",1)),ui.ui_language),13,Design.WHITE,true)
+		name_label.tooltip_text=AgeUI.hint(person,int(ui.career.get("day",1)),ui.ui_language)
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		info.add_child(name_label)
 		info.add_child(ui._label("%s · %d ELO" % [ui._t(str(p["status"])),int(p["elo"])],11,Design.GREEN if p["status"] in ["ONLINE","PARTY"] else Design.MUTED,false))
