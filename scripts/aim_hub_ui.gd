@@ -382,6 +382,7 @@ static func build(ui) -> void:
 		var progress := meter(live, float(ui.activity_progress), 100.0, 10)
 		progress.name = "AimLiveProgress"
 		return
+	ui._build_duel_challenges(page)
 	match ui.aim_tab:
 		"CUPS": _cups(ui, page, s)
 		"HISTORY": _history(ui, page, s)
