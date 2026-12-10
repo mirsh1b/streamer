@@ -1368,6 +1368,37 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 		s["duel_offers"][id]={"day":day,"expires":day+2,"mode":"RIFLE","kills":stats["kills"],"rating":stats["rating"]}
 	return {"id":id,"type":kind,"reason":"RESPECTS YOU AS AN OPPONENT"}
 
+# Explicitly record the NPC response instead of silently dropping a challenge.
+static func conflict_duel(c: Dictionary,id: String,round_no: int,willing: bool) -> Dictionary:
+	var s := social(c)
+	var day := int(c.get("day",1))
+	var answer := {"id":id,"round":round_no,"day":day,"status":"UNAVAILABLE","expires":day+2}
+	var p := Accounts.owner(c,id)
+	if id.is_empty() or id=="you" or Accounts.owner_id(id)!=id or p.is_empty() or p.has("retired_day") or _blocked(s,id) or id in s["muted"] or Moderation.banned(c,id,day):
+		return answer
+	if s["duel_offers"].has(id):
+		answer["status"]="ACCEPTED"
+		answer["expires"]=int(s["duel_offers"][id].get("expires",day+2))
+		return answer
+	if not willing:
+		answer["status"]="REFUSED"
+		return answer
+	if s["duel_offers"].size()>=2:
+		answer["status"]="LIMIT"
+		return answer
+	s["duel_offers"][id]={"day":day,"expires":day+2,"mode":"RIFLE","kills":0,"rating":0.0,"source":"MATCH_CONFLICT"}
+	answer["status"]="ACCEPTED"
+	return answer
+
+static func close_duel_offer(c: Dictionary,id: String,outcome: String) -> void:
+	var s := social(c)
+	s["duel_offers"].erase(id)
+	var last: Dictionary=c.get("last_match",{})
+	for incident in last.get("incidents",[]):
+		var challenge: Dictionary=incident.get("duel_challenge",{})
+		if str(challenge.get("id",""))==id and challenge.get("status","")=="ACCEPTED":
+			challenge["status"]=outcome
+
 static func duel_offer_reason(c: Dictionary,id: String) -> String:
 	var s := social(c)
 	if not Accounts.signed_in(c) or not s["duel_offers"].has(id): return "INVITATION EXPIRED"
@@ -1381,7 +1412,7 @@ static func duel_offer_reason(c: Dictionary,id: String) -> String:
 static func decline_duel_offer(c: Dictionary,id: String) -> bool:
 	var s := social(c)
 	if not s["duel_offers"].has(id): return false
-	s["duel_offers"].erase(id)
+	close_duel_offer(c,id,"CANCELLED")
 	s["opponent_contact_until"][id]=int(c.get("day",1))+5
 	return true
 
