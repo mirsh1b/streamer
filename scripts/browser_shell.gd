@@ -6,6 +6,7 @@ const GameBrand = preload("res://scripts/game_brand.gd")
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const SiteArt = preload("res://scripts/browser_site_art.gd")
+const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const SITES := {
 	"home": ["OVERVIEW", "Карьера", "Career"],
 	"faceit": ["FACEIT", "FACEIT", "FACEIT"],
@@ -767,9 +768,10 @@ func _update(force: bool = false) -> void:
 			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
 			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 20)
+			if id=="messages": LinkVisuals.decorate(button,"LINK",Color("#ba96ff"),19)
 			if site==id:
 				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke","messages"] else Color("#65d9e3")))
-				var selected_style := SharedUI.surface(PANEL,accent,6)
+				var selected_style := SharedUI.surface(Color("#2b2340") if id=="messages" else PANEL,accent,6)
 				selected_style.border_width_bottom = 3
 				button.add_theme_stylebox_override("normal",selected_style)
 				button.add_theme_color_override("font_color",accent)

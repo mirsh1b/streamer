@@ -162,12 +162,58 @@ static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
 	b.add_theme_stylebox_override("hover",style(Color("#283345"),CYAN))
 	label(info,detail,12,MUTED)
 
+static func emblem(parent: Control, initials: String, tint: Color, extent: int = 42) -> void:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size=Vector2(extent,extent)
+	frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var skin := style(tint.darkened(0.78),tint.darkened(0.40))
+	skin.set_corner_radius_all(10)
+	skin.content_margin_left=0
+	skin.content_margin_right=0
+	skin.content_margin_top=0
+	skin.content_margin_bottom=0
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var mark := label(frame,initials,16,tint)
+	mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+static func server_card(ui, parent: Control, name: String, count: int, selected: bool, action: Callable) -> Button:
+	var color := [PURPLE,CYAN,Color("#e1a86c")][posmod(Rules.COMMUNITIES.find(name),3)] as Color
+	var b := button(ui,parent,"",action,color,selected)
+	b.custom_minimum_size.y=62
+	b.tooltip_text=name
+	var inset := MarginContainer.new()
+	inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.add_child(inset)
+	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,7)
+	var row := HBoxContainer.new()
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation",9)
+	inset.add_child(row)
+	var initials := ""
+	for word in name.split(" ",false): initials+=word.left(1)
+	emblem(row,initials.left(3),color,40)
+	var copy := VBoxContainer.new()
+	copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	copy.add_theme_constant_override("separation",2)
+	row.add_child(copy)
+	copy.add_child(LinkVisuals.contact_label(name,14,INK))
+	copy.add_child(LinkVisuals.contact_label(loc(ui,"%d участников","%d members")%count,12,MUTED))
+	return b
+
 static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var row := columns(ui,parent)
 	row.name="LinkClassicWorkspace"
 	var servers := panel(row,Color("#111622"),0.66)
-	label(servers,"LINK CLASSIC",20,PURPLE)
-	label(servers,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),12,MUTED)
+	label(servers,loc(ui,"Серверы","Servers"),21)
+	label(servers,loc(ui,"СООБЩЕСТВА LINK","LINK COMMUNITIES"),11,MUTED)
 	var selected := str(ui.get_meta("LinkClassicServer",s.get("community","")))
 	if not selected in Rules.COMMUNITIES: selected=Rules.COMMUNITIES[0]
 	var groups := {}
@@ -175,25 +221,38 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	for p in ui.career.get("faceit_players",[]):
 		groups[Rules.community_for(str(p["id"]))].append(p)
 	for name in Rules.COMMUNITIES:
-		var b := button(ui,servers,"#  %s · %d"%[name,groups[name].size()],func(): ui.set_meta("LinkClassicServer",name); ui._set_social_tab("COMMUNITY"),PURPLE,name==selected)
+		var b := server_card(ui,servers,name,groups[name].size(),name==selected,func(): ui.set_meta("LinkClassicServer",name); ui._set_social_tab("COMMUNITY"))
 		b.name="LinkCommunity_"+name.replace(" ","_")
-	var channel := int(ui.get_meta("LinkClassicChannel",0))
+	var channel := clampi(int(ui.get_meta("LinkClassicChannel",0)),0,3)
+	divider(servers)
 	label(servers,loc(ui,"КАНАЛЫ","CHANNELS"),12,MUTED)
+	var names := [loc(ui,"общий","general"),loc(ui,"правила","rules"),loc(ui,"поиск-пати","looking-for-party"),loc(ui,"квалификация","qualifier")]
 	for i in range(4):
-		var names := [loc(ui,"#  общий","#  general"),loc(ui,"#  правила","#  rules"),loc(ui,"#  поиск-пати","#  looking-for-party"),loc(ui,"#  квалификация","#  qualifier")]
-		button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i).name="LinkChannel%d"%i
+		var channel_button := button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i)
+		channel_button.name="LinkChannel%d"%i
+		LinkVisuals.decorate(channel_button,"COMMUNITY",PURPLE if channel==i else MUTED,18)
+		if channel!=i: channel_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	var body := panel(row,Color("#151a26"),1.55)
 	var channel_header := HBoxContainer.new()
 	body.add_child(channel_header)
-	var heading := label(channel_header,"#  "+selected,22)
+	var channel_mark := Art.view(LinkVisuals.icon("COMMUNITY"),Vector2(23,23))
+	channel_mark.modulate=PURPLE
+	channel_header.add_child(channel_mark)
+	var heading := label(channel_header,names[channel],22)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	chip(channel_header,"LINK",PURPLE)
+	chip(channel_header,selected,PURPLE)
 	var registered: bool=Channels.state(ui.career)["registered"]
 	var joined: bool=Channels.member(ui.career,selected)
-	label(body,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество LINK","Open LINK community"),13,CYAN if joined else MUTED)
-	var join := button(ui,body,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),func():
+	var membership := HBoxContainer.new()
+	body.add_child(membership)
+	var membership_label := label(membership,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество LINK","Open LINK community"),13,CYAN if joined else MUTED)
+	membership_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	membership_label.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var join := button(ui,membership,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),func():
 		if Channels.set_membership(ui.career,selected,not joined): ui._save_faceit_social(),PURPLE,true)
 	join.name="LinkCommunityJoin"
+	join.size_flags_horizontal=Control.SIZE_SHRINK_END
+	join.custom_minimum_size.x=204
 	join.disabled=join.disabled or not registered
 	if not registered:
 		button(ui,body,loc(ui,"Создать профиль LINK","Create LINK profile"),Callable(ui,"_set_social_tab").bind("LINK_PROFILE"),PURPLE,true)
@@ -222,7 +281,10 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		_:
 			general(ui,body,s,selected,joined)
 	var members := panel(row,Color("#111622"),0.95)
-	label(members,loc(ui,"Участники","Members"),19)
+	var members_title := HBoxContainer.new()
+	members.add_child(members_title)
+	label(members_title,loc(ui,"Участники","Members"),19).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chip(members_title,str(groups[selected].size()),MUTED)
 	divider(members)
 	var people: Array=groups[selected]
 	var ranked := people.duplicate()
@@ -248,7 +310,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	label(members,loc(ui,"Показаны первые %d по рейтингу","Top %d by rating")%shown,12,MUTED)
 
 static func general(ui, body: Control, s: Dictionary, group: String, joined: bool) -> void:
-	label(body,loc(ui,"#  общий чат","#  general chat"),19,PURPLE)
+	divider(body)
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkPublicHistory"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -350,18 +412,30 @@ static func hq(ui, parent: Control) -> void:
 		if not team.is_empty():
 			name=str(team.get("name",tag))
 			players=Pro.lineup(ui.career,team,int(pro["bench_since"])==0)
-			center.add_child(Art.view(Art.logo(tag),Vector2(56,56)))
-			button(ui,center,loc(ui,"Открыть клуб","Open club"),Callable(ui,"_open_club_page").bind(tag),CYAN)
 	if players.is_empty():
 		for id in ["you"]+ui.party_ids:
 			var p := World.profile(ui.career,str(id))
 			if not p.is_empty(): players.append(p)
-	var hero := panel(center,Color("#1b2531"))
+	var hero := panel(center,Color("#172631"))
+	var hero_skin := style(Color("#172631"),Color("#31535d"))
+	hero_skin.border_width_left=3
+	hero_skin.content_margin_top=14
+	hero_skin.content_margin_bottom=14
+	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",hero_skin)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation",12)
 	hero.add_child(head)
-	var title := label(head,name,26)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if not tag.is_empty(): head.add_child(Art.view(Art.logo(tag),Vector2(62,62)))
+	else: emblem(head,"5v5",CYAN,60)
+	var team_copy := VBoxContainer.new()
+	team_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	head.add_child(team_copy)
+	label(team_copy,loc(ui,"КОМАНДНЫЙ ШТАБ","TEAM WORKSPACE"),11,CYAN)
+	label(team_copy,name,27)
 	chip(head,"ESPORTS HQ",CYAN)
+	if not tag.is_empty():
+		var club := button(ui,hero,loc(ui,"Открыть клуб","Open club"),Callable(ui,"_open_club_page").bind(tag),CYAN)
+		LinkVisuals.decorate(club,"ARROW",CYAN,18)
 	var metrics := HBoxContainer.new()
 	hero.add_child(metrics)
 	for stat in [[str(players.size())+"/5",loc(ui,"Состав","Roster")],[str(roundi(Pro.average(players))),loc(ui,"Средний Elo","Average Elo")],[str(Sessions.state(ui.career)["plans"].size()),loc(ui,"Договорённости","Sessions")]]:
@@ -372,13 +446,20 @@ static func hq(ui, parent: Control) -> void:
 	slots(roster,players.size(),CYAN)
 	divider(roster)
 	for p in players:
-		profile(ui,roster,p,"%s · %d Elo"%[str(p.get("role",p.get("preferred_role","—"))),int(p.get("elo",0))])
+		var player_card := panel(roster,Color("#1a202d"))
+		profile(ui,player_card,p,"%s · %d Elo"%[str(p.get("role",p.get("preferred_role","—"))),int(p.get("elo",0))])
 	for i in range(players.size(),5):
 		var slot := panel(roster,Color("#171a25"))
 		var empty := HBoxContainer.new()
 		slot.add_child(empty)
-		chip(empty,"+",CYAN)
-		label(empty,loc(ui,"Свободное место","Open slot"),14,MUTED)
+		if tag.is_empty():
+			var invite := button(ui,empty,loc(ui,"Свободное место","Open slot"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
+			invite.tooltip_text=loc(ui,"Найти игрока","Find player")
+			invite.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			LinkVisuals.decorate(invite,"PLUS",CYAN,18)
+		else:
+			chip(empty,"+",CYAN)
+			label(empty,loc(ui,"Свободное место","Open slot"),14,MUTED)
 	if tag.is_empty():
 		label(center,loc(ui,"Ты пока не подписан в профессиональную команду.","You are not signed to a professional club yet."),14,MUTED)
 		button(ui,center,loc(ui,"Найти тиммейтов","Find teammates"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
@@ -481,14 +562,26 @@ static func lfg(ui, parent: Control) -> void:
 			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			info.size_flags_stretch_ratio=1.1
 			line.add_child(info)
-			label(info,loc(ui,"Группа FACEIT","FACEIT group"),16,INK)
+			label(info,loc(ui,"Открытая группа","Open party"),16,INK)
 			var tags := HBoxContainer.new()
 			info.add_child(tags)
 			chip(tags,str(first.get("preferred_role","—")),role_color(str(first.get("preferred_role",""))))
 			chip(tags,"%d Elo"%g["avg"],MUTED)
+			var lineup := HBoxContainer.new()
+			lineup.add_theme_constant_override("separation",5)
+			info.add_child(lineup)
+			for member in g["players"].slice(1):
+				var portrait := LinkVisuals.avatar(Art.account_avatar(ui.career,str(member["id"])),26)
+				portrait.tooltip_text=str(member["name"])
+				portrait.mouse_filter=Control.MOUSE_FILTER_STOP
+				lineup.add_child(portrait)
 			var names := PackedStringArray()
-			for p in g["players"].slice(1): names.append(str(p["name"]))
-			label(info,", ".join(names),12,MUTED)
+			for member in g["players"].slice(1): names.append(str(member["name"]))
+			var others := label(lineup,", ".join(names),12,MUTED)
+			others.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			others.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			others.autowrap_mode=TextServer.AUTOWRAP_OFF
+			others.clip_text=true
 			slots(info,g["ids"].size(),RED)
 			var reason := str(g["reason"])
 			var ids: Array=g["ids"]
@@ -500,8 +593,9 @@ static func lfg(ui, parent: Control) -> void:
 			join.name="LinkLFGJoin"
 			join.size_flags_horizontal=Control.SIZE_SHRINK_END
 			join.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			join.custom_minimum_size=Vector2(142,38)
+			join.custom_minimum_size=Vector2(168,38)
 			join.alignment=HORIZONTAL_ALIGNMENT_CENTER
+			LinkVisuals.decorate(join,"ARROW",RED,16)
 			join.disabled=join.disabled or not reason.is_empty() or not ui.party_ids.is_empty() or ui.room_open
 			if not reason.is_empty(): label(card,ui._t(reason),12,MUTED)
 		status.text=loc(ui,"Групп: %d · показано: %d","Groups: %d · displayed: %d")%[count,mini(count,40)]
