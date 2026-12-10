@@ -1355,14 +1355,24 @@ static func profile(ui) -> void:
 			chronicle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			chronicle.size_flags_stretch_ratio=3.0
 			career_columns.add_child(chronicle)
-			ChronicleUI.build(ui,chronicle,p)
+			var report:=ChronicleUI.build(ui,chronicle,p)
 			var contract:=VBoxContainer.new()
 			contract.custom_minimum_size.x=220
 			contract.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			career_columns.add_child(contract)
 			ProfileLayout.career(ui,contract,p)
+			ChronicleUI.highlights(ui,contract,report)
 		else: ChronicleUI.build(ui,ui.page_container,p)
 		profile_content=ChronicleUI.details(ui,ui.page_container)
+		# Keep details reachable on a short screen; the full content still unfolds below.
+		if str(ui.profile_tab)=="CAREER":
+			var toggle:=ui.page_container.find_child("ChronicleDetailsToggle",true,false) as Button
+			var target:=ui.page_container.find_child("ProfileContractHud",true,false) as Control
+			if toggle!=null and target!=null:
+				var side: Node=target.get_parent().get_parent().get_parent()
+				toggle.reparent(side,false)
+				toggle.toggled.connect(func(open: bool):
+					if open: ui.page_scroll.call_deferred("ensure_control_visible",profile_content))
 		overview=profile_content
 		about=profile_content
 		analysis=profile_content
