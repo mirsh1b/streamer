@@ -103,7 +103,12 @@ func _run() -> void:
 	var team_a := detail.find_child("ProfileMatchTeam0",true,false) as GridContainer
 	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
 	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
-	assert(team_a.get_child_count()==42 and team_b.get_child_count()==42)
+	assert(team_a.get_child_count()==48 and team_b.get_child_count()==48)
+	assert(detail.find_children("ProfileMatchNickname*","Button",true,false).size()==10)
+	assert(detail.find_children("FaceitLevelBadge*","TextureRect",true,false).size()==10)
+	assert(detail.find_child("ProfileMatchDate",true,false)!=null)
+	var details_script=preload("res://scripts/profile_match_details_ui.gd")
+	assert(details_script._date_line(game,{"finished_at":19*1440+67},{})=="Завершён: 24.01.2026 · 01:07" if game.get("ui_language")=="ru" else details_script._date_line(game,{"finished_at":19*1440+67},{}).contains("01:07"))
 	assert(detail.find_child("ProfileMatchScore",true,false)!=null)
 	var match_scroll := detail.find_child("ProfileMatchScroll",true,false) as ScrollContainer
 	assert(is_instance_valid(match_scroll) and not match_scroll.get_h_scroll_bar().visible)

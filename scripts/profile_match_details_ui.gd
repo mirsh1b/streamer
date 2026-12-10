@@ -2,6 +2,9 @@ extends RefCounted
 
 const Art = preload("res://scripts/visual_assets.gd")
 const UI = preload("res://scripts/interface_ui.gd")
+const Badge = preload("res://scripts/faceit_level_badge.gd")
+const NewsBoard = preload("res://scripts/news_match_scoreboard.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
@@ -74,7 +77,7 @@ static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,
 	l.autowrap_mode=TextServer.AUTOWRAP_OFF
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.tooltip_text=message
-	l.custom_minimum_size=Vector2(190 if width==0 else width,29)
+	l.custom_minimum_size=Vector2(190 if width==0 else width,31)
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT
 	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -86,7 +89,59 @@ static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,
 	l.mouse_filter=Control.MOUSE_FILTER_STOP
 	return l
 
-static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
+static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
+	var stamp: Variant=card.get("finished_at",entry.get("finished_at"))
+	if (stamp is int or stamp is float) and is_finite(float(stamp)) and float(stamp)>=0.0 and float(stamp)<1000000000.0:
+		var day := floori(float(stamp)/1440.0)+1
+		return loc(ui,"Завершён: %s · %s","Finished: %s · %s")%[Calendar.date_text(day),Calendar.clock_text(int(stamp)%1440)]
+	var day: Variant=entry.get("day",card.get("day"))
+	var caption := loc(ui,"Игровой день %d","Career day %d")%int(day) if day is int or day is float else loc(ui,"Дата не сохранена","Date unavailable")
+	return caption+" · "+loc(ui,"Время не сохранено","Time unavailable")
+
+static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
+	var b := Button.new()
+	b.name="ProfileMatchNickname_%d"%grid.get_child_count()
+	b.text=("▸ " if selected else "")+str(p.get("name",p["id"]))
+	b.tooltip_text=loc(ui,"Открыть профиль: ","Open profile: ")+str(p.get("name",p["id"]))
+	b.set_meta("profile_id",str(p["id"]))
+	b.set_meta("selected",selected)
+	b.custom_minimum_size=Vector2(190,31)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.clip_text=true
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",15)
+	b.add_theme_color_override("font_color",ink)
+	b.add_theme_color_override("font_hover_color",ORANGE)
+	b.add_theme_stylebox_override("normal",UI.surface(fill,fill,3))
+	b.add_theme_stylebox_override("hover",UI.surface(Color("#473025"),ORANGE,3))
+	b.add_theme_stylebox_override("pressed",UI.surface(Color("#54351e"),ORANGE,3))
+	b.pressed.connect(NewsBoard._open_player.bind(ui,window,p))
+	grid.add_child(b)
+	return b
+
+static func _elo_cell(ui,grid: GridContainer,p: Dictionary,fill: Color,ink: Color) -> void:
+	var data := NewsBoard.rating(ui.career,p)
+	var elo := int(data["elo"])
+	var cell := PanelContainer.new()
+	cell.name="ProfileMatchElo_%d"%grid.get_child_count()
+	cell.custom_minimum_size=Vector2(100,31)
+	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color=fill
+	cell.add_theme_stylebox_override("panel",style)
+	grid.add_child(cell)
+	var row := HBoxContainer.new()
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",5)
+	cell.add_child(row)
+	var current := bool(data["current"])
+	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
+	value.mouse_filter=Control.MOUSE_FILTER_STOP
+	value.tooltip_text=loc(ui,"Текущий ELO, исторический не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
+	if elo>0: row.add_child(Badge.make(elo,ui.ui_language=="ru",31.0))
+
+static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	team.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if int(a.get("kills",0))!=int(b.get("kills",0)): return int(a.get("kills",0))>int(b.get("kills",0))
@@ -100,21 +155,20 @@ static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: 
 	_hero_label(ui,head,str(score),20,tint)
 	var grid := GridContainer.new()
 	grid.name="ProfileMatchTeam%d"%side
-	grid.columns=7
+	grid.columns=8
 	grid.add_theme_constant_override("h_separation",0)
 	grid.add_theme_constant_override("v_separation",2)
 	box.add_child(grid)
-	var widths := [0,42,42,42,64,58,66]
-	var headings := [loc(ui,"Игрок","Player"),"K","D","A","ADR","HS%","Rating"]
+	var widths := [0,100,42,42,42,64,58,66]
+	var headings := [loc(ui,"Игрок","Player"),"ELO / LVL","K","D","A","ADR","HS%","Rating"]
 	for i in range(headings.size()): _cell(ui,grid,headings[i],widths[i],MUTED,Color("#24272b"),true)
 	for i in range(team.size()):
 		var p: Dictionary=team[i]
 		var selected := str(p["id"])==id
 		var ink := ORANGE if selected else WHITE
 		var fill := Color("#3d271b") if selected else Color("#1c1e22") if i%2==0 else Color("#15171a")
-		var name := _cell(ui,grid,("▸ " if selected else "")+str(p.get("name",p["id"])),0,ink,fill,selected)
-		name.set_meta("profile_id",str(p["id"]))
-		name.set_meta("selected",selected)
+		_name_link(ui,window,grid,p,selected,ink,fill)
+		_elo_cell(ui,grid,p,fill,ink)
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
@@ -203,7 +257,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 	_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome,19,tint)
 	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",44,WHITE)
 	score_label.name="ProfileMatchScore"
-	if entry.has("day") or card.has("day"): _label(ui,summary,loc(ui,"Игровой день %d","Career day %d")%int(entry.get("day",card.get("day",0))),12,MUTED)
+	var date_label := _label(ui,summary,_date_line(ui,card,entry),13,MUTED)
+	date_label.name="ProfileMatchDate"
 	var focus := _panel(body,Color("#302219"),ORANGE)
 	var focus_row := HBoxContainer.new()
 	focus_row.add_theme_constant_override("separation",12)
@@ -228,8 +283,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 			_label(ui,details,_metric(entry,key),13)
 	else:
 		var rounds := own+opponent
-		_table(ui,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
-		_table(ui,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
+		_table(ui,window,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
+		_table(ui,window,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
 	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
 	close.name="ProfileMatchClose"
 	close.custom_minimum_size=Vector2(260,34)
@@ -240,4 +295,4 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	outer.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
-	window.popup_centered(Vector2i(mini(1040,int(viewport.x)-40),mini(690,int(viewport.y)-58)))
+	window.popup_centered(Vector2i(mini(1040,int(viewport.x)-40),mini(750,int(viewport.y)-58)))

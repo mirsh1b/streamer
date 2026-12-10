@@ -913,7 +913,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	rng.randomize()
 	var details := {}
 	var board: Array = result.get("scoreboard", [])
-	var match_id := MatchArchive.record(career,result,int(career.get("day",1)))
+	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
 	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
 	if board.size() == 10:
@@ -1270,7 +1270,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	if teams[0].size()!=5 or teams[1].size()!=5: return false
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
-	var match_id := MatchArchive.record(career,result,day)
+	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
 		var id := str(row["id"])

@@ -43,7 +43,7 @@ static func prune(c: Dictionary) -> void:
 	for id in s["maps"].keys():
 		if not used.has(id): s["maps"].erase(id)
 
-static func record(c: Dictionary,result: Dictionary,day: int) -> String:
+static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1) -> String:
 	var card := Snapshot.match_card(result)
 	if card.is_empty(): return ""
 	var s := state(c)
@@ -53,6 +53,8 @@ static func record(c: Dictionary,result: Dictionary,day: int) -> String:
 	var id := str(serial)
 	s["serial"] = serial
 	card["day"] = day
+	# end_minute may cross midnight; retain the absolute game minute.
+	if day>0 and end_minute>=0: card["finished_at"] = (day-1)*1440+end_minute
 	# Add only public numeric statistics from the actual engine.
 	for i in range(card["scoreboard"].size()):
 		var row: Dictionary = result["scoreboard"][i]
