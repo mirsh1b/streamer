@@ -411,7 +411,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
 		_apply_reference_birth(existing,profile,identity)
-		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false)
+		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false,profile.has("debut_day"))
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
@@ -439,7 +439,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
-	ElitePotential.apply(data,id,keys,true)
+	ElitePotential.apply(data,id,keys,true,profile.has("debut_day"))
 	_record_peak(data)
 	_migrate_signature_progress(profile,data,identity)
 	ProGame.ensure(profile,data,identity)

@@ -18,8 +18,54 @@ const PROFILES = {
 	"npc_0038":{"potential":94.8,"caps":[99,96,99,95,100,96,96,94,93,97],"start":[96,93,96,92,98,93,93,91,90,94]}
 }
 
-static func apply(data: Dictionary, identity: String, keys: Array, fresh: bool) -> void:
-	if not PROFILES.has(identity) or bool(data.get("elite_ceiling_v1",false)):
+# Established professionals form a thicker 80–90 OVR layer. Only these
+# reference profiles receive a new-career starting baseline; saved skill is never reset.
+const DEPTH = {"npc_0013":84.5,"npc_0014":81.8,"npc_0015":84,"npc_0020":85.7,"npc_0029":85,"npc_0036":85.2,"npc_0037":83.8,"npc_0041":86,"npc_0043":88.5,"npc_0045":81.8,"npc_0046":83.8,"npc_0049":80.8,"npc_0051":82.8,"npc_0054":84.3,"npc_0055":81.5,"npc_0056":81.2,"npc_0060":83.2,"npc_0061":82.6,"npc_0064":82.3,"npc_0066":84.2,"npc_0067":83.2,"npc_0068":85,"npc_0069":84,"npc_0071":84,"npc_0072":84,"npc_0079":82.7}
+const NEWCOMER_OFFSETS = [-1.6,-1.2,-0.8,-0.4,0.0,0.2,0.5,0.8,1.1,1.5]
+
+static func _depth(data: Dictionary,identity: String,keys: Array,fresh: bool) -> void:
+	var attrs: Dictionary = data["attributes"]
+	var caps: Dictionary = data["attribute_caps"]
+	var current := 0.0
+	for key in keys: current+=float(attrs[key])/float(keys.size())
+	var target := float(DEPTH[identity])
+	var lift := maxf(0.0,target-current)
+	var earned := 0.0
+	for key in keys:
+		var old := float(attrs[key])
+		if fresh: attrs[key]=snappedf(minf(98.0,old+lift),0.001)
+		caps[key]=maxf(float(attrs[key]),minf(99.0,maxf(float(caps[key]),old+lift+4.0)))
+		earned+=float(attrs[key])/float(keys.size())
+	data["potential"]=maxf(earned,minf(89.5,target+4.0))
+	data["signature_initialized_v3"]=true
+	data["elite_ceiling_v1"]=true
+
+static func _newcomer(data: Dictionary,identity: String,keys: Array) -> void:
+	var kind := str(data.get("talent_class",""))
+	var roll := posmod((identity+"/elite-peak").hash(),10)
+	# Keep the existing talent-class lottery. A few new prodigies and roughly
+	# half the new talents have the capacity for these bands, but must earn it.
+	if kind!="PRODIGY" and (kind!="TALENT" or roll>=5): return
+	var target := (99.0 if roll<2 else (98.4 if roll<6 else 95.6)) if kind=="PRODIGY" else 92.4+float(roll)*0.55
+	var attrs: Dictionary=data["attributes"]
+	var caps: Dictionary=data["attribute_caps"]
+	var shift := posmod((identity+"/elite-specialty").hash(),keys.size())
+	for i in range(keys.size()):
+		var key: String=keys[i]
+		var offset := float(NEWCOMER_OFFSETS[(i+shift)%keys.size()])
+		# One in five prodigies can reach 99 with ordinary learning at maturity.
+		caps[key]=maxf(float(attrs[key]),clampf(target+(0.0 if target==99.0 else offset),1.0,99.0))
+	data["potential"]=maxf(float(data.get("potential",1.0)) if target==99.0 else 0.0,target)
+	data["elite_ceiling_v1"]=true
+
+static func apply(data: Dictionary, identity: String, keys: Array, fresh: bool, generated: bool = false) -> void:
+	if bool(data.get("elite_ceiling_v1",false)):
+		return
+	if DEPTH.has(identity):
+		_depth(data,identity,keys,fresh)
+		return
+	if not PROFILES.has(identity):
+		if generated: _newcomer(data,identity,keys)
 		return
 	var reference: Dictionary = PROFILES[identity]
 	var attrs: Dictionary = data["attributes"]
