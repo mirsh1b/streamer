@@ -21,8 +21,11 @@ func _run() -> void:
 	assert(s.has_save_failure() and not s.retry_due())
 	assert(events==[[s.save_path,false]])
 	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(base))==OK)
-	await create_timer(3.1).timeout
-	assert(s.retry_due())
+	# Wait on the same monotonic wall clock as the save retry gate, not simulation delta.
+	var retry_deadline := Time.get_ticks_msec() + Save.RETRY_DELAY_MS + 5000
+	while not s.retry_due() and Time.get_ticks_msec() < retry_deadline:
+		await process_frame
+	assert(s.retry_due(),"Save retry did not become available after its real backoff")
 	c["day"]=2
 	assert(s.queue_autosave(c))
 	assert(s._finish_autosave(true))

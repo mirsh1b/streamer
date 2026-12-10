@@ -10,6 +10,7 @@ on:
       - '.github/workflows/windows-every-patch.yml'
       # A repair to the compile gate's regression suite must also validate the release build.
       - 'tests/darknet_customer_test.gd'
+      - 'tests/reliability_patch_test.gd'
   workflow_dispatch:
     inputs:
       export_runner:
