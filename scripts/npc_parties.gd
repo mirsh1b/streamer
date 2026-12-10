@@ -1,4 +1,5 @@
 extends RefCounted
+const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const LinkPlans = preload("res://scripts/link_group_plans.gd")
 
@@ -12,24 +13,7 @@ static func reputation(p: Dictionary) -> float:
 	return clampf(float(p.get("community_reputation",50.0)),0.0,100.0)
 
 static func record_ranked(p: Dictionary, delta: int, day: int) -> void:
-	var state: Dictionary = p.get("ranked_psychology",{})
-	var elapsed := day-int(state.get("last_day",day))
-	var streak := int(state.get("losses",0)) if elapsed>=0 and elapsed<=3 else 0
-	streak = mini(8,streak+1) if delta<0 else (0 if delta>0 else streak)
-	if delta>0 and str(state.get("reaction",""))=="CHASE":
-		state["recovery_wins"]=int(state.get("recovery_wins",0))+1
-		if int(state["recovery_wins"])>=2:
-			state["reaction"]=""
-			state["until"]=0
-	elif delta<0:
-		state["recovery_wins"]=0
-	state["losses"]=streak
-	state["last_day"]=day
-	if delta<0 and streak>=3 and day>int(state.get("until",0)):
-		var style := posmod((str(p.get("id","you"))+"/ranked-personality").hash(),100)
-		state["reaction"]="TRAIN" if style<40 else ("REST" if style<75 else "CHASE")
-		state["until"]=day+1
-	p["ranked_psychology"]=state
+	ControllerRules.record_ranked(p,delta,day)
 	# Reliability improves slowly through participation, not through wins alone.
 	p["community_reputation"]=minf(75.0,reputation(p)+0.04) if reputation(p)<75.0 else reputation(p)
 

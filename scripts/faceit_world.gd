@@ -1002,13 +1002,13 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					details[id]["elo_delta"]=int(record["elo"])-before_elo
 					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]),result)
 				TrainingPlan.observe(person,details[id],int(career["day"]))
-				NPCParties.record_ranked(person,1 if bool(details[id]["won"]) else -1,int(career["day"]))
 				if not bool(record.get("darknet_contract",false)):
 					MonthlyLadder.record(career,person,id,bool(details[id]["won"]),int(career["day"]),match_id)
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.45 if bool(details[id]["won"]) else 0.30)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true,"FACEIT",result["rounds"].size(),int(career["day"]))
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
+				NPCParties.record_ranked(person,1 if bool(details[id]["won"]) else -1,int(career["day"]))
 	Chemistry.record(career,result)
 	_record_party_social(career,lobby,bool(result["won"]),rng,by_id)
 	LinkChannels.observe(career,str(match_id),result,by_id,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
@@ -1174,13 +1174,13 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 				entry["elo_delta"]=int(record["elo"])-before_elo
 				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 			if day>0: TrainingPlan.observe(person,entry,day)
-			NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 			if not bool(record.get("darknet_contract",false)):
 				MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 			Activity.record(person,day,0,true)
 			Roles.experience(person, str(entry["role"]), 0.45 if bool(entry["won"]) else 0.30)
 			Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true,"FACEIT",rounds,day)
 			Form.update(person, "MATCH", day, float(entry["rating"]), bool(entry["won"]), rounds, true)
+			NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 		Followers.observe(career,result,follower_ranks,day)
 		Moderation.observe_anticheat(career,result,day,"background:%d:%s" % [day,result["seed"]])
 		Moderation.observe(career, group, report_rows, day, rng, false)
@@ -1340,13 +1340,13 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 			entry["elo_delta"]=int(record["elo"])-before_elo
 			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 		TrainingPlan.observe(person,entry,day)
-		NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 		if not bool(record.get("darknet_contract",false)):
 			MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 		Activity.record(person,day,minute)
 		Roles.experience(person, str(row["role"]), 0.45 if bool(entry["won"]) else 0.30)
 		Attributes.practice(person, str(result["map"]), str(row["role"]), float(row["rating"]), true,"FACEIT",result["rounds"].size(),day)
 		Form.update(person,"MATCH",day,float(row["rating"]),bool(entry["won"]),result["rounds"].size(),true)
+		NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 	Followers.observe(career,result,Followers.match_ranks(career,result),day)
 	var social_rng := RandomNumberGenerator.new()
 	social_rng.seed = int(result.get("seed",day*739391))

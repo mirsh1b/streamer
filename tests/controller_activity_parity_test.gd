@@ -30,5 +30,17 @@ func _initialize() -> void:
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(p))
 	Form.npc_sleep(restored,2)
 	assert(is_equal_approx(float(restored["condition"]["fatigue"]),float(p["condition"]["fatigue"])))
+	for reaction in ["REST","TRAIN","CHASE"]:
+		var player := {"id":"you","ranked_psychology":{"reaction":reaction,"until":11,"losses":3,"last_day":10}}
+		assert(Form.tilt_strength(player,10,true)>0.0)
+		assert(Form.tilt_strength(player,12,true)==0.0)
+		var before := Form.tilt_strength(player,10,true)
+		ControllerRules.record_ranked(player,1,10)
+		assert(Form.tilt_strength(player,10,true)<before)
+		ControllerRules.record_ranked(player,1,10)
+		assert(Form.tilt_strength(player,10,true)==0.0)
+	var human := {"id":"you"}
+	for i in range(3): ControllerRules.record_ranked(human,-1,10)
+	assert(Form.tilt_strength(human,10,true)>0.0)
 	print("PASS: ",cases," identical-duration controller condition and motivation cases; sleep idempotence")
 	quit()

@@ -192,7 +192,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			participant["condition"]=condition
 			participant["id"]=profile.get("id","you" if human else "local_%d"%i)
 			condition_power=Form.modifier(condition)+ControllerRules.motivation_modifier(participant)+participant_warmup
-			tilt=0.0 if not pro_tier.is_empty() else Form.tilt_strength(participant,int(lobby.get("simulation_day",career.get("day",1))))
+			tilt=0.0 if not pro_tier.is_empty() else Form.tilt_strength(participant,int(lobby.get("simulation_day",career.get("day",1))),true)
 		if tilt>0.0:
 			development=development.duplicate(true)
 			var temporary: Dictionary = development["attributes"]

@@ -58,9 +58,10 @@ static func label(state: Dictionary) -> String:
 	return "SLUMP"
 
 # Additive duel-power modifier; fatigue remains costly even for elite players.
-static func tilt_strength(p: Dictionary, day: int) -> float:
+static func tilt_strength(p: Dictionary, day: int, continued: bool = false) -> float:
 	var state: Dictionary = p.get("ranked_psychology",{})
-	if str(state.get("reaction",""))!="CHASE" or day>int(state.get("until",0)): return 0.0
+	var reaction := str(state.get("reaction",""))
+	if day>int(state.get("until",0)) or (reaction!="CHASE" and not (continued and reaction in ["REST","TRAIN"])): return 0.0
 	var consistency := clampf(float(p.get("development",{}).get("consistency",60.0)),0.0,100.0)
 	var losses := clampf(float(state.get("losses",3)),3.0,8.0)
 	var experience := clampf(float(p.get("matches",0))/1000.0,0.0,1.0)
@@ -98,7 +99,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 		"MATCH":
 			# One warm-up is spent by a completed match, regardless of controller.
 			s.erase("dm_warmup")
-			fatigue += (12.0 + clampf((rounds-20)*0.24,-2.0,8.0)) * (1.15 if tilt_strength(p,day)>0.0 else 1.0)
+			fatigue += (12.0 + clampf((rounds-20)*0.24,-2.0,8.0)) * (1.15 if tilt_strength(p,day,true)>0.0 else 1.0)
 			overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
 			performance = clampf((rating-1.0)*11.0,-5.0,5.0)
 			confidence += clampf((rating-1.0)*9.0,-4.0,4.0) + (1.0 if won else -1.0)
