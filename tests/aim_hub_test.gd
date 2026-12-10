@@ -7,6 +7,7 @@ const Attr = preload("res://scripts/player_attributes.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Save = preload("res://scripts/save_manager.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
+const Parity = preload("res://tests/aim_duel_parity_test.gd")
 
 func _initialize() -> void:
 	assert(AimSkin._localized({"ui_language":"ru"}, "Duels", "Дуэли") == "Дуэли")
@@ -261,7 +262,7 @@ func _initialize() -> void:
 	assert(not Calendar.begin(c,"AIM_DUEL",true))
 	assert(int(Calendar.state(c)["energy"])==12)
 	print("PASS: stat weighting, 300 duels, independent Elo, eight-player bracket and calendar limits.")
-	quit()
+	quit(int(Parity.run()!=0))
 
 func _check_cancelled_duel() -> void:
 	var probe := Data.fresh_career()

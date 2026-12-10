@@ -257,36 +257,20 @@ static func build(ui) -> void:
 		_: _duels(ui, page, s, cal)
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
-	var cash_search := panel(page,_localized(ui,"CASH MATCHMAKING","ПОИСК ДУЭЛИ НА ДЕНЬГИ"),LINE,PANEL,8)
-	cash_search.add_child(label(_localized(ui,"Rare queue • selected discipline • equal entry","Редкий поиск · выбранная дисциплина · равные взносы"),13,MUTED,true))
-	var stakes := row(cash_search,4)
-	for stake in [5,25,50,100,250]:
-		var search := action(stakes,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake))
-		search.disabled = ui.match_busy or ui.activity_busy or int(Aim._cup_wallet(ui.career,"you").get("balance",0))<stake
 	var offer := Aim.money_offer(ui.career)
-	if not offer.is_empty():
-		var cash_card := panel(page,_localized(ui,"CASH DUEL","ДЕНЕЖНАЯ ДУЭЛЬ"),ORANGE,PANEL,8)
-		profile_line(ui,cash_card,_localized(ui,"Opponent","Соперник"),str(offer["id"]))
-		cash_card.add_child(label(str(offer["text"]),14,WHITE,true))
-		line(cash_card,_localized(ui,"Entry","Взнос"),"$%d"%int(offer["stake"]))
-		line(cash_card,_localized(ui,"Winner receives","Приз победителя"),"$%d"%(2*int(offer["stake"])),GREEN)
-		var buttons := row(cash_card)
-		var accept := action(buttons,_localized(ui,"ACCEPT","ПРИНЯТЬ"),Callable(ui,"_aim_play").bind(false,"",true),true)
-		accept.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL").is_empty()
-		action(buttons,_localized(ui,"DECLINE","ОТКАЗАТЬСЯ"),func():
-			Aim.state(ui.career)["money_offer"] = {}
-			ui._save_faceit_social()
-			ui._show_page("AIM"))
-	heading(page, _localized(ui, "Ranked 1v1 duels", "Рейтинговые дуэли 1v1"), _localized(ui, "Separate AIM Elo • FACEIT rating is unaffected", "Отдельный AIM Elo • рейтинг FACEIT не меняется"))
+	heading(page, _localized(ui, "Competitive 1v1", "Соревновательные дуэли 1v1"), _localized(ui, "All played duels · separate AIM Elo · FACEIT rating is unaffected", "Статистика всех дуэлей · отдельный AIM Elo · рейтинг FACEIT не меняется"))
 	var stats := row(panel(page,"",LINE,PANEL,8),7)
 	metric(stats, "AIM Elo", str(int(s["elo"])), ORANGE)
 	metric(stats, _localized(ui, "Peak", "Пик"), str(int(s["peak"])))
 	metric(stats, _localized(ui, "Wins", "Победы"), str(int(s["wins"])), GREEN)
 	metric(stats, _localized(ui, "Losses", "Поражения"), str(int(s["losses"])), RED)
-	metric(stats, "Winrate", winrate(int(s["wins"]), int(s["played"])))
+	metric(stats, _localized(ui,"Win rate","Процент побед"), winrate(int(s["wins"]), int(s["played"])))
 	metric(stats,_localized(ui,"Cups","Кубки"),str(int(s["titles"])),ORANGE)
 	metric(stats,_localized(ui,"Prize earnings","Призовые"),"$%d"%int(s["prize"]),ORANGE)
-	var views := subviews(ui,page,"AimDuelView",[_localized(ui,"Play","Играть"),_localized(ui,"Strength & community","Сила и сообщество")])
+	var cash_title := _localized(ui,"Cash duels","Денежные дуэли") + (" · 1" if not offer.is_empty() else "")
+	var views := subviews(ui,page,"AimDuelView",[_localized(ui,"Ranked","Рейтинг"),_localized(ui,"Strength & community","Сила и сообщество"),cash_title])
+	var duel_tabs := views[0].get_parent() as TabContainer
+	_cash_duels(ui,views[2],offer)
 	var horizontal: bool = ui.get_viewport_rect().size.x >= 1060.0
 	var content: Control = row(views[0],8) if horizontal else column(views[0])
 	var info_content: Control = row(views[1],8) if horizontal else column(views[1])
@@ -295,6 +279,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var left := column(content)
 	left.size_flags_stretch_ratio = 1.65
 	var selection := panel(left, _localized(ui, "SELECT DISCIPLINE", "ВЫБЕРИ ДИСЦИПЛИНУ"))
+	selection.add_child(label(_localized(ui,"1v1 · first to 13 · %d min · %d energy", "1v1 · до 13 раундов · %d мин · %d энергии") % [Calendar.AIM_MINUTES,Calendar.AIM_ENERGY],13,MUTED,true))
 	var modes := row(selection, 8)
 	for i in range(Aim.MODES.size()):
 		var mode: String = Aim.MODES[i]
@@ -309,6 +294,16 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var caption := label(str(Aim.MAPS[mode]), 12, MUTED)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(caption)
+		var mode_stat: Dictionary = s["mode_stats"].get(mode,{})
+		var played := int(mode_stat.get("played",0))
+		var wins := int(mode_stat.get("wins",0))
+		var discipline_stats := label(_localized(ui,"%d games · %s wins","%d дуэлей · %s побед") % [played,winrate(wins,played)],12,MUTED,true)
+		discipline_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(discipline_stats)
+	if not offer.is_empty():
+		var invitation := action(left,_localized(ui,"Cash duel invitation available →","Есть предложение денежной дуэли →"),func(): duel_tabs.current_tab = 2,false,false,38)
+		invitation.name = "AimCashInvitation"
+		invitation.disabled = ui.match_busy or ui.activity_busy
 	var mechanics := panel(info_left, _localized(ui, "MECHANICAL STRENGTH", "МЕХАНИЧЕСКАЯ СИЛА"))
 	var power := Aim.power(ui.career, ui.aim_mode)
 	mechanics.add_child(label("%.1f / 100" % power, 29, WHITE))
@@ -347,7 +342,8 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
 	line(rules, _localized(ui, "Discipline W / games", "Победы / дуэли"), "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
 	var reason := Calendar.reason(ui.career, "AIM_DUEL")
-	var controls := panel(right,_localized(ui,"MATCHMAKING","ПОДБОР СОПЕРНИКА"),ORANGE)
+	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE)
+	controls.add_child(label("%s · %s" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],13,MUTED,true))
 	right.move_child(controls.get_parent(),0)
 	if not ui.aim_opponent.is_empty():
 		var p := World.profile(ui.career, ui.aim_opponent)
@@ -380,6 +376,62 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		r.add_child(label("%d : %d"%[int(duel.get("our_score",0)),int(duel.get("enemy_score",0))],14,WHITE))
 		profile_link(ui,r,str(duel.get("b","")),str(duel.get("name","—")),14)
 		r.add_child(label("%s · %+d / %+d" % [str(duel.get("mode","")),int(duel.get("a_delta",0)),int(duel.get("b_delta",0))],12,MUTED,true))
+
+static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
+	var cash_layout: Control = row(page,8) if ui.get_viewport_rect().size.x >= 1060.0 else column(page)
+	var cash_search := panel(cash_layout,_localized(ui,"CASH MATCHMAKING","ПОИСК ДУЭЛИ НА ДЕНЬГИ"),ORANGE,PANEL,12)
+	cash_search.name = "AimCashSearch"
+	cash_search.size_flags_stretch_ratio = 1.4
+	var balance := int(Aim._cup_wallet(ui.career,"you").get("balance",0))
+	var reason := Calendar.reason(ui.career,"AIM_DUEL")
+	var grouped: bool = not ui.party_ids.is_empty()
+	var busy: bool = ui.match_busy or ui.activity_busy
+	var balance_row := row(cash_search,10)
+	metric(balance_row,_localized(ui,"Available balance","Доступный баланс"),"$%d"%balance,ORANGE)
+	metric(balance_row,_localized(ui,"AIM Elo","AIM Elo"),_localized(ui,"Unchanged","Не меняется"))
+	cash_search.add_child(label(_localized(ui,"Select the discipline and your entry. Opponents must also have the funds.","Выбери дисциплину и свой взнос. У соперника тоже должны быть деньги."),14,MUTED,true))
+	var modes := row(cash_search,6)
+	for i in range(Aim.MODES.size()):
+		var mode: String = Aim.MODES[i]
+		var pick := action(modes,mode,Callable(ui,"_aim_select_mode").bind(i),false,ui.aim_mode==mode,38)
+		pick.name = "AimCashMode"+mode
+		pick.disabled = busy
+	var stakes := row(cash_search,6)
+	for stake in [5,25,50,100,250]:
+		var search := action(stakes,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake),false,false,44)
+		search.name = "AimCashStake%d"%stake
+		search.disabled = busy or grouped or not reason.is_empty() or balance<stake or not offer.is_empty()
+	if grouped:
+		cash_search.add_child(label(_localized(ui,"Leave your party to search for a cash duel.","Выйди из группы, чтобы искать денежную дуэль."),14,RED,true))
+	elif not reason.is_empty():
+		cash_search.add_child(label(ui._t(reason),14,RED,true))
+	elif balance<5:
+		cash_search.add_child(label(_localized(ui,"At least $5 is required. Ranked duels are free.","Нужно минимум $5. Рейтинговые дуэли бесплатны."),14,MUTED,true))
+	elif not ui.aim_notice.is_empty():
+		cash_search.add_child(label(ui.aim_notice,14,MUTED,true))
+	var cash_card := panel(cash_layout,_localized(ui,"DUEL INVITATION","ПРЕДЛОЖЕНИЕ ДУЭЛИ"),ORANGE if not offer.is_empty() else LINE,PANEL,12)
+	if offer.is_empty():
+		cash_card.add_child(label(_localized(ui,"No invitation","Нет предложения"),23,WHITE,true))
+		cash_card.add_child(label(_localized(ui,"Cash matches are rare. Search may take time or find nobody. The opponent must be available.","Денежные дуэли редки. Поиск может занять время и закончиться без соперника."),14,MUTED,true))
+		return
+	profile_line(ui,cash_card,_localized(ui,"Opponent","Соперник"),str(offer["id"]))
+	cash_card.add_child(label(str(offer["text"]),14,WHITE,true))
+	line(cash_card,_localized(ui,"Discipline","Дисциплина"),str(offer.get("mode","RIFLE")),ORANGE)
+	var stake := int(offer["stake"])
+	line(cash_card,_localized(ui,"Your entry","Твой взнос"),"$%d"%stake)
+	line(cash_card,_localized(ui,"Winner receives","Победитель получает"),"$%d"%(2*stake),GREEN)
+	line(cash_card,_localized(ui,"Net result","Чистый результат"),"+$%d / -$%d"%[stake,stake])
+	line(cash_card,_localized(ui,"Invitation expires","Истекает через"),_localized(ui,"%d min","%d мин")%maxi(0,int(offer.get("expires",0))-int(Calendar.state(ui.career)["minute"])))
+	var buttons := row(cash_card,6)
+	var accept := action(buttons,_localized(ui,"ACCEPT","ПРИНЯТЬ"),Callable(ui,"_aim_play").bind(false,"",true),true,false,42)
+	accept.name = "AimCashAccept"
+	accept.disabled = busy or grouped or not reason.is_empty() or balance<stake
+	var decline := action(buttons,_localized(ui,"DECLINE","ОТКАЗАТЬСЯ"),func():
+		Aim.state(ui.career)["money_offer"] = {}
+		ui._save_faceit_social()
+		ui._show_page("AIM"),false,false,42)
+	decline.name = "AimCashDecline"
+	decline.disabled = busy
 
 static func cup_pairs(cup: Dictionary) -> Array:
 	var stages: Array = []
@@ -616,7 +668,7 @@ static func cell(parent: Control, value: String, width: float, tint: Color = WHI
 	return l
 
 static func _history(ui, page: Control, s: Dictionary) -> void:
-	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Last 40 matches • Ranked and cup games","Последние 40 матчей • Рейтинг и кубки"))
+	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Last 40 duels · Ranked, cups, friendly and cash","Последние 40 дуэлей · рейтинг, кубки, товарищеские и денежные"))
 	var source: Array = s["history"]
 	var recent_wins := 0
 	for match_row in source:
@@ -626,7 +678,7 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	metric(summary,_localized(ui,"Recent duels","Последние дуэли"),str(source.size()))
 	metric(summary,_localized(ui,"Wins","Победы"),str(recent_wins),GREEN)
 	metric(summary,_localized(ui,"Losses","Поражения"),str(source.size()-recent_wins),RED)
-	metric(summary,"Winrate",winrate(recent_wins,source.size()))
+	metric(summary,_localized(ui,"Win rate","Процент побед"),winrate(recent_wins,source.size()))
 	var indices: Array = []
 	for i in range(source.size()):
 		if not source[i] is Dictionary:
@@ -704,7 +756,15 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	detail.add_child(label(_localized(ui,"Victory","Победа") if bool(last.get("won",false)) else _localized(ui,"Defeat","Поражение"),17,tint))
 	if int(last.get("best_of",1))==3:
 		line(detail,_localized(ui,"Final · BO3","Финал · BO3"),_localized(ui,"Map %d · series %s","Карта %d · серия %s") % [int(last.get("series_map",1)),str(last.get("series_score",""))],ORANGE)
-	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else (_localized(ui,"Friendly duel • unchanged","Товарищеская дуэль • без изменений") if bool(last.get("friendly_challenge",false)) else _localized(ui,"Cup • unchanged","Кубок • без изменений")),tint)
+	var is_cash := last.has("money_stake")
+	var is_ranked := bool(last.get("ranked",false))
+	var kind := _localized(ui,"Ranked","Рейтинг") if is_ranked else (_localized(ui,"Cash duel","Денежная дуэль") if is_cash else (_localized(ui,"Friendly duel","Товарищеская дуэль") if bool(last.get("friendly_challenge",false)) else _localized(ui,"Cup","Кубок")))
+	line(detail,_localized(ui,"Duel type","Тип дуэли"),kind,ORANGE)
+	line(detail,"AIM Elo","%+d" % int(last.get("elo_delta",0)) if is_ranked else _localized(ui,"Unchanged","Без изменений"),tint if is_ranked else MUTED)
+	if is_cash:
+		line(detail,_localized(ui,"Entry","Взнос"),"$%d"%int(last.get("money_stake",0)))
+		var profit := int(last.get("money_profit",0))
+		line(detail,_localized(ui,"Net result","Чистый результат"),("+$%d"%profit) if profit>=0 else ("-$%d"%absi(profit)),GREEN if profit>=0 else RED)
 	line(detail,_localized(ui,"Round wins / losses","Раунды: победы / поражения"),"%d / %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))])
 	line(detail,_localized(ui,"Day","День"),str(int(last.get("day",1))))
 	detail.add_child(label(_localized(ui,"ROUND TIMELINE","ХРОНОЛОГИЯ РАУНДОВ"),13,MUTED))

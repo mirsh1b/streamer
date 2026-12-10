@@ -366,7 +366,7 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 		var recent: Array = stats.get("recent",[]) if stats.get("recent",[]) is Array else []
 		var opponent := str(duel.get("b","")) if side_a else str(duel.get("a",""))
 		var opponent_name := str(duel.get("name",opponent)) if side_a else str(duel.get("a_name",opponent))
-		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":not bool(duel.get("friendly_challenge",false)),"delta":rating(c,p)-old})
+		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":bool(duel.get("ranked",not bool(duel.get("friendly_challenge",false)))),"delta":rating(c,p)-old})
 		while recent.size()>12: recent.pop_back()
 		stats["recent"] = recent
 	s["npc_stats"][id] = stats
@@ -461,6 +461,7 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	var s := state(c)
 	result["day"] = int(c["day"])
 	result["ranked"] = ranked
+	result["a_name"] = str(c.get("player_name","You"))
 	var won := bool(result["won"])
 	var mode: String = result["mode"]
 	var stats: Dictionary = s["mode_stats"].get(mode, {}) if s["mode_stats"].get(mode,{}) is Dictionary else {}
@@ -481,7 +482,6 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		var delta := roundi(32.0 * (float(int(won)) - expected))
 		s["elo"] = clampi(old + delta, 100, 4000)
 		result["elo_delta"] = int(s["elo"]) - old
-		result["a_name"] = str(c.get("player_name","You"))
 		_record_npc(c,opponent,not won,-int(result["elo_delta"]),result,false)
 		Attributes.practice_aim(opponent,mode,int(c["day"]))
 		Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
@@ -520,8 +520,7 @@ static func play_challenge(c: Dictionary,id: String,seed_value: int) -> Dictiona
 	s["opponent_contact_until"][id]=int(c.get("day",1))+3
 	_remember(c,result,false)
 	_record_npc(c,p,not bool(result["won"]),0,result,false)
-	Attributes.practice_aim(p,mode,int(c["day"]))
-	Form.update(p,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not bool(result["won"]),result["rounds"].size(),true)
+	_cup_load(p,result,false,int(c["day"]))
 	return result
 
 static func expire(c: Dictionary) -> void:
@@ -530,6 +529,8 @@ static func expire(c: Dictionary) -> void:
 	if cup.get("status", "") == "ACTIVE" and _stamp(c)>=deadline_stamp(cup):
 		var remaining: Array = cup["remaining"]
 		var stage := int(cup["stage"])
+		# Mark the human out before recording NPC maps: state() validates active brackets.
+		cup["status"] = "EXPIRED"
 		# The absent player forfeits; NPC opponents still finish their bracket.
 		var winners: Array = []
 		for i in range(0, remaining.size(), 2):
@@ -789,9 +790,9 @@ static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
 	result["money_stake"] = int(offer["stake"])
 	result["money_profit"] = int(offer["stake"])*(1 if result["won"] else -1)
 	result["friendly_challenge"] = true
+	result["a_name"] = str(c.get("player_name","You"))
 	_record_npc(c,p,not bool(result["won"]),0,result,false)
-	Attributes.practice_aim(p,str(offer["mode"]),int(c["day"]))
-	Form.update(p,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not bool(result["won"]),result["rounds"].size(),true)
+	_cup_load(p,result,false,int(c["day"]))
 	state(c)["money_offer"] = {}
 	_remember(c,result,false)
 	return result
@@ -982,12 +983,14 @@ static func cup_match(c: Dictionary) -> Dictionary:
 			_finish_cup(c, "EXPIRED", 0)
 			return {}
 		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
+		result["a_name"] = str(a.get("name",a.get("player_name",a_id)))
+		result["ranked"] = false
 		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id,"best_of":1,"rounds":result["rounds"].duplicate()})
 		winners.append(a_id if result["won"] else b_id)
 		if a_id!="you":
-			_cup_load(a,result,true,int(c["day"]))
+			_record_cup_map(c,a,result,true)
 		if b_id!="you":
-			_cup_load(b,result,false,int(c["day"]))
+			_record_cup_map(c,b,result,false)
 		if a_id=="you" or b_id=="you":
 			own = _own_result(result,a,a_id,b_id)
 	if not own.is_empty():
@@ -998,6 +1001,8 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		cup["champion"] = winners[0]
 		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", prize_for(cup,winners[0]=="you"))
 	elif not "you" in winners:
+		# A resolving NPC-only bracket is no longer an active human cup.
+		cup["status"] = "ELIMINATED"
 		_finish_npc_bracket(c, cup, winners)
 		_finish_cup(c,"ELIMINATED",100 if prize_for(cup,true)>=500 and remaining.size()==4 else 0)
 	return own
@@ -1018,6 +1023,8 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 		return {}
 	var stage := int(cup["stage"])
 	var result := _series_map(a,b,cup,stage,0,maps.size())
+	result["a_name"] = str(a.get("name",a.get("player_name",a_id)))
+	result["ranked"] = false
 	maps.append(result.duplicate(true))
 	wins[0 if result["won"] else 1] += 1
 	cup["final_series"] = series
@@ -1027,8 +1034,7 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 	own["series_score"] = "%d:%d" % (wins if a_id=="you" else [wins[1],wins[0]])
 	_remember(c,own,false)
 	var opponent: Dictionary = b if a_id=="you" else a
-	Attributes.practice_aim(opponent,str(own["mode"]),int(c["day"]))
-	Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(own["enemy_score"])-int(own["our_score"]))/26.0,not bool(own["won"]),own["rounds"].size(),true)
+	_record_cup_map(c,opponent,result,a_id!="you")
 	if maxi(wins[0],wins[1])<2:
 		return own
 	var winner := a_id if wins[0]==2 else b_id
@@ -1039,6 +1045,11 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 	cup.erase("final_series")
 	_finish_cup(c,"CHAMPION" if winner=="you" else "ELIMINATED",prize_for(cup,winner=="you"))
 	return own
+
+# Count only played maps, never a bracket walkover. Cup maps are unranked.
+static func _record_cup_map(c: Dictionary,p: Dictionary,result: Dictionary,side_a: bool) -> void:
+	_record_npc(c,p,bool(result["won"])==side_a,0,result,side_a)
+	_cup_load(p,result,side_a,int(c["day"]))
 
 static func _cup_load(p: Dictionary,result: Dictionary,side_a: bool,day: int) -> void:
 	Attributes.practice_aim(p,str(result.get("mode","RIFLE")),day)
@@ -1057,18 +1068,22 @@ static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: St
 		else:
 			while maxi(wins[0],wins[1])<2:
 				var played := _series_map(a,b,cup,stage,index,maps.size())
+				played["a_name"] = str(a.get("name",a_id))
+				played["ranked"] = false
 				maps.append(played)
 				wins[0 if played["won"] else 1] += 1
-				_cup_load(a,played,true,int(c["day"]))
-				_cup_load(b,played,false,int(c["day"]))
+				_record_cup_map(c,a,played,true)
+				_record_cup_map(c,b,played,false)
 		var champion := a_id if wins[0]==2 else b_id
 		cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"%d:%d"%wins,"winner":champion,"best_of":3,"maps":maps,"forfeit":missing})
 		return champion
 	# Archived or missing contestants cannot crash an unattended bracket.
 	var result := simulate(a,b,str(cup["mode"]),int(cup["seed"])+stage*100+index) if not a.is_empty() and not b.is_empty() else {"won":not a.is_empty(),"our_score":13 if not a.is_empty() else 0,"enemy_score":0 if not a.is_empty() else 13}
 	if not a.is_empty() and not b.is_empty():
-		_cup_load(a,result,true,int(c["day"]))
-		_cup_load(b,result,false,int(c["day"]))
+		result["a_name"] = str(a.get("name",a_id))
+		result["ranked"] = false
+		_record_cup_map(c,a,result,true)
+		_record_cup_map(c,b,result,false)
 	var winner := a_id if result["won"] else b_id
 	cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": winner,"best_of":1,"rounds":result.get("rounds",[]).duplicate(),"forfeit":a.is_empty() or b.is_empty()})
 	return winner
