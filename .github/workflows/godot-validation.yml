@@ -58,6 +58,13 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/ui_finish_v2_test.gd 2>&1 | tee test-output/ui-finish-v2.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/ui-finish-v2.log; then exit 1; fi
           grep -F 'PASS: five workspace palettes' test-output/ui-finish-v2.log
+      - name: Validate profile editorial styles and signed Elo indicators
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --script res://tests/profile_editorial_test.gd 2>&1 | tee test-output/profile-editorial.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/profile-editorial.log; then exit 1; fi
+          grep -F 'PASS: profile editorial styles' test-output/profile-editorial.log
       - name: Verify controller-neutral activity and refund accounting
         shell: bash
         run: |

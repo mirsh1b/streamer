@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
+const Editorial = preload("res://scripts/profile_editorial.gd")
 const SurfacePolish=preload("res://scripts/ui_surface_polish.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
@@ -146,6 +147,7 @@ static func profile_stat(ui, parent: Control, title: String, value: String, tint
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var number := label(ui,column,value,29 if ui.get_viewport_rect().size.y>=820.0 else 23,tint,true)
 	emphasize(number)
+	Editorial.cell(number,tint,0,false,true)
 
 static func profile_rule(parent: Control, vertical: bool=false) -> void:
 	var rule: Separator = VSeparator.new() if vertical else HSeparator.new()
@@ -231,7 +233,7 @@ static func match_desk(ui, parent: Control, p: Dictionary) -> void:
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		var result_color:=MUTED if not entry.has("won") else (GREEN if bool(entry["won"]) else RED)
+		var result_color:=Editorial.outcome(entry)
 		var outcome:=str(entry.get("score","—"))
 		if outcome=="—" and entry.has("won"): outcome=localized_text(ui,"Win","Победа") if bool(entry["won"]) else localized_text(ui,"Loss","Поражение")
 		overview_cell(ui,row,outcome,60,result_color,true)
@@ -243,8 +245,8 @@ static func match_desk(ui, parent: Control, p: Dictionary) -> void:
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
 		button.custom_minimum_size.y=32
-		button.add_theme_stylebox_override("normal",Layout.surface(Color("#223140") if shown%2==0 else Color("#1c2a38"),Color("#303e4e"),3))
-		button.add_theme_stylebox_override("hover",Layout.surface(Color("#30445b"),CYAN,3))
+		button.add_theme_stylebox_override("normal",Editorial.row_skin(result_color,shown))
+		button.add_theme_stylebox_override("hover",Editorial.row_skin(result_color,shown,true))
 		shown+=1
 	if shown==0:
 		headers.free()
@@ -266,12 +268,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
-	var skin := Layout.surface(Color("#182431"),Color("#303e4e"),5)
+	var skin := Layout.surface(Color("#182431"),Color("#49647b"),8)
 	skin.border_width_top=1
+	skin.border_width_left=3
 	identity_frame.add_theme_stylebox_override("panel",skin)
 	# A single subtle backdrop, not a collection of decorative cards.
 	var gradient := Gradient.new()
-	gradient.colors=PackedColorArray([Color("#22374b"),Color("#1c2a39"),Color("#182431")])
+	gradient.colors=PackedColorArray([Color("#28465c"),Color("#1e3041"),Color("#182431")])
 	gradient.offsets=PackedFloat32Array([0.0,0.42,1.0])
 	var backdrop := GradientTexture2D.new()
 	backdrop.gradient=gradient

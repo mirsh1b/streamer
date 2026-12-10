@@ -1,5 +1,6 @@
 extends RefCounted
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
+const Editorial = preload("res://scripts/profile_editorial.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -116,6 +117,16 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 				label.tooltip_text = label.text
 				label.mouse_filter = Control.MOUSE_FILTER_PASS
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if table.has_meta("ladder"):
+			var col := table.get_child_count()%table.columns
+			var row_index := floori(float(table.get_child_count())/float(table.columns))
+			var tint := color
+			if not heading:
+				if col==0 and str(values[i]).begins_with("#"): tint=Editorial.rank_tint(str(values[i]).trim_prefix("#").to_int())
+				elif col==3: tint=Editorial.ORANGE
+				elif col==4: tint=Editorial.numeric_tint(str(values[i]),MUTED)
+				elif col==10 and str(values[i]).is_valid_float(): tint=Editorial.WIN if float(values[i])>=1.15 else Editorial.LOSS if float(values[i])<0.85 else color
+			Editorial.cell(label,tint,row_index,heading,not heading and col in [0,3,4,10])
 		table.add_child(label)
 
 static func _metric(ui, parent: Control, name: String, value: String, note: String) -> void:
@@ -241,6 +252,9 @@ static func build_ladder(ui) -> void:
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 26)
 		player_button.clip_text = true
+		var row_tint := Editorial.SELF if entry["id"]=="you" else Editorial.rank_tint(int(entry["rank"]))
+		player_button.add_theme_stylebox_override("normal",Editorial.row_skin(row_tint,i,false,entry["id"]=="you"))
+		player_button.add_theme_stylebox_override("hover",Editorial.row_skin(row_tint,i,true))
 		var person := World.profile(career,str(entry["id"]))
 		var age := AgeUI.caption(person,int(career.get("day",1)),ui.ui_language)
 		player_button.tooltip_text = AgeUI.append_caption(str(entry["name"]),person,int(career.get("day",1)),ui.ui_language)

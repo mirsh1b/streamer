@@ -1,4 +1,5 @@
 extends RefCounted
+const Editorial = preload("res://scripts/profile_editorial.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -345,8 +346,8 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 			var d: Variant=delta(e)
 			var panel:=PanelContainer.new()
 			panel.name="EloHistoryRow_%d"%i
-			var result_color:=GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED
-			var row_style:=UI.surface(Color("#23272d") if i%2==0 else Color("#1c2026"),Color("#30353d"),4)
+			var result_color:=Editorial.outcome(e)
+			var row_style:=Editorial.row_skin(result_color,i)
 			row_style.content_margin_left=5
 			row_style.content_margin_right=0
 			row_style.content_margin_top=2
@@ -371,6 +372,7 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 			chip.bg_color=Color(delta_color(d),0.11)
 			chip.set_corner_radius_all(3)
 			change.add_theme_stylebox_override("normal",chip)
+			change.add_theme_font_override("font",UI.strong_font(change.get_theme_font("font")))
 	previous.pressed.connect(func(): state["page"]=maxi(0,int(state["page"])-1); refresh.call())
 	next.pressed.connect(func(): state["page"]=mini(pages-1,int(state["page"])+1); refresh.call())
 	refresh.call()

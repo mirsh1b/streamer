@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
+const Editorial = preload("res://scripts/profile_editorial.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 
@@ -41,8 +42,10 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.tooltip_text = loc(ui,"Открыть статистику матча","Open match statistics")
-	b.add_theme_stylebox_override("normal",ui._make_style(Color("#202023"),Color("#29292b"),4))
-	b.add_theme_stylebox_override("hover",ui._make_style(Color("#333033"),ORANGE,4))
+	var tint := Editorial.outcome(entry)
+	b.add_theme_stylebox_override("normal",Editorial.row_skin(tint,index))
+	b.add_theme_stylebox_override("hover",Editorial.row_skin(tint,index,true))
+	b.add_theme_stylebox_override("pressed",Editorial.row_skin(tint,index,true,true))
 	var margin := MarginContainer.new()
 	b.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -198,7 +201,10 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		button.clip_text=true
 		button.add_theme_font_size_override("font_size",12)
 		button.add_theme_color_override("font_color",ORANGE if state["key"]==key else MUTED)
-		button.add_theme_stylebox_override("normal",UI.surface(Color("#24272b"),Color("#24272b"),2))
+		var head_skin := UI.surface(Color("#30323a") if state["key"]==key else Color("#252a32"),ORANGE.darkened(0.35) if state["key"]==key else Color("#343d49"),3)
+		head_skin.border_width_bottom=2
+		button.add_theme_stylebox_override("normal",head_skin)
+		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		button.tooltip_text=loc(ui,"Сортировать: ","Sort: ")+headings[i]
 		button.pressed.connect(func():
 			state["descending"]=not state["descending"] if state["key"]==key else key!="name"
@@ -219,7 +225,11 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
-		_cell(ui,grid,_metric(p,"rating",2),66,ink,fill,true)
+		var rating_tint := ink
+		if _metric(p,"rating",2)!="—":
+			var value := float(p["rating"])
+			rating_tint=Editorial.WIN if value>=1.15 else Editorial.LOSS if value<0.85 else ink
+		_cell(ui,grid,_metric(p,"rating",2),66,rating_tint,fill,true)
 
 static func _open_match_player(ui,window: Window,p: Dictionary) -> void:
 	if not is_instance_valid(window) or not window.visible: return

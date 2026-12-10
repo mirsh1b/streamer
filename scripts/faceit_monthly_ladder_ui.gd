@@ -1,5 +1,6 @@
 extends RefCounted
 const L = preload("res://scripts/faceit_monthly_ladder.gd")
+const Editorial = preload("res://scripts/profile_editorial.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ORANGE := Color("#ff9251")
@@ -181,6 +182,10 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		if i<3: bg=Color("#20252e").lerp(tint,0.12)
 		var card:=panel(v,bg,ORANGE if own else tint.darkened(0.55) if i<3 else Color("#303945"),3)
 		card.name="MonthlyRank%d"%(i+1)
+		var card_frame := card.get_parent().get_parent() as PanelContainer
+		var row_style := card_frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		if own or i<3: row_style.border_width_left=3
+		card_frame.add_theme_stylebox_override("panel",row_style)
 		h=row(card)
 		h.custom_minimum_size.y=27
 		rank_chip(ui,h,i,tint)
@@ -207,6 +212,8 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		wins_cell(ui,h,entry)
 		var prize_text: String="—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.PRIZES[i]))
 		cell(ui,h,prize_text,62,15,tint if i<3 else TEXT)
+		var prize_label := h.get_child(-1) as Label
+		Editorial.cell(prize_label,tint,i,false,i<3 or own)
 	if not legacy: label(ui,v,w(ui,"Highest Elo wins. Equal Elo: stable account ID. Empty places are unpaid.","Места по Elo. При равенстве — по ID аккаунта. За незанятые места призы не начисляются."),11,MUTED)
 
 static func build(ui) -> void:

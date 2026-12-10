@@ -1,0 +1,27 @@
+extends SceneTree
+const Editorial=preload("res://scripts/profile_editorial.gd")
+func _initialize() -> void:
+	assert(Editorial.outcome({})==Editorial.NEUTRAL)
+	assert(Editorial.outcome({"won":null})==Editorial.NEUTRAL)
+	assert(Editorial.outcome({"won":true})==Editorial.WIN)
+	assert(Editorial.outcome({"won":false})==Editorial.LOSS)
+	assert(Editorial.rank_tint(1)==Editorial.GOLD and Editorial.rank_tint(2)==Editorial.SILVER and Editorial.rank_tint(3)==Editorial.BRONZE)
+	assert(Editorial.rank_tint(4)==Editorial.NEUTRAL)
+	assert(Editorial.numeric_tint("+25",Editorial.NEUTRAL)==Editorial.WIN)
+	assert(Editorial.numeric_tint("-25",Editorial.NEUTRAL)==Editorial.LOSS)
+	assert(Editorial.numeric_tint("—",Editorial.NEUTRAL)==Editorial.NEUTRAL)
+	for i in range(20):
+		var a:=Editorial.row_skin(Editorial.WIN,i)
+		var b:=Editorial.row_skin(Editorial.WIN,i,true)
+		assert(a.get_minimum_size()==b.get_minimum_size())
+		assert(a.bg_color!=b.bg_color)
+	var l:=Label.new()
+	l.text="1234"
+	l.custom_minimum_size=Vector2(66,21)
+	Editorial.cell(l,Editorial.ORANGE,1,false,true)
+	assert(l.custom_minimum_size==Vector2(66,21))
+	assert(l.text=="1234")
+	assert(l.get_theme_color("font_color")==Editorial.ORANGE)
+	l.free()
+	print("PASS: profile editorial styles, unknown outcomes, podium tints, signed Elo, stable row margins")
+	quit()

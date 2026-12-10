@@ -1,4 +1,5 @@
 extends RefCounted
+const Editorial = preload("res://scripts/profile_editorial.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
 const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
@@ -1657,12 +1658,37 @@ static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 		# Older history can lack headshots or the final result.
 		# Keep it reviewable without inventing unavailable stats.
 		if not entry.has("map") or not (entry.has("kills") or entry.has("score") or entry.has("profile_match_id") or entry.has("prehistory_id")): continue
-		var result := ("W" if bool(entry["won"]) else "L") if entry.has("won") else "—"
-		var button: Button = ui._button("%s · %s %s · %s K / %s D  ›"%[result,entry.get("map",""),entry.get("score",""),str(entry.get("kills","—")),str(entry.get("deaths","—"))],Callable(MatchDetails.open).bind(ui,p,entry),false)
-		button.name = "ProfileMatchRow%d"%i
-		button.add_theme_color_override("font_color",MUTED if not entry.has("won") else (GREEN if bool(entry["won"]) else RED))
-		button.tooltip_text = "Открыть статистику матча" if ui.ui_language=="ru" else "Open match statistics"
-		rows.add_child(button)
+		var tint := Editorial.outcome(entry)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",6)
+		var result: Label=ui._label(("W" if bool(entry["won"]) else "L") if entry.get("won") is bool else "—",12,tint,true)
+		result.custom_minimum_size.x=23
+		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		Editorial.cell(result,tint,i,false,true)
+		row.add_child(result)
+		var thumb := Art.view(Art.map_art(str(entry.get("map",""))),Vector2(45,24))
+		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		row.add_child(thumb)
+		var map_label: Label=ui._label(str(entry.get("map","—")).capitalize(),13,WHITE,true)
+		map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(map_label)
+		var score_label: Label=ui._label(str(entry.get("score","—")),12,tint,true)
+		score_label.custom_minimum_size.x=45
+		score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(score_label)
+		var kd: Label=ui._label("%s / %s"%[str(entry.get("kills","—")),str(entry.get("deaths","—"))],12,WHITE,false)
+		kd.custom_minimum_size.x=52
+		kd.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(kd)
+		var rating: Variant=entry.get("rating")
+		var valid: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
+		var rtg: Label=ui._label("%.2f"%float(rating) if valid else "—",12,Editorial.WIN if valid and float(rating)>=1.15 else WHITE,true)
+		rtg.custom_minimum_size.x=40
+		rtg.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(rtg)
+		MatchDetails.wrap(ui,rows,row,p,entry,i)
 		displayed += 1
 	if displayed==0:
 		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))

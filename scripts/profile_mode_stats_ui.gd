@@ -1,4 +1,5 @@
 extends RefCounted
+const Editorial = preload("res://scripts/profile_editorial.gd")
 
 const Stats = preload("res://scripts/profile_mode_stats.gd")
 const Pro = preload("res://scripts/pro_stats.gd")
@@ -63,6 +64,7 @@ static func table(ui,parent: Control,headers: Array,rows: Array,colors: Array = 
 	for heading in headers:
 		var cell: Label = ui._label(str(heading),11,MUTED,true)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Editorial.cell(cell,MUTED,0,true)
 		grid.add_child(cell)
 	for index in range(rows.size()):
 		var values: Array = rows[index]
@@ -73,6 +75,7 @@ static func table(ui,parent: Control,headers: Array,rows: Array,colors: Array = 
 			cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			cell.clip_text = true
 			cell.tooltip_text = str(values[col])
+			Editorial.cell(cell,tint,index,false,col==0)
 			grid.add_child(cell)
 
 static func build(ui,parent: Control,p: Dictionary) -> void:

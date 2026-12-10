@@ -73,7 +73,9 @@ static func button(ui,b: Button,primary: bool=false) -> void:
 	b.add_theme_stylebox_override("pressed",ui._make_style(Color("#8b320c"),ORANGE,6))
 	var focus:=Finish.style(Color.TRANSPARENT,Color("#ffb27b"),6)
 	focus.set_border_width_all(2)
+	focus.draw_center=false
 	b.add_theme_stylebox_override("focus",focus)
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.add_theme_color_override("font_color",WHITE)
 	b.add_theme_color_override("font_hover_color",WHITE)
 	b.add_theme_color_override("font_pressed_color",WHITE)
@@ -99,10 +101,11 @@ static func metric(ui,parent: Control,title: String,value: String,tint: Color=WH
 	var surface := tile.get_parent().get_parent() as PanelContainer
 	surface.custom_minimum_size=Vector2(125,70)
 	var style := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	style.border_width_left=2
-	style.border_color=Color("#36818b") if tint==CYAN else Color("#39434e")
-	style.bg_color=Color("#15252c") if tint==CYAN else Color("#1b222a")
-	surface.add_theme_stylebox_override("panel",SurfacePolish.metric(style,tint if tint!=WHITE else CYAN)),title,11,MUTED,true)
+	style.border_width_left=3
+	style.border_color=Color("#39434e").lerp(tint,0.38)
+	style.bg_color=Color("#1b222a").lerp(tint,0.055)
+	surface.add_theme_stylebox_override("panel",SurfacePolish.metric(style,tint if tint!=WHITE else CYAN))
+	label(ui,tile,title,11,MUTED,true)
 	var number:=label(ui,tile,value,28,tint,true)
 	number.name="ProfileHudMetricValue"
 	Finish.percent_meter(tile,percentage,tint if tint!=WHITE else CYAN)
