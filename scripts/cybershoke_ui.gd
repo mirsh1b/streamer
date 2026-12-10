@@ -197,6 +197,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		card.add_theme_constant_override("separation",3)
 		var frame := card.get_parent() as PanelContainer
 		frame.add_theme_stylebox_override("panel",style(PANEL,PURPLE if selected else EDGE,5))
+		if ui.get_viewport_rect().size.y>=820.0:
+			var picture := TextureRect.new()
+			picture.name="DMMapArt%d"%i
+			picture.texture=Art.map_art(str(DM.MAPS[i]))
+			picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			picture.custom_minimum_size.y=50
+			picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			card.add_child(picture)
 		var headline := row(card,6)
 		var map_title := label("DM #%02d · %s"%[i+1,DM.MAPS[i]],13,PURPLE if selected else WHITE)
 		map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

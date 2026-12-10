@@ -114,10 +114,20 @@ static func action(parent: Control, title: String, callback: Callable, primary: 
 	return b
 
 static func metric(parent: Control, caption: String, value: String, tint: Color = WHITE) -> void:
-	var c := column(parent, 3)
-	c.add_child(label(caption, 12, MUTED, true))
-	var l := label(value, 24, tint)
-	l.custom_minimum_size.y = 28
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := surface(Color("#1b1b20"),Color("#39363d"),5)
+	skin.border_width_top=2
+	skin.border_color=tint.darkened(0.55) if tint!=WHITE else Color("#39363d")
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var c := column(frame,2)
+	var title := label(caption,12,MUTED,true)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	c.add_child(title)
+	var l := label(value,24,tint)
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.y=28
 	c.add_child(l)
 
 static func meter(parent: Control, value: float, maximum: float = 100.0, height: int = 6) -> ProgressBar:

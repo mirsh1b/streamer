@@ -47,6 +47,43 @@ static func status_text(ui,m: Dictionary,active: Dictionary) -> String:
 static func is_connection(m: Dictionary) -> bool:
 	return str(m.get("kind","")) in ["INTRO","MIX"] or m.get("terms",{}).get("source","")=="NETWORK"
 
+# Original compact vector icons. Cache one texture per letter category.
+static var _letter_icons: Dictionary = {}
+
+static func letter_category(m: Dictionary) -> String:
+	if str(m.get("kind","")) in ["OFFER","TRIAL"]: return "contract"
+	if is_connection(m): return "network"
+	if str(m.get("subject","")).begins_with("MEDICAL_"): return "medical"
+	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND"]: return "reward"
+	return "message"
+
+static func letter_tint(category: String) -> Color:
+	return Color(str({"contract":"#ffd073","network":"#64d9e3","medical":"#f08db6","reward":"#51d9a5","message":"#a994f5"}.get(category,"#a994f5")))
+
+static func letter_icon(category: String) -> Texture2D:
+	if _letter_icons.has(category): return _letter_icons[category]
+	var paths := {"contract":"<rect x='9' y='6' width='14' height='20' rx='2'/><path d='M12 12h8m-8 4h8m-8 4h5'/>","network":"<circle cx='10' cy='12' r='3'/><circle cx='22' cy='12' r='3'/><path d='M4 23v-2q0-5 6-5t6 5v2m1 0v-2q0-5 5-5t6 5v2'/>","medical":"<path d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z'/>","reward":"<path d='M6 12h20v15H6zM4 8h24v4H4zM16 8v19M16 8q-10 0-7-5 4-2 7 5 3-7 7-5 3 5-7 5z'/>","message":"<rect x='5' y='8' width='22' height='16' rx='3'/><path d='m6 10 10 8 10-8'/>"}
+	var hex := letter_tint(category).to_html(false)
+	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='1' y='1' width='30' height='30' rx='7' fill='#%s' fill-opacity='.12'/><g stroke='#%s' fill='none' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,paths.get(category,paths["message"])]
+	var image := Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	var art := ImageTexture.create_from_image(image)
+	_letter_icons[category]=art
+	return art
+
+static func letter_style(tint: Color, fresh: bool, hover: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#172638") if hover else (Color("#142131") if fresh else Color("#101a26"))
+	style.border_color = tint if hover else Color("#263c4f")
+	style.set_border_width_all(1)
+	style.border_width_left = 3 if fresh else 1
+	style.set_corner_radius_all(7)
+	style.content_margin_left=8
+	style.content_margin_right=8
+	style.content_margin_top=3
+	style.content_margin_bottom=3
+	return style
+
 static func button(ui,parent: Control,title: String,id: String,callback: Callable,accent: bool = false) -> Button:
 	var b: Button = ui._button(title,callback,accent)
 	b.name=id
@@ -114,6 +151,14 @@ static func build(ui,parent: Control) -> void:
 		open.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		open.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 		open.tooltip_text=title
+		var category := letter_category(m)
+		var tint := letter_tint(category)
+		open.icon=letter_icon(category)
+		open.add_theme_constant_override("icon_max_width",26)
+		open.add_theme_constant_override("h_separation",9)
+		open.add_theme_stylebox_override("normal",letter_style(tint,fresh))
+		open.add_theme_stylebox_override("hover",letter_style(tint,fresh,true))
+		open.add_theme_stylebox_override("pressed",letter_style(tint,fresh,true))
 		open.add_theme_color_override("font_color",ui.TEXT if fresh else ui.MUTED)
 		open.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 		var active := Mail.opportunity(ui.career,m)
@@ -151,7 +196,19 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	box.add_child(detail)
 	var heading: Label=ui._label(subject(ui,selected),22,ui.TEXT,true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	detail.add_child(heading)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation",10)
+	detail.add_child(title_row)
+	var badge := TextureRect.new()
+	badge.texture=letter_icon(letter_category(selected))
+	badge.custom_minimum_size=Vector2(40,40)
+	badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(badge)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	title_row.add_child(heading)
 	var terms_for_sender: Dictionary = selected.get("terms",{})
 	var sender_id := str(selected.get("tag","")) if selected.get("kind","")=="INTRO" else str(terms_for_sender.get("sponsor","")) if selected.get("kind","")=="MIX" else ""
 	if not sender_id.is_empty():
