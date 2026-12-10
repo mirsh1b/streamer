@@ -22,6 +22,7 @@ const TALENT_VERSION := 4
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
+const AthleteLife = preload("res://scripts/athlete_life.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
 # Account aliases never receive their own talent lottery.
@@ -270,7 +271,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 			var cap: Variant = existing_caps.get(key)
 			if not _finite_number(cap) or float(cap)<1.0 or float(cap)>100.0:
 				valid_caps = false
-		if valid_caps:
+		# Only the four athlete profiles need the new talent migration. Keep all other saved caps untouched.
+		if valid_caps and not (AthleteLife.DATA.has(special_id) and str(data.get("talent_class",""))!="TALENT"):
 			return
 	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
 	if id.begins_with("npc_alt_"):
@@ -285,6 +287,9 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	if reference.is_empty():
 		reference = Streamers.lookup_profile(id)
 	var first_reference := not reference.is_empty() and not bool(data.get("real_profile_v1",false))
+	if AthleteLife.DATA.has(id) and data.has("age_model_v1"):
+		# Existing careers keep earned attributes, roles and maps, even if a legacy marker is absent.
+		first_reference = false
 	var legend: Dictionary = reference.get("legend_stats",{})
 	if first_reference:
 		current = float(reference["base"])
@@ -531,6 +536,8 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 		var old := float(attrs[key])
 		var ceiling := minf(attribute_limit(data, str(key)), cap)
 		var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
+		if AthleteLife.is_athlete(profile):
+			speed *= prospect_growth(profile,int(data.get("age_day",1)))
 		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality * PLAYER_GROWTH_MULTIPLIER), 0.001)
 		attrs[key] = value
 		if value > old:
@@ -570,7 +577,7 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 		var quality := clampf(0.94 + (gain - 1.0) * 0.20 + (float(rounds) - 24.0) * 0.003, 0.78, 1.12)
 		var broad := 0.45 if kind == "FACEIT" else 0.70
 		credit = _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality) / float(SOURCE_UNITS[kind])
-	elif not npc or int(profile.get("matches", 0)) % 20 == 0:
+	elif not npc or AthleteLife.is_athlete(profile) or int(profile.get("matches", 0)) % 20 == 0:
 		var multiplier := (prospect_growth(profile,int(data.get("age_day",1))) if npc else 1.0) * Injuries.practice_factor(Injuries.condition(profile))
 		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18) * multiplier)
 	if map_name in MAPS:

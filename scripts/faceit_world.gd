@@ -197,6 +197,14 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 				Attributes.sync_age(p, int(career.get("day", 1)), false)
 				p["career_life"]["birth_day"] = p["development"]["birth_day"]
 			career["age_model_migrated"] = true
+		if not bool(career.get("athlete_talent_v1",false)):
+			for p in players:
+				if str(p.get("id","")) in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
+					var development := Attributes.ensure(p)
+					p["career_life"]["talent"] = Attributes.talent_rate(development)
+					if p.get("reference_stats") is Dictionary:
+						p["reference_stats"]["talent"] = "TALENT"
+			career["athlete_talent_v1"] = true
 		_migrate_reference_ages(career)
 		_migrate_pro_distribution(career)
 		if not bool(career.get("signature_progress_migrated_v1",false)):

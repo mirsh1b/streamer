@@ -47,6 +47,30 @@ func _initialize() -> void:
 	for id in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
 		var star := World.profile(c,id)
 		assert(star["npc_category"]=="ATHLETE")
+		assert(star["development"]["talent_class"]=="TALENT")
+		assert(Attributes.prospect_kind(star)=="TALENT")
+		assert(is_equal_approx(Attributes.talent_rate(star["development"]),1.2))
+		# Legacy migration changes potential, not earned ability or rating.
+		var old_star: Dictionary = star.duplicate(true)
+		old_star["development"]["talent_class"]="ORDINARY"
+		old_star["development"]["potential"]=55.0
+		var before_attributes: Dictionary = old_star["development"]["attributes"].duplicate(true)
+		var before_maps: Dictionary = old_star["development"]["maps"].duplicate(true)
+		var before_roles: Dictionary = old_star["role_skills"].duplicate(true)
+		var before_elo: int = int(old_star["elo"])
+		var before_history: Array = old_star["history"].duplicate(true)
+		var migrated := Attributes.ensure(old_star)
+		assert(migrated["talent_class"]=="TALENT" and float(migrated["potential"])>=89.0)
+		assert(migrated["attributes"]==before_attributes and migrated["maps"]==before_maps)
+		assert(old_star["role_skills"]==before_roles and int(old_star["elo"])==before_elo and old_star["history"]==before_history)
+		# A real match with a non-20th match index grants training credit.
+		old_star["matches"]=1
+		var key: String = Attributes.ROLE_KEYS[str(old_star["preferred_role"])][0]
+		var before_gain: float = float(migrated["attributes"][key])
+		Attributes.practice(old_star,"MIRAGE",str(old_star["preferred_role"]),1.1,true)
+		assert(float(migrated["attributes"][key])>before_gain)
+		assert(int(old_star["elo"])==before_elo)
+
 		assert(activity.display_category(star)=="ATHLETE")
 		assert(art.character_texture(id)!=null)
 		var total := 0
