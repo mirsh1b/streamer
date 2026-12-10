@@ -3943,10 +3943,13 @@ func _pause_clock(save: bool = true) -> void:
 
 
 func _process(delta: float) -> void:
-	if not startup_complete or career.is_empty() or match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
+	if not startup_complete or career.is_empty():
 		return
-	if SaveManager.retry_due():
+	# A paused career or an open role dialog must not suppress disk recovery.
+	if not match_busy and not activity_busy and not planner_running and SaveManager.retry_due():
 		_queue_clock_save()
+	if match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
+		return
 	if not clock_running:
 		return
 	var minute := int(Calendar.state(career)["minute"])
