@@ -781,8 +781,16 @@ static func social(career: Dictionary) -> Dictionary:
 		if not id in s["invites"]: s["opponent_party_offers"].erase(id)
 	for id in s["duel_offers"].keys():
 		var offer: Variant = s["duel_offers"][id]
-		if not offer is Dictionary or day>=int(offer.get("expires",0)) or _blocked(s,str(id)) or id in s["muted"] or career.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(str(id))):
+		var outcome := ""
+		if not _valid_duel_offer(offer):
+			outcome="UNAVAILABLE"
+		elif day>=int(offer["expires"]):
+			outcome="EXPIRED"
+		elif _blocked(s,str(id)) or id in s["muted"] or career.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(str(id))):
+			outcome="UNAVAILABLE"
+		if not outcome.is_empty():
 			s["duel_offers"].erase(id)
+			_mark_duel_outcome(career,str(id),outcome)
 	for id in s["opponent_contact_until"].keys():
 		if day>=int(s["opponent_contact_until"][id]): s["opponent_contact_until"].erase(id)
 	for id in s["reciprocal_offers"].keys():
@@ -1390,14 +1398,26 @@ static func conflict_duel(c: Dictionary,id: String,round_no: int,willing: bool) 
 	answer["status"]="ACCEPTED"
 	return answer
 
+static func _valid_duel_offer(offer: Variant) -> bool:
+	if not offer is Dictionary: return false
+	var expires: Variant=offer.get("expires")
+	return (expires is int or expires is float) and is_finite(float(expires)) and float(expires)>0.0 and str(offer.get("mode","RIFLE")) in ["RIFLE","PISTOL","AWP"]
+
+# This must not call social(): expiration is itself part of social normalization.
+static func _mark_duel_outcome(c: Dictionary,id: String,outcome: String) -> void:
+	var last: Variant=c.get("last_match",{})
+	if not last is Dictionary or not last.get("incidents",[]) is Array: return
+	for incident in last.get("incidents",[]):
+		if not incident is Dictionary: continue
+		var challenge: Variant=incident.get("duel_challenge",{})
+		if challenge is Dictionary and str(challenge.get("id",""))==id and challenge.get("status","")=="ACCEPTED":
+			challenge["status"]=outcome
+
 static func close_duel_offer(c: Dictionary,id: String,outcome: String) -> void:
 	var s := social(c)
+	if not s["duel_offers"].has(id): return
 	s["duel_offers"].erase(id)
-	var last: Dictionary=c.get("last_match",{})
-	for incident in last.get("incidents",[]):
-		var challenge: Dictionary=incident.get("duel_challenge",{})
-		if str(challenge.get("id",""))==id and challenge.get("status","")=="ACCEPTED":
-			challenge["status"]=outcome
+	_mark_duel_outcome(c,id,outcome)
 
 static func duel_offer_reason(c: Dictionary,id: String) -> String:
 	var s := social(c)
