@@ -13,15 +13,15 @@ on:
 permissions:
   actions: read
   contents: write
-concurrency:
-  group: next-round-windows-stable
-  # Preserve queued publication attempts while keeping a single publisher.
-  queue: max
-  cancel-in-progress: false
-
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    # Failed/cancelled exports must never occupy the publication queue.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    concurrency:
+      group: next-round-windows-stable
+      # Coalesce pending eligible publishers; each selects the latest tested
+      # commit at execution time. Never interrupt an active publication.
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
