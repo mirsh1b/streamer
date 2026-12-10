@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           timeout 45s godot --headless --path . --script res://tests/identity_uid_audit_test.gd 2>&1 | tee test-output/identity-uid-audit.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-uid-audit.log; then exit 1; fi
-          grep -F 'IDENTITY UID AUDIT: 33 checks; 0 failures' test-output/identity-uid-audit.log
+          grep -F 'IDENTITY UID AUDIT: 41 checks; 0 failures' test-output/identity-uid-audit.log
       - name: Validate month calendar boundaries, controls and responsive layout
         shell: bash
         run: |

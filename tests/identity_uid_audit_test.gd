@@ -90,5 +90,29 @@ func _initialize() -> void:
 	c=fixture()
 	c["faceit_accounts"]["active"]="missing"
 	check(not Audit.inspect(c)["ready"],"invalid active slot blocks migration")
+	c=fixture()
+	c["darknet_market"]={"history":{"1":null}}
+	before=c.duplicate(true)
+	check(not Audit.materialize(c)["applied"] and c==before,"malformed nested sale evidence blocks batch")
+	c=fixture()
+	c["darknet_service"]={"npc_history":[{"uid":null}]}
+	check(not Audit.inspect(c)["ready"],"malformed historical contract UID blocks batch")
+	c=fixture()
+	c["npc_generations"]={"retired_aliases":{"old":null}}
+	check(not Audit.inspect(c)["ready"],"malformed retired alias blocks batch")
+	c=fixture()
+	c["darknet_market"]={"cost_basis":{"":{}}}
+	check(not Audit.inspect(c)["ready"],"invalid ledger UID key blocks batch")
+	c=fixture()
+	c["darknet_service"]={"npc_clients":{"npc_0001":"npc_0002"},"npc_active":{}}
+	check(not Audit.inspect(c)["ready"],"orphan client index blocks batch")
+	c=fixture()
+	c["faceit_moderation"]={"log":[{"account_uid":"faceit_you_main"}]}
+	check(not Audit.inspect(c)["ready"],"moderation evidence blocks ambiguous fallback")
+	c["faceit_accounts"]["own"]["main"]["account_uid"]="faceit_you_main"
+	check(Audit.inspect(c)["ready"],"explicit UID with moderation evidence is valid")
+	c=fixture()
+	c["faceit_moderation"]={"log":[null]}
+	check(not Audit.inspect(c)["ready"],"malformed moderation evidence blocks batch")
 	print("IDENTITY UID AUDIT: ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)

@@ -7,3 +7,5 @@ Stage 1A engineering choice: derived diagnostic snapshot rather than a second pe
 Open decisions: qualification rules for legitimately purchased high-Elo accounts; details of disclosure and verification; how legacy ambiguous relationship edges will migrate. Resolve before changing those systems.
 
 Stage 1B.2a engineering decision: only absent UID fields may be materialized from existing fallback rules, and only with a clean batch audit. Preserve explicitly malformed values and ambiguous evidence for review; do not silently relabel, merge or delete accounts. The helper is opt-in until real-save and transaction validation; no balance or public identity change.
+
+Stage 1B.2b: separate release baseline, overlay lifecycle verification and current-source CI. Never use a stale PCK as proof of a new feature. Add a dedicated identity-only workflow so unrelated main pushes do not intentionally cancel its regression gate. Keep production migration opt-in pending current-code and historical-save evidence.

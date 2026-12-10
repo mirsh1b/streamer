@@ -12,3 +12,5 @@
 
 - 1B.2a detects known ambiguity and can explicitly materialize missing fields in isolated normalized fixtures, but does not automatically repair conflicting UIDs. Historical references outside scanned ledgers, malformed nested evidence, real save migration and transaction tests still need verification. Do not treat ready as universal proof of historical identity.
 - Latest published PCK can be obtained from Actions embedded Windows executable; graphical menu baseline now verified. Current main has no verified stable build containing identity changes. Previous CI was cancelled; direct clone still blocked.
+
+- 1B.2b: published 603 is hundreds of commits behind main. Do not use it as current-build evidence. Direct clone remains unavailable, but the PCK can run actual lifecycle methods with test-only identity overlay. Dedicated CI has been added; current-main execution and real player historical saves remain open. No automatic migration enabled. Known nested ledger and moderation checks are conservative; broader history/reference scope and production backup policy remain to be validated.

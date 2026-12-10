@@ -65,10 +65,24 @@ static func _references(c: Dictionary) -> Dictionary:
 	for key in ["npc_active","history","npc_history","posted"]:
 		_history(refs,service.get(key),"darknet_service/"+key)
 	for uid in _dict(service.get("posted_uids")): _reference(refs,uid,"darknet_service/posted_uids")
+	var moderation := _dict(c.get("faceit_moderation"))
+	for key in ["cases","log","personal_log"]:
+		_history(refs,moderation.get(key),"faceit_moderation/"+key)
 	return refs
 
 # Missing optional ledgers are normal; malformed present ledgers are not
 # evidence that their references are absent. Do not repair through corruption.
+static func _check_rows(value: Variant, source: String, issues: Array, require_uid: bool=false) -> void:
+	var rows: Array=value.values() if value is Dictionary else (value if value is Array else [])
+	for raw in rows:
+		if not raw is Dictionary:
+			issues.append("INVALID_LEDGER_ROW:"+source)
+			continue
+		if require_uid and _uid(raw.get("uid")).is_empty():
+			issues.append("INVALID_LEDGER_UID:"+source)
+		for key in ["uid","account_uid"]:
+			if raw.has(key) and _uid(raw[key]).is_empty(): issues.append("INVALID_LEDGER_UID:"+source)
+
 static func _shape_issues(c: Dictionary) -> Array:
 	var issues: Array=[]
 	if not c.get("faceit_players") is Array: issues.append("ROSTER_REQUIRED")
@@ -90,6 +104,45 @@ static func _shape_issues(c: Dictionary) -> Array:
 		if service.has(key) and not service[key] is Dictionary: issues.append("INVALID_SERVICE_LEDGER:"+key)
 	for key in ["history","npc_history"]:
 		if service.has(key) and not service[key] is Array: issues.append("INVALID_SERVICE_HISTORY:"+key)
+	# Inspect row contents as well as container types. A damaged history row
+	# may hide exactly the evidence needed to reject a legacy fallback.
+	var generations := _dict(c.get("npc_generations"))
+	for key in ["retired","retired_aliases"]:
+		_check_rows(generations.get(key),"npc_generations/"+key,issues)
+	for raw in _dict(generations.get("retired")).values():
+		if raw is Dictionary and raw.has("faceit_account_uid") and _uid(raw["faceit_account_uid"]).is_empty():
+			issues.append("INVALID_ARCHIVE_UID:retired")
+	for key in ["listings","cost_basis","history"]:
+		_check_rows(trade.get(key),"darknet_market/"+key,issues,key=="history")
+	for key in ["listings","cost_basis"]:
+		for uid in _dict(trade.get(key)):
+			if _uid(uid).is_empty(): issues.append("INVALID_LEDGER_KEY:darknet_market/"+key)
+	var human := _dict(service.get("active"))
+	if not human.is_empty(): _check_rows([human],"darknet_service/active",issues,true)
+	for key in ["npc_active","posted","history","npc_history"]:
+		_check_rows(service.get(key),"darknet_service/"+key,issues,true)
+	for uid in _dict(service.get("posted_uids")):
+		if _uid(uid).is_empty(): issues.append("INVALID_LEDGER_KEY:darknet_service/posted_uids")
+	# Reverse index is present on actual normalized service state. Validate it
+	# when present, without synthesizing absent legacy relationships.
+	if service.has("npc_clients"):
+		if not service["npc_clients"] is Dictionary:
+			issues.append("INVALID_SERVICE_LEDGER:npc_clients")
+		else:
+			var clients: Dictionary=service["npc_clients"]
+			var workers := _dict(service.get("npc_active"))
+			for client in clients:
+				var executor: Variant=clients[client]
+				if _dict(workers.get(executor)).get("client")!=client: issues.append("INVALID_LOAN_CLIENT_INDEX")
+			for executor in workers:
+				var client: Variant=_dict(workers[executor]).get("client")
+				if clients.get(client)!=executor: issues.append("INVALID_LOAN_CLIENT_INDEX")
+	var moderation := _dict(c.get("faceit_moderation"))
+	if c.has("faceit_moderation") and not c["faceit_moderation"] is Dictionary: issues.append("INVALID_LEDGER:faceit_moderation")
+	for key in ["cases","log","personal_log"]:
+		if moderation.has(key) and not (moderation[key] is Dictionary if key=="cases" else moderation[key] is Array):
+			issues.append("INVALID_MODERATION_LEDGER:"+key)
+		_check_rows(moderation.get(key),"faceit_moderation/"+key,issues)
 	return issues
 
 # A missing field and an explicitly damaged field are different. Only the
