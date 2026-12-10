@@ -63,14 +63,21 @@ static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -
 		var tag := _team(entry)
 		if not tag.is_empty() and not tags.has(tag):
 			tags.append(tag)
+	if not current_team.is_empty() and not tags.has(current_team):
+		tags.append(current_team)
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation",10)
+	card.add_child(filter_row)
+	filter_row.add_child(ui._label(loc(ui,"TEAM","КОМАНДА"),13,MUTED,true))
 	var choice := OptionButton.new()
 	choice.name = "CharacterProTeamFilter"
+	choice.custom_minimum_size.y = 30
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choice.add_item(loc(ui,"All recorded teams","Все команды"))
 	for tag in tags.slice(1):
 		choice.add_item(tag + (loc(ui," · current"," · текущая") if tag == current_team else ""))
 	choice.disabled = tags.size() == 1
-	card.add_child(choice)
+	filter_row.add_child(choice)
 	var metrics := VBoxContainer.new()
 	metrics.name = "CharacterProMetrics"
 	card.add_child(metrics)
@@ -99,15 +106,23 @@ static func _render(ui, parent: Control, played: Array, tag: String) -> void:
 		parent.add_child(empty)
 		return
 	var grid := HFlowContainer.new()
-	grid.add_theme_constant_override("h_separation",16)
+	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",8)
 	parent.add_child(grid)
 	var wr := 100.0 * float(s["wins"]) / float(s["maps"])
 	for spec in [[loc(ui,"MAPS","КАРТЫ"),str(s["maps"])],["RATING","%.2f"%float(s["rating"])],["K/D","%.2f"%float(s["kd"])],["ADR","%.1f"%float(s["adr"])],["KAST","%.1f%%"%float(s["kast"])],["WR","%.1f%%"%wr]]:
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.x = 104
+		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#192733"),Color("#304553"),6))
+		grid.add_child(tile)
+		var inset := MarginContainer.new()
+		for side in ["top","bottom","left","right"]:
+			inset.add_theme_constant_override("margin_"+side,8)
+		tile.add_child(inset)
 		var cell := VBoxContainer.new()
-		cell.custom_minimum_size.x = 82
-		cell.add_theme_constant_override("separation",2)
-		grid.add_child(cell)
-		cell.add_child(ui._label(str(spec[0]),11,MUTED,true))
-		cell.add_child(ui._label(str(spec[1]),19,CYAN if spec[0] == "RATING" else WHITE,true))
+		cell.add_theme_constant_override("separation",3)
+		inset.add_child(cell)
+		cell.add_child(ui._label(str(spec[0]),13,MUTED,true))
+		cell.add_child(ui._label(str(spec[1]),23,CYAN if spec[0] == "RATING" else WHITE,true))
 	parent.add_child(ui._label(("K / D / A: %d / %d / %d") % [s["kills"],s["deaths"],s["assists"]],12,MUTED,false))

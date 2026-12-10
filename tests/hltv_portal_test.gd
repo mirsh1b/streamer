@@ -57,6 +57,17 @@ func _run() -> void:
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(1280,720)
+	# Complete required onboarding before testing actual clickable controls.
+	await process_frame
+	await process_frame
+	var role_window: Window = game.get("role_choice_window")
+	if is_instance_valid(role_window):
+		var confirm := role_window.find_child("PlayerRoleConfirm",true,false) as Button
+		assert(is_instance_valid(confirm) and not confirm.disabled)
+		confirm.pressed.emit()
+		await process_frame
+		await process_frame
+	assert(not is_instance_valid(game.get("role_choice_window")))
 	var c: Dictionary=game.get("career")
 	var maps: Array=[]
 	for i in range(45):
