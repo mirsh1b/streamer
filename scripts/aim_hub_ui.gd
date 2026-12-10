@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 
 const Aim = preload("res://scripts/aim_hub.gd")
@@ -774,7 +775,10 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),24)
-	var nick := profile_link(ui,person,str(p["id"]),str(p["name"]),14,ORANGE if own else WHITE)
+	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
+	var nick := profile_link(ui,person,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),14,ORANGE if own else WHITE)
+	var age_hint := AgeUI.hint(profile,int(ui.career.get("day",1)),ui.ui_language)
+	if not age_hint.is_empty(): nick.tooltip_text += "\n"+age_hint
 	var npc_stat: Dictionary = s["npc_stats"].get(p["id"],{})
 	if not own:
 		nick.tooltip_text += " · "+_localized(ui,"AIM cup titles / prize earnings","Титулы AIM / призовые")+": %d / $%d" % [int(npc_stat.get("cup_titles",0)),int(npc_stat.get("cup_prize",0))]
@@ -784,5 +788,4 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	cell(r,str(int(stats.get("played",0))) if not stats.is_empty() else "—",50)
 	cell(r,"%d / %d" % [int(stats.get("wins",0)),int(stats.get("losses",0))] if not stats.is_empty() else "—",60)
 	cell(r,winrate(int(stats.get("wins",0)),int(stats.get("played",0))) if not stats.is_empty() else "—",60)
-	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
 	cell(r,"%.1f" % Aim.power(profile,ui.aim_mode) if not profile.is_empty() else "—",54)
