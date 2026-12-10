@@ -1,6 +1,7 @@
 extends RefCounted
 # Small, person-owned learning diary; no forecasts from invented round data.
 const LIMIT := 12
+const DMCoach = preload("res://scripts/dm_career.gd")
 const MOTIVATION_MEMO_DAYS := 4
 const MOTIVATION_MEMO_IDS := 4096
 static var _motivation_days: Dictionary = {}
@@ -28,6 +29,7 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	var rows: Array = s["matches"]
 	var match_id := str(entry.get("profile_match_id",""))
 	if not match_id.is_empty() and match_id!="0" and rows.any(func(r): return str(r.get("id",""))==match_id): return
+	DMCoach.observe(p,entry,day)
 	rows.append({"id":match_id,"day":day,"won":bool(entry["won"]),"rating":float(entry["rating"]),"k":int(entry.get("kills",0)),"d":int(entry.get("deaths",0)),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
 	while rows.size()>LIMIT: rows.pop_front()
 	s["new_matches"] = int(s.get("new_matches",0))+1

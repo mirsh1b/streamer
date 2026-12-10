@@ -1202,7 +1202,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
 		_record_npc_combat(s,p,count,minutes,combat_day)
 		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
-		CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,(total_base_power-float(p["power"]))/float(n-1))
+		if p["id"]!="you" or connected:
+			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,(total_base_power-float(p["power"]))/float(n-1))
 		for i in range(3):
 			var key := str(["k","d","hs"][i])
 			p[key] = int(p[key])+int(count[i])

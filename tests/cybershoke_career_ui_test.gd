@@ -1,0 +1,102 @@
+extends SceneTree
+const DM = preload("res://scripts/cybershoke.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const Form = preload("res://scripts/player_form.gd")
+const CareerDM = preload("res://scripts/dm_career.gd")
+const Contracts = preload("res://scripts/career_contract_data.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _snap(name: String) -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	assert(image!=null and not image.is_empty())
+	assert(image.save_png(ProjectSettings.globalize_path("res://test-output/"+name+".png"))==OK)
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://dm_career_probe_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"DMProbe","elo":1550,"day":12,"preferred_role":"ENTRY","role_choice_confirmed":true}))
+	file.close()
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1280,720)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	var deadline := Time.get_ticks_msec()+90000
+	while not bool(game.get("startup_complete")) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(bool(game.get("startup_complete")))
+	game.set("clock_running",false)
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	await process_frame
+	var c: Dictionary=game.get("career")
+	Calendar.state(c)["minute"]=20*60
+	Calendar.state(c)["energy"]=100
+	Form.ensure(c)["fatigue"]=0.0
+	game.call("_show_page","CYBERSHOKE")
+	await process_frame
+	var body := game.get("page_container") as Control
+	assert(body.find_child("DMTab_SEASON",true,false) is Button)
+	assert(body.find_child("DMTab_COACH",true,false) is Button)
+	var s := DM.state(c)
+	# Controlled cohort of real existing identities. All results are computed
+	# by the production DM combat kernel over seven actual combat days.
+	var who := str(c["faceit_players"][0]["id"])
+	for day in range(12,19):
+		c["day"]=day
+		Calendar.state(c)["minute"]=20*60
+		var rows := []
+		for i in range(12):
+			var p: Dictionary=c["faceit_players"][i]
+			Form.ensure(p)["fatigue"]=0.0
+			var entry := DM.row(p,"AK-47" if i%2==0 else "AWP")
+			entry["joined_at"]=DM.stamp(c)
+			entry["departure_bucket"]=999999
+			rows.append(entry)
+		s["servers"][0]["rows"]=rows
+		for i in range(4):
+			DM._simulate(c,0,15,DM.stamp(c)+15)
+			Calendar.state(c)["minute"]+=15
+	assert(CareerDM.ladder(s,1).size()==12)
+	game.call("_dm_open_platform_profile",who)
+	await process_frame
+	assert(body.find_child("DMProfilePicker",true,false) is OptionButton)
+	assert(body.find_child("DMProfileHistory",true,false) is Tree)
+	assert(body.find_child("DMProfileChart",true,false)!=null)
+	await _snap("dm-career-profile")
+	game.call("_dm_tab","SEASON")
+	await process_frame
+	var board := body.find_child("DMSeasonBoard",true,false) as Tree
+	assert(board!=null and board.get_root().get_child_count()==12)
+	await _snap("dm-career-season")
+	game.call("_dm_tab","COACH")
+	await process_frame
+	Contracts.state(c)["balance"]=150
+	game.call("_dm_tab","COACH")
+	await process_frame
+	assert(body.find_child("DMCoachBuy",true,false) is Button)
+	await _snap("dm-coach-shop")
+	(body.find_child("DMCoachBuy",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(int(Contracts.state(c)["balance"])==100)
+	assert(CareerDM.active(Contracts.state(c),DM.stamp(c)))
+	assert(body.find_child("DMCoachBuy",true,false)==null)
+	# Explicit known-format evidence fixture exercises the actionable report.
+	for i in range(5): CareerDM.observe(c,{"rating":0.85,"won":false,"opening_win":1,"opening_loss":4},int(c["day"]))
+	game.call("_dm_tab","COACH")
+	await process_frame
+	assert(body.find_child("DMCoachPrepare",true,false) is Button)
+	await _snap("dm-coach-active")
+	(body.find_child("DMCoachPrepare",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(game.get("dm_tab")=="SERVERS" and game.get("dm_weapon")=="AK-47" and game.get("dm_style")=="TAP")
+	assert(int(game.get_meta("dm_target_minutes"))==30)
+	print("PASS: actual DM profile, seasonal leaderboard, coach purchase and training preparation")
+	quit()

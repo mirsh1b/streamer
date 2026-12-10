@@ -6,6 +6,8 @@ on:
       - 'scripts/cybershoke.gd'
       - 'scripts/dm_career.gd'
       - 'tests/cybershoke_career_test.gd'
+      - 'tests/cybershoke_career_ui_test.gd'
+      - 'scripts/npc_training_plan.gd'
       - 'scripts/dm_membership.gd'
       - 'scripts/cybershoke_drops.gd'
       - 'tests/cybershoke_drop_test.gd'
@@ -97,6 +99,13 @@ jobs:
           timeout 150s godot --headless --path . --script res://tests/cybershoke_endurance_test.gd 2>&1 | tee test-output/dm-endurance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-endurance.log; then exit 1; fi
           grep -F 'PASS: 365-day DM practice' test-output/dm-endurance.log
+      - name: Graphical DM career, ranking and coach
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --rendering-method gl_compatibility --path . --script res://tests/cybershoke_career_ui_test.gd 2>&1 | tee test-output/dm-career-ui.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-career-ui.log; then exit 1; fi
+          grep -F 'PASS: actual DM profile' test-output/dm-career-ui.log
       - name: Graphical CYBERSHOKE playtest
         shell: bash
         run: |

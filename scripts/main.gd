@@ -5355,15 +5355,16 @@ func _dm_tab(tab: String) -> void:
 	_show_page("CYBERSHOKE")
 
 func _dm_open_platform_profile(id: String) -> void:
-	if activity_busy or match_busy or planner_running: return
+	if activity_busy or match_busy or planner_running or dm_waiting:
+		_preview_profile(id)
+		return
 	set_meta("dm_platform_profile",id)
 	_dm_tab("PROFILES")
 
 func _dm_coach_buy() -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")
-	var s := DM.state(career)
-	if coach.buy(DM.Contracts.state(career),DM.stamp(career)):
+	if coach.buy(ContractData.state(career),DM.stamp(career)):
 		dm_notice = "COACH активирован" if ui_language=="ru" else "COACH activated"
 		if not SaveManager.stage_career(career): dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
 	else:
@@ -5373,7 +5374,7 @@ func _dm_coach_buy() -> void:
 func _dm_coach_prepare() -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")
-	if not coach.active(DM.Contracts.state(career),DM.stamp(career)): return
+	if not coach.active(ContractData.state(career),DM.stamp(career)): return
 	var drill := coach.report(career,DM.state(career),"you",int(career.get("day",1)))
 	if drill["reason"]=="INSUFFICIENT": return
 	dm_weapon = str(drill["weapon"])

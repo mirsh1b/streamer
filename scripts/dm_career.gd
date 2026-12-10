@@ -27,7 +27,8 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 	if id.is_empty(): return
 	if not s.get("career_profiles") is Dictionary: s["career_profiles"]={}
 	var profiles: Dictionary=s["career_profiles"]
-	var profile: Dictionary=profiles.get(id,{"since":day,"total":blank(),"maps":{},"weapons":{},"sessions":0,"last_visit":"","last_day":day})
+	var profile: Dictionary=profiles.get(id,{})
+	if profile.is_empty(): profile={"since":day,"total":blank(),"maps":{},"weapons":{},"sessions":0,"last_visit":"","last_day":day}
 	add(profile["total"],count,minutes)
 	for pair in [["maps",map_name],["weapons",str(p["weapon"])]]:
 		var group: Dictionary=profile[pair[0]]
@@ -54,21 +55,48 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 		keys.sort_custom(func(a,b): return int(a)<int(b))
 		while keys.size()>MAX_SEASONS: seasons.erase(keys.pop_front())
 	var season: Dictionary=seasons[key]
-	var r: Dictionary=season.get(id,{"name":str(p.get("name",id)),"total":blank(),"weighted_k":0.0,"weighted_d":0.0})
+	var r: Dictionary=season.get(id,{})
+	if r.is_empty(): r={"name":str(p.get("name",id)),"total":blank(),"weighted_k":0.0,"weighted_d":0.0}
 	add(r["total"],count,minutes)
 	# Opponent strength is the actual mean power of the other occupants.
 	# Shrink the effect so strong opponents matter without dominating results.
 	var weight := clampf(0.75+opposition/100.0*0.5,0.75,1.25)
 	r["weighted_k"]=float(r["weighted_k"])+float(count[0])*weight
 	r["weighted_d"]=float(r["weighted_d"])+float(count[1])/weight
+	# Daily rate variance is independent of how each combat day was sliced.
+	if int(r.get("rate_day",-1))!=day:
+		if float(r.get("rate_k",0.0))+float(r.get("rate_d",0.0))>=50.0:
+			var rate := _daily_rate(r)
+			r["rate_days"]=int(r.get("rate_days",0))+1
+			r["rate_sum"]=float(r.get("rate_sum",0.0))+rate
+			r["rate_sq"]=float(r.get("rate_sq",0.0))+rate*rate
+		r["rate_day"]=day
+		r["rate_k"]=0.0
+		r["rate_d"]=0.0
+	r["rate_k"]=float(r["rate_k"])+float(count[0])*weight
+	r["rate_d"]=float(r["rate_d"])+float(count[1])/weight
 	r["name"]=str(p.get("name",id))
 	season[id]=r
+
+static func _daily_rate(r: Dictionary) -> float:
+	var k := float(r.get("rate_k",0.0))
+	var d := float(r.get("rate_d",0.0))
+	return (k+20.0)/(k+d+40.0)
 
 static func points(r: Dictionary) -> int:
 	# Bayesian smoothing: small samples cannot dominate via a lucky streak.
 	var k := float(r.get("weighted_k",0.0))
 	var d := float(r.get("weighted_d",0.0))
-	return roundi(2000.0*(k+100.0)/(k+d+200.0))
+	var days := int(r.get("rate_days",0))
+	var sum := float(r.get("rate_sum",0.0))
+	var squared := float(r.get("rate_sq",0.0))
+	if float(r.get("rate_k",0.0))+float(r.get("rate_d",0.0))>=50.0:
+		var rate := _daily_rate(r)
+		days+=1
+		sum+=rate
+		squared+=rate*rate
+	var deviation := sqrt(maxf(0.0,squared/days-pow(sum/days,2.0))) if days>=3 else 0.0
+	return clampi(roundi(2000.0*(k+100.0)/(k+d+200.0)-100.0*deviation),0,2000)
 
 static func ladder(s: Dictionary,first: int) -> Array:
 	var result := []
@@ -101,7 +129,7 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	p["dm_coach_matches"]=diary
 
 static func report(p: Dictionary,s: Dictionary,id: String,day: int) -> Dictionary:
-	var rows: Array=p.get("dm_coach_matches",[]) if id=="you" else p.get("adaptive_training",{}).get("matches",[])
+	var rows: Array=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]) if id!="you" else [])
 	var n := 0
 	var rating := 0.0
 	var ow := 0
@@ -124,7 +152,7 @@ static func report(p: Dictionary,s: Dictionary,id: String,day: int) -> Dictionar
 			var total: Array=weapons.get(w,blank())
 			add(total,[a[1],a[2],a[3]],int(a[0]))
 			weapons[w]=total
-	var out := {"matches":n,"rating":rating/maxf(1.0,float(n)),"ow":ow,"ol":ol,"dm":dm,"weapon":"AK-47","style":"BALANCED","duration":20,"reason":"INSUFFICIENT"}
+	var out := {"matches":n,"rating":rating/maxf(1.0,float(n)),"ow":ow,"ol":ol,"dm":dm,"weapon":"AK-47","style":"BALANCED","duration":30,"reason":"INSUFFICIENT"}
 	if n>=5 and ow+ol>=8 and float(ow)/float(ow+ol)<0.45:
 		out["reason"]="OPENING"
 		out["style"]="TAP"
@@ -149,7 +177,7 @@ static func consider(c: Dictionary,p: Dictionary,f: Dictionary,day: int,reserve:
 	var at := (day-1)*1440
 	if p.has("retired_day") or bool(p.get("is_alias",false)) or active(f,at) or day<int(f.get("dm_coach_review",1)): return
 	if int(f.get("balance",0))-reserve<PRICE: return
-	var diary: Array=p.get("adaptive_training",{}).get("matches",[])
+	var diary: Array=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]))
 	var practice: Dictionary=p.get("dm_practice",{})
 	if diary.size()<5 or int(practice.get("day",0))<day-7: return
 	var id := str(p.get("id",""))

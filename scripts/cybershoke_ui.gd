@@ -9,6 +9,7 @@ const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const ProgressUI = preload("res://scripts/dm_progress_ui.gd")
 const CareerDM = preload("res://scripts/dm_career.gd")
 const Dates = preload("res://scripts/career_dates.gd")
+const CareerChart = preload("res://scripts/dm_progress_chart.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -266,10 +267,10 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		if mouse_button!=MOUSE_BUTTON_LEFT: return
 		var selected := tree.get_selected()
 		if selected!=null:
-			ui.call_deferred("_open_profile",str(selected.get_metadata(0))))
+			ui.call_deferred("_dm_open_platform_profile",str(selected.get_metadata(0))))
 	tree.item_activated.connect(func():
 		var selected := tree.get_selected()
-		if selected!=null: ui.call_deferred("_open_profile",str(selected.get_metadata(0))))
+		if selected!=null: ui.call_deferred("_dm_open_platform_profile",str(selected.get_metadata(0))))
 	tree.column_title_clicked.connect(func(column: int, mouse_button: int):
 		if mouse_button!=MOUSE_BUTTON_LEFT: return
 		if column==1:
@@ -1063,11 +1064,21 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var ledger: Dictionary=s.get("career_profiles",{}).get(id,{})
 		var hero := panel(content,"",PURPLE)
 		var header := row(hero)
+		var avatar := TextureRect.new()
+		avatar.texture=Art.account_avatar(c,id)
+		avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		avatar.custom_minimum_size=Vector2(64,64)
+		header.add_child(avatar)
 		var identity := stack(header)
 		var name := str(World.player_profile(c).get("name","You")) if id=="you" else str(person.get("name",id))
 		identity.add_child(label(name,26,WHITE))
+		var club := str(c.get("pro_career",{}).get("contract",{}).get("tag","")) if id=="you" else str(person.get("career_life",{}).get("club",""))
+		identity.add_child(label(localize(ui,"Игрок Deathmatch","Deathmatch player") if club.is_empty() else club,13,MUTED))
 		var member := DM.status(c) if id=="you" else DM.npc_status(c,person,DM.stamp(c))
-		membership_badge(header,member)
+		var badge := membership_badge(header,member)
+		badge.custom_minimum_size.x=230
+		badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var global := action(hero,localize(ui,"Общий профиль игрока","General player profile"),Callable(ui,"_open_profile").bind(id),"DMGlobalProfile")
 		global.disabled=ui.activity_busy
 		var legacy: Dictionary=DM.personal(c) if id=="you" else s.get("npc_totals",{}).get(id,{})
@@ -1093,6 +1104,20 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 				var a: Array=group[key]
 				card.add_child(label("%s · %d min · %.2f K/D · %.0f%% HS"%[key,a[0],float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],13,WHITE,true))
 			if keys.is_empty(): card.add_child(label("—",14,MUTED))
+		var chart_card := panel(content,localize(ui,"Динамика K/min · последние 7 дней","K/min trend · last 7 days"))
+		var points := []
+		var history_days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
+		var today := int(c.get("day",1))
+		for d in range(maxi(1,today-6),today+1):
+			var v := [0,0,0,0]
+			for a in history_days.get(str(d),{}).get("weapons",{}).values():
+				for j in range(4): v[j]+=int(a[j])
+			points.append({"day":d,"known":v[0]>0,"minutes":v[0],"k":v[1],"hs":v[3]})
+		var chart := CareerChart.new()
+		chart.name="DMProfileChart"
+		chart_card.add_child(chart)
+		chart.configure(points,1,"")
+		chart_card.add_child(label(localize(ui,"Дни без данных — пропуски на графике.","Missing days are gaps, not zeros."),12,MUTED,true))
 		var recent := panel(content,localize(ui,"Последние 7 активных дней","Last 7 recorded active days"))
 		var tree := _table(recent,[localize(ui,"Дата","Date"),"min","K","D","K/D","HS%"],"DMProfileHistory",190)
 		var head := tree.create_item()
@@ -1126,11 +1151,21 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		for i in range(ids.size()):
 			picker.add_item(names[i])
 			picker.set_item_metadata(i,ids[i])
-		var pos := maxi(0,ids.find(selected)) if needle.is_empty() else (1 if ids.size()>1 else 0)
+		if not needle.is_empty() and ids.size()==1:
+			picker.clear()
+			picker.add_item(localize(ui,"Никнейм не найден","No matching nickname"))
+			for child in content.get_children():
+				content.remove_child(child)
+				child.queue_free()
+			content.add_child(label(localize(ui,"Игрок не найден. Измените запрос.","Player not found. Change your search."),14,MUTED))
+			return
+		var pos := maxi(0,ids.find(str(ui.get_meta("dm_platform_profile",selected)))) if needle.is_empty() else (1 if ids.size()>1 else 0)
 		picker.select(pos)
 		render.call(str(ids[pos]))
 	search.text_changed.connect(fill)
-	picker.item_selected.connect(func(i): render.call(str(picker.get_item_metadata(i))))
+	picker.item_selected.connect(func(i):
+		var id: Variant=picker.get_item_metadata(i)
+		if id is String: render.call(id))
 	fill.call("")
 
 static func _build_season(ui,root: Control,s: Dictionary) -> void:
@@ -1142,7 +1177,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	picker.name="DMSeasonPicker"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
-	var months := s.get("career_seasons",{}).keys()
+	var months: Array = s.get("career_seasons",{}).keys()
 	if not str(first) in months: months.append(str(first))
 	months.sort_custom(func(a,b): return int(a)>int(b))
 	for key in months:
@@ -1153,14 +1188,25 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	search.placeholder_text=localize(ui,"Найти игрока","Find player")
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(search)
-	card.add_child(label(localize(ui,"Минимум 120 минут и 100 перестрелок на сервере от 6 игроков. Баллы учитывают K/D и силу соперников, не объём времени.","Minimum 120 minutes and 100 engagements on servers with 6+ players. Points reflect K/D and opponent strength, not time volume."),13,MUTED,true))
+	card.add_child(label(localize(ui,"Минимум 120 минут и 100 перестрелок на сервере от 6 игроков. Баллы учитывают K/D, силу соперников и стабильность, не объём времени. Статусы актуальны на сегодня.","Minimum 120 minutes and 100 engagements on servers with 6+ players. Points reflect K/D, opponent strength and stability, not time volume. Memberships shown are current."),13,MUTED,true))
+	var podium := row(card)
+	var leaders: Array[Label]=[]
+	for i in range(3):
+		var place := panel(podium,"",Color("#ffcf83") if i==0 else EDGE)
+		place.add_child(label("#%d"%(i+1),14,Color("#ffcf83") if i==0 else MUTED))
+		var leader := label("—",20,WHITE)
+		place.add_child(leader)
+		leaders.append(leader)
 	var note := label("",15,GREEN,true)
 	note.name="DMSeasonSummary"
 	card.add_child(note)
-	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",360)
+	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",300)
+	tree.set_column_expand(0,false)
+	tree.set_column_custom_minimum_width(0,50)
 	var render := func():
 		var key := int(picker.get_item_metadata(picker.selected))
 		var ladder := CareerDM.ladder(s,key)
+		for i in range(3): leaders[i].text="%s · %d"%[ladder[i]["name"],ladder[i]["points"]] if i<ladder.size() else "—"
 		tree.clear()
 		var head := tree.create_item()
 		var rank := 0
@@ -1185,7 +1231,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	search.text_changed.connect(func(_q): render.call())
 	tree.item_activated.connect(func():
 		var item := tree.get_selected()
-		if item!=null: ui._dm_open_platform_profile(str(item.get_metadata(0))))
+		if item!=null: ui.call_deferred("_dm_open_platform_profile",str(item.get_metadata(0))))
 	render.call()
 
 static func _build_coach(ui,root: Control,s: Dictionary) -> void:
@@ -1202,6 +1248,11 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 		var buy := action(card,localize(ui,"Купить COACH · $50","Buy COACH · $50"),Callable(ui,"_dm_coach_buy"),"DMCoachBuy",true)
 		buy.disabled=int(wallet["balance"])<CareerDM.PRICE or ui.activity_busy or ui.match_busy
 		card.add_child(label(localize(ui,"Доступно: $%d","Available: $%d")%int(wallet["balance"]),15,GREEN))
+		var benefits := row(root)
+		for feature in [[localize(ui,"01 · FACEIT","01 · FACEIT"),localize(ui,"До 20 последних матчей, первые дуэли и рейтинг.","Up to 20 recent matches, opening duels and rating.")],[localize(ui,"02 · DEATHMATCH","02 · DEATHMATCH"),localize(ui,"Эффективность оружия по реально сыгранным минутам.","Weapon performance from real recorded play.")],[localize(ui,"03 · ПЛАН","03 · PLAN"),localize(ui,"Подготовка подходящего оружия, стиля и лимита тренировки.","Prepare suitable weapon, style and session duration.")]]:
+			var feature_card := panel(benefits,str(feature[0]))
+			feature_card.add_child(label(str(feature[1]),14,MUTED,true))
+		root.add_child(label(localize(ui,"Без автопродления. Обычные тренировки и статистика остаются доступны бесплатно.","No automatic renewal. Ordinary training and statistics remain free."),13,MUTED,true))
 		card.add_child(label(str(ui.dm_notice),13,MUTED,true))
 		return
 	card.add_child(label(localize(ui,"Активен · осталось %d дней","Active · %d days left")%ceili(float(int(wallet["dm_coach_until"])-now)/1440.0),15,GREEN))
