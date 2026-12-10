@@ -235,7 +235,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	address.custom_minimum_size.y = 29
 	address.add_theme_font_size_override("font_size",13)
 	address.add_theme_stylebox_override("normal",chrome(Color("#0d151e"),BORDER))
-	address.add_theme_stylebox_override("focus",chrome(Color.TRANSPARENT,Color("#7799b8")))
+	var address_focus := chrome(Color.TRANSPARENT,Color("#8fb9db"),6)
+	address_focus.draw_center=false
+	address_focus.set_border_width_all(2)
+	address.add_theme_stylebox_override("focus",address_focus)
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	address.placeholder_text = "next-round.local/faceit"
 	address.text_submitted.connect(_address_entered)
@@ -254,7 +257,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	career_status = Label.new()
 	career_status.name = "BrowserCareerStatus"
 	career_status.add_theme_font_size_override("font_size",13)
-	career_status.add_theme_color_override("font_color",Color("#b7c5d3"))
+	career_status.add_theme_color_override("font_color",Color("#d4e0ea"))
 	career_status.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -289,9 +292,9 @@ static func chrome(fill: Color, outline: Color, radius: int = 4) -> StyleBoxFlat
 	return skin
 
 static func tab_skin(active: bool, accent: Color, hover: bool=false) -> StyleBoxFlat:
-	var skin := chrome(Color("#243447") if active else (Color("#202c39") if hover else Color.TRANSPARENT),Color("#364757"),4)
+	var skin := chrome(Color("#243447").lerp(accent,0.10) if active else (Color("#202c39").lerp(accent,0.05) if hover else Color.TRANSPARENT),Color("#364757"),6)
 	skin.set_border_width_all(0)
-	skin.border_width_bottom=2 if active else 1
+	skin.border_width_bottom=3 if active else 1
 	skin.border_color=accent if active else Color("#293848")
 	return skin
 
