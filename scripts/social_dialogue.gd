@@ -2,6 +2,7 @@ extends RefCounted
 const Chat = preload("res://scripts/npc_chat_personality.gd")
 const Policy = preload("res://scripts/social_message_policy.gd")
 const LinkVoice = preload("res://scripts/link_chat_voice.gd")
+const LinkMemory = preload("res://scripts/link_dm_memory.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -186,13 +187,15 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY","QUEUED FOR FACEIT"],int(context.get("friend_level",1)))
 	var answer := {}
 	var topic := Chat.topic(value)
+	var recall := action.is_empty() and LinkMemory.wants_recall(value)
 	var context_text := value
 	# Explicit follow-up questions inherit the last actual discussion topic,
 	# not an invented memory. Action requests are never inferred from context.
 	var normalized := value.to_lower().strip_edges().trim_suffix("?").trim_suffix(".")
-	if topic=="OTHER" and normalized in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]:
+	if not recall and topic=="OTHER" and normalized in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]:
 		for msg in history:
-			if msg.get("source","")!="PLAYER": continue
+			if now-int(msg.get("minute",now))>7*1440: break
+			if msg.get("source","")!="PLAYER" or bool(msg.get("recall",false)): continue
 			var previous := str(msg.get("topic","OTHER"))
 			if previous in ["OTHER","PLAY","FRIEND","INSULT","APOLOGY"]: continue
 			topic=previous
@@ -203,6 +206,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
 		if style(id)=="IMPULSIVE":
 			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
+	elif allowed and recall and count<3:
+		var candidate := LinkMemory.recall(s,id,topic,history,now)
+		if not Policy.recently_replied(history,candidate): answer=candidate
 	elif allowed:
 		for attempt in range(16):
 			var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
@@ -214,6 +220,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD"}
 	if context_text!=value: outgoing["context_text"]=context_text
+	if recall: outgoing["recall"]=true
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)
@@ -223,6 +230,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1}
 		if not action.is_empty() and not removed:
 			incoming["action"] = action.duplicate(true)
+		elif not removed and not recall and count<3: LinkMemory.remember(s,id,topic,answer,now)
 		thread.push_front(incoming)
 		feed.push_front(incoming)
 		s["dialogue_serial"] = serial+1
@@ -248,7 +256,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		relation["last_action"] = now
 	# Reward one reciprocal conversation per day, not the number of messages.
 	# Insults, apologies, requests and ignored messages do not build history.
-	if friend and not removed and count<3 and not answer.is_empty() and action.is_empty() and not topic in ["INSULT","APOLOGY","PLAY","OTHER","FRIEND"]:
+	if friend and not removed and not recall and count<3 and not answer.is_empty() and action.is_empty() and not topic in ["INSULT","APOLOGY","PLAY","OTHER","FRIEND"]:
 		var link: Dictionary = s.get("friend_links",{}).get(id,{})
 		if int(c.get("day",1))>int(link.get("last_positive_day",-1)):
 			adjust(s,id,1,0,-1)
@@ -339,11 +347,15 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		if not Policy.allow_reply(str(id),status,now,history,relation,{"friend":true}): continue
 		var serial := int(s["dialogue_serial"])+1
 		var answer := {}
-		for attempt in range(16):
-			var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(entry.get("authority",0.0)),true,0,serial+attempt)
-			if not Policy.recently_replied(history,candidate):
-				answer=candidate
-				break
+		if bool(outgoing.get("recall",false)):
+			var candidate := LinkMemory.recall(s,str(id),str(outgoing.get("topic","OTHER")),history,now)
+			if not Policy.recently_replied(history,candidate): answer=candidate
+		else:
+			for attempt in range(16):
+				var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(entry.get("authority",0.0)),true,0,serial+attempt)
+				if not Policy.recently_replied(history,candidate):
+					answer=candidate
+					break
 		var thread: Array=s.get("dm_threads",{}).get(id,[])
 		for ledger in [thread,s["dialogue_feed"]]:
 			for msg in ledger:
@@ -351,6 +363,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		pending.erase(id)
 		if not answer.is_empty():
 			var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"])}
+			if not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
 			thread.push_front(incoming)
 			s["dm_threads"][id]=thread.slice(0,60)
 			s["dialogue_feed"].push_front(incoming)

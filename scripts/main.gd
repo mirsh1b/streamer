@@ -98,6 +98,7 @@ var aim_opponent := ""
 var aim_busy_ids: Array = []
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const SocialDialogue = preload("res://scripts/social_dialogue.gd")
+const LinkGroups = preload("res://scripts/link_group_store.gd")
 const FaceitUI = preload("res://scripts/faceit_ui.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Tournaments = preload("res://scripts/tournaments.gd")
@@ -3872,6 +3873,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
 		FaceitRules.process_reciprocal_invite(career,party_ids)
 	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
+	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
 	if refresh_clock:
@@ -3911,6 +3913,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
+	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started
 

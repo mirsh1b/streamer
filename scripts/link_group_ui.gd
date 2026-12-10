@@ -49,6 +49,14 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var team := G.team_key(ui.career)
 	var selected := str(ui.get_meta("LinkGroupRoom","elo:2000"))
 	var visible := G.visible_keys(ui.career)
+	var ranking := {}
+	for key in visible:
+		var entries := G.messages(ui.career,str(key))
+		ranking[key]=[int(G.pending(ui.career,str(key))),int(G.unread(ui.career,str(key))>0),int(entries.back().get("seq",0)) if not entries.is_empty() else 0]
+	visible.sort_custom(func(a,b):
+		for n in range(3):
+			if ranking[a][n]!=ranking[b][n]: return ranking[a][n]>ranking[b][n]
+		return str(a)<str(b))
 	if not selected in G.ROOMS and selected!=team and not selected in visible and selected!="team:none": selected="elo:2000"
 	ui.set_meta("LinkGroupRoom",selected)
 	G.mark_read(ui.career,selected)
@@ -58,7 +66,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var body := S.panel(layout,Color("#151a26"),1.85)
 	var side := S.panel(layout,Color("#111622"),1.0)
 	S.label(nav,S.loc(ui,"Групповые чаты","Group chats"),21)
-	S.label(nav,S.loc(ui,"МОИ ГРУППЫ","MY GROUPS"),11,MUTED)
+	S.label(nav,S.loc(ui,"МОИ ГРУППЫ · %d","MY GROUPS · %d")%visible.size(),11,MUTED)
 	var make := S.button(ui,nav,S.loc(ui,"Создать чат","Create chat"),func(): create_dialog(ui,nav),TINT,true)
 	make.name="LinkCreateGroup"
 	V.decorate(make,"PLUS",TINT,18)
@@ -121,6 +129,8 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var search := LineEdit.new()
 	search.name="LinkGroupHistorySearch"
 	search.placeholder_text=S.loc(ui,"Поиск по истории…","Search history…")
+	var search_drafts: Dictionary=ui.get_meta("LinkGroupSearch",{})
+	search.text=str(search_drafts.get(selected,""))
 	S.input_style(search)
 	body.add_child(search)
 	var rows_for_search: Array=[]
@@ -155,6 +165,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		var heading := HBoxContainer.new()
 		bubble.add_child(heading)
 		S.label(heading,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],13,TEAL if id=="you" else TINT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if msg.get("event","")=="DISCUSSION": S.chip(heading,S.loc(ui,"Ответ","Reply"),TEAL)
 		var seq := int(msg.get("seq",0))
 		if seq>0:
 			var actions := MenuButton.new()
@@ -181,9 +192,14 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		S.label(bubble,C.message(msg,ui.ui_language),15)
 		if msg.has("reaction"): S.chip(bubble,str(msg["reaction"]),TEAL)
 		rows_for_search.append({"node":row,"text":(str(msg.get("name",""))+" "+C.message(msg,ui.ui_language)).to_lower()})
-	search.text_changed.connect(func(value):
+	var apply_search := func(value):
 		var query := str(value).strip_edges().to_lower()
-		for item in rows_for_search: item["node"].visible=query.is_empty() or str(item["text"]).contains(query))
+		if query.is_empty(): search_drafts.erase(selected)
+		else: search_drafts[selected]=str(value)
+		ui.set_meta("LinkGroupSearch",search_drafts)
+		for item in rows_for_search: item["node"].visible=query.is_empty() or str(item["text"]).contains(query)
+	search.text_changed.connect(apply_search)
+	apply_search.call(search.text)
 	if history.get_child_count()==0:
 		S.label(history,S.loc(ui,"Начало переписки","Start of the conversation"),21,TINT)
 		S.label(history,S.loc(ui,"Напиши сообщение. NPC могут поделиться результатом реально сыгранного матча.","Send a message. NPCs may share results of actual matches."),14,MUTED)
@@ -225,6 +241,8 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	send.disabled=send.disabled or input.text.strip_edges().is_empty()
 	input.text_changed.connect(func(value): drafts[selected]=value; ui.set_meta("LinkGroupDrafts",drafts); send.disabled=busy(ui) or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
+	if selected.begins_with("group:"):
+		S.label(body,S.loc(ui,"Участники отвечают, когда свободны.","Members reply when they are available."),11,MUTED)
 	members(ui,side,selected,social)
 
 static func create_dialog(ui, parent: Control) -> void:

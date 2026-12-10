@@ -8,6 +8,7 @@ const Special = preload("res://scripts/special_npc.gd")
 const Voice = preload("res://scripts/link_chat_voice.gd")
 const Pacing = preload("res://scripts/link_chat_pacing.gd")
 const Living = preload("res://scripts/link_living_groups.gd")
+const Discussion = preload("res://scripts/link_group_discussion.gd")
 const ROOMS := ["elo:2000","elo:3000","tier:T3","tier:T2","tier:T1"]
 const MAX_GROUPS := 12
 const MAX_MEMBERS := 12
@@ -16,9 +17,10 @@ const MAX_POSTS := 120
 static func state(c: Dictionary) -> Dictionary:
 	if not c.get("link_groups") is Dictionary: c["link_groups"]={}
 	var s: Dictionary=c["link_groups"]
-	for key in ["groups","history","last_npc","read"]:
+	for key in ["groups","history","last_npc","read","pending_replies"]:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.get("next_id") is int and not s.get("next_id") is float: s["next_id"]=1
+	Discussion.migrate(s)
 	return s
 
 static func registered(c: Dictionary) -> bool:
@@ -113,13 +115,19 @@ static func leave(c: Dictionary,key: String) -> bool:
 	row["invite_until"]=0
 	row["invite_again"]=int(c.get("day",1))+30
 	state(c)["read"].erase(key)
+	state(c)["pending_replies"].erase(key)
 	return true
 
 static func unread(c: Dictionary,key: String) -> int:
-	var last := int(state(c)["read"].get(key,0))
+	if not allowed(c,key): return 0
+	var s := state(c)
+	var group: Dictionary=s["groups"].get(key,{})
+	var last := maxi(int(s["read"].get(key,0)),int(group.get("joined_seq",0)))
+	var social: Dictionary=Accounts.value(c,"main","faceit_social",{})
 	var count := 0
-	for row in messages(c,key):
-		if row.get("id","")!="you" and int(row.get("seq",0))>last: count+=1
+	for row in s["history"].get(key,[]):
+		var id := str(row.get("id",""))
+		if id!="you" and id not in social.get("blocked",[]) and id not in social.get("muted",[]) and int(row.get("seq",0))>last: count+=1
 	return count
 
 static func mark_read(c: Dictionary,key: String) -> void:
@@ -171,6 +179,7 @@ static func delete(c: Dictionary, key: String) -> bool:
 	s["history"].erase(key)
 	s["last_npc"].erase(key)
 	s["read"].erase(key)
+	s["pending_replies"].erase(key)
 	return true
 
 static func signature(c: Dictionary, key: String) -> String:
@@ -234,7 +243,40 @@ static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0) -> b
 		if quote.is_empty(): return false
 		entry["reply_to"]={"seq":quote_seq,"name":str(quote.get("name","")),"ru":str(quote.get("text",quote.get("ru",""))).left(160),"en":str(quote.get("text",quote.get("en",""))).left(160)}
 	append(c,key,entry)
+	if key.begins_with("group:"):
+		Discussion.schedule(state(c),key,entry)
 	return true
+
+# Deferred chat is independent of matchmaking and never changes bonds, Elo,
+# availability or the result of a match. Called only as game time advances.
+static func tick(c: Dictionary,status_for: Callable) -> bool:
+	if not c.get("link_groups",{}).get("pending_replies",{}) is Dictionary or c.get("link_groups",{}).get("pending_replies",{}).is_empty(): return false
+	var s := state(c)
+	var stamp := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	for key in s["pending_replies"].keys():
+		if not allowed(c,str(key)):
+			s["pending_replies"].erase(key)
+			continue
+		var job: Dictionary=s["pending_replies"][key]
+		if stamp>=int(job.get("expires",0)):
+			s["pending_replies"].erase(key)
+			continue
+		if stamp<int(job.get("due",0)): continue
+		var source := message_by_seq(c,str(key),int(job.get("source",0)))
+		if source.is_empty() or source.get("id","")!="you":
+			s["pending_replies"].erase(key)
+			continue
+		var group: Dictionary=s["groups"][key]
+		var reply := Discussion.choose(c,str(key),group,job,source,messages(c,str(key)),stamp,status_for)
+		if reply.is_empty():
+			job["due"]=stamp+30
+			continue
+		var token := "chat:%s:%d:%d"%[str(key),int(source["seq"]),int(job.get("turn",0))]
+		append(c,str(key),reply)
+		Pacing.record(c,str(key),str(reply["id"]),token,stamp)
+		if not Discussion.continue_thread(job,reply,stamp): s["pending_replies"].erase(key)
+		return true
+	return false
 
 # Bounded, deterministic NPC activity from actual settled matches. Do not
 # consume simulation RNG, reveal alternate owners or invent real-person quotes.
