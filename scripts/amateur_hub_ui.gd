@@ -136,7 +136,7 @@ static func build(ui,parent: Control) -> void:
 		if not why.is_empty(): label(ui,left,text_reason(ui,why),12,AMBER)
 	label(ui,right,loc(ui,"02  /  RECRUITMENT DESK","02  /  ЦЕНТР НАБОРА"),14,LIME,true)
 	if not R.can_recruit(c):
-		label(ui,right,loc(ui,"Roster locked during the cup.","Состав зафиксирован до завершения кубка.") if Circuit.Format.human_index(Circuit.current(c))>=0 else loc(ui,"10 main-account matches and no active trial or contract required.","Нужно 10 матчей на основном аккаунте, без активного просмотра или контракта."),13,AMBER)
+		label(ui,right,loc(ui,"Roster locked during the cup.","Состав зафиксирован до завершения кубка.") if Circuit.Format.human_index(Circuit.current(c))>=0 else loc(ui,"10 main-account matches and no active trial or contract required.","Нужно 10 матчей на основном аккаунте. Нельзя участвовать во время просмотра в клубе или при действующем контракте."),13,AMBER)
 	var social := Rules.social(c)
 	var day := int(c["day"])
 	var shown := 0
@@ -198,12 +198,12 @@ static func build_circuit(ui,parent: Control,busy: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
 	label(ui,panel,"OPEN CIRCUIT CUP",19,INK,true)
-	label(ui,panel,loc(ui,"4 real teams  /  semifinals BO1  /  final BO3  /  $150 per winning player","4 реальные команды  /  полуфиналы BO1  /  финал BO3  /  $150 каждому победителю"),12,D.MUTED)
+	label(ui,panel,loc(ui,"4 teams  /  semifinals BO1  /  final BO3  /  $150 per winning player","4 команды  /  полуфиналы BO1  /  финал BO3  /  $150 каждому победителю"),12,D.MUTED)
 	var s:=Circuit.state(c)
 	var e:=Circuit.current(c)
 	if e.is_empty():
 		var opponents:=Circuit.candidates(c)
-		label(ui,panel,loc(ui,"Registration before Friday. NPCs fill the field if you do not enter.","Регистрация до пятницы. Без вашего участия кубок проходит между командами NPC."),12,D.MUTED)
+		label(ui,panel,loc(ui,"Registration before Friday. NPCs fill the field if you do not enter.","Регистрация до пятницы. Если не вступишь, кубок разыграют другие команды."),12,D.MUTED)
 		label(ui,panel,loc(ui,"Eligible opposing teams: %d / 3","Подходящие соперники: %d / 3")%opponents.size(),13,LIME,true)
 		label(ui,panel,loc(ui,"Matches are played at 18:00 on the scheduled day. Keep enough energy and time free.","Матчи проходят в 18:00 по расписанию. Оставь время и энергию на игру."),12,D.MUTED)
 		var b:=button(ui,panel,loc(ui,"REGISTER FOR CUP","ЗАРЕГИСТРИРОВАТЬСЯ"),func(): refresh(ui,loc(ui,"Cup registration confirmed","Регистрация подтверждена") if Circuit.register(c) else loc(ui,"Registration unavailable","Регистрация недоступна")),busy or opponents.size()!=3 or int(c["day"])<int(s["next_registration"]),true)

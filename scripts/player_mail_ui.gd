@@ -246,11 +246,11 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 		"DM_ELITE_DROP":
 			var reward: Dictionary = selected.get("terms",{})
 			content = loc(ui,"A rare gift for your actual CYBERSHOKE training on %s: %s (%s). Market value when received: $%d in career currency. The item is already in your inventory. Keep it or trade it; this is a bonus, not regular income.","Редкий подарок за реальную тренировку на CYBERSHOKE (%s): %s (%s). Стоимость на момент получения: $%d игровых денег. Предмет уже в твоём инвентаре. Можешь оставить его или продать; это бонус, а не регулярный доход.")%[str(reward.get("map","")),str(reward.get("name",selected.get("detail",""))),str(reward.get("wear","")),int(reward.get("value",0))]
-		"DM_PRO_ONLINE": content=loc(ui,"At the time of this notice, %s were training on %s. Open CYBERSHOKE to check current availability.","На момент уведомления %s тренировались на %s. Откройте CYBERSHOKE, чтобы проверить актуальный состав.")%[str(selected.get("detail","")),str(selected.get("tag",""))]
+		"DM_PRO_ONLINE": content=loc(ui,"At the time of this notice, %s were training on %s. Open CYBERSHOKE to check current availability.","На момент уведомления %s тренировались на %s. Открой CYBERSHOKE, чтобы проверить, кто сейчас на сервере.")%[str(selected.get("detail","")),str(selected.get("tag",""))]
 		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
 		"FACEIT_ELO_REFUND":
 			var terms: Dictionary = selected.get("terms", {})
-			content = loc(ui,"Report #%d confirmed. +%d ELO returned to %s for %d match(es). No match results have been changed.","Жалоба №%d подтверждена. +%d ELO возвращено на аккаунт %s за %d матч(ей). Результаты матчей не изменены.") % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
+			content = loc(ui,"Report #%d confirmed. +%d ELO returned to %s for %d match(es). No match results have been changed.","Жалоба №%d подтверждена. +%d Elo возвращено на аккаунт %s. Матчей с компенсацией: %d. Результаты матчей не изменены.") % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
 		"SALARY": content=loc(ui,"Salary credited: $%s.","Начислена зарплата: $%s.")%str(selected["detail"])
 		"AIM_MONTHLY_RESULT":
 			var terms: Dictionary = selected.get("terms",{})

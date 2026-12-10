@@ -331,7 +331,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var info := label("",12,MUTED,true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
-	var control := panel(columns,localize(ui,"ТРЕНИРОВКА / LOADOUT","TRAINING / LOADOUT"),EDGE)
+	var control := panel(columns,localize(ui,"ТРЕНИРОВКА / СНАРЯЖЕНИЕ","TRAINING / LOADOUT"),EDGE)
 	(control.get_parent() as Control).size_flags_stretch_ratio = 1.0
 	(control.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#1b2433"),EDGE,8))
 	control.add_theme_constant_override("separation",4)
@@ -560,7 +560,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		var data := ["%02d  %s"%[i+1,str(p.get("name",""))+(" · DM LEGEND" if bool(p.get("legend",false)) else "")],str(int(p.get("elo",0))),str(p.get("map","")),str(p.get("weapon","")),str(int(p.get("k",0))),str(int(p.get("d",0))),"%.2f"%(float(p.get("k",0))/maxf(1.0,float(p.get("d",0)))),"%d%%"%roundi(100.0*float(p.get("hs",0))/maxf(1.0,float(p.get("k",0)))),str(int(p.get("day",0)))]
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
-	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Ваша позиция: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
+	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Твоё место: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
 	box_record_note(ui,summary)
 	# Select a public record to compare it with your own matching best.
 	for item in head.get_children():

@@ -467,7 +467,7 @@ static func hq(ui, parent: Control) -> void:
 			chip(empty,"+",CYAN)
 			label(empty,loc(ui,"Свободное место","Open slot"),14,MUTED)
 	if tag.is_empty():
-		label(center,loc(ui,"Ты пока не подписан в профессиональную команду.","You are not signed to a professional club yet."),14,MUTED)
+		label(center,loc(ui,"У тебя пока нет контракта с профессиональной командой.","You are not signed to a professional club yet."),14,MUTED)
 		button(ui,center,loc(ui,"Найти тиммейтов","Find teammates"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
 	var session := Sessions.state(ui.career)
 	divider(center)

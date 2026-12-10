@@ -227,7 +227,7 @@ func _render() -> void:
 	SharedUI.stabilize_layout(self)
 
 func _market() -> void:
-	_section(root_body,trn("Рынок аккаунтов","Account market"),trn("Реальные лоты FACEIT. Сравнивай рейтинг, историю и стоимость.","Real FACEIT listings. Compare rating, history and price."))
+	_section(root_body,trn("Рынок аккаунтов","Account market"),trn("Аккаунты FACEIT на продажу. Сравнивай рейтинг, историю и цену.","FACEIT accounts for sale. Compare rating, history and price."))
 	var filters := _box(root_body)
 	var row := _flow(filters)
 	var search := LineEdit.new()
@@ -295,7 +295,7 @@ func _market() -> void:
 	elif market_sort==3: filtered.sort_custom(func(a,b):return int(a.get("listed",0))>int(b.get("listed",0)) if a.get("listed",0)!=b.get("listed",0) else str(a["lot"])<str(b["lot"]))
 	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
-		_empty(trn("Нет предложений","No offers"),trn("Новые намерения NPC формируются по игровой неделе. Измени фильтры или вернись позже.","New NPC intentions are evaluated each game week. Change filters or return later."))
+		_empty(trn("Нет предложений","No offers"),trn("Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.","New listings may appear each game week. Change filters or return later."))
 		return
 	page=clampi(page,0,maxi(0,ceili(float(filtered.size())/PAGE_SIZE)-1))
 	var visible_rows := filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)

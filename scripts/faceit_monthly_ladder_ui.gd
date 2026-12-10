@@ -207,7 +207,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		wins_cell(ui,h,entry)
 		var prize_text: String="—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.PRIZES[i]))
 		cell(ui,h,prize_text,62,15,tint if i<3 else TEXT)
-	if not legacy: label(ui,v,w(ui,"Highest Elo wins. Equal Elo: stable account ID. Empty places are unpaid.","Места по ELO. При равенстве — порядок ID аккаунтов. Свободные места не оплачиваются."),11,MUTED)
+	if not legacy: label(ui,v,w(ui,"Highest Elo wins. Equal Elo: stable account ID. Empty places are unpaid.","Места по Elo. При равенстве — по ID аккаунта. За незанятые места призы не начисляются."),11,MUTED)
 
 static func build(ui) -> void:
 	var c: Dictionary=ui.career
@@ -334,14 +334,14 @@ static func build(ui) -> void:
 	if live and rank>10:
 		label(ui,prize,w(ui,"Finish in the top 10 to earn at least $%d.","Заверши месяц в топ-10, чтобы получить минимум $%d.")%int(L.PRIZES[-1]),11,MUTED)
 	elif live and rank>0 and rank<=10:
-		label(ui,prize,w(ui,"Based on the current standings, not a guaranteed payout.","По текущему рейтингу, не гарантированная выплата."),11,MUTED)
+		label(ui,prize,w(ui,"Based on the current standings, not a guaranteed payout.","Прогноз по текущим местам. Выплата не гарантирована."),11,MUTED)
 	podium(ui,right,rows,legacy,live)
 	var foot: BoxContainer=HBoxContainer.new() if width>=1250 else VBoxContainer.new()
 	foot.add_theme_constant_override("separation",8)
 	right.add_child(foot)
 	var rules:=panel(foot)
 	label(ui,rules,w(ui,"RULES","ПРАВИЛА"),17,TEXT,true)
-	for item in [w(ui,"Ranking by current ELO","Места по текущему ELO"),w(ui,"Monthly qualification resets; ELO stays","Сброс участия, ELO сохраняется"),w(ui,"10 ranked matches to qualify","10 матчей для зачёта"),w(ui,"Main accounts · no pros","Основные аккаунты · без профи"),w(ui,"Reset on the first of each month","Сброс первого числа каждого месяца")]: label(ui,rules,item,12,MUTED)
+	for item in [w(ui,"Ranking by current ELO","Места по текущему Elo"),w(ui,"Monthly qualification resets; ELO stays","Месячный зачёт обнуляется, Elo сохраняется"),w(ui,"10 ranked matches to qualify","10 матчей для зачёта"),w(ui,"Main accounts · no pros","Основные аккаунты · без профи"),w(ui,"Reset on the first of each month","Сброс первого числа каждого месяца")]: label(ui,rules,item,12,MUTED)
 	var history:=panel(foot)
 	label(ui,history,w(ui,"MONTHLY ARCHIVE","АРХИВ МЕСЯЦЕВ"),17,TEXT,true)
 	var previous: Dictionary=s["archive"].get(str(current-1),{})

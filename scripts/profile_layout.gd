@@ -385,7 +385,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
 	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
 	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
-	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
+	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
 	var condition_panel := performance
 	if three:
 		profile_rule(summary,true)

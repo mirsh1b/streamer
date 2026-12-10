@@ -98,7 +98,7 @@ func _refresh() -> void:
 		now_playing.text += _word(" · Preparing audio…"," · Подготовка…")
 	if not bool(music.get("audio_available")):
 		now_playing.text = _word("Track unavailable. Select another.","Трек недоступен. Выбери другой.")
-	toggle.text = _word("PAUSE","ПАУЗА") if playing else _word("PLAY","ИГРАТЬ")
+	toggle.text = _word("PAUSE","ПАУЗА") if playing else _word("PLAY","ВОСПРОИЗВЕСТИ")
 	music_switch.set_pressed_no_signal(playing)
 	mode.select(int(music.get("play_mode")))
 	volume.set_value_no_signal(float(music.get("music_volume")))

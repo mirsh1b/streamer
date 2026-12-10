@@ -247,7 +247,7 @@ static func build_simulation(ui, parent: Control) -> void:
 	tiles.add_theme_constant_override("h_separation",20)
 	tiles.add_theme_constant_override("v_separation",10)
 	stack.add_child(tiles)
-	for spec in [["CalendarDaysValue","ИГРОВЫЕ ДНИ" if ru else "GAME DAYS"],["CalendarETAValue","ПРИМЕРНО ОСТАЛОСЬ" if ru else "ESTIMATED REMAINING"],["CalendarPaceValue","1 ИГРОВОЙ ДЕНЬ" if ru else "1 GAME DAY"]]:
+	for spec in [["CalendarDaysValue","ИГРОВЫЕ ДНИ" if ru else "GAME DAYS"],["CalendarETAValue","ОСТАЛОСЬ (ОЦЕНКА)" if ru else "ESTIMATED REMAINING"],["CalendarPaceValue","1 ИГРОВОЙ ДЕНЬ" if ru else "1 GAME DAY"]]:
 		var tile := VBoxContainer.new()
 		tile.custom_minimum_size.x = 150
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL

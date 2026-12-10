@@ -164,7 +164,7 @@ func _build_settings() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
 	actions.add_child(row)
-	var note := _label(_local("Экран и общая громкость — после сохранения. Музыка — сразу.","Display and master volume apply on save. Music applies immediately."),14,FAINT,true)
+	var note := _label(_local("Настройки экрана и общей громкости применяются после сохранения. Музыка — сразу.","Display and master volume apply on save. Music applies immediately."),14,FAINT,true)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(note)
 	var defaults := _button("RESTORE DEFAULTS",_restore_defaults)
@@ -274,7 +274,7 @@ func _build_create() -> void:
 	row.add_child(start)
 	name_input.text_changed.connect(func(value: String) -> void:
 		start.disabled = not SaveManager.valid_name(value)
-		hint.text = _local("Никнейм готов • 650 Elo","Nickname ready • 650 Elo") if not start.disabled else _local("Введите от 2 до 20 символов","Enter 2–20 characters"))
+		hint.text = _local("Никнейм принят • 650 Elo","Nickname accepted • 650 Elo") if not start.disabled else _local("Введи от 2 до 20 символов","Enter 2–20 characters"))
 	name_input.text_submitted.connect(func(value: String) -> void:
 		if SaveManager.valid_name(value):
 			_create_from_input())
@@ -290,5 +290,5 @@ func _build_about() -> void:
 	card.add_child(_brand_title("FACEIT    /    T3    /    T2    /    T1",34,HOT))
 	var privacy := _panel(content)
 	_section(privacy,_local("ЛОКАЛЬНАЯ ИГРА","OFFLINE GAME"),_local("Все соперники симулируются. Реальный аккаунт FACEIT и интернет не нужны.","Opponents are simulated. No live FACEIT account or internet required."))
-	privacy.add_child(_label(_local("Сохранения остаются на вашем ПК.","Saves stay on your PC."),17,BRAND_WHITE,true))
+	privacy.add_child(_label(_local("Сохранения остаются на твоём ПК.","Saves stay on your PC."),17,BRAND_WHITE,true))
 	privacy.add_child(_label(BuildInfo.diagnostic(),13,FAINT,true))
