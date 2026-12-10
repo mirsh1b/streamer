@@ -5,9 +5,38 @@ const ID := "npc_900130"
 const NAME := "EvilArthas"
 const START_ELO := 650
 const AGE := 30
-const POTENTIAL := 94.0
+const POTENTIAL := 99.0
 const START := [94.0,92.0,91.0,90.0,94.0,95.0,93.0,85.0,62.0,94.0]
-const CAPS := [95.0,94.0,93.0,91.0,95.0,96.0,95.0,88.0,66.0,95.0]
+const CAPS := [100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0,90.0,100.0]
+const ARC_DAYS := 1095
+const PEAK_DAY := 540
+const FALL_DAY := 720
+const CRASH_DAY := 810
+const CRASH := [73.0,70.0,72.0,73.0,76.0,87.0,85.0,81.0,61.0,82.0]
+const END_SKILLS := [65.0,62.0,64.0,65.0,68.0,82.0,80.0,74.0,52.0,68.0]
+const POST_LIMIT := 48
+# Authored fictional in-game posts, not authentic quotes or factual accusations.
+const ARC_POSTS = [
+	[0,"DEBUT","Ну что, 650 эло. Калибровка величайшего началась.","650 Elo. The great calibration begins."],
+	[180,"RISE","Чета эти катки слишком быстро заканчиваются. Когда нормальные соперники?","These games end too quickly. Where are the real opponents?"],
+	[360,"ASCENT","Уже получше. Только бы без советчиков на каждом раунде.","Getting better. Just spare me the backseat calls every round."],
+	[540,"PEAK","99 OVR. Величайший на месте. Чета изи.","99 OVR. The greatest is here. Kinda easy."],
+	[720,"PRESSURE","Заебали стримснайперы, коллеры с дивана и прочий мусор в катках. Хочется просто нормально поиграть.","I'm sick of stream snipers, backseat callers and the rest of the nonsense. I just want a normal game."],
+	[780,"BURNOUT","Каждая катка как цирк. Прицел уже не тот, а советы всё те же. Что за бред?","Every game is a circus. My aim isn't what it was, but the advice never changes."],
+	[900,"SLUMP","Раньше такие раунды закрывал с закрытыми глазами. Теперь даже мышку хочется выключить.","I used to close these rounds with my eyes shut. Now I want to turn the mouse off."],
+	[1095,"AFTERMATH","Трон потрепало. Всё, хватит гоняться за цифрами. Если играю — то в своё удовольствие.","The throne took a beating. Enough chasing numbers. If I play, it's for fun."]
+]
+const LOSS_POSTS = [
+	["Чета на сервере опять цирк. Стрим включишь — уже кто-то ждёт за углом. Может, просто совпадение, но достало.","Another circus on the server. Turn on the stream and someone is waiting around the corner. Maybe coincidence, but I'm tired of it."],
+	["Два раунда отдали просто так. Потом ещё кто-то учит меня играть. Невероятно.","We threw two rounds away. Then someone teaches me how to play. Incredible."],
+	["Не матч, а экзамен на терпение. В следующий раз без лишних разговоров.","Not a match, a patience exam. Next time, less talk."],
+	["Чета не попадаю. Ладно, хотя бы демку посмотрю, а не буду винить весь сервер.","I'm not hitting shots. Fine, I'll review the demo instead of blaming the entire server."]
+]
+const WIN_POSTS = [
+	["Наконец-то катка без цирка. Просто взял и выиграл.","Finally, a game without the circus. Just played and won."],
+	["Трон ещё работает. Не списывайте раньше времени.","The throne still works. Don't write me off yet."],
+	["Нормально размялся. Теперь можно и отдохнуть.","Decent warmup. Now I can rest."]
+]
 const REMARK := "EVILARTHAS_WIN"
 const AIM_POWER_BONUS := 2.5
 const CUP_INTEREST := 0.80
@@ -64,3 +93,68 @@ static func profile_status(p: Dictionary,day: int,language: String) -> String:
 			return ("Разминка прошла" if ru else "Warmup complete") if bool(last["won"]) else ("Трон переживёт" if ru else "The throne survives")
 	var statuses: Array=["Корона на месте","Соло по умолчанию","Микрофон включён","Без лишних коллов"] if ru else ["Crown intact","Solo by default","Mic is on","No extra calls"]
 	return str(statuses[posmod(day,statuses.size())])
+
+
+static func arc_elapsed(p: Dictionary,day: int) -> int:
+	var life: Dictionary=p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
+	var origin := maxi(1,int(p.get("special_npc_joined_day",life.get("joined",1))))
+	return maxi(0,day-origin)
+
+# Three-year authored progression changes real attributes, not displayed OVR.
+# Peak average is exactly 99; the decline disproportionately affects mechanics.
+static func arc_attributes(elapsed: int) -> Array:
+	var from: Array=START
+	var to: Array=CAPS
+	var fraction := clampf(float(elapsed)/PEAK_DAY,0.0,1.0)
+	if elapsed>=FALL_DAY:
+		from=CAPS
+		to=CRASH
+		fraction=clampf(float(elapsed-FALL_DAY)/(CRASH_DAY-FALL_DAY),0.0,1.0)
+	if elapsed>=CRASH_DAY:
+		from=CRASH
+		to=END_SKILLS
+		fraction=clampf(float(elapsed-CRASH_DAY)/(ARC_DAYS-CRASH_DAY),0.0,1.0)
+	var result: Array=[]
+	for i in range(START.size()): result.append(snappedf(lerpf(float(from[i]),float(to[i]),fraction),0.001))
+	return result
+
+static func arc_stage(elapsed: int) -> int:
+	var stage:=0
+	for i in range(ARC_POSTS.size()):
+		if elapsed>=int(ARC_POSTS[i][0]): stage=i
+	return stage
+
+static func daily_post(p: Dictionary,day: int) -> void:
+	if not is_identity(str(p.get("id",""))) or p.has("retired_day"): return
+	var elapsed:=arc_elapsed(p,day)
+	var stage:=arc_stage(elapsed)
+	var state: Dictionary=p.get("arthas_feed",{}) if p.get("arthas_feed",{}) is Dictionary else {}
+	var posts: Array=state.get("posts",[]) if state.get("posts",[]) is Array else []
+	var kind:=""
+	var ru:=""
+	var en:=""
+	if int(state.get("stage",-1))<stage:
+		var milestone: Array=ARC_POSTS[stage]
+		kind=str(milestone[1])
+		ru=str(milestone[2])
+		en=str(milestone[3])
+		state["stage"]=stage
+	elif elapsed<ARC_DAYS and day-int(state.get("last_day",-1000))>=35:
+		var history: Array=p.get("history",[])
+		if history.size()>=3 and int(history.back().get("day",-1))>=day-2 and int(history.back().get("day",-1))<=day:
+			var wins:=0
+			for i in range(history.size()-3,history.size()): wins+=int(bool(history[i].get("won",false)))
+			if wins<=1 or (wins==3 and day-int(state.get("last_day",0))>=60):
+				kind="MATCH_REACTION"
+				var variants: Array=LOSS_POSTS if wins<=1 else WIN_POSTS
+				var lines: Array=variants[posmod(("%s/%d/%d"%[ID,day,int(p.get("matches",0))]).hash(),variants.size())]
+				ru=str(lines[0])
+				en=str(lines[1])
+	if not kind.is_empty():
+		var serial:=int(state.get("serial",0))+1
+		state["serial"]=serial
+		state["last_day"]=day
+		posts.append({"serial":serial,"day":day,"kind":kind,"text":ru,"text_en":en,"ovr":float(p.get("skill",89.0)),"elo":int(p.get("elo",START_ELO))})
+		while posts.size()>POST_LIMIT: posts.pop_front()
+	state["posts"]=posts
+	p["arthas_feed"]=state

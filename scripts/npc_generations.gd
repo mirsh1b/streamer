@@ -1,6 +1,7 @@
 extends RefCounted
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -219,6 +220,9 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 		var p: Dictionary = players[i]
 		var id := str(p["id"])
 		if reserved.has(id):
+			continue
+		# Keep the authored three-year storyline reachable; normal retirement resumes afterwards.
+		if Special.is_identity(id) and Special.arc_elapsed(p,day)<=Special.ARC_DAYS:
 			continue
 		var age := int(Attributes.ensure(p)["age"])
 		var professional := not str(p["career_life"].get("club", "")).is_empty()

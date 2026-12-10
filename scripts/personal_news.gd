@@ -37,6 +37,7 @@ static func _title(ui, row: Dictionary) -> String:
 			if int(m["kills"]) >= 30: return _t(ui,"%d убийств в матче FACEIT","%d kills in a FACEIT match")%int(m["kills"])
 			if int(m["number"]) == 1: return _t(ui,"Первый матч FACEIT","First FACEIT match")
 			return _t(ui,"Победа на FACEIT","FACEIT victory") if bool(m.get("won",false)) else _t(ui,"Матч FACEIT завершён","FACEIT match completed")
+		"NPC_POST": return _t(ui,"%s · Личная запись","%s · Personal post")%str(row["person"])
 		"NPC_MATCH": return _t(ui,"%s набил %d убийств на FACEIT","%s dropped %d kills on FACEIT")%[row["person"],int(m["kills"])]
 		"CS_UPDATE": return "CS2 · "+CSUpdates.version(int(m["serial"]))+" — "+CSUpdates.title(ui,str(m["kind"]))
 		"DM": return _t(ui,"Встречи на DM: %s","DM encounters: %s")%str(row["person"])
@@ -65,6 +66,7 @@ static func _detail(ui, row: Dictionary) -> String:
 	var m: Dictionary = row["data"]
 	match row["source"]:
 		"MATCH": return "%s · %s  |  %d/%d/%d  |  %+.0f ELO"%[m.get("map",""),m.get("score",""),int(m["kills"]),int(m.get("deaths",0)),int(m.get("assists",0)),float(m["delta"])]
+		"NPC_POST": return str(m.get("text","")) if ui.ui_language=="ru" else str(m.get("text_en",m.get("text","")))
 		"NPC_MATCH": return "%s · %s  |  %d/%d/%d"%[m.get("map",""),m.get("score",""),int(m.get("kills",0)),int(m.get("deaths",0)),int(m.get("assists",0))]
 		"CS_UPDATE":
 			var parts := PackedStringArray()
@@ -132,6 +134,7 @@ static func _event_action(ui,row: Dictionary) -> String:
 		"MUSEUM": return _t(ui,"Достижение →","Achievement →")
 		"TRANSFER": return _t(ui,"Смотреть сделку →","View transfer →")
 		"DM": return _t(ui,"История встреч →","View encounters →")
+		"NPC_POST": return _t(ui,"Читать запись →","Read post →")
 		"MAIL": return _t(ui,"Смотреть событие →","View event →")
 	return _t(ui,"Смотреть событие →","View event →")
 
@@ -323,6 +326,9 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		"DM":
 			for pair in [["days",_t(ui,"Дни","Days")],["wins",_t(ui,"Победы","Wins")],["losses",_t(ui,"Поражения","Losses")]]:
 				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"NPC_POST":
+			entries.append(["OVR","%.1f"%float(data.get("ovr",0.0))])
+			entries.append(["ELO",str(int(data.get("elo",0)))])
 		"CS_UPDATE": entries.append([_t(ui,"Изменений","Changes"),str(int(data.get("changes_count",0)))])
 		"YEAR": entries.append([_t(ui,"Место","Rank"),"#%d"%int(data.get("rank",0))])
 		"CUP":

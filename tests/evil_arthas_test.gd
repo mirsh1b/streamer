@@ -14,6 +14,7 @@ const Chat=preload("res://scripts/npc_chat_personality.gd")
 const Aim=preload("res://scripts/aim_hub.gd")
 const DM=preload("res://scripts/cybershoke.gd")
 const Dialogue=preload("res://scripts/social_dialogue.gd")
+const News=preload("res://scripts/personal_news_data.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -24,7 +25,7 @@ func _run() -> void:
 	assert(not p.is_empty())
 	var d:=A.ensure(p)
 	assert(p["name"]==Special.NAME and int(p["elo"])==650 and int(p["matches"])==0)
-	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),94.0) and is_equal_approx(float(p["skill"]),89.0))
+	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),99.0) and is_equal_approx(float(p["skill"]),89.0))
 	assert(d["talent_class"]=="PRODIGY" and A.prospect_kind(p)=="GENIUS" and A.prospect_label("GENIUS","ru")=="Гений")
 	assert(Bio.describe(p,"ru")["kind"]=="FICTION" and Activity.chronotype(p)=="NIGHT")
 	var custom := Art.character_texture(Special.ID)
@@ -161,9 +162,37 @@ func _run() -> void:
 	saved["elo"]=987
 	A.ensure(saved)
 	assert(int(saved["elo"])==987 and is_equal_approx(float(saved["skill"]),89.0))
-	for day in range(2,1096):
+	var checkpoints: Dictionary={}
+	for day in range(2,1097):
 		A.sync_age(saved,day)
 		A.train_npc(saved,"RIFLER",0.15*A.prospect_growth(saved,day))
-	assert(int(saved["development"]["age"])>=32 and float(saved["skill"])<=90.8 and float(saved["skill"])>=80.0)
-	print("PASS: EvilArthas identity, debut, old save migration, genius cap, solo preference and exact defeat-only remark; 3-year OVR=",saved["skill"])
+		Special.daily_post(saved,day)
+		var posts: Array=saved["arthas_feed"]["posts"]
+		var count:=posts.size()
+		Special.daily_post(saved,day)
+		assert(posts.size()==count)
+		if day in [181,361,541,721,811,1096]: checkpoints[day-1]=float(saved["skill"])
+		assert(int(saved["elo"])==987 and int(saved["matches"])==int(before["matches"]))
+		assert(is_equal_approx(float(saved["skill"]),A.overall(A.ensure(saved))))
+		if day%90==0: saved=JSON.parse_string(JSON.stringify(saved))
+	assert(is_equal_approx(float(checkpoints[540]),99.0))
+	assert(is_equal_approx(float(checkpoints[720]),99.0))
+	assert(float(checkpoints[810])<80.0 and float(checkpoints[1095])==68.0)
+	assert(float(saved["development"]["peak_ovr"])==99.0)
+	assert(saved["arthas_feed"]["posts"].size()==Special.ARC_POSTS.size())
+	var probe: Dictionary={"day":1096,"faceit_players":[saved],"player_name":"QA"}
+	News.capture(probe)
+	var rows:=News.collect(probe,"ALL",func(row):return row["source"]=="NPC_POST")
+	assert(rows.size()==Special.ARC_POSTS.size())
+	assert(rows[0]["data"]["kind"]=="AFTERMATH")
+	var peak: Dictionary=rows.filter(func(row):return row["data"]["kind"]=="PEAK")[0]
+	assert(float(peak["data"]["ovr"])==99.0 and News.toggle_saved(probe,peak))
+	probe=JSON.parse_string(JSON.stringify(probe))
+	assert(News.collect(probe,"SAVED")[0]["data"]["text_en"]==peak["data"]["text_en"])
+	probe["faceit_social"]={"muted":[Special.ID]}
+	assert(News.collect(probe,"ALL",func(row):return row["source"]=="NPC_POST").is_empty())
+	var old_elo:=int(saved["elo"])
+	A.sync_age(saved,1097)
+	assert(float(saved["skill"])<=68.0 and int(saved["elo"])==old_elo)
+	print("PASS: EvilArthas exact 1095-day arc, peak, crash, saved posts, language, mute and Elo preservation ",checkpoints)
 	quit()

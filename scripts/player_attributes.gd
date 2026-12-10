@@ -239,10 +239,11 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		var first := not bool(data.get("evil_arthas_v1",false))
 		var special_keys: Array=MECHANICS+MENTAL
 		var special_caps := {}
+		var caps: Array=Special.arc_attributes(int(data["arthas_arc_elapsed"])) if data.has("arthas_arc_elapsed") else Special.CAPS
 		for i in range(special_keys.size()):
 			var key: String=special_keys[i]
-			special_caps[key]=Special.CAPS[i]
-			data["attributes"][key]=Special.START[i] if first else minf(float(data["attributes"][key]),float(Special.CAPS[i]))
+			special_caps[key]=caps[i]
+			data["attributes"][key]=Special.START[i] if first else minf(float(data["attributes"][key]),float(caps[i]))
 		data["potential"]=Special.POTENTIAL
 		data["talent_class"]="PRODIGY"
 		data["attribute_caps"]=special_caps
@@ -250,6 +251,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		data["signature_style"]="Independent clutch genius"
 		data["evil_arthas_v1"]=true
 		if first:
+			data["arthas_arc_elapsed"]=0
+			for i in range(special_keys.size()): special_caps[special_keys[i]]=Special.START[i]
 			data["consistency"]=87.0
 			profile["preferred_role"]="RIFLER"
 			profile["role_skills"]={"RIFLER":94.0,"ENTRY":91.0,"SUPPORT":74.0,"AWP":88.0,"IGL":68.0}
@@ -686,6 +689,19 @@ static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
 		_refresh_age(data, day, false, true)
 	else:
 		_refresh_age(data, day, decay)
+	if Special.is_identity(str(profile.get("id",""))) and not profile.has("retired_day"):
+		var elapsed:=mini(Special.ARC_DAYS,Special.arc_elapsed(profile,day))
+		if elapsed>int(data.get("arthas_arc_elapsed",-1)):
+			var values:=Special.arc_attributes(elapsed)
+			var keys: Array=MECHANICS+MENTAL
+			for i in range(keys.size()):
+				data["attributes"][keys[i]]=values[i]
+				data["attribute_caps"][keys[i]]=values[i]
+			data["arthas_arc_elapsed"]=elapsed
+			_record_peak(data)
+			if elapsed>=Special.PEAK_DAY and int(data.get("peak_reached_age",-1))<0:
+				data["peak_reached_age"]=int(data["age"])
+				data["peak_age"]=int(data["age"])
 	profile["skill"] = overall(data)
 
 static func training_pace(data: Dictionary) -> float:
@@ -704,6 +720,8 @@ static func _note_training(data: Dictionary, units: float) -> void:
 	_refresh_peak_forecast(data)
 
 static func age_ceiling(data: Dictionary) -> float:
+	if bool(data.get("evil_arthas_v1",false)) and int(data.get("arthas_arc_elapsed",0))<Special.ARC_DAYS:
+		return 99.0
 	var potential := minf(MAX_OVR, float(data["potential"]))
 	var age := float(data["age_exact"])
 	if bool(data["is_player"]):

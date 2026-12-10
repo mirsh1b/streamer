@@ -465,6 +465,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			for role in Roles.ROLES:
 				Roles.train(p, role, -0.02 * float(years - 29))
 		p["skill"] = Attributes.overall(development)
+		if Special.is_identity(str(p["id"])):
+			Special.daily_post(p,day)
 		if day % 28 == 0:
 			var rel: Dictionary = life["relations"]
 			for id in rel.keys():
