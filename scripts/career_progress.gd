@@ -42,6 +42,8 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
+	if str(career.get("darknet_service",{}).get("active",{}).get("slot",""))!=MuseumAccounts.active_id(career):
+		FaceitWorld.MonthlyLadder.record(career,career,"you",bool(result["won"]),int(career["day"]),str(result.get("profile_match_id","")))
 	var archived: Dictionary=result.get("player_stats",{}).get("you",{})
 	if not archived.is_empty():
 		if not archived.has("elo_before"): archived["elo_before"]=previous_elo

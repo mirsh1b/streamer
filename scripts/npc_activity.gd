@@ -108,8 +108,18 @@ static func rating_reaction(p: Dictionary, day: int) -> String:
 	if day>int(state.get("until",0)): return ""
 	return str(state.get("reaction",""))
 
+# The cash ladder changes voluntary queue interest only. Availability, work,
+# sleep, injuries, fatigue and all daily/weekly limits remain authoritative.
+static func monthly_ladder_interest(p: Dictionary,kind: String,day: int,minute: int) -> bool:
+	if day<1 or kind in PRO_KINDS or Athlete.is_athlete(p) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)): return false
+	if personal_roll(p,"ladder-interest",100)>=65: return false
+	var roll:=life_roll(p,day,"monthly-ladder/%d"%floori(float(minute)/15.0))
+	if roll>=12: return false
+	return roll<6 or Dates.month_bounds(day).y-day<7
+
 static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var kind := category(p)
+	if monthly_ladder_interest(p,kind,day,minute): return true
 	# Read all mutable inputs at the exact decision point, never before a yield.
 	# Only the pure intent formula is native; all actual availability stays here.
 	if native_ranked_enabled and _memo_allowed():

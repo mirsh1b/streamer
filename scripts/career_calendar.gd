@@ -305,6 +305,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
+			World.MonthlyLadder.close_before(c,int(c["day"]))
 			Pro.injury_day(c)
 			Awards.close_before(c, int(c["day"]))
 			Attributes.sync_age(c, int(c["day"]))

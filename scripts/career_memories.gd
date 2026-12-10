@@ -132,7 +132,7 @@ static func match_result(c: Dictionary, result: Dictionary, source: String) -> v
 
 static func income(c: Dictionary) -> int:
 	var p := dictionary(c.get("pro_career"))
-	return int(p.get("earned",0))+int(p.get("win_bonuses",0))+int(dictionary(c.get("tournaments")).get("player_prize",0))+int(dictionary(c.get("career_museum")).get("amateur_income",0))
+	return int(p.get("earned",0))+int(p.get("win_bonuses",0))+int(dictionary(c.get("tournaments")).get("player_prize",0))+int(dictionary(c.get("career_museum")).get("amateur_income",0))+int(dictionary(c.get("monthly_faceit_ladder")).get("income",0))
 
 static func income_changed(c: Dictionary, before: int) -> void:
 	if before < 1000000 and income(c) >= 1000000: unlock(c,"MILLION",int(c.get("day",1)),"$1,000,000")

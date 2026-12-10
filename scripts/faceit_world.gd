@@ -924,6 +924,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		history.pop_front()
 
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
+const MonthlyLadder = preload("res://scripts/faceit_monthly_ladder.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
 const LinkChannels = preload("res://scripts/link_channel_store.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
@@ -995,6 +996,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]),result)
 				TrainingPlan.observe(person,details[id],int(career["day"]))
 				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
+				if not bool(record.get("darknet_contract",false)):
+					MonthlyLadder.record(career,person,id,bool(details[id]["won"]),int(career["day"]),match_id)
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.45 if bool(details[id]["won"]) else 0.30)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true,"FACEIT",result["rounds"].size(),int(career["day"]))
@@ -1164,6 +1167,8 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 			if day>0: TrainingPlan.observe(person,entry,day)
 			NPCParties.record_ranked(person,int(deltas[id]),day)
+			if not bool(record.get("darknet_contract",false)):
+				MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 			Activity.record(person,day,0,true)
 			Roles.experience(person, str(entry["role"]), 0.45 if bool(entry["won"]) else 0.30)
 			Attributes.practice(person, str(result["map"]), str(entry["role"]), float(entry["rating"]), true,"FACEIT",rounds,day)
@@ -1324,6 +1329,8 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 		TrainingPlan.observe(person,entry,day)
 		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
+		if not bool(record.get("darknet_contract",false)):
+			MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 		Activity.record(person,day,minute)
 		Roles.experience(person, str(row["role"]), 0.45 if bool(entry["won"]) else 0.30)
 		Attributes.practice(person, str(result["map"]), str(row["role"]), float(row["rating"]), true,"FACEIT",result["rounds"].size(),day)

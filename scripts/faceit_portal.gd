@@ -406,6 +406,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		["STATS",words(ui,"Track","Статистика"),Callable(ui,"_show_page").bind("STATS")],
 		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
 		["LIVE",words(ui,"LIVE matches","LIVE · Матчи"),Callable(ui,"_open_live_list")],
+		["FACEIT_MONTHLY",words(ui,"Monthly ladder","Ладдер месяца"),Callable(ui,"_show_page").bind("FACEIT_MONTHLY")],
 		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")],
 		["REPORTS",words(ui,"Reports","Жалобы"),Callable(ui,"_set_faceit_tab").bind("REPORTS")]
 	]
@@ -713,6 +714,10 @@ static func dashboard(ui) -> void:
 	season_link.name = "FaceitSeasonTop20"
 	season_link.disabled = ui.match_busy or ui.activity_busy
 	season_card.add_child(season_link)
+	var monthly_link := orange_button(ui,words(ui,"MONTHLY RACE · $900","ЛАДДЕР МЕСЯЦА · $900"),Callable(ui,"_show_page").bind("FACEIT_MONTHLY"),false)
+	monthly_link.name = "FaceitMonthlyLadder"
+	monthly_link.disabled = ui.match_busy or ui.activity_busy
+	season_card.add_child(monthly_link)
 	var rank_card := panel(ui,strip,words(ui,"SKILL LEVEL","УРОВЕНЬ НАВЫКА"))
 	var elo := int(c["elo"])
 	var rank_line:=HBoxContainer.new()
