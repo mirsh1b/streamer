@@ -374,6 +374,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
 		return false
 	var owner_key := str(p["id"])
+	if str(c.get("darknet_service",{}).get("active",{}).get("client",""))==owner_key: return false
 	if Special.is_identity(owner_key): return false
 	if not established and not Registration.can_pay(c, owner_key):
 		return false

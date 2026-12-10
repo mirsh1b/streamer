@@ -5,6 +5,7 @@ const UISizes = preload("res://scripts/interface_ui.gd")
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
 const Trade = preload("res://scripts/darknet_trade.gd")
+const Service = preload("res://scripts/darknet_service.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -24,6 +25,7 @@ var section := "market"
 var selected := ""
 var page := 0
 var min_elo := 400
+var max_elo := 10000
 var max_price := 10000000
 var needle := ""
 var ascending := false
@@ -57,13 +59,14 @@ func setup(ui: Control) -> void:
 	selected=str(memory.get("selected",""))
 	page=maxi(0,int(memory.get("page",0)))
 	min_elo=int(memory.get("min_elo",400))
+	max_elo=int(memory.get("max_elo",10000))
 	max_price=int(memory.get("max_price",10000000))
 	needle=str(memory.get("needle",""))
 	ascending=bool(memory.get("ascending",false))
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_price":max_price,"needle":needle,"ascending":ascending})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -117,7 +120,7 @@ func _button(parent: Control, value: String, cb: Callable, active: bool = false)
 	return btn
 
 func _nav(parent: Control) -> void:
-	var names := {"market":trn("Рынок аккаунтов","Account market"),"sell":trn("Продать аккаунт","Sell account"),"boost":trn("Буст","Boost"),"boosters":trn("Бустеры","Boosters"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Риски","Risks")}
+	var names := {"market":trn("Рынок аккаунтов","Account market"),"sell":trn("Продать аккаунт","Sell account"),"boost":trn("Буст / дебуст","Boost / deboost"),"boosters":trn("Бустеры","Boosters"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Риски","Risks")}
 	for key in Data.SECTIONS:
 		var btn := _button(parent,str(names[key]),_view.bind(key),section==key)
 		btn.name="DarknetNav_"+key
@@ -147,7 +150,7 @@ func _render() -> void:
 	_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
 	var warning := _box(self,Color("#271116"))
 	_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
-	_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст пока в разработке.","In-game market · 5% fee. Buying transfers account ownership. Boost is not active yet."),12,TEXT)
+	_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст и дебуст: временный аккаунт, выплата за цель.","In-game market · 5% fee. Buying transfers account ownership. Boost and deboost: temporary account, payment on target."),12,TEXT)
 	var wide := size.x>=1000.0 or (size.x<=1.0 and host.get_viewport_rect().size.x>=1200.0)
 	var layout: Container = HBoxContainer.new() if wide else VBoxContainer.new()
 	layout.add_theme_constant_override("separation",12)
@@ -195,6 +198,13 @@ func _market() -> void:
 	elo.value=min_elo
 	elo.prefix="ELO ≥ "
 	row.add_child(elo)
+	var ceiling := SpinBox.new()
+	ceiling.min_value=400
+	ceiling.max_value=10000
+	ceiling.step=50
+	ceiling.value=max_elo
+	ceiling.prefix="ELO ≤ "
+	row.add_child(ceiling)
 	var price := SpinBox.new()
 	price.min_value=1
 	price.max_value=10000000
@@ -209,6 +219,7 @@ func _market() -> void:
 	var apply := _button(row,trn("Применить","Apply"),func():
 		needle=search.text.strip_edges()
 		min_elo=int(elo.value)
+		max_elo=maxi(min_elo,int(ceiling.value))
 		max_price=int(price.value)
 		ascending=sort.selected==1
 		page=0
@@ -217,13 +228,14 @@ func _market() -> void:
 	_button(row,trn("Сбросить","Reset"),func():
 		needle=""
 		min_elo=400
+		max_elo=10000
 		max_price=10000000
 		ascending=false
 		page=0
 		_render())
 	search.text_submitted.connect(func(_value):apply.pressed.emit())
 	var offers := Data.offers(c)
-	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])+" "+str(a["name"])).to_lower().contains(needle.to_lower())))
+	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["elo"])<=max_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])+" "+str(a["name"])).to_lower().contains(needle.to_lower())))
 	if ascending: filtered.reverse()
 	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
@@ -369,46 +381,58 @@ func _sell() -> void:
 	box.add_child(check)
 	var btn := _button(box,trn("Выставить на продажу","Publish listing") if existing.is_empty() else trn("Изменить цену","Change price"),func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0 or (owned.size()==1 and not check.button_pressed)
-	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not v)
+	btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
+	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or not v)
 	if not existing.is_empty():
 		_button(box,trn("Снять объявление","Cancel listing"),_trade.bind("cancel",uid,0))
 	_label(box,trn("Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.","Listing expires after 28 game days. You retain the account until purchase."),12,MUTED)
 
+func _service_action(kind: String, token: String = "") -> void:
+	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var saver := host.get_node_or_null("/root/SaveManager")
+	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"save_career"))
+	notice=trn("Договор сохранён.","Contract saved.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
+	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	_render()
+
 func _boost() -> void:
-	_label(root_body,trn("Буст · заказы","Boost · orders"),26)
+	_label(root_body,trn("Буст и дебуст · работа","Boost and deboost · jobs"),26)
 	var box := _box(root_body)
-	_label(box,trn("Рассчитать заказ на своём аккаунте","Estimate an order for your account"),16)
-	var a := _own_picker(box,Data.own_accounts(c))
-	if not a.is_empty():
-		var current := int(a["elo"])
-		if current<5000:
-			var target := SpinBox.new()
-			target.name="DarknetBoostTarget"
-			target.min_value=current+1
-			target.max_value=mini(5000,current+1000)
-			target.step=1
-			var draft: Dictionary=Data.drafts(c).get("boost",{}).get(str(a["id"]),{})
-			target.value=clampi(int(draft.get("amount",current+100)),current+1,int(target.max_value))
-			target.suffix=" ELO"
-			box.add_child(target)
-			var quote := _label(box,"$ %d"%Data.boost_quote(current,int(target.value)),26,RED)
-			target.value_changed.connect(func(v):quote.text="$ %d"%Data.boost_quote(current,int(v)))
-			var btn := _button(box,trn("Сохранить черновик заказа","Save order draft"),func():_save("boost",str(a["id"]),int(target.value)),true)
-			btn.name="DarknetSaveBoost"
-			btn.disabled=int(a["quote"])<=0
-		else: _label(box,trn("Нет доступного диапазона.","No target range available."),13,MUTED)
-	else: _label(box,trn("Нет своих аккаунтов.","No owned accounts."),13,MUTED)
-	_label(box,trn("Оценка по тарифам плана. Оплата и исполнение не запущены.","Estimate based on planned rates. Payment and execution are not active."),12,MUTED)
-	var orders := _box(root_body)
-	_label(orders,trn("Интерес NPC к заказу буста","NPC boost interest"),16)
-	var rows := Data.boost_interest(c)
-	if rows.is_empty(): _label(orders,trn("Нет активных намерений.","No current intentions."),12,MUTED)
-	for row in rows.slice(0,20):
-		_label(orders,"%s  ·  %s $%d"%[row["buyer"],trn("Бюджет","Budget"),int(row["budget"])])
+	var s := Service.state(c)
+	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
+	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 21 день, комиссия 5%. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплата возвращается NPC.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 21 days, 5% fee. Deboost reduces in-game effort but does not guarantee a loss. Cancellation refunds the NPC."),13,MUTED)
+	var active: Dictionary=s["active"]
+	if not active.is_empty():
+		var p := Service.progress(c)
+		_label(box,"%s · %d → %d ELO · %s"%[active["kind"],active["start"],active["target"],Data.alias(str(active["client"]))],20)
+		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
+		_label(box,trn("К получению $%d","Net payout $%d")%(int(active["escrow"])-Trade.fee(int(active["escrow"]))),22,GREEN)
+		var status := str(p.get("status",""))
+		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended")}.get(status,status)),14,RED if status!="READY" else GREEN)
+		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
+		claim.name="DarknetClaimService"
+		claim.disabled=status!="READY"
+		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_service_action.bind("cancel",""))
+		return
+	var rows := Service.offers(c)
+	_label(box,trn("Доступные заказы: %d","Available jobs: %d")%rows.size(),17)
+	var can_accept: bool = Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT
+	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
+	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
+	for row in rows:
+		var line := _flow(box)
+		_label(line,"%s · %d → %d ELO · $%d"%[row["kind"],row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"]))],14)
+		var btn := _button(line,trn("Принять","Accept"),_service_action.bind("accept",str(row["id"])))
+		btn.name="DarknetAcceptService_"+str(row["id"])
+		btn.disabled=not can_accept
 
 func _boosters() -> void:
-	_empty(trn("Бустеры","Boosters"),trn("Список появится после подключения исполнителей и их репутации. Вымышленные рейтинги и заказы не создаются.","The directory requires the executor and reputation systems. No fabricated ratings or orders."))
+	var box := _box(root_body)
+	_label(box,trn("Моя репутация исполнителя","My executor record"),24)
+	var s := Service.state(c)
+	_label(box,trn("Выполнено: %d · Отменено: %d · Заработано: $%d","Completed: %d · Cancelled: %d · Earned: $%d")%[s["completed"],s["cancelled"],s["earned"]],16)
+	for row in s["history"].slice(0,20):
+		_label(box,"%s · %d → %d ELO · %s · $%d"%[row["kind"],row["start"],row["final_elo"],row["status"],row["paid"]],13)
 
 func _deals() -> void:
 	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)

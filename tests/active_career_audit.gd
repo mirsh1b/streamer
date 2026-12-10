@@ -53,9 +53,12 @@ func _live_segment(start: int, minutes: int, excluded: Array) -> void:
 	live.advance(c,start,minutes,reserved)
 
 func ledger() -> int:
-	var total := int(c["elo"])
-	for p in c["faceit_players"]: total+=int(p["elo"])
+	var total := 0
 	var a := Accounts.state(c)
+	for slot in a["own"]:
+		total+=int(c["elo"]) if slot==a["active"] else int(a["own"][slot]["data"].get("elo",650))
+	for p in c["faceit_players"]:
+		if not bool(p.get("faceit_no_account",false)): total+=int(p["elo"])
 	for alias in a["npc"].values(): total+=int(alias["elo"])
 	return total-int(a["minted_elo"])+int(c.get("faceit_season_clock",{}).get("npc_removed",0))+Generations.ledger_adjustment(c)+own_removed
 

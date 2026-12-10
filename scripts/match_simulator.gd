@@ -81,6 +81,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		counter.fill(0)
 	var career_motivation: float = DynamicCareer.modifier(career)
 	var warmup_bonus := Form.dm_warmup_bonus(career)
+	var service: Dictionary = career.get("darknet_service",{}).get("active",{})
+	var deboost: bool = not service.is_empty() and service.get("kind","")=="DEBOOST" and str(career.get("faceit_accounts",{}).get("active",""))==str(service.get("slot","")) and str(lobby.get("pro_tier","")).is_empty() and lobby.get("ours",[]).any(func(p):return str(p.get("id",""))=="you" and str(p.get("account_id",""))==str(service.get("slot","")))
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	var pro_tier := str(lobby.get("pro_tier",""))
@@ -144,6 +146,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
+		# Fictional deboost contracts reduce effort for this map only. The
+		# normal round engine still determines the winner and conserved Elo.
+		if human and deboost: condition_power -= 32.0
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
 		if tilt>0.0:
 			development=development.duplicate(true)

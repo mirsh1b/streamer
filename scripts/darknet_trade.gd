@@ -28,6 +28,7 @@ static func person(c: Dictionary, owner: String) -> Dictionary:
 static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 	if Moderation.banned(c,owner,day): return false
 	if owner=="you": return true
+	if str(c.get("darknet_service",{}).get("active",{}).get("client",""))==owner: return false
 	if not owner.begins_with("npc_") or owner.trim_prefix("npc_").contains("_") or Special.is_identity(owner): return false
 	var p := person(c,owner)
 	return not p.is_empty() and not p.has("retired_day") and not Anti.protected_identity(p) and str(p.get("career_life",{}).get("club","")).is_empty()
@@ -94,6 +95,7 @@ static func fee(price: int) -> int:
 	return ceili(float(price)*FEE_PERCENT/100.0)
 
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
+	if owner=="you" and not c.get("darknet_service",{}).get("active",{}).is_empty(): return false
 	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
 	var a:=find(c,owner,uid)
 	if a.is_empty() or a["locked"]: return false
@@ -211,6 +213,7 @@ static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expect
 	var row: Dictionary=state(c)["listings"].get(uid,{})
 	if row.is_empty(): return false
 	var seller:=str(row["seller"])
+	if seller=="you" and not c.get("darknet_service",{}).get("active",{}).is_empty(): return false
 	var price:=int(row["price"])
 	if price<1 or price>MAX_PRICE or (expected_price>=0 and price!=expected_price) or day-int(row["day"])>=EXPIRY: return false
 	if seller=="you" and inventory(c,seller).size()==1 and not bool(row.get("last_confirmed",false)): return false
@@ -296,6 +299,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for p in c.get("faceit_players",[]):
 		if not bool(p.get("faceit_no_account",false)) or str(p["id"]) in excluded: continue
 		var owner:=str(p["id"])
+		if not eligible(c,owner,day): continue
 		var r: Dictionary=p.get("faceit_reentry",{})
 		if day<int(r.get("next_day",day)) or r.get("decision")=="QUIT": continue
 		var roll:=posmod(hash(owner+"/reentry/"+str(day)),100)
@@ -338,7 +342,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 			if not can_purchase(c,str(owner),str(uid),day): continue
 			var a:=find(c,str(lot["seller"]),str(uid))
 			var diff:=absi(int(a["data"]["elo"])-int(intent.get("target_elo",650)))
-			if diff<gap:
+			if diff<=int(intent.get("max_gap",100000)) and diff<gap:
 				gap=diff
 				best=str(uid)
 		if not best.is_empty() and purchase(c,str(owner),best,day): completed+=1

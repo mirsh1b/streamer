@@ -63,6 +63,8 @@ static func retirement_probability(age: int, professional: bool, skill: float) -
 
 static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	var result := {}
+	var client := str(c.get("darknet_service",{}).get("active",{}).get("client",""))
+	if not client.is_empty(): result[client]=true
 	for id in external:
 		result[Accounts.owner_id(str(id))] = true
 	# Do not retire a person in an active DM session, human match or duel.
@@ -180,7 +182,7 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
 	s["retired"][id] = p.duplicate(true)
 	s["retired_count"] = int(s["retired_count"]) + 1
-	s["elo_removed"] = int(s["elo_removed"]) + int(p["elo"])
+	s["elo_removed"] = int(s["elo_removed"]) + (0 if bool(p.get("faceit_no_account",false)) else int(p["elo"]))
 	var accounts := Accounts.state(c)
 	for alias_id in accounts["npc"].keys():
 		var alias: Dictionary = accounts["npc"][alias_id]

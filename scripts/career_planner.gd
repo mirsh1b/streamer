@@ -154,6 +154,10 @@ static func _rest(c: Dictionary, advance: Callable) -> void:
 # Advance one bounded activity or wait. All mutations run on the main thread.
 # The same calendar, match engine, settlement and training paths are used manually.
 static func step(c: Dictionary, advance: Callable) -> String:
+	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
+	if not service.is_empty() and (int(c.get("day",1))>int(service.get("deadline",0)) or Calendar.Moderation.banned(c,"you")):
+		var jobs = load("res://scripts/darknet_service.gd")
+		jobs.close(c,false)
 	var s := Calendar.state(c)
 	var day := int(c["day"])
 	var minute := int(s["minute"])
