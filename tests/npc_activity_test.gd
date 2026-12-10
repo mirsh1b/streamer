@@ -131,5 +131,44 @@ func _initialize() -> void:
 	assert(recovered<=before_recovery)
 	A.recover_break(copy,leave_day,at)
 	assert(float(Form.ensure(copy)["fatigue"])==recovered)
+	# Weekly activity is a property of the calendar, not a save/load reroll.
+	assert(A.weekday(1)==0 and A.weekday(6)==5 and A.weekday(7)==6 and A.weekday(8)==0)
+	assert(A.cup_start_on_or_after(3)==4 and A.cup_start_on_or_after(18)==18)
+	var schedule_c := {"day":1,"tournaments":{"next_start":1000,"events":[],"archive":[]}}
+	var weekday_pairs := 0
+	var weekend_pairs := 0
+	for d in range(1,29):
+		var fixtures := A.regular_fixtures(schedule_c,d)
+		var used := {}
+		for fixture in fixtures:
+			var first := str(fixture["tag"])
+			var second := str(fixture["opponent"])
+			assert(first!=second and not used.has(first) and not used.has(second))
+			assert(A.regular_opponent(first,d)==second and A.regular_opponent(second,d)==first)
+			assert(A.regular_fixture(schedule_c,d,first)["opponent"]==second)
+			used[first]=true
+			used[second]=true
+		if A.weekend(d): weekend_pairs+=fixtures.size()
+		else: weekday_pairs+=fixtures.size()
+	assert(weekday_pairs>0 and weekend_pairs==2*weekday_pairs)
+	schedule_c["tournaments"]["next_start"]=4
+	for d in range(4,8): assert(A.regular_fixtures(schedule_c,d).is_empty())
+	var weekday_intents := 0
+	var weekend_intents := 0
+	var weekday_quota := 0
+	var weekend_quota := 0
+	for i in range(500):
+		var candidate := {"id":"weekend_probe_%04d"%i,"skill":45.0,"development":{"age":24}}
+		for d in range(1,15):
+			var quota := A.daily_limit(candidate,d)
+			if A.weekend(d): weekend_quota+=quota
+			else: weekday_quota+=quota
+			for hour in [10,14,18,22]:
+				if A.wants_ranked(candidate,d,hour*60):
+					if A.weekend(d): weekend_intents+=1
+					else: weekday_intents+=1
+	assert(weekend_quota*10>weekday_quota*4)
+	assert(weekend_intents*10>weekday_intents*4)
+	print("WEEKLY: weekday intents=",weekday_intents," weekend intents=",weekend_intents," weekday quota=",weekday_quota," weekend quota=",weekend_quota," club rounds=",weekday_pairs,"/",weekend_pairs)
 	print("PASS: shared daily limits, cooldown, professional schedule, cup reserve, persistence.")
 	quit()

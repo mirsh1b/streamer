@@ -24,7 +24,7 @@ static func build(ui) -> void:
 	Design.metric(ui,metrics,"TITLES",str(s["player_titles"]),Design.GOLD)
 	Design.metric(ui,metrics,_loc(ui,"PERSONAL PRIZE","ЛИЧНЫЕ ПРИЗОВЫЕ"),"$%d" % int(s["player_prize"]),Design.GREEN)
 	Design.metric(ui,metrics,_loc(ui,"NEXT EVENT DAY","ДЕНЬ ТУРНИРА"),str(Cups.upcoming(c)),Design.CYAN)
-	_line(ui, overview, _loc(ui,"Cups and regular club fixtures run at 18:00. Regular maps on Monday and Thursday, plus every third Sunday, outside cup days.","Кубки и официальные встречи клуба проходят в 18:00. Регулярные карты — по понедельникам и четвергам, а также каждое третье воскресенье вне кубковых дней."), Design.MUTED)
+	_line(ui, overview, _loc(ui,"Cups and regular club fixtures run at 18:00. Regular rounds are Wednesday, Saturday and Sunday outside cup days; new cups finish on Sunday.","Кубки и официальные встречи клуба проходят в 18:00. Регулярные туры — в среду, субботу и воскресенье вне кубковых дней; новые кубки завершаются в воскресенье."), Design.MUTED)
 	var day := int(c["day"])
 	for offset in range(15):
 		var fixture := Cups.Activity.regular_fixture(c,day+offset)

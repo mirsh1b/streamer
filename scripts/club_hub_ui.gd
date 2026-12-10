@@ -181,6 +181,16 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 static func events(ui,parent: Control,tag: String,archive: bool) -> void:
 	var state := Cups.state(ui.career)
 	var count := 0
+	var today := int(ui.career.get("day",1))
+	for offset in range(15):
+		var day := today+offset
+		if day<=int(state["last_day"]): continue
+		var fixture := Cups.Activity.regular_fixture(ui.career,day,tag)
+		if fixture.is_empty(): continue
+		var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+		line(ui,parent,loc(ui,"Ближайший тур: %s · день %d · 18:00 · %s","Next round: %s · day %d · 18:00 · %s")%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],D.CYAN)
+		count+=1
+		break
 	for e in state["events"]:
 		if tag not in e.get("teams",[]): continue
 		count+=1
