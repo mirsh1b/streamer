@@ -110,6 +110,41 @@ static func verify() -> void:
 	var ties := {"rows":{"a":{"id":"a","elo":30,"wins":2,"played":3},"b":{"id":"b","elo":30,"wins":3,"played":4},"c":{"id":"c","elo":30,"wins":6,"played":8},"d":{"id":"d","elo":31,"wins":0,"played":5}}}
 	assert(Monthly.standings(ties).map(func(row): return row["id"])==["d","c","b","a"])
 	print("PASS: monthly Elo, ranked only, complete rounds, calendar/leap month, top-five wallets, total $600, save/load, old saves, lifetime unchanged")
+	verify_permanent_archive()
+
+static func verify_permanent_archive() -> void:
+	var c := Data.fresh_career()
+	c["skin_market"] = {"npc":{"archive_npc":{"balance":0,"prizes":0}}}
+	var s := Monthly.state(c)
+	var first: Dictionary = {}
+	var total := 0
+	var participated := 0
+	for i in range(30):
+		var day := int(c["day"])
+		if i%5!=2:
+			Monthly.record(c,_result(day,true),"you","Rookie","archive_npc","Archive Rival")
+			participated += 1
+			total += 250
+		c["day"] = Dates.month_bounds(day).y+1
+		Monthly.sync(c)
+		assert(s["archives"].size()==i+1)
+		if i==0: first=s["archives"][0].duplicate(true)
+	assert(s["archives"].back()==first,"Oldest season must survive all later seasons")
+	assert(int(first["awards"]["you"])==250 and int(first["paid_days"]["you"])==int(first["closed_day"]))
+	var before := JSON.stringify(c)
+	var stats := Monthly.progress(s)
+	assert(int(stats["best_rank"])==1 and int(stats["top_five"])==participated)
+	assert(int(stats["played"])==participated and int(stats["wins"])==participated and int(stats["earned"])==total)
+	assert(stats["months"].size()==30 and int(stats["months"][2]["rank"])==0)
+	assert(JSON.stringify(c)==before,"Reading progress must never mutate saves")
+	var restored: Dictionary=JSON.parse_string(before)
+	Monthly.sync(restored)
+	assert(JSON.stringify(restored)==JSON.stringify(JSON.parse_string(before)))
+	assert(int(Pro.state(restored)["balance"])==total)
+	var old := first.duplicate(true)
+	old.erase("awards")
+	assert(Monthly.archived_prize(old,1)==250)
+	print("PASS: 30 permanent seasons, immutable oldest snapshot, inactive gaps, read-only progress, frozen prizes, JSON reload")
 
 func _initialize() -> void:
 	verify()

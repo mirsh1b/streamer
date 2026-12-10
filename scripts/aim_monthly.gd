@@ -5,7 +5,6 @@ const Dates = preload("res://scripts/career_dates.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
 const PRIZES := [250,150,100,60,40]
 const FUND := 600
-const ARCHIVE_LIMIT := 12
 
 static func _new_month(day: int) -> Dictionary:
 	var bounds := Dates.month_bounds(day)
@@ -63,6 +62,11 @@ static func _settle_pending(c: Dictionary,s: Dictionary,day: int) -> void:
 		var amount := int(award["amount"])
 		if not _credit(c,id,amount,day): continue
 		s["earned"][id] = int(s["earned"].get(id,0))+amount
+		for month in s["archives"]:
+			if "%d:%s"%[int(month["start"]),id]!=str(key): continue
+			if not month.get("paid_days") is Dictionary: month["paid_days"] = {}
+			month["paid_days"][id] = day
+			break
 		pending.erase(key)
 
 static func sync(c: Dictionary,day: int = -1) -> Dictionary:
@@ -72,15 +76,16 @@ static func sync(c: Dictionary,day: int = -1) -> Dictionary:
 	var finished: Dictionary = {}
 	if today>int(active["end"]):
 		var rows := standings(active)
-		var snapshot := {"start":active["start"],"end":active["end"],"tracked_from":active["tracked_from"],"matches":active["matches"],"rows":rows.duplicate(true),"fund":0}
+		var snapshot := {"start":active["start"],"end":active["end"],"tracked_from":active["tracked_from"],"matches":active["matches"],"rows":rows.duplicate(true),"fund":0,"awards":{},"paid_days":{},"closed_day":today}
 		for i in range(mini(PRIZES.size(),rows.size())):
 			var id := str(rows[i]["id"])
 			var amount: int = PRIZES[i]
 			snapshot["fund"] = int(snapshot["fund"])+amount
+			snapshot["awards"][id] = amount
 			s["pending"]["%d:%s"%[int(active["start"]),id]] = {"id":id,"amount":amount}
 		s["archives"].push_front(snapshot)
 		finished = snapshot
-		while s["archives"].size()>ARCHIVE_LIMIT: s["archives"].pop_back()
+		# Final standings are permanent career history, including empty months.
 		# Advance the period once, then settle the persistent award queue. Save/load
 		# stores both the month and all wallet changes in the same career dictionary.
 		s["active"] = _new_month(today)
@@ -133,3 +138,38 @@ static func own_rank(rows: Array) -> int:
 
 static func prize(rank: int) -> int:
 	return int(PRIZES[rank-1]) if rank>0 and rank<=PRIZES.size() else 0
+
+# Older snapshots were saved before explicit award amounts were stored. Their
+# historical prize schedule was fixed at these amounts; never infer matches.
+static func archived_prize(month: Dictionary,rank: int) -> int:
+	var rows: Array = month.get("rows",[])
+	if rank<1 or rank>rows.size(): return 0
+	if month.get("awards") is Dictionary:
+		return int(month["awards"].get(str(rows[rank-1]["id"]),0))
+	return int([250,150,100,60,40][rank-1]) if rank<=5 else 0
+
+static func personal_month(month: Dictionary) -> Dictionary:
+	var ranks: Array = month.get("rows",[])
+	var rank := own_rank(ranks)
+	var data: Dictionary = ranks[rank-1] if rank>0 else {}
+	return {"start":int(month["start"]),"rank":rank,"elo":int(data.get("elo",0)),"played":int(data.get("played",0)),"wins":int(data.get("wins",0)),"losses":int(data.get("losses",0)),"prize":archived_prize(month,rank)}
+
+static func progress(s: Dictionary) -> Dictionary:
+	var months: Array = []
+	var best_rank := 0
+	var best_elo := 0
+	var top_five := 0
+	var played := 0
+	var wins := 0
+	var archives: Array = s.get("archives",[])
+	for i in range(archives.size()-1,-1,-1):
+		var entry := personal_month(archives[i])
+		months.append(entry)
+		var rank := int(entry["rank"])
+		if rank>0:
+			best_rank = rank if best_rank==0 else mini(best_rank,rank)
+			best_elo = maxi(best_elo,int(entry["elo"]))
+			top_five += int(rank<=5)
+		played += int(entry["played"])
+		wins += int(entry["wins"])
+	return {"months":months,"best_rank":best_rank,"best_elo":best_elo,"top_five":top_five,"played":played,"wins":wins,"earned":int(s.get("earned",{}).get("you",0))}
