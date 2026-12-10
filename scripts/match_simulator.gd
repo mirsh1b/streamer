@@ -144,7 +144,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
-		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(career.get("day",1)))
+		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
 		if tilt>0.0:
 			development=development.duplicate(true)
 			var temporary: Dictionary = development["attributes"]
