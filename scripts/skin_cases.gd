@@ -104,9 +104,10 @@ static func account_inventory(c: Dictionary) -> Array:
 	var s: Dictionary=c.get("skin_market",{})
 	var uid := account_uid(c)
 	if uid.is_empty(): return []
+	if uid=="faceit_you_main": return s.get("own",[])
 	if not s.get("account_items") is Dictionary: s["account_items"]={}
 	var items: Dictionary=s["account_items"]
-	items["faceit_you_main"]=s.get("own",[])
+	items.erase("faceit_you_main")
 	if not items.get(uid) is Array: items[uid]=[]
 	return items[uid]
 
