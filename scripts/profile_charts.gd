@@ -75,15 +75,40 @@ func _radar() -> void:
 
 func _gauge() -> void:
 	var value := clampf(values[0] if not values.is_empty() else 0.0, 0.0, 100.0)
-	var center := Vector2(size.x * 0.5, 39)
-	var radius := maxf(5.0, minf(29.0, size.x * 0.38))
-	var start := PI * 0.76
-	var sweep := PI * 1.48
-	draw_arc(center, radius, start, start + sweep, 48, GRID, 6, true)
+	var center := Vector2(size.x * 0.5, 35.0)
+	var radius := maxf(5.0, minf(28.0, (size.x - 12.0) * 0.5))
+	var thickness := minf(5.5, radius * 0.24)
+	var start := PI * 0.75
+	var sweep := PI * 1.5
+	var track := Color("#435264")
+	# Rounded ends and a quiet, inset dial keep the three gauges readable at 720p.
+	draw_circle(center, maxf(1.0, radius - thickness - 1.0), Color("#1b2430"), true, -1.0, true)
+	draw_arc(center, radius, start, start + sweep, 64, track, thickness, true)
+	for angle in [start, start + sweep]:
+		draw_circle(center + Vector2.from_angle(angle) * radius, thickness * 0.5, track, true, -1.0, true)
 	if value > 0.0:
-		draw_arc(center, radius, start, start + sweep * value / 100.0, 48, gauge_color, 6, true)
-	_center_text(str(roundi(value)), center + Vector2(0, 5), 18, gauge_color)
-	_center_text(captions[0] if not captions.is_empty() else "", Vector2(center.x, 79), 10, MUTED)
+		var end := start + sweep * value / 100.0
+		draw_arc(center, radius, start, end, 64, gauge_color, thickness, true)
+		for angle in [start, end]:
+			draw_circle(center + Vector2.from_angle(angle) * radius, thickness * 0.5, gauge_color, true, -1.0, true)
+	var font := ThemeDB.fallback_font
+	var number := str(roundi(value))
+	var font_size := clampi(roundi(radius * 0.78), 9, 22)
+	var unit_size := maxi(8, roundi(font_size * 0.52))
+	while font_size > 8 and font.get_string_size("100", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + font.get_string_size("%", HORIZONTAL_ALIGNMENT_LEFT, -1, unit_size).x + 1.0 > (radius - thickness) * 2.0:
+		font_size -= 1
+		unit_size = maxi(8, roundi(font_size * 0.52))
+	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var unit_width := font.get_string_size("%", HORIZONTAL_ALIGNMENT_LEFT, -1, unit_size).x
+	var left := center.x - (number_width + unit_width + 1.0) * 0.5
+	var baseline := center.y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+	draw_string(font, Vector2(left, baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
+	draw_string(font, Vector2(left + number_width + 1.0, baseline), "%", HORIZONTAL_ALIGNMENT_LEFT, -1, unit_size, Color("#a4b1bf"))
+	var caption := captions[0] if not captions.is_empty() else ""
+	var caption_size := 12
+	while caption_size > 8 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, caption_size).x > size.x - 4.0:
+		caption_size -= 1
+	_center_text(caption, Vector2(center.x, 79.0), caption_size, Color("#a4b1bf"))
 
 func _trend() -> void:
 	if values.is_empty():
