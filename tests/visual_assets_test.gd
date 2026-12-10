@@ -2,6 +2,7 @@ extends SceneTree
 
 const Art = preload("res://scripts/visual_assets.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
+const Studio = preload("res://scripts/studio_art.gd")
 const SiteArt = preload("res://scripts/browser_site_art.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 const Cache = preload("res://scripts/texture_cache.gd")
@@ -10,6 +11,16 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 
 func _initialize() -> void:
+	var studio_hashes := {}
+	for key in Studio.SHAPE:
+		var picture := Studio.texture(key)
+		assert(picture!=null and picture.get_size()==Vector2(288,156),key)
+		assert(Studio.texture(key)==picture)
+		var digest := picture.get_image().get_data().hex_encode().sha256_text()
+		assert(not studio_hashes.has(digest),key)
+		studio_hashes[digest]=true
+	assert(studio_hashes.size()==9)
+	print("PASS: nine original studio illustrations and fixed texture cache")
 	var drill_hashes := {}
 	for kind in VisualKit.TINTS:
 		var artwork := VisualKit.texture(kind)

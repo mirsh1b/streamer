@@ -9,6 +9,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const D = preload("res://scripts/cyber_design.gd")
 const UI = preload("res://scripts/interface_ui.gd")
+const Studio = preload("res://scripts/studio_art.gd")
 
 static func loc(ui, ru: String, en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -68,6 +69,7 @@ static func build(ui) -> void:
 	line(ui,title,str(selected["name"]),D.WHITE,23 if compact else 30)
 	line(ui,title,loc(ui,"Рейтинг команды %d · Место #%d","Team rating %d · Rank #%d")%[selected["rating"],selected["rank"]],D.MUTED,15)
 	if signed: line(ui,title,loc(ui,"Ваш клуб","Your club"),D.GREEN)
+	if not compact and D.width(ui)>=900.0: Studio.art(identity,"CLUB",Vector2(134,72))
 	var metrics := GridContainer.new()
 	metrics.columns = 4 if D.width(ui)>=680.0 else 2
 	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -106,13 +108,19 @@ static func build(ui) -> void:
 				roster.add_child(grid)
 				for p in starters:
 					var tile := D.accent_card(ui,grid,"","",accent)
-					var picture := Art.view(Art.account_avatar(c,str(p["id"])),Vector2(84,84))
+					var frame := tile.get_parent().get_parent() as PanelContainer
+					frame.add_theme_stylebox_override("panel",Studio.surface(accent,Color("#121c28"),true))
+					var extent := 96.0 if D.width(ui)>=1150.0 else 84.0
+					var picture := Art.view(Art.account_avatar(c,str(p["id"])),Vector2(extent,extent))
 					picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 					tile.add_child(picture)
 					var link: Button = ui._profile_button(str(p["id"]),str(p["name"]),22,100)
+					link.alignment=HORIZONTAL_ALIGNMENT_CENTER
 					tile.add_child(link)
 					line(ui,tile,ui._t(str(p.get("role",p.get("preferred_role","")))),accent)
-					line(ui,tile,"%d ELO · %.1f OVR"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true)))],D.WHITE)
+					var stats := D.row(tile,true,4)
+					D.metric(ui,stats,"ELO",str(int(p.get("elo",0))),D.CYAN)
+					D.metric(ui,stats,"OVR","%.1f"%Attributes.overall(Attributes.ensure(p.duplicate(true))),D.GOLD)
 					if bool(p.get("medical_standin",false)): line(ui,tile,loc(ui,"Замена","Stand-in"),D.GOLD)
 			line(ui,roster,loc(ui,"Игроков на контракте: %d · Касса: $%d","Contracted players: %d · Cash: $%d")%[finance.get("roster",[]).size()+int(signed),int(finance.get("cash",0))])
 			if not compact:

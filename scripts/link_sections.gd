@@ -8,6 +8,7 @@ const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
 const LinkVisuals = preload("res://scripts/link_visuals.gd")
+const Studio = preload("res://scripts/studio_art.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
@@ -168,7 +169,7 @@ static func emblem(parent: Control, initials: String, tint: Color, extent: int =
 	frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var skin := style(tint.darkened(0.78),tint.darkened(0.40))
+	var skin := Studio.surface(tint,tint.darkened(0.78),true)
 	skin.set_corner_radius_all(10)
 	skin.content_margin_left=0
 	skin.content_margin_right=0
@@ -235,9 +236,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var body := panel(row,Color("#151a26"),1.55)
 	var channel_header := HBoxContainer.new()
 	body.add_child(channel_header)
-	var channel_mark := Art.view(LinkVisuals.icon("COMMUNITY"),Vector2(23,23))
-	channel_mark.modulate=PURPLE
-	channel_header.add_child(channel_mark)
+	Studio.art(channel_header,"LINK",Vector2(62,34))
 	var heading := label(channel_header,names[channel],22)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(channel_header,selected,PURPLE)
@@ -426,7 +425,7 @@ static func hq(ui, parent: Control) -> void:
 	head.add_theme_constant_override("separation",12)
 	hero.add_child(head)
 	if not tag.is_empty(): head.add_child(Art.view(Art.logo(tag),Vector2(62,62)))
-	else: emblem(head,"5v5",CYAN,60)
+	else: Studio.art(head,"HQ",Vector2(94,52))
 	var team_copy := VBoxContainer.new()
 	team_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(team_copy)
@@ -494,6 +493,7 @@ static func lfg(ui, parent: Control) -> void:
 	label(side,loc(ui,"Быстрый поиск","Quick search"),20)
 	var top := HBoxContainer.new()
 	body.add_child(top)
+	Studio.art(top,"LFG",Vector2(76,42))
 	var title := label(top,"UNDERGROUND",25)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(top,"LFG / FACEIT",RED)

@@ -10,6 +10,7 @@ const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Age = preload("res://scripts/player_age_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const UI = preload("res://scripts/interface_ui.gd")
+const Studio = preload("res://scripts/studio_art.gd")
 const ORANGE := Color("#ff8b45")
 const BLUE := Color("#69c8e8")
 const WHITE := Color("#eef1f5")
@@ -311,6 +312,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var final := bool(g.get("finished",false))
 	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
 	var metadata := row(main,6)
+	Studio.art(metadata,"LIVE",Vector2(48,26))
 	text(ui,metadata,status+"  ·  "+str(lobby["map"])+"  ·  BO1 / "+MatchFormat.label(MatchFormat.version_of(result)),13,MUTED if final else ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var hint := text(ui,metadata,loc(ui,"Сыграно раундов: %d","Rounds played: %d")%rounds.size(),12,MUTED)
 	hint.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -321,7 +323,10 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var side_key := "ours" if side==0 else "theirs"
 		var lead: Dictionary=lobby[side_key][0]
 		if side==1:
-			var score_text := text(ui,score,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],42,WHITE,true)
+			var score_frame := PanelContainer.new()
+			score_frame.add_theme_stylebox_override("panel",Studio.surface(ORANGE if not final else MUTED,Color("#1e2026"),true))
+			score.add_child(score_frame)
+			var score_text := text(ui,score_frame,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],42,WHITE,true)
 			score_text.name="LiveScoreValue"
 			score_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			score_text.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -358,9 +363,12 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		tile.custom_minimum_size=Vector2(24,24)
 		tile.add_theme_font_size_override("font_size",11)
 		tile.add_theme_color_override("font_color",WHITE)
-		var border := WHITE if int(r["number"])==int(inspected.get("number",0)) else (ORANGE if a_won else BLUE)
+		var chosen := int(r["number"])==int(inspected.get("number",0))
+		var border := WHITE if chosen else (ORANGE if a_won else BLUE)
 		var fill := Color("#603719") if a_won else Color("#164354")
-		tile.add_theme_stylebox_override("normal",UI.surface(fill,border,3))
+		var tile_skin := UI.surface(fill,border,5)
+		tile_skin.border_width_bottom=3 if chosen else 1
+		tile.add_theme_stylebox_override("normal",tile_skin)
 		tile.add_theme_stylebox_override("hover",UI.surface(fill.lightened(0.2),WHITE,3))
 		tile.add_theme_stylebox_override("pressed",UI.surface(fill.lightened(0.15),WHITE,3))
 		tile.tooltip_text="%d:%d · %s"%[int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)]
