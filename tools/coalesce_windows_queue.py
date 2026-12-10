@@ -1,4 +1,4 @@
-"""Remove only obsolete, never-started automatic Windows build requests."""
+"""Remove obsolete automatic Windows requests without interrupting active jobs or valid exports."""
 import argparse
 import json
 import os
@@ -46,6 +46,24 @@ def untouched_jobs(payload):
                     and not j.get("conclusion") for j in jobs))
 
 
+def discardable_jobs(payload):
+    if untouched_jobs(payload):
+        return True
+    jobs = payload.get("jobs")
+    if not isinstance(jobs, list) or payload.get("total_count") != len(jobs):
+        return False
+    # Older workflows can remain queued even after their export failed. Their
+    # remaining tests cannot produce a releasable EXE. Preserve successful
+    # exports and any active job, and keep the original logs and artifacts.
+    exports = [j for j in jobs if j.get("name") == "export"]
+    if len(exports) != 1 or exports[0].get("status") != "completed" or exports[0].get("conclusion") not in {
+            "failure", "cancelled", "timed_out", "startup_failure"}:
+        return False
+    return all((j.get("status") == "completed" and j.get("conclusion")) or
+               (j.get("status") in NOT_STARTED and not j.get("started_at") and not j.get("conclusion"))
+               for j in jobs)
+
+
 def reconcile(rows, repo, get, compare, cancel, apply=False, log=print):
     keep, old = plan(rows, repo)
     if keep is None:
@@ -62,7 +80,7 @@ def reconcile(rows, repo, get, compare, cancel, apply=False, log=print):
                 continue
             if compare(candidate["head_sha"], keep["head_sha"]) not in {"ahead", "identical"}:
                 continue
-            if not untouched_jobs(get(candidate["id"], jobs=True)):
+            if not discardable_jobs(get(candidate["id"], jobs=True)):
                 continue
             # Recheck both runs immediately before cancellation. GitHub has no
             # atomic compare-and-cancel API, so never select an active run.

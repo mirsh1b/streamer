@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock
-from coalesce_windows_queue import PATH, plan, reconcile, untouched_jobs
+from coalesce_windows_queue import PATH, plan, reconcile, untouched_jobs, discardable_jobs
 
 REPO = "owner/game"
 
@@ -75,6 +75,22 @@ class QueueTests(unittest.TestCase):
             count, cancel = self.execute(**kwargs)
             self.assertEqual(count, 0)
             cancel.assert_not_called()
+
+    def test_failed_export_can_be_pruned_but_successful_export_is_protected(self):
+        for conclusion, expected in (("failure", 1), ("cancelled", 1), ("timed_out", 1), ("success", 0), ("skipped", 0)):
+            jobs = [{"name": "export", "status": "completed", "conclusion": conclusion},
+                    {"name": "linux-validation", "status": "queued"}]
+            count, cancel = self.execute(jobs={"jobs": jobs, "total_count": len(jobs)})
+            self.assertEqual(count, expected)
+            self.assertEqual(cancel.call_count, expected)
+
+    def test_failed_export_with_active_or_uncertain_jobs_is_protected(self):
+        failed = {"name": "export", "status": "completed", "conclusion": "failure"}
+        for other in ({"status": "in_progress"}, {"status": "queued", "started_at": "2026-01-01"},
+                      {"status": "completed"}, {"status": "unknown"}):
+            self.assertFalse(discardable_jobs({"jobs": [failed, other], "total_count": 2}))
+        self.assertFalse(discardable_jobs({"jobs": [failed], "total_count": 2}))
+        self.assertFalse(discardable_jobs({"jobs": [failed, failed], "total_count": 2}))
 
     def test_rechecks_run_after_jobs_query(self):
         old_reads = 0
