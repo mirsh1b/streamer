@@ -87,7 +87,7 @@ static func _category(ui, key: String) -> String:
 	match key:
 		"PERSONAL": return _t(ui,"МОЯ КАРЬЕРА","MY CAREER")
 		"CONTACTS": return _t(ui,"ЗНАКОМЫЕ","CONTACTS")
-		"SCENE": return _t(ui,"ПРО-СЦЕНА","PRO SCENE")
+		"SCENE": return _t(ui,"МИР CS2","CS2 WORLD")
 		"SAVED": return _t(ui,"СОХРАНЁННОЕ","SAVED")
 		"UNREAD": return _t(ui,"НОВОЕ","UNREAD")
 		"ARCHIVE": return _t(ui,"АРХИВ","ARCHIVE")
@@ -261,78 +261,209 @@ static func _save_story(ui,row: Dictionary) -> void:
 	else: ui.set_meta("news_notice",_t(ui,"Лимит сохранённых новостей — 50.","Saved stories limit: 50."))
 	ui._show_page("NEWS")
 
-static func _article(ui, parent: Control, row: Dictionary, hero: bool) -> void:
-	var box: VBoxContainer = ui._card(parent,"","",0)
-	box.name = "NewsHero" if hero else "NewsArticle"
-	if hero:
-		(box.get_parent().get_parent() as PanelContainer).add_theme_stylebox_override("panel",ui._make_style(Color("#18212b"),ORANGE.darkened(0.35),8))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation",12)
-	box.add_child(line)
-	var size := Vector2(180,108) if hero else Vector2(52,52)
+static func _news_color(row: Dictionary) -> Color:
+	match str(row["category"]):
+		"PERSONAL": return Color("#c0f36b")
+		"CONTACTS": return Color("#83c8ff")
+		_: return Color("#e4ae72")
+
+static func _stamp(ui,row: Dictionary) -> String:
+	var day := int(row.get("day",0))
+	if day>0:
+		var age := int(ui.career.get("day",1))-day
+		if age==0: return _t(ui,"Сегодня","Today")
+		if age==1: return _t(ui,"Вчера","Yesterday")
+		return _t(ui,"День %d","Day %d")%day
+	if row["source"]=="YEAR": return str(row["data"].get("year",""))
+	return _t(ui,"Без даты","Undated")
+
+static func _thumb(ui,row: Dictionary,dimensions: Vector2) -> Control:
 	var tex: Texture2D = null
-	var portrait := bool(row.get("profile",false))
-	if portrait: tex = Art.portrait(str(row["id"]))
-	elif row["source"] in ["MATCH","NPC_MATCH"] and row["data"].has("map"): tex = Art.map_art(str(row["data"].get("map","MIRAGE")))
-	if tex != null:
-		var picture := Art.view(tex,Vector2(120,108) if hero and portrait else size)
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if portrait else TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		line.add_child(picture)
-	var copy := VBoxContainer.new()
-	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copy.add_theme_constant_override("separation",4)
-	line.add_child(copy)
-	var stamp := _t(ui,"День %d","Day %d")%int(row["day"]) if int(row["day"])>0 else (_t(ui,"Матч №%d","Match #%d")%int(row["order"]) if row["source"]=="MATCH" else (str(row["data"].get("year","")) if row["source"]=="YEAR" else _t(ui,"Без даты","Undated")))
-	var kicker := ui._label((_t(ui,"ГЛАВНОЕ  ·  ","FEATURED  ·  ") if hero else "")+("●  " if not Data.read(ui.career,str(row["key"])) else "")+_category(ui,row["category"])+"  ·  "+stamp,11,GREEN if row["category"]!="SCENE" else ORANGE,true) as Label
-	kicker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	copy.add_child(kicker)
-	var title := ui._label(_title(ui,row),23 if hero else 15,ui.TEXT,true) as Label
+	if bool(row.get("profile",false)): tex = Art.portrait(str(row.get("id","")))
+	elif row["source"] in ["MATCH","NPC_MATCH","RIVAL"] and row["data"].has("map"):
+		tex = Art.map_art(str(row["data"]["map"]))
+	if tex!=null: return Art.view(tex,dimensions)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = dimensions
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",UI.surface(Design.ALT,Design.LINE,6))
+	var glyphs := {"MATCH":"CS","NPC_MATCH":"CS","RIVAL":"VS","MAIL":"@","DM":"DM","TRANSFER":"↔","CUP":"★","YEAR":"#","MUSEUM":"★"}
+	var glyph: Label = ui._label(str(glyphs.get(row["source"],"NR")),18,_news_color(row),true)
+	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(glyph)
+	return panel
+
+static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
+	var data: Dictionary = row["data"]
+	var entries: Array = []
+	match str(row["source"]):
+		"MATCH","NPC_MATCH","RIVAL":
+			for pair in [["kills","K"],["deaths","D"],["assists","A"]]:
+				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"DM":
+			for pair in [["days",_t(ui,"Дни","Days")],["wins",_t(ui,"Победы","Wins")],["losses",_t(ui,"Поражения","Losses")]]:
+				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"YEAR": entries.append([_t(ui,"Место","Rank"),"#%d"%int(data.get("rank",0))])
+		"CUP":
+			if not str(data.get("tier","")).is_empty(): entries.append([_t(ui,"Уровень","Tier"),str(data["tier"])])
+			if data.has("rating") and float(data["rating"])>0: entries.append(["MVP RTG","%.2f"%float(data["rating"])])
+	if entries.is_empty(): return
+	var metrics := HFlowContainer.new()
+	metrics.add_theme_constant_override("h_separation",6)
+	parent.add_child(metrics)
+	for pair in entries:
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size.x = 78
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_stylebox_override("panel",UI.surface(Design.ALT,Design.LINE,5))
+		metrics.add_child(cell)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation",0)
+		cell.add_child(column)
+		var value: Label = ui._label(pair[1],22,_news_color(row),true)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(value)
+		var caption: Label = ui._label(pair[0],11,Design.MUTED,false)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(caption)
+
+static func _preview(ui, parent: Control, row: Dictionary) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+	ui.set_meta("news_selected",str(row["key"]))
+	var box: VBoxContainer = ui._card(parent,"","",0)
+	box.name = "NewsHero"
+	box.set_meta("news_key",str(row["key"]))
+	var tint := _news_color(row)
+	var frame := box.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",Design.panel(tint,true))
+	var kicker: Label = ui._label(_category(ui,row["category"])+"  ·  "+_stamp(ui,row),12,tint,true)
+	box.add_child(kicker)
+	var cover := HBoxContainer.new()
+	cover.add_theme_constant_override("separation",10)
+	box.add_child(cover)
+	cover.add_child(_thumb(ui,row,Vector2(92,88)))
+	var headline := VBoxContainer.new()
+	headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cover.add_child(headline)
+	var title: Label = ui._label(_title(ui,row),23,ui.TEXT,true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if hero: title.add_theme_font_size_override("font_size",24)
-	copy.add_child(title)
+	headline.add_child(title)
 	var detail := _detail(ui,row)
-	if detail.length()>180: detail = detail.left(177)+"…"
 	if not detail.is_empty():
-		var label := ui._label(detail,13,ui.MUTED,false) as Label
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		copy.add_child(label)
+		var summary: Label = ui._label(detail,14,ui.MUTED,false)
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		headline.add_child(summary)
+	_preview_metrics(ui,box,row)
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",5)
-	copy.add_child(actions)
-	var read_button: Button = ui._button(_event_action(ui,row),_read_story.bind(ui,row),hero)
+	box.add_child(actions)
+	var read_button: Button = ui._button(_event_action(ui,row),_read_story.bind(ui,row),true)
 	read_button.name = "NewsDetails"
-	read_button.custom_minimum_size.y = 25
+	read_button.custom_minimum_size.x = 140
 	actions.add_child(read_button)
 	var saved := Data.saved(ui.career,str(row["key"]))
 	var bookmark: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
 	bookmark.name = "NewsBookmark"
 	bookmark.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
-	bookmark.custom_minimum_size = Vector2(32,25)
+	bookmark.custom_minimum_size.x = 34
 	actions.add_child(bookmark)
-	if row["source"] == "MAIL" and not bool(row.get("mail_missing",false)):
-		var button: Button = ui._button(_t(ui,"Открыть письмо","Open mail"),_open_mail.bind(ui,int(row["data"]["id"])),hero)
-		button.name = "NewsMail_%d"%int(row["data"]["id"])
-		button.custom_minimum_size.x = 110
-		button.custom_minimum_size.y = 25
-		actions.add_child(button)
+	if row["source"]=="MAIL" and not bool(row.get("mail_missing",false)):
+		var mail: Button = ui._button(_t(ui,"Открыть письмо","Open mail"),_open_mail.bind(ui,int(row["data"]["id"])),false)
+		mail.name = "NewsMail_%d"%int(row["data"]["id"])
+		mail.custom_minimum_size.x = 112
+		actions.add_child(mail)
 	elif Data.can_review_match(ui.career,row):
-		var button: Button = ui._button(_t(ui,"Разбор матча","Match review"),_open_match_review.bind(ui,row),hero)
-		button.name = "NewsMatchReview"
-		button.custom_minimum_size.y = 25
-		actions.add_child(button)
+		var review: Button = ui._button(_t(ui,"Разбор раундов","Round review"),_open_match_review.bind(ui,row),false)
+		review.name = "NewsMatchReview"
+		actions.add_child(review)
 	elif bool(row.get("profile",false)):
-		var button: Button = ui._button(_t(ui,"Профиль →","Profile →"),Callable(ui,"_open_profile").bind(str(row["id"]),"CAREER"),false)
-		button.custom_minimum_size.x = 92
-		button.custom_minimum_size.y = 25
-		actions.add_child(button)
+		var profile: Button = ui._button(_t(ui,"Профиль →","Profile →"),Callable(ui,"_open_profile").bind(str(row["id"]),"CAREER"),false)
+		profile.custom_minimum_size.x = 90
+		actions.add_child(profile)
+	box.add_child(HSeparator.new())
+	box.add_child(ui._label(_t(ui,"ПОЧЕМУ ЭТА НОВОСТЬ ЗДЕСЬ?","WHY THIS STORY?"),11,Design.MUTED,true))
+	var why := _t(ui,"Публичное событие игрового мира.","A public event in the simulated world.")
+	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
+	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
+	var why_label: Label = ui._label(why,12,Design.MUTED,false)
+	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(why_label)
+	UI.stabilize_layout(box)
 
-static func build(ui, parent: Control) -> void:
+static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group: ButtonGroup,selected: bool) -> void:
+	var index := parent.get_child_count()
+	var item := HBoxContainer.new()
+	item.add_theme_constant_override("separation",4)
+	parent.add_child(item)
+	var button := Button.new()
+	button.name = "NewsSelect_%d"%index
+	button.set_meta("news_key",str(row["key"]))
+	button.toggle_mode = true
+	button.button_group = group
+	button.set_pressed_no_signal(selected)
+	button.custom_minimum_size.y = 68
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.tooltip_text = _title(ui,row)+"\n"+_detail(ui,row)
+	var tint := _news_color(row)
+	button.add_theme_stylebox_override("normal",UI.surface(Design.BG,Design.LINE,6))
+	button.add_theme_stylebox_override("hover",UI.surface(Design.ALT,tint.darkened(0.35),6))
+	var active := UI.surface(Design.ALT,tint,6)
+	active.border_width_left = 3
+	button.add_theme_stylebox_override("pressed",active)
+	button.add_theme_stylebox_override("hover_pressed",active)
+	item.add_child(button)
+	var saved := Data.saved(ui.career,str(row["key"]))
+	var star: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
+	star.name = "NewsListBookmark_%d"%index
+	star.custom_minimum_size = Vector2(32,32)
+	star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	star.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
+	if saved: star.add_theme_color_override("font_color",Design.GOLD)
+	item.add_child(star)
+	var pad := MarginContainer.new()
+	button.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,7)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(line)
+	line.add_child(_thumb(ui,row,Vector2(42,44)))
+	var copy := VBoxContainer.new()
+	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override("separation",2)
+	line.add_child(copy)
+	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_category(ui,row["category"])+( "  ★" if Data.saved(ui.career,str(row["key"])) else ""),11,tint,true)
+	var headline: Label = ui._label(_title(ui,row),14,ui.TEXT,true)
+	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
+	for label in [kicker,headline,summary]:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		copy.add_child(label)
+	button.pressed.connect(func():
+		for other in group.get_buttons(): other.set_pressed_no_signal(other==button)
+		_preview(ui,preview,row))
+
+static func build(ui,parent: Control) -> void:
 	var root := VBoxContainer.new()
 	root.name = "PersonalNews"
 	root.add_theme_constant_override("separation",8)
 	parent.add_child(root)
-	root.add_child(ui._label(_t(ui,"Персональная новостная лента","Personal news feed"),27,ui.TEXT,true))
-	root.add_child(ui._label(_t(ui,"Твоя карьера, знакомые и события игрового мира","Your career, contacts and simulated world events"),13,ui.MUTED,false))
+	var account := primary(ui.career)
+	var header := HFlowContainer.new()
+	root.add_child(header)
+	var heading := VBoxContainer.new()
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_theme_constant_override("separation",0)
+	header.add_child(heading)
+	heading.add_child(ui._label("NEXT ROUND  /  NEWSROOM",11,Design.CYAN,true))
+	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),27,ui.TEXT,true))
+	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
 	var filter := str(ui.get_meta("news_filter","ALL"))
 	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","SAVED","UNREAD","ARCHIVE"]: filter = "ALL"
 	var bar := HFlowContainer.new()
@@ -342,43 +473,45 @@ static func build(ui, parent: Control) -> void:
 		var button: Button = ui._button(_category(ui,key),func():
 			ui.set_meta("news_filter",key)
 			ui.set_meta("news_page",0)
+			ui.set_meta("news_selected","")
 			ui._show_page("NEWS"),filter==key)
 		button.name = "NewsFilter_"+key
 		bar.add_child(button)
-	var query := str(ui.get_meta("news_query", ""))
+	var query := str(ui.get_meta("news_query",""))
+	var tools := HFlowContainer.new()
+	root.add_child(tools)
 	var search := LineEdit.new()
 	search.name = "NewsSearch"
-	search.placeholder_text = _t(ui,"Поиск по новостям","Search stories")
-	search.tooltip_text = _t(ui,"Ищет по всем доступным новостям выбранной категории, включая архив.","Searches all retained stories in the selected category, including archived stories.")
+	search.placeholder_text = _t(ui,"Поиск игроков, команд, событий…","Search players, teams, events…")
+	search.tooltip_text = _t(ui,"Поиск по всем сохранённым событиям категории, включая архив.","Search all retained stories in this category, including archive.")
 	search.max_length = 80
 	search.text = query
-	search.custom_minimum_size = Vector2(150,30)
-	bar.add_child(search)
+	search.custom_minimum_size = Vector2(220,32)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tools.add_child(search)
 	var submit := func(value: String):
 		ui.set_meta("news_query",value.strip_edges())
 		ui.set_meta("news_page",0)
+		ui.set_meta("news_selected","")
 		ui._show_page("NEWS")
 	search.text_submitted.connect(submit)
 	var search_button: Button = ui._button(_t(ui,"Найти","Find"),func(): submit.call(search.text),false)
 	search_button.name = "NewsSearchSubmit"
-	bar.add_child(search_button)
+	tools.add_child(search_button)
 	if not query.is_empty():
 		var clear: Button = ui._button("×",func(): submit.call(""),false)
 		clear.name = "NewsSearchClear"
 		clear.custom_minimum_size.x = 28
-		bar.add_child(clear)
+		tools.add_child(clear)
 	var rows := collect(ui.career,filter) if query.is_empty() else Data.collect(ui.career,filter,_matches_query.bind(ui,query))
-	if not query.is_empty():
-		root.add_child(ui._label(_t(ui,"Найдено: %d · включая архив выбранной категории","Found: %d · includes retained archive in this category")%rows.size(),12,ui.MUTED,false))
-	if filter=="ALL" and query.is_empty() and not rows.is_empty():
-		var featured := Data.featured(ui.career,rows)
-		if featured>0:
-			var headline: Dictionary = rows.pop_at(featured)
-			rows.push_front(headline)
+	rows.sort_custom(Data._sort)
 	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
 	var page := clampi(int(ui.get_meta("news_page",0)),0,pages-1)
 	ui.set_meta("news_page",page)
 	var visible := rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
+	var unread := 0
+	for row in rows: unread += int(not Data.read(ui.career,str(row["key"])))
+	tools.add_child(ui._label(_t(ui,"%d событий · %d новых","%d stories · %d unread")%[rows.size(),unread],12,Design.MUTED,false))
 	var notice := str(ui.get_meta("news_notice",""))
 	if not notice.is_empty(): root.add_child(ui._label(notice,12,ORANGE,false))
 	var read_all: Button = ui._button(_t(ui,"Прочитать страницу","Mark page read"),func():
@@ -387,66 +520,55 @@ static func build(ui, parent: Control) -> void:
 		ui._show_page("NEWS"),false)
 	read_all.name = "NewsReadAll"
 	read_all.disabled = rows.is_empty() or ui.match_busy or ui.activity_busy or ui.planner_running
-	bar.add_child(read_all)
-	var layout := Design.row(root,Design.width(ui)>=790.0,10)
-	var feed := VBoxContainer.new()
-	feed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	feed.add_theme_constant_override("separation",7)
-	layout.add_child(feed)
-	var side: VBoxContainer = ui._card(layout,_t(ui,"ТВОЯ КАРЬЕРА","YOUR CAREER"),"",0)
-	(side.get_parent().get_parent() as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	(side.get_parent().get_parent() as Control).custom_minimum_size.x = 205
-	var account := primary(ui.career)
-	side.add_child(ui._label("%d ELO"%int(account.get("elo",650)),24,ui.ACCENT,true))
-	side.add_child(ui._label(_t(ui,"Матчи: %d","Matches: %d")%int(account.get("matches",0)),14,ui.TEXT,false))
-	side.add_child(ui._label(_t(ui,"День %d","Day %d")%int(ui.career.get("day",1)),13,ui.MUTED,false))
-	side.add_child(HSeparator.new())
-	var archive := _array(account.get("match_archive"))
-	if not archive.is_empty() and archive[-1] is Dictionary:
-		var latest: Dictionary = archive[-1]
-		side.add_child(ui._label(_t(ui,"ПОСЛЕДНИЙ МАТЧ","LAST MATCH"),11,ui.MUTED,true))
-		side.add_child(ui._label("%s · %s"%[latest.get("map",""),latest.get("score","—")],17,ui.TEXT,true))
-		side.add_child(ui._label("%+d ELO"%int(latest.get("delta",0)),16,GREEN if int(latest.get("delta",0))>=0 else ORANGE,true))
-		side.add_child(HSeparator.new())
-	side.add_child(ui._label(_t(ui,"В ЭТОЙ ЛЕНТЕ","IN THIS FEED"),11,ui.MUTED,true))
-	var unread := 0
-	for row in rows: unread += int(not Data.read(ui.career,str(row["key"])))
-	side.add_child(ui._label(_t(ui,"Новых: %d / %d","Unread: %d / %d")%[unread,rows.size()],14,ui.TEXT,false))
-	var saved_count := Data._dict(Data._state(ui.career).get("saved")).size()
-	side.add_child(ui._label(_t(ui,"Сохранено: %d / %d","Saved: %d / %d")%[saved_count,Data.SAVED_LIMIT],14,ui.TEXT,false))
-	side.add_child(HSeparator.new())
-	side.add_child(ui._button(_t(ui,"Карьерная почта","Career mailbox"),Callable(ui,"_open_career_page").bind("INBOX"),false))
-	side.add_child(ui._button(_t(ui,"Профессиональная сцена","Professional scene"),Callable(ui,"_open_career_page").bind("SCENE"),false))
-	if rows.is_empty():
-		var heading := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
-		var empty: VBoxContainer = ui._card(feed,heading,"",0)
-		var hint := _t(ui,"Попробуй другой запрос или фильтр.","Try another search or filter.") if not query.is_empty() else _t(ui,"Новости появятся после матчей, трансферов и других реальных событий карьеры.","News appears after matches, transfers and other actual career events.")
-		if query.is_empty() and filter=="SAVED": hint = _t(ui,"Нажми звёздочку на новости, чтобы сохранить её.","Use the star on a story to save it.")
-		elif query.is_empty() and filter=="UNREAD": hint = _t(ui,"Все новости в этой ленте прочитаны.","You're caught up with this feed.")
-		elif query.is_empty() and filter=="ARCHIVE": hint = _t(ui,"Важные события сохраняются после матчей и смены дня.","Major stories are archived after matches and day changes.")
+	tools.add_child(read_all)
+	if visible.is_empty():
+		ui.set_meta("news_selected","")
+		var title := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
+		var empty: VBoxContainer = ui._card(root,title,"",0)
+		var hint := _t(ui,"Новости появятся после реальных событий. Попробуй другой фильтр.","News appears after real events. Try another filter.")
+		if filter=="SAVED": hint = _t(ui,"Сохраняй новости звёздочкой в правой панели.","Save stories using the star in the preview.")
+		elif filter=="UNREAD": hint = _t(ui,"Все новости прочитаны.","You're caught up.")
 		empty.add_child(ui._label(hint,14,ui.MUTED,false))
 		return
-	_article(ui,feed,visible[0],true)
-	if visible.size()>1:
-		var list: VBoxContainer = ui._card(feed,_t(ui,"Другие события","More stories"),"",0)
-		var scroll := ScrollContainer.new()
-		scroll.name = "PersonalNewsList"
-		scroll.custom_minimum_size.y = 330
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		list.add_child(scroll)
-		var body := VBoxContainer.new()
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_theme_constant_override("separation",5)
-		scroll.add_child(body)
-		for row in visible.slice(1): _article(ui,body,row,false)
+	var wide := Design.width(ui)>=790.0
+	var layout := Design.row(root,wide,10)
+	layout.name = "NewsroomLayout"
+	var left := Design.column(layout,1.0)
+	if wide: left.custom_minimum_size.x = 290
+	var preview := Design.column(layout,1.15)
+	preview.name = "NewsPreview"
+	var feed: VBoxContainer = ui._card(left,_t(ui,"СОБЫТИЯ","STORIES"),"",0)
+	var scroll := ScrollContainer.new()
+	scroll.name = "PersonalNewsList"
+	scroll.custom_minimum_size.y = minf(335.0,maxf(100.0,visible.size()*76.0+25.0)) if wide else 200.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	feed.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",4)
+	scroll.add_child(body)
+	var selected: Dictionary = visible[0]
+	var remembered := str(ui.get_meta("news_selected",""))
+	for row in visible:
+		if str(row["key"])==remembered: selected=row; break
+	var group := ButtonGroup.new()
+	var last_day := ""
+	for row in visible:
+		var stamp := _stamp(ui,row)
+		if stamp!=last_day:
+			body.add_child(ui._label(stamp.to_upper(),11,Design.MUTED,true))
+			last_day=stamp
+		_feed_row(ui,body,preview,row,group,row["key"]==selected["key"])
+	_preview(ui,preview,selected)
 	if pages>1:
 		var nav := HBoxContainer.new()
 		feed.add_child(nav)
 		var previous: Button = ui._button("←",func():
 			ui.set_meta("news_page",page-1)
+			ui.set_meta("news_selected","")
 			ui._show_page("NEWS"),false)
 		previous.name = "NewsPrevious"
-		previous.custom_minimum_size = Vector2(48,32)
+		previous.custom_minimum_size = Vector2(44,30)
 		previous.disabled = page==0
 		nav.add_child(previous)
 		var count: Label = ui._label(_t(ui,"Страница %d / %d","Page %d / %d")%[page+1,pages],12,ui.MUTED,true)
@@ -455,8 +577,9 @@ static func build(ui, parent: Control) -> void:
 		nav.add_child(count)
 		var next: Button = ui._button("→",func():
 			ui.set_meta("news_page",page+1)
+			ui.set_meta("news_selected","")
 			ui._show_page("NEWS"),false)
 		next.name = "NewsNext"
-		next.custom_minimum_size = Vector2(48,32)
+		next.custom_minimum_size = Vector2(44,30)
 		next.disabled = page+1>=pages
 		nav.add_child(next)

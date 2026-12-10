@@ -83,9 +83,24 @@ func _run() -> void:
 	var all_tab := body.find_child("NewsFilter_ALL",true,false) as Button
 	all_tab.pressed.emit()
 	await process_frame
-	var initial := News.collect(career)
-	var first: Dictionary = initial[Journal.featured(career,initial)]
-	var key := str(first["key"])
+	var layout := body.find_child("NewsroomLayout",true,false)
+	assert(layout is HBoxContainer)
+	var buttons := body.find_children("NewsSelect*","Button",true,false)
+	assert(not buttons.is_empty())
+	if buttons.size()>1:
+		var first_button := buttons[0] as Button
+		var second_button := buttons[1] as Button
+		second_button.pressed.emit()
+		await process_frame
+		assert(body.find_child("NewsroomLayout",true,false)==layout,"Selection must retain the feed controls")
+		assert(second_button.button_pressed and not first_button.button_pressed)
+		assert(game.get_node_or_null("NewsEventDialog")==null)
+		assert(body.find_child("NewsHero",true,false).get_meta("news_key")==second_button.get_meta("news_key"))
+	var key := str(game.get_meta("news_selected",""))
+	var first: Dictionary = {}
+	for story in News.collect(career):
+		if str(story["key"])==key: first=story; break
+	assert(not first.is_empty())
 	var bookmark := body.find_child("NewsBookmark",true,false) as Button
 	assert(bookmark!=null and bookmark.is_visible_in_tree())
 	bookmark.pressed.emit()
@@ -124,6 +139,12 @@ func _run() -> void:
 		assert(int(game.get_meta("news_page"))==0)
 	var restored: Dictionary = saves.load_career()
 	assert(Journal.saved(restored,key) and Journal.read(restored,key))
+	game.set_meta("news_filter","PERSONAL")
+	game.set_meta("news_query","QA test")
+	game.set_meta("news_page",0)
+	game.set_meta("news_selected","")
+	game.call("_show_page","NEWS")
+	await process_frame
 	var action := body.find_child("NewsMail_%d"%int(message["id"]),true,false) as Button
 	assert(action!=null and action.is_visible_in_tree())
 	action.pressed.emit()
