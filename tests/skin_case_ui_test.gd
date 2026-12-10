@@ -2,30 +2,24 @@ extends SceneTree
 const CasePanel = preload("res://scripts/skin_case_ui.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Cases = preload("res://scripts/skin_cases.gd")
+const MarketPage = preload("res://scripts/skin_market_ui.gd")
 class MockHost extends Control:
 	var career := {"day":1,"player_name":"QA","elo":650,"pro_career":{"balance":100000},"faceit_players":[]}
 	var ui_language := "ru"
 	var browser_shell: Control
+	var match_busy := false
+	var activity_busy := false
+	var room_open := false
+	var planner_running := false
 	func _pause_clock(_x: bool): pass
-class MockPage extends Control:
-	var embedded := false
-	var wallet_value: Label
-	var collection_value: Label
-	var person := {"id":"you"}
-	func loc(ru: String,_en: String) -> String: return ru
-	func owns() -> bool: return true
-	func _peer_allowed() -> bool: return true
-	func _skin_texture(id: String) -> Texture2D:
-		for ext in ["png","jpg","webp"]:
-			var path := "res://assets/skins/"+id+"."+str(ext)
-			if ResourceLoader.exists(path): return load(path) as Texture2D
-		return null
 func _initialize(): call_deferred("_run")
 func _run():
 	root.size=Vector2i(1280,720)
 	var host := MockHost.new()
 	root.add_child(host)
-	var page := MockPage.new()
+	var page := MarketPage.new()
+	page.ui=host
+	page.person={"id":"you"}
 	host.add_child(page)
 	Market.bootstrap(host.career,1)
 	var path := "user://case_panel_recheck_%d.json"%Time.get_ticks_usec()
@@ -39,6 +33,26 @@ func _run():
 	await process_frame
 	assert(panel.case_cards.size()==3 and panel.triple_button!=null)
 	assert(ResourceLoader.exists("res://assets/cases/case_art.webp"))
+	# Exercise real page permission logic, not an always-true mock.
+	var initial_cash := Market.wallet(host.career)
+	for gate in ["match_busy","activity_busy","room_open","planner_running"]:
+		host.set(gate,true)
+		panel._update()
+		assert(panel.open_button.disabled and panel.triple_button.disabled)
+		panel._confirm()
+		panel._open()
+		assert(Market.wallet(host.career)==initial_cash and int(host.career["skin_market"]["case_total"])==0)
+		host.set(gate,false)
+	panel._update()
+	assert(not panel.open_button.disabled)
+	# Logging out while a confirmation is open must invalidate the purchase.
+	panel._confirm()
+	host.career["faceit_accounts"]={"active":"main","own":{"main":{"account_uid":"faceit_you_main","owner":"you"}},"signed_in":false}
+	panel.confirmation.confirmed.emit()
+	panel.confirmation.hide()
+	assert(Market.wallet(host.career)==initial_cash and int(host.career["skin_market"]["case_total"])==0)
+	host.career["faceit_accounts"]["signed_in"]=true
+	panel._update()
 	panel._confirm()
 	panel.confirmation.canceled.emit()
 	panel.confirmation.hide()
