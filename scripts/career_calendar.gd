@@ -227,7 +227,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				step = mini(step,int(aim_minute)-minute)
 		if live_progress.is_valid():
 			step = mini(step,15)
-			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
+			if tree != null:
+				await live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
+			else:
+				live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
 		# Keep the boundary separate: state() normalizes the public clock to 0..1439.
 		var next_minute := minute + step
 		s["minute"] = mini(next_minute, 1439)
@@ -250,7 +253,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				sync_sleep_debt(c)
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				if live_progress.is_valid():
-					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
+					if tree != null:
+						await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
+					else:
+						live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
 				next_minute = int(s["minute"]) + 60 * played
 				s["minute"] = mini(next_minute, 1439)
 				record(c, "OFFICIAL" if regular else "CLUB TOURNAMENT", start, "%d maps" % played)

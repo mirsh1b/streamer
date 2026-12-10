@@ -3740,7 +3740,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
 	excluded.append_array(party_ids)
-	var live_progress := Callable(self,"_advance_live_segment")
+	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree() if smooth else null)
 	if smooth:
 		await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress)
 	else:
@@ -3782,18 +3782,21 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	excluded.append_array(party_ids)
-	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment"))
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()))
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
 	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 
 
-func _advance_live_segment(start: int, minutes: int, excluded: Array) -> void:
+func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: SceneTree = null) -> void:
 	var dm_occupied := DM.advance(career,start,minutes,excluded)
 	var reserved := excluded.duplicate()
 	reserved.append_array(dm_occupied)
-	live_world.advance(career,start,minutes,reserved)
+	if tree != null:
+		await live_world.advance(career,start,minutes,reserved,tree)
+	else:
+		live_world.advance(career,start,minutes,reserved)
 
 
 func _build_clock_controls(parent: Control, global: bool = false) -> void:

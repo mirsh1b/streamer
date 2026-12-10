@@ -397,14 +397,21 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 			best = p
 	return best
 
-static func _market_day(c: Dictionary, day: int, index: Dictionary) -> void:
+static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var pool := free_agents(c)
+	var slice_started := Time.get_ticks_usec()
 	for tag in s["clubs"]:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		var b: Dictionary = s["clubs"][tag]
 		var tier := int(b["tier"])
 		var roster: Array = b["roster"]
 		for i in range(roster.size()-1,-1,-1):
+			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+				await tree.process_frame
+				slice_started = Time.get_ticks_usec()
 			var d: Dictionary = roster[i]
 			if day < int(d["end"]):
 				continue
@@ -455,6 +462,9 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary) -> void:
 		var best_origin := ""
 		var best_value := 0.0
 		for other in s["clubs"]:
+			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+				await tree.process_frame
+				slice_started = Time.get_ticks_usec()
 			if other == tag:
 				continue
 			var seller: Dictionary = s["clubs"][other]
@@ -531,12 +541,16 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	_sync_life(c, s, day)
 	return true
 
-static func advance(c: Dictionary, through_day: int = -1) -> void:
+static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var today := int(c["day"]) if through_day < 0 else through_day
 	var index := _profile_index(c)
+	var slice_started := Time.get_ticks_usec()
 	for day in range(int(s["last_day"])+1,today+1):
 		for tag in s["clubs"]:
+			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+				await tree.process_frame
+				slice_started = Time.get_ticks_usec()
 			var b: Dictionary = s["clubs"][tag]
 			var tier := int(b["tier"])
 			var wages := 0
@@ -547,7 +561,11 @@ static func advance(c: Dictionary, through_day: int = -1) -> void:
 			post(c,tag,"operations",-OPERATIONS[tier],day)
 			post(c,tag,"wages",-wages,day)
 		if day-int(s["last_market"]) >= 7:
-			_market_day(c,day,index)
+			if tree != null:
+				await _market_day(c,day,index,tree)
+				slice_started = Time.get_ticks_usec()
+			else:
+				_market_day(c,day,index)
 			_sync_life(c,s,day,index)
 			s["last_market"] = day
 		s["last_day"] = day

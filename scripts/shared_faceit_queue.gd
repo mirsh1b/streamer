@@ -75,8 +75,13 @@ static func _leave_owner(s: Dictionary, owner: String, now: int, cooldown: int =
 	if cooldown>0:
 		s["cooldown"][owner] = now+cooldown
 
-static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = []) -> void:
-	var s := state(c)
+static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = [], tree: SceneTree = null) -> void:
+	var published := state(c)
+	# Keep readers on the last complete queue during a cooperative refresh.
+	# The smooth caller owns the simulation; a conflicting queue mutation
+	# invalidates the staged refresh rather than overwriting invitations.
+	var original := published.duplicate(true) if tree != null else {}
+	var s := original.duplicate(true) if tree != null else published
 	var now := stamp(day,minute)
 	var tick := floori(float(now)/STEP)
 	var entries: Dictionary = s["entries"]
@@ -96,6 +101,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		if not row is Dictionary or now<int(row.get("since",now+1)) or now>=int(row.get("until",0)):
 			_leave_owner(s,str(id),now,STEP)
 	if int(s["tick"])==tick:
+		if tree != null: published.assign(s)
 		return
 	if int(s["tick"])>tick:
 		entries.clear()
@@ -104,7 +110,11 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	for id in cooldown.keys():
 		if int(cooldown[id])<=now: cooldown.erase(id)
 	var seen := {}
+	var slice_started := Time.get_ticks_usec()
 	for person in c.get("faceit_players",[]):
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		var id := str(person.get("id",""))
 		if id.is_empty() or busy.has(id): continue
 		seen[id] = true
@@ -119,6 +129,13 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		s["joined"] = int(s["joined"])+1
 	for id in entries.keys():
 		if not seen.has(id): entries.erase(id)
+	if tree != null:
+		var latest := state(c)
+		if latest != original:
+			# A user action may have changed reservations while yielding.
+			refresh(c,day,minute,busy_ids,excluded)
+		else:
+			latest.assign(s)
 
 # Each invitation is resolved once. The nonce is stored, so reopening a UI
 # cannot reroll the same offer. Human-party members already agreed to queue.

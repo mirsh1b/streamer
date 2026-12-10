@@ -20,6 +20,9 @@ var _autosave_thread := Thread.new()
 var _autosave_path := ""
 var _pending_social_snapshot: Dictionary = {}
 var _pending_social_path := ""
+# Accessed only by the serialized disk writer (explicit writes join first).
+# Never trust size or mtime: compare the full digest with previously parsed bytes.
+var _verified_primary_digests: Dictionary = {}
 
 
 func _read(path: String) -> Dictionary:
@@ -146,7 +149,12 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	# If the primary is invalid, recovery prefers a complete temporary snapshot.
 	# Promote it even when an older backup exists before reusing the temp path.
 	var primary_exists := FileAccess.file_exists(absolute)
-	var primary_valid := primary_exists and not _read(absolute).is_empty()
+	var primary_valid := false
+	if primary_exists:
+		var known := str(_verified_primary_digests.get(absolute,""))
+		primary_valid = not known.is_empty() and FileAccess.get_sha256(absolute)==known
+		if not primary_valid:
+			primary_valid = not _read(absolute).is_empty()
 	if not primary_valid and not _read(temp).is_empty():
 		if DirAccess.rename_absolute(temp, backup) != OK:
 			return false
@@ -180,6 +188,7 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		if FileAccess.file_exists(backup):
 			DirAccess.copy_absolute(backup, absolute)
 		return false
+	_verified_primary_digests[absolute] = expected_digest
 	return true
 
 

@@ -77,7 +77,7 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 		row["maps"] = maxi(0,int(row["maps"]))
 		row["rounds"] = maxi(0,int(row["rounds"]))
 
-func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1) -> void:
+func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1, tree: SceneTree = null) -> void:
 	var s := state(career)
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
@@ -85,7 +85,10 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	# Update arrivals even when all live slots are occupied.
 	if career.get("faceit_players",[]).size()!=World.POPULATION: World.ensure_world(career)
 	var live_ids := World.live_ids(career)
-	Queue.refresh(career,day,at,live_ids,excluded)
+	if tree != null:
+		await Queue.refresh(career,day,at,live_ids,excluded,tree)
+	else:
+		Queue.refresh(career,day,at,live_ids,excluded)
 	var clock_driven := bool(career.get("clock_faceit_v2",false))
 	var room_limit := CLOCK_ROOM_LIMIT if clock_driven else LIMIT
 	var target := room_limit
@@ -262,10 +265,13 @@ func match_result(game: Dictionary) -> Dictionary:
 	return engine(game).result
 
 
-func advance(career: Dictionary, start: int, minutes: int, excluded: Array = []) -> void:
+func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [], tree: SceneTree = null) -> void:
 	var s := state(career)
 	var elapsed := 0
-	ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
+	if tree != null:
+		await ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440,tree)
+	else:
+		ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
 	while elapsed < maxi(0, minutes):
 		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))
 		s["carry"] = int(s["carry"]) + step
@@ -302,7 +308,10 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [])
 					var old: Dictionary = recent.pop_back()
 					simulators.erase(str(old["id"]))
 		var now := start + elapsed
-		ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440)
+		if tree != null:
+			await ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440,tree)
+		else:
+			ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440)
 
 
 # Count only actually completed maps, never queued or replayed matches.

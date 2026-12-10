@@ -43,6 +43,10 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 	if personal_day_off(p,day):
 		return true
+	return _personal_errand(p,day,minute)
+
+# routine_status already checked the day off; avoid a second identical roll.
+static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
 	if day<=1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
 		return false
 	var window := schedule(p,day)
@@ -322,10 +326,12 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
+	var previous := schedule(p,day-1) if day>1 else window
+	return _scheduled_at_windows(day,minute,window,previous)
+
+static func _scheduled_at_windows(day: int, minute: int, window: Vector2i, previous: Vector2i) -> bool:
 	var at := posmod(minute,1440)
-	if day>1:
-		var previous := schedule(p,day-1)
-		if previous.x>previous.y and at<previous.y: return true
+	if day>1 and previous.x>previous.y and at<previous.y: return true
 	if window.x>window.y:
 		return at>=window.x or (day==1 and at<window.y)
 	return at>=window.x and at<window.y
@@ -342,7 +348,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	if rating_reaction(p,day)=="REST": return "RECOVERING"
 	if personal_day_off(p,day):
 		return "OFFLINE"
-	if not background and personal_busy(p,day,minute):
+	if not background and _personal_errand(p,day,minute):
 		return "OFFLINE"
 	if aim_busy(p,day,minute):
 		return "AIM DUEL"
@@ -352,7 +358,9 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		var hour := float(minute)/60.0
 		var mode := chronotype(p)
 		var starter := day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]
-		var scheduled := scheduled_at(p,day,minute)
+		var window := schedule(p,day)
+		var previous_window := schedule(p,maxi(1,day-1)) if day!=1 else window
+		var scheduled := _scheduled_at_windows(day,minute,window,previous_window)
 		var exceptional := day_type(p,day)
 		# Morning players have a later work shift; night players can queue
 		# across midnight. Do not overwrite the stable personal chronotype.
@@ -363,7 +371,6 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
-			var previous_window := schedule(p,maxi(1,day-1))
 			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
 			if not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
 				return "SLEEPING"
