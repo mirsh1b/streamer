@@ -364,7 +364,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			player["captain"]=p==roster[0]
 			player["name_tint"]=NPCParties.tint(lobby,str(p["id"]),WHITE)
 			player["name"]=NPCParties.label(lobby,str(p["id"]))+str(p["name"])
-			Matchroom.player(ui,cols[side*2],player,p.get("stats",{}),false,Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload))
+			Matchroom.player(ui,cols[side*2],player,p.get("stats",{}),false,Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
 	var middle: VBoxContainer=cols[1]
 	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
 	Matchroom.label(middle,"EU CENTRAL  ·  ELO %+d / %+d"%[int(lobby.get("gain",0)),int(lobby.get("loss",0))],12,Matchroom.MUTED)

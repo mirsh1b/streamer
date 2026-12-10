@@ -5,6 +5,7 @@ const LiveCenter = preload("res://scripts/faceit_live_center.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
+const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const CTPositions = preload("res://scripts/ct_positions.gd")
@@ -2288,6 +2289,7 @@ func _build_match_controls(parent: Control) -> void:
 	room_economy_label = _label("", 12, TEXT, false)
 	room_economy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(room_economy_label)
+	room_economy_label.set_meta("broadcast",Broadcast.economy(box,ui_language=="ru"))
 	_refresh_economy_preview()
 
 
@@ -2296,6 +2298,10 @@ func _refresh_economy_preview() -> void:
 		return
 	var ours := room_simulator.economy_preview(0, room_buy)
 	var theirs := room_simulator.economy_preview(1)
+	var view: Dictionary=room_economy_label.get_meta("broadcast",{})
+	if not view.is_empty():
+		Broadcast.update_economy(view,ours,theirs,[_t(str(ours.get("plan",""))),_t(str(theirs.get("plan","")))])
+		room_economy_label.visible=not view["root"].visible
 	if ours.is_empty() or theirs.is_empty():
 		room_economy_label.text = _t("MATCH COMPLETE")
 		return
@@ -2306,7 +2312,7 @@ func _refresh_economy_preview() -> void:
 func _match_panel(parent: Control, heading: String = "") -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", _make_style(Color("#171719"), Color("#303032"), 4))
+	panel.add_theme_stylebox_override("panel", Broadcast.skin(Color("#18212b"),Broadcast.MUTED,1))
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
@@ -2355,7 +2361,7 @@ func _build_live_board(parent: Control) -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(name)
-		heading.add_child(_label("YOUR TEAM" if side == 0 else "OPPONENT", 10, FACEIT_ORANGE if side == 0 else MUTED, true))
+		heading.add_child(_label("YOUR TEAM" if side == 0 else "OPPONENT", 10, Broadcast.team_tint(side), true))
 		var columns := HBoxContainer.new()
 		columns.add_theme_constant_override("separation", 5)
 		box.add_child(columns)
@@ -2373,7 +2379,7 @@ func _build_live_board(parent: Control) -> void:
 			var p: Dictionary = board[i]
 			var own := str(p["id"]) == "you"
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", _make_style(Color("#34271f") if own else (Color("#292a2d") if i%2 == 0 else Color("#242528")), Color("#704524") if own else Color("#303135"), 3))
+			row_panel.add_theme_stylebox_override("panel", Broadcast.skin(Color("#332a25") if own else (Color("#25303d") if i%2 == 0 else Color("#1e2732")), Broadcast.team_tint(side), 2,own))
 			box.add_child(row_panel)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 5)
@@ -2433,14 +2439,13 @@ func _refresh_round_timeline() -> void:
 	for i in range(count):
 		var resolved := i < mini(room_round,rounds.size())
 		var entry: Dictionary = rounds[i] if resolved else {}
-		var ours := str(entry.get("winner","")) == "YOU"
-		var fill := Color("#d65f24") if resolved and ours else (Color("#326b9e") if resolved else Color("#303135"))
+		var tint := Broadcast.round_tint(entry,resolved)
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size.y = 22
-		tile.add_theme_stylebox_override("panel", _make_style(fill, fill, 3))
+		tile.add_theme_stylebox_override("panel", Broadcast.round_skin(entry,resolved))
 		tile.tooltip_text = "R%d · %s" % [i+1, InterfaceUI.event_text(str(entry.get("note","Not played")),ui_language)]
-		var number := _match_metric(str(i+1), 0.0, Color.WHITE if resolved else MUTED, true)
+		var number := _match_metric(str(i+1), 0.0, tint, true)
 		tile.add_child(number)
 		room_timeline.add_child(tile)
 	room_timeline_round = room_round
@@ -2453,8 +2458,9 @@ func _build_round_journal(parent: Control = null) -> void:
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	room_journal.custom_minimum_size.y = 205
 	room_journal.add_theme_font_size_override("font_size", 12)
-	room_journal.add_theme_stylebox_override("normal", _make_style(Color("#18191b"), Color("#343539"), 3))
-	room_journal.add_theme_stylebox_override("read_only", _make_style(Color("#18191b"), Color("#343539"), 3))
+	room_journal.add_theme_stylebox_override("normal", Broadcast.skin(Color("#111923"),Broadcast.MUTED,6))
+	room_journal.add_theme_stylebox_override("read_only", Broadcast.skin(Color("#111923"),Broadcast.MUTED,6))
+	room_journal.add_theme_color_override("font_readonly_color",Broadcast.INK)
 	box.add_child(room_journal)
 	room_journal_round = -1
 

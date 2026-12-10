@@ -4,6 +4,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
+const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
 const Odds = preload("res://scripts/ui_match_odds.gd")
 const BG := Color("#171717")
 const EDGE := Color("#333333")
@@ -86,7 +87,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	var box := panel(parent)
 	box.name="MatchroomHeader"
 	var frame := box.get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel",SurfacePolish.card(UI.surface(Color("#202027"),Color("#41414a"),5),ORANGE,true))
+	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#18212d"),Broadcast.HOME,6,true))
 	var row := horizontal(box,10)
 	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
 	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
@@ -94,10 +95,12 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	left.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	left.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	left.add_theme_color_override("font_color",Broadcast.HOME)
 	row.add_child(avatar(ui,first,Vector2(42,42)))
 	var sa := label(row,str(a),38)
 	sa.custom_minimum_size.x=54
 	sa.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#322820"),Broadcast.HOME,1,true))
 	var mid := column(row,false)
 	mid.custom_minimum_size.x=158
 	for text in ["5v5 · EU",status,"Best of 1"]:
@@ -107,10 +110,12 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	var sb := label(row,str(b),38)
 	sb.custom_minimum_size.x=54
 	sb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	sb.add_theme_stylebox_override("normal",Broadcast.skin(Color("#223147"),Broadcast.AWAY,1,true))
 	row.add_child(avatar(ui,second,Vector2(42,42)))
 	var right := label(row,"team_"+str(second.get("name","B")),16)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	right.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	right.add_theme_color_override("font_color",Broadcast.AWAY)
 	var phase := mid.get_child(1) as Label
 	var total_a := 0.0
 	var total_b := 0.0
@@ -134,8 +139,8 @@ static func set_score(combined: Label,a: int,b: int,finished: bool) -> void:
 	var sb := combined.get_meta("right") as Label
 	sa.text=str(a)
 	sb.text=str(b)
-	sa.add_theme_color_override("font_color",GREEN if finished and a>b else WHITE if not finished or a==b else MUTED)
-	sb.add_theme_color_override("font_color",GREEN if finished and b>a else WHITE if not finished or a==b else MUTED)
+	sa.add_theme_color_override("font_color",Broadcast.WIN if finished and a>b else Broadcast.HOME if not finished or a==b else MUTED)
+	sb.add_theme_color_override("font_color",Broadcast.WIN if finished and b>a else Broadcast.AWAY if not finished or a==b else MUTED)
 
 static func stat(parent: Control,value: String,caption: String) -> void:
 	if parent.get_child_count()>0:
@@ -156,8 +161,11 @@ static func stat(parent: Control,value: String,caption: String) -> void:
 	heading.tooltip_text=caption
 	amount.tooltip_text=value
 
-static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable()) -> void:
+static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0) -> void:
 	var box := panel(parent,Color("#191919"))
+	var frame := box.get_parent() as PanelContainer
+	var is_self: bool=str(p.get("id",""))=="you"
+	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#302821") if is_self else Color("#1d2732"),Broadcast.team_tint(side),4,is_self))
 	var row := horizontal(box,6)
 	var id := str(p.get("id",""))
 	row.add_child(avatar(ui,p,Vector2(40,40)))
@@ -231,5 +239,9 @@ static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) 
 	for key in votes: label(veto_info,"%s  ·  %s"%[key,votes[key]],12,MUTED)
 	var map := panel(parent,Color("#222222"))
 	var row := horizontal(map)
-	row.add_child(Art.view(Art.map_art(map_name),Vector2(62,36)))
-	label(row,map_name.capitalize(),14)
+	var picture:=Art.view(Art.map_art(map_name),Vector2(76,44))
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	row.add_child(picture)
+	var info:=column(row)
+	label(info,map_name.capitalize(),16,Broadcast.INK).text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	label(info,"CS2 · 5v5",11,Broadcast.MUTED)
