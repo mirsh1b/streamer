@@ -1,9 +1,20 @@
 extends RefCounted
+# Local CS2 inventory PNGs. See assets/cybershoke/weapons/SOURCES.md.
+# Original hand-drawn fallback is retained for development builds without
+# the third-party images; there are no runtime HTTP requests.
+const FILES := {
+	"AK-47":"res://assets/cybershoke/weapons/ak47.png",
+	"M4A1-S":"res://assets/cybershoke/weapons/m4a1_silencer.png",
+	"M4A4":"res://assets/cybershoke/weapons/m4a1.png",
+	"AWP":"res://assets/cybershoke/weapons/awp.png",
+	"Desert Eagle":"res://assets/cybershoke/weapons/deagle.png",
+	"USP-S":"res://assets/cybershoke/weapons/usp_silencer.png",
+	"Glock-18":"res://assets/cybershoke/weapons/glock.png",
+}
 # Decorative, stylised inventory silhouettes, hand drawn in SVG.
 static var cache: Dictionary = {}
 
-static func texture(weapon: String) -> Texture2D:
-	if cache.has(weapon): return cache[weapon]
+static func _fallback(weapon: String) -> Texture2D:
 	var shape := ""
 	var accent := "#93b7d0"
 	match weapon:
@@ -31,3 +42,24 @@ static func texture(weapon: String) -> Texture2D:
 	var result := ImageTexture.create_from_image(image)
 	cache[weapon]=result
 	return result
+
+static func texture(weapon: String) -> Texture2D:
+	if cache.has(weapon): return cache[weapon]
+	var path := str(FILES.get(weapon,""))
+	if not path.is_empty() and ResourceLoader.exists(path,"Texture2D"):
+		var original := load(path) as Texture2D
+		if original!=null:
+			var image := original.get_image()
+			if image!=null and not image.is_empty():
+				if image.is_compressed(): image.decompress()
+				if not image.is_compressed():
+					var bounds := image.get_used_rect()
+					if bounds.has_area():
+						bounds=bounds.grow(8).intersection(Rect2i(Vector2i.ZERO,image.get_size()))
+						var cropped := image.get_region(bounds)
+						if not cropped.is_empty():
+							cache[weapon]=ImageTexture.create_from_image(cropped)
+							return cache[weapon]
+			cache[weapon]=original
+			return original
+	return _fallback(weapon)

@@ -16,6 +16,8 @@ on:
       - 'tests/cybershoke_membership_test.gd'
       - 'scripts/cybershoke_ui.gd'
       - 'scripts/dm_loadout_art.gd'
+      - 'assets/cybershoke/weapons/**'
+      - 'tests/cybershoke_loadout_art_test.gd'
       - 'scripts/dm_visual_identity.gd'
       - 'scripts/dm_progress*.gd'
       - 'scripts/career_progress.gd'
@@ -72,6 +74,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/cybershoke_coach_economy_test.gd 2>&1 | tee test-output/dm-coach-economy.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-coach-economy.log; then exit 1; fi
           grep -F 'PASS: NPC coach purchases' test-output/dm-coach-economy.log
+      - name: Validate local inventory artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_loadout_art_test.gd 2>&1 | tee test-output/dm-art.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-art.log; then exit 1; fi
+          grep -F 'PASS: seven original inventory textures' test-output/dm-art.log
       - name: Validate DM mechanics
         shell: bash
         run: |
