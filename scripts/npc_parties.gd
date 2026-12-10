@@ -194,7 +194,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 				if not seen.has(member):
 					seen[member]=true
 					contacts.append(member)
-		for partner in Chemistry.partners(c,id,day):
+		for partner in Chemistry.partners(c,id,day,by_id):
 			if not seen.has(partner["id"]):
 				seen[partner["id"]]=true
 				contacts.append(partner["id"])
@@ -207,12 +207,15 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var teammate := same_club(host,person)
 			if club_only and not teammate: continue
 			var gap := absf(float(host["elo"])-float(person["elo"]))
+			# An out-of-range contact cannot enter the ranked list, so avoid
+			# constructing a bond or validating its chemistry record.
+			if gap>1200.0: continue
 			var row := bond(host,person)
 			var chemistry := Chemistry.row(c,id,member)
-			var affinity := Chemistry.score(chemistry,day)
+			var affinity := Chemistry.NEUTRAL if chemistry.is_empty() else Chemistry._score_valid(chemistry,day)
 			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person,row) and int(row["cooldown"])<=day
-			if gap>1200.0 or (not can_group(host,person,day,row) and not familiar): continue
-			if not Chemistry.willing(c,id,member,day,session): continue
+			if not can_group(host,person,day,row) and not familiar: continue
+			if not Chemistry.willing_record(id,member,session,day,chemistry,affinity): continue
 			if not reputation_willing(host,person,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			score+=(reputation(person)-50.0)*0.6

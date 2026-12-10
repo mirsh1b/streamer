@@ -142,13 +142,18 @@ static func observed(opportunities: float,trades: float,assists: float,model_ver
 # Official lineups and random matchmaking are NOT blocked by this preference.
 static func willing(c: Dictionary,a: String,b: String,day: int,session: int) -> bool:
 	var v := row(c,a,b)
+	return willing_record(a,b,session,day,v,NEUTRAL if v.is_empty() or int(v[0])<8 else _score_valid(v,day))
+
+# The caller has just validated this record and computed its score in the
+# same synchronous decision. Do not retain it across mutations or yields.
+static func willing_record(a: String,b: String,session: int,day: int,v: Array,affinity: float) -> bool:
 	if Special.is_identity(a) or Special.is_identity(b):
 		# No cold auto-stacks; sustained positive chemistry can earn a rare party.
-		if v.is_empty() or int(v[0])<12 or _score_valid(v,day)<70.0: return false
+		if v.is_empty() or int(v[0])<12 or affinity<70.0: return false
 		var pair := [a,b]
 		pair.sort()
 		if posmod(("%s/%s/%d/%d/solo"%[pair[0],pair[1],day,session]).hash(),100)>=12: return false
-	if v.is_empty() or int(v[0])<8 or _score_valid(v,day)>=43.0: return true
+	if v.is_empty() or int(v[0])<8 or affinity>=43.0: return true
 	var ids := [a,b]
 	ids.sort()
 	return posmod(("%s/%s/%d/%d/chemistry-retry"%[ids[0],ids[1],day,session]).hash(),100)<25
@@ -236,10 +241,13 @@ static func normalize(c: Dictionary) -> void:
 	c[FIELD]=clean
 	c[BALANCE_KEY]=BALANCE_VERSION
 
-static func partners(c: Dictionary,id: String,day: int) -> Array:
+static func partners(c: Dictionary,id: String,day: int,available: Variant = null) -> Array:
 	var out: Array=[]
 	var links := _dict(_dict(c.get(FIELD)).get(id))
 	for other in links:
+		# Filtering before scoring/sorting preserves the relative order of
+		# every available contact; unavailable contacts cannot form a group.
+		if available is Dictionary and not available.has(str(other)): continue
 		var v: Variant=links[other]
 		if valid_record(v): out.append({"id":str(other),"score":_score_valid(v,day),"record":v})
 	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:

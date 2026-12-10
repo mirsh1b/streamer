@@ -596,7 +596,9 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 		var slot:=str(pair.get("helper_account",p["id"]))
 		if slot!=str(p["id"]): return npc_profile(c,slot)
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
-	var alternatives: Array = by_owner.get(p["id"], []).filter(func(a):return not bool(a.get("darknet_contract",false)))
+	var alternatives: Array = by_owner.get(p["id"], [])
+	if not alternatives.is_empty():
+		alternatives=alternatives.filter(func(a):return not bool(a.get("darknet_contract",false)))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100

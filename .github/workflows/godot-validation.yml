@@ -72,6 +72,16 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/matchroom_broadcast_test.gd 2>&1 | tee test-output/matchroom-broadcast.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/matchroom-broadcast.log; then exit 1; fi
           grep -F 'PASS: matchroom team colors' test-output/matchroom-broadcast.log
+      - name: Verify exact optimized rankings and NPC party decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          timeout 30s godot --headless --path . --script res://tests/recent_stats_exact_test.gd 2>&1 | tee test-output/recent-stats-exact.log
+          grep -F 'PASS: recent stats exactly match legacy outputs' test-output/recent-stats-exact.log
+          timeout 30s godot --headless --path . --script res://tests/party_selection_exact_test.gd 2>&1 | tee test-output/party-selection-exact.log
+          grep -F 'PASS: optimized party selection and chemistry exactly match legacy choices' test-output/party-selection-exact.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/recent-stats-exact.log test-output/party-selection-exact.log; then exit 1; fi
       - name: Verify controller-neutral activity and refund accounting
         shell: bash
         run: |
