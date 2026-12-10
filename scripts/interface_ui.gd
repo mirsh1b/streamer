@@ -1,6 +1,7 @@
 extends RefCounted
 const ListPager = preload("res://scripts/paged_list.gd")
 const ControlFinish = preload("res://scripts/ui_control_finish.gd")
+const SurfaceDetails = preload("res://scripts/ui_surface_details.gd")
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
@@ -1420,6 +1421,7 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 	theme.set_stylebox("panel","TooltipPanel",surface(raised,edge,5))
 	theme.set_color("font_color","TooltipLabel",text)
 	ControlFinish.polish(theme,bg,raised,edge,accent,text,muted)
+	SurfaceDetails.polish(theme,bg,raised,edge,accent,text,muted)
 
 
 static var _shared_theme: Theme
