@@ -491,12 +491,12 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 	if Special.is_identity(str(p.get("id",""))):
 		return _personal_choice(p,"dm-rare-special/%d"%day,100)<Special.DM_DAY_CHANCE
 	if category in Activity.PRO_KINDS:
-		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<clampi(roundi(float(pro_dm_chance(p,category))*TrainingPlan.motivation(p,day)),2,40)
+		return _personal_choice(p,"dm-pro-public-day-v2/%d"%day,100)<clampi(roundi(float(pro_dm_chance(p,category))*TrainingPlan.motivation(p,day)*Activity.weekend_interest(p,day)),2,60 if Activity.weekend(day) else 40)
 	var chance := int({"GRINDER":91,"TALENT":92,"STUDENT":72,"CASUAL":60,"STREAMER":78,"VETERAN":46,"SEMI_PRO":86}.get(category,60))
 	if specialist_bonus(p)>0.0:
 		chance = maxi(chance,94)
-	if posmod(day-1,7)>=5 and category in ["CASUAL","STUDENT","GRINDER","STREAMER"]:
-		chance = mini(98,chance+13)
+	if Activity.weekend(day):
+		chance = mini(98,roundi(float(chance)*Activity.weekend_interest(p,day)))
 	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
 static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}) -> bool:
@@ -546,7 +546,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# Players who have already done a meaningful warm-up are less likely
 	# to begin a second one. The daily 90-minute safety limit is unchanged.
 	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
-	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)*Habits.interest(npc_habit(p,day))
+	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)*Habits.interest(npc_habit(p,day))*Activity.weekend_interest(p,day)
 	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)

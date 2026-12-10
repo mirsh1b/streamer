@@ -29,7 +29,15 @@ static func npc_duel_hour(day: int) -> int:
 static func npc_duel_windows(day: int) -> Array:
 	# Bounded real match processing windows, not displayed online totals.
 	var identity := {"id":"aim-community"}
-	return [(7+Activity.life_roll(identity,day,"morning-wave",4))*60,npc_duel_hour(day)*60,(18+Activity.life_roll(identity,day,"evening-wave",6))*60]
+	var windows: Array = [(7+Activity.life_roll(identity,day,"morning-wave",4))*60,npc_duel_hour(day)*60,(18+Activity.life_roll(identity,day,"evening-wave",6))*60]
+	if Activity.weekend(day):
+		for hour in [10,11,17,21,23]:
+			if not hour*60 in windows: windows.append(hour*60)
+	windows.sort()
+	return windows
+
+static func npc_duel_limit(day: int) -> int:
+	return 40 if Activity.weekend(day) else 20
 const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
 const NPC_HISTORY_LIMIT := 40
 
@@ -377,7 +385,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		s["npc_last_day"] = day
 	if not s.get("npc_duel_windows") is Array:
 		s["npc_duel_windows"] = []
-	if duel_minute in s["npc_duel_windows"] or int(s.get("npc_duel_day_count",0))>=20:
+	if duel_minute in s["npc_duel_windows"] or int(s.get("npc_duel_day_count",0))>=npc_duel_limit(day):
 		return 0
 	s["npc_duel_windows"].append(duel_minute)
 	var players: Array = c.get("faceit_players",[])
@@ -390,7 +398,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		unavailable[str(id)] = true
 	var pool: Array = []
 	var busy_index := Activity.faceit_busy_index(c)
-	var target := mini(20-int(s.get("npc_duel_day_count",0)),rng.randi_range(4,8))
+	var target := mini(npc_duel_limit(day)-int(s.get("npc_duel_day_count",0)),rng.randi_range(4,8))
 	# At most a small random subset of the world plays on any given day.
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]

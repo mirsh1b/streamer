@@ -92,6 +92,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		Queue.refresh(career,day,at,live_ids,excluded)
 	var clock_driven := bool(career.get("clock_faceit_v2",false))
 	var room_limit := CLOCK_ROOM_LIMIT if clock_driven else LIMIT
+	if Activity.weekend(day): room_limit = room_limit*2
 	var target := room_limit
 	if int(s["last_spawn"])>absolute:
 		s["last_spawn"] = -1
@@ -134,6 +135,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var started := 0
 	var attempts := 0
 	var spawn_limit := 4 if clock_driven else 2
+	if Activity.weekend(day): spawn_limit *= 2
 	while active.size() < target and candidates.size() >= 10 and started < spawn_limit and attempts<spawn_limit+3:
 		attempts += 1
 		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.

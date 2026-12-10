@@ -17,6 +17,21 @@ const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 
 # Identity-specific probability and a daily deterministic roll. No UI rerolls,
 # no save/load rerolls, and different weekday and weekend behavior.
+# Day 1 is Monday (the calendar's existing 2026-01-05 epoch).
+static func weekday(day: int) -> int:
+	return posmod(maxi(1,day)-1,7)
+
+static func weekend(day: int) -> bool:
+	return weekday(day)>=5
+
+# More free time, not a change to the match or skill formulas. Stable
+# individual variation keeps weekend crowds from moving in lockstep.
+static func weekend_interest(p: Dictionary, day: int) -> float:
+	if not weekend(day): return 1.0
+	var kind := category(p)
+	var base := 1.25 if kind in PRO_KINDS else (1.45 if kind in ["GRINDER","STREAMER","TALENT"] else 1.70)
+	return base+float(personal_roll(p,"weekend-interest",31))/100.0
+
 static func personal_roll(p: Dictionary, salt: String, modulo: int) -> int:
 	return posmod((str(p.get("id",""))+"/"+salt).hash()*1103515245+12345,modulo)
 
@@ -74,7 +89,7 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var base := float({"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}.get(kind,22))
 	var hour := float(minute)/60.0
 	var peak := exp(-pow((hour-19.5)/5.5,2.0))
-	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")
+	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")*weekend_interest(p,day)
 	if marathon(p,day):
 		chance *= 1.6
 	if rating_reaction(p,day)=="CHASE": chance *= 1.35
@@ -85,7 +100,7 @@ static func day_type(p: Dictionary, day: int) -> String:
 	if day==1 and str(p.get("id","")) in STARTER_IDS:
 		return "NORMAL"
 	if rating_reaction(p,day)=="CHASE": return "LATE NIGHT"
-	var weekday := posmod(day-1,7)<5
+	var is_workday := not weekend(day)
 	var chance := _roll(p,day,"exception-v2")
 	if kind in PRO_KINDS:
 		# Rare fictional late-night session, never overrides club commitments.
@@ -94,9 +109,9 @@ static func day_type(p: Dictionary, day: int) -> String:
 		if chance < 9:
 			return "FLEX DAY"
 		return "NORMAL"
-	if kind=="CASUAL" and weekday and chance<3:
+	if kind=="CASUAL" and is_workday and chance<3:
 		return "DAY LEAVE"
-	if not weekday and kind in ["CASUAL","STUDENT","GRINDER","STREAMER","TALENT","SEMI_PRO"] and chance<7:
+	if not is_workday and kind in ["CASUAL","STUDENT","GRINDER","STREAMER","TALENT","SEMI_PRO"] and chance<18:
 		return "MARATHON"
 	if chance<12:
 		return "FLEX DAY"
@@ -166,6 +181,7 @@ static func week(day: int) -> int:
 static func daily_limit(p: Dictionary, day: int) -> int:
 	var kind := category(p)
 	var cap: int = CAPS[kind][0]
+	if weekend(day): cap = mini(10,cap*2)
 	var special := day_type(p,day)
 	if special in ["DAY LEAVE","MARATHON"]:
 		return 8+_roll(p,day,"marathon-quota")%3
@@ -173,12 +189,18 @@ static func daily_limit(p: Dictionary, day: int) -> int:
 		return 1+_roll(p,day,"night-quota")%2
 	var roll := _roll(p,day,"quota")
 	var off := 35 if kind in ["T1","VETERAN"] else (20 if kind in ["T2","CASUAL"] else 10)
+	if weekend(day): off = maxi(4,floori(float(off)/2.0))
 	if roll < off:
 		return 1 if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] else 0
 	return 1 + floori(float((roll-off)*cap)/float(100-off))
 
 static func count(p: Dictionary, day: int) -> int:
 	return int(ledger(p)["days"].get(str(day),0))
+
+static func weekly_limit(p: Dictionary) -> int:
+	var caps: Array = CAPS[category(p)]
+	# Extra weekend availability must not be blocked by Friday's old cap.
+	return int(caps[1])+int(caps[0])*2
 
 static func week_count(p: Dictionary, day: int) -> int:
 	return int(ledger(p)["weeks"].get(str(week(day)),0))
@@ -314,15 +336,18 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 		drift += (_roll(p,day,"flex-shift")-50)*3
 		# Even pros have occasional earlier free time; team practice still blocks.
 	var shift := personal_roll(p,"queue-shift-v1",3) if day<=1 else life_roll(p,0,"queue-shift-v3",3)
+	var free_time := (60+personal_roll(p,"weekend-free-time",121)) if weekend(day) else 0
+	# Keep overnight chronotypes and at least seven hours between possible
+	# night sessions. No automatic recovery or removal of fatigue limits.
 	match mode:
 		"PRO":
-			return Vector2i(clampi(17*60+drift,15*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
+			return Vector2i(clampi(17*60+drift-free_time,12*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 		"NIGHT":
-			return Vector2i(clampi((19+shift)*60+drift,17*60,23*60),clampi((4+shift)*60+roundi(float(drift)/2.0),3*60,7*60))
+			return Vector2i(clampi((19+shift)*60+drift-free_time,15*60,23*60),clampi((4+shift)*60+roundi(float(drift)/2.0),3*60,7*60))
 		"MORNING":
-			return Vector2i(clampi((5+shift)*60+drift,4*60,8*60),clampi((15+shift)*60+roundi(float(drift)/2.0),13*60,18*60))
+			return Vector2i(clampi((5+shift)*60+drift,4*60,8*60),clampi((15+shift)*60+roundi(float(drift)/2.0)+free_time,13*60,21*60))
 		_:
-			return Vector2i(clampi((10+personal_roll(p,"day-start",7))*60+drift,8*60,18*60),clampi((22*60 if kind in ["CASUAL","VETERAN"] else 1350)+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
+			return Vector2i(clampi((10+personal_roll(p,"day-start",7))*60+drift-free_time,8*60,18*60),clampi((22*60 if kind in ["CASUAL","VETERAN"] else 1350)+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
@@ -365,9 +390,9 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		# Morning players have a later work shift; night players can queue
 		# across midnight. Do not overwrite the stable personal chronotype.
 		if not starter:
-			if kind=="STUDENT" and (day-1)%7<5 and hour>=8 and hour<15:
+			if kind=="STUDENT" and not weekend(day) and hour>=8 and hour<15:
 				return "AT SCHOOL"
-			if kind=="CASUAL" and (day-1)%7<5 and exceptional!="DAY LEAVE":
+			if kind=="CASUAL" and not weekend(day) and exceptional!="DAY LEAVE":
 				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
@@ -383,7 +408,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	var limit := daily_limit(p,day)
 	if limit==0:
 		return "DAY OFF"
-	if week_count(p,day)>=int(CAPS[kind][1]):
+	if week_count(p,day)>=weekly_limit(p):
 		return "WEEKLY FACEIT LIMIT"
 	if count(p,day)>=limit:
 		return "FACEIT LIMIT REACHED"
