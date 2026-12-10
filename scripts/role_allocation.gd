@@ -53,15 +53,22 @@ static func _pick(scores: Array[Dictionary], permutations: Array, seed_value: in
 static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, seed_value: int, ranked: bool = true) -> Dictionary:
 	var claimants := claims(wanted)
 	var highest := {}
+	# All scores depend only on this frozen team and the role. Compute once,
+	# with the identical formula and iteration order, then reuse the results.
+	var cached: Dictionary = {}
 	for p in team:
-		var role: String = wanted[str(p["id"])]
-		highest[role]=maxf(float(highest.get(role,-INF)),role_score(p,role,ranked))
+		var id := str(p["id"])
+		var values := {}
+		for role in ROLES: values[role]=role_score(p,role,ranked)
+		cached[id]=values
+		var role: String = wanted[id]
+		highest[role]=maxf(float(highest.get(role,-INF)),float(values[role]))
 	var scores: Array[Dictionary] = []
 	for p in team:
 		var id := str(p["id"])
 		var by_role := {}
 		for role in ROLES:
-			var value := role_score(p,role,ranked)
+			var value := float(cached[id][role])
 			# Every claimed role belongs to one of its claimants. Only vacant roles are filled.
 			if role!=wanted[id] and claimants.has(role):
 				by_role[role]=-INF
@@ -73,7 +80,7 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 					for alt in ROLES:
 						if alt!=role: others+=role_score(p,alt,false)/4.0
 					value+=13.0+maxf(0.0,value-50.0)*0.65+clampf((mastery-others)*0.15,0.0,5.0)
-					value+=2.5*(role_score(p,role)-float(highest[role]))
+					value+=2.5*(float(cached[id][role])-float(highest[role]))
 				else:
 					value+=11.0
 				value+=clampf(float(p.get("respect",0.0))*0.05,0.0,5.0)

@@ -261,16 +261,22 @@ static func cup_rating(c: Dictionary,p: Dictionary) -> int:
 
 static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false) -> Array:
 	var candidates: Array = []
+	# One snapshot for this synchronous selection: no match can begin/end
+	# while the candidates are being collected. Preserve the same owner IDs,
+	# filters, iteration order, weights and RNG consumption.
+	var day := int(c.get("day",1))
+	var minute := int(c.get("calendar",{}).get("minute",480))
+	var busy_index := Activity.faceit_busy_index(c)
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
-		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,int(c.get("day",1))) or Activity.faceit_busy(c,id) or Activity.dm_busy(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))) or Activity.aim_busy(p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))):
+		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day) or Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute):
 			continue
-		var weight := activity_weight(c,p,true,int(c.get("day",1)),first_prize)
+		var weight := activity_weight(c,p,true,day,first_prize)
 		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
 			continue
 		var priority := -log(maxf(0.0000001,rng.randf()))/weight
-		if prefer_special and Special.is_identity(id) and Special.wants_cup(int(c.get("day",1))):
-			if not id in World.live_ids(c) and not Activity.dm_busy(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))):
+		if prefer_special and Special.is_identity(id) and Special.wants_cup(day):
+			if not id in World.live_ids(c) and not Activity.dm_busy(c,id,day,minute):
 				priority=-1.0
 		candidates.append({"id":id,"priority":priority})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["priority"])<float(b["priority"]))

@@ -47,7 +47,7 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 	var style := str(context.get("style", "BALANCED"))
 	var requested := str(context.get("requested_role",""))
 	var actor := str(context.get("actor_id","you"))
-	var wanted_roles: Dictionary = context.get("role_requests",Allocation.requests(team,requested,actor))
+	var wanted_roles: Dictionary = context["role_requests"] if context.has("role_requests") else Allocation.requests(team,requested,actor)
 	var role_claims := Allocation.claims(wanted_roles)
 	var disputes: Array = []
 	for role in role_claims:
@@ -73,7 +73,8 @@ static func evaluate(team: Array, assignments: Dictionary, positions: Dictionary
 		var temper := 1.3 if personality < 14 else (0.65 if personality < 48 else 0.9)
 		var stress := float(STRESS[state]) + (2.5 * temper if role_conflict else -0.5) + (0.8 * temper if ct_conflict else 0.0) - affinity * 0.12
 		var mastery: Dictionary = p.get("role_skills", {})
-		var gap := float(mastery.get(wanted,p["skill"])) - float(mastery.get(role,p["skill"]))
+		var base_skill := float(p.get("skill",34.0))
+		var gap := float(mastery.get(wanted,base_skill)) - float(mastery.get(role,base_skill))
 		var contenders: Array = role_claims.get(wanted,[])
 		var contested := role_conflict and contenders.size()>1
 		var actor_took_role := contested and id!=actor and str(assignments.get(actor,""))==wanted
