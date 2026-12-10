@@ -3,6 +3,7 @@ const Service=preload("res://scripts/darknet_service.gd")
 const Trade=preload("res://scripts/darknet_trade.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
 const Clock=preload("res://scripts/career_calendar.gd")
+const Fans=preload("res://scripts/faceit_followers.gd")
 func _persist(_c: Dictionary)->bool: return true
 func _reject(_c: Dictionary)->bool: return false
 func _initialize()->void:
@@ -21,12 +22,20 @@ func _initialize()->void:
 		var client: String=job["client"]
 		var uid: String=job["uid"]
 		var cash: int=c["skin_market"]["npc"][client]["balance"]
+		var contact: String="npc_1299" if client!="npc_1299" else "npc_1298"
+		Trade.person(c,client)["faceit_social"]={"friends":[contact],"friendship_v2":true,"blocked":["npc_9999"]}
+		assert(Fans.set_follow(c,client,contact,true,1))
+		assert(Fans.set_follow(c,contact,client,true,1))
 		var before:=JSON.stringify(c)
 		assert(not Service.action(c,"accept",job["id"],_reject))
 		assert(JSON.stringify(c)==before)
 		assert(Service.action(c,"accept",job["id"],_persist))
 		assert(c["skin_market"]["npc"][client]["balance"]==cash-int(job["price"]))
 		assert(Trade.inventory(c,client).is_empty())
+		assert(c["faceit_social"]["friends"]==[contact])
+		assert(Fans.count(c,Fans.key(c,"you"))==1 and Fans.follows(c,contact,Fans.key(c,"you")))
+		assert(Fans.count(c,client)==0)
+		assert(not Trade.register_npc(c,Trade.person(c,client),2))
 		assert(Trade.find(c,"you",uid)["locked"])
 		assert(not Trade.publish(c,"you",uid,1,1,true))
 		assert(not Service.action(c,"claim","",_persist))
@@ -58,6 +67,9 @@ func _initialize()->void:
 		assert(c["pro_career"]["balance"]==balance+int(job["price"])-Trade.fee(int(job["price"])))
 		assert(Trade.find(c,client,uid)["data"]["elo"]==job["target"])
 		assert(Accounts.active_id(c)=="main" and c["elo"]==650)
+		assert(Trade.find(c,client,uid)["data"]["faceit_social"]["friends"]==[contact])
+		assert(Fans.count(c,client)==1 and Fans.follows(c,contact,client))
+		assert(Fans.count(c,"you:main")==0)
 		assert(not Service.action(c,"claim","",_persist))
 	jobs=Service.offers(c)
 	assert(not jobs.is_empty())

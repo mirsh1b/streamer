@@ -12,6 +12,29 @@ static func key(c: Dictionary,id: String) -> String:
 static func graph(c: Dictionary) -> Dictionary:
 	return c.get("faceit_followers",{}) if c.get("faceit_followers",{}) is Dictionary else {}
 
+# Account transfers move both sides of the graph; no new follower is minted.
+# The transient key is the permanent account UID, never a physical person.
+static func move_account(c: Dictionary,old_key: String,new_key: String) -> void:
+	if old_key.is_empty() or new_key.is_empty() or old_key==new_key: return
+	var g:=graph(c)
+	if g.is_empty(): return
+	if g.has(old_key):
+		var edges: Dictionary=g[old_key]
+		var destination: Dictionary=g.get(new_key,{})
+		for source in edges:
+			if source!=new_key: destination[source]=mini(int(destination.get(source,edges[source])),int(edges[source]))
+		g.erase(old_key)
+		destination.erase(old_key)
+		destination.erase(new_key)
+		if not destination.is_empty(): g[new_key]=destination
+	for target in g.keys():
+		var edges: Dictionary=g[target]
+		if not edges.has(old_key): continue
+		var since:=int(edges[old_key])
+		edges.erase(old_key)
+		if str(target)!=new_key: edges[new_key]=mini(int(edges.get(new_key,since)),since)
+		if edges.is_empty(): g.erase(target)
+
 static func count(c: Dictionary,id: String) -> int:
 	var edges: Dictionary = graph(c).get(id,{})
 	return edges.size()
@@ -23,7 +46,7 @@ static func _rank_entries(c: Dictionary) -> Array:
 	var entries: Array = []
 	var retired: Dictionary = c.get("npc_generations",{}).get("retired",{})
 	for p in c.get("faceit_players",[]):
-		if not p.has("retired_day") and not retired.has(str(p["id"])):
+		if not bool(p.get("faceit_no_account",false)) and not p.has("retired_day") and not retired.has(str(p["id"])):
 			entries.append(p)
 	for a in c.get("faceit_accounts",{}).get("npc",{}).values():
 		if not retired.has(str(a.get("owner",""))):

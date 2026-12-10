@@ -844,6 +844,8 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 	if not by_id.has(id):
 		return []
 	var p: Dictionary = by_id[id]
+	var social: Dictionary=p.get("faceit_account_payload",{}).get("faceit_social",p.get("faceit_social",{}))
+	if bool(social.get("friendship_v2",false)): return social.get("friends",[]).duplicate()
 	var out: Array = []
 	for other in by_id.values():
 		if NPCParties.friends(p,other):

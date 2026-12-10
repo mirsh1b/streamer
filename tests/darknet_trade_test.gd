@@ -1,6 +1,7 @@
 extends SceneTree
 const Trade=preload("res://scripts/darknet_trade.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
+const Fans=preload("res://scripts/faceit_followers.gd")
 var saved: Dictionary={}
 func _persist(c: Dictionary)->bool:
 	saved=JSON.parse_string(JSON.stringify(c))
@@ -12,6 +13,11 @@ func _initialize()->void:
 	var c:={"day":21,"player_name":"QA","elo":800,"matches":10,"skill":42.0,"faceit_history":[{"kills":9}],"pro_career":{"balance":30000},"faceit_players":[seller,buyer],"skin_market":{"npc":{"npc_0994":{"balance":0,"reserve":0},"npc_0995":{"balance":1000,"reserve":0}}}}
 	Accounts.state(c)
 	Trade.state(c)
+	seller["faceit_social"]={"friends":["npc_0995"],"friendship_v2":true,"blocked":["npc_0996"],"dm_threads":{"npc_0995":[{"text":"old message"}]}}
+	seller["faceit_avatar_choice"]=7
+	assert(Fans.set_follow(c,"npc_0994","npc_0995",true,2))
+	assert(Fans.set_follow(c,"npc_0995","npc_0994",true,3))
+	assert(Fans.set_follow(c,"you:main","npc_0995",true,4))
 	var uid:=Trade.slot_uid(c,"npc_0994","npc_0994")
 	assert(not Trade.publish(c,"npc_0995",uid,20000,21))
 	assert(Trade.publish(c,"npc_0994",uid,20000,21))
@@ -33,6 +39,12 @@ func _initialize()->void:
 	var bought:=Trade.find(c,"you",uid)
 	assert(Accounts.sign_in(c,str(bought["slot"])))
 	assert(c["elo"]==3500)
+	var key: String=Fans.key(c,"you")
+	assert(Fans.count(c,key)==1 and Fans.follows(c,"npc_0995",key))
+	assert(Fans.count(c,"npc_0994")==0 and Fans.count(c,"you:main")==1)
+	assert(c["faceit_social"]["friends"]==["npc_0995"] and c["faceit_social"]["blocked"]==["npc_0996"])
+	assert(c["faceit_social"]["dm_threads"]["npc_0995"][0]["text"]=="old message")
+	assert(Accounts.avatar_choice(c)==7)
 	assert(Trade.publish(c,"npc_0995",Trade.slot_uid(c,"npc_0995","npc_0995"),150,21))
 	var low:=Trade.slot_uid(c,"npc_0995","npc_0995")
 	assert(Trade.purchase(c,"npc_0994",low,21))

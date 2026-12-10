@@ -46,13 +46,53 @@ static func busy(c: Dictionary, owner: String) -> bool:
 			if Accounts.owner_id(str(p.get("id","")))==owner: return true
 	return false
 
+# Legacy NPC profiles stored their established friendship graph on the
+# person. Import only existing bonds/relations once, not imaginary contacts.
+static func _ensure_social(c: Dictionary,owner: String,a: Dictionary) -> void:
+	if owner=="you" or str(a["slot"])!=owner: return
+	var p:=person(c,owner)
+	var stored: Dictionary=p.get("faceit_account_payload",{})
+	if stored.has("faceit_social") or p.has("faceit_social"): return
+	var life: Dictionary=p.get("career_life",{})
+	var bonds: Dictionary=life.get("social_bonds",{})
+	var relations: Dictionary=life.get("relations",{})
+	var ids: Array=bonds.keys()
+	for id in relations:
+		if not id in ids: ids.append(id)
+	var parties=load("res://scripts/npc_parties.gd")
+	var social: Dictionary={"friends":[],"friend_links":{},"bonds":{},"shared_matches":{},"friendship_v2":true}
+	for raw in ids:
+		var id:=str(raw)
+		var other:=person(c,id)
+		if other.is_empty() or not parties.friends(p,other): continue
+		var bond: Dictionary=parties.bond(p,other)
+		var since:=maxi(1,int(bond.get("since",1)))
+		social["friends"].append(id)
+		social["friend_links"][id]={"day":since,"source":"ESTABLISHED","matches_at_start":0,"contact_days":0,"last_positive_day":int(bond.get("last_day",-1))}
+		social["bonds"][id]={"trust":int(bond["trust"]),"tension":int(bond["tension"]),"last_contact":int(bond["last_day"])}
+		social["shared_matches"][id]={"played":int(bond["games"]),"wins":int(bond["wins"])}
+	a["data"]["faceit_social"]=social
+
+static func _graph_key(owner: String,slot: String) -> String:
+	return "you:"+slot if owner=="you" else slot
+
+static func move_account_graph(c: Dictionary,a: Dictionary,destination: String) -> void:
+	var followers=load("res://scripts/faceit_followers.gd")
+	followers.move_account(c,"account-transfer:"+str(a["uid"]),destination)
+
 static func _payload(record: Dictionary) -> Dictionary:
 	var data := Accounts._fresh()
 	var stored: Dictionary=record.get("faceit_account_payload",{})
 	data.merge(stored.duplicate(true),true)
+	for key in Accounts.ACCOUNT_KEYS:
+		if key=="history" or key=="faceit_history": continue
+		if record.has(key) and not stored.has(key):
+			var value: Variant=record[key]
+			data[key]=value.duplicate(true) if value is Dictionary or value is Array else value
 	for key in ["elo","matches","peak_elo"]:
 		if record.has(key): data[key]=record[key]
-	data["faceit_history"]=record.get("history",[]).duplicate(true)
+	var recent: Array=record.get("history",[])
+	if not recent.is_empty() or not stored.has("faceit_history"): data["faceit_history"]=recent.duplicate(true)
 	var totals:=Accounts.result_totals(record)
 	data["wins"]=totals["wins"]
 	data["losses"]=totals["losses"]
@@ -130,6 +170,9 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	p["faceit_account_uid"]=a["uid"]
 	p["faceit_name"]=a["name"]
 	p["faceit_account_created"]=a["created"]
+	p["faceit_avatar_seed"]=str(a.get("avatar_seed",a["uid"]))
+	p["faceit_avatar_choice"]=int(a.get("avatar_choice",-1))
+	p.erase("faceit_social")
 	p.erase("faceit_result_totals")
 	p.erase("faceit_detailed_stats")
 	p["faceit_account_payload"]=data.duplicate(true)
@@ -143,7 +186,13 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void:
 	var s:=Accounts.state(c)
 	var slot:=str(a["slot"])
+	_ensure_social(c,owner,a)
+	var followers=load("res://scripts/faceit_followers.gd")
+	followers.move_account(c,_graph_key(owner,slot),"account-transfer:"+str(a["uid"]))
 	if owner=="you":
+		var account: Dictionary=s["own"][slot]
+		a["avatar_seed"]=str(account.get("avatar_seed","you:"+str(c.get("player_name","ROOKIE"))+":"+slot))
+		a["avatar_choice"]=int(account.get("avatar_choice",-1))
 		s["own"].erase(slot)
 		if s["active"]==slot:
 			s["active"]=""
@@ -161,13 +210,21 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 				s["active"]=next
 		return
 	if slot!=owner:
+		var account: Dictionary=s["npc"][slot]
+		a["avatar_seed"]=str(account.get("avatar_seed",slot))
+		a["avatar_choice"]=int(account.get("avatar_choice",-1))
 		s["npc"].erase(slot)
 		return
 	var p:=person(c,owner)
+	a["avatar_seed"]=str(p.get("faceit_avatar_seed",owner))
+	a["avatar_choice"]=int(p.get("faceit_avatar_choice",-1))
 	var others:=Accounts.aliases_for(c,owner)
 	if not others.is_empty():
 		var other: Dictionary=others[0]
 		var promoted:=find(c,owner,str(other.get("account_uid",other["id"])))
+		promoted["avatar_seed"]=str(other.get("avatar_seed",other["id"]))
+		promoted["avatar_choice"]=int(other.get("avatar_choice",-1))
+		followers.move_account(c,str(other["id"]),owner)
 		_install_primary(p,promoted)
 		s["npc"].erase(other["id"])
 	else:
@@ -177,6 +234,9 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p.erase("faceit_result_totals")
 		p.erase("faceit_detailed_stats")
 		p.erase("faceit_name")
+		p.erase("faceit_social")
+		p.erase("faceit_avatar_seed")
+		p.erase("faceit_avatar_choice")
 		p["elo"]=650 # compatibility placeholder, never enters ranked play
 		p["matches"]=0
 		p["history"]=[]
@@ -193,7 +253,8 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 			slot="alt_%d"%serial
 		s["next_alt_serial"]=serial+1
 		var empty: bool=s["own"].is_empty()
-		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"data":a["data"].duplicate(true)}
+		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"data":a["data"].duplicate(true)}
+		move_account_graph(c,a,"you:"+slot)
 		if empty:
 			var data:=Accounts._fresh()
 			data.merge(a["data"],true)
@@ -205,6 +266,7 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 	var p:=person(c,owner)
 	if bool(p.get("faceit_no_account",false)):
 		_install_primary(p,a)
+		move_account_graph(c,a,owner)
 		return
 	var serials: Dictionary=s["next_npc_serial"]
 	var serial:=maxi(1,int(serials.get(owner,1)))
@@ -215,7 +277,8 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 		id=prefix+str(serial)
 	serials[owner]=serial+1
 	var data: Dictionary=a["data"]
-	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true)}
+	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true),"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1))}
+	move_account_graph(c,a,id)
 
 static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
 	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false

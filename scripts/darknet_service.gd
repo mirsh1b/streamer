@@ -423,6 +423,9 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 	var meta: Dictionary=active.get("return_meta",{}).duplicate(true)
 	meta.merge({"name":a["name"],"owner":"you","account_uid":a["uid"],"created":a["created"],"data":a["data"].duplicate(true)},true)
 	meta.erase("locked")
+	meta["avatar_seed"]=str(a.get("avatar_seed",meta.get("avatar_seed",a["uid"])))
+	meta["avatar_choice"]=int(a.get("avatar_choice",meta.get("avatar_choice",-1)))
+	Trade.move_account_graph(c,a,"you:"+slot)
 	var empty: bool=ac["own"].is_empty()
 	ac["own"][slot]=meta
 	if empty:
