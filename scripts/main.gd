@@ -4401,7 +4401,7 @@ func _remember_planner_draft(day: int, plan: Dictionary) -> void:
 		_pause_clock(false)
 
 func _select_planner_day(day: int) -> void:
-	if match_busy or activity_busy:
+	if match_busy or activity_busy or planner_running:
 		return
 	_pause_clock(false)
 	section_preferences["CALENDAR"]="PLAN"
@@ -4711,7 +4711,7 @@ func _build_calendar() -> void:
 		var events := PackedStringArray()
 		var scheduled: Dictionary = {}
 		if day>=today:
-			scheduled = Planner.plan(career,day)
+			scheduled = Planner.clean_plan(planner_drafts.get(str(day),Planner.plan(career,day)))
 			var training_count: int = scheduled["training"].size()
 			var match_count := int(scheduled["matches"])
 			if training_count>0 or match_count>0:
@@ -4740,7 +4740,19 @@ func _build_calendar() -> void:
 			events.append("%d %s" % [count, _t("ACTIVITIES")])
 		if events.is_empty():
 			events.append(("Свободно" if ui_language=="ru" else "Free day") if day>=today else "—")
-		rows.append({"day":day,"number":int(Calendar.Dates.date(day)["day"]),"weekday":Calendar.Dates.weekday(day),"short":Calendar.weekday_text(day,ui_language),"date":Calendar.display_date(day,ui_language),"events":events,"matches":int(scheduled.get("matches",0)),"training":scheduled.get("training",[]).size()})
+		var details := events.duplicate()
+		var estimate := ""
+		if not scheduled.is_empty():
+			estimate = PlannerUI.workload(self,scheduled)
+			for focus in scheduled["training"]:
+				details.append(("Тренировка: " if ui_language=="ru" else "Training: ")+_t(str(focus)))
+			if int(scheduled["matches"])>0:
+				details.append(("FACEIT · Карта: " if ui_language=="ru" else "FACEIT · Map: ")+_t(str(scheduled["map"])))
+			if int(scheduled["dm_minutes"])>0:
+				details.append("DM · "+str(scheduled["dm_weapon"]))
+			if int(scheduled["aim_duels"])>0:
+				details.append("AIM · "+_t(str(scheduled["aim_mode"])))
+		rows.append({"day":day,"number":int(Calendar.Dates.date(day)["day"]),"weekday":Calendar.Dates.weekday(day),"short":Calendar.weekday_text(day,ui_language),"date":Calendar.display_date(day,ui_language),"events":events,"details":details,"matches":int(scheduled.get("matches",0)),"training":scheduled.get("training",[]).size(),"dm":int(scheduled.get("dm_minutes",0)),"aim":int(scheduled.get("aim_duels",0)),"workload":estimate,"draft":day>=today and planner_drafts.has(str(day))})
 	MonthUI.build(week_page,Calendar.Dates.month_title(today,ui_language),ui_language=="ru",today,planner_day,rows,match_busy or activity_busy or planner_running,CyberDesign.width(self),Callable(self,"_select_planner_day"))
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
