@@ -26,6 +26,9 @@ on:
       - 'tests/browser_persistence_test.gd'
       - 'tests/browser_live_test.gd'
       - 'tests/input_responsiveness_test.gd'
+      - 'tests/save_exit_regression.gd'
+      - 'scripts/soundtrack.gd'
+      - 'scripts/career_save_codec.gd'
       - 'scripts/main.gd'
       - '.github/workflows/browser-validation.yml'
   workflow_dispatch:
@@ -41,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, save_exit_regression, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
