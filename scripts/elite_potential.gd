@@ -26,10 +26,13 @@ static func apply(data: Dictionary, identity: String, keys: Array, fresh: bool) 
 	var caps: Dictionary = data["attribute_caps"]
 	for i in range(keys.size()):
 		var key: String = keys[i]
-		caps[key] = maxf(float(caps.get(key,1.0)),float(reference["caps"][i]),float(attrs[key]))
+		caps[key] = maxf(float(reference["caps"][i]),float(attrs[key]))
 		if fresh:
 			attrs[key] = maxf(float(attrs[key]),float(reference["start"][i]))
-	data["potential"] = maxf(float(data["potential"]),float(reference["potential"]))
+	var earned := 0.0
+	for key in keys:
+		earned += float(attrs[key])/float(keys.size())
+	data["potential"] = maxf(float(reference["potential"]),earned)
 	# Proven professionals need not wait for a generic rookie age ceiling.
 	data["signature_initialized_v3"] = true
 	data["elite_ceiling_v1"] = true
