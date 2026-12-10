@@ -29,6 +29,7 @@ var case_cards: Array[Button]=[]
 var case_prices: Array[Label]=[]
 var batch: Array=[]
 var confirmed_count := 0
+var confirmed_uid := ""
 var extra_box: HBoxContainer
 var reels_box: HBoxContainer
 var reel_marker: ColorRect
@@ -131,8 +132,8 @@ func setup(ui: Control,page: Control) -> void:
 	confirmation.confirmed.connect(_open)
 	confirmation.canceled.connect(_cancel_confirmation)
 	add_child(confirmation)
-	last=host.career.get("skin_market",{}).get("case_last",{}).duplicate(true)
-	batch=host.career.get("skin_market",{}).get("case_last_batch",[]).duplicate(true)
+	batch=Cases.account_results(host.career).duplicate(true)
+	last=batch[-1] if not batch.is_empty() else {}
 	if batch.is_empty() and not last.is_empty(): batch=[last]
 	if not batch.is_empty(): _populate_tracks(false)
 	_update()
@@ -172,8 +173,8 @@ func _update() -> void:
 		case_prices[i].text="$%d"%Cases.price(s,i)
 		case_cards[i].disabled=busy
 		case_cards[i].add_theme_stylebox_override("normal",SharedUI.surface(Color("#11151d"),Color(Cases.COLORS[i]) if i==choice else Color("#344051"),8))
-	open_button.disabled=busy or not page_ui.owns() or not page_ui._peer_allowed() or Cases.remaining(host.career)<=0 or Market.wallet(host.career)<price or s.get("own",[]).size()>=Cases.MAX_ITEMS or price<=0
-	triple_button.disabled=open_button.disabled or Cases.remaining(host.career)<3 or Market.wallet(host.career)<price*3 or s.get("own",[]).size()+3>Cases.MAX_ITEMS
+	open_button.disabled=busy or not page_ui._cases_allowed() or Cases.remaining(host.career)<=0 or Market.wallet(host.career)<price or Cases.account_inventory(host.career).size()>=Cases.MAX_ITEMS or price<=0
+	triple_button.disabled=open_button.disabled or Cases.remaining(host.career)<3 or Market.wallet(host.career)<price*3 or Cases.account_inventory(host.career).size()+3>Cases.MAX_ITEMS
 	picker.disabled=busy
 	skip_button.visible=busy
 
@@ -225,9 +226,10 @@ func _show_last() -> void:
 	result_label.text="\n".join(lines)
 
 func _confirm(count: int = 1) -> void:
-	if busy or not page_ui.owns() or not page_ui._peer_allowed() or count not in [1,3]: return
+	if busy or not page_ui._cases_allowed() or count not in [1,3]: return
 	if Cases.remaining(host.career)<count: return
 	host._pause_clock(false)
+	confirmed_uid=Cases.account_uid(host.career)
 	confirmed_index=choice
 	confirmed_count=count
 	confirmed_price=Cases.price(host.career.get("skin_market",{}),choice)*count
@@ -238,18 +240,23 @@ func _cancel_confirmation() -> void:
 	confirmed_index=-1
 	confirmed_price=0
 	confirmed_count=0
+	confirmed_uid=""
 
 func _open() -> void:
 	if busy or confirmed_index<0 or confirmed_price<=0: return
 	var index := confirmed_index
 	var expected := confirmed_price
 	var count := confirmed_count
+	var uid := confirmed_uid
 	_cancel_confirmation()
-	if not page_ui.owns() or not page_ui._peer_allowed(): return
+	if uid!=Cases.account_uid(host.career): return
+	if not page_ui._cases_allowed(): return
 	var market := Market.state(host.career)
+	Cases.account_inventory(host.career)
 	var before := {}
 	for key in ["own","stock","flow","case_minted","case_last","case_last_batch","player_history"]: before[key]=market[key].duplicate(true)
 	for key in ["treasury","case_total","case_npc","case_spent","case_player_day","case_player_count","case_player_total","case_player_spent"]: before[key]=market[key]
+	for key in ["account_items","account_case_results"]: before[key]=market.get(key,{}).duplicate(true)
 	var cash := Market.wallet(host.career)
 	var results := Cases.open_batch(host.career,index,count,expected)
 	if results.is_empty():
