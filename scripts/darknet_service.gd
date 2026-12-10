@@ -123,11 +123,17 @@ static func _consume(c: Dictionary,offer: Dictionary) -> void:
 	var s:=state(c)
 	Ledger.consume(s,str(offer["id"]))
 
-static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
+static func _invalid_post_reason(c: Dictionary,row: Dictionary,day: int) -> String:
 	var client:=str(row["client"])
-	if day>int(row.get("search_deadline",row["deadline"])) or not Trade.eligible(c,client,day): return false
+	if day>int(row.get("search_deadline",row["deadline"])): return "SEARCH_EXPIRED"
+	if not Trade.eligible(c,client,day): return "CUSTOMER_UNAVAILABLE"
 	var a:=Trade.find(c,client,str(row["uid"]))
-	return not a.is_empty() and not bool(a["locked"]) and int(a["data"]["elo"])==int(row["start"]) and not Trade.state(c)["listings"].has(row["uid"])
+	if a.is_empty() or bool(a["locked"]) or Trade.state(c)["listings"].has(row["uid"]): return "ACCOUNT_UNAVAILABLE"
+	if int(a["data"]["elo"])!=int(row["start"]): return "ACCOUNT_CHANGED"
+	return ""
+
+static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
+	return _invalid_post_reason(c,row,day).is_empty()
 
 # Lifetime counters survive bounded history and save/load, with no retroactive guesses.
 static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
@@ -157,7 +163,7 @@ static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
 	all[bucket]=data
 	s["outcome_diagnostics"]=all
 
-static func refund_post(c: Dictionary,id: String,day: int) -> bool:
+static func refund_post(c: Dictionary,id: String,day: int,reason: String="CUSTOMER_CANCELLED") -> bool:
 	var s:=state(c)
 	var row: Dictionary=s["posted"].get(id,{})
 	if row.is_empty(): return false
@@ -166,7 +172,7 @@ static func refund_post(c: Dictionary,id: String,day: int) -> bool:
 	var cost:=int(row["escrow"])
 	if Ledger.refund(s,wallet,id).is_empty(): return false
 	var history:=row.duplicate(true)
-	history.merge({"closed":day,"status":"UNASSIGNED","paid":0,"fee":0,"refund":cost,"final_elo":row["start"],"maps":0},true)
+	history.merge({"closed":day,"status":"UNASSIGNED","unassigned_reason":reason,"paid":0,"fee":0,"refund":cost,"final_elo":row["start"],"maps":0},true)
 	track_outcome(s,history,"")
 	Work.note_customer(s,str(row["client"]),"",day,"UNASSIGNED")
 	s["npc_history"].push_front(history)
@@ -241,17 +247,21 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 # Forecast the existing physical-person calendar, not a separate worker quota.
 # This is an upper bound: future fatigue, fixtures, queue delays and opponents
 # can reduce it. Current day is included only through its remaining allowance.
-static func npc_capacity(c: Dictionary,p: Dictionary,day: int,days: int=28) -> Array:
+static func npc_capacity(c: Dictionary,person: Dictionary,day: int,days: int=28) -> Array:
+	var p:=person.duplicate()
+	for key in ["npc_activity","condition"]:
+		if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
 	var result: Array=[0]
 	var weekly:=Activity.weekly_limit(p)
-	var used: Dictionary={Activity.week(day):Activity.week_count(p,day)}
+	var used: Dictionary={}
+	used[Activity.week(day)]=Activity.week_count(p,day)
 	for offset in range(days+1):
 		var at:=day+offset
 		var wk:=Activity.week(at)
 		var taken:=int(used.get(wk,0))
 		var daily:=0
 		if not Activity.personal_day_off(p,at) and Activity.commitment(c,p,at,0,true).is_empty() and Activity.rating_reaction(p,at)!="REST":
-			var minutes:=Activity.forecast_ranked_minutes(p,at,int(c.get("calendar",{}).get("minute",0)) if offset==0 else 0)
+			var minutes:=Activity.forecast_ranked_minutes(p,at,int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0)
 			var quota:=Activity.daily_limit(p,at)
 			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
 			daily=mini(quota,floori(float(minutes)/90.0))
@@ -760,16 +770,16 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		preferred.sort_custom(func(a,b):return Work.affinity(partners,str(a["id"]))>Work.affinity(partners,str(b["id"])) if Work.affinity(partners,str(a["id"]))!=Work.affinity(partners,str(b["id"])) else str(a["id"])<str(b["id"]))
 		for w in preferred:
 			var partner:=str(w["id"])
-			if helper_allowed(c,offer,executor,partner,day) and Work.overlap(person,Trade.person(c,partner),day): return partner
+			if helper_allowed(c,offer,executor,partner,day) and Work.overlap(person,Trade.person(c,partner),day,c): return partner
 	for w in workers:
 		var helper:=str(w["id"])
-		if known.has(helper) and helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day): return helper
+		if known.has(helper) and helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day,c): return helper
 	# Only actual, willing marketplace workers may be introduced to strangers.
 	# The cheap rating check avoids full relationship evaluation for the roster.
 	for w in workers:
 		var helper:=str(w["id"])
 		if known.has(helper) or not bool(w.get("worker",false)): continue
-		if helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day): return helper
+		if helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day,c): return helper
 	return ""
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
@@ -831,7 +841,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
-	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)))
+	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
 	if not helper.is_empty(): s["npc_helpers"][helper]=executor
@@ -940,13 +950,13 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		var a: Dictionary=s["npc_active"][executor]
 		if occupied.has(executor) or occupied.has(a["client"]) or occupied.has(str(a.get("helper",""))):
 			var partner:=str(a.get("helper",""))
-			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,partner) if not partner.is_empty() else {})
+			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,partner) if not partner.is_empty() else {},int(c.get("calendar",{}).get("minute",0)) if day==int(c.get("day",0)) else 0,c)
 			continue
 		# NPC clients grant the same progress-based extension as humans can.
 		if str(a["client"])!="you": extend_order(c,a,str(executor),day)
 		if not close_npc(c,str(executor),day):
 			var helper:=str(a.get("helper",""))
-			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,helper) if not helper.is_empty() else {})
+			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)) if day==int(c.get("day",0)) else 0,c)
 	var human: Dictionary=s["active"]
 	if not human.is_empty():
 		risk(c,human,"you",day)
@@ -954,7 +964,8 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		# terminal expiry/ban handled by the planner. No automatic payout.
 	# Release stale or expired orders even if the worker market is saturated.
 	for id in s["posted"].keys():
-		if not _valid_post(c,s["posted"][id],day): refund_post(c,str(id),day)
+		var reason:=_invalid_post_reason(c,s["posted"][id],day)
+		if not reason.is_empty(): refund_post(c,str(id),day,reason)
 	s["posted_initialized"]=true
 	var posted_today:=0
 	for proposal in proposals(c,MAX_OFFERS,day):

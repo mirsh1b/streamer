@@ -48,6 +48,7 @@ static func extend(contract: Dictionary,elo: int,day: int) -> bool:
 static func failure_reason(row: Dictionary) -> String:
 	var status:=str(row.get("status",""))
 	if status=="COMPLETED": return ""
+	if status=="UNASSIGNED": return str(row.get("unassigned_reason","UNASSIGNED"))
 	if status!="EXPIRED": return status
 	var maps:=int(row.get("maps",0))
 	if maps==0: return "NO_MATCHES"

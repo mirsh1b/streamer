@@ -130,22 +130,22 @@ static func note_customer(s: Dictionary,id: String,executor: String,day: int,sta
 static func repeat_interest(row: Dictionary) -> int:
 	return 45 if int(row.get("done",0))>0 and str(row.get("last_status",""))=="COMPLETED" else 0
 
-static func _slots(person: Dictionary,day: int) -> Array:
+static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int=0) -> Array:
 	if person.is_empty(): return []
 	var activity=load("res://scripts/npc_activity.gd")
-	if activity.personal_day_off(person,day): return []
-	var today: Vector2i=activity.schedule(person,day)
-	var yesterday: Vector2i=activity.schedule(person,maxi(1,day-1))
-	return Shift.slots(today,yesterday,day)
+	if activity.personal_day_off(person,day) or activity.rating_reaction(person,day)=="REST": return []
+	if not c.is_empty() and not activity.commitment(c,person,day,0,true).is_empty(): return []
+	return Shift.slots_in_windows(activity.forecast_ranked_windows(person,day,from_minute))
 
-static func overlap(lead: Dictionary,partner: Dictionary,day: int) -> bool:
+static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
 	if lead.is_empty() or partner.is_empty(): return false
 	for d in range(day,day+3):
-		if int(Shift.choose("overlap",d,_slots(lead,d),_slots(partner,d),true)["start"])>=0: return true
+		var minute:=int(c.get("calendar",{}).get("minute",0)) if d==int(c.get("day",0)) else 0
+		if int(Shift.choose("overlap",d,_slots(lead,d,c,minute),_slots(partner,d,c,minute),true)["start"])>=0: return true
 	return false
 
-static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={},not_before: int=0) -> void:
+static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={},not_before: int=0,c: Dictionary={}) -> void:
 	if int(contract.get("work_shift",{}).get("day",0))==day: return
 	if int(contract.get("ready_day",0))>0 or day>int(contract.get("deadline",0)): return
 	var paired:=not str(contract.get("helper","")).is_empty()
-	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day),_slots(partner,day) if paired else [],paired,not_before)
+	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day,c,not_before),_slots(partner,day,c,not_before) if paired else [],paired,not_before)

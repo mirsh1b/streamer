@@ -43,6 +43,8 @@ func _initialize()->void:
 	assert(Terms.failure_reason(failed)=="TARGET_NOT_REACHED")
 	failed["status"]="BANNED"
 	assert(Terms.failure_reason(failed)=="BANNED")
+	assert(Terms.failure_reason({"status":"UNASSIGNED","unassigned_reason":"ACCOUNT_CHANGED"})=="ACCOUNT_CHANGED")
+	assert(Terms.failure_reason({"status":"UNASSIGNED"})=="UNASSIGNED")
 	# Every possible partial progress preserves escrow exactly.
 	for cost in range(1,201):
 		for n in range(101):

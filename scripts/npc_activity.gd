@@ -449,30 +449,28 @@ static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 
 # Forecast of scheduled minutes only: no queue, energy or future result
 # is generated here. Use the same current and previous overnight windows.
-static func forecast_ranked_minutes(p: Dictionary,day: int,from_minute: int=0) -> int:
+static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0) -> Array:
 	var window:=schedule(p,day)
 	var previous:=schedule(p,maxi(1,day-1))
-	var intervals: Array=[]
-	if previous.x>previous.y:
-		intervals.append(Vector2i(0,previous.y))
-	intervals.append(Vector2i(window.x,1440 if window.x>window.y else window.y))
 	var kind:=category(p)
-	var block_start:=0
-	var block_end:=0
+	var blocks: Array=[]
 	var starter:=day==1 and str(p.get("id","")) in STARTER_IDS and kind not in PRO_KINDS
 	if not starter and not weekend(day) and not Athlete.is_athlete(p):
 		if kind=="STUDENT":
-			block_start=8*60
-			block_end=15*60
+			blocks.append(Vector2i(8*60,15*60))
 		elif kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
-			block_start=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
-			block_end=block_start+8*60
+			var start:=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
+			blocks.append(Vector2i(start,start+8*60))
+	if day>1 and weekend(day) and previous.x>previous.y:
+		blocks.append(Vector2i(previous.y,mini(1440,previous.y+7*60)))
+	var shift=load("res://scripts/darknet_shift_plan.gd")
+	return shift.windows(window,previous,day,from_minute,blocks)
+
+static func forecast_ranked_minutes(p: Dictionary,day: int,from_minute: int=0) -> int:
 	var total:=0
-	for span in intervals:
-		var low:=maxi(int(span.x),from_minute)
-		var high:=int(span.y)
-		total+=maxi(0,high-low)-maxi(0,mini(high,block_end)-maxi(low,block_start))
-	return maxi(0,total)
+	for span in forecast_ranked_windows(p,day,from_minute):
+		total+=int(span.y)-int(span.x)
+	return total
 
 # Expose the exact existing gate for contract telemetry; do not make a
 # second availability decision or change any player's eligibility.

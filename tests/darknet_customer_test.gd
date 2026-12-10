@@ -86,6 +86,12 @@ func _initialize()->void:
 	assert(Service.close_npc(c,late_id,10,true))
 	assert(c["pro_career"]["balance"]==200)
 	assert(Service.state(c)["outcome_diagnostics"]["npc"]["reasons"]["CANCELLED"]==1)
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	assert(Service.post_customer(c,uid,750,1))
+	assert(Service.customer_action(c,"cancel","",0,_persist))
+	assert(Service.state(c)["outcome_diagnostics"]["unassigned"]["reasons"]["CUSTOMER_CANCELLED"]==1)
+	assert(c["pro_career"]["balance"]==200)
 	# A funded NPC order is not charged twice when the hero accepts it.
 	c=fixture()
 	var client:="npc_1300"

@@ -537,12 +537,13 @@ func _boost() -> void:
 	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
 	for row in rows:
-		var line := _flow(box)
+		var card:=_box(box,RAISED)
+		var line := _flow(card)
 		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
-			_label(box,trn("По плану: %d матчей · ориентир %d · лимит не гарантирует результат","Planned: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
+			_label(card,trn("По плану: %d матчей · ориентир %d · лимит не гарантирует результат","Planned: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
 		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
@@ -618,7 +619,7 @@ func _deals() -> void:
 
 # Contract inbox is derived from actual state, not generated dialogue.
 func _failure_text(row: Dictionary) -> String:
-	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time")}
+	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time"),"SEARCH_EXPIRED":trn("Истёк срок поиска исполнителя","Search deadline expired"),"ACCOUNT_CHANGED":trn("ELO изменился до назначения","Elo changed before assignment"),"ACCOUNT_UNAVAILABLE":trn("Аккаунт недоступен","Account unavailable"),"CUSTOMER_UNAVAILABLE":trn("Заказчик недоступен","Customer unavailable"),"CUSTOMER_CANCELLED":trn("Заказчик снял заявку","Customer withdrew order")}
 	return str(reasons.get(str(row.get("failure_reason","")),""))
 
 func _messages() -> void:
