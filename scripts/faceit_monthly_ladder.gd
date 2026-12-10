@@ -1,5 +1,5 @@
 extends RefCounted
-# Calendar-month activity ladder, independent of Elo and ranked seasons.
+# Calendar-month qualification; prize positions are ordered by main-account Elo.
 const Dates = preload("res://scripts/career_dates.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
@@ -69,6 +69,7 @@ static func record(c: Dictionary,p: Dictionary,id: String,won: bool,day: int,mat
 static func standings(c: Dictionary,key: int,day: int) -> Array:
 	var rows: Dictionary=state(c)["months"].get(str(key),{})
 	var result: Array=[]
+	var live_rating := key==month(day) and day>=int(c.get("day",day))-1
 	var active := {}
 	for p in c.get("faceit_players",[]):
 		if npc_eligible(p): active[str(p["id"])]=p
@@ -79,12 +80,11 @@ static func standings(c: Dictionary,key: int,day: int) -> Array:
 		if Moderation.banned(c,str(id),day): continue
 		var row: Dictionary=rows[id].duplicate()
 		if int(row["played"])<MIN_MATCHES: continue
-		row["points"]=points(row)
+		if live_rating:
+			row["elo"]=int(Accounts.primary(c,"elo",row.get("elo",650))) if id=="you" else int(active[id].get("elo",row.get("elo",650)))
 		result.append(row)
 	result.sort_custom(func(a,b):
-		if a["points"]!=b["points"]: return int(a["points"])>int(b["points"])
-		if a["wins"]!=b["wins"]: return int(a["wins"])>int(b["wins"])
-		if a["serial"]!=b["serial"]: return int(a["serial"])<int(b["serial"])
+		if int(a["elo"])!=int(b["elo"]): return int(a["elo"])>int(b["elo"])
 		return str(a["id"])<str(b["id"]))
 	for i in range(result.size()):
 		result[i]["rank"]=i+1
@@ -122,6 +122,6 @@ static func close_before(c: Dictionary,day: int) -> void:
 			else:
 				var p:=Accounts.owner(c,id)
 				if Chronicle.prize(p,day,"monthly-ladder/"+k,prize): paid+=prize
-		s["archive"][k]={"top":top,"own":personal,"eligible":ranked.size(),"paid":paid}
+		s["archive"][k]={"top":top,"own":personal,"eligible":ranked.size(),"paid":paid,"ranking":"elo"}
 		s["months"].erase(k)
 	s["closed_through"]=maxi(int(s["closed_through"]),current-1)

@@ -23,24 +23,34 @@ func _initialize() -> void:
 	assert(not L.record(c,pro,"pro",true,31,"9000"))
 	assert(not L.record(c,{}, "you",true,0,"9000"))
 	var rows:=L.standings(c,key,31)
-	assert(rows.size()==11 and rows[0]["id"]=="npc_0000")
-	assert(rows[0]["points"]==40 and rows[0]["prize"]==250 and rows[9]["prize"]==20)
+	assert(rows.size()==11 and rows[0]["id"]=="npc_0010")
+	assert(rows[0]["elo"]==750 and rows[0]["wins"]==5)
+	# A player with more wins and games must not outrank a higher Elo.
+	c["faceit_players"][0]["elo"]=780
+	assert(L.standings(c,key,31)[0]["id"]=="npc_0000")
+	c["faceit_players"][0]["elo"]=650
+	assert(L.standings(c,key,31)[0]["id"]=="npc_0010")
+	assert(rows[0]["prize"]==250 and rows[9]["prize"]==20)
 	var funds:=0
 	for p in L.PRIZES: funds+=p
 	assert(funds==900)
 	# Human competes by the same scoring rule; no prize for inactive account.
 	c["faceit_accounts"]["signed_in"]=true
 	c["faceit_accounts"]["active"]="main"
+	c["elo"]=1200
 	for j in range(25):
 		serial+=1
 		assert(L.record(c,c,"you",true,31,str(serial)))
 	rows=L.standings(c,key,31)
-	assert(rows[0]["id"]=="you" and rows[0]["points"]==75)
+	assert(rows[0]["id"]=="you" and rows[0]["elo"]==1200)
+	assert(rows[1]["id"]=="npc_0010")
 	var before:=int(L.Contract.state(c)["balance"])
 	c["day"]=32
 	L.close_before(c,32)
 	assert(int(c["pro_career"]["balance"])==before+250)
-	assert(int(c["faceit_players"][0]["career_chronicle"]["prizes"])==180)
+	assert(int(c["faceit_players"][10]["career_chronicle"]["prizes"])==180)
+	assert(L.state(c)["archive"][str(key)]["ranking"]=="elo")
+	assert(int(c["elo"])==1200)
 	assert(L.state(c)["archive"][str(key)]["paid"]==900)
 	assert(L.standings(c,key+1,32).is_empty())
 	var copy: Dictionary=JSON.parse_string(JSON.stringify(c))
