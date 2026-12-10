@@ -138,7 +138,7 @@ func _condition_parity() -> void:
 	var strain_before := Form.strain(npc["condition"])
 	Form.npc_sleep(npc,2)
 	assert(Form.strain(npc["condition"])<strain_before)
-	var after := npc["condition"].duplicate(true)
+	var after: Dictionary = npc["condition"].duplicate(true)
 	Form.npc_sleep(npc,2)
 	assert(npc["condition"]==after,"Sleep recovered twice")
 	# Autonomous batching and ten ordinary manual DM steps share the exact units.
