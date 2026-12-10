@@ -26,7 +26,7 @@ static func record_ranked(p: Dictionary, delta: int, day: int) -> void:
 	state["losses"]=streak
 	state["last_day"]=day
 	if delta<0 and streak>=3 and day>int(state.get("until",0)):
-		var style := posmod((str(p["id"])+"/ranked-personality").hash(),100)
+		var style := posmod((str(p.get("id","you"))+"/ranked-personality").hash(),100)
 		state["reaction"]="TRAIN" if style<40 else ("REST" if style<75 else "CHASE")
 		state["until"]=day+1
 	p["ranked_psychology"]=state

@@ -85,7 +85,7 @@ static func modifier(c: Dictionary) -> float:
 	return clampf((motivation-70.0)*0.10,-7.0,3.0)
 
 static func training_factor(c: Dictionary) -> float:
-	return clampf(0.65+float(state(c)["motivation"])*0.005,0.65,1.15)
+	return ControllerRules.training_factor(c)
 
 static func _evaluate(c: Dictionary) -> void:
 	var s := state(c)
@@ -198,7 +198,7 @@ static func activity(c: Dictionary, kind: String) -> void:
 	s["last_action"]=day
 	if kind=="TRAINING":
 		_goal_step(c,"DEVELOPMENT")
-		_motivate(s,0.5 if float(ConditionModel.ensure(c)["fatigue"])<65.0 else -1.0)
+		ControllerRules.record_training(c,day,float(ConditionModel.ensure(c)["fatigue"]))
 	elif kind in ["REST","SLEEP"]:
 		ControllerRules.record_recovery(c,day,kind)
 	_evaluate(c)

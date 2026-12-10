@@ -207,7 +207,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 			return
 		aim.prehistory_day(c,wave-MAIN_WAVES-ALIAS_WAVES+1,aim_archive)
 		for p in players:
-			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true)
+			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true,480,240)
 			Form.npc_sleep(p,wave - MAIN_WAVES - ALIAS_WAVES + 1)
 		if progress.is_valid():
 			progress.call("main_matches", archive["maps"].size(), total, int(archive["rounds"]))
@@ -235,7 +235,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 			return
 		aim.prehistory_day(c,wave-ALIAS_WAVES+1,aim_archive)
 		for p in players:
-			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true)
+			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true,480,240)
 			Form.npc_sleep(p,wave - ALIAS_WAVES + 1)
 		if progress.is_valid():
 			progress.call("aliases", archive["maps"].size(), total, int(archive["rounds"]))

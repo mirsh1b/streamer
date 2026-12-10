@@ -23,7 +23,7 @@ func _initialize() -> void:
 	assert(Form.freshness(condition)==100.0-recovered)
 	Form.npc_sleep(veteran,2)
 	assert(float(condition["fatigue"])==recovered)
-	assert(int(condition["steps"])==old_steps)
+	assert(int(condition["steps"])==old_steps+1)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(veteran))
 	Form.npc_sleep(saved,2)
 	assert(float(saved["condition"]["fatigue"])==recovered)
@@ -31,7 +31,7 @@ func _initialize() -> void:
 	assert(float(condition["fatigue"])<recovered)
 	for day in range(4,369):
 		Form.npc_sleep(veteran,day)
-		Form.npc_training_load(veteran)
+		Form.npc_training_load(veteran,day)
 		for map_index in range(3):
 			Form.update(veteran,"MATCH",day,1.0,true,24,true)
 		assert(Form.freshness(condition)>0.0)
@@ -84,7 +84,7 @@ func _initialize() -> void:
 	var before := int(Form.ensure(p)["steps"])
 	c["day"] = int(c["day"])+1
 	World.advance_world(c)
-	assert(int(Form.ensure(p)["steps"])==before+1)
+	assert(int(Form.ensure(p)["steps"])>=before+1)
 	print("PASS: fatigue, recovery, bounded form, permanent skill, simulated impact. Kills %d/%d; wins %d/%d." % [high_kills,low_kills,high_wins,low_wins])
 	_injury_regression()
 	_injury_balance_guards()

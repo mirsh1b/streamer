@@ -76,7 +76,7 @@ static func modifier(state: Dictionary) -> float:
 static func effective_ovr(ovr: float, state: Dictionary) -> float:
 	return clampf(ovr+modifier(state),1.0,100.0)
 
-static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false, sleep_minutes: int = 480) -> void:
+static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false, sleep_minutes: int = 480, activity_minutes: int = -1) -> void:
 	var s := ensure(p)
 	var rng := _rng(p,s,day)
 	var form := float(s["form"])
@@ -88,8 +88,12 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	var volatility := 1.25-consistency*0.006
 	var trend := clampf(float(s["trend"])*0.70 + rng.randfn(0.0,2.4)*volatility,-7.0,7.0)
 	var performance := 0.0
-	# A completed match or duel is the same workload regardless of controller.
-	var reduced_feedback := npc and action not in ["MATCH","AIM_DUEL"]
+	# Activity duration, not controller identity, determines temporary effects.
+	var units := 1.0
+	if action=="REST": units=clampf(float(60 if activity_minutes<0 else activity_minutes)/60.0,0.0,4.0)
+	elif action=="TRAIN": units=clampf(float(90 if activity_minutes<0 else activity_minutes)/90.0,0.0,3.0)
+	elif action=="SLEEP": units=clampf(float(sleep_minutes)/480.0,0.0,1.125)
+	if units<=0.0: return
 	match action:
 		"MATCH":
 			# One warm-up is spent by a completed match, regardless of controller.
@@ -104,13 +108,13 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			performance = clampf((rating-1.0)*5.0,-2.0,2.0)
 			confidence += 0.7 if won else -0.5
 		"TRAIN":
-			fatigue += 12.0
-			overload += 2.5
-			performance = 1.5 if fatigue<60.0 else -2.0
+			fatigue += 12.0*units
+			overload += 2.5*units
+			performance = (1.5 if fatigue<60.0 else -2.0)*units
 		"REST":
-			fatigue -= 32.0 if npc else 8.0
-			performance = 0.8
-			confidence += (50.0-confidence)*0.04
+			fatigue -= 8.0*units
+			performance = 0.8*units
+			confidence += (50.0-confidence)*(1.0-pow(0.96,units))
 		"SLEEP":
 			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
 			fatigue -= 48.0 * recovery
@@ -126,10 +130,10 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	s["strain"] = overload
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
-	# Non-match autonomous rest is still represented by its existing longer activity window.
-	var scale := 0.25 if action=="REST" and not npc else (clampf(float(sleep_minutes)/480.0, 0.0, 1.0) if action=="SLEEP" else 1.0)
-	form += ((55.0-form)*(0.18 if reduced_feedback else 0.09) + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
-	confidence += (50.0-confidence)*(0.10 if reduced_feedback else 0.055)
+	# Retain the manual 60-minute recovery baseline; apply it to everyone.
+	var scale := units*0.25 if action=="REST" else minf(1.0,units) if action=="SLEEP" else units
+	form += ((55.0-form)*0.09 + trend + rng.randfn(0.0,3.8)*volatility - maxf(0.0,fatigue-45.0)*0.075)*scale + performance
+	confidence += (50.0-confidence)*(1.0-pow(0.945,units))
 	s["form"] = _bound(form)
 	s["fatigue"] = fatigue
 	s["confidence"] = _bound(confidence)
@@ -137,6 +141,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	s["steps"] = int(s["steps"])+1
 	if npc and action=="MATCH": ControllerRules.record_match(p,day,rating,won)
 	if npc and action in ["REST","SLEEP"]: ControllerRules.record_recovery(p,day,action)
+	if npc and action=="TRAIN": ControllerRules.record_training(p,day,fatigue,units)
 	if not npc:
 		var history: Array = s["history"]
 		history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
@@ -145,8 +150,8 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 
 # NPCs sleep overnight independently of FACEIT availability or club schedule.
 # The stamp prevents loading a save, an extra world refresh, or catch-up
-# simulation from granting the same night's recovery twice. Keep steps as
-# the match/rest condition counter used by the existing simulation.
+# simulation from granting the same night's recovery twice. Sleep is an
+# actual condition transition for either controller.
 static func npc_sleep(p: Dictionary, day: int) -> void:
 	if str(p.get("id","you")) == "you":
 		return
@@ -156,18 +161,12 @@ static func npc_sleep(p: Dictionary, day: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/sleep/%d" % [str(p["id"]),day]).hash()
 	var minutes := rng.randi_range(360,540)
-	var recovery := clampf(float(minutes)/480.0,0.0,1.125)
-	s["strain"] = snappedf(clampf(strain(s)-8.0*recovery,0.0,60.0),0.1)
-	s["fatigue"] = _bound(maxf(float(s["fatigue"])-48.0*recovery,float(s["strain"])*0.4))
+	update(p,"SLEEP",day,1.0,false,24,true,minutes)
 	s["last_npc_sleep_day"] = day
-	ControllerRules.record_recovery(p,day,"SLEEP")
 
 # NPC sessions are shorter than the user's full training activity.
-static func npc_training_load(p: Dictionary) -> void:
-	var s := ensure(p)
-	# The autonomous role drill lasts 30 of the manual drill's 90 minutes.
-	s["strain"] = snappedf(clampf(strain(s)+2.5/3.0,0.0,60.0),0.1)
-	s["fatigue"] = _bound(maxf(float(s["fatigue"])+12.0/3.0,float(s["strain"])*0.4))
+static func npc_training_load(p: Dictionary, day: int = -1) -> void:
+	update(p,"TRAIN",day if day>=0 else int(p.get("day",1)),1.0,false,24,true,480,30)
 
 static func freshness(state: Dictionary) -> float:
 	return 100.0-clampf(float(state.get("fatigue",0.0)),0.0,100.0)

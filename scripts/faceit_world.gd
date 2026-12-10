@@ -1001,7 +1001,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					details[id]["elo_delta"]=int(record["elo"])-before_elo
 					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]),result)
 				TrainingPlan.observe(person,details[id],int(career["day"]))
-				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
+				NPCParties.record_ranked(person,1 if bool(details[id]["won"]) else -1,int(career["day"]))
 				if not bool(record.get("darknet_contract",false)):
 					MonthlyLadder.record(career,person,id,bool(details[id]["won"]),int(career["day"]),match_id)
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
@@ -1065,7 +1065,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		if Activity.day_type(p,day) in ["LATE NIGHT","DAY LEAVE","MARATHON"]:
 			continue
 		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
-			Form.update(p,"REST",day,1.0,false,0,true)
+			Form.update(p,"REST",day,1.0,false,0,true,480,240)
 		else:
 			var profile:=Accounts.background_profile(career,p,day,aliases)
 			if not profile.is_empty(): players.append(profile)
@@ -1075,7 +1075,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
 	while duo_loans.is_empty() and players.size() % 10 != 0:
 		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
-		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true)
+		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true,480,240)
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Keep nearby-rating background matches, but admit complete social groups.
 	var jobs: Array = []
@@ -1172,7 +1172,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 				entry["elo_delta"]=int(record["elo"])-before_elo
 				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 			if day>0: TrainingPlan.observe(person,entry,day)
-			NPCParties.record_ranked(person,int(deltas[id]),day)
+			NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 			if not bool(record.get("darknet_contract",false)):
 				MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 			Activity.record(person,day,0,true)
@@ -1336,7 +1336,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 			entry["elo_delta"]=int(record["elo"])-before_elo
 			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day,result)
 		TrainingPlan.observe(person,entry,day)
-		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
+		NPCParties.record_ranked(person,1 if bool(entry["won"]) else -1,day)
 		if not bool(record.get("darknet_contract",false)):
 			MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
 		Activity.record(person,day,minute)

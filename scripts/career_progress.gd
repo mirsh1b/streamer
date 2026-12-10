@@ -17,6 +17,7 @@ const ProCareer = preload("res://scripts/pro_career.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const RankedPsychology = preload("res://scripts/npc_parties.gd")
 
 
 # Called only by the match room after claiming the completion.
@@ -57,6 +58,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	coach_entry["profile_match_id"]=str(result.get("profile_match_id",""))
 	DMCoach.observe(career,coach_entry,int(career.get("day",1)))
 	Attributes.practice(career, str(result["map"]), str(personal["role"]), float(result["player_rating"]), false, "FACEIT", result["rounds"].size())
+	RankedPsychology.record_ranked(career,1 if bool(result["won"]) else -1,int(career["day"]))
 	Form.update(career,"MATCH",int(career["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
 
 	var history: Array = career.get("history", [])

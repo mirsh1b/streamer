@@ -12,6 +12,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Market = preload("res://scripts/club_market.gd")
 const SkinFinance = preload("res://scripts/skin_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -460,10 +461,11 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
 			life["training"] = int(life["training"]) + 1
 			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
-			var credit := Attributes.train_npc(p,role,1.0,day)
+			var intensity := ControllerRules.training_factor(p)
+			var credit := Attributes.train_npc(p,role,intensity,day)
 			if credit>0.0:
-				Roles.train(p,role,0.45*Attributes.practice_quality(p)*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
-			Form.npc_training_load(p)
+				Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
+			Form.npc_training_load(p,day)
 			AdaptiveTraining.practice(p,day,30)
 		# Attribute decay is centralized in sync_age; only role mastery decays here.
 		if years >= 30 and day % 7 == 0:

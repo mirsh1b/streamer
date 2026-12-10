@@ -8,6 +8,15 @@ static func motivation(p: Dictionary) -> float:
 	var value: Variant = raw.get("motivation",70.0) if raw is Dictionary else 70.0
 	return clampf(float(value),0.0,100.0) if (value is int or value is float) and is_finite(float(value)) else 70.0
 
+static func training_factor(p: Dictionary) -> float:
+	return clampf(0.65+motivation(p)*0.005,0.65,1.15)
+
+static func record_training(p: Dictionary,day: int,fatigue: float,units: float = 1.0) -> void:
+	var raw: Dictionary = p.get("dynamic_career",{}) if p.get("dynamic_career",{}) is Dictionary else {}
+	raw["motivation"]=snappedf(clampf(motivation(p)+(0.5 if fatigue<65.0 else -1.0)*maxf(0.0,units),0.0,100.0),0.1)
+	raw["last_action"]=day
+	p["dynamic_career"]=raw
+
 static func motivation_modifier(p: Dictionary) -> float:
 	return (motivation(p)-70.0)*0.10
 
