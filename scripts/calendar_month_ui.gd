@@ -38,6 +38,7 @@ static func _action(button: Button) -> void:
 	button.add_theme_stylebox_override("hover_pressed",button.get_theme_stylebox("pressed"))
 	var focus := _surface(Color.TRANSPARENT,CYAN,8)
 	focus.set_border_width_all(2)
+	focus.draw_center=false
 	button.add_theme_stylebox_override("focus",focus)
 
 static func _label(value: String, size: int, tint: Color) -> Label:
@@ -69,7 +70,8 @@ static func _metric(parent: Control, caption: String, value: String, tint: Color
 	var name_label := _label(caption,11,MUTED)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(name_label)
-	var number := _label(value,21,tint)
+	var number := _label(value,25,tint)
+	number.add_theme_font_override("font",SharedUI.strong_font(number.get_theme_font("font")))
 	if not value_name.is_empty(): number.name = value_name
 	col.add_child(number)
 
@@ -218,7 +220,10 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	button.set_pressed_no_signal(chosen)
 	button.disabled = busy or past
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not button.disabled else Control.CURSOR_ARROW
-	button.add_theme_stylebox_override("normal",_surface(bg,border))
+	var day_skin := _surface(bg,border)
+	if current: day_skin.border_width_top=3
+	elif weekend and not past: day_skin.border_width_left=2
+	button.add_theme_stylebox_override("normal",day_skin)
 	button.add_theme_stylebox_override("hover",_surface(bg.lightened(0.10),CYAN))
 	var selected_style := _surface(Color("#23434f"),CYAN)
 	selected_style.set_border_width_all(2)
@@ -250,6 +255,10 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	if bool(row.get("draft",false)): status_text += " *"
 	if events.size()>2: status_text += " +%d"%(events.size()-2)
 	var status := _label(status_text,9 if compact else 10,CYAN if current else MUTED)
+	if current:
+		status.add_theme_stylebox_override("normal",_surface(Color("#214750"),CYAN.darkened(0.35),4))
+		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		status.custom_minimum_size.x=29 if compact else 42
 	top.add_child(status)
 	var limit := 2
 	for i in range(mini(limit,events.size())):
@@ -284,7 +293,9 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(col)
 	col.add_child(_label("КАРЬЕРА / РАСПИСАНИЕ" if ru else "CAREER / SCHEDULE",11,CYAN))
-	col.add_child(_label(title,28,INK))
+	var month_title := _label(title,30,INK)
+	month_title.add_theme_font_override("font",SharedUI.strong_font(month_title.get_theme_font("font")))
+	col.add_child(month_title)
 	var jump := Button.new()
 	jump.name = "CalendarMonthToday"
 	jump.text = "Сегодня" if ru else "Today"
