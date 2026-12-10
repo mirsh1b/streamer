@@ -61,9 +61,12 @@ func _initialize() -> void:
 			assert(seen.has(row["prehistory_id"]))
 	assert(int(c["day"]) == 1 and int(c["matches"]) == 0 and int(c["elo"]) == 650)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
+	# Godot JSON decodes numbers as floats. Compare the entire persisted
+	# ledger in its decoded representation, not int-vs-float JSON spelling.
+	var expected_maps := JSON.stringify(JSON.parse_string(JSON.stringify(archive["maps"])),"",true,true)
 	World.ensure_world(restored)
 	assert(restored["world_prehistory"]["generation_seed"]==archive["generation_seed"])
-	assert(JSON.stringify(restored["world_prehistory"]["maps"])==JSON.stringify(archive["maps"]))
+	assert(JSON.stringify(restored["world_prehistory"]["maps"],"",true,true)==expected_maps,"Reload changed the persisted prehistory match ledger")
 	assert(int(restored["world_prehistory"]["match_count"]) == int(archive["match_count"]))
 	assert(int(restored["faceit_players"][0]["matches"]) == int(c["faceit_players"][0]["matches"]))
 	var independent := Data.fresh_career()
