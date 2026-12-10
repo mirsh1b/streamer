@@ -100,7 +100,19 @@ static func panel(parent: Control, title: String = "", edge: Color = EDGE) -> VB
 	parent.add_child(box)
 	var v := stack(box)
 	if not title.is_empty():
-		v.add_child(label(title,17))
+		var header := HBoxContainer.new()
+		header.add_theme_constant_override("separation",7)
+		v.add_child(header)
+		var marker := ColorRect.new()
+		marker.color=edge.lerp(PURPLE,0.6)
+		marker.custom_minimum_size=Vector2(7,7)
+		marker.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		header.add_child(marker)
+		var heading := label(title,17,WHITE,true)
+		heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		header.add_child(heading)
+		v.add_child(HSeparator.new())
 	return v
 
 static func action(parent: Control, title: String, callback: Callable, key: String = "", primary: bool = false) -> Button:
