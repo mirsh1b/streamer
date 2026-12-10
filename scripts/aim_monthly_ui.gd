@@ -133,13 +133,13 @@ static func _cell(ui,skin: Script,parent: Control,value: String,width: float,col
 
 static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	board.add_theme_constant_override("separation",4)
-	var header: VBoxContainer = skin.panel(board,"",EDGE,Color("#101620"),4)
+	var header: VBoxContainer = skin.panel(board,"",EDGE,Color("#101620"),2 if closed else 3)
 	var hr: HBoxContainer = skin.row(header,5)
 	for spec in [["#",30],[loc(ui,"Player","Игрок"),80],["Elo",60],[loc(ui,"Duels","Матчи"),48],["W/L",56],["WR",55],[loc(ui,"Prize","Приз"),58]]:
 		_cell(ui,skin,hr,str(spec[0]),float(spec[1]),MUTED,closed,str(spec[0])==loc(ui,"Player","Игрок"))
 	var count := ranks.size()
 	var height: int = ui.get_window().size.y
-	var page_size := clampi(4+floori(float(height-720)/110.0),4,7) if closed else clampi(5+floori(float(height-720)/80.0),4,9)
+	var page_size := clampi(4+floori(float(height-720)/130.0),4,6) if closed else clampi(5+floori(float(height-720)/80.0),4,9)
 	var pages := maxi(1,ceili(float(count)/float(page_size)))
 	var current := clampi(int(ui.get_meta(key,0)),0,pages-1)
 	ui.set_meta(key,current)
@@ -168,12 +168,12 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 		mine.disabled = own>first and own<=last
 	if not closed and own>5 and ranks.size()>=5:
 		skin.line(board,loc(ui,"Elo to match #5","Elo до 5-го места"),str(maxi(0,int(ranks[4]["elo"])-int(ranks[own-1]["elo"]))),ORANGE)
-	board.add_child(skin.label(loc(ui,"Only ranked maps · Elo, win rate, then matches decide ties","Только рейтинг · При равенстве Elo — винрейт, затем число матчей"),12,MUTED,true))
+	board.add_child(skin.label(loc(ui,"Archived standings · Read only","Архивная таблица · Только просмотр") if closed else loc(ui,"Only ranked maps · Elo, win rate, then matches decide ties","Только рейтинг · При равенстве Elo — винрейт, затем число матчей"),12,MUTED,true))
 
 static func _table_row(ui,board: Control,skin: Script,data: Dictionary,rank: int,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	var own := str(data["id"])=="you"
 	var color := _ink(rank)
-	var frame: VBoxContainer = skin.panel(board,"",ORANGE if own else (color.darkened(0.55) if rank in [1,2,3,4,5] else EDGE),Color("#33271d") if own else DARK.lerp(color,0.10 if rank in [1,2,3,4,5] else 0.02),3)
+	var frame: VBoxContainer = skin.panel(board,"",ORANGE if own else (color.darkened(0.55) if rank in [1,2,3,4,5] else EDGE),Color("#33271d") if own else DARK.lerp(color,0.10 if rank in [1,2,3,4,5] else 0.02),2 if closed else 3)
 	var r: HBoxContainer = skin.row(frame,5)
 	_cell(ui,skin,r,str(rank) if rank>0 else "—",30,ORANGE if own else color,closed)
 	var person: HBoxContainer = skin.row(r,4)
@@ -229,12 +229,12 @@ class HistoryChart extends Control:
 	var metric_key := "rank"
 	var highlight := 0
 	func _ready() -> void:
-		custom_minimum_size = Vector2(0,98)
+		custom_minimum_size = Vector2(0,94)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		resized.connect(queue_redraw)
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
-		var area := Rect2(38,13,maxf(1,size.x-51),maxf(1,size.y-35))
+		var area := Rect2(40,17,maxf(1,size.x-58),maxf(1,size.y-39))
 		var rank_mode := metric_key=="rank"
 		var tint := ORANGE if rank_mode else VIOLET
 		var ceiling := 1
@@ -254,22 +254,40 @@ class HistoryChart extends Control:
 			var date := Dates.date(int(e["start"]))
 			var caption := "%02d/%02d"%[int(date["month"]),int(date["year"])%100]
 			draw_string(font,Vector2(x-16,size.y-4),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+			if int(e["start"])==highlight:
+				draw_rect(Rect2(x-12,area.position.y-5,24,area.size.y+10),Color(tint,0.075))
 			if int(e["rank"])==0:
 				linked=false
+				draw_string(font,Vector2(x-4,area.end.y-4),"—",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
 				continue
 			var value := int(e[metric_key])
 			var fraction := float(value-1)/float(maxi(1,ceiling-1)) if rank_mode else 1.0-float(value)/float(ceiling)
 			var point := Vector2(x,area.position.y+area.size.y*fraction)
-			if linked and rank_mode and Dates.month_bounds(previous_start).y+1==int(e["start"]): draw_line(previous,point,tint,2.0,true)
-			if not rank_mode: draw_rect(Rect2(x-5,point.y,10,area.end.y-point.y),Color(tint,0.65))
-			draw_circle(point,4.0,tint)
+			if linked and rank_mode and Dates.month_bounds(previous_start).y+1==int(e["start"]):
+				draw_colored_polygon(PackedVector2Array([previous,point,Vector2(point.x,area.end.y),Vector2(previous.x,area.end.y)]),Color(tint,0.09))
+				draw_line(previous,point,tint,2.0,true)
+			if not rank_mode:
+				var bar_width := clampf(area.size.x/float(maxi(1,entries.size()))*0.38,8.0,24.0)
+				draw_rect(Rect2(x-bar_width/2.0,point.y,bar_width,maxf(2.0,area.end.y-point.y)),Color(tint,0.55))
+			draw_circle(point,5.0,Color(tint,0.22))
+			draw_circle(point,3.0,tint)
 			if int(e["start"])==highlight: draw_arc(point,7,0,TAU,24,WHITE,1.5,true)
 			var number := ("#" if rank_mode else "")+str(value)
-			var offset := 12.0 if point.y<26 else -7.0
+			var offset := 13.0 if point.y<30 else -8.0
 			draw_string(font,Vector2(clampf(x-10,32,size.x-34),point.y+offset),number,HORIZONTAL_ALIGNMENT_LEFT,-1,10,WHITE)
 			previous=point
 			previous_start=int(e["start"])
 			linked=true
+
+static func _archive_metric(skin: Script,parent: Control,title: String,value: String,tint: Color = WHITE) -> void:
+	var tile: VBoxContainer = skin.panel(parent,"",EDGE.lerp(tint,0.22),Color("#202737").lerp(tint,0.045),3)
+	tile.add_theme_constant_override("separation",1)
+	var caption: Label = skin.label(title,12,MUTED,true)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_child(caption)
+	var number: Label = skin.strong_label(value,21,tint)
+	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_child(number)
 
 static func _select_month(ui,start: int) -> void:
 	ui.set_meta("aim_monthly_archive_start",start)
@@ -290,7 +308,13 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	var selected: Dictionary = archives[index]
 	var start := int(selected["start"])
 	var stats := Monthly.progress(s)
-	var controls: HBoxContainer = skin.row(page,8)
+	var controls: HBoxContainer = skin.row(page,6)
+	var older: Button = skin.action(controls,"‹",_select_month.bind(ui,int(archives[mini(index+1,archives.size()-1)]["start"])),false,false,34)
+	older.name="AimArchiveOlder"
+	older.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	older.custom_minimum_size.x=38
+	older.disabled=index>=archives.size()-1
+	older.tooltip_text=loc(ui,"Older season","Предыдущий сезон")
 	var picker := OptionButton.new()
 	picker.name = "AimMonthlyArchiveSelect"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -299,9 +323,18 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	picker.select(index)
 	picker.item_selected.connect(func(i: int): _select_month(ui,int(archives[i]["start"])))
 	controls.add_child(picker)
+	var newer: Button = skin.action(controls,"›",_select_month.bind(ui,int(archives[maxi(index-1,0)]["start"])),false,false,34)
+	newer.name="AimArchiveNewer"
+	newer.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	newer.custom_minimum_size.x=38
+	newer.disabled=index==0
+	newer.tooltip_text=loc(ui,"Newer season","Следующий сезон")
+	controls.add_child(skin.fixed_label(loc(ui,"%d / %d seasons","%d / %d сезонов")%[archives.size()-index,archives.size()],12,MUTED,105))
 	var table_view := int(ui.get_meta("aim_monthly_archive_table",1))==1
-	var toggle: Button = skin.action(controls,loc(ui,"SHOW PODIUM","ПОДИУМ И НАГРАДЫ") if table_view else loc(ui,"FINAL TABLE","ИТОГОВАЯ ТАБЛИЦА"),_navigate.bind(ui,"aim_monthly_archive_table",int(not table_view)),false,false,35)
+	var toggle: Button = skin.action(controls,loc(ui,"SHOW PODIUM","ПОДИУМ И НАГРАДЫ") if table_view else loc(ui,"FINAL TABLE","ИТОГОВАЯ ТАБЛИЦА"),_navigate.bind(ui,"aim_monthly_archive_table",int(not table_view)),false,false,34)
 	toggle.name = "AimMonthlyArchiveToggle"
+	toggle.size_flags_horizontal=Control.SIZE_SHRINK_END
+	toggle.custom_minimum_size.x=238
 	var timeline: VBoxContainer = skin.panel(page,"",EDGE,DARK,4)
 	var strip: HBoxContainer = skin.row(timeline,6)
 	var count := 4 if ui.get_viewport_rect().size.x>=1300 else 3
@@ -315,38 +348,53 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 		card.add_theme_constant_override("separation",2)
 		var pick: Button = skin.action(card,Dates.month_title(int(month["start"]),ui.ui_language),_select_month.bind(ui,int(month["start"])),false,i==index,29)
 		pick.name = "AimArchiveMonth%d"%i
-		skin.line(card,champion,"#%d"%int(own["rank"]) if int(own["rank"])>0 else "—",ORANGE)
+		var card_info: HBoxContainer = skin.row(card,5)
+		if not rows.is_empty(): skin.avatar(card_info,ui,str(rows[0]["id"]),25)
+		var names: VBoxContainer = skin.column(card_info,0)
+		names.add_child(skin.label(loc(ui,"CHAMPION","ЧЕМПИОН"),10,MUTED))
+		names.add_child(skin.label(champion,14,GOLD))
+		var place: VBoxContainer = skin.column(card_info,0)
+		place.add_child(skin.label(loc(ui,"YOUR RANK","ТВОЁ МЕСТО"),10,MUTED))
+		var pos: Label = skin.strong_label("#%d"%int(own["rank"]) if int(own["rank"])>0 else "—",17,ORANGE)
+		place.add_child(pos)
 		card.tooltip_text=loc(ui,"Winner / your place","Победитель / твоё место")+" · %d / $%d"%[rows.size(),int(month["fund"])]
 	var content: Control = skin.row(page,9) if ui.get_viewport_rect().size.x>=1060 else skin.column(page,8)
 	var left: VBoxContainer = skin.column(content,7)
 	left.size_flags_stretch_ratio=1.5
 	var ranks: Array = selected["rows"]
+	var summary: VBoxContainer = skin.panel(left,"",EDGE,Color("#202737"),5)
+	summary.name="AimArchiveSeasonSummary"
+	summary.get_parent().visible=table_view
+	var info: HBoxContainer = skin.row(summary,6)
+	if not ranks.is_empty():
+		skin.avatar(info,ui,str(ranks[0]["id"]),32)
+		var winner: VBoxContainer = skin.column(info,0)
+		winner.add_child(skin.label(loc(ui,"SEASON CHAMPION","ПОБЕДИТЕЛЬ СЕЗОНА"),10,GOLD))
+		skin.profile_link(ui,winner,str(ranks[0]["id"]),str(ranks[0]["name"]),15,GOLD)
+	var totals: VBoxContainer = skin.column(info,1)
+	totals.add_child(skin.label(loc(ui,"%d players  ·  %d ranked duels","%d участников  ·  %d дуэлей")%[ranks.size(),int(selected["matches"])],12,WHITE))
+	var closed_text := loc(ui,"Closed season","Сезон завершён")
+	if selected.has("closed_day"):
+		var closed := Dates.date(int(selected["closed_day"]))
+		closed_text += "  ·  %02d.%02d.%04d"%[int(closed["day"]),int(closed["month"]),int(closed["year"])]
+	totals.add_child(skin.label(closed_text,11,GREEN))
+	var fund: VBoxContainer = skin.column(info,0)
+	fund.add_child(skin.label(loc(ui,"PRIZE POOL","ПРИЗОВОЙ ФОНД"),10,MUTED))
+	fund.add_child(skin.strong_label("$%d"%int(selected["fund"]),21,GOLD))
 	if table_view:
 		var board: VBoxContainer = skin.panel(left,loc(ui,"FINAL STANDINGS","ИТОГОВАЯ ТАБЛИЦА")+" / "+Dates.month_title(start,ui.ui_language),EDGE,DARK,7)
 		board.name="AimMonthlyArchiveTable"
 		_table(ui,board,skin,ranks,"aim_monthly_archive_page",true,start,selected)
 	else:
 		_podium(ui,left,skin,s,selected,ranks)
-	var summary: VBoxContainer = skin.panel(left,loc(ui,"SEASON SUMMARY","СВОДКА МЕСЯЦА"),EDGE,DARK,7)
-	var info: HBoxContainer = skin.row(summary,6)
-	if not ranks.is_empty():
-		skin.avatar(info,ui,str(ranks[0]["id"]),44)
-		var winner: VBoxContainer = skin.column(info,2)
-		winner.add_child(skin.label(loc(ui,"SEASON CHAMPION","ПОБЕДИТЕЛЬ СЕЗОНА"),11,GOLD))
-		skin.profile_link(ui,winner,str(ranks[0]["id"]),str(ranks[0]["name"]),18,GOLD)
-	var totals: VBoxContainer = skin.column(info,2)
-	skin.line(totals,loc(ui,"Participants","Участники"),str(ranks.size()))
-	skin.line(totals,loc(ui,"Ranked duels","Дуэли"),str(int(selected["matches"])))
-	skin.line(totals,loc(ui,"Prize pool","Фонд"),"$%d"%int(selected["fund"]),GOLD)
-	if selected.has("closed_day"):
-		var closed := Dates.date(int(selected["closed_day"]))
-		skin.line(totals,loc(ui,"Closed on","Закрыт"),"%02d.%02d.%04d"%[int(closed["day"]),int(closed["month"]),int(closed["year"])])
-	var side: VBoxContainer = skin.column(content,7)
-	var trends: VBoxContainer = skin.panel(side,loc(ui,"CAREER PROGRESS","ПРОГРЕСС КАРЬЕРЫ"),EDGE,DARK,7)
+	var side: VBoxContainer = skin.column(content,5)
+	var trends: VBoxContainer = skin.panel(side,loc(ui,"CAREER PROGRESS","ПРОГРЕСС КАРЬЕРЫ"),EDGE,DARK,5)
+	trends.add_theme_constant_override("separation",4)
 	var metrics: HBoxContainer = skin.row(trends,5)
-	skin.metric(metrics,loc(ui,"Best rank","Лучшее место"),"#%d"%int(stats["best_rank"]) if int(stats["best_rank"])>0 else "—",ORANGE)
-	skin.metric(metrics,loc(ui,"Top 5 finishes","Месяцев в топ-5"),str(int(stats["top_five"])))
-	skin.metric(metrics,loc(ui,"Prize earnings","Всего призовых"),"$%d"%int(stats["earned"]),GOLD)
+	_archive_metric(skin,metrics,loc(ui,"Best rank","Лучшее место"),"#%d"%int(stats["best_rank"]) if int(stats["best_rank"])>0 else "—",ORANGE)
+	_archive_metric(skin,metrics,loc(ui,"Top 5 finishes","В топ-5"),str(int(stats["top_five"])))
+	_archive_metric(skin,metrics,loc(ui,"Best Elo","Лучший Elo"),str(int(stats["best_elo"])),VIOLET)
+	_archive_metric(skin,metrics,loc(ui,"Prize earnings","Призовые"),"$%d"%int(stats["earned"]),GOLD)
 	var months: Array = stats["months"]
 	var chronological_index := months.size()-1-index
 	var begin := maxi(0,mini(chronological_index-2,months.size()-5))
@@ -377,23 +425,44 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	var rank := int(own["rank"])
 	var previous := Monthly.personal_month(archives[index+1]) if index+1<archives.size() else {}
 	var own_metrics: HBoxContainer = skin.row(personal,5)
-	skin.metric(own_metrics,loc(ui,"Place","Место"),"#%d"%rank if rank>0 else "—",ORANGE)
-	skin.metric(own_metrics,"Elo",str(int(own["elo"])) if rank>0 else "—")
-	skin.metric(own_metrics,loc(ui,"Duels","Дуэли"),str(int(own["played"])))
+	_archive_metric(skin,own_metrics,loc(ui,"Place","Место"),"#%d"%rank if rank>0 else "—",ORANGE)
+	_archive_metric(skin,own_metrics,"Elo",str(int(own["elo"])) if rank>0 else "—",VIOLET)
+	_archive_metric(skin,own_metrics,loc(ui,"Duels","Дуэли"),str(int(own["played"])))
 	if rank>0 and int(previous.get("rank",0))>0 and int(previous.get("start",0))>0 and Dates.month_bounds(int(previous["start"])).y+1==start:
 		var delta := int(previous["rank"])-rank
 		skin.line(personal,loc(ui,"Places vs previous month","Мест к прошлому месяцу"),"%+d"%delta,GREEN if delta>0 else (Color("#ff777d") if delta<0 else MUTED))
-	skin.line(personal,loc(ui,"W / L · win rate","В / П · винрейт"),"%d / %d · %s"%[int(own["wins"]),int(own["losses"]),skin.winrate(int(own["wins"]),int(own["played"]))])
+	skin.line(personal,loc(ui,"Wins / losses · WR","Победы / поражения · WR"),"%d / %d · %s"%[int(own["wins"]),int(own["losses"]),skin.winrate(int(own["wins"]),int(own["played"]))])
+	if int(own["played"])>0:
+		var split: HBoxContainer = skin.row(personal,2)
+		for i in range(2):
+			var amount := int(own["wins"] if i==0 else own["losses"])
+			if amount==0: continue
+			var segment := ColorRect.new()
+			segment.color = GREEN if i==0 else Color("#d16d78")
+			segment.custom_minimum_size.y=5
+			segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			segment.size_flags_stretch_ratio=float(amount)
+			segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			split.add_child(segment)
+	else:
+		personal.add_child(skin.label(loc(ui,"No ranked duels in this season.","В этом сезоне не было рейтинговых дуэлей."),12,MUTED,true))
 	var pending: bool = s["pending"].has("%d:you"%start)
 	skin.line(personal,loc(ui,"Prize pending","Ожидает выплаты") if pending else loc(ui,"Prize received","Получено"),"$%d"%int(own["prize"]),GOLD)
-	skin.line(personal,loc(ui,"Best monthly Elo","Лучший Elo месяца"),str(int(stats["best_elo"])))
-	personal.tooltip_text=loc(ui,"Archive is read-only. Previously unrecorded or deleted seasons cannot be recovered.","Архив только для просмотра. Ранее не записанные или удалённые сезоны не восстанавливаются.")
+	personal.tooltip_text=loc(ui,"Career ranked duels / wins: %d / %d","Рейтинговые дуэли / победы за карьеру: %d / %d")%[int(stats["played"]),int(stats["wins"])]
+	personal.tooltip_text+="\n"+loc(ui,"Archive is read-only. Previously unrecorded or deleted seasons cannot be recovered.","Архив только для просмотра. Ранее не записанные или удалённые сезоны не восстанавливаются.")
 
 static func _podium(ui,parent: Control,skin: Script,s: Dictionary,selected: Dictionary,ranks: Array) -> void:
-	var podium: VBoxContainer = skin.panel(parent,loc(ui,"SEASON COMPLETE","СЕЗОН ЗАВЕРШЁН")+"  /  "+Dates.month_title(int(selected["start"]),ui.ui_language),ORANGE,DARK,12)
+	var podium: VBoxContainer = skin.panel(parent,loc(ui,"SEASON COMPLETE","СЕЗОН ЗАВЕРШЁН")+"  /  "+Dates.month_title(int(selected["start"]),ui.ui_language),ORANGE,DARK,8)
 	podium.name = "AimMonthlyArchivePodium"
-	var art_height := 65 if ui.get_window().size.y<820 else 88
-	_art(podium,art_height)
+	podium.add_theme_constant_override("separation",4)
+	var banner: HBoxContainer = skin.row(podium,10)
+	var artwork: VBoxContainer = skin.column(banner,0)
+	artwork.size_flags_stretch_ratio=0.75
+	_art(artwork,54 if ui.get_window().size.y<820 else 68,true)
+	var award_text: VBoxContainer = skin.column(banner,1)
+	award_text.add_child(skin.label(loc(ui,"SEASON HONORS","НАГРАДЫ СЕЗОНА"),12,GOLD))
+	award_text.add_child(skin.strong_label("$%d"%int(selected["fund"]),25,GOLD))
+	award_text.add_child(skin.label(loc(ui,"%d players · %d duels · Closed","%d участников · %d дуэлей · Завершён")%[ranks.size(),int(selected["matches"])],12,MUTED,true))
 	if ranks.is_empty():
 		podium.add_child(skin.label(loc(ui,"No ranked participants. No prizes paid.","Нет участников рейтинга. Призы не выплачивались."),15,MUTED,true))
 	else:
@@ -402,7 +471,12 @@ static func _podium(ui,parent: Control,skin: Script,s: Dictionary,selected: Dict
 			if rank>ranks.size(): continue
 			var p: Dictionary = ranks[rank-1]
 			var color := _ink(rank)
-			var card: VBoxContainer = skin.panel(stage,"",color,DARK.lerp(color,0.12),8)
+			var card: VBoxContainer = skin.panel(stage,"",color,DARK.lerp(color,0.14 if rank==1 else 0.075),6)
+			card.add_theme_constant_override("separation",3)
+			card.get_parent().size_flags_stretch_ratio=1.16 if rank==1 else 1.0
+			var award_title: Label = skin.label(loc(ui,"CHAMPION","ЧЕМПИОН") if rank==1 else loc(ui,"FINALIST","ПРИЗЁР"),11,color)
+			award_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			card.add_child(award_title)
 			var avatar_center := CenterContainer.new()
 			card.add_child(avatar_center)
 			var avatar_row: HBoxContainer = skin.row(avatar_center,6)
@@ -422,8 +496,11 @@ static func _podium(ui,parent: Control,skin: Script,s: Dictionary,selected: Dict
 			status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			card.add_child(status)
 		for i in range(3,mini(5,ranks.size())):
-			var r: HBoxContainer = skin.row(podium,8)
+			var finalist: VBoxContainer = skin.panel(podium,"",EDGE,Color("#202737"),3)
+			var r: HBoxContainer = skin.row(finalist,8)
 			r.add_child(skin.fixed_label("#%d"%(i+1),16,ORANGE,36))
 			skin.avatar(r,ui,str(ranks[i]["id"]),28)
 			skin.profile_link(ui,r,str(ranks[i]["id"]),str(ranks[i]["name"]),14)
-			r.add_child(skin.fixed_label("$%d"%Monthly.archived_prize(selected,i+1),19,GOLD,80))
+			var waiting: bool = s["pending"].has("%d:%s"%[int(selected["start"]),str(ranks[i]["id"])])
+			r.add_child(skin.fixed_label(loc(ui,"PENDING","ОЖИДАЕТ") if waiting else loc(ui,"PAID","ВЫПЛАЧЕНО"),11,MUTED if waiting else GREEN,94))
+			r.add_child(skin.fixed_label("$%d"%Monthly.archived_prize(selected,i+1),17,GOLD,80))
