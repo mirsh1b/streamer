@@ -1,0 +1,82 @@
+name: Prune extra automatic simulations
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prune-extra-simulation-runs.yml']
+
+permissions:
+  actions: write
+
+jobs:
+  prune:
+    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
+    runs-on: streamer-windows-export
+    timeout-minutes: 12
+    steps:
+      - name: Find and cancel superseded simulation runs
+        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $actions = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions"
+          $workflows = @(
+            'active-career-audit.yml', 'core-simulation-profile.yml',
+            'darknet-180-audit.yml', 'darknet-360-audit.yml', 'darknet-endurance.yml',
+            'darknet-live-year.yml', 'npc-performance-census.yml', 'npc-talent-tenure.yml'
+          )
+          $waiting = @('queued', 'pending', 'waiting', 'requested')
+          $eligibleStatuses = @('in_progress') + $waiting
+          function Test-OrdinaryRun($run, $file) {
+            $run.path -eq ".github/workflows/$file" -and
+              $run.head_repository.full_name -eq $env:GITHUB_REPOSITORY -and
+              $run.head_branch -eq 'main' -and
+              $run.event -eq 'push' -and $run.run_attempt -eq 1 -and
+              $null -ne $run.head_commit.message -and
+              $run.head_commit.message -notmatch '\[pin[-_]'
+          }
+
+          $cancelled = 0
+          $errors = 0
+          foreach ($file in $workflows) {
+            try {
+              $found = foreach ($status in $eligibleStatuses) {
+                for ($page = 1; $page -le 10; $page++) {
+                  $reply = Invoke-RestMethod -Uri "$actions/workflows/$file/runs?branch=main&event=push&status=$status&per_page=100&page=$page" -Headers $headers -TimeoutSec 15
+                  $reply.workflow_runs
+                  if ($reply.workflow_runs.Count -lt 100) { break }
+                }
+              }
+              $ordinary = @($found | Where-Object { Test-OrdinaryRun $_ $file } | Sort-Object -Property id -Unique)
+              foreach ($phase in @('running', 'waiting')) {
+                $states = if ($phase -eq 'running') { @('in_progress') } else { $waiting }
+                $ordered = @($ordinary | Where-Object { $_.status -in $states } | Sort-Object run_number -Descending)
+                if ($ordered.Count -eq 0) { continue }
+                $keep = $ordered[0]
+                Write-Host "Keeping ${file} [$phase]: $($keep.id)"
+                foreach ($old in ($ordered | Select-Object -Skip 1)) {
+                  $current = Invoke-RestMethod -Uri "$actions/runs/$($old.id)" -Headers $headers -TimeoutSec 15
+                  if (!(Test-OrdinaryRun $current $file) -or $current.status -notin $states) { continue }
+                  $newer = Invoke-RestMethod -Uri "$actions/runs/$($keep.id)" -Headers $headers -TimeoutSec 15
+                  $newerViable = $newer.status -in $states -or
+                    ($phase -eq 'waiting' -and $newer.status -eq 'in_progress') -or
+                    ($newer.status -eq 'completed' -and $newer.conclusion -eq 'success')
+                  if (!$newerViable -or $newer.run_number -le $current.run_number -or !(Test-OrdinaryRun $newer $file)) { continue }
+                  try {
+                    Invoke-RestMethod -Method Post -Uri "$actions/runs/$($current.id)/cancel" -Headers $headers -TimeoutSec 15 | Out-Null
+                    $cancelled++
+                    Write-Host "Cancellation accepted: $($current.id) $file [$phase]"
+                  } catch {
+                    if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 409) { continue }
+                    throw
+                  }
+                }
+              }
+            } catch {
+              $errors++
+              Write-Warning "Could not finish scanning ${file}: $($_.Exception.Message)"
+            }
+          }
+          Write-Host "Cancellation requests accepted: $cancelled"
+          if ($errors) { throw "$errors simulation workflows could not be fully scanned" }
