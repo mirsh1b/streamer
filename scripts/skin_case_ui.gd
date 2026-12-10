@@ -263,7 +263,7 @@ func _open() -> void:
 		result_label.text=loc("Открытие недоступно. Проверь баланс, цену и дневной лимит.","Opening unavailable. Check balance, price and daily limit.")
 		_update()
 		return
-	if not host.get_node("/root/SaveManager").save_career(host.career):
+	if not host.get_node("/root/SaveManager").stage_career(host.career):
 		for key in before: market[key]=before[key]
 		host.career["pro_career"]["balance"]=cash
 		result_label.text=loc("Не удалось сохранить. Деньги возвращены.","Save failed. Money restored.")
@@ -274,7 +274,7 @@ func _open() -> void:
 	if is_instance_valid(host.browser_shell): host.browser_shell.refresh_status()
 	busy=true
 	_update()
-	result_label.text=loc("Результат сохранён. Открытие…","Result saved. Revealing…")
+	result_label.text=loc("Результат получен. Открытие…","Result received. Revealing…")
 	_animate()
 
 
