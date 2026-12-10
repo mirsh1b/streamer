@@ -85,6 +85,16 @@ static func _can_submit(c: Dictionary, reporter: String, target: String, reason:
 # Record the real, floor-adjusted loss once per account/match. Never infer
 # lost Elo from performance or from the nominal matchmaking delta.
 static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Dictionary) -> void:
+	var gained := int(result.get("elo_delta",0))
+	if bool(result.get("won",false)) and gained>0:
+		var cheaters := []
+		for mate in lobby.get("ours",[]):
+			var id := str(mate.get("id",""))
+			if id!="you" and int(result.get("anticheat_evidence",{}).get(id,{}).get("assisted",0))>0: cheaters.append(id)
+		var slot := Accounts.active_id(c)
+		var serial := str(result.get("profile_match_id",""))
+		if serial.is_empty(): serial="player:"+str(c.get("matches",0))
+		RefundLedger.store_gain(state(c),{"uid":RefundLedger.slot_uid(c,"you:"+slot),"match_id":serial,"participant":"you","day":int(c.get("day",1)),"gained":gained,"cheaters":cheaters})
 	var lost := -int(result.get("elo_delta", 0))
 	if bool(result.get("won", false)) or lost <= 0 or int(c.get("matches", 0)) <= 0:
 		return
@@ -103,6 +113,14 @@ static func record_player_loss(c: Dictionary, lobby: Dictionary, result: Diction
 # Both background and interactive settlements record the floor-adjusted delta
 # against the actual account UID. This is not a second result settlement.
 static func record_npc_loss(c: Dictionary,record: Dictionary,entry: Dictionary,result: Dictionary,day: int) -> void:
+	var gained := int(entry.get("elo_delta_actual",0))
+	if bool(entry.get("won",false)) and gained>0:
+		var participant := str(entry.get("id",""))
+		var cheaters := []
+		for mate in result.get("scoreboard",[]):
+			var other := str(mate.get("id",""))
+			if other!=participant and int(mate.get("team",-1))==int(entry.get("team",-2)) and int(result.get("anticheat_evidence",{}).get(other,{}).get("assisted",0))>0: cheaters.append(other)
+		RefundLedger.store_gain(state(c),{"uid":RefundLedger.record_uid(record,participant),"match_id":str(entry.get("profile_match_id","")),"participant":participant,"day":day,"gained":gained,"cheaters":cheaters})
 	var lost := -int(entry.get("elo_delta_actual",0))
 	var serial := str(entry.get("profile_match_id",""))
 	var id := str(entry.get("id",""))
@@ -331,6 +349,20 @@ static func review(c: Dictionary, day: int) -> void:
 		item["closed"] = day
 		if confirmed:
 			_refund_confirmed(c, item, day)
+			if cheating:
+				var removed := 0
+				var human_totals := {}
+				for charge in RefundLedger.settle_gains(c,s,item):
+					var points := int(charge["points"])
+					removed+=points
+					if bool(charge["human"]) and points>0:
+						var slot := str(charge["slot"])
+						human_totals[slot]=int(human_totals.get(slot,0))+points
+				s["total_revoked_elo"]=int(s.get("total_revoked_elo",0))+removed
+				item["elo_revoked"]=removed
+				for slot in human_totals:
+					Mail.send(c,"faceit-revoke:%d:%s"%[int(item["number"]),slot],"INFO","FACEIT","FACEIT: ELO correction","-%d ELO · %s"%[int(human_totals[slot]),slot],"",0,day)
+
 		if sanction:
 			CommunityParties.sanction(c,Accounts.owner(c,target),day,cheating)
 			var duration := rng.randi_range(3,7)
