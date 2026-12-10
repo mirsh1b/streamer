@@ -104,7 +104,17 @@ func _run() -> void:
 	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
 	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
 	assert(team_a.get_child_count()==42 and team_b.get_child_count()==42)
-	detail.close_requested.emit()
+	assert(detail.find_child("ProfileMatchScore",true,false)!=null)
+	var match_scroll := detail.find_child("ProfileMatchScroll",true,false) as ScrollContainer
+	assert(is_instance_valid(match_scroll) and not match_scroll.get_h_scroll_bar().visible)
+	var highlighted := 0
+	for grid in [team_a,team_b]:
+		for cell in grid.get_children():
+			if bool(cell.get_meta("selected",false)): highlighted+=1
+	assert(highlighted==1,"Exactly one archived player must be highlighted")
+	var match_close := detail.find_child("ProfileMatchClose",true,false) as Button
+	assert(is_instance_valid(match_close) and match_close.is_visible_in_tree())
+	match_close.pressed.emit()
 	await process_frame
 	await process_frame
 	assert(not is_instance_valid(detail))

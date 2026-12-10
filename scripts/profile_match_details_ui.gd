@@ -1,11 +1,14 @@
 extends RefCounted
 
+const Art = preload("res://scripts/visual_assets.gd")
+const UI = preload("res://scripts/interface_ui.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
 const ORANGE := Color("#ff793c")
 const GREEN := Color("#61d66c")
 const RED := Color("#f27479")
+static var _bold_font: SystemFont
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -40,109 +43,201 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	_pass(margin)
 	parent.add_child(b)
 
-static func _metric(entry: Dictionary,key: String) -> String:
-	return str(entry[key]) if entry.has(key) else "—"
+static func _metric(entry: Dictionary,key: String,decimals: int=0) -> String:
+	var v: Variant=entry.get(key)
+	if not (v is int or v is float) or not is_finite(float(v)): return "—"
+	return str(int(v)) if decimals==0 else ("%.1f" if decimals==1 else "%.2f")%float(v)
 
-static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: int) -> void:
+static func _hero_label(ui,parent: Control,message: String,px: int,tint: Color) -> Label:
+	var l := _label(ui,parent,message,px,tint,true)
+	l.add_theme_font_size_override("font_size",px)
+	if _bold_font==null:
+		_bold_font=SystemFont.new()
+		_bold_font.font_names=PackedStringArray(["Segoe UI","Noto Sans","DejaVu Sans"])
+		_bold_font.font_weight=700
+	l.add_theme_font_override("font",_bold_font)
+	return l
+
+static func _panel(parent: Control,fill: Color,edge: Color) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel",UI.surface(fill,edge,7))
+	parent.add_child(panel)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",4)
+	panel.add_child(body)
+	return body
+
+static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,fill: Color,strong: bool=false) -> Label:
+	var l := _label(ui,grid,message,15,tint,strong)
+	l.add_theme_font_size_override("font_size",15)
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.tooltip_text=message
+	l.custom_minimum_size=Vector2(190 if width==0 else width,29)
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color=fill
+	style.content_margin_left=8 if width==0 else 2
+	style.content_margin_right=2
+	l.add_theme_stylebox_override("normal",style)
+	l.mouse_filter=Control.MOUSE_FILTER_STOP
+	return l
+
+static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	team.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if int(a.get("kills",0))!=int(b.get("kills",0)): return int(a.get("kills",0))>int(b.get("kills",0))
 		if int(a.get("damage",0))!=int(b.get("damage",0)): return int(a.get("damage",0))>int(b.get("damage",0))
 		return str(a.get("id",""))<str(b.get("id","")))
+	var box := _panel(parent,Color("#15171a"),Color("#35383d"))
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var title := _hero_label(ui,head,caption,17,tint)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_hero_label(ui,head,str(score),20,tint)
 	var grid := GridContainer.new()
-	grid.name = "ProfileMatchTeam%d"%side
-	grid.columns = 7
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",5)
-	parent.add_child(grid)
-	for heading in [loc(ui,"Игрок","Player"),"K","D","A","ADR","HS%","Rating"]:
-		var title := _label(ui,grid,heading,11,MUTED,true)
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for p in team:
+	grid.name="ProfileMatchTeam%d"%side
+	grid.columns=7
+	grid.add_theme_constant_override("h_separation",0)
+	grid.add_theme_constant_override("v_separation",2)
+	box.add_child(grid)
+	var widths := [0,42,42,42,64,58,66]
+	var headings := [loc(ui,"Игрок","Player"),"K","D","A","ADR","HS%","Rating"]
+	for i in range(headings.size()): _cell(ui,grid,headings[i],widths[i],MUTED,Color("#24272b"),true)
+	for i in range(team.size()):
+		var p: Dictionary=team[i]
 		var selected := str(p["id"])==id
-		var tint := ORANGE if selected else WHITE
-		var name := _label(ui,grid,str(p.get("name",p["id"])),13,tint,selected)
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		name.tooltip_text = str(p.get("name",p["id"]))
-		for key in ["kills","deaths","assists"]:
-			_label(ui,grid,_metric(p,key),13,tint)
-		_label(ui,grid,"%.1f"%(float(p["damage"])/maxf(1.0,rounds)) if p.has("damage") else "—",13,tint)
-		_label(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if p.has("headshots") and int(p.get("kills",0))>0 else "—",13,tint)
-		_label(ui,grid,"%.2f"%float(p["rating"]) if p.has("rating") else "—",13,tint,true)
+		var ink := ORANGE if selected else WHITE
+		var fill := Color("#3d271b") if selected else Color("#1c1e22") if i%2==0 else Color("#15171a")
+		var name := _cell(ui,grid,("▸ " if selected else "")+str(p.get("name",p["id"])),0,ink,fill,selected)
+		name.set_meta("profile_id",str(p["id"]))
+		name.set_meta("selected",selected)
+		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
+		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
+		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
+		_cell(ui,grid,_metric(p,"rating",2),66,ink,fill,true)
 
 static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
 	if is_instance_valid(role_dialog) and role_dialog.visible: return
-	var old: Node = ui.get_node_or_null("ProfileMatchDetails")
-	if is_instance_valid(old): return
+	var old: Node=ui.get_node_or_null("ProfileMatchDetails")
+	if is_instance_valid(old):
+		if not old.is_queued_for_deletion(): return
+		ui.remove_child(old)
 	var id := str(profile["id"])
 	var card := Archive.resolve(ui.career,id,entry)
 	var window := Window.new()
-	window.name = "ProfileMatchDetails"
-	window.title = loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
-	window.transient = true
-	window.exclusive = true
-	window.visible = false
-	window.close_requested.connect(func():
+	window.name="ProfileMatchDetails"
+	window.title=loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
+	window.transient=true
+	window.exclusive=true
+	window.visible=false
+	var close_window := func():
 		window.hide()
-		window.queue_free())
+		window.queue_free()
+	window.close_requested.connect(close_window)
+	window.window_input.connect(func(event: InputEvent):
+		if event.is_action_pressed("ui_cancel"): close_window.call())
+	var theme := Theme.new()
+	for key in ["embedded_border","embedded_unfocused_border"]:
+		var original := ThemeDB.get_default_theme().get_stylebox(key,"Window") as StyleBoxFlat
+		if original!=null:
+			var frame := original.duplicate() as StyleBoxFlat
+			frame.bg_color=Color("#202226")
+			frame.border_color=Color("#404247")
+			theme.set_stylebox(key,"Window",frame)
+	theme.set_color("title_color","Window",WHITE)
+	window.theme=theme
 	ui.add_child(window)
+	var background := PanelContainer.new()
+	background.add_theme_stylebox_override("panel",UI.surface(Color("#0f1114"),Color("#35383d"),5))
+	window.add_child(background)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation",6)
+	background.add_child(outer)
 	var scroll := ScrollContainer.new()
-	window.add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var margin := MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,14)
-	scroll.add_child(margin)
+	scroll.name="ProfileMatchScroll"
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation",8)
-	margin.add_child(body)
-	var known_result := entry.has("won")
-	var won := bool(entry.get("won",false))
-	if not known_result and not card.is_empty():
-		for member in card["scoreboard"]:
-			if str(member["id"])==id:
-				var own := int(card["our_score"]) if int(member["team"])==0 else int(card["enemy_score"])
-				var opponent := int(card["enemy_score"]) if int(member["team"])==0 else int(card["our_score"])
-				known_result = own!=opponent
-				won = own>opponent
-				break
-	var outcome := (loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")) if known_result else loc(ui,"РЕЗУЛЬТАТ","RESULT")
-	_label(ui,body,"%s · %s"%[str(entry.get("map",card.get("map","FACEIT"))),outcome],17,(GREEN if won else RED) if known_result else MUTED,true)
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",7)
+	scroll.add_child(body)
+	var side := 0
 	var score := str(entry.get("score",""))
-	if score.is_empty() and not card.is_empty():
+	var own := -1
+	var opponent := -1
+	if not card.is_empty():
 		for p in card["scoreboard"]:
-			if str(p["id"])==id:
-				score = "%d:%d"%[card["our_score"],card["enemy_score"]] if int(p["team"])==0 else "%d:%d"%[card["enemy_score"],card["our_score"]]
-	_label(ui,body,score if not score.is_empty() else "—",30,WHITE,true)
-	_label(ui,body,"%s · K/D/A %s/%s/%s · Rating %s"%[str(profile.get("name",id)),_metric(entry,"kills"),_metric(entry,"deaths"),_metric(entry,"assists"),"%.2f"%float(entry["rating"]) if entry.has("rating") else "—"],14,ORANGE,true)
-	if entry.has("day"):
-		_label(ui,body,loc(ui,"Игровой день %d","Career day %d")%int(entry["day"]),12,MUTED)
+			if str(p["id"])==id: side=int(p["team"]); break
+		own=int(card["our_score"] if side==0 else card["enemy_score"])
+		opponent=int(card["enemy_score"] if side==0 else card["our_score"])
+		score="%d:%d"%[own,opponent]
+	else:
+		var parts := score.split(":")
+		if parts.size()==2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			own=int(parts[0]); opponent=int(parts[1])
+	var known := own>=0 and opponent>=0
+	var draw := known and own==opponent
+	var won := own>opponent if known else bool(entry.get("won",false))
+	var result_known := known or entry.has("won")
+	var outcome := loc(ui,"НИЧЬЯ","DRAW") if draw else (loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")) if result_known else loc(ui,"РЕЗУЛЬТАТ","RESULT")
+	var tint := MUTED if draw or not result_known else GREEN if won else RED
+	var map_name := str(entry.get("map",card.get("map","")))
+	var banner := _panel(body,Color("#191c21"),Color("#65402b"))
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation",14)
+	banner.add_child(hero)
+	if not map_name.is_empty():
+		var art := Art.view(Art.map_art(map_name),Vector2(250,94))
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hero.add_child(art)
+	var summary := VBoxContainer.new()
+	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	hero.add_child(summary)
+	_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome,19,tint)
+	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",44,WHITE)
+	score_label.name="ProfileMatchScore"
+	if entry.has("day") or card.has("day"): _label(ui,summary,loc(ui,"Игровой день %d","Career day %d")%int(entry.get("day",card.get("day",0))),12,MUTED)
+	var focus := _panel(body,Color("#302219"),ORANGE)
+	var focus_row := HBoxContainer.new()
+	focus_row.add_theme_constant_override("separation",12)
+	focus.add_child(focus_row)
+	focus_row.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(32,32)))
+	var nickname := _hero_label(ui,focus_row,str(profile.get("name",id)),20,WHITE)
+	nickname.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
+	nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	nickname.tooltip_text=nickname.text
+	_hero_label(ui,focus_row,"K/D/A   %s / %s / %s"%[_metric(entry,"kills"),_metric(entry,"deaths"),_metric(entry,"assists")],17,ORANGE)
+	_hero_label(ui,focus_row,"Rating   "+_metric(entry,"rating",2),17,ORANGE)
 	if card.is_empty():
-		var note := _label(ui,body,loc(ui,"В старом сохранении сохранилась только индивидуальная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
+		var note := _label(ui,legacy,loc(ui,"В старом сохранении сохранилась только индивидуальная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		var details := GridContainer.new()
-		details.columns = 2
-		body.add_child(details)
+		details.columns=2
+		legacy.add_child(details)
 		for key in ["kills","deaths","assists","headshots","damage","rounds","elo_delta"]:
 			_label(ui,details,ui._t(key.to_upper()),12,MUTED)
 			_label(ui,details,_metric(entry,key),13)
 	else:
-		var side := 0
-		for p in card["scoreboard"]:
-			if str(p["id"])==id: side=int(p["team"])
-		var rounds := int(card["our_score"])+int(card["enemy_score"])
-		_label(ui,body,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),13,GREEN if won else RED,true)
-		_table(ui,body,card["scoreboard"],side,id,rounds)
-		body.add_child(HSeparator.new())
-		_label(ui,body,loc(ui,"СОПЕРНИКИ","OPPONENTS"),13,RED if won else GREEN,true)
-		_table(ui,body,card["scoreboard"],1-side,id,rounds)
-	var close: Button = ui._button(loc(ui,"Закрыть","Close"),func():
-		window.hide()
-		window.queue_free(),false)
-	close.custom_minimum_size.y = 32
-	body.add_child(close)
-	var viewport: Vector2 = ui.get_viewport_rect().size
-	window.popup_centered(Vector2i(mini(760,int(viewport.x)-40),mini(600,int(viewport.y)-40)))
+		var rounds := own+opponent
+		_table(ui,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
+		_table(ui,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
+	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
+	close.name="ProfileMatchClose"
+	close.custom_minimum_size=Vector2(260,34)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	close.add_theme_stylebox_override("normal",UI.surface(Color("#e84e00"),ORANGE,5))
+	close.add_theme_stylebox_override("hover",UI.surface(ORANGE,Color("#ffac72"),5))
+	close.add_theme_color_override("font_color",Color.WHITE)
+	close.add_theme_color_override("font_hover_color",Color.WHITE)
+	outer.add_child(close)
+	var viewport: Vector2=ui.get_viewport_rect().size
+	window.popup_centered(Vector2i(mini(1040,int(viewport.x)-40),mini(690,int(viewport.y)-58)))
