@@ -15,6 +15,10 @@ func _run()->void:
 	await process_frame
 	var bar:=view.find_child("DarknetActualCompletion",true,false) as ProgressBar
 	assert(bar.value==20 and bar.max_value==40)
+	assert(view.find_child("DarknetMarketGrid",true,false).columns==4)
+	view.size.x=540
+	await process_frame
+	assert(view.find_child("DarknetMarketGrid",true,false).columns==2)
 	view.setup({},1,"en")
 	await process_frame
 	assert(view.find_child("DarknetActualCompletion",true,false)==null)

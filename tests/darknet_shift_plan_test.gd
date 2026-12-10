@@ -61,6 +61,12 @@ func _initialize()->void:
 			capacity_cases+=1
 	var broken:=S.slots_in_windows([Vector2i(0,60),Vector2i(120,180),Vector2i(240,300)])
 	assert(S.map_capacity(broken)==0)
+	var split:=S.slots_in_windows([Vector2i(0,195),Vector2i(300,495),Vector2i(600,705)])
+	var planned_split:=S.intensive("split",1,split,[],false,0,450)
+	assert(S.map_capacity(split,[],false,450)==5)
+	var whole:=0
+	for window in planned_split["windows"]: whole+=floori(float(int(window["end"])-int(window["start"]))/90.0)
+	assert(whole==5)
 	print("PASS contiguous capacity: ",capacity_cases)
 	print("PASS intensive shift combinations: ",intensive_checked)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)

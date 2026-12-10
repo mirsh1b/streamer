@@ -92,15 +92,25 @@ static func intensive(token: String,day: int,lead: Array,partner: Array=[],paire
 	var windows: Array=[]
 	var remaining:=clampi(budget,MINUTES,540)
 	var planned:=0
+	var allocations: Array=[]
+	# Allocate complete sessions first, then use spare minutes as slack.
+	# Two 200-minute windows and a 100-minute window can fit five maps;
+	# spending the first 400 minutes in two windows would leave only four.
 	for run in runs:
 		if remaining<MINUTES: break
-		var duration:=mini(remaining,int(run.y)-int(run.x))
-		duration=floori(float(duration)/STEP)*STEP
+		var duration:=floori(float(mini(remaining,int(run.y)-int(run.x)))/MINUTES)*MINUTES
 		if duration<MINUTES: continue
-		var choices:=floori(float(int(run.y)-int(run.x)-duration)/STEP)+1
-		var start:=int(run.x)+STEP*posmod(hash(token+"/intensive/"+str(day)+"/"+str(run.x)),choices)
-		windows.append({"start":start,"end":start+duration})
+		allocations.append({"run":run,"duration":duration})
 		remaining-=duration
+	for item in allocations:
+		var run: Vector2i=item["run"]
+		var duration:=int(item["duration"])
+		var extra:=floori(float(mini(remaining,run.y-run.x-duration))/STEP)*STEP
+		duration+=extra
+		remaining-=extra
+		var choices:=floori(float(run.y-run.x-duration)/STEP)+1
+		var start:=run.x+STEP*posmod(hash(token+"/intensive/"+str(day)+"/"+str(run.x)),choices)
+		windows.append({"start":start,"end":start+duration})
 		planned+=duration
 	windows.sort_custom(func(a,b):return int(a["start"])<int(b["start"]))
 	return {"day":day,"start":int(windows[0]["start"]) if not windows.is_empty() else -1,"end":int(windows[-1]["end"]) if not windows.is_empty() else -1,"windows":windows,"planned_minutes":planned}

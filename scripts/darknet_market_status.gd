@@ -47,7 +47,7 @@ func _style(bg: Color,stroke: Color,radius: int=8) -> StyleBoxFlat:
 
 func _cell(parent: Control,title: String,value: String,description: String,ink: Color) -> void:
 	var panel:=PanelContainer.new()
-	panel.custom_minimum_size.x=150
+	panel.custom_minimum_size.x=140
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel",_style(CARD,EDGE))
 	parent.add_child(panel)
@@ -70,10 +70,18 @@ func setup(s: Dictionary,day: int,language: String) -> void:
 	add_theme_constant_override("separation",8)
 	var m:=snapshot(s,day)
 	_label(self,_t("СОСТОЯНИЕ РЫНКА","MARKET STATUS"),12,DIM)
-	var cards:=HFlowContainer.new()
+	var cards:=GridContainer.new()
+	cards.name="DarknetMarketGrid"
 	cards.add_theme_constant_override("h_separation",8)
 	cards.add_theme_constant_override("v_separation",8)
 	add_child(cards)
+	var resize_grid:=func():
+		if is_instance_valid(cards) and cards.get_parent()==self:
+			cards.columns=4 if size.x>=760.0 else (2 if size.x>=320.0 else 1)
+	resized.connect(resize_grid)
+	cards.tree_exiting.connect(func():
+		if resized.is_connected(resize_grid): resized.disconnect(resize_grid))
+	resize_grid.call()
 	_cell(cards,_t("УСПЕШНОСТЬ","COMPLETION"),"%d%%"%int(m["percent"]) if int(m["percent"])>=0 else "—",_t("по закрытым заказам","closed contracts"),GREEN if int(m["percent"])>=50 else AMBER)
 	_cell(cards,_t("В РАБОТЕ","IN PROGRESS"),str(m["active"]),_t("действующих договоров","active contracts"),INK)
 	_cell(cards,_t("НА БИРЖЕ","OPEN ORDERS"),str(m["pending"]),_t("ожидают исполнителя","awaiting executor"),INK)
