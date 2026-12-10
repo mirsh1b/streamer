@@ -93,18 +93,26 @@ static func remaining(c: Dictionary) -> int:
 	return MAX_DAILY if int(s.get("case_player_day",0))!=int(c.get("day",1)) else maxi(0,MAX_DAILY-int(s.get("case_player_count",0)))
 
 static func account_uid(c: Dictionary) -> String:
-	var accounts: Dictionary=c.get("faceit_accounts",{})
+	var raw: Variant=c.get("faceit_accounts",{})
+	if not raw is Dictionary: return ""
+	var accounts: Dictionary=raw
 	if accounts.is_empty(): return "faceit_you_main"
 	var active := str(accounts.get("active",""))
-	var row: Dictionary=accounts.get("own",{}).get(active,{})
-	if row.is_empty() or not bool(accounts.get("signed_in",true)): return ""
+	var owned: Variant=accounts.get("own",{})
+	if not owned is Dictionary or active.is_empty() or not bool(accounts.get("signed_in",true)): return ""
+	var row: Variant=owned.get(active,{})
+	if not row is Dictionary or row.is_empty() or str(row.get("owner","you"))!="you": return ""
 	return str(row.get("account_uid","faceit_you_"+active))
 
 static func account_inventory(c: Dictionary) -> Array:
-	var s: Dictionary=c.get("skin_market",{})
+	var raw: Variant=c.get("skin_market",{})
+	if not raw is Dictionary: return []
+	var s: Dictionary=raw
 	var uid := account_uid(c)
 	if uid.is_empty(): return []
-	if uid=="faceit_you_main": return s.get("own",[])
+	if uid=="faceit_you_main":
+		if not s.get("own") is Array: s["own"]=[]
+		return s["own"]
 	if not s.get("account_items") is Dictionary: s["account_items"]={}
 	var items: Dictionary=s["account_items"]
 	items.erase("faceit_you_main")
