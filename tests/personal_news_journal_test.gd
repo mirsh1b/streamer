@@ -52,7 +52,39 @@ func _assert_contact_categories() -> void:
 	assert(_find(News.collect(c,"SCENE"),key)["category"]=="SCENE")
 	print("PASS: day-one Recrent news, archive and saved category repair, true contacts, primary-account isolation")
 
+func _assert_cs_updates() -> void:
+	var c := {"day":1}
+	assert(News.collect(c,"UPDATES").is_empty())
+	c["day"]=180
+	var before := c.duplicate(true)
+	var releases := preload("res://scripts/cs_meta.gd").timeline(180)
+	var stories := News.collect(c,"UPDATES")
+	assert(not releases.is_empty() and releases.size()==stories.size())
+	assert(c==before)
+	for story in stories:
+		var release: Dictionary = releases[int(story["data"]["serial"])-1]
+		assert(story["day"]==release["day"] and story["data"]["kind"]==release["kind"])
+		assert(story["data"]["changes_count"]==release["changes"].size())
+		assert(story["data"]["changes"]==release["changes"])
+	assert(News.collect(c,"PERSONAL").is_empty())
+	assert(News.collect(c,"CONTACTS").is_empty())
+	assert(News.collect(c,"SCENE").is_empty())
+	assert(News.collect(c).size()==stories.size())
+	var chosen: Dictionary=stories[0]
+	assert(News.toggle_saved(c,chosen))
+	News.mark_read(c,[chosen])
+	News.capture(c)
+	assert(News.collect(c,"ARCHIVE").is_empty())
+	var copy := JSON.parse_string(JSON.stringify(c)) as Dictionary
+	var saved: Dictionary=News.collect(copy,"SAVED")[0]
+	assert(saved["key"]==chosen["key"] and saved["category"]=="UPDATES")
+	assert(saved["data"]["changes"].size()==chosen["data"]["changes"].size())
+	assert(News.read(copy,saved["key"]))
+	assert(News.collect(copy,"UNREAD").size()==stories.size()-1)
+	print("PASS real CS2 timeline: ",stories.size()," releases, saved/read round trip and isolated filters")
+
 func _run() -> void:
+	_assert_cs_updates()
 	_assert_contact_categories()
 	var c := {"day":12,"player_name":"NewsJournalQA","elo":1010,"matches":1,"faceit_players":[{"id":"friend","name":"Friend","matches":20,"history":[{"day":11,"kills":41,"map":"NUKE"},{"day":12,"kills":39,"map":"MIRAGE"}]}],"faceit_social":{"friends":["friend"],"rivals":{"friend":{"played":3,"name":"Friend","recent":[{"day":12,"remark":"REVENGE","known":true,"kills":5,"deaths":2,"map":"MIRAGE","score":"13:7"}]}}},"match_archive":[_match(1,12,1010,25)],"career_museum":{"unlocked":{"FIRST_CONTRACT":{"day":9,"detail":"Club"}}},"tournaments":{"archive":[{"finished":true,"start":8,"edition":2,"tier":"T3","name":"Challenger Cup","champion":"Club","matches":[{"player_tag":"Club"}],"mvp":{"id":"friend","name":"Friend","rating":1.32}},{"finished":false,"start":9,"edition":3,"champion":"Never"}]},"annual_awards":{"years":{"2026":{"year":2026,"top":[{"id":"you","name":"NewsJournalQA","rank":5,"rating":1.15}]}}}}
 	var original := c.duplicate(true)

@@ -1,10 +1,11 @@
 extends RefCounted
 const Event = preload("res://scripts/news_event_snapshot.gd")
+const CSMeta = preload("res://scripts/cs_meta.gd")
 const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
 const READ_LIMIT := 400
-const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"]}
+const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"],"CS_UPDATE":["serial","kind","changes_count"]}
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -41,7 +42,7 @@ static func _add(rows: Array, seen: Dictionary, entry: Dictionary) -> void:
 		seen[key] = true
 		rows.append(entry)
 
-static func live_rows(c: Dictionary) -> Array:
+static func live_rows(c: Dictionary,include_updates: bool = true) -> Array:
 	var rows: Array = []
 	var seen := {}
 	var account := primary(c)
@@ -129,6 +130,13 @@ static func live_rows(c: Dictionary) -> Array:
 		var group := "PERSONAL" if id == "you" else ("CONTACTS" if _known(social,id) else "SCENE")
 		_add(rows,seen,{"key":"world:%d:%s:%s"%[day,id,line],"source":"WORLD","category":group,"day":day,"order":0,"priority":1,"id":id,"person":people.get(id,id),"profile":people.has(id) and id!="you","data":m})
 	_extra(c,social,people,rows,seen,current_day)
+	# Releases are derived from the exact game-meta timeline, not news RNG.
+	if include_updates:
+		for release in CSMeta.timeline(current_day):
+			var serial := int(release["serial"])
+			var data: Dictionary = release.duplicate(true)
+			data["changes_count"] = release["changes"].size()
+			_add(rows,seen,{"key":"cs-update:%d"%serial,"source":"CS_UPDATE","category":"UPDATES","day":int(release["day"]),"order":serial,"priority":4 if release["kind"]=="MAJOR" else 2,"data":data})
 	return rows
 
 static func _extra(c: Dictionary,social: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int) -> void:
@@ -204,11 +212,11 @@ static func _sort(a: Dictionary,b: Dictionary) -> bool:
 	return str(a.get("key","")) < str(b.get("key",""))
 
 static func _valid(row: Dictionary,today: int) -> bool:
-	if not row.get("key") is String or str(row.get("key","")).is_empty() or not row.get("data") is Dictionary or not str(row.get("category","")) in ["PERSONAL","CONTACTS","SCENE"]: return false
+	if not row.get("key") is String or str(row.get("key","")).is_empty() or not row.get("data") is Dictionary or not str(row.get("category","")) in ["PERSONAL","CONTACTS","SCENE","UPDATES"]: return false
 	if not row.get("day") is int and not row.get("day") is float: return false
 	if int(row["day"])<0 or int(row["day"])>today: return false
 	var source := str(row.get("source",""))
-	if not SOURCE_FIELDS.has(source): return false
+	if not SOURCE_FIELDS.has(source) or (source=="CS_UPDATE")!=(row["category"]=="UPDATES"): return false
 	for key in SOURCE_FIELDS[source]:
 		if not row["data"].has(key): return false
 	if source in ["NPC_MATCH","DM","TRANSFER","RIVAL"] and not row.get("person") is String: return false
@@ -221,7 +229,7 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	for key in ["key","source","category","day","order","priority","id","person","profile","milestone"]:
 		if row.has(key): item[key] = row[key]
 	var data := {}
-	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day"]:
+	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value
@@ -230,6 +238,17 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 		if not card.is_empty(): data["news_match"]=card
 	if row["source"]=="CUP": data["series"]=Event.cup_card({"matches":row["data"].get("series",[])})
 	if row["source"]=="YEAR": data["top"]=Event.year_card(row["data"].get("top",[]))
+	if row["source"]=="CS_UPDATE":
+		var changes := []
+		for raw in _array(row["data"].get("changes")).slice(0,3):
+			if not raw is Dictionary: continue
+			var group := str(raw.get("group",""))
+			var key := str(raw.get("key",""))
+			var delta: Variant = raw.get("delta")
+			if not CSMeta.KEYS.has(group) or not key in CSMeta.KEYS[group]: continue
+			if not (delta is int or delta is float) or not is_finite(float(delta)): continue
+			changes.append({"group":group,"key":key,"delta":clampi(int(delta),-12,12)})
+		data["changes"] = changes
 	item["data"] = data
 	return item
 
@@ -238,7 +257,7 @@ static func capture(c: Dictionary) -> void:
 	var s := _ensure(c)
 	var archive: Dictionary = s["archive"]
 	var today := int(c.get("day",1))
-	for row in live_rows(c):
+	for row in live_rows(c,false):
 		if not _valid(row,today): continue
 		var source := str(row["source"])
 		# Never freeze live offers or recurring routine results into permanent news.
@@ -247,7 +266,7 @@ static func capture(c: Dictionary) -> void:
 		archive[row["key"]] = _snapshot(row)
 		if source=="MATCH" and int(row.get("milestone",0))>0:
 			s["elo_crossings"][str(int(row["milestone"]))] = int(row["order"])
-	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[]}
+	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[],"UPDATES":[]}
 	var social := _dict(primary(c).get("faceit_social"))
 	for key in archive.keys():
 		var row := _dict(archive[key])
@@ -259,7 +278,7 @@ static func capture(c: Dictionary) -> void:
 	for category in buckets:
 		var entries: Array = buckets[category]
 		entries.sort_custom(_sort)
-		var quota := 80 if category=="PERSONAL" else 60 if category=="CONTACTS" else 40
+		var quota := 80 if category=="PERSONAL" else 60 if category=="CONTACTS" else 40 if category=="SCENE" else 0
 		for row in entries.slice(quota): archive.erase(row["key"])
 
 static func saved(c: Dictionary,key: String) -> bool:
@@ -301,11 +320,11 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		var row := _dict(value)
 		if _valid(row,today): merged[row["key"]] = row
 	var live_mail := {}
-	for row in live_rows(c):
+	for row in live_rows(c,category in ["ALL","UNREAD","SAVED","UPDATES"]):
 		if not _valid(row,today): continue
 		if category!="SAVED" or not bookmarks.has(row["key"]) or row["source"]=="MAIL": merged[row["key"]] = row
 		if row["source"]=="MAIL": live_mail[row["key"]] = true
-	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[]}
+	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[],"UPDATES":[]}
 	var selected: Array = []
 	var social := _dict(primary(c).get("faceit_social"))
 	var profiles := {}
@@ -339,7 +358,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 	var out: Array = []
 	while out.size()<LIMIT:
 		var before := out.size()
-		for key in ["PERSONAL","CONTACTS","SCENE","PERSONAL"]:
+		for key in ["PERSONAL","CONTACTS","SCENE","UPDATES","PERSONAL"]:
 			if not buckets[key].is_empty() and out.size()<LIMIT: out.append(buckets[key].pop_front())
 		if before==out.size(): break
 	return out

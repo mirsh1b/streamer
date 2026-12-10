@@ -3,6 +3,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Event = preload("res://scripts/news_event_snapshot.gd")
+const CSUpdates = preload("res://scripts/cs_updates_ui.gd")
 const MatchBoard = preload("res://scripts/news_match_scoreboard.gd")
 const LIMIT := 60
 const ORANGE := Color("#ff954c")
@@ -36,6 +37,7 @@ static func _title(ui, row: Dictionary) -> String:
 			if int(m["number"]) == 1: return _t(ui,"Первый матч FACEIT","First FACEIT match")
 			return _t(ui,"Победа на FACEIT","FACEIT victory") if bool(m.get("won",false)) else _t(ui,"Матч FACEIT завершён","FACEIT match completed")
 		"NPC_MATCH": return _t(ui,"%s набил %d убийств на FACEIT","%s dropped %d kills on FACEIT")%[row["person"],int(m["kills"])]
+		"CS_UPDATE": return "CS2 · "+CSUpdates.version(int(m["serial"]))+" — "+CSUpdates.title(ui,str(m["kind"]))
 		"DM": return _t(ui,"Встречи на DM: %s","DM encounters: %s")%str(row["person"])
 		"MUSEUM":
 			var titles := {"FIRST_CONTRACT":["Первый профессиональный контракт","First pro contract"],"FIRST_TROPHY":["Первый командный трофей","First team trophy"],"FIRST_PRO_WIN":["Первая победа над про на FACEIT","First FACEIT win against a pro"],"WORLD_TOP20":["В топ-20 мира","World Top 20"],"MILLION":["Первый миллион заработан","First million earned"],"MAJOR":["Дебют на Major","Major debut"]}
@@ -63,6 +65,11 @@ static func _detail(ui, row: Dictionary) -> String:
 	match row["source"]:
 		"MATCH": return "%s · %s  |  %d/%d/%d  |  %+.0f ELO"%[m.get("map",""),m.get("score",""),int(m["kills"]),int(m.get("deaths",0)),int(m.get("assists",0)),float(m["delta"])]
 		"NPC_MATCH": return "%s · %s  |  %d/%d/%d"%[m.get("map",""),m.get("score",""),int(m.get("kills",0)),int(m.get("deaths",0)),int(m.get("assists",0))]
+		"CS_UPDATE":
+			var parts := PackedStringArray()
+			for change in _array(m.get("changes")):
+				if change is Dictionary: parts.append(CSUpdates.key_name(ui,str(change.get("group","")),str(change.get("key","")))+" %+.1f"%(float(change.get("delta",0))*0.5))
+			return " · ".join(parts) if not parts.is_empty() else _t(ui,"Изменений: %d","Changes: %d")%int(m.get("changes_count",0))
 		"DM": return _t(ui,"За все встречи: %d побед / %d поражений в дуэлях","All encounters: %d duel wins / %d losses")%[int(m.get("wins",0)),int(m.get("losses",0))]
 		"MUSEUM": return str(m.get("detail",""))
 		"RIVAL":
@@ -88,6 +95,7 @@ static func _category(ui, key: String) -> String:
 		"PERSONAL": return _t(ui,"МОЯ КАРЬЕРА","MY CAREER")
 		"CONTACTS": return _t(ui,"ЗНАКОМЫЕ","CONTACTS")
 		"SCENE": return _t(ui,"МИР CS2","CS2 WORLD")
+		"UPDATES": return _t(ui,"ОБНОВЛЕНИЯ CS2","CS2 UPDATES")
 		"SAVED": return _t(ui,"СОХРАНЁННОЕ","SAVED")
 		"UNREAD": return _t(ui,"НОВОЕ","UNREAD")
 		"ARCHIVE": return _t(ui,"АРХИВ","ARCHIVE")
@@ -117,6 +125,7 @@ static func _persist(ui) -> void:
 static func _event_action(ui,row: Dictionary) -> String:
 	match str(row["source"]):
 		"MATCH","NPC_MATCH","RIVAL": return _t(ui,"Смотреть матч →","View match →")
+		"CS_UPDATE": return _t(ui,"Патчноуты →","Patch notes →")
 		"CUP": return _t(ui,"Смотреть турнир →","View tournament →")
 		"YEAR": return _t(ui,"Итоги года →","Year results →")
 		"MUSEUM": return _t(ui,"Достижение →","Achievement →")
@@ -173,6 +182,11 @@ static func _read_story(ui,row: Dictionary) -> void:
 		ui.remove_child(existing)
 	Data.mark_read(ui.career,[row])
 	_persist(ui)
+	if row["source"]=="CS_UPDATE":
+		ui.cs_update_tab="NOTES"
+		ui.cs_update_serial=int(row["data"]["serial"])
+		ui._open_career_page("CS_UPDATES")
+		return
 	var dialog := AcceptDialog.new()
 	dialog.name="NewsEventDialog"
 	dialog.title=_t(ui,"Событие карьеры","Career event")
@@ -265,6 +279,7 @@ static func _news_color(row: Dictionary) -> Color:
 	match str(row["category"]):
 		"PERSONAL": return Color("#c0f36b")
 		"CONTACTS": return Color("#83c8ff")
+		"UPDATES": return Color("#ba9bea")
 		_: return Color("#e4ae72")
 
 static func _stamp(ui,row: Dictionary) -> String:
@@ -287,7 +302,7 @@ static func _thumb(ui,row: Dictionary,dimensions: Vector2) -> Control:
 	panel.custom_minimum_size = dimensions
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel",UI.surface(Design.ALT,Design.LINE,6))
-	var glyphs := {"MATCH":"CS","NPC_MATCH":"CS","RIVAL":"VS","MAIL":"@","DM":"DM","TRANSFER":"↔","CUP":"★","YEAR":"#","MUSEUM":"★"}
+	var glyphs := {"MATCH":"CS","NPC_MATCH":"CS","RIVAL":"VS","MAIL":"@","DM":"DM","TRANSFER":"↔","CUP":"★","YEAR":"#","MUSEUM":"★","CS_UPDATE":"CS"}
 	var glyph: Label = ui._label(str(glyphs.get(row["source"],"NR")),18,_news_color(row),true)
 	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -304,6 +319,7 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		"DM":
 			for pair in [["days",_t(ui,"Дни","Days")],["wins",_t(ui,"Победы","Wins")],["losses",_t(ui,"Поражения","Losses")]]:
 				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"CS_UPDATE": entries.append([_t(ui,"Изменений","Changes"),str(int(data.get("changes_count",0)))])
 		"YEAR": entries.append([_t(ui,"Место","Rank"),"#%d"%int(data.get("rank",0))])
 		"CUP":
 			if not str(data.get("tier","")).is_empty(): entries.append([_t(ui,"Уровень","Tier"),str(data["tier"])])
@@ -388,6 +404,7 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	var why := _t(ui,"Публичное событие игрового мира.","A public event in the simulated world.")
 	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
 	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
+	elif row["category"]=="UPDATES": why = _t(ui,"Обновление баланса в симуляции, не реальный патч Valve.","A balance update in the simulation, not a real Valve patch.")
 	var why_label: Label = ui._label(why,12,Design.MUTED,false)
 	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(why_label)
@@ -465,11 +482,11 @@ static func build(ui,parent: Control) -> void:
 	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),27,ui.TEXT,true))
 	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
 	var filter := str(ui.get_meta("news_filter","ALL"))
-	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","SAVED","UNREAD","ARCHIVE"]: filter = "ALL"
+	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","SAVED","UNREAD","ARCHIVE"]: filter = "ALL"
 	var bar := HFlowContainer.new()
 	bar.add_theme_constant_override("h_separation",6)
 	root.add_child(bar)
-	for key in ["ALL","PERSONAL","CONTACTS","SCENE","UNREAD","SAVED","ARCHIVE"]:
+	for key in ["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","UNREAD","SAVED","ARCHIVE"]:
 		var button: Button = ui._button(_category(ui,key),func():
 			ui.set_meta("news_filter",key)
 			ui.set_meta("news_page",0)

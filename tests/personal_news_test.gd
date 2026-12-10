@@ -242,6 +242,30 @@ func _run() -> void:
 	print("PASS: all ten rows visible, historical/current Elo, level icons, archived fallback and exact profile navigation")
 	assert(int(career["day"])==day and int(career["elo"])==elo and float(career["calendar"]["energy"])==energy)
 	print("PASS: direct news match navigation with exact ten-player scoreboard")
+	# The news action opens the exact simulated release, not today's latest.
+	game.set("clock_running",false)
+	career["day"]=180
+	game.set_meta("news_filter","UPDATES")
+	game.set_meta("news_query","")
+	game.set_meta("news_page",0)
+	game.set_meta("news_selected","")
+	game.call("_open_career_page","NEWS")
+	await process_frame
+	var patch_rows := body.find_children("NewsSelect*","Button",true,false)
+	assert(patch_rows.size()>1)
+	(patch_rows[1] as Button).pressed.emit()
+	await process_frame
+	var patch_key := str(game.get_meta("news_selected",""))
+	var serial := int(patch_key.trim_prefix("cs-update:"))
+	assert(serial>0)
+	var patch_action := body.find_child("NewsDetails",true,false) as Button
+	assert(patch_action!=null and patch_action.text.contains("Патчноуты"))
+	patch_action.pressed.emit()
+	await process_frame
+	assert(game.get("active_page")=="CS_UPDATES" and int(game.get("cs_update_serial"))==serial)
+	assert(Journal.read(career,patch_key))
+	assert(body.find_child("CSRelease_%d"%serial,true,false)!=null)
+	print("PASS: news opens the exact historical CS2 release")
 	game.queue_free()
 	await process_frame
 	var music := root.get_node_or_null("Soundtrack")
