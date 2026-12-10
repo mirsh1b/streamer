@@ -39,6 +39,11 @@ func _run() -> void:
 			await process_frame
 			assert(game.get("career")["darknet_market"]["listings"].has("faceit_you_main"))
 			assert(int(game.get("career")["pro_career"]["balance"])==balance)
+			var disk_before: Dictionary=saves.call("_read",path)
+			assert(not disk_before.get("darknet_market",{}).get("listings",{}).has("faceit_you_main"),"Draft must not write immediately")
+			game.set("next_autosave_ms",Time.get_ticks_msec()-1)
+			game.call("_periodic_checkpoint")
+			assert(saves.call("_finish_autosave",true))
 			var disk: Dictionary=saves.call("load_career")
 			assert(disk["darknet_market"]["listings"].has("faceit_you_main"))
 	browser.call("_address_entered","next-round.local/darknet")
