@@ -436,6 +436,12 @@ static func hq(ui, parent: Control) -> void:
 	if not tag.is_empty():
 		var club := button(ui,hero,loc(ui,"Открыть клуб","Open club"),Callable(ui,"_open_club_page").bind(tag),CYAN)
 		LinkVisuals.decorate(club,"ARROW",CYAN,18)
+	var team_chat := button(ui,hero,loc(ui,"Чат команды","Team chat"),func():
+		var key := preload("res://scripts/link_group_store.gd").team_key(ui.career)
+		ui.set_meta("LinkGroupRoom",key if not key.is_empty() else "team:none")
+		ui._set_social_tab("GROUPS"),CYAN,true)
+	team_chat.name="LinkHQChat"
+	LinkVisuals.decorate(team_chat,"MESSAGES",CYAN,18)
 	var metrics := HBoxContainer.new()
 	hero.add_child(metrics)
 	for stat in [[str(players.size())+"/5",loc(ui,"Состав","Roster")],[str(roundi(Pro.average(players))),loc(ui,"Средний Elo","Average Elo")],[str(Sessions.state(ui.career)["plans"].size()),loc(ui,"Договорённости","Sessions")]]:

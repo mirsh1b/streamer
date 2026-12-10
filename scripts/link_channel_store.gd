@@ -4,6 +4,7 @@ extends RefCounted
 # FACEIT qualifier membership is separate; switching accounts cannot rename old posts.
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
+const Groups = preload("res://scripts/link_group_store.gd")
 const MAX_POSTS := 100
 
 static func state(c: Dictionary) -> Dictionary:
@@ -68,6 +69,7 @@ static func post(c: Dictionary, group: String, raw: String) -> bool:
 # No new RNG calls in the match engine, no aliases/hidden owners disclosed,
 # and no invented statements from reference/pro/streamer identities.
 static func observe(c: Dictionary, match_id: String, result: Dictionary, people: Dictionary, day: int, minute: int) -> void:
+	Groups.observe(c,match_id,result,people,day,minute)
 	if match_id.is_empty() or posmod((match_id+"/link-public").hash(),100)>=8: return
 	var eligible: Array=[]
 	for row in result.get("scoreboard",[]):

@@ -4,6 +4,7 @@ extends RefCounted
 const PATHS := {
 	"LINK": '<path d="M10 13.5l4-4M7.5 15.5l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M16.5 8.5l1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(0 1)"/>',
 	"MESSAGES": '<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M7 10h10M7 14h6"/>',
+	"GROUPS": '<circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 14a5 5 0 0 1 6 4v3"/>',
 	"FRIENDS": '<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 4v3"/>',
 	"INCOMING": '<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3M19 6v8M15 10h8"/>',
 	"OUTGOING": '<path d="M4 7h12M12 3l4 4-4 4M20 17H8m4-4-4 4 4 4"/>',

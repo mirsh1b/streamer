@@ -1,0 +1,87 @@
+extends SceneTree
+const G=preload("res://scripts/link_group_store.gd")
+const C=preload("res://scripts/link_channel_store.gd")
+const A=preload("res://scripts/faceit_accounts.gd")
+
+func _initialize() -> void: call_deferred("_run")
+
+func screenshot(path: String) -> void:
+	await process_frame
+	await process_frame
+	await create_timer(0.25).timeout
+	if DisplayServer.get_name()!="headless" and OS.has_environment("LINK_SHOT_DIR"):
+		root.get_texture().get_image().save_png(OS.get_environment("LINK_SHOT_DIR").path_join(path.get_file()))
+
+func _run() -> void:
+	var saves := root.get_node("SaveManager")
+	var path := "user://link_group_probe_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	assert(file!=null)
+	file.store_string(JSON.stringify({"player_name":"GroupProbe","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
+	file.close()
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1600,900)
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	await process_frame
+	await process_frame
+	var browser := game.get("browser_shell") as Control
+	var c: Dictionary=game.get("career")
+	assert(C.register(c,"LinkProbe"))
+	browser.call("_address_entered","next-round.local/link")
+	if not A.signed_in(c):
+		browser.call("open_site","faceit")
+		game.call("_faceit_transition","switch","main")
+		browser.call("_address_entered","next-round.local/link")
+	(game.find_child("LinkGroupsNav",true,false) as Button).pressed.emit()
+	assert(game.find_child("LinkGroupsWorkspace",true,false)!=null)
+	assert(game.find_child("LinkGroupInput",true,false)==null)
+	await screenshot("/mnt/data/link_groups_locked.png")
+	(game.find_child("LinkCreateGroup",true,false) as Button).pressed.emit()
+	await process_frame
+	var name := game.find_child("LinkGroupName",true,false) as LineEdit
+	assert(name!=null)
+	name.text="Вечерняя пати"
+	name.text_changed.emit(name.text)
+	var dialog := name.get_parent().get_parent() as ConfirmationDialog
+	assert(not dialog.get_ok_button().disabled)
+	dialog.confirmed.emit()
+	await process_frame
+	var key := str(game.get_meta("LinkGroupRoom"))
+	assert(key.begins_with("group:") and G.allowed(c,key))
+	var invite := game.find_child("LinkGroupInvite",true,false) as Button
+	assert(invite!=null and not invite.disabled)
+	invite.pressed.emit()
+	await process_frame
+	assert(G.state(c)["groups"][key]["members"].size()==1)
+	var input := game.find_child("LinkGroupInput",true,false) as LineEdit
+	assert(input!=null and input.editable)
+	input.text="Привет! Кто сегодня готов сыграть?"
+	input.text_changed.emit(input.text)
+	(game.find_child("LinkGroupSend",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(G.messages(c,key).back()["text"]=="Привет! Кто сегодня готов сыграть?")
+	await screenshot("/mnt/data/link_groups_private.png")
+	(game.find_child("LinkRoom_elo_3000",true,false) as Button).pressed.emit()
+	assert(game.find_child("LinkGroupInput",true,false)==null)
+	c["elo"]=3000
+	game.call("_set_social_tab","GROUPS")
+	assert(game.find_child("LinkGroupInput",true,false)!=null)
+	await screenshot("/mnt/data/link_groups_ranked.png")
+	game.call("_set_social_tab","PARTNERS")
+	(game.find_child("LinkHQChat",true,false) as Button).pressed.emit()
+	assert(game.get("social_tab")=="GROUPS" and game.get_meta("LinkGroupRoom")=="team:none")
+	assert(game.find_child("LinkGroupInput",true,false)==null)
+	assert(int(c["day"])==12)
+	print("PASS: LINK group UI creation, friend invitation, send, ranked lock, unlock, HQ route, unchanged day")
+	game.queue_free()
+	await process_frame
+	var music := root.get_node_or_null("Soundtrack")
+	if music!=null and music.has_method("shutdown"):
+		music.call("shutdown")
+		await create_timer(0.2).timeout
+	quit()
