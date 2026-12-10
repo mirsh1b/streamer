@@ -12,11 +12,12 @@ static func reputation(p: Dictionary) -> float:
 
 static func record_ranked(p: Dictionary, delta: int, day: int) -> void:
 	var state: Dictionary = p.get("ranked_psychology",{})
-	var streak := int(state.get("losses",0)) if day-int(state.get("last_day",day))<=3 else 0
-	streak = mini(8,streak+1) if delta<0 else 0
+	var elapsed := day-int(state.get("last_day",day))
+	var streak := int(state.get("losses",0)) if elapsed>=0 and elapsed<=3 else 0
+	streak = mini(8,streak+1) if delta<0 else (0 if delta>0 else streak)
 	state["losses"]=streak
 	state["last_day"]=day
-	if streak>=3 and day>int(state.get("until",0)):
+	if delta<0 and streak>=3 and day>int(state.get("until",0)):
 		var style := posmod((str(p["id"])+"/ranked-personality").hash(),100)
 		state["reaction"]="TRAIN" if style<40 else ("REST" if style<75 else "CHASE")
 		state["until"]=day+1
@@ -32,6 +33,10 @@ static func sanction(c: Dictionary,p: Dictionary,day: int,cheating: bool) -> voi
 		if other["id"]==p["id"] or not friends(p,other): continue
 		var severity := 3+posmod((str(other["id"])+"/integrity").hash(),10)
 		interact(p,other,day,-severity)
+
+static func reputation_willing(a: Dictionary,b: Dictionary,day: int,session: int) -> bool:
+	if reputation(b)>=30.0: return true
+	return posmod(("%s/%s/%d/%d/reputation" % [a["id"],b["id"],day,session]).hash(),100)>=65
 
 static func club_id(p: Dictionary) -> String:
 	# Hidden alternate accounts must not advertise their owner's club.
@@ -208,7 +213,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person) and int(row["cooldown"])<=day
 			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
 			if not Chemistry.willing(c,id,member,day,session): continue
-			if reputation(person)<30.0 and posmod((key+member+"/reputation").hash(),100)<65: continue
+			if not reputation_willing(host,person,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			score+=(reputation(person)-50.0)*0.6
 			if teammate: score+=CLUB_PARTNER_PREFERENCE
@@ -222,7 +227,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var allowed := true
 			for existing in group:
 				var row := bond(existing,person)
-				if not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
+				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
 					allowed=false
 					break
 			if not allowed:
