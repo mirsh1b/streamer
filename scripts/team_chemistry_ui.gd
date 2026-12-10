@@ -3,6 +3,8 @@ extends RefCounted
 const Chemistry=preload("res://scripts/team_chemistry.gd")
 const UI=preload("res://scripts/interface_ui.gd")
 const World=preload("res://scripts/faceit_world.gd")
+const Art=preload("res://scripts/visual_assets.gd")
+const LevelBadge=preload("res://scripts/faceit_level_badge.gd")
 const WHITE:=Color("#eaf1fa")
 const MUTED:=Color("#a8b8cb")
 const CYAN:=Color("#6bdce8")
@@ -74,14 +76,19 @@ static func entries(ui,p: Dictionary) -> Array:
 	var result: Array=[]
 	if id!=me:
 		var record:=Chemistry.row(c,id,me)
-		result.append({"id":me,"name":str(c.get("player_name","You")),"record":record,"score":Chemistry.score(record,day),"mine":true})
+		result.append({"id":me,"name":str(c.get("player_name","You")),"record":record,"score":Chemistry.score(record,day),"mine":true,"elo":int(c.get("elo",650))})
 	for partner in Chemistry.partners(c,id,day):
 		var other:=str(partner["id"])
 		if other==me or other=="you" or other.begins_with("you@"): continue
 		var person:=World.profile(c,other)
 		if person.is_empty(): continue
-		result.append({"id":other,"name":str(person.get("name",other)),"record":partner["record"],"score":partner["score"],"mine":false})
+		result.append({"id":other,"name":str(person.get("name",other)),"record":partner["record"],"score":partner["score"],"mine":false,"elo":int(person.get("elo",650))})
 	return result
+
+static func _ignore_mouse(node: Control) -> void:
+	node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		if child is Control: _ignore_mouse(child)
 
 static func select(ui,profile: String,target: String) -> void:
 	if ui.active_page!="PROFILE" or ui.profile_tab!="CHEMISTRY": return
@@ -177,11 +184,31 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		var last:=mini(first+limit,candidates.size())
 		for i in range(first,last):
 			var item: Dictionary=candidates[i]
-			var text: String=(loc(ui,"С тобой","With you") if item.get("mine",false) else str(item["name"]))+"   ·   %.1f"%float(item["score"])
-			var b:=button(right,text,"ChemistryPartner_%d"%i,select.bind(ui,id,str(item["id"])),i==selected)
-			b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			b.tooltip_text=text
+			var nickname: String=loc(ui,"С тобой","With you") if item.get("mine",false) else str(item["name"])
+			var elo:=int(item.get("elo",650))
+			var b:=button(right,"","ChemistryPartner_%d"%i,select.bind(ui,id,str(item["id"])),i==selected)
+			b.custom_minimum_size.y=58
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var content:=HBoxContainer.new()
+			b.add_child(content)
+			content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			content.offset_left=8
+			content.offset_right=-8
+			content.offset_top=6
+			content.offset_bottom=-6
+			content.add_theme_constant_override("separation",8)
+			var avatar:=Art.view(Art.account_avatar(c,"you" if item.get("mine",false) else str(item["id"])),Vector2(40,40))
+			content.add_child(avatar)
+			var details:=stack(content,2)
+			var nick:=label(details,nickname,14,CYAN if i==selected else WHITE)
+			nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			var rankline:=row(details,4)
+			rankline.add_child(LevelBadge.make(elo,ui.ui_language=="ru",18.0))
+			label(rankline,"%d ELO"%elo,12,MUTED)
+			var chemistry:=label(content,"%.1f"%float(item["score"]),16,tint(float(item["score"])))
+			chemistry.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			_ignore_mouse(content)
+			b.tooltip_text="%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])]
 		var nav:=row(right)
 		var prev:=button(nav,"←","ChemistryPrev",select.bind(ui,id,str(candidates[maxi(0,first-limit)]["id"])))
 		prev.disabled=page==0
