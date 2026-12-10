@@ -193,9 +193,10 @@ class EloGraph extends Control:
 	var samples: Array=[]
 	var low: float=0
 	var high: float=1
+	var hovered := -1
 
 	func setup(recent: Array) -> void:
-		custom_minimum_size=Vector2(0,102)
+		custom_minimum_size=Vector2(0,112)
 		size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		mouse_filter=Control.MOUSE_FILTER_STOP
 		for e in recent:
@@ -208,6 +209,12 @@ class EloGraph extends Control:
 
 	func _ready() -> void:
 		resized.connect(queue_redraw)
+		mouse_exited.connect(func(): hovered=-1; queue_redraw())
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion and not samples.is_empty():
+			hovered=clampi(roundi((event.position.x-48.0)/maxf(1.0,size.x-66.0)*maxf(1.0,samples.size()-1)),0,samples.size()-1)
+			queue_redraw()
 
 	func _point(i: int,v: float) -> Vector2:
 		return Vector2(48.0+(size.x-66.0)*float(i)/maxf(1.0,samples.size()-1),12.0+(size.y-36.0)*(high-v)/maxf(1.0,high-low))
@@ -224,7 +231,7 @@ class EloGraph extends Control:
 		for i in range(3):
 			var value:=lerpf(high,low,float(i)/2.0)
 			var y:=_point(0,value).y
-			draw_line(Vector2(48,y),Vector2(size.x-18,y),Color("#30343b"),1.0)
+			draw_dashed_line(Vector2(48,y),Vector2(size.x-18,y),Color("#38383d"),1.0,4.0)
 			draw_string(font,Vector2(4,y+4),str(roundi(value)),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
 		for i in range(samples.size()):
 			var v: Variant=samples[i]
@@ -235,15 +242,32 @@ class EloGraph extends Control:
 				if (prev is int or prev is float) and is_finite(float(prev)):
 					var last:=_point(i-1,float(prev))
 					var ink:=Color("#61d66c") if float(v)>=float(prev) else Color("#f27479")
-					draw_line(last,point,ink,2.4,true)
-			draw_circle(point,3.2,Color("#ff793c"),true,-1.0,true)
+					var base:=size.y-24.0
+					if absf(point.x-last.x)>0.1 and minf(last.y,point.y)<base:
+						draw_colored_polygon(PackedVector2Array([last,point,Vector2(point.x,base),Vector2(last.x,base)]),Color(ink,0.10))
+					draw_line(last,point,Color(ink,0.16),6.0,true)
+					draw_line(last,point,ink,2.6,true)
+			draw_circle(point,3.0,Color("#ff9b60"),true,-1.0,true)
+			if i==samples.size()-1 or i==hovered:
+				draw_circle(point,6.0,Color("#ff793c"),false,1.5,true)
+		if hovered>=0 and hovered<samples.size():
+			var v: Variant=samples[hovered]
+			if (v is int or v is float) and is_finite(float(v)):
+				var pt:=_point(hovered,float(v))
+				draw_dashed_line(Vector2(pt.x,8),Vector2(pt.x,size.y-24),Color("#b9a59a"),1.0,4.0)
+				draw_circle(pt,4.0,Color.WHITE,true,-1.0,true)
 		draw_string(font,Vector2(48,size.y-5),"#1",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
 		if samples.size()>1: draw_string(font,Vector2(size.x-40,size.y-5),"#%d"%samples.size(),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
 
 static func _elo_panel(parent: Control,fill: Color=Color("#191c21"),edge: Color=Color("#343942")) -> VBoxContainer:
 	var panel:=PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel",UI.surface(fill,edge,5))
+	var style:=UI.surface(fill,edge,7)
+	style.content_margin_left=8
+	style.content_margin_right=8
+	style.content_margin_top=5
+	style.content_margin_bottom=5
+	panel.add_theme_stylebox_override("panel",style)
 	parent.add_child(panel)
 	var box:=VBoxContainer.new()
 	box.add_theme_constant_override("separation",3)
@@ -251,12 +275,18 @@ static func _elo_panel(parent: Control,fill: Color=Color("#191c21"),edge: Color=
 	return box
 
 static func _elo_tile(parent: Control,caption: String,value: String,tint: Color=WHITE,elo: int=0,ru: bool=true) -> void:
-	var box:=_elo_panel(parent)
+	var box:=_elo_panel(parent,Color("#1e2024"),Color("#414047"))
+	var accent:=Color("#ff793c") if elo>0 else tint if tint!=WHITE else Color("#69717e")
+	var edge:=ColorRect.new()
+	edge.color=accent
+	edge.custom_minimum_size.y=2
+	edge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	box.add_child(edge)
 	label(box,caption,11,MUTED)
 	var row:=HBoxContainer.new()
 	box.add_child(row)
 	if elo>0: row.add_child(Badge.make(elo,ru,31.0))
-	var amount:=label(row,value,22,tint)
+	var amount:=label(row,value,26,tint)
 	amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	amount.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 
@@ -305,6 +335,9 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 		next.disabled=int(state["page"])+1>=pages
 		var head:=HBoxContainer.new()
 		table.add_child(head)
+		var spacer:=Control.new()
+		spacer.custom_minimum_size.x=58
+		head.add_child(spacer)
 		_history_cell(head,loc(ui,"ДАТА · КАРТА","DATE · MAP"),0,MUTED)
 		for pair in [[loc(ui,"СЧЁТ","SCORE"),82],[loc(ui,"ДО","BEFORE"),72],[loc(ui,"ПОСЛЕ","AFTER"),72],["Δ ELO",72]]: _history_cell(head,pair[0],pair[1],MUTED)
 		for i in range(recent.size()-1-int(state["page"])*5,maxi(-1,recent.size()-6-int(state["page"])*5),-1):
@@ -312,15 +345,32 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 			var d: Variant=delta(e)
 			var panel:=PanelContainer.new()
 			panel.name="EloHistoryRow_%d"%i
-			panel.add_theme_stylebox_override("panel",UI.surface(Color("#23272d") if i%2==0 else Color("#1c2026"),Color("#30353d"),3))
+			var result_color:=GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED
+			var row_style:=UI.surface(Color("#23272d") if i%2==0 else Color("#1c2026"),Color("#30353d"),4)
+			row_style.content_margin_left=5
+			row_style.content_margin_right=0
+			row_style.content_margin_top=2
+			row_style.content_margin_bottom=2
+			panel.add_theme_stylebox_override("panel",row_style)
 			table.add_child(panel)
 			var row:=HBoxContainer.new()
 			panel.add_child(row)
-			row.add_child(Art.view(Art.map_art(str(e.get("map",""))),Vector2(44,25)))
+			var marker:=ColorRect.new()
+			marker.color=result_color
+			marker.custom_minimum_size.x=3
+			marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			row.add_child(marker)
+			var thumb:=Art.view(Art.map_art(str(e.get("map",""))),Vector2(49,27))
+			thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			row.add_child(thumb)
 			_history_cell(row,_history_date(e)+"  ·  "+str(e.get("map","—")),0)
 			_history_cell(row,str(e.get("score","—")),82,GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED)
 			for key in ["elo_before","elo_after"]: _history_cell(row,str(int(e[key])) if number(e.get(key)) else "—",72)
-			_history_cell(row,signed(d),72,delta_color(d))
+			var change:=_history_cell(row,signed(d),72,delta_color(d))
+			var chip:=StyleBoxFlat.new()
+			chip.bg_color=Color(delta_color(d),0.11)
+			chip.set_corner_radius_all(3)
+			change.add_theme_stylebox_override("normal",chip)
 	previous.pressed.connect(func(): state["page"]=maxi(0,int(state["page"])-1); refresh.call())
 	next.pressed.connect(func(): state["page"]=mini(pages-1,int(state["page"])+1); refresh.call())
 	refresh.call()
@@ -358,8 +408,25 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 		_elo_tile(tiles,loc(ui,"ИЗМЕНЕНИЕ · %d/%d","CHANGE · %d/%d")%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
 		_elo_tile(tiles,loc(ui,"МАКС. ПОСЛЕ МАТЧА","POST-MATCH PEAK"),str(after_values.max()) if not after_values.is_empty() else "—")
 		_elo_tile(tiles,loc(ui,"ПОБЕДЫ / ПОРАЖЕНИЯ","WINS / LOSSES"),"%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)
-		var graph_box:=_elo_panel(entries)
-		label(graph_box,loc(ui,"ELO ПОСЛЕ МАТЧЕЙ  ·  %d ПОСЛЕДНИХ","ELO AFTER MATCHES  ·  LAST %d")%recent.size(),12,MUTED)
+		var graph_box:=_elo_panel(entries,Color("#15181d"),Color("#414047"))
+		var graph_head:=HBoxContainer.new()
+		graph_box.add_child(graph_head)
+		var graph_title:=label(graph_head,loc(ui,"ДИНАМИКА ELO  ·  %d МАТЧЕЙ","ELO TREND  ·  %d MATCHES")%recent.size(),13,WHITE)
+		graph_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var form:=HBoxContainer.new()
+		form.name="EloRecentForm"
+		form.add_theme_constant_override("separation",3)
+		graph_head.add_child(form)
+		for i in range(recent.size()):
+			var e: Dictionary=recent[i]
+			var outcome: Variant=e.get("won")
+			var mark:=ColorRect.new()
+			mark.color=GREEN if outcome==true else RED if outcome==false else MUTED
+			mark.custom_minimum_size=Vector2(8,12)
+			mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			mark.mouse_filter=Control.MOUSE_FILTER_STOP
+			mark.tooltip_text="%s · %s · %s"%[_history_date(e),str(e.get("map","—")),str(e.get("score","—"))]
+			form.add_child(mark)
 		if after_values.is_empty(): label(graph_box,loc(ui,"Нет сохранённых значений ELO.","No recorded Elo values."),13,MUTED)
 		else:
 			var graph:=EloGraph.new()

@@ -141,6 +141,10 @@ func _run() -> void:
 	assert((detail.find_child("ProfileMatchView_ELO",true,false) as Button).button_pressed)
 	assert(not (detail.find_child("ProfileMatchView_TABLE",true,false) as Button).button_pressed)
 	assert(detail.find_child("MatchEloGraph",true,false)!=null)
+	var form := detail.find_child("EloRecentForm",true,false) as HBoxContainer
+	assert(is_instance_valid(form) and form.get_child_count()==20)
+	for marker in form.get_children():
+		assert(marker is ColorRect and not marker.tooltip_text.is_empty())
 	var seen_elo_rows: Dictionary={}
 	for page in range(4):
 		for history_row in detail.find_children("EloHistoryRow_*","PanelContainer",true,false):
