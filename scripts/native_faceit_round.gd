@@ -1,0 +1,123 @@
+extends RefCounted
+# Native loop returns only ordered combat events. Godot retains authoritative
+# purchases, scoreboards, economy, incidents, progression and save state.
+const TACTICS := ["BALANCED","FAST","DEFAULT"]
+const REASONS := ["ELIMINATION","DEFUSE","BOMB EXPLODED","TIME EXPIRED"]
+const WEAPONS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
+const Perf = preload("res://scripts/match_performance.gd")
+const Ranked = preload("res://scripts/ranked_match_model.gd")
+const RoundV4 = preload("res://scripts/faceit_round_model.gd")
+const Positions = preload("res://scripts/ct_positions.gd")
+var pair_factors := PackedFloat64Array()
+var phase_cache: Array[Dictionary] = []
+var static_rows: Array[PackedFloat64Array] = []
+var headshot_cache: Array[Dictionary] = []
+static var enabled := available()
+
+static func available() -> bool:
+	return ClassDB.class_exists(&"NRNativeRoundV1") and ClassDB.class_has_method(&"NRNativeRoundV1",&"combat")
+
+func reset() -> void:
+	pair_factors.clear()
+	phase_cache.clear()
+	static_rows.clear()
+	headshot_cache.clear()
+
+func _prepare(sim) -> void:
+	if not static_rows.is_empty(): return
+	for i in range(10):
+		var p: Dictionary = sim.players[i]
+		var a: Dictionary = p["development"]["attributes"]
+		var role: String = sim.result["scoreboard"][i]["role"]
+		var support_bonus: float = 0.22+float(p["role_skill"])*0.002 if role=="SUPPORT" else 0.0
+		static_rows.append(PackedFloat64Array([float(a["clutch"])*0.12,float(a["communication"]),Perf.trade_exposure(str(p["playing_style"])),0.10+float(a["utility"])*0.005+support_bonus,int(role=="SUPPORT"),Ranked.support_quality(a),Ranked.assist_weight(a,0,role,1.0),Ranked.assist_weight(a,1,role,1.0),Ranked.utility_chance(a,role),Ranked.flash_chance(a,role)]))
+		phase_cache.append({})
+		headshot_cache.append({})
+	for a in range(10):
+		for b in range(10): pair_factors.append(sim._pair_factor(a,b))
+
+func _phase_data(sim,i:int,weapon:String,ct:bool,tactic:String,code:int) -> PackedFloat64Array:
+	var cache: Dictionary = phase_cache[i]
+	var key := code*6+int(ct)*3+TACTICS.find(tactic)
+	if cache.has(key): return cache[key]
+	var data := PackedFloat64Array()
+	var p: Dictionary = sim.players[i]
+	var role: String = sim.result["scoreboard"][i]["role"]
+	for step in [0,3,4]:
+		var phase := 0 if step==0 else (1 if step==3 else 2)
+		data.append_array(PackedFloat64Array(sim._round_terms(i,step,ct,weapon,phase)))
+		var contact := Perf.contact_weight(role,step,ct,tactic)*Perf.match_contact_multiplier(float(p["match_variation"]))*Perf.style_contacts(str(p["playing_style"]),step,weapon)*Positions.contact(str(p["ct_type"]),step,ct)
+		if sim.round_balance_model>=Ranked.VERSION: contact*=Ranked.initiative(p["development"]["attributes"],weapon)
+		data.append(contact)
+	cache[key]=data
+	return data
+
+func _input(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
+	_prepare(sim)
+	var data := PackedFloat64Array([sim.round_balance_model,ct,TACTICS.find(tactic),TACTICS.find(enemy),int(emergency),sim.decider_team,sim.cohesion[0],sim.cohesion[1],sim.morale[0],sim.morale[1],int(int(sim.meta_snapshot.get("serial",0))>0),int(sim.chemistry_active)])
+	data.append_array(pair_factors)
+	data.append_array(PackedFloat64Array(captain))
+	var anchors: Array = RoundV4.ANCHORS.get(str(sim.result["map"]).to_upper(),{}).get(site,[])
+	for i in range(10):
+		var p: Dictionary = sim.players[i]
+		var weapon: String = p["weapon"]
+		var code := int(WEAPONS.get(weapon,-1))
+		if code<0: return PackedFloat64Array()
+		data.append_array(PackedFloat64Array([code,int(p["kit"]),int(p["armor"]),int(p["utility"]),float(p["form"]),float(p["match_variation"]),float(p["condition_power"])]))
+		data.append_array(static_rows[i])
+		var condition := float(p["condition_power"])
+		var hs: Dictionary = headshot_cache[i]
+		if hs.get("condition",INF)!=condition:
+			hs.clear()
+			hs["condition"]=condition
+		if not hs.has(code): hs[code]=Perf.headshot_chance(p["development"]["attributes"],weapon,condition)
+		data.append(float(hs[code]))
+		var a: Dictionary = p["development"]["attributes"]
+		var board: Dictionary = sim.result["scoreboard"][i]
+		var role := str(board["role"])
+		var readiness := 0.7+0.3*(float(a.get("positioning",34.0))+float(a.get("game_sense",34.0)))/200.0
+		var cover := readiness*(1.0 if board.get("ct_position","") in anchors else 0.30)
+		var planter := 0.25*(float(a.get("game_sense",34.0))+float(a.get("positioning",34.0)))+(15.0 if role=="SUPPORT" else (8.0 if role=="IGL" else 0.0))-(20.0 if weapon=="AWP" else 0.0)
+		var defuser := (100.0 if p["kit"] else 0.0)+float(a.get("positioning",34.0))*0.5+float(a.get("game_sense",34.0))*0.5
+		data.append_array(PackedFloat64Array([RoundV4.trade_exposure(a,weapon),cover,planter,defuser]))
+		data.append_array(_phase_data(sim,i,weapon,int(i>=5)==ct,tactic if i<5 else enemy,code))
+	return data
+
+# Reject invalid ABI/results before changing game data. Every draw is rolled
+# back on failure, so an unavailable or rejected native call is deterministic.
+static func _valid(trace: PackedFloat64Array) -> bool:
+	if trace.size()<13 or trace.size()>128 or (trace.size()-6)%7!=0: return false
+	for v in trace:
+		if not is_finite(v) or v!=floorf(v) or v< -1.0 or v>100.0: return false
+	if trace[0]<0 or trace[0]>1 or trace[1]<0 or trace[1]>3 or trace[2]<0 or trace[2]>1: return false
+	if trace[3]< -1 or trace[3]>4 or (trace[4]!=-1 and (trace[4]<5 or trace[4]>9)): return false
+	if trace[5]< -1 or trace[5]>9: return false
+	var live := 1023
+	var last := -1
+	for at in range(6,trace.size(),7):
+		var k := int(trace[at])
+		var a := int(trace[at+1])
+		var b := int(trace[at+2])
+		var h := int(trace[at+3])
+		var flags := int(trace[at+4])
+		if k<1 or k>7 or flags<0 or flags>15: return false
+		if (k==1 or k==2 or k==3 or k==5) and (a<0 or a>9 or not (live & (1<<a))): return false
+		if k!=1: continue
+		if b<0 or b>9 or (a<5)==(b<5) or not (live & (1<<b)): return false
+		if h!= -1 and (h<0 or h>9 or h==a or (h<5)!=(a<5) or not (live & (1<<h))): return false
+		if h<0 and (flags&3 or trace[at+5]!=0): return false
+		if flags&8 and (last<0 or trace[at+6]!=last): return false
+		if trace[at+5]<0 or trace[at+5]>65: return false
+		live &= ~(1<<b)
+		last=b
+	return true
+
+func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
+	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
+	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
+	var saved_rng: int = sim.rng.state
+	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",data,sim.rng)
+	if not trace is PackedFloat64Array or not _valid(trace):
+		sim.rng.state=saved_rng
+		return PackedFloat64Array()
+	return trace

@@ -14,6 +14,9 @@ on:
       - 'export_presets.cfg'
       - 'tools/fetch_skin_art.py'
       - 'tools/import_athlete_portraits.py'
+      - 'experiments/native_core/**'
+      - 'tools/build_native_payload.py'
+      - 'tools/run_native_checks.py'
       - '.github/workflows/windows-every-patch.yml'
       - '.github/workflows/windows-stable.yml'
   workflow_dispatch:
@@ -78,12 +81,20 @@ jobs:
           key: nr-skin-art-v1-${{ hashFiles('scripts/skin_catalog.gd', 'tools/fetch_skin_art.py') }}
       - name: Cache optional original skin artwork before import
         run: python3 tools/fetch_skin_art.py
+      - name: Build exact Linux native kernels and prepare Windows toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix
+          python3 tools/build_native_payload.py --godot "$(command -v godot)" --platform Linux
       - name: Import and export Windows x64 EXE
         shell: bash
         run: |
           set -euo pipefail
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
+          python3 tools/run_native_checks.py --godot "$(command -v godot)" --logs "$RUNNER_TEMP/nr-logs/native"
           godot --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           # Compile every production script before expensive world generation.
@@ -107,6 +118,9 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/nr-startup-test" timeout 240s godot --headless --path . --script res://tests/startup_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/startup-test.log"
           grep -F 'PASS: actual menu-to-career transition for existing and new saves.' "$RUNNER_TEMP/nr-logs/startup-test.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/startup-test.log"; then exit 1; fi
+          # Replace the tested Linux payload with the exact Windows target.
+          # The raw DLL bytes and hashes live inside the embedded PCK.
+          python3 tools/build_native_payload.py --godot "$(command -v godot)" --platform Windows --cxx x86_64-w64-mingw32-g++-posix
           godot --headless --path . --export-release "Windows Desktop" "$RUNNER_TEMP/nr-patch/NextRound.exe" 2>&1 | tee "$RUNNER_TEMP/nr-logs/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/nr-logs/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/nr-patch/NextRound.exe"
@@ -146,6 +160,13 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/profile-history.log"; then exit 1; fi
           grep -F 'PASS: clickable NPC profile match' "$RUNNER_TEMP/nr-logs/profile-history.log"
           cp -f test-output/*.png "$RUNNER_TEMP/nr-logs/" || true
+      - name: Upload exact embedded native payload for Windows parity tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-payload-${{ github.sha }}
+          path: generated/native_runtime/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload EXE immediately
         uses: actions/upload-artifact@v4
         with:
@@ -176,8 +197,34 @@ jobs:
   windows-smoke:
     needs: export
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-payload-${{ github.sha }}
+          path: generated/native_runtime
+      - name: Validate exact Windows native gameplay before publishing
+        shell: pwsh
+        run: |
+          $godot = (Get-Command godot).Source
+          & $godot --headless --path . --editor --import --quit
+          if ($LASTEXITCODE -ne 0) { throw "Windows project import failed" }
+          python tools/run_native_checks.py --godot $godot --logs test-output/native-windows
+          if ($LASTEXITCODE -ne 0) { throw "Windows native parity failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-windows-logs-${{ github.sha }}
+          path: test-output/native-windows/
+          if-no-files-found: ignore
       - uses: actions/download-artifact@v4
         with:
           name: NextRound-Windows-${{ github.sha }}
@@ -198,6 +245,7 @@ jobs:
           Get-Content $log
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Packed game script error" }
           if (!(Select-String -Path $log -Pattern 'MENU READY:')) { throw "Main menu did not initialize" }
+          if (!(Select-String -Path $log -Pattern 'NATIVE CORE READY: verified core and round libraries')) { throw "Packed Windows executable did not activate its native payload" }
           if (!(Test-Path $env:NR_GAME_STARTUP_REPORT) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern '^Stage: Menu ready$' -Quiet) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern "^PID: $($p.Id)$" -Quiet)) { throw "Per-process menu readiness handshake failed" }
       - name: Upload Windows startup log
         if: always()

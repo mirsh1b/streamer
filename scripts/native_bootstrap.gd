@@ -1,0 +1,65 @@
+extends Node
+# Payload is part of the authenticated game pack, never downloaded at runtime.
+# Only load our exact build, and never trust a previously extracted DLL blindly.
+const PAYLOAD := "res://generated/native_runtime/"
+const ENGINE := "4.7.2.stable.official.ed1daf0bf"
+
+func _init() -> void:
+	if not FileAccess.file_exists(PAYLOAD+"manifest.json"): return
+	if OS.has_environment("NR_DISABLE_NATIVE") and OS.get_environment("NR_DISABLE_NATIVE")=="1": return
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string(PAYLOAD+"manifest.json"))
+	if not manifest is Dictionary or manifest.get("engine","")!=ENGINE or not _engine_matches() or manifest.get("platform","")!=OS.get_name() or not OS.has_feature("x86_64"): return
+	var platform := OS.get_name()
+	if platform not in ["Linux","Windows"]: return
+	var ready := true
+	for id in ["core","round"]:
+		var class_name_: String = "NRNativeCoreV1" if id=="core" else "NRNativeRoundV1"
+		if ClassDB.class_exists(class_name_): continue
+		if not _load_payload(id,str(manifest.get(id,"")),platform): ready=false
+	if ready and ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_exists(&"NRNativeRoundV1"):
+		# Static members may already have initialized while loading the main scene.
+		# Switch them only after both libraries are registered.
+		var activity = load("res://scripts/npc_activity.gd")
+		activity.native_ranked_enabled=true
+		activity.native_daily_enabled=activity._native_daily_supported()
+		var attributes = load("res://scripts/player_attributes.gd")
+		attributes.native_growth_enabled=ClassDB.class_has_method(&"NRNativeCoreV1",&"grow_attributes")
+		var training = load("res://scripts/npc_training_plan.gd")
+		training.native_motivation_enabled=true
+		var rounds = load("res://scripts/native_faceit_round.gd")
+		rounds.enabled=true
+		print("NATIVE CORE READY: verified core and round libraries")
+
+func _load_payload(id:String,digest:String,platform:String) -> bool:
+	if digest.length()!=64 or not digest.is_valid_hex_number(false): return false
+	var source := PAYLOAD+id+".bin"
+	if not FileAccess.file_exists(source) or FileAccess.get_sha256(source)!=digest: return false
+	var root := ProjectSettings.globalize_path("user://native_runtime/"+digest)
+	if DirAccess.make_dir_recursive_absolute(root)!=OK: return false
+	var binary := root.path_join("nr_"+id+(".dll" if platform=="Windows" else ".so"))
+	if not FileAccess.file_exists(binary) or FileAccess.get_sha256(binary)!=digest:
+		var temporary := binary+".%d.%d.tmp"%[OS.get_process_id(),Time.get_ticks_usec()]
+		var out := FileAccess.open(temporary,FileAccess.WRITE)
+		if out==null: return false
+		out.store_buffer(FileAccess.get_file_as_bytes(source))
+		out.close()
+		if FileAccess.get_sha256(temporary)!=digest:
+			DirAccess.remove_absolute(temporary)
+			return false
+		if DirAccess.rename_absolute(temporary,binary)!=OK:
+			DirAccess.remove_absolute(temporary)
+			if not FileAccess.file_exists(binary) or FileAccess.get_sha256(binary)!=digest: return false
+	if FileAccess.get_sha256(binary)!=digest: return false
+	# Private per-process descriptor: no unverified config file is loaded.
+	var descriptor := root.path_join("nr_%s_%d.gdextension"%[id,OS.get_process_id()])
+	var config := ConfigFile.new()
+	config.set_value("configuration","entry_symbol","nr_native_core_init" if id=="core" else "nr_native_round_init")
+	config.set_value("configuration","compatibility_minimum","4.7")
+	config.set_value("libraries","windows.x86_64" if platform=="Windows" else "linux.x86_64",binary)
+	if config.save(descriptor)!=OK: return false
+	var status := GDExtensionManager.load_extension(descriptor)
+	return status==GDExtensionManager.LOAD_STATUS_OK or status==GDExtensionManager.LOAD_STATUS_ALREADY_LOADED
+
+func _engine_matches() -> bool:
+	var v:=Engine.get_version_info()
+	return int(v.get("major",0))==4 and int(v.get("minor",0))==7 and int(v.get("patch",0))==2 and str(v.get("hash","")).begins_with("ed1daf0bf")

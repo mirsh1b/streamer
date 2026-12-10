@@ -37,6 +37,35 @@ const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 # The native module is opt-in and not shipped with stable builds.
 const NATIVE_RANK_KINDS := ["T1","T2","T3","GRINDER","TALENT","SEMI_PRO","STREAMER","STUDENT","CASUAL","VETERAN"]
 static var native_ranked_enabled := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"compute")
+# Cache only deterministic daily inputs. Injury, rest, tournament commitments,
+# actual queue usage, fatigue and all training progress remain live.
+static var _native_days: Dictionary = {}
+static var native_daily_enabled := _native_daily_supported()
+const NATIVE_DAY_TYPES := ["NORMAL","LATE NIGHT","FLEX DAY","DAY LEAVE","MARATHON"]
+
+static func _native_daily_supported() -> bool:
+	if not ClassDB.class_exists(&"NRNativeCoreV1") or not ClassDB.class_has_method(&"NRNativeCoreV1",&"compute"): return false
+	var probe = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",4,PackedFloat64Array([1,1,3,0,0,0]))
+	return probe is PackedFloat64Array and probe.size()==10
+
+static func _native_day(p:Dictionary,day:int,kind:String="") -> PackedFloat64Array:
+	if day<1 or day>10000000 or not _memo_allowed() or Athlete.is_athlete(p): return PackedFloat64Array()
+	var id := str(p.get("id",""))
+	if kind.is_empty(): kind=category(p)
+	var reaction := rating_reaction(p,day)
+	var bucket := _memo_day(_native_days,day)
+	var cached: Array = bucket.get(id,[])
+	if cached.size()==3 and cached[0]==kind and cached[1]==reaction: return cached[2]
+	var code := NATIVE_RANK_KINDS.find(kind)
+	if code<0: return PackedFloat64Array()
+	var data = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",4,PackedFloat64Array([id.hash(),day,code,int(reaction=="CHASE"),int(id in STARTER_IDS),int(Special.is_identity(id))]))
+	if not data is PackedFloat64Array or data.size()!=10: return PackedFloat64Array()
+	for value in data:
+		if not is_finite(value): return PackedFloat64Array()
+	if data[0]<0 or data[0]>=NATIVE_DAY_TYPES.size() or data[0]!=floorf(data[0]) or data[1]<0 or data[1]>=1440 or data[2]<0 or data[2]>=1440 or data[3]<0 or data[3]>10 or data[4] not in [0.0,1.0] or data[5]< -1 or data[5]>=1440 or data[6]<0 or data[6]>120: return PackedFloat64Array()
+	bucket[id]=[kind,reaction,data]
+	return data
+
 
 # Identity-specific probability and a daily deterministic roll. No UI rerolls,
 # no save/load rerolls, and different weekday and weekend behavior.
@@ -52,6 +81,9 @@ static func weekend(day: int) -> bool:
 static func weekend_interest(p: Dictionary, day: int) -> float:
 	if not weekend(day): return 1.0
 	var kind := category(p)
+	if native_daily_enabled:
+		var native := _native_day(p,day,kind)
+		if not native.is_empty(): return native[9]
 	var base := 1.25 if kind in PRO_KINDS else (1.45 if kind in ["GRINDER","STREAMER","TALENT"] else 1.70)
 	return base+float(personal_roll(p,"weekend-interest",31))/100.0
 
@@ -70,6 +102,9 @@ static func life_roll(p: Dictionary,day: int,salt: String,modulo: int = 100) -> 
 # These are personal days away from the game, distinct from ranked quota=0.
 # Keep the introductory friends and exceptional marathon/leave days intact.
 static func personal_day_off(p: Dictionary,day: int) -> bool:
+	if native_daily_enabled:
+		var native := _native_day(p,day)
+		if not native.is_empty(): return native[4]==1.0
 	if day==1 or day_type(p,day)!="NORMAL":
 		return false
 	var kind := category(p)
@@ -86,6 +121,9 @@ static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 
 # routine_status already checked the day off; avoid a second identical roll.
 static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
+	if native_daily_enabled:
+		var native := _native_day(p,day)
+		if not native.is_empty(): return native[5]>=0.0 and posmod(minute-int(native[5]),1440)<int(native[6])
 	if day==1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
 		return false
 	var window := schedule(p,day)
@@ -99,6 +137,9 @@ static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
 # Individual preferences move day to day. A ranked enthusiast might choose
 # mechanical practice today and return to FACEIT tomorrow.
 static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
+	if native_daily_enabled and mode in ["FACEIT","DM"]:
+		var native := _native_day(p,day)
+		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]
 	var personal := life_roll(p,0,"mode/"+mode,101)
 	var today := life_roll(p,day,"mode/"+mode,101)
 	return 0.60+0.004*float(personal)+0.006*float(today)
@@ -141,6 +182,9 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 static func day_type(p: Dictionary, day: int) -> String:
 	if Athlete.is_athlete(p): return "NORMAL"
 	var kind := category(p)
+	if native_daily_enabled:
+		var native := _native_day(p,day,kind)
+		if not native.is_empty(): return NATIVE_DAY_TYPES[int(native[0])]
 	var id := str(p.get("id",""))
 	var reaction := rating_reaction(p,day)
 	if not _memo_allowed(): return _day_type_uncached(p,day,kind,reaction)
@@ -242,6 +286,9 @@ static func week(day: int) -> int:
 static func daily_limit(p: Dictionary, day: int) -> int:
 	if Athlete.is_athlete(p): return Athlete.daily_limit(p,day)
 	var kind := category(p)
+	if native_daily_enabled:
+		var native := _native_day(p,day,kind)
+		if not native.is_empty(): return int(native[3])
 	var cap: int = CAPS[kind][0]
 	if weekend(day): cap = mini(10,cap*2)
 	var special := day_type(p,day)
@@ -431,6 +478,9 @@ static func chronotype(p: Dictionary) -> String:
 static func schedule(p: Dictionary, day: int) -> Vector2i:
 	if Athlete.is_athlete(p): return Athlete.window(p,day)
 	var kind := category(p)
+	if native_daily_enabled:
+		var native := _native_day(p,day,kind)
+		if not native.is_empty(): return Vector2i(int(native[1]),int(native[2]))
 	var id := str(p.get("id",""))
 	var reaction := rating_reaction(p,day)
 	if not _memo_allowed(): return _schedule_uncached(p,day,kind)

@@ -118,15 +118,111 @@ bool powers(const double*p,int64_t n,std::vector<double>&out){
     }
     return true;
 }
+// 4: Pure day profile. No availability, injury, quota usage or live career
+// state is frozen; caller keys the cache by identity, day, category/reaction.
+// [identity hash, day, category, CHASE, starter, special chronotype] ->
+// [day type, window start/end, daily quota, day off, errand start/length,
+// FACEIT interest, DM interest, weekend interest].
+int pos(int x,int m){int r=x%m;return r<0?r+m:r;}
+int personal(uint32_t h,const std::string&s,int mod){return int((uint64_t(append_hash(h,"/"+s))*1103515245ull+12345ull)%uint64_t(mod));}
+int daily_roll(uint32_t h,int day,const std::string&s){return int(append_hash(h,"/"+std::to_string(day)+"/"+s)%100u);}
+int life(uint32_t h,int day,const std::string&s,int mod=100){return roll(h,"/"+std::to_string(day)+"/"+s,mod);}
+int nearest_half(int n){return int(std::round(double(n)/2.0));}
+bool daily_profile(const double*p,int64_t n,std::vector<double>&out){
+    if(n<6||n%6)return false;
+    for(int64_t at=0;at<n;at+=6){auto q=p+at;
+        if(!integer(q[0],0,4294967295.0)||!integer(q[1],1,10000000)||!integer(q[2],0,9)||!flag(q[3])||!flag(q[4])||!flag(q[5]))return false;
+        uint32_t h=uint32_t(q[0]);int day=int(q[1]),kind=int(q[2]);bool weekend=day%7>=5,starter=day==1&&q[4],pro=kind<3;
+        int type=0;int chance=daily_roll(h,day,"exception-v2");
+        if(!starter){if(q[3])type=1;else if(pro){type=chance<4?1:(chance<9?2:0);}else if(kind==8&&!weekend&&chance<3)type=3;else if(weekend&&(kind==8||kind==7||kind==3||kind==6||kind==4||kind==5)&&chance<18)type=4;else if(chance<12)type=2;}
+        int start=0,stop=0;
+        if(starter&&!pro){start=480;stop=1320;}
+        else if(type==3||type==4){start=420+personal(h,"marathon-start",61);stop=1410;}
+        else if(type==1){start=1200+personal(h,"night-start",46);stop=270+personal(h,"night-end",61);}
+        else{
+            int mode=3; // PRO=0,NIGHT=1,MORNING=2,DAY=3
+            if(q[5])mode=1;else if(pro)mode=0;else{int r=int(append_hash(h,"/chronotype-v1")%100u),share=(kind==3||kind==6)?40:(kind==4?25:(kind==9?10:20));if(r<share)mode=1;else if(r<share+25)mode=2;}
+            int offset=personal(h,"queue-offset-v2",121)-60;
+            int variation=day==1?daily_roll(h,day,"queue-jitter-v2")-50:life(h,day,"queue-jitter-v3",151)-75;
+            int drift=offset+variation;if(type==2)drift+=(daily_roll(h,day,"flex-shift")-50)*3;
+            int shift=day==1?personal(h,"queue-shift-v1",3):life(h,0,"queue-shift-v3",3),free_time=weekend?60+personal(h,"weekend-free-time",121):0;
+            if(mode==0){start=std::clamp(1020+drift-free_time,weekend?720:900,1140);stop=std::clamp(1320+nearest_half(offset)+nearest_half(variation),1200,1410);}
+            else if(mode==1){start=std::clamp((19+shift)*60+drift-free_time,weekend?900:1020,1380);stop=std::clamp((4+shift)*60+nearest_half(drift),180,420);}
+            else if(mode==2){start=std::clamp((5+shift)*60+drift,240,480);stop=std::clamp((15+shift)*60+nearest_half(drift)+free_time,780,weekend?1260:1080);}
+            else{start=std::clamp((10+personal(h,"day-start",7))*60+drift-free_time,480,1080);stop=std::clamp((kind==8||kind==9?1320:1350)+nearest_half(offset)+nearest_half(variation),1200,1410);}
+        }
+        const int caps[]={2,3,4,6,5,4,5,3,3,2},off_chance[]={3,3,4,4,4,5,5,8,12,14};
+        int quota=0;if(type==3||type==4)quota=8+daily_roll(h,day,"marathon-quota")%3;else if(type==1)quota=1+daily_roll(h,day,"night-quota")%2;else{
+            int cap=weekend?std::min(10,caps[kind]*2):caps[kind],off=(kind==0||kind==9)?35:((kind==1||kind==8)?20:10);if(weekend)off=std::max(4,off/2);
+            int r=daily_roll(h,day,"quota");quota=r<off?int(starter):1+int(std::floor(double((r-off)*cap)/double(100-off)));}
+        bool dayoff=day!=1&&type==0&&life(h,day,"real-life-day-off")<off_chance[kind];
+        int errand=-1,length=0,span=pos(stop-start,1440);
+        if(day!=1&&type==0&&life(h,day,"real-life-errand")<38&&span>=240){errand=pos(start+60+life(h,day,"errand-start",std::max(1,span-180)),1440);length=30+15*life(h,day,"errand-length",7);}
+        auto interest=[&](const std::string&mode){return 0.60+0.004*double(life(h,0,"mode/"+mode,101))+0.006*double(life(h,day,"mode/"+mode,101));};
+        double wi=weekend?(pro?1.25:((kind==3||kind==4||kind==6)?1.45:1.70))+double(personal(h,"weekend-interest",31))/100.0:1.0;
+        out.insert(out.end(),{double(type),double(start),double(stop),double(quota),double(dayoff),double(errand),double(length),interest("FACEIT"),interest("DM"),wi});
+    }return true;
+}
+// 5: Shared player/NPC attribute growth. Credit, ceilings, fatigue quality,
+// learning and weights are taken from the unchanged GDScript ledger.
+bool growth(const double*p,int64_t n,std::vector<double>&out){
+    if(n<8||(n-5)%3)return false;
+    for(int64_t i=0;i<n;++i)if(!std::isfinite(p[i])||std::abs(p[i])>1e9)return false;
+    if(p[0]<=0||p[1]<0||p[2]<0||p[3]<0||p[4]<0)return false;
+    for(int64_t i=5;i<n;i+=3){double old=p[i],ceiling=p[i+1],weight=p[i+2];
+        if(weight<=0){out.push_back(old);continue;}
+        double speed=0.27*std::pow(std::clamp((p[0]-old)/65.0,0.0,1.0),0.75)+0.015;speed*=p[1];
+        double value=std::min(std::max(old,ceiling),old+speed*p[2]*weight*p[3]*p[4]);
+        out.push_back(std::floor(value/0.001+0.5)*0.001);
+    }return true;
+}
 void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
     error->error=GDEXTENSION_CALL_OK;Value result(F64);
     auto finish=[&](){destroy(ret);from_type(F64)(ret,result.ptr());};
     if(argc!=2||type(args[0])!=INT||type(args[1])!=F64){finish();return;}
     int64_t op=0;to_type(INT)(&op,const_cast<void*>(args[0]));Value data(F64,args[1]);auto n=size(data.ptr());
-    if(n<=0||n>1000000||op<0||op>3){finish();return;}
+    if(n<=0||n>1000000||op<0||op>5){finish();return;}
     const double*p=f_index(data.ptr(),0);std::vector<double>out;out.reserve(size_t(n/2+10));
-    bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):powers(p,n,out);
+    bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):op==3?powers(p,n,out):op==4?daily_profile(p,n,out):growth(p,n,out);
     if(ok&&!out.empty()&&resize(result.ptr(),int64_t(out.size())))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
+    finish();
+}
+// Read normalized attributes directly through the stable GDExtension ABI.
+// This avoids packing every value in GDScript. No dictionary is mutated here.
+constexpr auto DICT=GDEXTENSION_VARIANT_TYPE_DICTIONARY;
+constexpr auto FLOAT=GDEXTENSION_VARIANT_TYPE_FLOAT;
+GDExtensionInterfaceDictionaryOperatorIndexConst dict_index;
+GDExtensionPtrBuiltInMethod dict_has;
+Storage attribute_keys[10];
+int initialized_keys=0;
+bool get_number(GDExtensionConstVariantPtr v,double &number){
+    if(!v)return false;
+    if(type(v)==FLOAT){to_type(FLOAT)(&number,const_cast<void*>(v));return std::isfinite(number);}
+    if(type(v)==INT){int64_t raw=0;to_type(INT)(&raw,const_cast<void*>(v));number=double(raw);return true;}
+    return false;
+}
+bool has(void *dict,void *key){GDExtensionBool found=0;GDExtensionConstTypePtr args[]={key};dict_has(dict,args,&found,1);return found!=0;}
+void call_growth_dict(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
+    error->error=GDEXTENSION_CALL_OK;Value result(F64);
+    auto finish=[&](){destroy(ret);from_type(F64)(ret,result.ptr());};
+    if(argc!=3||type(args[0])!=DICT||type(args[1])!=DICT||type(args[2])!=F64||initialized_keys!=10){finish();return;}
+    Value attrs(DICT,args[0]),caps(DICT,args[1]),params(F64,args[2]);
+    if(size(params.ptr())!=8){finish();return;}
+    auto p=f_index(params.ptr(),0);
+    for(int i=0;i<8;++i)if(!std::isfinite(p[i])||std::abs(p[i])>1e9){finish();return;}
+    if(p[0]<=0||p[1]<0||p[2]<0||p[3]<0||p[4]<0||!integer(p[7],0,1023)){finish();return;}
+    int mask=int(p[7]);std::array<double,20> out{};
+    for(int i=0;i<10;++i){double weight=(mask&(1<<i))?1.0:p[6];if(weight<=0){out[2*i]=-1.0;continue;}
+        auto key=attribute_keys[i].ptr();double old=0;
+        if(!has(attrs.ptr(),key)||!get_number(dict_index(attrs.ptr(),key),old)||old<0||old>100){finish();return;}
+        double cap=p[0],value=0;
+        if(has(caps.ptr(),key)&&get_number(dict_index(caps.ptr(),key),value))cap=std::clamp(value,1.0,100.0);
+        double ceiling=std::min(cap,p[5]);
+        double speed=0.27*std::pow(std::clamp((p[0]-old)/65.0,0.0,1.0),0.75)+0.015;speed*=p[1];
+        value=std::min(std::max(old,ceiling),old+speed*p[2]*weight*p[3]*p[4]);
+        out[2*i]=old;out[2*i+1]=std::floor(value/0.001+0.5)*0.001;
+    }
+    if(resize(result.ptr(),20))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
     finish();
 }
 void init(void*,GDExtensionInitializationLevel level){
@@ -142,6 +238,7 @@ void init(void*,GDExtensionInitializationLevel level){
     LOAD(f_index,GDExtensionInterfacePackedFloat64ArrayOperatorIndexConst,"packed_float64_array_operator_index_const");
     LOAD(f_write,GDExtensionInterfacePackedFloat64ArrayOperatorIndex,"packed_float64_array_operator_index");
     LOAD(destroy,GDExtensionInterfaceVariantDestroy,"variant_destroy");
+    LOAD(dict_index,GDExtensionInterfaceDictionaryOperatorIndexConst,"dictionary_operator_index_const");
 #undef LOAD
     auto builtin=proc<GDExtensionInterfaceVariantGetPtrBuiltinMethod>("variant_get_ptr_builtin_method");
     auto register_class=proc<GDExtensionInterfaceClassdbRegisterExtensionClass6>("classdb_register_extension_class6");
@@ -149,7 +246,10 @@ void init(void*,GDExtensionInitializationLevel level){
     if(!builtin||!register_class||!register_method)return;
     Name size_name("size"),resize_name("resize"),parent("RefCounted"),method("compute"),empty(""),out("result"),a0("operation"),a1("inputs");
     f_size=builtin(F64,size_name.ptr(),3173160232);f_resize=builtin(F64,resize_name.ptr(),848867239);
-    if(!f_size||!f_resize)return;
+    Name has_name("has");dict_has=builtin(DICT,has_name.ptr(),3680194679);
+    if(!f_size||!f_resize||!dict_has)return;
+    const char*attrs[]={"aim","reaction","spray","movement","crosshair","game_sense","positioning","utility","communication","clutch"};
+    for(auto key:attrs){Storage str;str_new(str.ptr(),key);from_type(STR)(attribute_keys[initialized_keys++].ptr(),str.ptr());dtor(STR)(str.ptr());}
     name_new(class_name.ptr(),"NRNativeCoreV1",false);
     GDExtensionClassCreationInfo6 info{};info.is_abstract=true;info.is_exposed=true;info.free_instance_func=[](void*,GDExtensionClassInstancePtr){};
     register_class(library,class_name.ptr(),parent.ptr(),&info);registered=true;
@@ -158,9 +258,14 @@ void init(void*,GDExtensionInitializationLevel level){
     GDExtensionPropertyInfo r=prop(F64,out),args[]={prop(INT,a0),prop(F64,a1)};
     GDExtensionClassMethodArgumentMetadata meta[]={GDEXTENSION_METHOD_ARGUMENT_METADATA_INT_IS_INT64,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE};
     GDExtensionClassMethodInfo mi{};mi.name=method.ptr();mi.call_func=call_compute;mi.method_flags=GDEXTENSION_METHOD_FLAG_NORMAL|GDEXTENSION_METHOD_FLAG_STATIC;mi.has_return_value=true;mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
+    register_method(library,class_name.ptr(),&mi);
+    Name grow("grow_attributes"),attr_name("attributes"),caps_name("caps"),param_name("params");
+    GDExtensionPropertyInfo growth_args[]={prop(DICT,attr_name),prop(DICT,caps_name),prop(F64,param_name)};
+    GDExtensionClassMethodArgumentMetadata growth_meta[]={GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE};
+    mi.name=grow.ptr();mi.call_func=call_growth_dict;mi.argument_count=3;mi.arguments_info=growth_args;mi.arguments_metadata=growth_meta;
     register_method(library,class_name.ptr(),&mi);dtor(STR)(hint.ptr());
 }
-void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());registered=false;}}
+void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());for(int i=0;i<initialized_keys;++i)destroy(attribute_keys[i].ptr());initialized_keys=0;registered=false;}}
 }
 #ifdef _WIN32
 #define EXPORT __declspec(dllexport)

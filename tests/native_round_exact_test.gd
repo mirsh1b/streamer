@@ -1,0 +1,60 @@
+extends SceneTree
+const EngineModel = preload("res://scripts/match_simulator.gd")
+const Batch = preload("res://scripts/npc_match_batch.gd")
+func _initialize() -> void:
+	assert(ClassDB.class_exists(&"NRNativeRoundV1"))
+	var old_us := 0
+	var new_us := 0
+	var rounds := 0
+	var native_count := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed=451
+	for trial in range(160):
+		var fixture: Array = []
+		for i in range(10):
+			fixture.append({"id":"npc_%04d"%i,"name":"Probe%d"%i,"elo":1000+i*150,"skill":rng.randf_range(25,92),"grief_protected":false})
+		var job := Batch.job(fixture.slice(0,5),fixture.slice(5,10),["MIRAGE","NUKE","INFERNO","ANCIENT","ANUBIS"][trial%5],777+trial)
+		var lobby: Dictionary=job["lobby"]
+		lobby["round_balance_model"]=1+trial%4
+		lobby["overtime_rules_version"]=1+trial/4%3
+		lobby["ranked_grief_v1"]=true
+		var a:=EngineModel.new()
+		var b:=EngineModel.new()
+		a.native_round_enabled=false
+		b.native_round_enabled=true
+		a.start_match({},job["map"],job["seed"],lobby)
+		b.start_match({},job["map"],job["seed"],lobby)
+		# Directly exercise chemistry, including near-neutral legacy weights.
+		if trial%2==0:
+			for i in range(100):
+				var v:=rng.randf_range(25,85)
+				a.pair_scores[i]=v
+				b.pair_scores[i]=v
+			a.chemistry_active=true
+			b.chemistry_active=true
+		if trial%7==0:
+			a.grief_plan={"round":4,"actor":1,"target":2,"penalty":42.0}
+			b.grief_plan=a.grief_plan.duplicate(true)
+		var count:=0
+		while not a.finished:
+			var tactic: String=["AUTO_META","BALANCED","FAST","DEFAULT"][count%4]
+			var buy: String=["AUTO","FORCE","SAVE"][count%3] if trial%4==0 else "AUTO"
+			var start:=Time.get_ticks_usec()
+			var x:=a.play_round(tactic,buy)
+			old_us+=Time.get_ticks_usec()-start
+			start=Time.get_ticks_usec()
+			var y:=b.play_round(tactic,buy)
+			new_us+=Time.get_ticks_usec()-start
+			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
+				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
+				printerr(JSON.stringify(x));printerr(JSON.stringify(y));printerr(a.rng.state," / ",b.rng.state)
+				quit(2);return
+			assert(a.pair_opportunities==b.pair_opportunities and a.pair_trades==b.pair_trades and a.pair_assists==b.pair_assists)
+			assert(a.finished==b.finished)
+			count+=1
+			assert(count<1000)
+		rounds+=count
+		native_count+=b.native_round_count
+	assert(rounds==native_count,"Native silently fell back")
+	print("PASS exact native complete combat ",rounds," rounds / 160 matches, RNG, equipment, events, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
+	quit()

@@ -46,6 +46,10 @@ var power_cache_enabled := true
 var match_constants_enabled := true
 # Independent switch for deterministic comparison with the previous engine.
 var round_terms_enabled := true
+const NativeRound = preload("res://scripts/native_faceit_round.gd")
+var native_round_enabled := NativeRound.enabled
+var native_round_count := 0
+var _native_round: RefCounted
 var _round_power_terms: Array[Dictionary] = []
 const WEAPON_POWER := {"PISTOL":0.0,"SMG":9.0,"RIFLE":19.0,"AWP":23.0}
 const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
@@ -328,6 +332,8 @@ func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 
 # Refresh on every start_match, including reuse of an engine and save replay.
 func _reset_match_constants() -> void:
+	if _native_round!=null: _native_round.reset()
+	native_round_count=0
 	_round_power_terms.clear()
 	_power_prefixes.clear()
 	_leader_bonuses = [0.0,0.0]
@@ -579,208 +585,221 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	var plant_step := -1
 	var winner := -1
 	var reason := ""
-	var last_killer := -1
-	var last_loser := -1
-	var last_victim := -1
 	var clutch: Array[int] = [-1, -1]
-	var step := 0
-	# Gear, morale and form are constant inside a round except spent utility.
-	# _power changes with the early/mid/late step bucket and utility count.
-	# Keep the exact original calculation and invalidate only when necessary.
-	var power_keys: Array[int] = []
-	var cached_powers: Array[float] = []
-	var powers: Array[float] = []
-	var contacts: Array[float] = []
-	power_keys.resize(10)
-	power_keys.fill(-1)
-	cached_powers.resize(10)
-	powers.resize(10)
-	contacts.resize(10)
-	while winner == -1:
-		if alive[0].is_empty() or alive[1].is_empty():
-			if alive[ct_team].is_empty():
-				winner = t_team
-				reason = "ELIMINATION"
-			elif planted:
-				var defuser: int = alive[ct_team][0]
-				for member in alive[ct_team]:
-					if players[member]["kit"]:
-						defuser = member
-						break
-				if round_balance_model>=RoundV4.VERSION: defuser=RoundV4.defuser(alive[ct_team],players)
-				if step - plant_step <= (4 if players[defuser]["kit"] else 3):
-					winner = ct_team
-					reason = "DEFUSE"
-					_event(events, "defuse", defuser, -1, "%s defused · %s site" % [_name(defuser), site])
-				else:
+	var trace := PackedFloat64Array()
+	if native_round_enabled and NativeRound.available():
+		if _native_round==null: _native_round=NativeRound.new()
+		trace = _native_round.run(self,ct_team,tactic,enemy_tactic,emergency,captain,site)
+	if not trace.is_empty():
+		native_round_count+=1
+		_apply_native_trace(trace,site,events,deltas,alive)
+		winner=int(trace[0])
+		reason=NativeRound.REASONS[int(trace[1])]
+		planted=bool(trace[2])
+		clutch.assign([int(trace[3]),int(trace[4])])
+		plant_step=int(trace[5])
+	else:
+		var last_killer := -1
+		var last_loser := -1
+		var last_victim := -1
+		var step := 0
+		# Gear, morale and form are constant inside a round except spent utility.
+		# _power changes with the early/mid/late step bucket and utility count.
+		# Keep the exact original calculation and invalidate only when necessary.
+		var power_keys: Array[int] = []
+		var cached_powers: Array[float] = []
+		var powers: Array[float] = []
+		var contacts: Array[float] = []
+		power_keys.resize(10)
+		power_keys.fill(-1)
+		cached_powers.resize(10)
+		powers.resize(10)
+		contacts.resize(10)
+		while winner == -1:
+			if alive[0].is_empty() or alive[1].is_empty():
+				if alive[ct_team].is_empty():
 					winner = t_team
-					reason = "BOMB EXPLODED"
-					_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
-			else:
-				winner = ct_team
-				reason = "ELIMINATION"
-			break
-		# A plant is a real objective: subsequent eliminations alone may not win the round.
-		var t_tactic: String = tactic if t_team == 0 else enemy_tactic
-		var plant_chance := clampf((0.42 if t_tactic == "FAST" else (0.28 if t_tactic == "DEFAULT" else 0.34)) + 0.065 * float(alive[t_team].size() - alive[ct_team].size()), 0.08, 0.75)
-		if round_balance_model>=RoundV4.VERSION and not planted:
-			var utility_count:=0
-			for member in alive[t_team]: utility_count+=int(players[member]["utility"])
-			plant_chance=RoundV4.plant_chance(t_tactic,alive[t_team].size(),alive[ct_team].size(),utility_count,captain[t_team],captain[ct_team])+RoundV4.site_access(str(result["map"]).to_upper(),site,alive[ct_team],players,result["scoreboard"])
-			plant_chance=clampf(plant_chance,0.08,0.75)
-		if not emergency and not planted and step >= (3 if round_balance_model>=RoundV4.VERSION else 2) and rng.randf() < plant_chance:
-			var planter: int = RoundV4.planter(alive[t_team],players,result["scoreboard"]) if round_balance_model>=RoundV4.VERSION else int(alive[t_team].back())
-			planted = true
-			plant_step = step
-			_event(events, "plant", planter, -1, "%s planted · %s site" % [_name(planter), site])
-			players[planter]["money"] = mini(16000, int(players[planter]["money"]) + 300)
-		if planted and step - plant_step >= 4:
-			winner = t_team
-			reason = "BOMB EXPLODED"
-			_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
-			break
-		if not emergency and planted and alive[ct_team].size() <= 2 and alive[t_team].size() >= alive[ct_team].size() + 2 and step - plant_step >= 2:
-			var valuable := false
-			for member in alive[ct_team]:
-				if str(players[member]["weapon"]) in ["RIFLE", "AWP"]:
-					valuable = true
-			if valuable and rng.randf() < (RoundV4.save_chance(alive[ct_team],alive[t_team].size(),players,captain[ct_team]) if round_balance_model>=RoundV4.VERSION else 0.65):
-				for member in alive[ct_team]:
-					_event(events, "save", member, -1, "%s saved %s" % [_name(member), players[member]["weapon"]])
+					reason = "ELIMINATION"
+				elif planted:
+					var defuser: int = alive[ct_team][0]
+					for member in alive[ct_team]:
+						if players[member]["kit"]:
+							defuser = member
+							break
+					if round_balance_model>=RoundV4.VERSION: defuser=RoundV4.defuser(alive[ct_team],players)
+					if step - plant_step <= (4 if players[defuser]["kit"] else 3):
+						winner = ct_team
+						reason = "DEFUSE"
+						_event(events, "defuse", defuser, -1, "%s defused · %s site" % [_name(defuser), site])
+					else:
+						winner = t_team
+						reason = "BOMB EXPLODED"
+						_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
+				else:
+					winner = ct_team
+					reason = "ELIMINATION"
+				break
+			# A plant is a real objective: subsequent eliminations alone may not win the round.
+			var t_tactic: String = tactic if t_team == 0 else enemy_tactic
+			var plant_chance := clampf((0.42 if t_tactic == "FAST" else (0.28 if t_tactic == "DEFAULT" else 0.34)) + 0.065 * float(alive[t_team].size() - alive[ct_team].size()), 0.08, 0.75)
+			if round_balance_model>=RoundV4.VERSION and not planted:
+				var utility_count:=0
+				for member in alive[t_team]: utility_count+=int(players[member]["utility"])
+				plant_chance=RoundV4.plant_chance(t_tactic,alive[t_team].size(),alive[ct_team].size(),utility_count,captain[t_team],captain[ct_team])+RoundV4.site_access(str(result["map"]).to_upper(),site,alive[ct_team],players,result["scoreboard"])
+				plant_chance=clampf(plant_chance,0.08,0.75)
+			if not emergency and not planted and step >= (3 if round_balance_model>=RoundV4.VERSION else 2) and rng.randf() < plant_chance:
+				var planter: int = RoundV4.planter(alive[t_team],players,result["scoreboard"]) if round_balance_model>=RoundV4.VERSION else int(alive[t_team].back())
+				planted = true
+				plant_step = step
+				_event(events, "plant", planter, -1, "%s planted · %s site" % [_name(planter), site])
+				players[planter]["money"] = mini(16000, int(players[planter]["money"]) + 300)
+			if planted and step - plant_step >= 4:
 				winner = t_team
 				reason = "BOMB EXPLODED"
-				_event(events, "explode", -1, -1, "CT saved equipment · bomb exploded")
+				_event(events, "explode", -1, -1, "Bomb exploded · %s site" % site)
 				break
-		if not emergency and not planted and step >= 6 and rng.randf() < 0.25:
-			winner = ct_team
-			reason = "TIME EXPIRED"
-			_event(events, "time", -1, -1, "Round timer expired")
-			break
-		for side in range(2):
-			if alive[side].size() == 1 and alive[1 - side].size() >= 2:
-				clutch[side] = int(alive[side][0])
-		var phase := 0 if step < 3 else (1 if step < 4 else 2)
-		for side in range(2):
-			for member in alive[side]:
-				var i := int(member)
-				var key := phase * 8 + int(players[i]["utility"])
-				if not power_cache_enabled or power_keys[i] != key:
-					power_keys[i] = key
-					cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
-					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
-					if round_balance_model>=RankedModel.VERSION: contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
-				var power := cached_powers[i]
-				if alive[side].size() == 1:
-					power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
-				powers[i] = power
-		var first: int = _pick(alive[0], contacts)
-		var second: int = _pick(alive[1], contacts)
-		var numbers := float(alive[0].size() - alive[1].size())
-		var chance: float = _duel_chance(powers[first],powers[second],numbers)
-		var killer := first if rng.randf() < chance else second
-		var victim := second if killer == first else first
-		var trade := false
-		if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()) * _trade_factor(last_victim,alive[last_loser]):
-			var trader := _trade_pick(alive[last_loser], contacts,last_victim)
-			var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
-			var retaliation := _duel_chance(powers[trader],powers[last_killer],trade_numbers)
-			if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"]))*(RoundV4.trade_exposure(players[last_killer]["development"]["attributes"],str(players[last_killer]["weapon"])) if round_balance_model>=RoundV4.VERSION else 1.0),0.03,0.97):
-				killer = trader
-				victim = last_killer
-				trade = true
-		# Extremely long overtime is bounded without fabricating scoreboard kills.
-		# The emergency decider uses the stronger roster's duel advantage.
-		if emergency:
-			killer = first if decider_team == 0 else second
-			victim = second if decider_team == 0 else first
-			trade = false
-		if trade and last_victim >= 0:
-			deltas[last_victim]["traded"] = true
-			pair_trades[_pair_index(killer,last_victim)]+=1
-		var attacking := 0 if killer < 5 else 1
-		var defending := 1 - attacking
-		var helper := -1
-		var utility := false
-		var flash := false
-		if round_balance_model>=RankedModel.VERSION:
-			# One opportunity for a joint action, not one roll per teammate.
-			var count:=0
-			var quality:=0.0
-			for member in alive[attacking]:
-				if member==killer: continue
-				count+=1
-				quality+=RankedModel.support_quality(players[int(member)]["development"]["attributes"])
-			if count>0 and rng.randf()<RankedModel.assist_chance(quality/float(count),count,cohesion[attacking],trade):
-				var candidates: Array=[]
-				var weights: Array[float]=[]
-				weights.resize(10)
-				weights.fill(0.0)
+			if not emergency and planted and alive[ct_team].size() <= 2 and alive[t_team].size() >= alive[ct_team].size() + 2 and step - plant_step >= 2:
+				var valuable := false
+				for member in alive[ct_team]:
+					if str(players[member]["weapon"]) in ["RIFLE", "AWP"]:
+						valuable = true
+				if valuable and rng.randf() < (RoundV4.save_chance(alive[ct_team],alive[t_team].size(),players,captain[ct_team]) if round_balance_model>=RoundV4.VERSION else 0.65):
+					for member in alive[ct_team]:
+						_event(events, "save", member, -1, "%s saved %s" % [_name(member), players[member]["weapon"]])
+					winner = t_team
+					reason = "BOMB EXPLODED"
+					_event(events, "explode", -1, -1, "CT saved equipment · bomb exploded")
+					break
+			if not emergency and not planted and step >= 6 and rng.randf() < 0.25:
+				winner = ct_team
+				reason = "TIME EXPIRED"
+				_event(events, "time", -1, -1, "Round timer expired")
+				break
+			for side in range(2):
+				if alive[side].size() == 1 and alive[1 - side].size() >= 2:
+					clutch[side] = int(alive[side][0])
+			var phase := 0 if step < 3 else (1 if step < 4 else 2)
+			for side in range(2):
+				for member in alive[side]:
+					var i := int(member)
+					var key := phase * 8 + int(players[i]["utility"])
+					if not power_cache_enabled or power_keys[i] != key:
+						power_keys[i] = key
+						cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
+						contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
+						if round_balance_model>=RankedModel.VERSION: contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
+					var power := cached_powers[i]
+					if alive[side].size() == 1:
+						power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
+					powers[i] = power
+			var first: int = _pick(alive[0], contacts)
+			var second: int = _pick(alive[1], contacts)
+			var numbers := float(alive[0].size() - alive[1].size())
+			var chance: float = _duel_chance(powers[first],powers[second],numbers)
+			var killer := first if rng.randf() < chance else second
+			var victim := second if killer == first else first
+			var trade := false
+			if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()) * _trade_factor(last_victim,alive[last_loser]):
+				var trader := _trade_pick(alive[last_loser], contacts,last_victim)
+				var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
+				var retaliation := _duel_chance(powers[trader],powers[last_killer],trade_numbers)
+				if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"]))*(RoundV4.trade_exposure(players[last_killer]["development"]["attributes"],str(players[last_killer]["weapon"])) if round_balance_model>=RoundV4.VERSION else 1.0),0.03,0.97):
+					killer = trader
+					victim = last_killer
+					trade = true
+			# Extremely long overtime is bounded without fabricating scoreboard kills.
+			# The emergency decider uses the stronger roster's duel advantage.
+			if emergency:
+				killer = first if decider_team == 0 else second
+				victim = second if decider_team == 0 else first
+				trade = false
+			if trade and last_victim >= 0:
+				deltas[last_victim]["traded"] = true
+				pair_trades[_pair_index(killer,last_victim)]+=1
+			var attacking := 0 if killer < 5 else 1
+			var defending := 1 - attacking
+			var helper := -1
+			var utility := false
+			var flash := false
+			if round_balance_model>=RankedModel.VERSION:
+				# One opportunity for a joint action, not one roll per teammate.
+				var count:=0
+				var quality:=0.0
 				for member in alive[attacking]:
 					if member==killer: continue
-					var candidate:=int(member)
-					var attrs: Dictionary=players[candidate]["development"]["attributes"]
-					candidates.append(candidate)
-					weights[candidate]=RankedModel.assist_weight(attrs,int(players[candidate]["utility"]),str(result["scoreboard"][candidate]["role"]),_pair_factor(killer,candidate))
-				helper=_pick(candidates,weights)
-				var attrs: Dictionary=players[helper]["development"]["attributes"]
-				var role: String=str(result["scoreboard"][helper]["role"])
-				utility=int(players[helper]["utility"])>0 and rng.randf()<RankedModel.utility_chance(attrs,role)
-				if utility:
-					players[helper]["utility"]-=1
-					flash=rng.randf()<RankedModel.flash_chance(attrs,role)
-		else:
-			for member in alive[attacking]:
-				var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
-				if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < (0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus)*_pair_factor(killer,int(member)):
-					helper = member
-					players[member]["utility"] -= 1
-					utility = true
-					flash = str(result["scoreboard"][member]["role"]) == "SUPPORT" or rng.randf() < 0.35
-					break
-			if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
-				var candidates: Array = alive[attacking].duplicate()
-				candidates.erase(killer)
-				var weighted := false
-				var assist_weights: Array[float]=[]
-				if chemistry_active:
-					assist_weights.resize(10)
-					assist_weights.fill(1.0)
-					for member in candidates:
-						assist_weights[int(member)]=_pair_factor(killer,int(member))
-						weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
-				helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
-		var assist_damage := 0
-		if helper >= 0:
-			pair_assists[_pair_index(killer,helper)]+=1
-			assist_damage = 0 if flash else (rng.randi_range(41,65) if round_balance_model>=RankedModel.VERSION else rng.randi_range(22,38))
-			deltas[helper]["assists"] += 1
-			deltas[helper]["damage"] += assist_damage
-			_event(events, "flash" if flash else ("grenade" if utility else "assist"), helper, victim, "%s · %s on %s" % [_name(helper), "flash assist" if flash else ("utility damage" if utility else "damage assist"), _name(victim)], {"damage": assist_damage})
-		var ac_mode := str(players[killer].get("ac_mode",""))
-		if not ac_mode.is_empty():
-			var account := str(result["scoreboard"][killer]["id"])
-			var signal_row: Dictionary = private_ac_events.get(account,{"mode":ac_mode,"assisted":0})
-			signal_row["assisted"]=int(signal_row["assisted"])+1
-			private_ac_events[account]=signal_row
-		# Count the actual first kill of each round, including compact NPC results.
-		if last_killer<0:
-			var opening_board: Array = result["scoreboard"]
-			opening_board[killer]["opening_win"] = int(opening_board[killer].get("opening_win",0))+1
-			opening_board[victim]["opening_loss"] = int(opening_board[victim].get("opening_loss",0))+1
-		deltas[killer]["kills"] += 1
-		deltas[killer]["damage"] += 100 - assist_damage
-		deltas[victim]["deaths"] += 1
-		var hs := rng.randf() < MatchPerformanceModel.headshot_chance(players[killer]["development"]["attributes"],str(players[killer]["weapon"]),float(players[killer]["condition_power"]))
-		deltas[killer]["headshots"] += int(hs)
-		for mate in alive[defending]:
-			if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
-		alive[defending].erase(victim)
-		players[killer]["money"] = mini(16000, int(players[killer]["money"]) + (100 if players[killer]["weapon"] == "AWP" else (600 if players[killer]["weapon"] == "SMG" else 300)))
-		_event(events, "kill", killer, victim, "%s > %s · %s%s%s" % [_name(killer), _name(victim), players[killer]["weapon"], " · HS" if hs else "", " · TRADE" if trade else ""], {"damage": 100 - assist_damage, "headshot": hs, "trade": trade, "weapon": players[killer]["weapon"]})
-		last_killer = killer
-		last_loser = defending
-		last_victim = victim
-		step += 1
+					count+=1
+					quality+=RankedModel.support_quality(players[int(member)]["development"]["attributes"])
+				if count>0 and rng.randf()<RankedModel.assist_chance(quality/float(count),count,cohesion[attacking],trade):
+					var candidates: Array=[]
+					var weights: Array[float]=[]
+					weights.resize(10)
+					weights.fill(0.0)
+					for member in alive[attacking]:
+						if member==killer: continue
+						var candidate:=int(member)
+						var attrs: Dictionary=players[candidate]["development"]["attributes"]
+						candidates.append(candidate)
+						weights[candidate]=RankedModel.assist_weight(attrs,int(players[candidate]["utility"]),str(result["scoreboard"][candidate]["role"]),_pair_factor(killer,candidate))
+					helper=_pick(candidates,weights)
+					var attrs: Dictionary=players[helper]["development"]["attributes"]
+					var role: String=str(result["scoreboard"][helper]["role"])
+					utility=int(players[helper]["utility"])>0 and rng.randf()<RankedModel.utility_chance(attrs,role)
+					if utility:
+						players[helper]["utility"]-=1
+						flash=rng.randf()<RankedModel.flash_chance(attrs,role)
+			else:
+				for member in alive[attacking]:
+					var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
+					if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < (0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus)*_pair_factor(killer,int(member)):
+						helper = member
+						players[member]["utility"] -= 1
+						utility = true
+						flash = str(result["scoreboard"][member]["role"]) == "SUPPORT" or rng.randf() < 0.35
+						break
+				if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
+					var candidates: Array = alive[attacking].duplicate()
+					candidates.erase(killer)
+					var weighted := false
+					var assist_weights: Array[float]=[]
+					if chemistry_active:
+						assist_weights.resize(10)
+						assist_weights.fill(1.0)
+						for member in candidates:
+							assist_weights[int(member)]=_pair_factor(killer,int(member))
+							weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
+					helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
+			var assist_damage := 0
+			if helper >= 0:
+				pair_assists[_pair_index(killer,helper)]+=1
+				assist_damage = 0 if flash else (rng.randi_range(41,65) if round_balance_model>=RankedModel.VERSION else rng.randi_range(22,38))
+				deltas[helper]["assists"] += 1
+				deltas[helper]["damage"] += assist_damage
+				_event(events, "flash" if flash else ("grenade" if utility else "assist"), helper, victim, "%s · %s on %s" % [_name(helper), "flash assist" if flash else ("utility damage" if utility else "damage assist"), _name(victim)], {"damage": assist_damage})
+			var ac_mode := str(players[killer].get("ac_mode",""))
+			if not ac_mode.is_empty():
+				var account := str(result["scoreboard"][killer]["id"])
+				var signal_row: Dictionary = private_ac_events.get(account,{"mode":ac_mode,"assisted":0})
+				signal_row["assisted"]=int(signal_row["assisted"])+1
+				private_ac_events[account]=signal_row
+			# Count the actual first kill of each round, including compact NPC results.
+			if last_killer<0:
+				var opening_board: Array = result["scoreboard"]
+				opening_board[killer]["opening_win"] = int(opening_board[killer].get("opening_win",0))+1
+				opening_board[victim]["opening_loss"] = int(opening_board[victim].get("opening_loss",0))+1
+			deltas[killer]["kills"] += 1
+			deltas[killer]["damage"] += 100 - assist_damage
+			deltas[victim]["deaths"] += 1
+			var hs := rng.randf() < MatchPerformanceModel.headshot_chance(players[killer]["development"]["attributes"],str(players[killer]["weapon"]),float(players[killer]["condition_power"]))
+			deltas[killer]["headshots"] += int(hs)
+			for mate in alive[defending]:
+				if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
+			alive[defending].erase(victim)
+			players[killer]["money"] = mini(16000, int(players[killer]["money"]) + (100 if players[killer]["weapon"] == "AWP" else (600 if players[killer]["weapon"] == "SMG" else 300)))
+			_event(events, "kill", killer, victim, "%s > %s · %s%s%s" % [_name(killer), _name(victim), players[killer]["weapon"], " · HS" if hs else "", " · TRADE" if trade else ""], {"damage": 100 - assist_damage, "headshot": hs, "trade": trade, "weapon": players[killer]["weapon"]})
+			last_killer = killer
+			last_loser = defending
+			last_victim = victim
+			step += 1
 	if winner == t_team and planted and reason == "ELIMINATION":
 		reason = "BOMB EXPLODED"
 		_event(events, "explode", -1, -1, "Site secured · bomb exploded")
@@ -838,6 +857,62 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	if finished:
 		_finish()
 	return entry
+
+# Apply the ordered native combat trace before the common round settlement.
+func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,deltas:Array,alive:Array) -> void:
+	var last := -1
+	for at in range(6,trace.size(),7):
+		var k := int(trace[at])
+		var a := int(trace[at+1])
+		match k:
+			2:
+				_event(events,"plant",a,-1,"%s planted · %s site"%[_name(a),site])
+				players[a]["money"]=mini(16000,int(players[a]["money"])+300)
+			3: _event(events,"defuse",a,-1,"%s defused · %s site"%[_name(a),site])
+			4: _event(events,"explode",-1,-1,"Bomb exploded · %s site"%site)
+			5: _event(events,"save",a,-1,"%s saved %s"%[_name(a),players[a]["weapon"]])
+			6: _event(events,"explode",-1,-1,"CT saved equipment · bomb exploded")
+			7: _event(events,"time",-1,-1,"Round timer expired")
+			1:
+				var victim := int(trace[at+2])
+				var helper := int(trace[at+3])
+				var flags := int(trace[at+4])
+				var damage := int(trace[at+5])
+				var trade := bool(flags&8)
+				var hs := bool(flags&4)
+				var utility := bool(flags&1)
+				var flash := bool(flags&2)
+				if trade:
+					deltas[last]["traded"]=true
+					pair_trades[_pair_index(a,last)]+=1
+				if helper>=0:
+					if utility: players[helper]["utility"]-=1
+					pair_assists[_pair_index(a,helper)]+=1
+					deltas[helper]["assists"]+=1
+					deltas[helper]["damage"]+=damage
+					_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s"%[_name(helper),"flash assist" if flash else ("utility damage" if utility else "damage assist"),_name(victim)],{"damage":damage})
+				var p: Dictionary = players[a]
+				var ac_mode := str(p.get("ac_mode",""))
+				var board: Array = result["scoreboard"]
+				if not ac_mode.is_empty():
+					var account := str(board[a]["id"])
+					var signal_row: Dictionary = private_ac_events.get(account,{"mode":ac_mode,"assisted":0})
+					signal_row["assisted"]=int(signal_row["assisted"])+1
+					private_ac_events[account]=signal_row
+				if last<0:
+					board[a]["opening_win"]=int(board[a].get("opening_win",0))+1
+					board[victim]["opening_loss"]=int(board[victim].get("opening_loss",0))+1
+				deltas[a]["kills"]+=1
+				deltas[a]["damage"]+=100-damage
+				deltas[victim]["deaths"]+=1
+				deltas[a]["headshots"]+=int(hs)
+				var defending := int(victim>=5)
+				for mate in alive[defending]:
+					if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
+				alive[defending].erase(victim)
+				p["money"]=mini(16000,int(p["money"])+(100 if p["weapon"]=="AWP" else (600 if p["weapon"]=="SMG" else 300)))
+				_event(events,"kill",a,victim,"%s > %s · %s%s%s"%[_name(a),_name(victim),p["weapon"]," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":100-damage,"headshot":hs,"trade":trade,"weapon":p["weapon"]})
+				last=victim
 
 # One confirmed event per map; never infer malicious intent from poor stats.
 func _activate_grief(round_no: int,events: Array) -> void:

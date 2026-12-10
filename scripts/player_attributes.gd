@@ -503,6 +503,20 @@ static func practice_quality(profile: Dictionary) -> float:
 	var value = condition.get("fatigue",0.0)
 	return (clampf(1.0 - 0.006 * float(value), 0.60, 1.0) if _finite_number(value) else 1.0) * Injuries.practice_factor(condition)
 
+static var native_growth_enabled := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"grow_attributes")
+
+static func _native_growth_values(data: Dictionary, keys: Array, broad: float, cap: float, learning: float, credit: float, quality: float) -> PackedFloat64Array:
+	if not native_growth_enabled: return PackedFloat64Array()
+	var ordered := MECHANICS + MENTAL
+	var mask := 0
+	for key in keys:
+		var index := ordered.find(key)
+		if index>=0: mask |= 1<<index
+	var caps: Dictionary = data.get("attribute_caps",{}) if data.get("attribute_caps",{}) is Dictionary else {}
+	var values = ClassDB.class_call_static(&"NRNativeCoreV1",&"grow_attributes",data["attributes"],caps,PackedFloat64Array([MAX_OVR,learning,credit,quality,PLAYER_GROWTH_MULTIPLIER,cap,broad,mask]))
+	if not values is PackedFloat64Array or values.size()!=20: return PackedFloat64Array()
+	return values
+
 static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0, activity_day: int = -2147483648, unit_scale: float = 1.0) -> float:
 	var ledger := progress_state(data,activity_day)
 	var used := float(ledger["used"])
@@ -540,19 +554,32 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	var gains := {}
 	var total := 0.0
 	var learning := prospect_growth(profile,int(ledger["day"]))
-	for key in MECHANICS + MENTAL:
-		var weight := 1.0 if key in keys else broad
-		if weight <= 0.0:
-			continue
-		var old := float(attrs[key])
-		var ceiling := minf(attribute_limit(data, str(key)), cap)
-		var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
-		speed *= learning
-		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality * PLAYER_GROWTH_MULTIPLIER), 0.001)
-		attrs[key] = value
-		if value > old:
-			gains[key] = value - old
-			total += value - old
+	var native := _native_growth_values(data,keys,broad,cap,learning,credit,quality)
+	if not native.is_empty():
+		var ordered := MECHANICS + MENTAL
+		for i in range(ordered.size()):
+			var old := native[i*2]
+			if old<0.0: continue
+			var key: String = ordered[i]
+			var value := native[i*2+1]
+			attrs[key]=value
+			if value>old:
+				gains[key]=value-old
+				total+=value-old
+	else:
+		for key in MECHANICS + MENTAL:
+			var weight := 1.0 if key in keys else broad
+			if weight <= 0.0:
+				continue
+			var old := float(attrs[key])
+			var ceiling := minf(attribute_limit(data, str(key)), cap)
+			var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
+			speed *= learning
+			var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality * PLAYER_GROWTH_MULTIPLIER), 0.001)
+			attrs[key] = value
+			if value > old:
+				gains[key] = value - old
+				total += value - old
 	ledger["last"] = {"source":source,"units":credit,"gain":total / 10.0,"quality":quality,"attributes":gains}
 	_record_peak(data)
 	profile["skill"] = overall(data)

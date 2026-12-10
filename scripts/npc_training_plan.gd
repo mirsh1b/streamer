@@ -68,7 +68,12 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 
 # Some people are diligent, others lose interest during a difficult month.
 # The same individual/date always makes the same choice; no UI re-rolls.
+static var native_motivation_enabled := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"compute")
+
 static func _motivation_base(id: String,day: int) -> float:
+	if native_motivation_enabled and day>=1 and day<=10000000:
+		var value = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",2,PackedFloat64Array([day,id.hash(),0]))
+		if value is PackedFloat64Array and value.size()==1: return value[0]
 	var phase := floori(float(day+_roll(id,"routine-offset",28))/28.0)
 	var base := 0.85+float(_roll(id,"discipline",31))/100.0
 	if _roll(id,"routine/%d"%phase,100)<8:

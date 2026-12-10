@@ -1,4 +1,4 @@
-name: Experimental native core validation
+name: Native core validation
 on:
   push:
     branches: [main]
@@ -6,8 +6,16 @@ on:
       - 'experiments/native_core/**'
       - 'scripts/npc_parties.gd'
       - 'scripts/npc_activity.gd'
+      - 'scripts/npc_training_plan.gd'
+      - 'scripts/player_attributes.gd'
+      - 'scripts/match_simulator.gd'
+      - 'scripts/faceit_round_model.gd'
+      - 'scripts/ranked_match_model.gd'
+      - 'scripts/native_*.gd'
+      - 'tests/native_*.gd'
       - 'tests/npc_party_balance_exact_test.gd'
-      - 'tests/native_ranked_exact_test.gd'
+      - 'tools/build_native_payload.py'
+      - 'tools/run_native_checks.py'
       - '.github/workflows/native-core-validation.yml'
   workflow_dispatch:
 jobs:
@@ -21,40 +29,22 @@ jobs:
           version: 4.7.2
           use-dotnet: false
           include-templates: false
-      - name: Build and verify isolated native kernels
+      - name: Build native modules and import game
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p test-output
-          python3 experiments/native_core/run.py --godot "$(command -v godot)" --output "$RUNNER_TEMP/nr-native" 2>&1 | tee test-output/native-kernels.log
-      - name: Check normal fallback without extension
+          python3 tools/build_native_payload.py --godot "$(command -v godot)" --platform Linux
+          timeout 120s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Exact game-native and fallback regression
         shell: bash
         run: |
           set -euo pipefail
-          timeout 120s godot --headless --path . --import 2>&1 | tee test-output/import-fallback.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import-fallback.log; then exit 1; fi
-          timeout 60s godot --headless --path . --script res://tests/npc_party_balance_exact_test.gd 2>&1 | tee test-output/balance-fallback.log
-          timeout 60s godot --headless --path . --script res://tests/native_ranked_exact_test.gd 2>&1 | tee test-output/rank-fallback.log
-          grep -F 'PASS exact 2400 party balance cases' test-output/balance-fallback.log
-          grep -F 'native=false' test-output/balance-fallback.log
-          grep -F 'PASS native module absent' test-output/rank-fallback.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Failed to load script' test-output/*-fallback.log; then exit 1; fi
-      - name: Test native integration in disposable checkout
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp "$RUNNER_TEMP/nr-native/libnative_core.so" "$RUNNER_TEMP/nr-native/native_core.gdextension" .
-          timeout 120s godot --headless --path . --import 2>&1 | tee test-output/import-native.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import-native.log; then exit 1; fi
-          timeout 60s godot --headless --path . --script res://tests/npc_party_balance_exact_test.gd 2>&1 | tee test-output/balance-native.log
-          timeout 60s godot --headless --path . --script res://tests/native_ranked_exact_test.gd 2>&1 | tee test-output/rank-native.log
-          grep -F 'PASS exact 2400 party balance cases' test-output/balance-native.log
-          grep -F 'native=true' test-output/balance-native.log
-          grep -F 'PASS 27000 exact native ranked decisions' test-output/rank-native.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Failed to load script' test-output/*-native.log; then exit 1; fi
+          python3 tools/run_native_checks.py --godot "$(command -v godot)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: native-core-regression-logs
-          path: test-output/*.log
+          path: test-output/
           if-no-files-found: ignore
