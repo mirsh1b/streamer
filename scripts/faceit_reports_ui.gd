@@ -1,4 +1,5 @@
 extends RefCounted
+const BanCalendar = preload("res://scripts/career_calendar.gd")
 const Mod = preload("res://scripts/faceit_moderation.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -57,7 +58,7 @@ static func detail(ui, panel: VBoxContainer, item: Dictionary) -> void:
 	elif status=="CONFIRMED": message=words(ui,"Нарушение подтверждено. Проверка завершена.","Violation verified. Review complete.")
 	elif status!="PENDING": message=words(ui,"Доказательств нарушения недостаточно. Санкции не применены.","Insufficient verified evidence. No sanction applied.")
 	wrapped(ui,panel,message,13,WHITE)
-	wrapped(ui,panel,words(ui,"Следующая проверка: день ","Next review: day ")+str(item["due"]) if status=="PENDING" else words(ui,"Решение: день ","Decision: day ")+str(item.get("closed",0)),12,MUTED)
+	wrapped(ui,panel,words(ui,"Следующая проверка: ","Next review: ")+BanCalendar.date_text(int(item["due"])) if status=="PENDING" else words(ui,"Решение: ","Decision: ")+BanCalendar.date_text(int(item.get("closed",0))),12,MUTED)
 	if int(item.get("ban_days",0))>0: wrapped(ui,panel,words(ui,"Блокировка: %d дней","Suspension: %d days")%int(item["ban_days"]),14,RED,true)
 	panel.add_child(HSeparator.new())
 	var refund := int(item.get("elo_refund",0))
@@ -68,7 +69,7 @@ static func build(ui, parent: Control) -> void:
 	var hero: VBoxContainer=ui._card(parent,"FACEIT Anti-Cheat",words(ui,"ЖАЛОБЫ И ПРОВЕРКИ","REPORTS & INVESTIGATIONS"),0)
 	wrapped(ui,hero,words(ui,"Центр обращений • проверка игровых событий • возврат ELO","Support center • match evidence • ELO recovery"),13,ORANGE,true)
 	var expiry := Mod.ban_until(ui.career,"you")
-	if expiry>0: wrapped(ui,hero,words(ui,"Матчмейкинг недоступен до игрового дня ","Matchmaking suspended until day ")+str(expiry),14,RED,true)
+	if expiry>0: wrapped(ui,hero,words(ui,"Матчмейкинг недоступен до ","Matchmaking suspended until ")+BanCalendar.date_text(expiry),14,RED,true)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation",10)
 	parent.add_child(columns)
