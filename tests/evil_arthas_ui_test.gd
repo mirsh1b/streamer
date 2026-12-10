@@ -51,9 +51,28 @@ func _run() -> void:
 		await settle()
 		var badge:=game.find_child("ProfileTalentBadge",true,false) as Label
 		assert(badge!=null and badge.is_visible_in_tree() and badge.text=="Гений")
+		var signature:=game.find_child("EvilArthasStatus",true,false) as Label
+		assert(is_instance_valid(signature) and signature.is_visible_in_tree())
 		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/arthas-profile-%d.png"%size.x)==OK)
+	game.call("_open_career_page","FACEIT")
+	var login:=game.find_child("FaceitLogin_main",true,false) as Button
+	assert(is_instance_valid(login) and not login.disabled)
+	login.pressed.emit()
+	assert(not game.get("faceit_login_required"))
+	for size in [Vector2i(1280,720),Vector2i(1600,900)]:
+		root.size=size
+		await settle()
+		game.call("_open_profile",Special.ID)
+		await settle()
+		var avatar:=game.find_child("EvilArthasAvatar",true,false) as TextureRect
+		var signature:=game.find_child("EvilArthasStatus",true,false) as Label
+		assert(is_instance_valid(avatar) and avatar.is_visible_in_tree() and avatar.texture.get_width()==200)
+		assert(is_instance_valid(signature) and signature.is_visible_in_tree())
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/arthas-faceit-%d.png"%size.x)==OK)
 	var lobby:=World.make_lobby(c,[],"MIRAGE",731,-1)
 	assert(not lobby.is_empty())
 	var found:=false

@@ -27,17 +27,37 @@ func _run() -> void:
 	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),94.0) and is_equal_approx(float(p["skill"]),89.0))
 	assert(d["talent_class"]=="PRODIGY" and A.prospect_kind(p)=="GENIUS" and A.prospect_label("GENIUS","ru")=="Гений")
 	assert(Bio.describe(p,"ru")["kind"]=="FICTION" and Activity.chronotype(p)=="NIGHT")
-	assert(Art.character_texture(Special.ID)!=null and Art.portrait(Special.ID).get_width()==300)
+	var custom := Art.character_texture(Special.ID)
+	assert(custom!=null and custom.get_width()==200 and custom.get_height()==200)
+	assert(Art.portrait(Special.ID)==custom and Art.account_avatar(c,Special.ID)==custom)
+	assert(Special.profile_status(p,1,"ru")=="Калибровка трона")
+	var status_probe: Dictionary=p.duplicate(true)
+	status_probe["matches"]=1
+	status_probe["history"]=[{"day":2,"won":true}]
+	assert(Special.profile_status(status_probe,2,"ru")=="Разминка прошла")
+	status_probe["history"][0]["won"]=false
+	assert(Special.profile_status(status_probe,2,"en")=="The throne survives")
+	assert(Special.profile_status(status_probe,3,"en")=="No extra calls")
+	assert(int(p["matches"])==0 and int(p["elo"])==650)
 	assert(not Chemistry.willing(c,Special.ID,"npc_0000",1,1))
 	assert(Special.party_factor(90,0)>Special.party_factor(20,0))
 	for lang in ["ru","en"]:
 		var unique := {}
+		var expected := 0
 		for key in Special.VOICE:
-			for n in range(6):
+			var count: int=Special.VOICE[key][0].size()
+			assert(count==Special.VOICE[key][1].size() and count>=6)
+			expected+=count
+			for n in range(count):
 				var line: String = Special.voice(str(key),n)[lang]
 				assert(not line.is_empty() and not unique.has(line))
 				unique[line]=true
-		assert(unique.size()==Special.VOICE.size()*6)
+		assert(unique.size()==expected)
+		for key in Special.MATCH_VOICE:
+			var lines: Array=Special.MATCH_VOICE[key]
+			assert(lines[0].size()==lines[1].size() and lines[0].size()>=8)
+			for n in range(lines[0].size()):
+				assert(Special.match_voice(str(key),n)[lang]==lines[0 if lang=="ru" else 1][n])
 	var cold: Dictionary={"trust":30,"tension":0}
 	var warm: Dictionary={"trust":95,"tension":0}
 	var answers := {}
@@ -52,7 +72,7 @@ func _run() -> void:
 	assert(accepted["ru"] in Special.VOICE["ACCEPT"][0])
 	var refused:=Chat.party_reply_text(Special.ID,"PARTY INVITATION DECLINED","ONLINE","",1)
 	assert(refused["ru"] in Special.VOICE["DECLINE"][0])
-	print("PASS: character dialogue ",Special.VOICE.size()*6," unique lines per language, trust and consent aware")
+	print("PASS: expanded character dialogue, profile signature, custom avatar, trust and consent aware")
 	assert(Accounts.aliases_for(c,Special.ID).is_empty())
 	var ordinary: Dictionary=p.duplicate(true)
 	ordinary["id"]="qa_same_skills"

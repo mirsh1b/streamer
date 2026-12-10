@@ -2,6 +2,8 @@ extends RefCounted
 
 const Portraits = preload("res://scripts/player_portraits.gd")
 const CharacterArt = preload("res://scripts/npc_character_art.gd")
+const Special = preload("res://scripts/special_npc.gd")
+const ARTHAS_AVATAR := "res://assets/characters/evil_arthas.webp"
 
 # Original vector art; deterministic across saves and page rebuilds.
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
@@ -44,6 +46,8 @@ static func _texture(key: String, source: String) -> Texture2D:
 # Optional offline facepack; never fetch images while drawing the interface.
 # Public NPC IDs are stable and alt accounts deliberately have no facepack lookup.
 static func facepack_texture(id: String) -> Texture2D:
+	# The bespoke fictional avatar takes precedence over generic facepacks.
+	if Special.is_identity(id): return null
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
 		return null
 	var key := "facepack:" + id
@@ -70,6 +74,10 @@ static func character_texture(id: String) -> Texture2D:
 	var key := "character_art:" + id
 	var cached := _texture_cache.lookup(key)
 	if cached != null: return cached
+	if Special.is_identity(id) and ResourceLoader.exists(ARTHAS_AVATAR,"Texture2D"):
+		var custom := ResourceLoader.load(ARTHAS_AVATAR,"Texture2D") as Texture2D
+		if custom!=null: return _texture_cache.store(key,custom)
+	# Preserve the original vector fallback if an asset import is unavailable.
 	var source := CharacterArt.svg_for(id)
 	return null if source.is_empty() else _texture(key,source)
 

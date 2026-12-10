@@ -3,6 +3,7 @@ extends RefCounted
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const PerformanceModel = preload("res://scripts/match_performance.gd")
@@ -106,6 +107,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	identity_meta.add_theme_constant_override("v_separation",3)
 	details.add_child(identity_meta)
 	AgeUI.chip(identity_meta,p,int(ui.career.get("day",1)),ui.ui_language,CYAN,13)
+	if Special.is_identity(id):
+		var signature := label(ui,identity_meta,"♛ "+Special.profile_status(p,int(ui.career.get("day",1)),ui.ui_language),12,GOLD,true)
+		signature.name="EvilArthasStatus"
 	label(ui,identity_meta,ui._t(str(p["preferred_role"])),13,MUTED,true)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)

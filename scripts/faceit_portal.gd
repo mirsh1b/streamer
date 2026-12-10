@@ -7,6 +7,7 @@ const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
@@ -238,7 +239,9 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	row.add_theme_constant_override("separation",9)
 	card.add_child(row)
 	var portrait_size := 80.0 if compact else float(UISizes.PROFILE_AVATAR)
-	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size)))
+	var portrait := Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size))
+	if Special.is_identity(str(profile["id"])): portrait.name="EvilArthasAvatar"
+	row.add_child(portrait)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
@@ -252,6 +255,10 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	rank_line.autowrap_mode=TextServer.AUTOWRAP_OFF
 	rank_line.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
+	if Special.is_identity(str(profile["id"])):
+		var signature := line(ui,identity_meta,"♛ "+Special.profile_status(profile,int(ui.career.get("day",1)),ui.ui_language),12,Color("#e6bc7c"),true)
+		signature.name="EvilArthasStatus"
+		signature.tooltip_text=words(ui,"Fictional character signature, not a real-world statement.","Шуточный статус игрового персонажа, не цитата реального человека.")
 	var buttons := HFlowContainer.new()
 	text.add_child(buttons)
 	if str(profile["id"])=="you" and Accounts.signed_in(ui.career):
