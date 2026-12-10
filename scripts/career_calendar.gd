@@ -222,7 +222,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if live_progress.is_valid():
 			step = mini(step,15)
 			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
-		s["minute"] = minute + step
+		# Keep the boundary separate: state() normalizes the public clock to 0..1439.
+		var next_minute := minute + step
+		s["minute"] = mini(next_minute, 1439)
 		s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 		sync_sleep_debt(c)
 		remaining -= step
@@ -243,7 +245,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				if live_progress.is_valid():
 					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
-				s["minute"] = int(s["minute"]) + 60 * played
+				next_minute = int(s["minute"]) + 60 * played
+				s["minute"] = mini(next_minute, 1439)
 				record(c, "OFFICIAL" if regular else "CLUB TOURNAMENT", start, "%d maps" % played)
 				remaining = maxi(0, remaining - 60 * played)
 			elif reserve > 0 and not allowed:
@@ -252,10 +255,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
 				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
-		if int(s["minute"]) >= 1440:
+		if next_minute >= 1440:
 			# Recover a missed legacy fixture before advancing the date.
 			Cups.advance(c, false)
-			s["minute"] = int(s["minute"]) - 1440
+			s["minute"] = next_minute - 1440
 			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
