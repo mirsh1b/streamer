@@ -775,6 +775,9 @@ func _work() -> void:
 		_stat(overview,trn("Резерв заказчика","Customer reserve"),"$%d"%int(row["price"]),GREEN)
 		_stat(overview,trn("Срок работы","Work term"),trn("%d дн.","%d days")%Service.Policy.work_term(row))
 		_label(card,trn("Поиск исполнителя ещё %d дн.","Executor search: %d days left")%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
+		var reserved_for:=Service.Business.reserved_for(row,int(c.get("day",1)))
+		if reserved_for=="you": _label(card,trn("Повторный заказ · персональное предложение до завтра","Repeat customer · priority offer until tomorrow"),13,GREEN)
+		elif not reserved_for.is_empty(): _label(card,trn("Приоритет прежнего исполнителя до завтра","Previous executor has priority until tomorrow"),12,AMBER)
 		var rating_ok:=hero_elo>=int(row["target"])+100
 		if not rating_ok: _label(card,trn("Необходим ELO от %d","Requires Elo %d or higher")%(int(row["target"])+100),12,AMBER)
 		var regular:=Service.player_offer(c,row,false,curve)
@@ -786,10 +789,10 @@ func _work() -> void:
 		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
 		var btn:=_button(actions,trn("Заявка · чистыми $%d","Bid · net $%d")%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
-		btn.disabled=not can_accept or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
+		btn.disabled=not can_accept or (not reserved_for.is_empty() and reserved_for!="you") or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
 		if not flexible.is_empty():
 			var alt:=_button(actions,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
-			alt.disabled=not can_accept or not rating_ok or int(flexible["quote"])>int(row["price"])
+			alt.disabled=not can_accept or (not reserved_for.is_empty() and reserved_for!="you") or not rating_ok or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
 	var directory = load("res://scripts/darknet_executor_directory.gd").new()

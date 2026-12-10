@@ -43,6 +43,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		if ids.has(owner) and (not aliases.has(owner) or str(a.get("id", "")) < str(aliases[owner].get("id", ""))): aliases[owner] = a
 	var result: Array[Dictionary] = []
 	var day := int(c.get("day", 1))
+	var month:=Service.Business.month_key(day)
 	for id in ids:
 		var p: Dictionary = people.get(id, {})
 		var r: Dictionary = rep.get(id, {})
@@ -57,7 +58,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif own.is_empty(): status = "no_account"
 		elif Service.Work.paused(s,str(id),day): status = "paused"
 		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
-		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[])})
+		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[]),"month_finance":Service.Business.totals(s,str(id),month),"year_finance":Service.Business.totals(s,str(id),month.substr(0,4))})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -202,13 +203,15 @@ func _card(r: Dictionary) -> void:
 	_metric(metrics, _t("Сорвано", "Failed"), str(r["failed"]), RED)
 	_metric(metrics, _t("Повторные клиенты", "Repeat clients"), str(r["repeat_clients"]), INK)
 	_metric(metrics, _t("Заработано", "Earned"), "$%d" % int(r["earned"]), INK)
+	_metric(metrics, _t("За месяц", "This month"), "$%d" % int(r.get("month_finance",{}).get("earned",0)), GREEN)
+	_metric(metrics, _t("За год", "This year"), "$%d" % int(r.get("year_finance",{}).get("earned",0)), GREEN)
 	_metric(metrics, _t("Тариф от базового", "Base rate multiplier"), "%d%%" % int(r["tariff"]), INK, _t("Цена зависит от диапазона ELO", "Price depends on the Elo range"))
 	site._label(body, _t("Пример: 2000 → 2100 ELO · $%d", "Example: 2000 → 2100 Elo · $%d") % Service.Policy.quote(Service.price(2000,2100),int(r["tariff"])), 12, DIM)
 	var total := int(r["done"])+int(r["failed"])
 	var detail := _t("Успешность: %d%%", "Completion rate: %d%%") % roundi(100.0*int(r["done"])/maxi(1,total)) if total > 0 else _t("Первый заказ / нет истории", "First order / no history")
 	var a: Dictionary = r["order"]
 	if not a.is_empty():
-		var kind := _t("Буст", "Boost") if a.get("kind") == "BOOST" else _t("Дебуст", "Deboost")
+		var kind := _t("Буст", "Boost")
 		detail = _t("%s · цель %d ELO · сейчас %s · осталось %d дн.", "%s · target %d Elo · now %s · %d days left") % [kind, int(a.get("target",0)), str(r["loan_elo"]) if int(r["loan_elo"]) >= 0 else "—", int(r["days_left"])]
 	if a.is_empty() and int(r["peak"]) >= 0:
 		detail += _t(" · Пик %d ELO", " · Peak %d Elo") % int(r["peak"])

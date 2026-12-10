@@ -251,5 +251,46 @@ func _initialize()->void:
 	assert(Service.retire_removed_services(c,1))
 	assert(c["pro_career"]["balance"]==200 and Trade.slot_uid(c,"you","main")==uid)
 	assert(Service.state(c)["npc_history"][0]["status"]=="SERVICE_REMOVED")
+	_check_extension()
 	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch, solo fallback and unfunded escrow rejected")
 	quit()
+
+func _check_extension()->void:
+	var c:=fixture()
+	var uid:=Trade.slot_uid(c,"you","main")
+	assert(Service.post_customer(c,uid,750,1))
+	var executor:=""
+	for person in c["faceit_players"]:
+		if int(person["elo"])>=2500 and Service.worker_allowed(c,person,1):
+			executor=str(person["id"])
+			break
+	assert(not executor.is_empty())
+	assert(Service.assign_npc(c,Service.customer_order(c),executor,1))
+	var job:=Service.customer_order(c)
+	var record:=Accounts.alias_record(c,str(job["slot"]))
+	for i in range(3):
+		var delta: int=[25,25,0][i]
+		record["elo"]+=delta
+		record["matches"]+=1
+		Service.record_npc_match(c,record,"extension_fixture_"+str(i),delta,1)
+	var old_due:=int(job["deadline"])
+	var cost:=int(job["escrow"])
+	c["day"]=old_due-4
+	assert(not Service.customer_action(c,"extend","",0,_persist))
+	assert(Service.request_extension(c,job,executor,int(c["day"])))
+	assert(not Service.request_extension(c,job,executor,int(c["day"])))
+	var before:=JSON.stringify(c)
+	assert(not Service.customer_action(c,"extend","",0,_reject))
+	assert(JSON.stringify(c)==before)
+	var declined: Dictionary=c.duplicate(true)
+	assert(Service.customer_action(declined,"decline_extension","",0,_persist))
+	assert(int(Service.customer_order(declined)["deadline"])==old_due)
+	assert(Service.customer_order(declined)["extension_request"]["status"]=="DECLINED")
+	assert(not Service.customer_action(declined,"extend","",0,_persist))
+	assert(Service.customer_action(c,"extend","",0,_persist))
+	job=Service.customer_order(c)
+	assert(int(job["deadline"])==old_due+Service.Business.extension_days(job))
+	assert(int(job["escrow"])==cost and int(job["target"])==750)
+	assert(job["extension_request"]["status"]=="ACCEPTED")
+	assert(not Service.customer_action(c,"extend","",0,_persist))
+	print("PASS: negotiated extension, decline, rollback, one-time approval, unchanged escrow")

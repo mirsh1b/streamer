@@ -119,6 +119,12 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var row:=offer.duplicate(true)
 	var search_until:=day+Policy.search_days(target-start)
 	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
+	row.erase("preferred_until")
+	var memory:=Work.customer(s,client)
+	var preferred:=str(memory.get("preferred",""))
+	if str(row.get("reason",""))=="REPEAT" and Business.repeat_priority(memory,day)>0 and not preferred.is_empty() and preferred!=client:
+		row["preferred_worker"]=preferred
+		row["preferred_until"]=day+1
 	if not Ledger.reserve(s,wallet,row): return false
 	s["posted_initialized"]=true
 	return true
@@ -355,8 +361,9 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 	if not Policy.is_boost(job): return result
 	var today:=int(job.get("created",1)) if day<0 else day
 	var base:=price(int(job["start"]),int(job["target"]))
+	var reserved_for:=Business.reserved_for(job,today)
 	for worker in workers:
-		if str(worker["id"])==str(job["client"]): continue
+		if str(worker["id"])==str(job["client"]) or (not reserved_for.is_empty() and str(worker["id"])!=reserved_for): continue
 		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
 		for flexible in modes:
 			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
@@ -536,6 +543,8 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	for row in offers(c):
 		if row["id"]==token: offer=row; break
 	if offer.is_empty() or not Policy.is_boost(offer): return false
+	var reserved_for:=Business.reserved_for(offer,int(c.get("day",1)))
+	if not reserved_for.is_empty() and reserved_for!="you": return false
 	var client := str(offer["client"])
 	var a := Trade.find(c,client,str(offer["uid"]))
 	var debit := Wallet.wallet(c,client)
@@ -904,6 +913,8 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
 	if not Policy.is_boost(offer): return false
+	var reserved_for:=Business.reserved_for(offer,day)
+	if not reserved_for.is_empty() and reserved_for!=executor: return false
 	var s := state(c)
 	var client := str(offer["client"])
 	var person := Trade.person(c,executor)

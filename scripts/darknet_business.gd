@@ -33,6 +33,20 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 	var helper:=str(row.get("helper",""))
 	if not helper.is_empty(): _add(s,helper,day,{"earned":share,"completed":int(success),"failed":int(not success),"maps":maps})
 	_add(s,str(row.get("client","")),day,{"spent":paid+share+fee,"orders":1})
+	if str(row.get("kind","BOOST"))!="BOOST": return
+	var estimate: Dictionary=row.get("completion_forecast",{})
+	var percent:=int(estimate.get("percent",-1))
+	if percent>=0:
+		var all: Dictionary=s.get("forecast_calibration",{})
+		var bucket:=str(mini(9,floori(float(percent)/10.0)))
+		var summary: Dictionary=all.get(bucket,{"orders":0,"expected_sum":0,"completed":0,"brier_sum":0.0})
+		summary["orders"]=int(summary["orders"])+1
+		summary["expected_sum"]=int(summary["expected_sum"])+percent
+		summary["completed"]=int(summary["completed"])+int(success)
+		var error:=float(percent)/100.0-float(int(success))
+		summary["brier_sum"]=float(summary["brier_sum"])+error*error
+		all[bucket]=summary
+		s["forecast_calibration"]=all
 	var evidence: Dictionary=s.get("business_evidence",{})
 	var data: Dictionary=evidence.get(worker,{"maps":0,"delta":0,"days":0,"done":0,"failed":0})
 	data["maps"]=int(data["maps"])+maps
@@ -101,6 +115,9 @@ static func forecast(job: Dictionary,claimed: int,capacity: int,days: int,observ
 static func extension_days(row: Dictionary) -> int:
 	var term:=int(row.get("term",21))
 	return mini(14,maxi(3,ceili(float(term)*0.2)))
+
+static func reserved_for(job: Dictionary,day: int) -> String:
+	return str(job.get("preferred_worker","")) if day<int(job.get("preferred_until",0)) else ""
 
 static func repeat_size(memory: Dictionary,gap: int) -> int:
 	# A satisfied customer may return for another modest step, not an
