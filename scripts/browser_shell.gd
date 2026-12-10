@@ -1,4 +1,5 @@
 extends VBoxContainer
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 
 # A local browser shell: no external web requests, no duplicate simulations.
@@ -607,7 +608,7 @@ func refresh_status() -> void:
 	var contract: Dictionary = pro.get("contract",{})
 	var team := str(contract.get("tag",tr_ui("Без команды","Free agent")))
 	# FACEIT already shows the signed-in account Elo; the global clock owns time.
-	var parts := PackedStringArray([str(c.get("player_name","ROOKIE"))])
+	var parts := PackedStringArray([AgeUI.append_caption(str(c.get("player_name","ROOKIE")),c,int(c.get("day",1)),str(game.get("ui_language")))])
 	if not bool(game.get("faceit_workspace")) or not bool(c.get("faceit_accounts",{}).get("signed_in",true)):
 		parts.append("%d ELO" % int(c.get("elo",650)))
 	parts.append(team)
