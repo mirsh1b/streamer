@@ -566,44 +566,75 @@ func _build_create() -> void:
 
 func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var panel := _panel(parent)
-	panel.add_child(_label("WORLD ENGINE   /   03", 12, LIME))
-	panel.add_child(_label("История мира" if ru else "World history", 25, TEXT))
-	panel.add_child(_label("Выбери глубину реальной симуляции до начала карьеры." if ru else "Choose how much real history to simulate before your career.", 15, MUTED, true))
+	panel.add_theme_constant_override("separation", 10)
+	panel.add_child(_label("NEXT ROUND    /    WORLD ENGINE    /    03", 12, LIME))
+	panel.add_child(_label("Мир до тебя" if ru else "The world before you", 28, TEXT, true))
+	panel.add_child(_label("Выбери глубину живой истории. Каждый день, каждый матч — настоящая симуляция." if ru else "Choose the depth of living history. Every day and every match is simulated.", 15, MUTED, true))
 	var group := ButtonGroup.new()
 	var options := HFlowContainer.new()
 	options.name = "MenuWorldDays"
 	options.add_theme_constant_override("h_separation", 8)
 	options.add_theme_constant_override("v_separation", 8)
 	panel.add_child(options)
-	var detail := _label("", 15, TEXT, true)
+	var preview := _panel(panel)
+	preview.add_child(_label("CAREER ENTRY    /    " + ("ТОЧКА СТАРТА" if ru else "STARTING POINT"), 12, LIME))
+	var day_label := _label("", 28, TEXT, true)
+	preview.add_child(day_label)
+	var detail := _label("", 15, MUTED, true)
+	preview.add_child(detail)
+	var timeline := ProgressBar.new()
+	timeline.max_value = 360
+	timeline.show_percentage = false
+	timeline.custom_minimum_size.y = 7
+	timeline.add_theme_stylebox_override("background", _style(BG, LINE, 4))
+	timeline.add_theme_stylebox_override("fill", _style(LIME, LIME, 4))
+	preview.add_child(timeline)
 	var names_ru := ["Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
 	var names_en := ["Quick start", "Standard", "Month", "Season", "Full year"]
 	var refresh := func():
-		detail.text = ("Старт карьеры: день %d. Все %d дней рассчитываются движком." if ru else "Career starts on day %d. All %d days run through the engine.") % [creation_world_days + 1, creation_world_days]
+		day_label.text = ("ДЕНЬ %03d" if ru else "DAY %03d") % (creation_world_days + 1)
+		timeline.value = creation_world_days
+		detail.text = ("%d дней реальной истории • 650 ELO на старте" if ru else "%d days of real history • 650 starting ELO") % creation_world_days
 	for i in range(WorldTask.DAY_OPTIONS.size()):
 		var days: int = WorldTask.DAY_OPTIONS[i]
 		var button := Button.new()
 		button.name = "WorldDays%d" % days
-		button.text = ("%d ДН.\n%s" if ru else "%d DAYS\n%s") % [days, names_ru[i] if ru else names_en[i]]
-		button.custom_minimum_size = Vector2(118, 72)
+		button.custom_minimum_size = Vector2(132, 100)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.button_group = group
-		button.add_theme_font_size_override("font_size", 15)
+		button.tooltip_text = ("%d дней реальной симуляции" if ru else "%d days of real simulation") % days
 		button.add_theme_stylebox_override("normal", _style(BG, LINE, 10))
 		button.add_theme_stylebox_override("hover", _style(Color("#39171b"), LIME, 10))
-		button.add_theme_stylebox_override("pressed", _style(Color("#39171b"), LIME, 10))
-		button.add_theme_stylebox_override("hover_pressed", _style(Color("#39171b"), LIME, 10))
-		button.add_theme_color_override("font_pressed_color", LIME)
-		button.add_theme_color_override("font_hover_pressed_color", LIME)
+		var selected_style := _style(Color("#39171b"), LIME, 10)
+		selected_style.set_border_width_all(2)
+		button.add_theme_stylebox_override("pressed", selected_style)
+		button.add_theme_stylebox_override("hover_pressed", selected_style)
 		options.add_child(button)
+		var stack := VBoxContainer.new()
+		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stack.offset_left = 10
+		stack.offset_right = -10
+		stack.offset_top = 8
+		stack.offset_bottom = -8
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(stack)
+		var index_label := _label("0%d   /   SIM" % (i + 1), 11, MUTED)
+		stack.add_child(index_label)
+		var number := _label("%03d" % days, 30, TEXT)
+		stack.add_child(number)
+		var name_label := _label(names_ru[i] if ru else names_en[i], 13, MUTED, true)
+		stack.add_child(name_label)
 		button.set_pressed_no_signal(days == creation_world_days)
+		number.add_theme_color_override("font_color", LIME if button.button_pressed else TEXT)
+		button.toggled.connect(func(active: bool):
+			number.add_theme_color_override("font_color", LIME if active else TEXT))
 		button.pressed.connect(func():
 			creation_world_days = days
 			refresh.call())
-	panel.add_child(detail)
 	refresh.call()
-	panel.add_child(_label("90 и 360 дней могут занять много времени и места на диске." if ru else "90 and 360 days may require substantial time and disk space.", 14, MUTED, true))
+	panel.add_child(_label("90 и 360 дней требуют больше времени и места на диске." if ru else "90 and 360 days require more time and disk space.", 14, MUTED, true))
 
 
 func _loading_text(ru: String, en: String) -> String:
