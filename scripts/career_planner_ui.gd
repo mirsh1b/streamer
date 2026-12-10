@@ -180,12 +180,54 @@ static func build_simulation(ui, parent: Control) -> void:
 	status.name = "CalendarSimulationStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skip.add_child(status)
+	var metrics := PanelContainer.new()
+	metrics.name = "CalendarSimulationMetrics"
+	var surface := StyleBoxFlat.new()
+	surface.bg_color = Color("#101c29")
+	surface.border_color = Color("#294454")
+	surface.set_border_width_all(1)
+	surface.set_corner_radius_all(8)
+	surface.content_margin_left = 16
+	surface.content_margin_right = 16
+	surface.content_margin_top = 14
+	surface.content_margin_bottom = 14
+	metrics.add_theme_stylebox_override("panel",surface)
+	skip.add_child(metrics)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",10)
+	metrics.add_child(stack)
+	stack.add_child(ui._label("ХОД СИМУЛЯЦИИ" if ru else "SIMULATION PROGRESS",12,ui.ACCENT,true))
+	var tiles := HFlowContainer.new()
+	tiles.add_theme_constant_override("h_separation",20)
+	tiles.add_theme_constant_override("v_separation",10)
+	stack.add_child(tiles)
+	for spec in [["CalendarDaysValue","ИГРОВЫЕ ДНИ" if ru else "GAME DAYS"],["CalendarETAValue","ПРИМЕРНО ОСТАЛОСЬ" if ru else "ESTIMATED REMAINING"],["CalendarPaceValue","1 ИГРОВОЙ ДЕНЬ" if ru else "1 GAME DAY"]]:
+		var tile := VBoxContainer.new()
+		tile.custom_minimum_size.x = 150
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tiles.add_child(tile)
+		tile.add_child(ui._label(str(spec[1]),11,ui.MUTED,true))
+		var value: Label = ui._label("—",28,ui.ACCENT if spec[0]=="CalendarETAValue" else ui.TEXT,true)
+		value.name = str(spec[0])
+		tile.add_child(value)
 	var bar := ProgressBar.new()
 	bar.name = "CalendarSimulationProgress"
-	bar.custom_minimum_size.y = 22
+	bar.custom_minimum_size.y = 14
 	bar.max_value = 100.0
-	bar.visible = ui.planner_running
-	skip.add_child(bar)
+	bar.show_percentage = false
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#253545")
+	track.set_corner_radius_all(6)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ui.ACCENT
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background",track)
+	bar.add_theme_stylebox_override("fill",fill)
+	stack.add_child(bar)
+	var detail: Label = ui._label("",12,ui.MUTED,false)
+	detail.name = "CalendarETADetail"
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(detail)
 	var actions := HFlowContainer.new()
 	skip.add_child(actions)
 	var start: Button = ui._button("START SIMULATION",Callable(ui,"_simulate_calendar_days"),true)

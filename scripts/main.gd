@@ -182,6 +182,9 @@ var calendar_week_offset := 0
 var planner_day := 1
 var planner_days := 0
 var planner_start_day := 0
+var planner_started_usec := 0
+var planner_start_minute := 0
+var planner_seconds_per_day := 0.0
 var planner_target_day := 0
 var planner_step_name := ""
 var planner_drafts: Dictionary = {}
@@ -4368,11 +4371,59 @@ func _set_planner_days(value: int) -> void:
 	_refresh_clock()
 
 
+func _planner_duration(seconds: float) -> String:
+	var total := maxi(0, ceili(seconds))
+	if total >= 3600:
+		return "%d:%02d:%02d" % [floori(float(total)/3600.0), floori(float(total%3600)/60.0), total%60]
+	return "%d:%02d" % [floori(float(total)/60.0), total%60]
+
+
+func _refresh_planner_estimate() -> void:
+	var panel := page_container.find_child("CalendarSimulationMetrics",true,false) as Control
+	if not is_instance_valid(panel): return
+	panel.visible = planner_running or planner_days>0
+	var ru := ui_language=="ru"
+	var remaining := float(planner_days)
+	var rate := planner_seconds_per_day
+	var fraction := 0.0
+	var completed := 0
+	var target := planner_days
+	if planner_running:
+		var minute := int(Calendar.state(career)["minute"])
+		var advanced := maxi(0,(int(career["day"])-planner_start_day)*1440+minute-planner_start_minute)
+		var total := maxi(1,(planner_target_day-planner_start_day)*1440-planner_start_minute)
+		remaining = float(maxi(0,total-advanced))/1440.0
+		fraction = clampf(float(advanced)/float(total),0.0,1.0)
+		completed = clampi(int(career["day"])-planner_start_day,0,planner_target_day-planner_start_day)
+		target = planner_target_day-planner_start_day
+		if advanced>=60 and planner_started_usec>0 and planner_step_name!="SAVE" and not planner_cancel:
+			rate = float(Time.get_ticks_usec()-planner_started_usec)*1440.0/(1000000.0*float(advanced))
+			planner_seconds_per_day = rate
+	var eta := panel.find_child("CalendarETAValue",true,false) as Label
+	var pace := panel.find_child("CalendarPaceValue",true,false) as Label
+	var count := panel.find_child("CalendarDaysValue",true,false) as Label
+	var detail := panel.find_child("CalendarETADetail",true,false) as Label
+	var progress := panel.find_child("CalendarSimulationProgress",true,false) as ProgressBar
+	if is_instance_valid(count): count.text = "%d / %d" % [completed,target]
+	if is_instance_valid(eta): eta.text = _planner_duration(rate*remaining) if rate>0.0 else "—"
+	if is_instance_valid(pace): pace.text = _planner_duration(rate) if rate>0.0 else "—"
+	if is_instance_valid(progress): progress.value = fraction*100.0
+	if is_instance_valid(detail):
+		if planner_running and planner_step_name=="SAVE":
+			detail.text = "Сохранение на диск…" if ru else "Saving to disk…"
+		elif planner_running and planner_cancel:
+			detail.text = "Завершаем текущую активность…" if ru else "Finishing current activity…"
+		elif rate<=0.0:
+			detail.text = "Оценка появится после первого игрового часа." if ru else "Estimate available after the first simulated hour."
+		else:
+			detail.text = "По фактической скорости · нагрузка NPC может менять прогноз" if ru else "Measured speed · NPC workload may change the estimate"
+
+
 func _refresh_planner_controls() -> void:
 	if active_page != "CALENDAR" or not is_instance_valid(page_container):
 		return
 	var status := page_container.find_child("CalendarSimulationStatus",true,false) as Label
-	var bar := page_container.find_child("CalendarSimulationProgress",true,false) as ProgressBar
+	_refresh_planner_estimate()
 	var start := page_container.find_child("CalendarStartSimulation",true,false) as Button
 	var stop := page_container.find_child("CalendarStopSimulation",true,false) as Button
 	var day := int(career.get("day",1))
@@ -4391,9 +4442,6 @@ func _refresh_planner_controls() -> void:
 			status.text = ("%s → %s · Ожидание запуска" if ru else "%s → %s · Waiting to start") % [Calendar.date_text(day),Calendar.date_text(day+planner_days)]
 		else:
 			status.text = "Выбери количество дней. Время на паузе." if ru and not clock_running else ("Choose days. Time is paused." if not ru and not clock_running else ("Выбери дни или поставь часы на паузу." if ru else "Choose days or pause the clock."))
-	if is_instance_valid(bar):
-		bar.visible = planner_running
-		bar.value = activity_progress if planner_running else 0
 	if is_instance_valid(start):
 		start.disabled = not startup_complete or activity_busy or match_busy or planner_running or planner_days<=0
 	if is_instance_valid(stop):
@@ -4443,6 +4491,8 @@ func _simulate_calendar_days() -> void:
 	var before := Planner.snapshot(career)
 	var target := int(career["day"])+days
 	planner_start_day = int(career["day"])
+	planner_start_minute = int(Calendar.state(career)["minute"])
+	planner_started_usec = Time.get_ticks_usec()
 	planner_target_day = target
 	planner_step_name = ""
 	_show_page("CALENDAR")
