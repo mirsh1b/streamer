@@ -32,6 +32,8 @@ var browser_shell: VBoxContainer
 var browser_state := {}
 var cyber_dashboard_script
 var cyber_dashboard_checked := false
+const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
+const AmateurHub = preload("res://scripts/amateur_hub_ui.gd")
 const CyberCareer = preload("res://scripts/cyber_career_ui.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
@@ -3213,7 +3215,7 @@ func _career_action(action: String, tag: String = "") -> void:
 		return
 	if action == "amateur_map":
 		var amateur: Dictionary = ContractData.state(career)["amateur"]
-		if amateur.is_empty() or not ContractData.state(career)["contract"].is_empty() or int(career["day"]) < int(amateur["next_day"]):
+		if not ProCareer.AmateurRoster.match_reason(career).is_empty() or int(career["day"]) < int(amateur["next_day"]):
 			return
 	if action in ["trial_match", "official"]:
 		var kind := "TRIAL" if action == "trial_match" else "OFFICIAL"
@@ -3318,30 +3320,8 @@ func _build_career() -> void:
 	var transfer_col := CyberDesign.column(career_market_row, 1.0)
 	var scout_col := career_views[2]
 	_build_dynamic_career(dynamic_col,goals_col,transfer_col)
-	var amateur := _card(page_container,"AMATEUR TEAM","FORM A FIVE / OPEN CUP",0)
-	if deal.is_empty() and s["amateur"].is_empty():
-		var input := LineEdit.new()
-		input.placeholder_text = _t("Team name (2–24 characters)")
-		input.max_length = 24
-		amateur.add_child(input)
-		var create := _button("FOUND TEAM WITH FOUR FRIENDS",func(): _career_action("amateur_create",input.text),true)
-		create.name = "CareerCreateAmateur"
-		create.disabled = true
-		input.text_changed.connect(func(value: String):
-			create.disabled = match_busy or activity_busy or int(FaceitAccounts.primary(career,"matches",0))<10 or value.strip_edges().length()<2)
-		amateur.add_child(create)
-		_career_line(amateur,"Requires 10 FACEIT matches and four available friends.")
-	elif not s["amateur"].is_empty():
-		var mix: Dictionary = s["amateur"]
-		_career_line(amateur,_t("%s · %d wins / %d maps · %d trophies · cup round %d / 3") % [mix["name"],mix["wins"],mix["matches"],mix["titles"],int(mix["cup_round"])+1],true)
-		for id in mix["roster"]:
-			var member := FaceitWorld.profile(career,str(id))
-			if not member.is_empty():
-				amateur.add_child(_profile_button(str(id),str(member["name"]),26))
-		if deal.is_empty():
-			var cup := _button("PLAY AMATEUR CUP MAP",Callable(self,"_career_action").bind("amateur_map",""),true)
-			cup.disabled = match_busy or activity_busy or int(career["day"]) < int(mix["next_day"]) or not Calendar.reason(career,"OFFICIAL").is_empty()
-			amateur.add_child(cup)
+	var amateur := _card(page_container,"AMATEUR CIRCUIT","",0)
+	AmateurHub.build(self,amateur)
 	var club := _card(contract_col, "CURRENT CONTRACT", "TEAM / ROLE / COACH TRUST", 0)
 	club.name = "CyberContract"
 	if deal.is_empty():
@@ -4726,6 +4706,8 @@ func _build_calendar() -> void:
 				events.append(("%s %d · FACEIT %d") % ["Трен." if ui_language=="ru" else "Train",training_count,match_count])
 			if int(scheduled.get("dm_minutes",0))>0 or int(scheduled.get("aim_duels",0))>0:
 				events.append("DM %dm · AIM %d"%[int(scheduled.get("dm_minutes",0)),int(scheduled.get("aim_duels",0))])
+		if AmateurCircuit.player_reserve(career,day)>0:
+			events.append("18:00 · "+("Любительский кубок" if ui_language=="ru" else "Amateur cup"))
 		if day > 1 and Attributes.is_birthday(development, day):
 			events.append(_t("BIRTHDAY"))
 		var next_cup := int(cups["next_start"])

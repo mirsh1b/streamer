@@ -94,7 +94,7 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	# Preserve existing player-run amateur lineups until that legacy feature is
 	# replaced by joining NPC mixes. Do not silently break their roster.
 	var pro: Dictionary = c.get("pro_career", {})
-	if pro.get("contract", {}).is_empty():
+	if pro.get("contract", {}).is_empty() and not bool(pro.get("amateur",{}).get("recruitment_v1",false)):
 		for id in pro.get("amateur", {}).get("roster", []):
 			result[Accounts.owner_id(str(id))] = true
 	return result

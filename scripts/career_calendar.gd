@@ -12,6 +12,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
@@ -139,8 +140,8 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Daily learning budget exhausted."
 	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and maxi(int(s["matches"]),recent_count(c,"MATCH")) >= MAX_MATCHES:
 		return "Daily match limit reached."
-	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) > 0:
-		return "Club match scheduled at 18:00. Leave time for it."
+	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) + AmateurCircuit.player_reserve(c,int(c["day"])) > 0:
+		return "Amateur cup scheduled at 18:00. Leave time for it." if AmateurCircuit.player_reserve(c,int(c["day"]))>0 else "Club match scheduled at 18:00. Leave time for it."
 	return ""
 
 static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
@@ -255,14 +256,16 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if int(s["minute"]) == CUP_TIME:
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
-			var reserve := Cups.player_reserve(c, int(c["day"]))
+			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
+			var reserve := Cups.player_reserve(c, int(c["day"])) + amateur_reserve
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
 			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
 				await Cups.advance(c,allowed,tree)
 			else:
 				Cups.advance(c, allowed)
-			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
+			var amateur_played := AmateurCircuit.advance(c,allowed)
+			var played := maxi(0, int(ContractData.state(c)["matches"]) - before) + amateur_played
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played
@@ -277,10 +280,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 						live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
 				next_minute = int(s["minute"]) + 60 * played
 				s["minute"] = mini(next_minute, 1439)
-				record(c, "OFFICIAL" if regular else "CLUB TOURNAMENT", start, "%d maps" % played)
+				record(c, "AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"), start, "%d maps" % played)
 				remaining = maxi(0, remaining - 60 * played)
-			elif reserve > 0 and not allowed:
-				record(c, "MISSED CLUB MATCH", start, "Substitute played")
+			elif reserve > 0 and (not allowed or amateur_reserve>0):
+				record(c, "MISSED AMATEUR CUP" if amateur_reserve>0 else "MISSED CLUB MATCH", start, "Forfeit" if amateur_reserve>0 else "Substitute played")
 		# Simulate a bounded number of independent ranked NPC duels once per day.
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
@@ -292,6 +295,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				await Cups.advance(c,false,tree)
 			else:
 				Cups.advance(c, false)
+			AmateurCircuit.advance(c,false)
 			s["minute"] = next_minute - 1440
 			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])

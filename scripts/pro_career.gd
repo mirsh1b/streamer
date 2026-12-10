@@ -1,4 +1,5 @@
 extends RefCounted
+const AmateurRoster = preload("res://scripts/amateur_roster.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Agents = preload("res://scripts/career_agents.gd")
@@ -172,8 +173,32 @@ static func scout(c: Dictionary) -> void:
 		if exposure < (8 if i == 0 else 10) or not eligible(c, i):
 			continue
 		var count_before: int = s["invitations"].size() + s["offers"].size()
-		var teams: Array = GameData.scene_rosters()[i]["teams"]
-		var index: int = (day + int(Accounts.primary(c, "matches", 0))) % teams.size()
+		var teams: Array = GameData.scene_rosters()[i]["teams"].duplicate()
+		var shortlist: Dictionary = {}
+		if i==0 and current_tier<0:
+			_world_script().ensure_world(c)
+			var market = _market_script()
+			var role := str(Roles.player_data(c)["preferred_role"])
+			var pool: Array = market.free_agents(c)
+			var candidate: Dictionary = market._find_candidate(pool,role,0,0.0,c)
+			var candidate_score := 0.0 if candidate.is_empty() else Roles.skill(candidate,role)*0.8+float(candidate["skill"])*0.2+Respect.selection_bonus(Respect.score(c,candidate,0))
+			var player_score := Roles.skill(Roles.player_data(c),role)*0.8+float(c["skill"])*0.2+Respect.selection_bonus(Respect.score(c,{},0))
+			for entry in teams:
+				var tag := str(entry["tag"])
+				var fit: Dictionary = market.competition(c,tag)
+				var gap := float(fit["score"])-float(fit["best"])
+				var opening: bool = fit["rivals"].is_empty()
+				if not opening and (gap < -12.0 or candidate_score > player_score+18.0): continue
+				shortlist[tag] = {"role":role,"gap":gap,"need":gap+20.0*int(opening),"rival":str(fit["rivals"][0]["name"]) if not opening else "","candidate":str(candidate.get("name","")),"candidate_score":candidate_score,"player_score":player_score,"amateur_maps":int(s["amateur"].get("matches",0))}
+			teams=teams.filter(func(entry):return shortlist.has(str(entry["tag"])))
+			teams.sort_custom(func(a,b):
+				var x: Dictionary=shortlist[str(a["tag"])]
+				var y: Dictionary=shortlist[str(b["tag"])]
+				return float(x["need"])>float(y["need"]) if x["need"]!=y["need"] else str(a["tag"])<str(b["tag"]))
+		if teams.is_empty():
+			s["next_scout"]=day+7
+			return
+		var index: int = 0 if i==0 and current_tier<0 else (day + int(Accounts.primary(c, "matches", 0))) % teams.size()
 		for offset in range(teams.size()):
 			var tag: String = teams[(index + offset) % teams.size()]["tag"]
 			if tag == current.get("tag", "") or tag == s["trial"].get("tag", ""):
@@ -187,11 +212,15 @@ static func scout(c: Dictionary) -> void:
 					exists = true
 			if exists:
 				continue
-			if (current_tier >= 0 or Respect.score(c)>=65.0) and float(assessment(c,i)["score"]) >= 70.0:
+			if (current_tier >= 0 or (i>0 and Respect.score(c)>=65.0)) and float(assessment(c,i)["score"]) >= 70.0:
 				s["offers"].append(_offer(c, tag))
 				note(c, "Direct contract offer from %s." % tag)
 			else:
-				s["invitations"].append({"tag":tag,"expires":day+10})
+				var invitation: Dictionary={"tag":tag,"expires":day+10}
+				if shortlist.has(tag):
+					invitation["source"]="T3_SCOUT"
+					invitation["scout_fit"]=shortlist[tag].duplicate(true)
+				s["invitations"].append(invitation)
 				note(c, "Trial invitation from %s." % tag)
 			Mail.sync(c)
 			if s["invitations"].size() + s["offers"].size() >= 3:
@@ -275,7 +304,7 @@ static func offers(c: Dictionary) -> Array:
 			var item := _offer(c,str(trial["tag"]))
 			item["expires"] = trial["expires"]
 			# Keep the referral provenance through a successful trial and signing.
-			for key in ["recommended_by","recommended_name","source"]:
+			for key in ["recommended_by","recommended_name","source","scout_fit"]:
 				if trial.has(key):
 					item[key] = trial[key]
 			s["offers"].append(item)
@@ -377,32 +406,15 @@ static func loan(c: Dictionary, tag: String) -> bool:
 	return true
 
 static func create_amateur(c: Dictionary, title: String) -> bool:
-	var s := state(c)
-	if not s["contract"].is_empty() or not s["amateur"].is_empty() or int(Accounts.primary(c, "matches", 0)) < 10:
-		return false
-	var nickname := title.strip_edges()
-	if nickname.length() < 2 or nickname.length() > 24:
-		return false
-	var roster: Array = []
-	var owners := {}
-	for id in Rules.social(c)["friends"]:
-		var owner := Accounts.owner_id(str(id))
-		if not owners.has(owner) and not Rules.is_blocked(c,str(id)) and not _world_script().profile(c,str(id)).is_empty() and not _world_script().profile(c,str(id)).has("retired_day"):
-			roster.append(str(id))
-			owners[owner] = true
-		if roster.size() == 4:
-			break
-	if roster.size() != 4:
-		return false
-	s["amateur"] = {"name":nickname,"roster":roster,"matches":0,"wins":0,"titles":0,"cup_round":0,"next_day":int(c["day"])}
-	note(c,"Founded amateur team " + nickname)
+	if not AmateurRoster.found(c,title): return false
+	note(c,"Founded amateur team " + title.strip_edges())
 	return true
 
 static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
-	if Injuries.blocked(c,int(c.get("day",1))): return false
+	if Injuries.blocked(c,int(c.get("day",1))) or not AmateurRoster.match_reason(c).is_empty(): return false
 	var s := state(c)
 	var a: Dictionary = s["amateur"]
-	if a.is_empty() or not s["contract"].is_empty() or int(c["day"]) < int(a["next_day"]):
+	if a.is_empty() or bool(a.get("recruitment_v1",false)) or not s["contract"].is_empty() or int(c["day"]) < int(a["next_day"]):
 		return false
 	var ours: Array = [_world_script().player_profile(c)]
 	for id in a["roster"]:
@@ -482,6 +494,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 	var day := int(c["day"])
 	_world_script().ensure_world(c)
 	_market_script().advance(c)
+	AmateurRoster.reconcile(c)
 	var contract: Dictionary = s["contract"]
 	if not contract.is_empty():
 		var until := mini(day, int(contract["end"]))
@@ -585,7 +598,7 @@ static func start_trial(c: Dictionary, tag: String) -> bool:
 	for invitation in s["invitations"]:
 		if str(invitation["tag"]) == tag and int(c["day"]) < int(invitation["expires"]):
 			s["trial"] = {"tag": tag, "games": 0, "wins": 0, "rating_sum": 0.0, "expires": int(c["day"]) + 10, "offer": false}
-			for key in ["recommended_by","recommended_name","source"]:
+			for key in ["recommended_by","recommended_name","source","scout_fit"]:
 				if invitation.has(key):
 					s["trial"][key] = invitation[key]
 			s["invitations"].erase(invitation)
@@ -656,6 +669,7 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	deal["end"] = int(c["day"]) + int(deal["duration"])
 	Agents.lock_contract(c,deal)
 	s["contract"] = deal
+	AmateurRoster.reconcile(c)
 	Memories.unlock(c,"FIRST_CONTRACT",int(c["day"]),str(deal["tag"]))
 	s["highest_tier"] = maxi(int(s["highest_tier"]), TIERS.find(deal["tier"]))
 	s["trial"] = {}
@@ -794,7 +808,11 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		deal["rating_sum"] = float(deal["rating_sum"]) + rating
 		if int(deal["games"]) >= 3:
 			var mean := float(deal["rating_sum"]) / 3.0
-			if mean >= 1.0-Respect.score(c)*0.0007 or (int(deal["wins"]) >= 2 and mean >= 0.90):
+			var selection_ok := true
+			if deal.get("source","")=="T3_SCOUT":
+				var competition: Dictionary=_market_script().competition(c,str(deal["tag"]))
+				selection_ok=float(competition["score"])+(mean-1.0)*25.0>=float(competition["best"])-8.0
+			if selection_ok and (mean >= 1.0-Respect.score(c)*0.0007 or (int(deal["wins"]) >= 2 and mean >= 0.90)):
 				deal["offer"] = true
 				deal["expires"] = int(c["day"]) + 7
 				DynamicCareer.event(c, "TRIAL PASSED", str(deal["tag"]))

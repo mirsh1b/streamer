@@ -1,5 +1,7 @@
 extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
+const Roster = preload("res://scripts/amateur_roster.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const World = preload("res://scripts/faceit_world.gd")
 
@@ -15,11 +17,14 @@ func _initialize() -> void:
 	for i in range(20):
 		c["faceit_history"].append({"rating":1.25,"won":true})
 	World.ensure_world(c)
+	# Controlled fixture: four explicit consents, not a bypass in production.
+	for id in Rules.social(c)["friends"].slice(0,4):
+		Roster.draft(c)["members"].append(id)
+		Roster.draft(c)["requests"][id] = {"day":1,"status":"ACCEPTED"}
 	assert(Pro.create_amateur(c,"Test Mix"))
 	assert(Pro.stage(c)==2)
 	assert(not Pro.create_amateur(c,"Duplicate"))
-	assert(Pro.amateur_match(c,123))
-	assert(not Pro.amateur_match(c,123))
+	assert(not Pro.amateur_match(c,123),"New teams cannot generate legacy random-opponent cup maps")
 	assert(int(c["elo"])==4200)
 	s["invitations"] = [{"tag":"POL","expires":10},{"tag":"LBC","expires":10}]
 	assert(Pro.start_trial(c,"POL"))

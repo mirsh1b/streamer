@@ -346,6 +346,10 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 	if not club.is_empty():
 		var fixture := regular_fixture(c,day,club)
 		if not fixture.is_empty(): return "TEAM MATCH DAY"
+	var event: Dictionary=c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{})
+	var reserved: Dictionary=event.get("reserved",{})
+	var id:=str(p.get("id",""))
+	if club.is_empty() and int(event.get("day",-1))==day and reserved.has(id) and str(p.get("career_life",{}).get("mix",""))==str(reserved[id]): return "TEAM MATCH DAY"
 	if amateur_day(p,day):
 		return "TEAM MATCH DAY"
 	if not background and minute>=21*60:

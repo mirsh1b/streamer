@@ -9,7 +9,7 @@ const Pro = preload("res://scripts/pro_career.gd")
 const Agents = preload("res://scripts/career_agents.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
-const TABS = ["DYNAMICS","PROGRESS","HONORS","HISTORY","MUSEUM"]
+const TABS = ["DYNAMICS","AMATEUR","PROGRESS","HONORS","HISTORY","MUSEUM"]
 
 static func loc(ui, en: String, ru: String) -> String:
 	return ru if ui.ui_language == "ru" else en
@@ -20,7 +20,7 @@ static func tabs(ui) -> HFlowContainer:
 	bar.add_theme_constant_override("h_separation",5)
 	bar.add_theme_constant_override("v_separation",5)
 	ui.page_container.add_child(bar)
-	var labels := [loc(ui,"Dynamics & transfers","Динамика и трансферы"),loc(ui,"Progress & reputation","Прогресс и репутация"),loc(ui,"Achievements","Достижения"),loc(ui,"Career history","История карьеры"),loc(ui,"Museum","Музей")]
+	var labels := [loc(ui,"Dynamics & transfers","Динамика и трансферы"),loc(ui,"Amateur circuit","Любительская сцена"),loc(ui,"Progress & reputation","Прогресс и репутация"),loc(ui,"Achievements","Достижения"),loc(ui,"Career history","История карьеры"),loc(ui,"Museum","Музей")]
 	for i in range(TABS.size()):
 		var key: String = TABS[i]
 		var button: Button = Button.new()
@@ -84,7 +84,7 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 			var selected: bool = str(b.get_meta("career_tab",""))==key
 			b.set_pressed_no_signal(selected)
 			Design.action(b,selected,Design.PINK if selected else Design.CYAN)
-	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="PROGRESS","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerMuseumGroup":key=="MUSEUM","CareerTransferHistoryGroup":key=="HISTORY"}
+	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="AMATEUR","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerMuseumGroup":key=="MUSEUM","CareerTransferHistoryGroup":key=="HISTORY"}
 	for node_name in states:
 		var node := ui.page_container.find_child(node_name,true,false) as Control
 		if node != null:
@@ -92,6 +92,22 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 	ui.page_scroll.set_deferred("scroll_vertical",0)
 
 static func referral(ui,parent: Control,entry: Dictionary) -> void:
+	if entry.get("source","")=="T3_SCOUT":
+		var fit: Dictionary=entry.get("scout_fit",{})
+		if fit.is_empty(): return
+		var report:=Design.accent_card(ui,parent,loc(ui,"ROLE SCOUTING","СКАУТИНГ ПО РОЛИ"),"",Design.GREEN)
+		var role: Label=ui._label(loc(ui,"Looking for %s","Ищут игрока на роль %s")%str(fit.get("role","—")),14,Design.WHITE,true)
+		report.add_child(role)
+		var rival:=str(fit.get("rival",""))
+		var description: Label=ui._label(loc(ui,"Open role","Свободная роль") if rival.is_empty() else loc(ui,"Competition with %s  ·  fit margin %+.1f","Конкурент: %s  ·  разница оценки %+.1f")%[rival,float(fit.get("gap",0))],12,Design.MUTED,false)
+		description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		report.add_child(description)
+		if not str(fit.get("candidate","")).is_empty():
+			var other: Label=ui._label(loc(ui,"Other candidate: %s","Другой кандидат: %s")%str(fit["candidate"]),12,Design.MUTED,false)
+			other.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			report.add_child(other)
+		if int(fit.get("amateur_maps",0))>0: report.add_child(ui._label(loc(ui,"Amateur evidence: %d maps","Опыт любительской сцены: %d карт")%int(fit["amateur_maps"]),12,Design.CYAN,true))
+		return
 	if entry.get("source","")!="NETWORK" or str(entry.get("recommended_name","")).is_empty():
 		return
 	var credit: Label=ui._label(loc(ui,"Recommended by %s","По рекомендации: %s")%str(entry["recommended_name"]),12,Design.CYAN,true)

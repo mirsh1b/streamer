@@ -10,6 +10,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -184,7 +185,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 		kind = "TRAINING"
 	elif faceit_count < int(p["matches"]) and int(s["matches"]) < Calendar.MAX_MATCHES and Accounts.signed_in(c):
 		kind = "FACEIT"
-	var reserve := Cups.player_reserve(c,day) if minute < Calendar.CUP_TIME else 0
+	var reserve := (Cups.player_reserve(c,day)+AmateurCircuit.player_reserve(c,day)) if minute < Calendar.CUP_TIME else 0
 	if kind!="TRAINING":
 		var dm_pending := dm_today(c)<int(p["dm_minutes"])
 		var aim_pending := int(s["aim"])<int(p["aim_duels"])
