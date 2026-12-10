@@ -66,8 +66,6 @@ var _signature := ""
 var _last_busy := false
 var _memory_path := ""
 var _last_written := ""
-var _last_scheduled := ""
-var _persist_timer: Timer
 var career_status: Label
 var notification_button: Button
 var social_notification_button: Button
@@ -137,11 +135,6 @@ func setup(ui: Control, memory: Dictionary) -> void:
 		_ensure("darknet")
 		state["catalog_version"]=CATALOG_VERSION
 	state["pinned"] = _clean_pins(state.get("pinned",[]),state["tabs"])
-	_persist_timer = Timer.new()
-	_persist_timer.one_shot = true
-	_persist_timer.wait_time = 0.35
-	_persist_timer.timeout.connect(flush_memory)
-	add_child(_persist_timer)
 	name = "BrowserShell"
 	theme = SharedUI.make_theme()
 	add_theme_constant_override("separation",0)
@@ -322,7 +315,6 @@ func toggle_pin(site: String) -> bool:
 	elif pins.size()<MAX_PINNED_TABS: pins.append(site)
 	else: return false
 	_update()
-	_schedule_memory()
 	return true
 
 func move_tab_step(site: String, step: int) -> bool:
@@ -433,7 +425,6 @@ func move_tab(source: String, target: String, after: bool = false) -> bool:
 	if order==previous:
 		return false
 	_update()
-	_schedule_memory()
 	return true
 
 func _busy() -> bool:
@@ -474,7 +465,6 @@ func observe() -> void:
 			tab["history"].pop_front()
 		tab["index"] = tab["history"].size()-1
 	_update()
-	_schedule_memory()
 
 # Reopen missing sites without changing the active page or existing history.
 # Hidden/overflowed tabs already exist and are not duplicated.
@@ -484,7 +474,6 @@ func restore_all_sites() -> bool:
 	for site in SITES: _ensure(str(site))
 	if state["tabs"].size()==count: return false
 	_update()
-	_schedule_memory()
 	return true
 
 func open_site(site: String) -> void:
@@ -522,7 +511,6 @@ func close_site(site: String) -> void:
 		_restore()
 	else:
 		_update()
-	_schedule_memory()
 
 func go(step: int) -> void:
 	if _busy() or (bool(game.get("faceit_workspace")) and bool(game.get("faceit_login_required"))):
@@ -549,7 +537,6 @@ func _restore() -> void:
 	tab["history"][tab["index"]] = _snapshot()
 	_hint_error = false
 	_update()
-	_schedule_memory()
 
 func _address_entered(raw: String) -> void:
 	if _busy():
@@ -708,13 +695,6 @@ static func read_memory(path: String) -> Dictionary:
 		return {}
 	return sanitize_memory(parser.data)
 
-func _schedule_memory() -> void:
-	if is_instance_valid(_persist_timer) and not _memory_path.is_empty():
-		var signature := JSON.stringify(state)
-		if signature!=_last_scheduled:
-			_last_scheduled = signature
-			_persist_timer.start()
-
 func flush_memory() -> void:
 	if _memory_path.is_empty() or state.is_empty():
 		return
@@ -731,9 +711,6 @@ func flush_memory() -> void:
 	file.close()
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(_memory_path))==OK:
 		_last_written = serialized
-
-func _exit_tree() -> void:
-	flush_memory()
 
 func _update(force: bool = false) -> void:
 	if not is_instance_valid(tabs):
