@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       export_runner:
-        description: 'Build in cloud, on a local runner, or both independently'
+        description: 'Run Windows export and checks in cloud, on either local PC, or both'
         type: choice
         required: true
         default: both
@@ -311,24 +311,39 @@ jobs:
           retention-days: 7
 
   windows-smoke:
-    needs: [export, linux-validation]
-    runs-on: windows-latest
-    timeout-minutes: 15
+    needs: export
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both') && 'streamer-windows-export' || 'windows-latest' }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
-      - uses: chickensoft-games/setup-godot@v2
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
         with:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
-      - uses: actions/download-artifact@v4
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        if: runner.environment == 'self-hosted'
+        id: smoke-python
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-python
+      - name: Add local Python to PATH
+        if: runner.environment == 'self-hosted'
+        env:
+          MSYS_ROOT: ${{ steps.smoke-python.outputs.msys2-location }}
+        run: |
+          Join-Path $env:MSYS_ROOT 'ucrt64/bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: native-payload-${{ github.sha }}
           path: generated/native_runtime
       - name: Validate exact Windows native gameplay before publishing
-        shell: pwsh
         run: |
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable was not installed at $godot" }
@@ -338,19 +353,21 @@ jobs:
           if (Select-String -Path test-output/native-windows/import.log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Windows source import script error" }
           python tools/run_native_checks.py --godot $godot --logs test-output/native-windows
           if ($LASTEXITCODE -ne 0) { throw "Windows native parity failed" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: native-windows-logs-${{ github.sha }}
           path: test-output/native-windows/
           if-no-files-found: ignore
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: NextRound-Windows-${{ github.sha }}
           path: dist
       - name: Start exact exported EXE on Windows
-        shell: pwsh
         run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'game-smoke-roaming'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'game-smoke-local'
+          New-Item -ItemType Directory -Force $env:APPDATA, $env:LOCALAPPDATA | Out-Null
           $exe = Join-Path $PWD "dist/NextRound.exe"
           $manifest = Get-Content dist/manifest.json -Raw | ConvertFrom-Json
           if ($manifest.commit -ne $env:GITHUB_SHA) { throw "Commit mismatch" }
@@ -368,7 +385,7 @@ jobs:
           if (!(Test-Path $env:NR_GAME_STARTUP_REPORT) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern '^Stage: Menu ready$' -Quiet) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern "^PID: $($p.Id)$" -Quiet)) { throw "Per-process menu readiness handshake failed" }
       - name: Upload Windows startup log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-startup-${{ github.sha }}
           path: |
