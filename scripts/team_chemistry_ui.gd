@@ -1,5 +1,7 @@
 extends RefCounted
 
+const HUD=preload("res://scripts/faceit_profile_hud.gd")
+const Finish=preload("res://scripts/faceit_profile_finish.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Chemistry=preload("res://scripts/team_chemistry.gd")
 const UI=preload("res://scripts/interface_ui.gd")
@@ -11,8 +13,8 @@ const MUTED:=Color("#a8b8cb")
 const CYAN:=Color("#6bdce8")
 const GREEN:=Color("#72e0ab")
 const RED:=Color("#f18e97")
-const LINE:=Color("#2d4053")
-const PANEL:=Color("#14202d")
+const LINE:=Color("#39434e")
+const PANEL:=Color("#15191f")
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -132,13 +134,23 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	var cohesion:=(score-Chemistry.NEUTRAL)/10.0*0.0025*100.0
 	var hero:=panel(parent,color,8)
 	var top:=row(hero,12)
+	var portraits:=row(top,4)
+	portraits.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	portraits.add_child(Art.view(Art.account_avatar(c,str(p["id"])),Vector2(44,44)))
+	if not choice.is_empty():
+		portraits.add_child(Art.view(Art.account_avatar(c,"you" if choice.get("mine",false) else str(choice["id"])),Vector2(44,44)))
 	var info:=stack(top,2)
-	label(info,loc(ui,"СЫГРАННОСТЬ  /  5×5","TEAM CHEMISTRY  /  5v5"),11,CYAN)
+	label(info,loc(ui,"СЫГРАННОСТЬ  /  5×5","TEAM CHEMISTRY  /  5v5"),11,HUD.ORANGE)
 	var pair_text:=str(p.get("name","You"))
 	if not choice.is_empty(): pair_text+="  ×  "+(loc(ui,"Ты","You") if choice.get("mine",false) else str(choice["name"]))
 	label(info,pair_text,20,WHITE,true)
 	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"БАФФ · Хорошая сыгранность","BUFF · Positive chemistry") if relative>0.025 else (loc(ui,"ДЕБАФФ · Слабая сыгранность","DEBUFF · Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
 	label(info,state+" · "+loc(ui,"50 — нейтрально","50 is neutral"),12,color)
+	if not choice.is_empty():
+		var link: Button=ui._profile_button("you" if choice.get("mine",false) else str(choice["id"]),loc(ui,"Профиль партнёра ↗","Partner profile ↗"),22,0)
+		link.name="ChemistrySelectedProfile"
+		link.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		info.add_child(link)
 	var scorebox:=VBoxContainer.new()
 	scorebox.add_theme_constant_override("separation",2)
 	top.add_child(scorebox)
@@ -154,6 +166,27 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	gauge.add_theme_stylebox_override("fill",UI.surface(color,color,3))
 	scorebox.add_child(gauge)
 
+	# The compact screen retains its existing navigation; desktop adds a real top-pair strip.
+	if ui.get_viewport_rect().size.y>=850 and ui.get_viewport_rect().size.x>=1400:
+		var leaders: Array=candidates.filter(func(x): return not x["record"].is_empty())
+		leaders.sort_custom(func(a,b): return float(a["score"])>float(b["score"]))
+		if not leaders.is_empty():
+			var showcase:=panel(parent)
+			label(showcase,loc(ui,"ЛУЧШИЕ ЗАПИСАННЫЕ СВЯЗКИ","TOP RECORDED DUOS"),12,HUD.ORANGE)
+			showcase.name="ChemistryTopDuos"
+			var cards:=HFlowContainer.new()
+			cards.add_theme_constant_override("h_separation",7)
+			cards.add_theme_constant_override("v_separation",7)
+			showcase.add_child(cards)
+			for item in leaders.slice(0,3):
+				var duo:=panel(cards,tint(float(item["score"])),6)
+				var link: Button=ui._profile_button("you" if item.get("mine",false) else str(item["id"]),str(item["name"]),26,0)
+				(duo.get_parent() as Control).custom_minimum_size.x=160
+				duo.add_child(link)
+				var rec: Array=item["record"]
+				label(duo,"%.1f / 100"%float(item["score"]),20,tint(float(item["score"])))
+				Finish.percent_meter(duo,float(item["score"]),tint(float(item["score"])))
+				label(duo,loc(ui,"%d карт · %.0f%% побед","%d maps · %.0f%% wins")%[int(rec[0]),100.0*float(rec[1])/maxi(1,int(rec[0]))],11,MUTED)
 	var columns:=row(parent,9)
 	var left:=panel(columns)
 	(left.get_parent() as Control).size_flags_stretch_ratio=1.35
@@ -179,10 +212,19 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	if candidates.is_empty():
 		label(right,loc(ui,"Сыграй совместные матчи, чтобы появились игровые связи.","Play matches together to build teammate chemistry."),13,MUTED,true)
 	else:
-		var limit:=3 if ui.get_viewport_rect().size.y<820 else 5
+		var limit:=3
 		var page:=floori(float(selected)/limit)
 		var first:=page*limit
 		var last:=mini(first+limit,candidates.size())
+		var nav:=row(right)
+		var prev:=button(nav,"←","ChemistryPrev",select.bind(ui,id,str(candidates[maxi(0,first-limit)]["id"])))
+		prev.disabled=page==0
+		var position:=label(nav,"%d / %d"%[page+1,ceili(float(candidates.size())/limit)],11,MUTED)
+		position.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		position.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		position.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var next:=button(nav,"→","ChemistryNext",select.bind(ui,id,str(candidates[mini(last,candidates.size()-1)]["id"])))
+		next.disabled=last>=candidates.size()
 		for i in range(first,last):
 			var item: Dictionary=candidates[i]
 			var nickname: String=loc(ui,"С тобой","With you") if item.get("mine",false) else str(item["name"])
@@ -212,13 +254,5 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			chemistry.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			_ignore_mouse(content)
 			b.tooltip_text=AgeUI.append_caption("%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])],person,int(c.get("day",1)),ui.ui_language)
-		var nav:=row(right)
-		var prev:=button(nav,"←","ChemistryPrev",select.bind(ui,id,str(candidates[maxi(0,first-limit)]["id"])))
-		prev.disabled=page==0
-		var position:=label(nav,"%d / %d"%[page+1,ceili(float(candidates.size())/limit)],11,MUTED)
-		position.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		position.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		position.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		var next:=button(nav,"→","ChemistryNext",select.bind(ui,id,str(candidates[mini(last,candidates.size()-1)]["id"])))
-		next.disabled=last>=candidates.size()
+
 	label(parent,loc(ui,"Химия зависит от эффективности разменов и помощи, а не только числа побед. Слабые пары реже собирают пати. После 30 дней без игры показатель возвращается к 50.","Chemistry depends on effective trades and support, not just wins. Weak pairs party less often. After 30 days apart it gradually returns to 50."),11,MUTED,true)
