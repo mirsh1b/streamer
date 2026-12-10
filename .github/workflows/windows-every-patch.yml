@@ -90,6 +90,10 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
+          # Fail early on the actual menu / first FACEIT result / exit-save path.
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 170s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' "$RUNNER_TEMP/nr-logs/friend-playtest.log"; then exit 1; fi
+          grep -F 'PASS: minimal friend smoke' "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           # Verify the whole roster, independent careers, future non-ten populations
           # and old-save upgrades before any distributable artifact is uploaded.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-roster-test" timeout 240s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/roster-expansion.log"
