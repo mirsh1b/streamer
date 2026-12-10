@@ -395,8 +395,60 @@ func _service_action(kind: String, token: String = "") -> void:
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
+func _customer_action(kind: String,uid: String="",target: int=0) -> void:
+	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var saver:=host.get_node_or_null("/root/SaveManager")
+	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"))
+	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
+	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	_render()
+
+func _customer_order() -> void:
+	var box:=_box(root_body)
+	_label(box,trn("Заказать буст","Order boost"),21)
+	var row:=Service.customer_order(c)
+	if not row.is_empty():
+		var executor:=str(row.get("executor",""))
+		_label(box,trn("Ожидает исполнителя","Waiting for executor") if executor.is_empty() else trn("Выполняется","In progress"),16,RED)
+		_label(box,"%d → %d ELO · $%d"%[int(row["start"]),int(row["target"]),int(row["escrow"])],20)
+		_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
+		if not executor.is_empty():
+			var a:=Trade.find(c,executor,str(row["uid"]))
+			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
+			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
+		else:
+			_label(box,trn("Деньги зарезервированы. Если ELO изменится до принятия, заказ будет отменён.","Funds reserved. Changing Elo before assignment cancels the order."),12,MUTED)
+		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
+		return
+	if not Service.state(c)["active"].is_empty():
+		_label(box,trn("Сначала заверши текущую работу на чужом аккаунте.","Finish the current job first."),13,MUTED)
+		return
+	var a:=_own_picker(box,Data.own_accounts(c))
+	if a.is_empty():
+		_label(box,trn("Нет аккаунтов для заказа.","No owned accounts."),13,MUTED)
+		return
+	var start:=int(a["elo"])
+	if start>=5000:
+		_label(box,trn("Нет доступной цели.","No available target."),13,MUTED)
+		return
+	var target:=SpinBox.new()
+	target.name="DarknetOrderTarget"
+	target.min_value=start+1
+	target.max_value=mini(5000,start+1000)
+	target.value=mini(5000,start+100)
+	target.suffix=" ELO"
+	box.add_child(target)
+	var cost:=_label(box,"$ %d"%Service.price(start,int(target.value)),22,RED)
+	target.value_changed.connect(func(v):cost.text="$ %d"%Service.price(start,int(v)))
+	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
+	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value)),true)
+	btn.name="DarknetPlaceOrder"
+	btn.disabled=bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid)
+	_label(box,trn("Оплата резервируется сразу. После принятия аккаунт недоступен до возврата. Исполнитель играет обычные матчи, успех не гарантирован.","Payment is reserved immediately. After assignment the account is unavailable until return. The executor plays ordinary matches; success is not guaranteed."),12,MUTED)
+
 func _boost() -> void:
 	_label(root_body,trn("Буст и дебуст · работа","Boost and deboost · jobs"),26)
+	_customer_order()
 	var box := _box(root_body)
 	var s := Service.state(c)
 	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
@@ -407,7 +459,15 @@ func _boost() -> void:
 		var p := Service.progress(c)
 		_label(box,"%s · %d → %d ELO · %s"%[active["kind"],active["start"],active["target"],Data.alias(str(active["client"]))],20)
 		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
-		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),int(active["escrow"])-Trade.fee(int(active["escrow"]))],18,GREEN)
+		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
+		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
+		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),full_net],18,GREEN)
+		if not str(active.get("helper","")).is_empty():
+			_label(box,trn("Совместный договор: %s · доля напарника 50%%","Duo contract: %s · partner share 50%%")%Data.alias(str(active["helper"])),13,MUTED)
+		elif active["kind"]=="BOOST" and int(active.get("completed_maps",0))==0:
+			_label(box,trn("Для совместного исполнения пригласи напарника обычным способом в FACEIT и вернись сюда до первого матча. После повторного входа пригласи того же участника.","Invite a teammate normally in FACEIT, return here before your first match and invite the same teammate again after login."),12,MUTED)
+			for helper in host.party_ids:
+				_button(box,trn("Предложить совместную работу: %s","Offer a duo job: %s")%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("duo",str(helper)))
 		var status := str(p.get("status",""))
 		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract")}.get(status,status)),14,RED if status!="READY" else GREEN)
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
@@ -415,9 +475,9 @@ func _boost() -> void:
 		claim.disabled=status!="READY"
 		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_service_action.bind("cancel",""))
 		return
-	var rows := Service.offers(c)
+	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
 	_label(box,trn("Доступные заказы: %d","Available jobs: %d")%rows.size(),17)
-	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT
+	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT and Service.customer_order(c).is_empty()
 	if Service.player_tier(c)=="T1": _label(box,trn("Игроки TIER 1 не выполняют заказы DARKNET.","TIER 1 players cannot take DARKNET jobs."),13,RED)
 	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
 	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
@@ -448,6 +508,15 @@ func _boosters() -> void:
 
 func _deals() -> void:
 	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
+	var customer:=_box(root_body)
+	_label(customer,trn("Мои заказы на буст","My boost orders"),18)
+	var found_order:=false
+	for row in Service.state(c)["npc_history"]:
+		if row["client"]!="you": continue
+		found_order=true
+		var status: String=str({"COMPLETED":"Выполнен","UNASSIGNED":"Не принят","CANCELLED":"Отменён","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Исполнитель недоступен"}.get(row["status"],row["status"]))
+		_label(customer,"%d → %d ELO · %s · %s $%d"%[int(row["start"]),int(row.get("final_elo",row["start"])),status if host.ui_language=="ru" else str(row["status"]),trn("Возврат","Refund"),int(row.get("refund",0))],13)
+	if not found_order: _label(customer,trn("Нет закрытых заказов","No closed orders"),12,MUTED)
 	var market:=Trade.state(c)
 	var active:=_box(root_body)
 	_label(active,trn("Мои объявления","My listings"),18)

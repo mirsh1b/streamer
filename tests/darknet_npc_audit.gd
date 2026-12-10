@@ -90,7 +90,7 @@ func _run()->void:
 		if day%30==0 or day==days:
 			var tiers: Dictionary={}
 			for row in state["npc_history"]+state["npc_active"].values():
-				var tier:=str(row["tier"])
+				var tier:=str(row.get("tier","UNASSIGNED"))
 				tiers[tier]=int(tiers.get(tier,0))+1
 			var low_sales:=0
 			var resales:=0

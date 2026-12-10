@@ -202,7 +202,8 @@ static func can_afford_registration(c: Dictionary) -> bool:
 
 static func create(c: Dictionary, raw: String) -> bool:
 	var s := state(c)
-	if session_busy(c) or s["own"].size() >= LIMIT or not valid_name(c, raw) or not Registration.can_pay(c):
+	var reserved:=1 if c.get("darknet_service",{}).get("npc_clients",{}).has("you") else 0
+	if session_busy(c) or s["own"].size() >= LIMIT-reserved or not valid_name(c, raw) or not Registration.can_pay(c):
 		return false
 	var serial := maxi(1, int(s.get("next_alt_serial", 1)))
 	var id := "alt_%d" % serial
@@ -275,6 +276,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt", "")), pin) != digest:
 		return false
 	var uid := str(account.get("account_uid", "faceit_you_" + id))
+	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
 	var listings: Dictionary = c.get("darknet_market", {}).get("listings", {})
 	if listings.has(uid) and str(listings[uid].get("seller", "")) == "you":
 		listings.erase(uid)

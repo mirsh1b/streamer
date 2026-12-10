@@ -29,9 +29,9 @@ static func person(c: Dictionary, owner: String) -> Dictionary:
 
 static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 	if Moderation.banned(c,owner,day): return false
-	if owner=="you": return true
 	var services: Dictionary=c.get("darknet_service",{})
-	if str(services.get("active",{}).get("client",""))==owner or services.get("npc_clients",{}).has(owner) or services.get("npc_active",{}).has(owner): return false
+	if owner in [str(services.get("active",{}).get("client","")),str(services.get("active",{}).get("helper",""))] or services.get("npc_clients",{}).has(owner) or services.get("npc_active",{}).has(owner): return false
+	if owner=="you": return true
 	if not owner.begins_with("npc_") or owner.trim_prefix("npc_").contains("_") or Special.is_identity(owner): return false
 	var p := person(c,owner)
 	return not p.is_empty() and not p.has("retired_day") and not Anti.protected_identity(p) and str(p.get("career_life",{}).get("club","")).is_empty()
@@ -39,7 +39,7 @@ static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 static func busy(c: Dictionary, owner: String) -> bool:
 	var q: Dictionary=c.get("shared_faceit_queue",{})
 	if owner=="you": return Accounts.session_busy(c)
-	if q.get("entries",{}).has(owner) or owner in q.get("human",{}).get("ids",[]): return true
+	if q.get("entries",{}).has(owner) or owner in q.get("human",{}).get("ids",[]) or owner in q.get("human",{}).get("party",[]): return true
 	for game in c.get("live_faceit",{}).get("active",[]):
 		var lobby: Dictionary=game.get("lobby",{})
 		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
@@ -98,6 +98,7 @@ static func fee(price: int) -> int:
 	return ceili(float(price)*FEE_PERCENT/100.0)
 
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
+	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
 	if owner=="you" and not c.get("darknet_service",{}).get("active",{}).is_empty(): return false
 	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
 	var a:=find(c,owner,uid)
@@ -213,6 +214,7 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true)}
 
 static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
+	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
 	var row: Dictionary=state(c)["listings"].get(uid,{})
 	if row.is_empty(): return false
 	var seller:=str(row["seller"])

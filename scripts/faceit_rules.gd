@@ -676,6 +676,10 @@ static func request_join_party(c: Dictionary, members: Array) -> String:
 	return "JOINED NPC PARTY"
 
 static func queue_party_reason(c: Dictionary, party: Array) -> String:
+	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
+	var helper:=str(contract.get("helper_account",""))
+	if not helper.is_empty() and Accounts.active_id(c)==str(contract.get("slot","")) and not helper in party:
+		return "Для совместного буста нужен согласованный напарник в пати."
 	if party.size() == 3:
 		return "FOUR STACK NOT ALLOWED"
 	return validate_party(c,party)

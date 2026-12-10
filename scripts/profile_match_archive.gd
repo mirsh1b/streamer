@@ -24,10 +24,14 @@ static func prune(c: Dictionary) -> void:
 	_keep(c.get("faceit_history",[]),used)
 	_keep(c.get("match_archive",[]),used)
 	for p in c.get("faceit_players",[]):
-		if p is Dictionary: _keep(p.get("history",[]),used)
+		if p is Dictionary:
+			_keep(p.get("history",[]),used)
+			_keep(p.get("faceit_account_payload",{}).get("match_archive",[]),used)
 	var accounts: Dictionary = c.get("faceit_accounts",{})
 	for p in accounts.get("npc",{}).values():
-		if p is Dictionary: _keep(p.get("history",[]),used)
+		if p is Dictionary:
+			_keep(p.get("history",[]),used)
+			_keep(p.get("faceit_account_payload",{}).get("match_archive",[]),used)
 	for p in accounts.get("own",{}).values():
 		if p is Dictionary:
 			_keep(p.get("data",{}).get("faceit_history",[]),used)

@@ -65,6 +65,9 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	var result := {}
 	var client := str(c.get("darknet_service",{}).get("active",{}).get("client",""))
 	if not client.is_empty(): result[client]=true
+	var helper:=str(c.get("darknet_service",{}).get("active",{}).get("helper",""))
+	if not helper.is_empty(): result[helper]=true
+	for owner in c.get("darknet_service",{}).get("posted_clients",{}): result[str(owner)]=true
 	for active in c.get("darknet_service",{}).get("npc_active",{}).values():
 		result[str(active["executor"])]=true
 		result[str(active["client"])]=true

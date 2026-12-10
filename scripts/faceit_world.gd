@@ -894,7 +894,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		payload[outcome]=int(payload.get(outcome,0))+1
 		var archive: Array=payload.get("history",[])
 		archive.append(entry.duplicate(true))
-		payload["history"]=archive
+		payload["history"]=archive.slice(maxi(0,archive.size()-20))
 	var history: Array = profile["history"]
 	history.append(entry)
 	if not bool(profile.get("is_alias",false)) and profile.has("career_life"):
@@ -962,10 +962,12 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				var record: Dictionary = Accounts.alias_record(career, id) if id != owner else person
 				if record.is_empty():
 					continue
+				var before_elo:=int(record["elo"])
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
 				if bool(record.get("darknet_contract",false)):
 					var services = load("res://scripts/darknet_service.gd")
-					services.record_npc_match(career,record,str(match_id),int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
+					details[id]["elo_delta"]=int(record["elo"])-before_elo
+					services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,int(career["day"]))
 				TrainingPlan.observe(person,details[id],int(career["day"]))
 				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
@@ -1112,10 +1114,12 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			report_rows[id] = entry
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
+			var before_elo:=int(record["elo"])
 			_append(record, entry, int(deltas[id]))
 			if bool(record.get("darknet_contract",false)):
 				var services = load("res://scripts/darknet_service.gd")
-				services.record_npc_match(career,record,str(match_id),int(deltas[id]),day)
+				entry["elo_delta"]=int(record["elo"])-before_elo
+				services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day)
 			if day>0: TrainingPlan.observe(person,entry,day)
 			NPCParties.record_ranked(person,int(deltas[id]),day)
 			Activity.record(person,day,0,true)
@@ -1269,10 +1273,12 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["elo_delta"] = int(deltas.get(id,0))
 		entry["profile_match_id"] = match_id
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
+		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))
 		if bool(record.get("darknet_contract",false)):
 			var services = load("res://scripts/darknet_service.gd")
-			services.record_npc_match(career,record,str(match_id),int(deltas.get(id,0)),day)
+			entry["elo_delta"]=int(record["elo"])-before_elo
+			services.record_npc_match(career,record,str(match_id),int(record["elo"])-before_elo,day)
 		TrainingPlan.observe(person,entry,day)
 		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
 		Activity.record(person,day,minute)
