@@ -56,6 +56,20 @@ func _initialize()->void:
 	assert(c["pro_career"]["balance"]==200-int(active["escrow"]) and Service.state(c)["npc_fees"]==Trade.fee(int(active["escrow"])))
 	assert(not Service.close_npc(c,executor,1))
 	assert(Service.customer_order(c).is_empty())
+	# Manual customer choice uses real available quotes and revalidates the bid.
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	assert(Service.customer_action(c,"post",uid,750,_persist,130,true))
+	var bids:=Service.customer_bids(c)
+	assert(not bids.is_empty())
+	var chosen: String=str(bids[0]["id"])
+	assert(not Service.customer_action(c,"choose","missing",0,_persist))
+	assert(not Service.customer_action(c,"choose",chosen,0,_reject))
+	assert(Service.customer_action(c,"choose",chosen,0,_persist))
+	assert(Service.customer_order(c)["executor"]==chosen)
+	assert(int(Service.customer_order(c)["escrow"])==int(bids[0]["quote"]))
+	assert(Service.close_npc(c,chosen,1,true))
+	assert(c["pro_career"]["balance"]==200)
 	# A funded NPC order is not charged twice when the hero accepts it.
 	c=fixture()
 	var client:="npc_1300"

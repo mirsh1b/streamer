@@ -181,7 +181,7 @@ func _render() -> void:
 		"boost": _boost()
 		"boosters": _boosters()
 		"deals": _deals()
-		"messages": _empty(trn("Сообщения","Messages"),trn("Нет переписок. Анонимные контакты появятся после подключения системы сделок и бустеров.","No messages. Anonymous contacts require the deal and booster systems."))
+		"messages": _messages()
 		"risks": _risks()
 	_remember()
 	SharedUI.stabilize_layout(self)
@@ -399,6 +399,7 @@ func _service_action(kind: String, token: String = "") -> void:
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
+	if kind=="bid": notice=trn("Заказ получен.","Contract awarded.") if ok else trn("Заявка не прошла: конкуренция, тариф или ограничения аккаунта.","Bid unsuccessful: competition, rate or account restrictions.")
 	if kind=="invite_duo":
 		notice=trn("Напарник согласился. Пригласи его в FACEIT перед матчем.","Partner accepted. Invite them in FACEIT before a match.") if ok else trn("Исполнитель не согласился или сейчас недоступен.","Executor declined or is unavailable.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
@@ -407,7 +408,7 @@ func _service_action(kind: String, token: String = "") -> void:
 func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver:=host.get_node_or_null("/root/SaveManager")
-	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent)
+	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,true)
 	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
@@ -428,7 +429,18 @@ func _customer_order() -> void:
 			var helper:=str(row.get("helper",""))
 			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
 			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
+			if Service.extension_available(c,row,executor,int(c.get("day",1))):
+				_button(box,trn("Согласовать продление на 7 дней","Approve seven-day extension"),_customer_action.bind("extend","",0))
 		else:
+			if bool(row.get("manual_choice",false)):
+				_label(box,trn("Отклики исполнителей","Executor bids"),18)
+				var bids:=Service.customer_bids(c)
+				if bids.is_empty(): _label(box,trn("Сейчас нет доступных откликов. Проверь позже.","No available bids now. Check later."),13,MUTED)
+				for bid in bids:
+					var item:=_box(box,RAISED)
+					_label(item,"%s · %d ELO · $%d"%[Data.alias(str(bid["id"])),int(bid["claimed"]),int(bid["quote"])],16)
+					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(row["deadline"])],12,MUTED)
+					_button(item,trn("Выбрать исполнителя","Choose executor"),_customer_action.bind("choose",str(bid["id"]),0))
 			_label(box,trn("Деньги зарезервированы. Если ELO изменится до принятия, заказ будет отменён.","Funds reserved. Changing Elo before assignment cancels the order."),12,MUTED)
 		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
 		return
@@ -499,6 +511,8 @@ func _boost() -> void:
 				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
 		var status := str(p.get("status",""))
 		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract")}.get(status,status)),14,RED if status!="READY" else GREEN)
+		if Service.extension_available(c,active,"you",int(c.get("day",1))):
+			_button(box,trn("Запросить продление на 7 дней","Request seven-day extension"),_service_action.bind("extend",""))
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
@@ -513,7 +527,7 @@ func _boost() -> void:
 	for row in rows:
 		var line := _flow(box)
 		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
-		var btn := _button(line,trn("Принять","Accept"),_service_action.bind("accept",str(row["id"])))
+		var btn := _button(line,trn("Подать заявку","Submit bid"),_service_action.bind("bid",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept
 
@@ -573,6 +587,36 @@ func _deals() -> void:
 			var line := _flow(card)
 			_label(line,"%s · %d ELO · %s"%[str(id),int(row["elo"]),("$%d"%int(row["amount"]) if kind=="sale" else "%d ELO"%int(row["amount"]))],13)
 			_button(line,trn("Удалить","Delete"),_save.bind(kind,str(id),0,true))
+
+# Contract inbox is derived from actual state, not generated dialogue.
+func _messages() -> void:
+	_label(root_body,trn("Сообщения по заказам","Order messages"),26)
+	var s:=Service.state(c)
+	var current:=Service.customer_order(c)
+	var own: Dictionary=s["active"]
+	for row in [current,own]:
+		if row.is_empty(): continue
+		var box:=_box(root_body,RAISED)
+		var other:=str(row.get("client","")) if row==own else str(row.get("executor",""))
+		_label(box,Data.alias(other) if not other.is_empty() else trn("Площадка DARKNET","DARKNET marketplace"),18)
+		_label(box,trn("Заказ %d → %d ELO · срок до дня %d","Order %d → %d Elo · due day %d")%[int(row["start"]),int(row["target"]),int(row["deadline"])],15)
+		if row==current and other.is_empty():
+			_label(box,trn("Заказ размещён. Доступные предложения находятся в разделе буста.","Order posted. Available bids are in the boost section."),13,MUTED)
+		else:
+			_label(box,trn("Заказ принят · сыграно матчей: %d","Order accepted · maps played: %d")%int(row.get("completed_maps",0)),13,MUTED)
+		if bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
+		_button(box,trn("Открыть заказ","Open order"),_view.bind("boost"))
+	var closed: Array=s["history"].duplicate()
+	for row in s["npc_history"]:
+		if str(row.get("client",""))=="you": closed.append(row)
+	closed.sort_custom(func(a,b):return int(a.get("closed",0))>int(b.get("closed",0)))
+	for row in closed.slice(0,15):
+		var box:=_box(root_body)
+		var status:=str(row.get("status",""))
+		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible")}
+		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],16)
+		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
+	if current.is_empty() and own.is_empty() and closed.is_empty(): _label(root_body,trn("Уведомлений пока нет.","No order messages yet."),14,MUTED)
 
 func _risks() -> void:
 	_label(root_body,trn("Риски и правила","Risks and rules"),26)

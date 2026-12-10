@@ -56,7 +56,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif not a.is_empty(): status = "busy"
 		elif own.is_empty(): status = "no_account"
 		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
-		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "days_left":maxi(0, int(a.get("deadline", day))-day)})
+		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day)})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -81,6 +81,7 @@ func setup(parent_site: Control) -> void:
 	_metric(stats, _t("Выполняют заказ", "On contract"), str(s["npc_active"].size()), AMBER)
 	_metric(stats, _t("Моя репутация", "My reputation"), "%d/100" % Service.rating(s,"you"), GREEN)
 	_metric(stats, _t("Мой заработок", "My earnings"), "$%d" % int(s["earned"]), GREEN)
+	_metric(stats, _t("Повторные клиенты", "Repeat clients"), str(Service.repeat_clients(s,"you")), INK)
 	_metric(stats, _t("Мои заказы", "My orders"), "%d / %d" % [s["completed"],s["cancelled"]], INK, _t("Выполнено / сорвано", "Completed / failed"))
 	var filters := site._box(self) as VBoxContainer
 	var controls := site._flow(filters) as HFlowContainer
@@ -195,6 +196,7 @@ func _card(r: Dictionary) -> void:
 	var metrics := site._flow(body) as HFlowContainer
 	_metric(metrics, _t("Выполнено", "Completed"), str(r["done"]), GREEN)
 	_metric(metrics, _t("Сорвано", "Failed"), str(r["failed"]), RED)
+	_metric(metrics, _t("Повторные клиенты", "Repeat clients"), str(r["repeat_clients"]), INK)
 	_metric(metrics, _t("Заработано", "Earned"), "$%d" % int(r["earned"]), INK)
 	_metric(metrics, _t("Тариф от базового", "Base rate multiplier"), "%d%%" % int(r["tariff"]), INK, _t("Цена зависит от диапазона ELO", "Price depends on the Elo range"))
 	site._label(body, _t("Пример: 2000 → 2100 ELO · $%d", "Example: 2000 → 2100 Elo · $%d") % Service.Policy.quote(Service.price(2000,2100),int(r["tariff"])), 12, DIM)

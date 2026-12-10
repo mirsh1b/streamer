@@ -28,6 +28,22 @@ static func achieved(contract: Dictionary,elo: int,maps: int) -> int:
 	var match_progress:=maxi(0,direction*int(contract.get("net_match_delta",direction*rating_progress)))
 	return mini(distance(contract),mini(rating_progress,match_progress))
 
+# One optional seven-day extension; neither escrow nor target changes.
+static func can_extend(contract: Dictionary, elo: int, day: int) -> bool:
+	if contract.is_empty() or bool(contract.get("extended",false)) or int(contract.get("ready_day",0))>0: return false
+	var remaining:=int(contract.get("deadline",0))-day
+	var maps:=int(contract.get("completed_maps",0))
+	var total:=distance(contract)
+	var progress:=achieved(contract,elo,maps)
+	return remaining>=0 and remaining<=2 and maps>=3 and total>0 and progress*2>=total and progress<total
+
+static func extend(contract: Dictionary,elo: int,day: int) -> bool:
+	if not can_extend(contract,elo,day): return false
+	contract["deadline"]=int(contract["deadline"])+7
+	contract["extended"]=true
+	contract["extension_day"]=day
+	return true
+
 static func settlement(contract: Dictionary,progress: int,completed: bool,banned: bool=false) -> Dictionary:
 	var escrow:=maxi(0,int(contract.get("escrow",0)))
 	var total:=distance(contract)

@@ -24,6 +24,14 @@ func _initialize()->void:
 	assert(Terms.settlement(a,100,true,true)["refund"]==10)
 	var legacy:={"start":650,"target":750,"escrow":36}
 	assert(Terms.settlement(legacy,50,false)["refund"]==18)
+	# Extension is only for real progress close to the deadline, once.
+	var extension: Dictionary={"start":650,"target":750,"escrow":10,"deadline":14,"net_match_delta":50,"completed_maps":3}
+	assert(not Terms.can_extend(extension,700,11))
+	assert(not Terms.can_extend(extension,699,12))
+	assert(not Terms.can_extend(extension,700,15))
+	assert(Terms.extend(extension,700,12))
+	assert(extension["deadline"]==21 and extension["escrow"]==10 and extension["target"]==750)
+	assert(not Terms.extend(extension,700,19))
 	# Every possible partial progress preserves escrow exactly.
 	for cost in range(1,201):
 		for n in range(101):
