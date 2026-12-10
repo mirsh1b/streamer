@@ -2,6 +2,7 @@ extends Node
 
 signal save_finished(path: String, success: bool)
 const RETRY_DELAY_MS := 3000
+const Codec = preload("res://scripts/career_save_codec.gd")
 var _failed_saves: Dictionary = {}
 
 # No gameplay preloads: the save browser must survive failed career compilation.
@@ -28,12 +29,14 @@ var _verified_primary_digests: Dictionary = {}
 func _read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	return _parse_save(Codec.read_text(path))
+
+
+func _parse_save(serialized: String) -> Dictionary:
+	if serialized.is_empty():
 		return {}
 	var parser := JSON.new()
-	var status := parser.parse(file.get_as_text())
-	file.close()
+	var status := parser.parse(serialized)
 	if status != OK or not parser.data is Dictionary:
 		return {}
 	var parsed: Dictionary = parser.data
@@ -158,19 +161,28 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	if not primary_valid and not _read(temp).is_empty():
 		if DirAccess.rename_absolute(temp, backup) != OK:
 			return false
-	var file := FileAccess.open(temp, FileAccess.WRITE)
-	if file == null:
-		return false
 	var serialized := JSON.stringify(career)
 	var expected_digest := serialized.sha256_text()
-	file.store_string(serialized)
+	var written := Codec.write_text(temp,serialized)
 	serialized = ""
-	file.flush()
-	var write_error := file.get_error()
-	file.close()
-	if write_error != OK or FileAccess.get_sha256(temp)!=expected_digest or _read(temp).is_empty():
+	if not written:
 		DirAccess.remove_absolute(temp)
 		return false
+	var verified := Codec.read_text(temp)
+	if verified.sha256_text()!=expected_digest or _parse_save(verified).is_empty():
+		DirAccess.remove_absolute(temp)
+		return false
+	verified = ""
+	# Preserve the last uncompressed career once so an older build or recovery
+	# utility can still access it. Rotation only touches the normal .bak.
+	if primary_valid and Codec.compressed(temp) and not Codec.compressed(absolute):
+		var legacy := absolute + ".pre_compression.bak"
+		if not FileAccess.file_exists(legacy):
+			var copy := legacy + ".tmp"
+			if DirAccess.copy_absolute(absolute,copy)!=OK or FileAccess.get_sha256(absolute)!=FileAccess.get_sha256(copy) or DirAccess.rename_absolute(copy,legacy)!=OK:
+				DirAccess.remove_absolute(copy)
+				DirAccess.remove_absolute(temp)
+				return false
 	# Keep the last valid save even if the primary was corrupted.
 	if primary_exists:
 		if primary_valid:
@@ -188,7 +200,7 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		if FileAccess.file_exists(backup):
 			DirAccess.copy_absolute(backup, absolute)
 		return false
-	_verified_primary_digests[absolute] = expected_digest
+	_verified_primary_digests[absolute] = FileAccess.get_sha256(absolute)
 	return true
 
 
@@ -264,6 +276,16 @@ func _finish_autosave(wait: bool) -> bool:
 		elif wait:
 			saved = _finish_autosave(true) and saved
 	return saved
+
+# Await the latest queued checkpoint without freezing input. Explicit slot
+# switches and transactional operations retain their synchronous semantics.
+func flush_queued_saves() -> bool:
+	while _autosave_thread.is_started() or not _pending_social_snapshot.is_empty():
+		_finish_autosave(false)
+		if _autosave_thread.is_started() or not _pending_social_snapshot.is_empty():
+			await get_tree().process_frame
+	return not has_save_failure()
+
 
 func _process(_delta: float) -> void:
 	_finish_autosave(false)
@@ -458,7 +480,7 @@ func delete_slot(slot: int) -> bool:
 		for name in directory.get_files():
 			if name.begins_with(prefix) and (name.ends_with(".bak") or name.ends_with(".bak.tmp")):
 				if directory.remove(name)!=OK: return false
-	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".bak", ".tmp", ""]:
+	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".pre_compression.bak.tmp", ".pre_compression.bak", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false

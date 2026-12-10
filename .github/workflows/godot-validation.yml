@@ -243,6 +243,11 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/live_faceit_test.gd
       - name: Validate mandatory breaks and sleep recovery
         run: timeout 90s godot --headless --path . --script res://tests/fatigue_limits_test.gd
+      - name: Validate lossless compressed career and save recovery
+        run: |
+          timeout 90s godot --headless --path . --script res://tests/career_save_codec_test.gd 2>&1 | tee test-output/career-save-codec.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/career-save-codec.log; then exit 1; fi
+          grep -F 'PASS: lossless compressed career' test-output/career-save-codec.log
       - name: Validate automated career plans and real match settlement
         run: timeout 300s godot --headless --path . --script res://tests/career_planner_test.gd
       - name: Validate calendar and scheduled fixtures
