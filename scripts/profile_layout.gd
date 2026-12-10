@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
@@ -96,7 +97,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
 	ProfileName.add(ui,details,p,str(p["name"]),30,WHITE,132.0)
-	label(ui,details,"%s · %s %d" % [ui._t(str(p["preferred_role"])),localized_text(ui,"AGE","ЛЕТ"),int(development["age"])],14,CYAN,true)
+	var identity_meta := HFlowContainer.new()
+	identity_meta.add_theme_constant_override("h_separation",7)
+	identity_meta.add_theme_constant_override("v_separation",3)
+	details.add_child(identity_meta)
+	AgeUI.chip(identity_meta,p,int(ui.career.get("day",1)),ui.ui_language,CYAN,13)
+	label(ui,identity_meta,ui._t(str(p["preferred_role"])),13,MUTED,true)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)
 	style_text.name = "ProfilePlayingStyle"
@@ -115,9 +121,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var pro_label := label(ui,details,"%s %.1f / 99"%[localized_text(ui,"PRO PLAY","ПРО-ИГРА"),pro_level],13,color(pro_level),true)
 		pro_label.name="ProfileProGameLevel"
 		pro_label.tooltip_text=Attributes.ProGame.label(pro_level,ui.ui_language=="ru")
-	if not bool(p.get("is_alias",false)):
-		var birth := Time.get_datetime_dict_from_unix_time(Attributes.EPOCH+(int(development.get("birth_day",1))-1)*86400)
-		label(ui,details,"%02d.%02d.%04d" % [birth["day"],birth["month"],birth["year"]],11,MUTED)
+	var birth := AgeUI.birth_text(p,int(ui.career.get("day",1)))
+	if not birth.is_empty():
+		label(ui,details,localized_text(ui,"Born: ","Дата рождения: ")+birth,11,MUTED)
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	performance.add_child(rating_row)
