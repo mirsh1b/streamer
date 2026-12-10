@@ -137,6 +137,10 @@ func _run() -> void:
 		previous.pressed.emit()
 		await process_frame
 		assert(int(game.get_meta("news_page"))==0)
+	# News actions are in memory until the common periodic checkpoint.
+	game.set("next_autosave_ms",Time.get_ticks_msec()-1)
+	game.call("_periodic_checkpoint")
+	assert(saves.call("_finish_autosave",true))
 	var restored: Dictionary = saves.load_career()
 	assert(Journal.saved(restored,key) and Journal.read(restored,key))
 	game.set_meta("news_filter","PERSONAL")
