@@ -133,6 +133,16 @@ static func cell(ui,p: Control,t: String,width: int,n: int=13,c: Color=TEXT) -> 
 	l.custom_minimum_size.x=width
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
+static func wins_cell(ui,p: Control,entry: Dictionary) -> void:
+	var h:=row(p,3)
+	h.custom_minimum_size.x=82
+	h.alignment=BoxContainer.ALIGNMENT_CENTER
+	if entry.is_empty():
+		label(ui,h,"—",13,MUTED,true)
+		return
+	label(ui,h,str(int(entry["wins"])),14,TEXT,true)
+	label(ui,h,w(ui,"of %d","из %d")%int(entry["played"]),12,MUTED)
+
 static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,wide: bool) -> void:
 	var v:=panel(p)
 	v.name="MonthlyLadderBoard"
@@ -151,7 +161,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,w
 	var title:=label(ui,h,w(ui,"PLAYER","ИГРОК"),11,MUTED,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if wide: cell(ui,h,"ELO",58,11,MUTED)
-	cell(ui,h,w(ui,"W / M","П / М"),58,11,MUTED)
+	cell(ui,h,w(ui,"WINS","ПОБЕДЫ"),82,11,MUTED)
 	if wide: cell(ui,h,"WR%",48,11,MUTED)
 	cell(ui,h,w(ui,"PTS","ОЧКИ"),55,11,MUTED)
 	cell(ui,h,w(ui,"PRIZE","ПРИЗ"),62,11,MUTED)
@@ -177,7 +187,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,w
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			h.add_child(b)
 		if wide: cell(ui,h,"—" if entry.is_empty() else str(entry.get("elo","—")),58,12,MUTED)
-		cell(ui,h,"—" if entry.is_empty() else "%d / %d"%[int(entry["wins"]),int(entry["played"])],58)
+		wins_cell(ui,h,entry)
 		if wide: cell(ui,h,"—" if entry.is_empty() else "%d%%"%roundi(100.0*int(entry["wins"])/maxi(1,int(entry["played"]))),48,12,BLUE)
 		cell(ui,h,"—" if entry.is_empty() else str(L.points(entry)),55,15,ORANGE)
 		cell(ui,h,"$%d"%int(L.PRIZES[i]),62,15,tint if i<3 else TEXT)
