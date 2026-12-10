@@ -158,8 +158,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var form_board: Array = board
 		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
 		Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
-		Life.record_pro(c, a, ours, a_score > b_score, board)
-		Life.record_pro(c, b, theirs, b_score > a_score, board)
+		var source := "TEAM" if regular else "TOURNAMENT"
+		Life.record_pro(c, a, ours, a_score > b_score, board,map_name,source,day,result["rounds"].size())
+		Life.record_pro(c, b, theirs, b_score > a_score, board,map_name,source,day,result["rounds"].size())
 		wins_a += int(a_score > b_score)
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score

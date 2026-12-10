@@ -456,11 +456,12 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 		a[key] = snappedf(minf(maxf(old,ceiling),old+gain),0.001)
 	_record_peak(data)
 
-# Human-only learning ledger; NPC growth and talent caps stay independent.
-static func progress_state(data: Dictionary) -> Dictionary:
+# Shared physical-player learning ledger. Alternate accounts use their owner's ledger.
+static func progress_state(data: Dictionary, activity_day: int = -2147483648) -> Dictionary:
+	var day := int(data["age_day"]) if activity_day == -2147483648 else activity_day
 	var ledger: Dictionary = data.get("practice_v2", {}) if data.get("practice_v2", {}) is Dictionary else {}
 	if not _finite_number(ledger.get("day")):
-		ledger["day"] = int(data["age_day"])
+		ledger["day"] = day
 	if not _finite_number(ledger.get("used")):
 		ledger["used"] = 0.0
 	if not _finite_number(ledger.get("match_overflow")):
@@ -468,8 +469,8 @@ static func progress_state(data: Dictionary) -> Dictionary:
 	for key in ["sources", "counts", "last"]:
 		if not ledger.get(key) is Dictionary:
 			ledger[key] = {}
-	if int(ledger["day"]) != int(data["age_day"]):
-		ledger["day"] = int(data["age_day"])
+	if int(ledger["day"]) != day:
+		ledger["day"] = day
 		ledger["used"] = 0.0
 		ledger["match_overflow"] = 0.0
 	ledger["used"] = clampf(float(ledger["used"]), 0.0, DAILY_PRACTICE_LIMIT)
@@ -498,10 +499,10 @@ static func practice_quality(profile: Dictionary) -> float:
 	var value = condition.get("fatigue",0.0)
 	return (clampf(1.0 - 0.006 * float(value), 0.60, 1.0) if _finite_number(value) else 1.0) * Injuries.practice_factor(condition)
 
-static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0) -> float:
-	var ledger := progress_state(data)
+static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0, activity_day: int = -2147483648, unit_scale: float = 1.0) -> float:
+	var ledger := progress_state(data,activity_day)
 	var used := float(ledger["used"])
-	var raw := float(SOURCE_UNITS.get(source, 0.0))
+	var raw := float(SOURCE_UNITS.get(source, 0.0))*maxf(0.0,unit_scale)
 	var accepted := minf(raw, maxf(0.0, DAILY_PRACTICE_LIMIT - used))
 	var fresh := minf(accepted, maxf(0.0, FULL_QUALITY_BUDGET - used))
 	var credit := fresh + (accepted - fresh) * LATE_SESSION_FACTOR
@@ -516,11 +517,15 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 			var segment := maxf(0.0,minf(end,float(band+1)*0.8)-maxf(overflow,float(band)*0.8))
 			credit += segment * float(MATCH_OVERFLOW_RATES[band])
 		ledger["match_overflow"] = end
+	# Count every played map, even if a saturated daily reserve grants no further growth.
+	if source in MATCH_SOURCES:
+		ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
 	if credit <= 0.00001:
 		ledger["last"] = {"source":source,"units":0.0,"gain":0.0,"quality":0.0,"attributes":{}}
 		return 0.0
 	ledger["sources"][source] = float(ledger["sources"].get(source, 0.0)) + credit
-	ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
+	if source not in MATCH_SOURCES:
+		ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
 	data["training_units"] = float(data["training_units"]) + credit
 	if source in ["FOCUS", "ROLE"]:
 		data["training_sessions"] = int(data["training_sessions"]) + 1
@@ -530,6 +535,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	var attrs: Dictionary = data["attributes"]
 	var gains := {}
 	var total := 0.0
+	var learning := prospect_growth(profile,int(ledger["day"]))
 	for key in MECHANICS + MENTAL:
 		var weight := 1.0 if key in keys else broad
 		if weight <= 0.0:
@@ -537,8 +543,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 		var old := float(attrs[key])
 		var ceiling := minf(attribute_limit(data, str(key)), cap)
 		var speed := 0.27 * pow(clampf((MAX_OVR - old) / 65.0, 0.0, 1.0), 0.75) + 0.015
-		if AthleteLife.is_athlete(profile):
-			speed *= prospect_growth(profile,int(data.get("age_day",1)))
+		speed *= learning
 		var value := snappedf(minf(maxf(old, ceiling), old + speed * credit * weight * quality * PLAYER_GROWTH_MULTIPLIER), 0.001)
 		attrs[key] = value
 		if value > old:
@@ -553,11 +558,7 @@ static func train(profile: Dictionary, focus: String, intensity: float = 1.0) ->
 	if not FOCUS.has(focus):
 		return false
 	var data := ensure(profile)
-	if bool(data["is_player"]):
-		_player_growth(profile, data, "FOCUS", FOCUS[focus], 0.0, intensity)
-	else:
-		_note_training(data, 1.0)
-		_improve(data, FOCUS[focus], 0.85 * clampf(intensity, 0.65, 1.15))
+	_player_growth(profile, data, "FOCUS", FOCUS[focus], 0.0, intensity)
 	profile["skill"] = overall(data)
 	return true
 
@@ -568,23 +569,18 @@ static func preview_training(profile: Dictionary, focus: String, intensity: floa
 	train(snapshot, focus, intensity)
 	return progress_state(snapshot["development"])["last"]
 
-static func practice(profile: Dictionary, map_name: String, role: String, rating: float, npc: bool = false, source: String = "FACEIT", rounds: int = 24) -> void:
+# The NPC flag is retained for compatibility with callers; it does not select a learning model.
+static func practice(profile: Dictionary, map_name: String, role: String, rating: float, _npc: bool = false, source: String = "FACEIT", rounds: int = 24, activity_day: int = -2147483648) -> void:
 	var data := ensure(profile)
 	var gain := clampf(rating, 0.5, 1.5)
-	var map_rate := 0.25 if npc else 0.65
-	var credit := 1.0
-	if not npc and bool(data["is_player"]):
-		var kind := source if source in ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"] else "FACEIT"
-		var quality := clampf(0.94 + (gain - 1.0) * 0.20 + (float(rounds) - 24.0) * 0.003, 0.78, 1.12)
-		var broad := 0.45 if kind == "FACEIT" else 0.70
-		credit = _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality) / float(SOURCE_UNITS[kind])
-	elif not npc or AthleteLife.is_athlete(profile) or int(profile.get("matches", 0)) % 20 == 0:
-		var multiplier := (prospect_growth(profile,int(data.get("age_day",1))) if npc else 1.0) * Injuries.practice_factor(Injuries.condition(profile))
-		_improve(data, ROLE_KEYS.get(role, MENTAL), gain * (0.12 if npc else 0.18) * multiplier)
+	var kind := source if source in MATCH_SOURCES else "FACEIT"
+	var quality := clampf(0.94 + (gain - 1.0) * 0.20 + (float(rounds) - 24.0) * 0.003, 0.78, 1.12)
+	var broad := 0.45 if kind == "FACEIT" else 0.70
+	var credit := _player_growth(profile, data, kind, ROLE_KEYS.get(role, MENTAL), broad, quality, activity_day) / float(SOURCE_UNITS[kind])
 	if map_name in MAPS:
 		var old_map := float(data["maps"][map_name])
 		var cap := map_limit(data)
-		var growth := gain * map_rate * credit * clampf((cap-old_map)/40.0,0.0,1.0)
+		var growth := gain * 0.65 * credit * clampf((cap-old_map)/40.0,0.0,1.0)
 		data["maps"][map_name] = snappedf(minf(maxf(old_map,cap),old_map+growth),0.001)
 	profile["skill"] = overall(data)
 
@@ -766,11 +762,7 @@ static func train_role(profile: Dictionary, role: String, intensity: float = 1.0
 	if not ROLE_KEYS.has(role):
 		return
 	var data := ensure(profile)
-	if bool(data["is_player"]):
-		_player_growth(profile, data, "ROLE", ROLE_KEYS[role], 0.0, intensity)
-	else:
-		_note_training(data, 0.8)
-		_improve(data, ROLE_KEYS[role], 0.72 * clampf(intensity, 0.65, 1.15))
+	_player_growth(profile, data, "ROLE", ROLE_KEYS[role], 0.0, intensity)
 	profile["skill"] = overall(data)
 
 static func train_npc(profile: Dictionary, role: String, gain: float) -> void:
@@ -795,10 +787,8 @@ const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 static func practice_aim(profile: Dictionary, mode: String) -> void:
 	var data := ensure(profile)
 	var keys: Array = {"RIFLE": ["aim", "spray", "crosshair"], "PISTOL": ["aim", "movement", "reaction"], "AWP": ["aim", "reaction", "crosshair"]}.get(mode, ["aim"])
-	if bool(data["is_player"]):
-		_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
-	else:
-		_improve(data, keys, 0.08 * practice_quality(profile) * prospect_growth(profile,int(data.get("age_day",1))))
+	_player_growth(profile, data, "AIM_DUEL", keys, 0.0)
+	if not bool(data["is_player"]):
 		AdaptiveTraining.practice(profile,int(data.get("age_day",1)),15)
 	profile["skill"] = overall(data)
 

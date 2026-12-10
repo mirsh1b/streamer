@@ -5,6 +5,7 @@ const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
@@ -92,8 +93,9 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 			while p["history"].size() > 20:
 				p["history"].pop_front()
 			rows.append(entry)
+			Roles.experience(person, str(row["role"]), 0.45 if bool(entry["won"]) else 0.30)
+			Attributes.practice(person,str(result["map"]),str(row["role"]),float(row["rating"]),true,"FACEIT",rounds,day)
 			Form.update(person, "MATCH", day, float(row["rating"]), bool(entry["won"]), rounds, true)
-			Roles.experience(person, str(row["role"]), 0.1)
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)

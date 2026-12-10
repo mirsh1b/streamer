@@ -371,7 +371,7 @@ static func record_map(c: Dictionary, tag: String, board: Array, won: bool, seed
 			rating = clampf(0.7+float(p["skill"])*0.004+(0.10 if won else -0.07)+rng.randfn(0.0,0.13),0.35,1.8)
 		d["form"] = snappedf(lerpf(float(d["form"]),rating,0.30),0.01)
 		d["maps"] = int(d["maps"])+1
-		Roles.experience(p,str(d["role"]),0.12)
+		# Role and attribute learning are settled once by LivingWorld.record_pro.
 
 static func free_agents(c: Dictionary) -> Array:
 	var used := {}

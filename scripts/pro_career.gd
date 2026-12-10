@@ -437,6 +437,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	Chemistry.record(c,result)
 	Memories.match_result(c,result,"AMATEUR")
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]), false, "AMATEUR", result["rounds"].size())
+	_credit_npc_participants(c,result,"AMATEUR")
 	Roles.experience(Roles.player_data(c), str(result["scoreboard"][0]["role"]), 0.35)
 	Form.update(c,"MATCH",int(c["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
 	a["matches"] = int(a["matches"])+1
@@ -734,8 +735,8 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 		ProStats.record(c,result,int(c["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL")
 		_market_script().record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(c["day"]))
 		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(c["day"])+1)
-		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"])
-		_life_script().record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"])
+		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"],map_name,"TEAM",int(c["day"]),result["rounds"].size())
+		_life_script().record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"],map_name,"TEAM",int(c["day"]),result["rounds"].size())
 	# Credit the actual played day before optional legacy day advancement.
 	record(c, trial_match, result)
 	if advance_day:
@@ -743,6 +744,24 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 		injury_day(c)
 	tick(c)
 	return true
+
+# Trial and player amateur games do not pass through the official club settlement.
+static func _credit_npc_participants(c: Dictionary,result: Dictionary,source: String) -> void:
+	var by_id: Dictionary = _life_script().index(c)
+	var day := int(c["day"])
+	var rounds: int = result.get("rounds",[]).size()
+	var seen := {}
+	for row in result.get("scoreboard",[]):
+		var id := Accounts.owner_id(str(row["id"]))
+		if id=="you" or not by_id.has(id) or seen.has(id): continue
+		seen[id]=true
+		var person: Dictionary = by_id[id]
+		var role := str(row.get("role",person["preferred_role"]))
+		var rating := float(row.get("rating",1.0))
+		var won := bool(result["won"])==(int(row["team"])==0)
+		Attributes.practice(person,str(result["map"]),role,rating,true,source,rounds,day)
+		Roles.experience(person,role,0.35 if source=="AMATEUR" else 0.45)
+		Form.update(person,"MATCH",day,rating,won,rounds,true)
 
 static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void:
 	var s := state(c)
@@ -769,6 +788,7 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 	while history.size() > 40:
 		history.pop_back()
 	if trial_match:
+		_credit_npc_participants(c,result,"TRIAL")
 		deal["games"] = int(deal["games"]) + 1
 		deal["wins"] = int(deal["wins"]) + int(won)
 		deal["rating_sum"] = float(deal["rating_sum"]) + rating

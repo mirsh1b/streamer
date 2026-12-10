@@ -56,5 +56,50 @@ func _initialize() -> void:
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(is_equal_approx(float(A.ensure(restored)["training_units"]),float(d["training_units"])))
 	assert(A.progress_state(A.ensure(restored))["sources"].has("TEAM"))
+	_match_parity()
 	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence.")
 	quit()
+
+# Matched initial skills and neutral talent, away from either age ceiling.
+func _match_parity() -> void:
+	var human := Data.fresh_career()
+	var hd := A.ensure(human)
+	for key in A.MECHANICS+A.MENTAL:
+		hd["attributes"][key]=30.0
+	for map_name in A.MAPS: hd["maps"][map_name]=30.0
+	hd["potential"]=99.0
+	hd["start_ceiling"]=70.0
+	var npc: Dictionary = human.duplicate(true)
+	npc["id"]="npc_987654321"
+	npc["matches"]=0
+	var nd: Dictionary = npc["development"]
+	nd["is_player"]=false
+	nd["talent_class"]="ORDINARY"
+	var before := A.average(hd["attributes"],A.MECHANICS+A.MENTAL)
+	for day in range(1,31):
+		for match_no in range(3):
+			npc["matches"]=int(npc["matches"])+1
+			var kind: String = ["FACEIT","TEAM","TOURNAMENT"][match_no]
+			var old := float(nd["attributes"]["aim"])
+			A.practice(human,"MIRAGE","RIFLER",1.0,false,kind,24,day)
+			A.practice(npc,"MIRAGE","RIFLER",1.0,true,kind,24,day)
+			assert(float(nd["attributes"]["aim"])>old,"NPC match learning skipped")
+			assert(hd["attributes"]==nd["attributes"] and hd["maps"]==nd["maps"],"Same inputs must give identical learning")
+		assert(float(nd["practice_v2"]["used"])<=A.DAILY_PRACTICE_LIMIT)
+	var delta := A.average(nd["attributes"],A.MECHANICS+A.MENTAL)-before
+	assert(delta>0.0 and delta<10.0)
+	assert(int(nd["practice_v2"]["counts"]["FACEIT"])==30)
+	assert(int(nd["practice_v2"]["counts"]["TEAM"])==30)
+	assert(int(nd["practice_v2"]["counts"]["TOURNAMENT"])==30)
+	for i in range(30):
+		A.practice(npc,"MIRAGE","RIFLER",1.0,true,"FACEIT",24,31)
+	var capped: Dictionary = nd["attributes"].duplicate(true)
+	var capped_maps: Dictionary = nd["maps"].duplicate(true)
+	A.practice(npc,"MIRAGE","RIFLER",1.0,true,"FACEIT",24,31)
+	assert(nd["attributes"]==capped and nd["maps"]==capped_maps)
+	assert(float(nd["practice_v2"]["match_overflow"])<=A.MATCH_OVERFLOW_LIMIT)
+	A.practice(npc,"MIRAGE","RIFLER",1.0,true,"FACEIT",24,32)
+	assert(float(nd["attributes"]["aim"])>float(capped["aim"]))
+	var persisted: Dictionary=JSON.parse_string(JSON.stringify(npc))
+	assert(A.ensure(persisted)["practice_v2"]==nd["practice_v2"])
+	print("PASS: player/NPC identical match learning, 90 maps over 30 days, overflow, persistence; OVR gain=",delta)
