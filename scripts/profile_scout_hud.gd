@@ -1,0 +1,139 @@
+extends RefCounted
+const HUD=preload("res://scripts/faceit_profile_hud.gd")
+const Finish=preload("res://scripts/faceit_profile_finish.gd")
+const Attributes=preload("res://scripts/player_attributes.gd")
+const Rules=preload("res://scripts/faceit_rules.gd")
+
+# Radar and uncertainty bars draw only the values already visible to the scout.
+class Radar extends Control:
+	var rows: Array=[]
+	var captions: Array=[]
+	func _ready() -> void:
+		custom_minimum_size=Vector2(220,210)
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var center:=size*0.5
+		var radius:=minf(size.x*0.30,size.y*0.34)
+		var axes: Array[int]=[0,5,9,7,6]
+		var vectors:=PackedVector2Array()
+		for i in range(5):
+			var angle:=-PI/2.0+TAU*float(i)/5.0
+			vectors.append(Vector2(cos(angle),sin(angle)))
+		for step in [0.25,0.5,0.75,1.0]:
+			var ring:=PackedVector2Array()
+			for axis in vectors: ring.append(center+axis*radius*float(step))
+			ring.append(ring[0])
+			draw_polyline(ring,Color("#344653"),1.0,true)
+		var lows:=PackedVector2Array()
+		var highs:=PackedVector2Array()
+		var font:=get_theme_default_font()
+		for i in range(5):
+			var axis:=vectors[i]
+			draw_line(center,center+axis*radius,Color("#344653"),1.0,true)
+			var item: Dictionary=rows[axes[i]]
+			var point:=center+axis*(radius+17.0)
+			var caption:=str(captions[i])
+			var width:=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+			draw_string(font,Vector2(clampf(point.x-width/2.0,0.0,maxf(0.0,size.x-width)),point.y+4),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#a8b4c3"))
+			if item["known"]:
+				var lo:=center+axis*radius*float(item["low"])/100.0
+				var hi:=center+axis*radius*float(item["high"])/100.0
+				lows.append(lo)
+				highs.append(hi)
+				draw_line(lo,hi,Color("#55d8e8"),3.0,true)
+				draw_circle(lo,3.0,Color("#ff8b45"),true,-1,true)
+				draw_circle(hi,3.0,Color("#55d8e8"),true,-1,true)
+		if highs.size()==5:
+			var area:=0.0
+			for i in range(5): area+=highs[i].cross(highs[(i+1)%5])
+			if absf(area)>0.01: draw_colored_polygon(highs,Color(0.33,0.85,0.91,0.10))
+			highs.append(highs[0])
+			lows.append(lows[0])
+			draw_polyline(highs,Color("#55d8e8"),1.6,true)
+			draw_polyline(lows,Color("#ff8b45"),1.2,true)
+
+class RangeBar extends Control:
+	var item: Dictionary={}
+	func _ready() -> void:
+		custom_minimum_size.y=7
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var y:=size.y/2.0
+		draw_line(Vector2(0,y),Vector2(size.x,y),Color("#303c48"),4.0)
+		if not bool(item.get("known",false)): return
+		var lo:=size.x*float(item["low"])/100.0
+		var hi:=size.x*float(item["high"])/100.0
+		draw_line(Vector2(0,y),Vector2(lo,y),Color("#3d6975"),4.0)
+		draw_line(Vector2(lo,y),Vector2(hi,y),Color("#55d8e8"),4.0)
+		draw_circle(Vector2(lo,y),2.6,Color("#ff8b45"))
+		draw_circle(Vector2(hi,y),2.6,Color("#55d8e8"))
+
+static func evidence(development: Dictionary,count: int) -> Array:
+	var out: Array=[]
+	var keys:=Attributes.MECHANICS+Attributes.MENTAL
+	var values: Dictionary=development.get("attributes",{})
+	for i in range(keys.size()):
+		var item: Dictionary={"known":false,"low":0,"high":0}
+		if count>=i+1 and values.has(keys[i]):
+			var actual:=float(values[keys[i]])
+			var spread:=maxi(0,20-count)
+			item={"known":true,"low":maxi(0,floori(actual-spread)) if spread>0 else roundi(actual),"high":mini(100,ceili(actual+spread)) if spread>0 else roundi(actual)}
+		out.append(item)
+	return out
+
+static func build(ui,parent: Control,development: Dictionary,id: String) -> void:
+	var social:=Rules.social(ui.career)
+	var together:=int(social.get("shared_matches",{}).get(id,{}).get("played",0))
+	var against:=int(social.get("rivals",{}).get(id,{}).get("played",0))
+	var count:=together+against
+	var ru: bool=ui.ui_language=="ru"
+	var rows:=evidence(development,count)
+	var hero:=HUD.panel(ui,parent,"СКАУТИНГ / ОЦЕНКА ИГРОКА" if ru else "SCOUTING / PLAYER REPORT",Color("#a34c25"))
+	hero.name="ProfileScoutHud"
+	var top:=HFlowContainer.new()
+	top.add_theme_constant_override("h_separation",8)
+	hero.add_child(top)
+	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%mini(100,count*5),HUD.CYAN,float(mini(100,count*5)))
+	HUD.metric(ui,top,"ВМЕСТЕ" if ru else "TOGETHER",str(together))
+	HUD.metric(ui,top,"ПРОТИВ" if ru else "AGAINST",str(against))
+	var note:=HUD.label(ui,hero,"Оценки уточняются в совместных матчах. Скрытые навыки не раскрываются." if ru else "Shared matches refine estimates. Hidden skills remain private.",12,HUD.MUTED)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var names: Array=["Стрельба","Реакция","Контроль спрея","Передвижение","Прицеливание","Понимание игры","Позиционирование","Гранаты","Коммуникация","Клатчи"] if ru else ["Aim","Reaction","Spray","Movement","Crosshair","Game sense","Positioning","Utility","Communication","Clutch"]
+	var columns:=HFlowContainer.new()
+	columns.add_theme_constant_override("h_separation",8)
+	columns.add_theme_constant_override("v_separation",8)
+	parent.add_child(columns)
+	var radar_panel:=HUD.panel(ui,columns,"ПРОФИЛЬ НАВЫКОВ" if ru else "SKILL PROFILE",Color("#4a626c"))
+	(radar_panel.get_parent().get_parent() as Control).custom_minimum_size.x=238
+	var radar:=Radar.new()
+	radar.name="ScoutHudRadar"
+	radar.rows=rows
+	radar.captions=["Аим","Игра","Клатч","Гранаты","Позиция"] if ru else ["Aim","Sense","Clutch","Utility","Position"]
+	radar_panel.add_child(radar)
+	var key:=HUD.label(ui,radar_panel,"Оранжевый — минимум · голубой — максимум" if ru else "Orange: lower · cyan: upper",11,HUD.MUTED)
+	key.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if count==0:
+		var empty:=HUD.label(ui,radar_panel,"Пока нет совместных или очных матчей." if ru else "No matches together or against yet.",12,HUD.MUTED)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for group in range(2):
+		var col:=HUD.panel(ui,columns,("МЕХАНИКА" if ru else "MECHANICS") if group==0 else ("ИГРОВОЙ ИНТЕЛЛЕКТ" if ru else "GAME IQ"))
+		(col.get_parent().get_parent() as Control).custom_minimum_size.x=235
+		for i in range(group*5,group*5+5):
+			var item: Dictionary=rows[i]
+			var cell:=HUD.panel(ui,col)
+			HUD.shell(ui,cell,Color("#303c48"),Color("#1b222a"),6)
+			cell.add_theme_constant_override("separation",3)
+			var line:=HBoxContainer.new()
+			cell.add_child(line)
+			var title:=HUD.label(ui,line,str(names[i]),12,HUD.WHITE,true)
+			title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			var value: String="—"
+			if item["known"]: value=str(item["low"]) if item["low"]==item["high"] else "%d–%d"%[item["low"],item["high"]]
+			var number:=HUD.label(ui,line,value,16,HUD.CYAN if item["known"] else HUD.MUTED,true)
+			number.name="ScoutHudSkill_%d"%i
+			var range_bar:=RangeBar.new()
+			range_bar.item=item
+			cell.add_child(range_bar)
