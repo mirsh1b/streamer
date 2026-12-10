@@ -107,6 +107,45 @@ func run() -> void:
 	assert(app.selected_tab==0 and app.online and app.remote["commit"]=="a".repeat(40))
 	assert(app.available_label.text=="EXE №259 · Stable №520\n10.12.2026 08:20:02 UTC+3")
 	assert(app.find_child("Play",true,false).disabled)
+	assert(app.self_version.text=="Лаунчер · v1" and app._self_number()==1)
+	assert(app.news_body.text=="Важное обновление 7")
+	assert(U.read("user://release-news.json")["news"].size()==7)
+	await click("Nav1")
+	assert(app.find_child("NewsPageCounter",true,false).text=="1 / 2")
+	assert(app.find_children("NewsHeadline","Label",true,false).size()==4)
+	var scroll := app.find_child("NewsScroll",true,false) as ScrollContainer
+	await process_frame
+	await process_frame
+	assert(scroll.get_v_scroll_bar().max_value>scroll.get_v_scroll_bar().page)
+	var wheel := InputEventMouseButton.new()
+	wheel.position=scroll.get_global_rect().get_center()
+	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed=true
+	root.push_input(wheel,true)
+	wheel=wheel.duplicate()
+	wheel.pressed=false
+	root.push_input(wheel,true)
+	await process_frame
+	assert(scroll.scroll_vertical>0,"News must scroll with mouse wheel")
+	await click("NewsNext")
+	assert(app.find_child("NewsPageCounter",true,false).text=="2 / 2")
+	assert(app.find_children("NewsHeadline","Label",true,false).size()==3)
+	assert(app.find_child("NewsNext",true,false).disabled)
+	await click("NewsPrevious")
+	assert(app.find_child("NewsPageCounter",true,false).text=="1 / 2")
+	assert(app.find_child("NewsPrevious",true,false).disabled)
+	# Offline cache has no raw English commit text and keeps all seven notes.
+	var saved_remote: Dictionary=app.remote
+	app.remote={}
+	app.online=false
+	app.refresh()
+	assert(app.find_child("NewsBuild",true,false).text.begins_with("Последняя известная"))
+	assert(app.find_child("NewsPageCounter",true,false).text=="1 / 2")
+	app.remote=saved_remote
+	app.online=true
+	app.refresh()
+	await click("CloseTab")
+	print("PASS: Russian release news, scroll, page navigation, invalid entry filter and offline cache; v1 branding")
 	await click("UpdateGame")
 	await idle()
 	assert(U.verify(app.local) and app.launched.is_empty(),"Installation must not launch automatically")

@@ -6,7 +6,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ['.github/workflows/windows-stable.yml']
+    paths: ['.github/workflows/windows-stable.yml', 'launcher/release_news.py', 'launcher/test_release_news.py']
   workflow_dispatch:
   schedule:
     - cron: '12,42 * * * *'
@@ -87,8 +87,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python launcher/test_release_news.py
           python - <<'PY'
           import datetime, hashlib, json, os, pathlib, shutil, struct, subprocess
+          from launcher.release_news import collect, legacy_notes
 
           dest = pathlib.Path(os.environ["RUNNER_TEMP"]) / "nr-publish"
           exe = dest / "NextRound.exe"
@@ -121,8 +123,8 @@ jobs:
                       assert chunk, "Truncated embedded pack"
                       out.write(chunk)
                       remaining -= len(chunk)
-          notes = subprocess.check_output(["git", "log", "-8", "--format=%s", sha], text=True).strip()
-          manifest = {"commit": sha, "notes": notes, "channel": "windows-smoke-tested",
+          news = collect(sha)
+          manifest = {"commit": sha, "notes": legacy_notes(news), "news": news, "channel": "windows-smoke-tested",
                       "files": {name: info(dest / name) for name in ("NextRound.exe", "NextRound.pck")}}
           # Keep the actual EXE run number, not this publication run number.
           number = original.get("build_number", original.get("run"))

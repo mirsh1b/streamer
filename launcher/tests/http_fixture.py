@@ -3,6 +3,9 @@ root=pathlib.Path(sys.argv[1]); root.mkdir(parents=True,exist_ok=True)
 for ch in 'abc':
  d=root/'download'/('nr-game-'+ch*40);d.mkdir(parents=True,exist_ok=True)
  m={'commit':ch*40,'notes':'Test release '+ch,'files':{},'build_number':259+ord(ch)-ord('a'),'stable_number':520+ord(ch)-ord('a'),'built_at':'2026-12-10T05:20:02Z'}
+ if ch=='a':
+  m['news']=[{'id':f'2026-12-10-{i:02d}-qa','date':'2026-12-10','category':'Игра','title':f'Важное обновление {i}','body':'Короткое описание изменения для игрока.'} for i in range(1,8)]
+  m['news'].append({'id':'2026-12-10-99-invalid','date':'2026-12-10','category':'Игра','title':'Internal commit message','body':'Internal details'})
  for n in ('NextRound.exe','NextRound.pck'):
   b=(('a' if n=='NextRound.exe' and ch=='b' else ch)+n).encode()
   if ch=='b' and n=='NextRound.pck': b=b*800000

@@ -1,5 +1,6 @@
 extends Control
 const BuildInfo = preload("res://build_info.gd")
+const News = preload("res://release_news.gd")
 const Maintenance = preload("res://maintenance.gd")
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
@@ -50,6 +51,10 @@ var available_label: Label
 var connection: Label
 var news_title: Label
 var news_body: Label
+var news_cache: Dictionary = {}
+var news_page := 0
+var news_signature := ""
+var news_content: Control
 var overlay: Panel
 var nav: Array[Button] = []
 var start_ms := 0
@@ -96,6 +101,7 @@ func _ready() -> void:
 	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
 	local = U.installed()
+	news_cache = News.snapshot(U.read("user://release-news.json"))
 	var saved_patch := U.read(U.state_path("pending-update.json"))
 	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"): pending_patch=saved_patch
 	settings = U.read("user://settings.json")
@@ -320,7 +326,8 @@ func build() -> void:
 		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
 		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
 		nav[i].name = "Nav"+str(i)
-	self_version = label("Лаунчер · "+("DEV" if _self_number()==0 else "v"+str(_self_number())),Rect2(1240,22,360,29),18,MUTED,true)
+	self_version = label("Лаунчер · v1",Rect2(1240,22,360,29),18,MUTED,true)
+	self_version.tooltip_text="Внутренняя сборка №%d"%_self_number()
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"
 	var hero := TextureRect.new()
@@ -422,18 +429,15 @@ func show_tab(tab: int) -> void:
 	if tab == 0: return
 	overlay = panel(Rect2(40,118,1568,750),"111115","37373b")
 	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay).name = "CloseTab"
-	var titles := ["","ИСТОРИЯ ПАТЧЕЙ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
+	var titles := ["","НОВОСТИ И ОБНОВЛЕНИЯ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
 	label(titles[tab],Rect2(30,20,850,55),30,WHITE,true,overlay)
 	tab_status = label("",Rect2(35,700,1450,35),17,MUTED,false,overlay)
 	match tab:
 		1:
-			label("Последняя известная сборка · " + (BuildInfo.title(remote if U.valid(remote) else local) if U.valid(remote) or U.valid(local) else "нет данных"),Rect2(35,110,1460,40),24,ORANGE,true,overlay)
-			var note := RichTextLabel.new()
-			note.position = Vector2(35,175)
-			note.size = Vector2(1480,450)
-			note.add_theme_font_size_override("normal_font_size",20)
-			note.text = str(remote.get("notes",local.get("notes","Пока нет опубликованных данных релиза.")))
-			overlay.add_child(note)
+			news_page=0
+			news_signature=""
+			news_content=null
+			render_news()
 			button("Открыть все релизы",Rect2(35,640,290,50),func(): open_link(U.BASE),false,overlay).name = "OpenReleases"
 		2:
 			label("GitHub Releases: " + ("доступен" if online else "не проверен / недоступен"),Rect2(35,110,1200,45),24,WHITE,true,overlay)
@@ -471,6 +475,32 @@ func show_tab(tab: int) -> void:
 			storage_label.name="StorageInfo"
 			show_storage.call_deferred(storage_label)
 			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,575,1400,35),16,MUTED,false,overlay)
+
+func news_source() -> Dictionary:
+	if U.valid(remote): return News.snapshot(remote)
+	if not news_cache.is_empty(): return news_cache
+	return News.snapshot(local) if U.valid(local) else {}
+
+func render_news() -> void:
+	if selected_tab!=1 or not is_instance_valid(overlay): return
+	var data := news_source()
+	news_page=clampi(news_page,0,News.page_count(data.get("news",[]))-1)
+	var signature := JSON.stringify([data,news_page,online])
+	if signature==news_signature and is_instance_valid(news_content): return
+	news_signature=signature
+	if is_instance_valid(news_content):
+		overlay.remove_child(news_content)
+		news_content.queue_free()
+	news_content=Control.new()
+	news_content.name="NewsContent"
+	news_content.size=overlay.size
+	news_content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(news_content)
+	News.render(self,news_content,data,news_page,not online)
+
+func change_news_page(delta: int) -> void:
+	news_page+=delta
+	render_news.call_deferred()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and selected_tab!=0:
@@ -578,7 +608,7 @@ func refresh() -> void:
 	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
-	self_button.text = "↻  Установить лаунчер v%d" % int(self_remote["number"]) if self_available() else "↻  Обновить лаунчер"
+	self_button.text = "↻  Обновить лаунчер v1" if self_available() else "↻  Обновить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
 	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("1a1a1e"),ORANGE if self_available() else Color("303035")))
 	# A missing/corrupt install has an actionable Play response, never a silent button.
@@ -596,12 +626,11 @@ func refresh() -> void:
 	update_button.tooltip_text = "Установка обновления по желанию, без автоматического запуска игры"
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
-	if not remote.is_empty():
-		news_title.text = BuildInfo.title(remote)
-		news_body.text = str(remote.get("notes","Проверенная сборка Windows.")).left(100)
-	else:
-		news_title.text = "Последняя сборка"
-		news_body.text = "Проверь обновления для получения данных релиза."
+	var feed := news_source()
+	var items: Array=feed.get("news",[])
+	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя сборка"
+	news_body.text=str(items[0]["title"]) if not items.is_empty() else "Важные изменения появятся в новостях."
+	if selected_tab==1: render_news()
 
 func self_available() -> bool:
 	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
@@ -1045,6 +1074,10 @@ func check_remote() -> bool:
 		var parsed = JSON.parse_string(result[3].get_string_from_utf8())
 		if U.valid(parsed):
 			remote=parsed
+			var feed := News.snapshot(remote)
+			if feed!=news_cache:
+				news_cache=feed
+				U.atomic_write("user://release-news.json",news_cache)
 			ok=true
 		else: reason="Некорректный manifest.json"
 	if not ok and result[0]==HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
