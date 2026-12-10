@@ -135,7 +135,7 @@ static func membership_fill(plan: String) -> Color:
 	return Color("#282a34")
 
 static func membership_badge(parent: Control,plan: String) -> Label:
-	var badge := label("CYBERSHOKE  "+plan,16,membership_color(plan))
+	var badge := label("CYBERSHOKE  "+plan,20,membership_color(plan))
 	badge.name="DMBadge_"+plan
 	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	badge.add_theme_stylebox_override("normal",style(membership_fill(plan),membership_color(plan),5))
@@ -154,7 +154,7 @@ static func build(ui) -> void:
 	title.add_child(label(localize(ui,"FFA · 3 сервера · 24/7","FFA · 3 servers · 24/7"),11,MUTED))
 	var plan := label("",15,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
-	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	plan.custom_minimum_size.x = 230
 	plan.add_theme_stylebox_override("normal",style(membership_fill(DM.status(c)),membership_color(DM.status(c)),5))
 	top.add_child(plan)
@@ -479,7 +479,7 @@ static func _build_subscriptions(ui,root: Control) -> void:
 			card.add_child(label(localize(ui,"Приоритетный доступ к 2 резервным местам. Расширенная статистика оружия.","Priority access to two reserved seats. Advanced weapon stats."),14,WHITE,true))
 		if plan=="ELITE":
 			card.add_child(label(localize(ui,"Редкие подарки: скин за активную DM-тренировку. Обычно недорогой, исключительно редко ценный. Не гарантируется.","Rare gifts: a skin for active DM practice. Usually inexpensive, exceptionally valuable on rare occasions. Not guaranteed."),13,GREEN,true))
-			card.add_child(label(localize(ui,"PRO редко заходят на публичный DM. ELITE сообщает об их реальном появлении на игровой почте и даёт доступ к резервным местам.","Pros rarely visit public DM. ELITE sends mail when they actually appear and provides access to reserved seats."),14,GREEN,true))
+			card.add_child(label(localize(ui,"Профессионалы Tier 1–3 редко заходят на публичный DM. ELITE сообщает об их реальном появлении на игровой почте.","Tier 1–3 pros rarely visit public DM. ELITE sends mail when they actually appear."),14,GREEN,true))
 		if plan!="FREE":
 			var cost := DM.purchase_cost(ui.career,plan)
 			var title := localize(ui,"Продлить","Renew") if selected else localize(ui,"Купить / улучшить","Buy / upgrade")
@@ -539,7 +539,7 @@ static func refresh(ui) -> void:
 		var count := root.find_child("DMCount%d"%i,true,false) as Label
 		if is_instance_valid(count):
 			var metrics := DM.server_summary(c,i)
-			var pros := int(metrics["pros"])
+			var pros := int(metrics["verified_pros"])
 			count.text = "●  %d / %d  ·  PRO %d"%[s["servers"][i]["rows"].size(),DM.CAPACITY,pros]
 			var occupancy: int = s["servers"][i]["rows"].size()
 			count.modulate = Color(1.0,0.78,0.50) if occupancy>=DM.PUBLIC_CAPACITY else Color.WHITE

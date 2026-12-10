@@ -829,6 +829,7 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 	var minutes := 0
 	var timed := 0
 	var pros := 0
+	var verified_pros := 0
 	var clubs := {}
 	var camps := {}
 	var departures: Array[int] = []
@@ -839,6 +840,7 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 			strength += float(member["mechanics"])
 			measured += 1
 		pros += int(member.get("pro",false))
+		if bool(member.get("pro",false)) and npc_status(c,_row_profile(c,member),now)=="PRO": verified_pros+=1
 		if member.has("joined_at"):
 			minutes += maxi(0,now-int(member["joined_at"]))
 			timed += 1
@@ -859,7 +861,7 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 	var needed := maxi(0,rows.size()-limit+1)
 	departures.sort()
 	var eta := 0 if needed==0 else (departures[needed-1] if departures.size()>=needed else -1)
-	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,measured) if measured>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"groups":groups,"camp_groups":camp_groups,"eta":eta}
+	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,measured) if measured>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"verified_pros":verified_pros,"groups":groups,"camp_groups":camp_groups,"eta":eta}
 
 static func reason(c: Dictionary) -> String:
 	# The shared calendar blocks training during medical leave in newer careers.

@@ -55,7 +55,7 @@ func _run() -> void:
 	# simulation roster after exercising the visual fixture.
 	var board := body.find_child("DMScoreboard",true,false) as Tree
 	var sorter := body.find_child("DMRosterSort",true,false) as OptionButton
-	assert(sorter.selected==1 and board.get_column_title(1)=="ELO")
+	assert(sorter.selected==1 and board.get_column_title(1)=="ELO" and board.get_column_title(board.columns-1)=="Статус")
 	var server: Dictionary = DM.state(c)["servers"][int(game.get("dm_server"))]
 	var original: Array = server["rows"]
 	var full: Array = []
@@ -74,6 +74,7 @@ func _run() -> void:
 	assert(last.get_text(1)=="1000")
 	assert(last.get_icon(0).get_size()==Vector2(144,144))
 	assert(last.get_icon_max_width(0)==24)
+	assert(last.get_text(board.columns-1) in ["FREE","PREMIUM","ELITE","PRO"])
 	board.scroll_to_item(last,true)
 	await process_frame
 	await process_frame
@@ -155,7 +156,7 @@ func _run() -> void:
 	game.call("_refresh_time_controls")
 	var elapsed := int(DM.state(c)["session"]["minutes"])
 	assert(time_status.text.contains("%d мин"%elapsed) and not time_status.text.contains("%"))
-	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==7)
+	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==8)
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
 	assert((body.find_child("DMDuration",true,false) as OptionButton).disabled)
