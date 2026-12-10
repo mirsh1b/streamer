@@ -2986,8 +2986,13 @@ func _refresh_map_cards() -> void:
 		var button := map_cards[i]
 		var chosen: bool = VisualAssets.MAPS[i] == selected_map
 		button.set_pressed_no_signal(chosen)
-		button.add_theme_stylebox_override("normal", _make_style(Color("#30221d") if chosen else Color("#202022"), FACEIT_ORANGE if chosen else Color("#414143"), 5))
-		button.add_theme_stylebox_override("pressed", _make_style(Color("#39251c"), FACEIT_ORANGE, 5))
+		var tile := _make_style(Color("#30221d") if chosen else Color("#202022"), FACEIT_ORANGE if chosen else Color("#414143"), 7)
+		tile.border_width_bottom = 3 if chosen else 1
+		tile.content_margin_bottom = 4
+		tile.content_margin_top = 4
+		button.add_theme_stylebox_override("normal",tile)
+		button.add_theme_stylebox_override("pressed",tile)
+		button.add_theme_stylebox_override("hover",_make_style(Color("#39251c"),FACEIT_ORANGE,7))
 		button.add_theme_color_override("font_pressed_color", FACEIT_ORANGE)
 		button.disabled = match_busy or activity_busy
 
@@ -3002,12 +3007,13 @@ func _build_map_cards(parent: Control = null) -> void:
 		var map_name: String = VisualAssets.MAPS[i]
 		var button := _button(map_name, Callable(self, "_on_map_selected").bind(i), false)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(84, 64)
+		var compact := get_viewport_rect().size.y<820.0
+		button.custom_minimum_size = Vector2(84,72 if compact else 108)
 		button.icon = VisualAssets.map_art(map_name)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("icon_max_width", 76)
+		button.add_theme_constant_override("icon_max_width", 96 if compact else 148)
 		button.toggle_mode = true
 		row.add_child(button)
 		map_cards.append(button)

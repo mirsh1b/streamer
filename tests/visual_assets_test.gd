@@ -2,6 +2,8 @@ extends SceneTree
 
 const Art = preload("res://scripts/visual_assets.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
+const SiteArt = preload("res://scripts/browser_site_art.gd")
+const MailUI = preload("res://scripts/player_mail_ui.gd")
 const Cache = preload("res://scripts/texture_cache.gd")
 const Profiles = preload("res://scripts/player_profile.gd")
 const Data = preload("res://scripts/game_data.gd")
@@ -19,6 +21,24 @@ func _initialize() -> void:
 			drill_hashes[digest]=true
 	assert(drill_hashes.size()==6)
 	print("PASS: six unique training illustrations and cached career artwork")
+	var site_hashes := {}
+	for site in SiteArt.SHAPES:
+		var icon := SiteArt.icon(site)
+		assert(icon!=null and icon.get_size()==Vector2(24,24))
+		assert(icon==SiteArt.icon(site))
+		var digest := icon.get_image().get_data().hex_encode().sha256_text()
+		assert(not site_hashes.has(digest),"Duplicate site artwork")
+		site_hashes[digest]=true
+	assert(site_hashes.size()==13)
+	var mail_hashes := {}
+	for category in ["contract","network","medical","reward","message"]:
+		var icon := MailUI.letter_icon(category)
+		assert(icon!=null and icon.get_size()==Vector2(32,32))
+		assert(icon==MailUI.letter_icon(category))
+		var digest := icon.get_image().get_data().hex_encode().sha256_text()
+		assert(not mail_hashes.has(digest),"Duplicate mail artwork")
+		mail_hashes[digest]=true
+	print("PASS: 13 site badges and five mail category icons")
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var a := Art.avatar("npc_0000")
