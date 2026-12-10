@@ -18,19 +18,24 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: Runner for the startup diagnostic on main
+        description: Both = independent local Windows and cloud Linux checks; cloud never waits for a PC
         type: choice
-        default: local
-        options: [local, cloud]
-# A new automatic push replaces only the stale pending diagnostic, not one
-# that is already executing. Keep explicit manual runs independent.
-concurrency:
-  group: next-round-startup-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || (github.repository == 'mirsh1b/streamer' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'windows-main') || format('{0}-{1}', github.event_name, github.ref) }}
-  cancel-in-progress: false
+        default: both
+        options: [both, local, cloud]
 jobs:
   startup:
-    # Only trusted main snapshots can run on persistent Windows machines.
-    runs-on: ${{ github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.runner == 'local')) && 'streamer-windows-export' || 'ubuntu-latest' }}
+    # Both lanes are scheduled independently; a failed or offline PC cannot
+    # cancel or delay the hosted diagnostic. PRs and non-main refs stay hosted.
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.runner == 'both')) && '["local","cloud"]' || github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.runner == 'local' && '["local"]' || '["cloud"]') }}
+    # Per-lane concurrency: an offline Windows job must not hold up the next
+    # automatic cloud run. Preserve manual runs and already executing checks.
+    concurrency:
+      group: next-round-startup-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}-{1}', github.run_id, matrix.target) || format('{0}-{1}-{2}', github.event_name, github.ref, matrix.target) }}
+      cancel-in-progress: false
+    runs-on: ${{ matrix.target == 'local' && 'streamer-windows-export' || 'ubuntu-latest' }}
     permissions:
       contents: read
     timeout-minutes: 20
@@ -118,6 +123,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: startup-diagnostic
+          name: startup-diagnostic-${{ matrix.target }}
           path: test-output/*.log
           if-no-files-found: ignore
