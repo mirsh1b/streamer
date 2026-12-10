@@ -79,7 +79,22 @@ func _run() -> void:
 				DM._simulate(c,0,15,DM.stamp(c)+15)
 				Calendar.state(c)["minute"]+=15
 	assert(DM.personal(c)["minutes"]==120)
-	assert(CareerDM.ladder(s,1).size()==13)
+	# Exercise more than one leaderboard page with actual combat from two
+	# additional disjoint cohorts, not artificial rating rows.
+	var start := DM.stamp(c)
+	for map_index in [1,2]:
+		var extra := []
+		for i in range(12):
+			var person: Dictionary=c["faceit_players"][12*map_index+i]
+			Form.ensure(person)["fatigue"]=0.0
+			var entry := DM.row(person,"AK-47" if i%2==0 else "AWP")
+			entry["joined_at"]=start
+			entry["departure_bucket"]=999999
+			extra.append(entry)
+		s["servers"][map_index]["rows"]=extra
+		for step in range(1,9): DM._simulate(c,map_index,15,start+step*15)
+	Calendar.state(c)["minute"]+=120
+	assert(CareerDM.ladder(s,1).size()==37)
 	game.call("_dm_open_platform_profile",who)
 	await process_frame
 	assert(body.find_child("DMProfilePicker",true,false) is OptionButton)
@@ -111,12 +126,26 @@ func _run() -> void:
 	game.call("_dm_tab","SEASON")
 	await process_frame
 	var board := body.find_child("DMSeasonBoard",true,false) as Tree
-	assert(board!=null and board.get_root().get_child_count()==13)
+	assert(board!=null and board.get_root().get_child_count()==30)
 	await _snap("dm-career-season")
 	(body.find_child("DMSeasonMine",true,false) as Button).pressed.emit()
 	assert(str(board.get_selected().get_metadata(0))=="you")
-	assert((body.find_child("DMSeasonPage",true,false) as Label).text.contains("13"))
+	var pagination := body.find_child("DMSeasonPage",true,false) as Label
+	assert(pagination.text.contains("37"))
+	var previous := body.find_child("DMSeasonPrev",true,false) as Button
+	var next := body.find_child("DMSeasonNext",true,false) as Button
+	if not previous.disabled: previous.pressed.emit()
+	assert(board.get_root().get_child_count()==30 and not next.disabled)
+	next.pressed.emit()
+	assert(board.get_root().get_child_count()==7 and next.disabled and not previous.disabled)
+	assert(board.get_root().get_first_child().get_text(0)=="31")
+	await _snap("dm-season-page2")
+	previous.pressed.emit()
+	assert(board.get_root().get_child_count()==30 and previous.disabled)
 	var season_search := body.find_child("DMSeasonSearch",true,false) as LineEdit
+	season_search.text="__no_such_ranked_player__"
+	season_search.text_changed.emit(season_search.text)
+	assert(board.get_root().get_child_count()==0 and pagination.text.contains("0–0"))
 	season_search.text=who
 	season_search.text_changed.emit(who)
 	assert(board.get_root().get_child_count()==1)
