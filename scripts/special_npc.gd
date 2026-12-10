@@ -91,10 +91,10 @@ static func profile_status(p: Dictionary,day: int,language: String) -> String:
 	if elapsed>=FALL_DAY: return "Катки достали" if ru else "Tired of the grind"
 	if elapsed>=PEAK_DAY: return "Величайший в прайме" if ru else "The greatest in his prime"
 	if int(p.get("matches",0))==0: return "Калибровка трона" if ru else "Throne calibration"
-	var history: Array=p.get("history",[])
+	var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
 	if not history.is_empty() and history.back() is Dictionary:
 		var last: Dictionary=history.back()
-		if int(last.get("day",-1))==day and last.has("won"):
+		if _record_day(last)==day and last.get("won") is bool:
 			return ("Разминка прошла" if ru else "Warmup complete") if bool(last["won"]) else ("Трон переживёт" if ru else "The throne survives")
 	var statuses: Array=["Корона на месте","Соло по умолчанию","Микрофон включён","Без лишних коллов"] if ru else ["Crown intact","Solo by default","Mic is on","No extra calls"]
 	return str(statuses[posmod(day,statuses.size())])
@@ -129,6 +129,37 @@ static func arc_stage(elapsed: int) -> int:
 		if elapsed>=int(ARC_POSTS[i][0]): stage=i
 	return stage
 
+# Legacy or damaged history can lack a result; never convert it into a loss.
+static func _record_day(record: Dictionary) -> int:
+	var value: Variant=record.get("day",-1)
+	if not (value is int or value is float) or not is_finite(float(value)) or float(value)<1.0 or float(value)>2147483647.0: return -1
+	return int(value)
+
+static func _recent_grief(history: Array,day: int) -> bool:
+	for record in history:
+		if not record is Dictionary: continue
+		var played:=_record_day(record)
+		var actor: Variant=record.get("griefed_by","")
+		if played>=day-2 and played<=day and actor is String and not actor.strip_edges().is_empty(): return true
+	return false
+
+# A streak consists of the latest three known outcomes within a week,
+# including at least one match in the last three calendar days.
+static func _recent_streak(history: Array,day: int) -> int:
+	var count:=0
+	var wins:=0
+	var newest:=-1
+	for index in range(history.size()-1,-1,-1):
+		var record: Variant=history[index]
+		if not record is Dictionary: continue
+		var played:=_record_day(record)
+		if played<day-6 or played>day or not record.get("won") is bool: continue
+		newest=maxi(newest,played)
+		count+=1
+		wins+=int(record["won"])
+		if count==3: return wins if newest>=day-2 else -1
+	return -1
+
 static func daily_post(p: Dictionary,day: int) -> void:
 	if not is_identity(str(p.get("id",""))) or p.has("retired_day"): return
 	var elapsed:=arc_elapsed(p,day)
@@ -144,21 +175,26 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		ru=str(milestone[2])
 		en=str(milestone[3])
 		state["stage"]=stage
-	elif elapsed<ARC_DAYS and day-int(state.get("last_day",-1000))>=21 and p.get("history",[]).any(func(e):return int(e.get("day",-1))>=day-2 and int(e.get("day",-1))<=day and not str(e.get("griefed_by","")).is_empty()):
-		kind="MATCH_REACTION"
-		ru="Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
-		en="Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
-	elif elapsed<ARC_DAYS and day-int(state.get("last_day",-1000))>=35:
-		var history: Array=p.get("history",[])
-		if history.size()>=3 and int(history.back().get("day",-1))>=day-2 and int(history.back().get("day",-1))<=day:
-			var wins:=0
-			for i in range(history.size()-3,history.size()): wins+=int(bool(history[i].get("won",false)))
-			if wins<=1 or (wins==3 and day-int(state.get("last_day",0))>=60):
+	else:
+		var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
+		var gap:=day-int(state.get("last_day",-1000))
+		var aftermath:=elapsed>=ARC_DAYS
+		if gap>=(42 if aftermath else 21) and _recent_grief(history,day):
+			kind="MATCH_REACTION"
+			ru="В катке снова был намеренный саботаж. Лучше закончу на сегодня." if aftermath else "Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
+			en="Another game with deliberate sabotage. Better call it a day." if aftermath else "Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
+		elif gap>=(70 if aftermath else 35):
+			var wins:=_recent_streak(history,day)
+			if wins>=0 and (wins<=1 or (wins==3 and gap>=(90 if aftermath else 60))):
 				kind="MATCH_REACTION"
-				var variants: Array=LOSS_POSTS if wins<=1 else WIN_POSTS
-				var lines: Array=variants[posmod(("%s/%d/%d"%[ID,day,int(p.get("matches",0))]).hash(),variants.size())]
-				ru=str(lines[0])
-				en=str(lines[1])
+				if aftermath:
+					ru="Хорошая серия. Играю спокойно, в своё удовольствие." if wins==3 else "Не лучшая серия. Ничего, спокойно отдохну и вернусь."
+					en="Good streak. Playing calmly, for fun." if wins==3 else "Not my best streak. I'll rest and come back."
+				else:
+					var variants: Array=LOSS_POSTS if wins<=1 else WIN_POSTS
+					var lines: Array=variants[posmod(("%s/%d/%d"%[ID,day,int(p.get("matches",0))]).hash(),variants.size())]
+					ru=str(lines[0])
+					en=str(lines[1])
 	if not kind.is_empty():
 		var serial:=int(state.get("serial",0))+1
 		state["serial"]=serial

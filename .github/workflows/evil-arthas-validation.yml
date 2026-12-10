@@ -2,7 +2,7 @@ name: EvilArthas character validation
 on:
   push:
     branches: [main]
-    paths: ['tests/evil_arthas_test.gd','tests/evil_arthas_ui_test.gd','.github/workflows/evil-arthas-validation.yml','scripts/special_npc.gd','scripts/ranked_grief.gd','scripts/match_simulator.gd','tests/ranked_grief_test.gd','scripts/player_attributes.gd','scripts/living_world.gd','scripts/personal_news_data.gd','scripts/personal_news.gd','scripts/npc_chat_personality.gd','scripts/aim_hub.gd','scripts/cybershoke.gd','scripts/faceit_rules.gd']
+    paths: ['tests/evil_arthas_test.gd','tests/evil_arthas_feed_test.gd','tests/evil_arthas_ui_test.gd','.github/workflows/evil-arthas-validation.yml','scripts/special_npc.gd','scripts/ranked_grief.gd','scripts/match_simulator.gd','tests/ranked_grief_test.gd','scripts/player_attributes.gd','scripts/living_world.gd','scripts/personal_news_data.gd','scripts/personal_news.gd','scripts/npc_chat_personality.gd','scripts/aim_hub.gd','scripts/cybershoke.gd','scripts/faceit_rules.gd']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,9 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:' test-output/import.log; then exit 1; fi
           timeout 300s godot --headless --path . --script res://tests/evil_arthas_test.gd 2>&1 | tee test-output/character.log
           grep -F 'PASS: EvilArthas' test-output/character.log
+          timeout 30s godot --headless --path . --script res://tests/evil_arthas_feed_test.gd 2>&1 | tee test-output/character-feed.log
+          grep -F 'PASS: EvilArthas recent results' test-output/character-feed.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Compile Error:' test-output/character-feed.log; then exit 1; fi
           timeout 180s godot --headless --path . --script res://tests/ranked_grief_test.gd 2>&1 | tee test-output/ranked-grief.log
           grep -F 'PASS: confirmed ranked grief' test-output/ranked-grief.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Compile Error:' test-output/ranked-grief.log; then exit 1; fi
