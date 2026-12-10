@@ -3,6 +3,7 @@ extends Control
 var points: Array=[]
 var metric := 0
 var unit := ""
+var studio_mode := false
 const INK := Color("#a4a0b0")
 const ACCENT := Color("#a17af8")
 
@@ -37,12 +38,14 @@ func _plot() -> Rect2:
 func _draw() -> void:
 	var area := _plot()
 	var font := get_theme_default_font()
+	var accent := Color("#b39aff") if studio_mode else ACCENT
+	var axis_size := 12 if studio_mode else 10
 	var peak := 100.0 if metric==2 else (0.01 if metric==3 else 1.0)
 	for p in points: peak=maxf(peak,_value(p))
 	for i in range(3):
 		var y := area.end.y-area.size.y*float(i)/2.0
 		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),Color("#34313e"))
-		draw_string(font,Vector2(0,y+4),_format(peak*float(i)/2.0),HORIZONTAL_ALIGNMENT_LEFT,46,10,INK)
+		draw_string(font,Vector2(0,y+4),_format(peak*float(i)/2.0),HORIZONTAL_ALIGNMENT_LEFT,46,axis_size,INK)
 	if points.is_empty(): return
 	var step := area.size.x/maxi(1,points.size())
 	var prev := Vector2.ZERO
@@ -57,12 +60,14 @@ func _draw() -> void:
 		if metric in [0,3]:
 			if v>0: draw_rect(Rect2(x-step*0.34,y,maxf(1.0,step*0.68),maxf(1.0,area.end.y-y)),ACCENT)
 		else:
-			if has_prev: draw_line(prev,Vector2(x,y),ACCENT,2.0,true)
-			draw_circle(Vector2(x,y),2.6,ACCENT)
+			if has_prev:
+				if studio_mode: draw_colored_polygon(PackedVector2Array([prev,Vector2(x,y),Vector2(x,area.end.y),Vector2(prev.x,area.end.y)]),Color(0.55,0.42,0.9,0.16))
+				draw_line(prev,Vector2(x,y),accent,3.0 if studio_mode else 2.0,true)
+			draw_circle(Vector2(x,y),3.7 if studio_mode else 2.6,accent)
 		prev=Vector2(x,y)
 		has_prev=true
-	var first := str(points.front()["day"])
-	var last := str(points.back()["day"])
+	var first := str(points.front().get("label",points.front()["day"]))
+	var last := str(points.back().get("label",points.back()["day"]))
 	draw_string(font,Vector2(area.position.x,size.y-4),first,HORIZONTAL_ALIGNMENT_LEFT,-1,11,INK)
 	draw_string(font,Vector2(area.end.x-40,size.y-4),last,HORIZONTAL_ALIGNMENT_RIGHT,40,11,INK)
 
@@ -72,4 +77,4 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var i := clampi(floori((at_position.x-area.position.x)/area.size.x*points.size()),0,points.size()-1)
 	var p: Dictionary=points[i]
 	var v := _value(p)
-	return "%d · %s"%[int(p["day"]),_format(v) if v>=0 else "—"]
+	return "%s · %s"%[str(p.get("label",p["day"])),_format(v) if v>=0 else "—"]

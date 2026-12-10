@@ -104,5 +104,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	assert(body.find_child("DMCoachPrepare",true,false)==null and body.find_child("DMCoachBuy",true,false)!=null)
+	root.get_node("Soundtrack").shutdown()
+	await create_timer(0.25).timeout
 	print("PASS: actual DM profile, seasonal leaderboard, coach purchase and training preparation")
 	quit()

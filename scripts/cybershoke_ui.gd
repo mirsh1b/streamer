@@ -1044,17 +1044,119 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_open_profile").bind(id,"SOCIAL"),"DMLegend%d"%i)
 
 # Platform profiles and seasonal rankings share exact recorded combat totals.
+# Career workspace: handcrafted, native Godot controls, not raster mockups.
+const STUDIO_SURFACE := Color("#171c27")
+const STUDIO_EDGE := Color("#30384a")
+const STUDIO_INK := Color("#dbe1ef")
+const STUDIO_MUTE := Color("#a0abc1")
+const STUDIO_VIOLET := Color("#b39aff")
+const STUDIO_MINT := Color("#74e3cf")
+
+static func studio_panel(parent: Control, fill: Color = STUDIO_SURFACE, accent: Color = STUDIO_EDGE, pad: int = 17) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := style(fill,accent,pad)
+	skin.set_corner_radius_all(10)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	return stack(frame,9)
+
+static func studio_side(parent: Control, width: int = 335) -> VBoxContainer:
+	var body := studio_panel(parent,Color("#1b2130"))
+	var frame := body.get_parent() as PanelContainer
+	frame.custom_minimum_size.x=width if parent is HBoxContainer else 0
+	frame.size_flags_horizontal=Control.SIZE_FILL if parent is HBoxContainer else Control.SIZE_EXPAND_FILL
+	return body
+
+static func studio_layout(ui,parent: Control) -> BoxContainer:
+	var layout: BoxContainer=HBoxContainer.new() if ui.get_viewport_rect().size.x>=1150 else VBoxContainer.new()
+	layout.add_theme_constant_override("separation",12)
+	parent.add_child(layout)
+	return layout
+
+static func studio_kicker(parent: Control, value: String, tint: Color = STUDIO_MINT) -> void:
+	parent.add_child(label(value,13,tint))
+
+static func studio_rule(parent: Control) -> void:
+	var line := ColorRect.new()
+	line.color=STUDIO_EDGE
+	line.custom_minimum_size.y=1
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+
+static func studio_button(parent: Control, value: String, cb: Callable, key: String, primary: bool = false) -> Button:
+	var button := action(parent,value,cb,key)
+	button.custom_minimum_size.y=43
+	button.add_theme_font_size_override("font_size",15)
+	if primary:
+		button.add_theme_stylebox_override("normal",style(STUDIO_MINT,STUDIO_MINT,9))
+		button.add_theme_stylebox_override("hover",style(Color("#a0f4e3"),STUDIO_MINT,9))
+		button.add_theme_stylebox_override("pressed",style(Color("#52c3b0"),STUDIO_MINT,9))
+		for key_name in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+			button.add_theme_color_override(key_name,Color("#102420"))
+	return button
+
+static func studio_portrait(parent: Control, c: Dictionary, id: String, dimension: int) -> TextureRect:
+	var avatar := TextureRect.new()
+	avatar.texture=Art.account_avatar(c,id)
+	avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	avatar.custom_minimum_size=Vector2(dimension,dimension)
+	parent.add_child(avatar)
+	return avatar
+
+static func studio_bar(parent: Control, fraction: float, tint: Color = STUDIO_MINT) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value=1.0
+	bar.step=0.0
+	bar.value=clampf(fraction,0.0,1.0)
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=7
+	bar.add_theme_stylebox_override("background",style(Color("#293243"),Color("#293243"),0))
+	bar.add_theme_stylebox_override("fill",style(tint,tint,0))
+	parent.add_child(bar)
+	return bar
+
+static func studio_illustration(parent: Control) -> void:
+	# Original vector geometry. No external images, labels or generated mockups.
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b39aff" stop-opacity=".36"/><stop offset="1" stop-color="#74e3cf" stop-opacity=".05"/></linearGradient></defs><path d="M26 40H302L340 78V199L312 226H26L8 208V58Z" fill="#141c2b" stroke="#394459"/><g stroke="#344056" stroke-width="1" opacity=".55">'
+	for x in range(32,340,24): svg+='<path d="M%d 40V226"/>'%x
+	for y in range(40,227,24): svg+='<path d="M12 %dH340"/>'%y
+	svg+='</g><path d="M180 31L265 80V178L180 227L95 178V80Z" fill="url(#g)" stroke="#7c69af" stroke-width="2"/><circle cx="180" cy="129" r="68" fill="#131e2d" stroke="#74e3cf" stroke-width="2" stroke-dasharray="19 8"/><circle cx="180" cy="129" r="45" fill="none" stroke="#4c647c"/><circle cx="180" cy="129" r="22" fill="#233847" stroke="#74e3cf" stroke-width="2"/><path d="M180 86V110M180 148V172M137 129H161M199 129H223" stroke="#d5fff3" stroke-width="3"/><circle cx="180" cy="129" r="5" fill="#d5fff3"/><g fill="#74e3cf"><rect x="29" y="56" width="32" height="5"/><rect x="29" y="67" width="19" height="3"/><rect x="287" y="197" width="31" height="5"/></g><path d="M32 177L51 160L68 168L87 139M273 91L289 75H318" fill="none" stroke="#b39aff" stroke-width="2"/><g fill="#b39aff"><circle cx="32" cy="177" r="3"/><circle cx="87" cy="139" r="3"/><circle cx="273" cy="91" r="3"/></g></svg>'
+	var image := Image.new()
+	var illustration: Texture2D
+	if image.load_svg_from_string(svg)==OK: illustration=ImageTexture.create_from_image(image)
+	var visual := TextureRect.new()
+	visual.texture=illustration
+	visual.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	visual.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	visual.custom_minimum_size=Vector2(270,250)
+	visual.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	visual.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(visual)
+
+static func studio_tree(tree: Tree) -> void:
+	tree.add_theme_font_size_override("font_size",15)
+	tree.add_theme_font_size_override("title_button_font_size",13)
+	tree.add_theme_constant_override("v_separation",7)
+	tree.add_theme_stylebox_override("panel",style(Color("#111722"),STUDIO_EDGE,4))
+	for key in ["title_button_normal","title_button_hover","title_button_pressed"]:
+		tree.add_theme_stylebox_override(key,style(Color("#222b3b"),STUDIO_EDGE,6))
+
 static func _summary_values(parent: Control,ui,a: Array) -> void:
-	var metrics := row(parent)
-	for entry in [[localize(ui,"Часы","Hours"),"%.1f"%(float(a[0])/60.0)],["K / D","%d / %d"%[a[1],a[2]]],["K/D","%.2f"%(float(a[1])/maxf(1.0,float(a[2])))],["HS%","%.1f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))],["K/min","%.2f"%(float(a[1])/maxf(1.0,float(a[0])))]]:
-		var cell := panel(metrics)
-		cell.add_child(label(str(entry[0]),12,MUTED))
-		cell.add_child(label(str(entry[1]),20,PURPLE))
+	var metrics := row(parent,10)
+	for entry in [["K/D","%.2f"%(float(a[1])/maxf(1.0,float(a[2])))],["HS%","%.1f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))],["K/min","%.2f"%(float(a[1])/maxf(1.0,float(a[0])))],[localize(ui,"Часы","Hours"),"%.1f"%(float(a[0])/60.0)]]:
+		var cell := studio_panel(metrics,Color("#121823"),STUDIO_EDGE,11)
+		cell.add_child(label(str(entry[0]),13,STUDIO_MUTE))
+		cell.add_child(label(str(entry[1]) if int(a[0])>0 else "—",30,STUDIO_VIOLET))
 
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
-	var directory := panel(root,localize(ui,"База игроков CYBERSHOKE","CYBERSHOKE player directory"))
-	var controls := row(directory)
+	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,10)
+	var controls := row(directory,12)
+	var directory_title := label(localize(ui,"БАЗА ИГРОКОВ","PLAYER DIRECTORY"),16,STUDIO_MINT)
+	directory_title.custom_minimum_size.x=180
+	controls.add_child(directory_title)
 	var search := LineEdit.new()
 	search.name="DMProfileSearch"
 	search.placeholder_text=localize(ui,"Поиск по никнейму","Search nickname")
@@ -1075,49 +1177,54 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var person: Dictionary=c if id=="you" else World.profile(c,id)
 		if person.is_empty(): return
 		var ledger: Dictionary=s.get("career_profiles",{}).get(id,{})
-		var hero := panel(content,"",PURPLE)
-		var header := row(hero)
-		var avatar := TextureRect.new()
-		avatar.texture=Art.account_avatar(c,id)
-		avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size=Vector2(64,64)
-		header.add_child(avatar)
-		var identity := stack(header)
+		var layout := studio_layout(ui,content)
+		var identity := studio_side(layout,340)
+		studio_kicker(identity,"PLAYER DOSSIER / DM")
+		var header := row(identity,12)
+		studio_portrait(header,c,id,84)
+		var name_block := stack(header,4)
 		var name := str(World.player_profile(c).get("name","You")) if id=="you" else str(person.get("name",id))
-		identity.add_child(label(name,26,WHITE))
+		name_block.add_child(label(name,29,WHITE))
 		var club := str(c.get("pro_career",{}).get("contract",{}).get("tag","")) if id=="you" else str(person.get("career_life",{}).get("club",""))
-		identity.add_child(label(localize(ui,"Игрок Deathmatch","Deathmatch player") if club.is_empty() else club,13,MUTED))
+		name_block.add_child(label(localize(ui,"Игрок Deathmatch","Deathmatch player") if club.is_empty() else club,14,STUDIO_MUTE,true))
 		var member := DM.status(c) if id=="you" else DM.npc_status(c,person,DM.stamp(c))
-		var badge := membership_badge(header,member)
-		badge.custom_minimum_size.x=230
-		badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var global := action(hero,localize(ui,"Общий профиль игрока","General player profile"),Callable(ui,"_open_profile").bind(id),"DMGlobalProfile")
-		global.disabled=ui.activity_busy
+		var badge := membership_badge(identity,member)
+		badge.add_theme_font_size_override("font_size",16)
+		studio_rule(identity)
+		var hero := studio_panel(layout)
+		studio_kicker(hero,localize(ui,"ПРОИЗВОДИТЕЛЬНОСТЬ / ВСЯ КАРЬЕРА","PERFORMANCE / CAREER"),STUDIO_VIOLET)
 		var legacy: Dictionary=DM.personal(c) if id=="you" else s.get("npc_totals",{}).get(id,{})
 		var all_time := [int(legacy.get("minutes",0)),int(legacy.get("k",0)),int(legacy.get("d",0)),int(legacy.get("hs",0))]
-		hero.add_child(label(localize(ui,"За всю записанную карьеру","Recorded career totals"),14,MUTED))
 		_summary_values(hero,ui,all_time)
+		hero.add_child(label(localize(ui,"Убийства / смерти: ","Kills / deaths: ")+"%d / %d"%[all_time[1],all_time[2]],14,STUDIO_MUTE))
 		var detailed: Array=ledger.get("total",[0,0,0,0])
-		hero.add_child(label(localize(ui,"Новые подробные данные: %d сессий с боем · %d минут","New detailed data: %d combat visits · %d minutes")%[int(ledger.get("sessions",0)),int(detailed[0])],13,MUTED,true))
+		identity.add_child(label(localize(ui,"%d сессий с боем · %d мин. подробно","%d combat visits · %d min detailed")%[int(ledger.get("sessions",0)),int(detailed[0])],13,STUDIO_MUTE,true))
 		if ledger.is_empty(): hero.add_child(label(localize(ui,"Подробная история появится после новых тренировок.","Detailed history fills after new sessions."),13,MUTED,true))
 		var first := Dates.month_bounds(int(c.get("day",1))).x
 		var ladder := CareerDM.ladder(s,first)
 		var rank := 0
 		for i in range(ladder.size()):
 			if str(ladder[i]["id"])==id: rank=i+1; break
-		hero.add_child(label(localize(ui,"Место сезона: ","Season rank: ")+(str(rank) if rank>0 else "—"),17,GREEN))
-		var detail := row(content)
+		studio_kicker(identity,localize(ui,"ПОЗИЦИЯ СЕЗОНА","SEASON POSITION"))
+		identity.add_child(label("#%d"%rank if rank>0 else "—",43,STUDIO_MINT))
+		identity.add_child(label(Dates.month_title(int(c.get("day",1)),ui.ui_language),14,STUDIO_MUTE))
+		var global := studio_button(identity,localize(ui,"Общий профиль  ›","General profile  ›"),Callable(ui,"_open_profile").bind(id),"DMGlobalProfile")
+		global.disabled=ui.activity_busy
+		var detail := row(content,12)
 		for pair in [["maps",localize(ui,"Карты","Maps")],["weapons",localize(ui,"Оружие","Weapons")]]:
-			var card := panel(detail,str(pair[1]))
+			var card := studio_panel(detail)
+			studio_kicker(card,str(pair[1]).to_upper(),STUDIO_VIOLET)
 			var group: Dictionary=ledger.get(pair[0],{})
 			var keys := group.keys()
 			keys.sort_custom(func(a,b): return int(group[a][0])>int(group[b][0]))
 			for key in keys:
 				var a: Array=group[key]
-				card.add_child(label("%s · %d min · %.2f K/D · %.0f%% HS"%[key,a[0],float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],13,WHITE,true))
+				card.add_child(label("%s   /   %d min   /   %.2f K/D   /   %.0f%% HS"%[key,a[0],float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],14,STUDIO_INK,true))
+				studio_bar(card,float(a[0])/maxf(1.0,float(detailed[0])),STUDIO_VIOLET)
 			if keys.is_empty(): card.add_child(label("—",14,MUTED))
-		var chart_card := panel(content,localize(ui,"Динамика K/min · последние 7 дней","K/min trend · last 7 days"))
+		studio_rule(hero)
+		var chart_card := stack(hero,4)
+		studio_kicker(chart_card,localize(ui,"ТЕМП УБИЙСТВ / 7 ДНЕЙ","KILL PACE / 7 DAYS"))
 		var points := []
 		var history_days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
 		var today := int(c.get("day",1))
@@ -1125,14 +1232,18 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			var v := [0,0,0,0]
 			for a in history_days.get(str(d),{}).get("weapons",{}).values():
 				for j in range(4): v[j]+=int(a[j])
-			points.append({"day":d,"known":v[0]>0,"minutes":v[0],"k":v[1],"hs":v[3]})
+			points.append({"day":d,"label":Calendar.date_text(d).substr(0,5),"known":v[0]>0,"minutes":v[0],"k":v[1],"hs":v[3]})
 		var chart := CareerChart.new()
 		chart.name="DMProfileChart"
 		chart_card.add_child(chart)
+		chart.studio_mode=true
 		chart.configure(points,1,"")
+		chart.custom_minimum_size.y=146
 		chart_card.add_child(label(localize(ui,"Дни без данных — пропуски на графике.","Missing days are gaps, not zeros."),12,MUTED,true))
-		var recent := panel(content,localize(ui,"Последние 7 активных дней","Last 7 recorded active days"))
-		var tree := _table(recent,[localize(ui,"Дата","Date"),"min","K","D","K/D","HS%"],"DMProfileHistory",190)
+		var recent := studio_panel(content)
+		studio_kicker(recent,localize(ui,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ","HISTORY / LAST 7 ACTIVE DAYS"))
+		var tree := _table(recent,[localize(ui,"Дата","Date"),"min","K","D","K/D","HS%"],"DMProfileHistory",250)
+		studio_tree(tree)
 		var head := tree.create_item()
 		var days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
 		var keys := days.keys()
@@ -1184,8 +1295,13 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var day := int(ui.career.get("day",1))
 	var first := Dates.month_bounds(day).x
-	var card := panel(root,"CYBERSHOKE  /  SEASON LADDER",PURPLE)
-	var filters := row(card)
+	var layout := studio_layout(ui,root)
+	var side := studio_side(layout,335)
+	studio_kicker(side,"CYBERSHOKE / COMPETITION")
+	side.add_child(label(localize(ui,"Сезон DM","DM season"),29,WHITE))
+	var filters := stack(side,8)
+	var card := studio_panel(layout)
+	studio_kicker(card,localize(ui,"ТОП ИГРОКОВ / DEATHMATCH","TOP PLAYERS / DEATHMATCH"),STUDIO_VIOLET)
 	var picker := OptionButton.new()
 	picker.name="DMSeasonPicker"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1200,20 +1316,30 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	search.name="DMSeasonSearch"
 	search.placeholder_text=localize(ui,"Найти игрока","Find player")
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	filters.add_child(search)
-	card.add_child(label(localize(ui,"Минимум 120 минут и 100 перестрелок на сервере от 6 игроков. Баллы учитывают K/D, силу соперников и стабильность, не объём времени. Статусы актуальны на сегодня.","Minimum 120 minutes and 100 engagements on servers with 6+ players. Points reflect K/D, opponent strength and stability, not time volume. Memberships shown are current."),13,MUTED,true))
+	card.add_child(search)
+	side.add_child(label(localize(ui,"Минимум 120 минут и 100 перестрелок на сервере от 6 игроков. Баллы учитывают K/D, силу соперников и стабильность, не объём времени. Статусы актуальны на сегодня.","Minimum 120 minutes and 100 engagements on servers with 6+ players. Points reflect K/D, opponent strength and stability, not time volume. Memberships shown are current."),13,MUTED,true))
 	var podium := row(card)
 	var leaders: Array[Label]=[]
 	for i in range(3):
-		var place := panel(podium,"",Color("#ffcf83") if i==0 else EDGE)
-		place.add_child(label("#%d"%(i+1),14,Color("#ffcf83") if i==0 else MUTED))
-		var leader := label("—",20,WHITE)
+		var place := studio_panel(podium,Color("#30283a") if i==0 else Color("#202838"),Color("#aa8e58") if i==0 else STUDIO_EDGE,12)
+		place.add_child(label("#%02d  /  %s"%[i+1,"LEADER" if i==0 else "TOP 3"],14,Color("#ffcf83") if i==0 else STUDIO_MUTE))
+		var leader := label("—",24,WHITE)
 		place.add_child(leader)
 		leaders.append(leader)
-	var note := label("",15,GREEN,true)
+	studio_rule(side)
+	studio_kicker(side,localize(ui,"МОЯ ПОЗИЦИЯ","MY POSITION"))
+	var note := label("",21,STUDIO_MINT,true)
 	note.name="DMSeasonSummary"
-	card.add_child(note)
-	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",300)
+	side.add_child(note)
+	var qualifying := label("",14,STUDIO_MUTE,true)
+	side.add_child(qualifying)
+	var qualify_bar := studio_bar(side,0.0)
+	studio_rule(side)
+	var season_dates := label("",15,STUDIO_MUTE,true)
+	side.add_child(season_dates)
+	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
+	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",326)
+	studio_tree(tree)
 	tree.set_column_expand(0,false)
 	tree.set_column_custom_minimum_width(0,50)
 	var render := func():
@@ -1236,8 +1362,20 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			var values := [i+1,r["name"],member,a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"]]
 			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
 			item.set_metadata(0,id)
+			item.set_icon(1,Art.account_avatar(ui.career,id))
+			item.set_icon_max_width(1,25)
+			item.set_custom_color(6,STUDIO_MINT)
+			if i<3 or id=="you":
+				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else Color("#202939"))
 			shown+=1
-		note.text=localize(ui,"Участников: %d · Ваше место: ","Ranked players: %d · Your rank: ")%ladder.size()+(str(rank) if rank>0 else "—")
+		note.text=("#%d"%rank if rank>0 else "—")+"\n"+localize(ui,"Участников: %d","Ranked players: %d")%ladder.size()
+		var own: Dictionary=s.get("career_seasons",{}).get(str(key),{}).get("you",{})
+		var total: Array=own.get("total",[0,0,0,0])
+		qualifying.text=localize(ui,"Квалификация\n%d / 120 мин. · %d / 100 перестрелок","Qualification\n%d / 120 min · %d / 100 engagements")%[total[0],int(total[1])+int(total[2])]
+		qualify_bar.value=clampf(minf(float(total[0])/120.0,float(int(total[1])+int(total[2]))/100.0),0.0,1.0)
+		var bounds := Dates.month_bounds(key)
+		season_dates.text=Calendar.date_text(bounds.x)+" — "+Calendar.date_text(bounds.y)+"\n"+(localize(ui,"Дней до конца: %d","Days remaining: %d")%maxi(0,bounds.y-day+1) if day<=bounds.y else localize(ui,"Сезон завершён","Season complete"))
+		month_bar.value=clampf(float(day-bounds.x+1)/float(bounds.y-bounds.x+1),0.0,1.0)
 		if ladder.is_empty(): note.text+=" · "+localize(ui,"Недостаточно новых данных","Not enough new data")
 	picker.select(0)
 	picker.item_selected.connect(func(_i): render.call())
@@ -1253,34 +1391,81 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	var now := DM.stamp(c)
 	var enabled := CareerDM.active(wallet,now)
 	root.set_meta("dm_coach_rendered",enabled)
-	var card := panel(root,"",Color("#72e4cf"))
-	card.add_child(label("CYBERSHOKE  /  COACH",26,Color("#72e4cf")))
-	card.add_child(label(localize(ui,"Персональный аналитик · самостоятельный продукт","Personal analyst · standalone product"),16,WHITE))
-	card.add_child(label("$50 / "+localize(ui,"30 игровых дней","30 career days"),23,PURPLE))
-	card.add_child(label(localize(ui,"Не входит в FREE, PREMIUM, ELITE или PRO. Только рекомендации из реальной статистики; без дополнительных очков навыков.","Not included in FREE, PREMIUM, ELITE or PRO. Evidence-based advice only; no extra skill points."),14,MUTED,true))
+	var layout := studio_layout(ui,root)
+	var lab := studio_panel(layout,Color("#172333"),Color("#39516a"),20)
+	var side := studio_side(layout,365)
 	if not enabled:
-		var buy := action(card,localize(ui,"Купить COACH · $50","Buy COACH · $50"),Callable(ui,"_dm_coach_buy"),"DMCoachBuy",true)
+		studio_kicker(lab,"CYBERSHOKE  /  PERFORMANCE LAB")
+		var banner := row(lab,18)
+		var copy := stack(banner,8)
+		copy.add_child(label("COACH",56,WHITE))
+		copy.add_child(label(localize(ui,"Тренируйся с целью.","Train with purpose."),26,STUDIO_MINT,true))
+		copy.add_child(label(localize(ui,"Персональный анализ FACEIT и DM. Узнай, где теряешь эффективность, и получи план следующей тренировки.","Personal FACEIT and DM analysis. Find where you lose efficiency and prepare your next drill."),17,STUDIO_INK,true))
+		studio_illustration(banner)
+		studio_rule(lab)
+		for feature in [["01 / FACEIT",localize(ui,"До 20 последних матчей: рейтинг, первые дуэли.","Up to 20 recent matches: rating and opening duels.")],["02 / DM",localize(ui,"Сравнение реальной эффективности оружия.","Recorded weapon performance.")],["03 / PLAN",localize(ui,"Оружие, стиль и длительность новой тренировки.","Recommended weapon, style and session duration.")]]:
+			var entry := row(lab,12)
+			var key := label(str(feature[0]),15,STUDIO_VIOLET)
+			key.custom_minimum_size.x=125
+			entry.add_child(key)
+			var desc := label(str(feature[1]),15,STUDIO_INK,true)
+			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			entry.add_child(desc)
+		studio_kicker(side,localize(ui,"ЛИЦЕНЗИЯ / 30 ДНЕЙ","LICENSE / 30 DAYS"))
+		side.add_child(label("$%d"%CareerDM.PRICE,49,WHITE))
+		side.add_child(label(localize(ui,"на 30 игровых дней","for 30 career days"),17,STUDIO_MUTE))
+		studio_rule(side)
+		side.add_child(label(localize(ui,"Ваш баланс","Your balance"),14,STUDIO_MUTE))
+		side.add_child(label("$%d"%int(wallet["balance"]),25,STUDIO_MINT))
+		var buy := studio_button(side,localize(ui,"Активировать COACH  ›","Activate COACH  ›"),Callable(ui,"_dm_coach_buy"),"DMCoachBuy",true)
 		buy.disabled=int(wallet["balance"])<CareerDM.PRICE or ui.activity_busy or ui.match_busy
-		card.add_child(label(localize(ui,"Доступно: $%d","Available: $%d")%int(wallet["balance"]),15,GREEN))
-		var benefits := row(root)
-		for feature in [[localize(ui,"01 · FACEIT","01 · FACEIT"),localize(ui,"До 20 последних матчей, первые дуэли и рейтинг.","Up to 20 recent matches, opening duels and rating.")],[localize(ui,"02 · DEATHMATCH","02 · DEATHMATCH"),localize(ui,"Эффективность оружия по реально сыгранным минутам.","Weapon performance from real recorded play.")],[localize(ui,"03 · ПЛАН","03 · PLAN"),localize(ui,"Подготовка подходящего оружия, стиля и лимита тренировки.","Prepare suitable weapon, style and session duration.")]]:
-			var feature_card := panel(benefits,str(feature[0]))
-			feature_card.add_child(label(str(feature[1]),14,MUTED,true))
-		root.add_child(label(localize(ui,"Без автопродления. Обычные тренировки и статистика остаются доступны бесплатно.","No automatic renewal. Ordinary training and statistics remain free."),13,MUTED,true))
-		card.add_child(label(str(ui.dm_notice),13,MUTED,true))
+		if int(wallet["balance"])<CareerDM.PRICE: side.add_child(label(localize(ui,"Недостаточно средств","Insufficient funds"),14,Color("#f4af9a"),true))
+		side.add_child(label(localize(ui,"Отдельная подписка. Не включена даже в PRO. Без автопродления и бонусов к навыкам.","Standalone subscription. Not included even in PRO. No automatic renewal or skill bonuses."),14,STUDIO_MUTE,true))
+		if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),14,STUDIO_MUTE,true))
 		return
-	card.add_child(label(localize(ui,"Активен · осталось %d дней","Active · %d days left")%ceili(float(int(wallet["dm_coach_until"])-now)/1440.0),15,GREEN))
+	studio_kicker(lab,"COACH  /  PERFORMANCE LAB")
+	var title := row(lab,10)
+	var heading := stack(title,3)
+	heading.add_child(label(localize(ui,"Диагностика формы","Performance diagnostics"),28,WHITE,true))
+	heading.add_child(label(localize(ui,"Данные за последние 30 дней","Evidence from the last 30 days"),14,STUDIO_MUTE))
+	var days := ceili(float(int(wallet["dm_coach_until"])-now)/1440.0)
+	var license := label(localize(ui,"АКТИВЕН · %d ДН.","ACTIVE · %d DAYS")%days,14,STUDIO_MINT)
+	license.add_theme_stylebox_override("normal",style(Color("#1c3c39"),Color("#396c63"),8))
+	license.custom_minimum_size.x=200
+	license.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	license.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	title.add_child(license)
 	var r := CareerDM.report(c,s,"you",int(c.get("day",1)))
-	var evidence := panel(root,localize(ui,"Анализ за последние 30 дней","Last 30 days · evidence"))
 	var a: Array=r["dm"]
-	evidence.add_child(label(localize(ui,"FACEIT: %d матчей · рейтинг %.2f · первые дуэли %d/%d","FACEIT: %d matches · rating %.2f · opening duels %d/%d")%[r["matches"],r["rating"],r["ow"],int(r["ow"])+int(r["ol"])],15,WHITE,true))
-	_summary_values(evidence,ui,a)
-	var plan := panel(root,localize(ui,"Тренировочный план","Training plan"),PURPLE)
 	var reason := str(r["reason"])
-	var messages := {"INSUFFICIENT":localize(ui,"Недостаточно данных. Сыграйте 5 матчей FACEIT или проведите 60 минут DM.","Insufficient evidence. Play 5 FACEIT matches or 60 minutes DM."),"OPENING":localize(ui,"Низкая доля выигранных первых дуэлей.","Low opening duel success."),"WEAPON":localize(ui,"Низкая эффективность с оружием в реальных DM-сессиях.","Low effectiveness with this weapon in real DM sessions."),"MAINTAIN":localize(ui,"Выраженная слабость не подтверждена. Поддерживайте форму.","No clear weakness established. Maintain form.")}
-	plan.add_child(label(str(messages[reason]),15,WHITE,true))
-	if reason!="INSUFFICIENT":
-		plan.add_child(label("%s  /  %s  /  30 min"%[r["weapon"],r["style"]],21,PURPLE))
-		var prepare := action(plan,localize(ui,"Подготовить тренировку","Prepare training"),Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
+	studio_rule(lab)
+	var face := row(lab,12)
+	var results := stack(face,4)
+	studio_kicker(results,"FACEIT",STUDIO_VIOLET)
+	results.add_child(label(localize(ui,"Матчей: %d","Matches: %d")%int(r["matches"]),17,STUDIO_INK))
+	results.add_child(label("%.2f"%float(r["rating"]) if int(r["matches"])>0 else "—",36,WHITE))
+	results.add_child(label(localize(ui,"Средний рейтинг","Average rating"),13,STUDIO_MUTE))
+	var duels := stack(face,4)
+	studio_kicker(duels,localize(ui,"ПЕРВЫЕ ДУЭЛИ","OPENING DUELS"),STUDIO_VIOLET)
+	var total := int(r["ow"])+int(r["ol"])
+	var rate := float(r["ow"])/maxf(1.0,float(total))
+	duels.add_child(label("%.0f%%"%(rate*100.0) if total>0 else "—",36,Color("#ffb19a") if total>=8 and rate<0.45 else STUDIO_MINT))
+	duels.add_child(label("%d / %d"%[r["ow"],total],15,STUDIO_INK))
+	studio_bar(duels,rate,Color("#ffb19a") if total>=8 and rate<0.45 else STUDIO_MINT)
+	studio_rule(lab)
+	studio_kicker(lab,"DEATHMATCH",STUDIO_VIOLET)
+	_summary_values(lab,ui,a)
+	lab.add_child(label(localize(ui,"Записано: %d минут · %d убийств / %d смертей","Recorded: %d min · %d kills / %d deaths")%[a[0],a[1],a[2]],13,STUDIO_MUTE,true))
+	studio_kicker(side,localize(ui,"СЛЕДУЮЩАЯ ТРЕНИРОВКА","NEXT DRILL"))
+	var messages := {"INSUFFICIENT":localize(ui,"Недостаточно данных","Not enough evidence"),"OPENING":localize(ui,"Первые перестрелки","Opening duels"),"WEAPON":localize(ui,"Контроль оружия","Weapon control"),"MAINTAIN":localize(ui,"Поддержание формы","Maintain form")}
+	side.add_child(label(str(messages[reason]),26,WHITE,true))
+	if reason=="INSUFFICIENT":
+		side.add_child(label(localize(ui,"Сыграйте 5 матчей FACEIT или проведите 60 минут DM. Рекомендации появятся после достаточной выборки.","Play 5 FACEIT matches or 60 minutes DM. Advice appears after enough evidence."),16,STUDIO_MUTE,true))
+	else:
+		studio_rule(side)
+		side.add_child(label(str(r["weapon"]),31,STUDIO_VIOLET))
+		side.add_child(label(style_name(ui,str(r["style"]))+"  /  30 min",17,STUDIO_INK,true))
+		var prepare := studio_button(side,localize(ui,"Подготовить тренировку  ›","Prepare drill  ›"),Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
 		prepare.disabled=ui.activity_busy or ui.match_busy
-	plan.add_child(label(localize(ui,"Результат не гарантирован: проверяйте изменения в последующих матчах и сравнимых DM-отрезках.","Improvement is not guaranteed: compare subsequent matches and comparable DM windows."),13,MUTED,true))
+		side.add_child(label(localize(ui,"План основан на записанных результатах, без гарантии улучшения.","Plan based on recorded results, with no guaranteed improvement."),14,STUDIO_MUTE,true))
+	if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),13,STUDIO_MUTE,true))
