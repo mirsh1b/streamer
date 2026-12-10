@@ -259,45 +259,128 @@ static func button(ui,parent: Control,title: String,callback: Callable,disabled:
 	parent.add_child(b)
 	return b
 
+static func panel(ui,parent: Control,accent: bool = false) -> VBoxContainer:
+	var content := Portal.panel(ui,parent)
+	var frame := content.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",ui._make_style(Color("#22262d") if accent else Color("#191c21"),Color("#a65026") if accent else Color("#343a43"),8))
+	return content
+
+static func heading(ui,parent: Control,title: String,sub: String) -> void:
+	Portal.line(ui,parent,title,20,Portal.WHITE,true)
+	Portal.line(ui,parent,sub,12,Color("#a6b0bd"))
+
+static func metric(ui,parent: Control,value: String,title: String) -> void:
+	var tile := panel(ui,parent)
+	Portal.line(ui,tile,value,23,Portal.WHITE,true)
+	Portal.line(ui,tile,title,11,Color("#a6b0bd"))
+
+static func player_row(ui,parent: Control,id: String,p: Dictionary,status: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	parent.add_child(row)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",2)
+	row.add_child(identity)
+	var profile: Button = ui._profile_button(id,str(p.get("faceit_name",p.get("name",id))),40,100)
+	profile.add_theme_font_size_override("font_size",16)
+	identity.add_child(profile)
+	var detail := Rules.presence_detail(ui.career,id,status)
+	var tint := Color("#83d6a5") if status in ["ONLINE","PARTY",Queue.STATUS] else Color("#ffb56e") if status in ["ON BREAK","IN MATCH"] else Color("#a6b0bd")
+	Portal.line(ui,identity,"● "+ui._t(status)+(" · "+detail if not detail.is_empty() else ""),12,tint,true)
+	var rank := VBoxContainer.new()
+	rank.add_theme_constant_override("separation",1)
+	row.add_child(rank)
+	var rating := HBoxContainer.new()
+	rank.add_child(rating)
+	var elo := int(p.get("elo",0))
+	rating.add_child(Portal.LevelBadge.make(elo,ui.ui_language=="ru",32))
+	Portal.line(ui,rating,"%d ELO" % elo,15,Portal.WHITE,true)
+	Portal.line(ui,rank,str(p.get("preferred_role","")),11,Color("#a6b0bd"),true)
+
+static func series_progress(ui,parent: Control,entry: Dictionary) -> void:
+	var progress := ProgressBar.new()
+	progress.show_percentage = false
+	progress.max_value = maxi(1,int(entry["target"]))
+	progress.value = int(entry["played"])
+	progress.custom_minimum_size.y = 7
+	progress.add_theme_stylebox_override("background",ui._make_style(Color("#353c45"),Color("#353c45"),3))
+	progress.add_theme_stylebox_override("fill",ui._make_style(Portal.ORANGE,Portal.ORANGE,3))
+	parent.add_child(progress)
+
 static func build(ui,parent: Control) -> void:
 	var s := state(ui.career)
 	var busy: bool = ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running
+	var social := Rules.social(ui.career)
+	var hero := panel(ui,parent,true)
+	var overview: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=1180 else VBoxContainer.new()
+	overview.add_theme_constant_override("separation",12)
+	hero.add_child(overview)
+	var introduction := VBoxContainer.new()
+	introduction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overview.add_child(introduction)
+	Portal.line(ui,introduction,"FACEIT  /  PARTY HUB",11,Portal.ORANGE,true)
+	heading(ui,introduction,Portal.words(ui,"Find your next teammate","Центр напарников"),Portal.words(ui,"Plan a session, play together and build a lasting roster.","Планируйте совместные игры, развивайте сыгранность и собирайте свой состав."))
+	var metrics := HFlowContainer.new()
+	metrics.add_theme_constant_override("h_separation",8)
+	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	metrics.size_flags_stretch_ratio = 1.65
+	overview.add_child(metrics)
+	metric(ui,metrics,"%d / 5" % (ui.party_ids.size()+1),Portal.words(ui,"Party players","Игроков в группе"))
+	metric(ui,metrics,str(s.get("series",{}).size()),Portal.words(ui,"Active sessions","Активные серии"))
+	metric(ui,metrics,str(s["plans"].size()),Portal.words(ui,"Upcoming sessions","Договорённости"))
+	metric(ui,metrics,"%d / 5" % s["stacks"].size(),Portal.words(ui,"Saved stacks","Сохранённые стаки"))
 	var columns: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=920 else VBoxContainer.new()
 	columns.add_theme_constant_override("separation",10)
 	parent.add_child(columns)
-	var sessions := Portal.panel(ui,columns,"СОВМЕСТНЫЕ СЕССИИ")
+	var sessions := panel(ui,columns)
+	if columns is HBoxContainer: (sessions.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.35
+	heading(ui,sessions,Portal.words(ui,"Your teammates","Ваши напарники"),Portal.words(ui,"Choose a time and session length, then ask a friend.","Выберите время и число матчей, затем предложите игру другу."))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation",10)
 	columns.add_child(right)
-	var stacks := Portal.panel(ui,right,"ПОСТОЯННЫЕ СТАКИ")
-	var discovery := Portal.panel(ui,right,"ПОИСК НАПАРНИКОВ")
-	Portal.line(ui,sessions,"Выберите удобное время. Друг подтвердит встречу, если его планы позволяют.",12,Portal.MUTED)
+	var stacks := panel(ui,right)
+	heading(ui,stacks,Portal.words(ui,"Saved rosters","Постоянные стаки"),Portal.words(ui,"Bring back familiar teammates.","Сохраняйте сыгранные составы и собирайте их снова."))
+	var discovery := panel(ui,right)
+	heading(ui,discovery,Portal.words(ui,"Discover players","Поиск напарников"),Portal.words(ui,"Find people with compatible Elo and schedules.","Найдите игроков с подходящим ELO и расписанием."))
+	var options := HFlowContainer.new()
+	options.add_theme_constant_override("h_separation",8)
+	sessions.add_child(options)
 	var window := OptionButton.new()
-	for value in ["Ближайшее свободное время","Сегодня вечером","Завтра вечером"]: window.add_item(value)
-	sessions.add_child(window)
+	for value in [Portal.words(ui,"Next available","Ближайшее свободное время"),Portal.words(ui,"Tonight","Сегодня вечером"),Portal.words(ui,"Tomorrow evening","Завтра вечером")]: window.add_item(value)
+	window.custom_minimum_size.y = 36
+	options.add_child(window)
 	var amount := OptionButton.new()
 	amount.name = "PartySeriesAmount"
 	for n in range(1,5): amount.add_item(Portal.words(ui,"Up to %d games","До %d матчей") % n)
 	amount.selected = 1
-	sessions.add_child(amount)
+	amount.custom_minimum_size.y = 36
+	options.add_child(amount)
 	if not ui.social_notice.is_empty(): Portal.line(ui,sessions,ui.social_notice,12,Portal.ORANGE)
 	var friends: Array = Rules.social(ui.career)["friends"].duplicate()
-	friends.sort_custom(func(a,b): return int(s["plans"].has(a))>int(s["plans"].has(b)) if s["plans"].has(a)!=s["plans"].has(b) else str(a)<str(b))
+	friends.sort_custom(func(a,b):
+		var left := 4*int(ui.party_ids.has(a))+2*int(s["plans"].has(a))
+		var right_score := 4*int(ui.party_ids.has(b))+2*int(s["plans"].has(b))
+		return left>right_score if left!=right_score else str(a)<str(b))
+	var shown := 0
 	for raw in friends:
 		var id := str(raw)
 		if not eligible(ui.career,id): continue
 		var p := World.profile(ui.career,id)
 		var status := Rules.presence(ui.career,id,ui.party_ids)
-		var entry := Portal.panel(ui,sessions)
-		var row := HFlowContainer.new()
-		entry.add_child(row)
-		row.add_child(ui._profile_button(id,str(p.get("name",id)),24))
-		row.add_child(ui._label("%d ELO · %s" % [p.get("elo",0),p.get("preferred_role","")],12,Portal.MUTED,false))
-		Portal.line(ui,entry,"%s %s" % [ui._t(status),Rules.presence_detail(ui.career,id,status)],12,Portal.ORANGE if status in ["ONLINE","PARTY",Queue.STATUS] else Portal.MUTED)
+		shown += 1
+		var entry := panel(ui,sessions,id in ui.party_ids or s["plans"].has(id))
+		player_row(ui,entry,id,p,status)
+		var history: Dictionary = social["shared_matches"].get(id,{})
+		var played := int(history.get("played",0))
+		var wins := int(history.get("wins",0))
+		var bond := Dialogue.friendship(ui.career,social,id)
+		Portal.line(ui,entry,Portal.words(ui,"%d shared games  ·  %d%% wins  ·  Friendship %d/4","%d совместных игр  ·  %d%% побед  ·  Дружба %d/4") % [played,roundi(100.0*wins/maxi(1,played)),int(bond["level"])],12,Color("#a6b0bd"))
 		var series_text := Series.summary(s,id,ui.ui_language)
 		if not series_text.is_empty():
-			Portal.line(ui,entry,series_text,13,Portal.WHITE,true)
+			Portal.line(ui,entry,series_text,13,Portal.ORANGE,true)
+			series_progress(ui,entry,s["series"][id])
 		elif s["plans"].has(id):
 			var plan: Dictionary = s["plans"][id]
 			Portal.line(ui,entry,"Договорились: "+time_text(int(plan["at"]))+(" · до %d игр" % int(plan["target"]) if int(plan.get("target",0))>0 else ""),13,Portal.WHITE,true)
@@ -307,8 +390,9 @@ static func build(ui,parent: Control) -> void:
 				var ok := start_now(ui.career,id,ui.party_ids,amount.selected+1) if id in ui.party_ids else schedule(ui.career,id,window.selected,amount.selected+1)
 				ui.social_notice = Portal.words(ui,"Session agreed, subject to availability","Договорились, с учётом реальной доступности") if ok else refusal(ui,id,window.selected)
 				ui._save_faceit_social(),busy or int(s["requests"].get(id,-1))==int(ui.career["day"]))
-	Portal.line(ui,sessions,"Работа, учёба, отдых и другие матчи NPC остаются в силе. Приглашение придёт только при реальной доступности.",11,Portal.MUTED)
-	Portal.line(ui,stacks,"Сохраните состав текущей группы. При сборе каждый участник может отказаться.",12,Portal.MUTED)
+	if shown==0: Portal.line(ui,sessions,Portal.words(ui,"No eligible friends yet. Use discovery to meet players.","Пока нет доступных друзей. Найдите новых игроков через поиск."),13,Portal.MUTED)
+	Portal.line(ui,sessions,Portal.words(ui,"Appointments are forecasts, not guarantees. NPCs retain their own commitments.","Время встречи — прогноз. NPC сохраняют свои дела, тренировки и отдых."),11,Portal.MUTED)
+	if s["stacks"].is_empty(): Portal.line(ui,stacks,Portal.words(ui,"No saved roster yet. Save your current party below.","Пока нет сохранённых составов. Сохраните текущую группу ниже."),12,Portal.MUTED)
 	var title := LineEdit.new()
 	title.placeholder_text = "Название текущего состава"
 	title.max_length = 24
@@ -319,9 +403,10 @@ static func build(ui,parent: Control) -> void:
 		ui._save_faceit_social(),busy or ui.party_ids.is_empty())
 	for raw in s["stacks"].keys():
 		var name := str(raw)
-		var entry := Portal.panel(ui,stacks)
+		var entry := panel(ui,stacks,true)
 		var stack: Dictionary = s["stacks"][name]
-		Portal.line(ui,entry,"%s · %d игр / %d побед" % [name,stack["matches"],stack["wins"]],14,Portal.WHITE,true)
+		Portal.line(ui,entry,name,17,Portal.WHITE,true)
+		Portal.line(ui,entry,Portal.words(ui,"%d games · %d wins","%d игр · %d побед") % [stack["matches"],stack["wins"]],12,Portal.MUTED)
 		var row := HFlowContainer.new()
 		entry.add_child(row)
 		for member in stack["members"]:
@@ -332,7 +417,7 @@ static func build(ui,parent: Control) -> void:
 			ui.social_notice = "Присоединились: %d. Остальные недоступны или отказались." % invite_stack(ui.career,name,ui.party_ids)
 			ui._save_faceit_social(),busy)
 		button(ui,entry,"Удалить",func(): s["stacks"].erase(name); ui._save_faceit_social(),busy)
-	Portal.line(ui,discovery,"Игроки вашего диапазона ELO. Откройте профиль, чтобы познакомиться или отправить заявку в друзья.",12,Portal.MUTED)
+	
 	var search := LineEdit.new()
 	search.placeholder_text = "Никнейм (необязательно)"
 	search.name = "PartnerSearch"
@@ -348,7 +433,8 @@ static func build(ui,parent: Control) -> void:
 		for child in results.get_children(): results.remove_child(child); child.queue_free()
 		for p in candidates(ui.career,search.text,"ANY" if role.selected==0 else role.get_item_text(role.selected),["ANY","ONLINE","MORNING","DAY","NIGHT"][availability.selected]):
 			var id := str(p["id"])
-			button(ui,results,"%s · %d ELO · %s · %s" % [p["name"],p["elo"],p["role"],ui._t(Rules.presence(ui.career,id))],ui._open_profile.bind(id),busy)
+			var result_card := panel(ui,results)
+			player_row(ui,result_card,id,World.profile(ui.career,id),Rules.presence(ui.career,id))
 		if results.get_child_count()==0: Portal.line(ui,results,"Никого не найдено",12,Portal.MUTED),busy)
 	discovery.add_child(results)
 	results.name = "PartnerSearchResults"
