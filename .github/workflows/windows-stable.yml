@@ -40,7 +40,9 @@ jobs:
           git fetch origin main
           # Each successful run includes BOTH export and actual Windows startup.
           # Re-select on every invocation, so an older delayed event cannot downgrade.
-          candidates=$(gh api "repos/$GH_REPO/actions/workflows/windows-every-patch.yml/runs?branch=main&status=success&per_page=50" --jq '.workflow_runs[] | select(.head_branch=="main" and .conclusion=="success" and .head_repository.full_name==.repository.full_name) | [.id,.head_sha] | @tsv')
+          # Search completed successes independently of the flood of cancelled pushes.
+          # Paginate to recover older, still downloadable, tested artifacts.
+          candidates=$(gh api --paginate "repos/$GH_REPO/actions/workflows/windows-every-patch.yml/runs?branch=main&status=success&per_page=100" --jq '.workflow_runs[] | select(.head_branch=="main" and .conclusion=="success" and .head_repository.full_name==.repository.full_name) | [.id,.head_sha] | @tsv')
           # Rank source commits by ancestry, not by when an old run was retried.
           # Already published candidates do not require another full EXE transfer.
           latest=$(gh api "repos/$GH_REPO/releases/latest" --jq 'select(([.assets[] | select(.state=="uploaded") | .name] | sort) == ["NextRound.exe","NextRound.pck","manifest.json"]) | .tag_name' 2>/dev/null || true)
@@ -68,6 +70,9 @@ jobs:
               fi
               exit 0
             fi
+            # Skip expired/missing artifacts before trying to transfer large binaries.
+            artifact_count=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq "[.artifacts[] | select(.name==\"NextRound-Windows-$sha\" and .expired==false)] | length")
+            [[ "$artifact_count" == "1" ]] || continue
             if ! gh run download "$run" --name "NextRound-Windows-$sha" --dir "$RUNNER_TEMP/nr-publish"; then
               rm -f "$RUNNER_TEMP/nr-publish/NextRound.exe" "$RUNNER_TEMP/nr-publish/manifest.json"
               continue
