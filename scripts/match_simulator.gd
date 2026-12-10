@@ -57,7 +57,7 @@ const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
 var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
-const ROUND_BALANCE_VERSION := RoundV4.VERSION
+const ROUND_BALANCE_VERSION := RoleSystem.CONTROLLER_POLICY_VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var rating_model_version := RatingV2.CURRENT
 var overtime_rules_version := ScoreRules.CURRENT
@@ -95,6 +95,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	# Roll from the immutable lobby before attribute/role migration touches it.
 	grief_plan=RankedGrief.plan(lobby.get("ours",[])+lobby.get("theirs",[]),lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
+	if not lobby.is_empty(): lobby["round_balance_model"]=round_balance_model
 	rating_model_version = clampi(int(lobby.get("rating_model_version",RatingV2.CURRENT)),RatingV2.LEGACY,RatingV2.CURRENT)
 	overtime_rules_version = clampi(int(lobby.get("overtime_rules_version",ScoreRules.CURRENT)),ScoreRules.LEGACY,ScoreRules.CURRENT)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
@@ -200,7 +201,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var pro_factor := 1.0
 		if ProGame.TARGETS.has(pro_tier):
 			var pro_level := ProGame.level(development)
-			pro_factor=ProGame.multiplier(pro_level,pro_tier,pro_trial and human)
+			pro_factor=ProGame.multiplier(pro_level,pro_tier,pro_trial and (round_balance_model>=5 or human))
 			row["pro_game_level"]=pro_level
 			row["pro_game_factor"]=pro_factor
 		for key in COUNTERS:

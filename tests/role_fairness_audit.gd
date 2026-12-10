@@ -96,5 +96,6 @@ static func run(c: Dictionary) -> void:
 							m["by_role"][wanted][3]+=int(strong)
 				assert(unique_roles.size()==5 and unique_positions.size()==5)
 		assert(int(m["lobbies"])>0)
+		assert(int(m["uncontested_denied"])==0,"A sole claimant must receive their requested role")
 		print("ROLE_CENSUS ",elo," ",JSON.stringify(m))
 	print("PASS: actual world matchmaking role census across four Elo bands")

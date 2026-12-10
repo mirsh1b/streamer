@@ -62,6 +62,10 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 		var by_role := {}
 		for role in ROLES:
 			var value := role_score(p,role,ranked)
+			# Every claimed role belongs to one of its claimants. Only vacant roles are filled.
+			if role!=wanted[id] and claimants.has(role):
+				by_role[role]=-INF
+				continue
 			if role==wanted[id]:
 				if ranked:
 					var mastery := role_score(p,role,false)
