@@ -250,7 +250,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "wide": radius>=400}
-		var seed_value := absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647
+		var seed_value := absi(("%s:%s" % [career.get("world_seed",career.get("player_name", "")), id]).hash()) % 2147483647
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value
 		lobby["match_start"] = absolute

@@ -48,7 +48,7 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	if card.is_empty(): return ""
 	var s := state(c)
 	var serial := maxi(0,int(s.get("serial",0)))+1
-	if serial%MAX_UNREFERENCED==0: prune(c)
+	if serial%MAX_UNREFERENCED==0 and not bool(c.get("_world_generation_active",false)): prune(c)
 	while s["maps"].has(str(serial)): serial += 1
 	var id := str(serial)
 	s["serial"] = serial
@@ -128,10 +128,22 @@ static func _matches(card: Dictionary,id: String,entry: Dictionary) -> bool:
 		return true
 	return false
 
+# Account histories survive sales and slot moves. Use the actual recorded
+# participant, never a new owner's identity, for a linked scoreboard.
+static func recorded_id(card: Dictionary,id: String,entry: Dictionary) -> String:
+	var original:=str(entry.get("id",id))
+	if not str(entry.get("profile_match_id","")).is_empty() and _matches(card,original,entry): return original
+	return id
+
 static func resolve(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
 	var key := str(entry.get("profile_match_id",""))
 	var card: Dictionary = c.get("profile_match_archive",{}).get("maps",{}).get(key,{}) if not key.is_empty() else {}
-	if _matches(card,id,entry): return card
+	if _matches(card,recorded_id(card,id,entry),entry): return card
+	var archive: Dictionary=c.get("world_prehistory",{})
+	if int(archive.get("version",0))==2 and key.is_valid_int():
+		var index:=int(key)-1
+		var maps: Array=archive.get("maps",[])
+		if index>=0 and index<maps.size() and _matches(maps[index],recorded_id(maps[index],id,entry),entry): return maps[index]
 	card = _prehistory(c,str(entry.get("prehistory_id","")))
 	if _matches(card,id,entry): return card
 	card = entry.get("news_match",{}) if entry.get("news_match",{}) is Dictionary else {}

@@ -253,6 +253,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var window := Window.new()
 	window.name="ProfileMatchDetails"
 	window.set_meta("return_context",{"profile":{"id":id,"name":str(profile.get("name",id))},"entry":entry.duplicate(true),"card":card.duplicate(true),"tab":str(ui.profile_tab),"scroll":ui.page_scroll.scroll_vertical if is_instance_valid(ui.page_scroll) else 0})
+	id=Archive.recorded_id(card,id,entry)
 	window.title=loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
 	window.transient=true
 	window.exclusive=true

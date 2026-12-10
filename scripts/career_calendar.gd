@@ -229,6 +229,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
 static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}) -> void:
 	var s := state(c)
+	var npc_only:=bool(c.get("_world_generation_active",false))
 	Aim.Monthly.sync(c)
 	var remaining := maxi(0, minutes)
 	var clock_driven := live_progress.is_valid()
@@ -254,8 +255,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		# Keep the boundary separate: state() normalizes the public clock to 0..1439.
 		var next_minute := minute + step
 		s["minute"] = mini(next_minute, 1439)
-		s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
-		sync_sleep_debt(c)
+		if not npc_only:
+			s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
+			sync_sleep_debt(c)
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
 			var start := stamp(c)
@@ -263,7 +265,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
 			var reserve := Cups.player_reserve(c, int(c["day"])) + amateur_reserve
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
-			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var allowed := not npc_only and not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
 				await Cups.advance(c,allowed,tree)
 			else:
@@ -309,12 +311,13 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			c["day"] = int(c.get("day", 1)) + 1
 			Aim.Monthly.sync(c)
 			World.MonthlyLadder.close_before(c,int(c["day"]))
-			Pro.injury_day(c)
+			if not npc_only: Pro.injury_day(c)
 			Awards.close_before(c, int(c["day"]))
-			Attributes.sync_age(c, int(c["day"]))
-			AgingRoles.age_roles(c,int(c["day"]))
+			if not npc_only:
+				Attributes.sync_age(c, int(c["day"]))
+				AgingRoles.age_roles(c,int(c["day"]))
 			var age := int(Attributes.ensure(c)["age"])
-			if age > previous_age:
+			if not npc_only and age > previous_age:
 				record(c, "BIRTHDAY", stamp(c), "%d" % age)
 				Mail.send(c,"birthday:%d"%age,"INFO","NEXT ROUND","BIRTHDAY",str(age))
 			s["training"] = 0
@@ -328,7 +331,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				await World.advance_world(c,excluded,-1,tree,clock_driven)
 			else:
 				World.advance_world(c,excluded,-1,null,clock_driven)
-			Pro.tick(c)
+			if not npc_only: Pro.tick(c)
 			AmateurCircuit.auto_schedule(c)
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):

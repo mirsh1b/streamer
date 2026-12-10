@@ -124,7 +124,7 @@ static func _recover_saved_slots(players: Array, career: Dictionary) -> Dictiona
 	if not recovery.is_empty(): career["recovery_archive"]=recovery
 	return slots
 
-static func ensure_world(career: Dictionary, progress: Callable = Callable()) -> void:
+static func ensure_world(career: Dictionary, progress: Callable = Callable(), generate_legacy_history: bool = true) -> void:
 	Attributes.ensure(career, "you")
 	Form.ensure(career,"you")
 	Roles.player_data(career)
@@ -315,7 +315,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	_repair_initial_roles(career)
 	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
-	if fresh_world:
+	if fresh_world and generate_legacy_history:
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
 	_migrate_npc_sleep(career)
@@ -599,7 +599,7 @@ static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 		if not raw is Dictionary: continue
 		var entry: Dictionary=raw
 		if period!="all":
-			var prehistory := entry.has("prehistory_id") or (entry.has("day") and float(entry["day"])<=0.0)
+			var prehistory := bool(entry.get("generated_history",false)) or entry.has("prehistory_id") or (entry.has("day") and float(entry["day"])<=0.0)
 			if period=="live" and prehistory: continue
 			if period=="prehistory" and not prehistory: continue
 		if not _valid_counter(entry.get("kills")) or not _valid_counter(entry.get("deaths")): continue
@@ -1329,6 +1329,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
 		entry["elo_delta"] = int(deltas.get(id,0))
 		entry["profile_match_id"] = match_id
+		if bool(career.get("_world_generation_active",false)): entry["generated_history"]=true
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))

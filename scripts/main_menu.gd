@@ -625,7 +625,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	panel.add_child(loading_elapsed)
 	if new_world:
 		var step_panel := _panel(column)
-		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Реальные матчи FACEIT", "02  Full FACEIT matches"), _loading_text("03  Дополнительные аккаунты", "03  Alternate accounts"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
+		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Жизнь мира · 14 игровых дней", "02  Living world · 14 game days"), _loading_text("03  Архив завершённых матчей", "03  Completed match archive"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
 			var step := _label(line, 15, MUTED, true)
 			step_panel.add_child(step)
 			loading_steps.append(step)
@@ -656,6 +656,10 @@ func _update_loading(data: Dictionary) -> void:
 			progress = 5 + floori(4.0*fraction)
 			active = 1
 			text = _loading_text("Симуляция предыстории AIM HUB", "Simulating AIM HUB history")
+		"live_history":
+			progress = 10 + floori(78.0 * fraction)
+			active = 1
+			text = _loading_text("Симуляция жизни NPC · FACEIT, тренировки, турниры", "Simulating NPC life · FACEIT, practice, tournaments")
 		"main_matches", "aliases":
 			progress = 10 + floori(78.0 * fraction)
 			active = 1 if stage == "main_matches" else 2
@@ -663,7 +667,7 @@ func _update_loading(data: Dictionary) -> void:
 		"validate":
 			progress = 90
 			active = 3
-			text = _loading_text("Проверка Elo и истории матчей", "Verifying Elo and match history")
+			text = _loading_text("Проверка архива и состояния мира", "Verifying history and world state")
 		"save":
 			progress = 96
 			active = 3
@@ -681,7 +685,7 @@ func _update_loading(data: Dictionary) -> void:
 	loading_stage.text = text
 	loading_bar.value = maxi(int(loading_bar.value), progress)
 	loading_percent.text = "%d%%" % int(loading_bar.value)
-	if stage=="aim_history":
+	if stage in ["aim_history","live_history"]:
 		loading_counts.text = _loading_text("Дни: %d / %d    •    Раунды: %d", "Days: %d / %d    •    Rounds: %d") % [done,total,rounds]
 	else:
 		loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")

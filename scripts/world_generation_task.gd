@@ -1,7 +1,6 @@
 extends RefCounted
 
-# A dedicated coordinator owns the fresh career. WorkerThreadPool still
-# computes matches in parallel; the scene tree never crosses thread boundaries.
+const DAYS := 14
 var _mutex := Mutex.new()
 var _progress: Dictionary = {"stage": "population", "done": 0, "total": 0, "rounds": 0}
 var _thread := Thread.new()
@@ -17,12 +16,73 @@ func progress() -> Dictionary:
 	_mutex.unlock()
 	return copy
 
-func _generate(world: Script, fresh: Dictionary) -> Dictionary:
-	world.ensure_world(fresh, Callable(self, "_report"))
-	if fresh.get("world_prehistory", {}).is_empty():
-		_report("failed")
-		return {}
+# The normal calendar drives both NPC-only modes and ranked rooms. Keep the
+# clock moving forwards: absolute days are shared by contracts and seasons.
+static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable()) -> Dictionary:
+	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
+	var clock: Script=load("res://scripts/career_calendar.gd")
+	var live_script: Script=load("res://scripts/live_faceit.gd")
+	var dm: Script=load("res://scripts/cybershoke.gd")
+	var accounts: Script=load("res://scripts/faceit_accounts.gd")
+	if clock==null or live_script==null or dm==null or accounts==null or not clock.can_instantiate() or not live_script.can_instantiate() or not dm.can_instantiate() or not accounts.can_instantiate(): return {}
+	var started:=Time.get_ticks_msec()
+	var rng:=RandomNumberGenerator.new()
+	rng.randomize()
+	fresh["world_seed"]=str(rng.seed)
+	fresh["_world_generation_active"]=true
+	world.ensure_world(fresh,report,false)
+	if fresh.get("faceit_players",[]).size()!=int(world.POPULATION): return {}
+	var seed_ratings: Dictionary={}
+	for p in fresh["faceit_players"]+accounts.state(fresh)["npc"].values(): seed_ratings[str(p["id"])]=int(p["elo"])
+	var live=live_script.new()
+	var calendar: Dictionary=clock.state(fresh)
+	var hero_calendar:=calendar.duplicate(true)
+	var hero_condition: Dictionary=fresh.get("condition",{}).duplicate(true)
+	var before_matches:=int(fresh.get("matches",0))
+	var before_elo:=int(fresh.get("elo",650))
+	var start_minute:=int(calendar["minute"])
+	var segment:=func(start: int, minutes: int, excluded: Array):
+		var dm_busy: Array=dm.advance(fresh,start,minutes,excluded)
+		live.advance(fresh,start,minutes,excluded+dm_busy)
+	if report.is_valid(): report.call("live_history",0,DAYS,0)
+	for i in range(DAYS):
+		clock.advance(fresh,1440,true,["you"],null,segment)
+		if int(fresh["day"])!=i+2 or int(calendar["minute"])!=start_minute: return {}
+		var daily: Dictionary=live.state(fresh)
+		print("WORLD HISTORY DAY ",i+1,"/",DAYS," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
+		if report.is_valid(): report.call("live_history",i+1,DAYS,int(daily["completed_rounds"]))
+	var state: Dictionary=live.state(fresh)
+	var storage: Dictionary=fresh.get("profile_match_archive",{})
+	var cards: Dictionary=storage.get("maps",{})
+	var maps: Array=[]
+	var rounds:=0
+	var count:=int(state["completed_maps"])
+	if count<=0 or cards.size()!=count or not state.get("recovery_rooms",[]).is_empty(): return {}
+	for i in range(1,count+1):
+		var card: Dictionary=cards.get(str(i),{})
+		if card.get("scoreboard",[]).size()!=10: return {}
+		var owners: Dictionary={}
+		for row in card["scoreboard"]:
+			var owner: String=accounts.owner_id(str(row.get("id","")))
+			if owner.is_empty() or owner=="you" or owners.has(owner): return {}
+			owners[owner]=true
+		rounds+=int(card["our_score"])+int(card["enemy_score"])
+		maps.append(card)
+	if rounds!=int(state["completed_rounds"]) or int(fresh["matches"])!=before_matches or int(fresh["elo"])!=before_elo or int(fresh.get("pro_career",{}).get("balance",0))!=0: return {}
+	# History is immutable after generation, just like the legacy archive.
+	# Keep numeric match IDs and the serial: live matches continue from there.
+	fresh["world_prehistory"]={"version":2,"days":DAYS,"start_day":1,"end_day":DAYS+1,"start_minute":start_minute,"generation_seed":fresh["world_seed"],"maps":maps,"match_count":count,"rounds":rounds,"seed_ratings":seed_ratings,"elapsed_ms":Time.get_ticks_msec()-started}
+	storage["maps"]={}
+	fresh["calendar"]=hero_calendar
+	fresh["condition"]=hero_condition
+	fresh.erase("_world_generation_active")
+	if report.is_valid(): report.call("validate",DAYS,DAYS,rounds)
 	return fresh
+
+func _generate(world: Script, fresh: Dictionary) -> Dictionary:
+	var generated:=generate_new(world,fresh,Callable(self,"_report"))
+	if generated.is_empty(): _report("failed")
+	return generated
 
 func start(world: Script, fresh: Dictionary) -> Error:
 	return _thread.start(Callable(self, "_generate").bind(world, fresh))
@@ -31,7 +91,6 @@ func running() -> bool:
 	return _thread.is_alive()
 
 func join() -> Dictionary:
-	if not _thread.is_started():
-		return {}
+	if not _thread.is_started(): return {}
 	var result = _thread.wait_to_finish()
 	return result if result is Dictionary else {}

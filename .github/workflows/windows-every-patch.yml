@@ -26,7 +26,7 @@ concurrency:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,7 +104,7 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/nr-role-audit" timeout 300s godot --headless --path . --script res://tests/role_system_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/role-audit.log"
           grep -F 'PASS: 1001 NPCs audited' "$RUNNER_TEMP/nr-logs/role-audit.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/role-audit.log"; then exit 1; fi
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-startup-test" timeout 240s godot --headless --path . --script res://tests/startup_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/startup-test.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-startup-test" timeout 900s godot --headless --path . --script res://tests/startup_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/startup-test.log"
           grep -F 'PASS: actual menu-to-career transition for existing and new saves.' "$RUNNER_TEMP/nr-logs/startup-test.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/startup-test.log"; then exit 1; fi
           # Replace the tested Linux payload with the exact Windows target.

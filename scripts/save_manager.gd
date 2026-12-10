@@ -538,14 +538,16 @@ func create_slot(slot: int, nickname: String, role: String = "ENTRY") -> bool:
 	var world_script: Script = _dependency("res://scripts/faceit_world.gd")
 	if world_script == null:
 		return false
-	world_script.call("ensure_world",fresh)
-	return commit_new_slot(slot, fresh)
+	var task_script:=_dependency("res://scripts/world_generation_task.gd")
+	if task_script==null: return false
+	var generated: Variant=task_script.call("generate_new",world_script,fresh)
+	return generated is Dictionary and not generated.is_empty() and commit_new_slot(slot,generated)
 
 func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
 	var path := slot_path(slot)
 	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(slot_info(slot).get("occupied", false)):
 		return false
-	if fresh.get("world_prehistory", {}).is_empty():
+	if bool(fresh.get("_world_generation_active",false)) or fresh.get("world_prehistory", {}).is_empty():
 		push_error("Initial match history could not be generated; no slot was written.")
 		return false
 	for suffix in [".browser.json.tmp", ".browser.json"]:

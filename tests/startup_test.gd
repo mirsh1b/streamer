@@ -37,7 +37,10 @@ func _run() -> void:
 	var folder := "user://startup_regression_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory", folder)
 	saves.set("legacy_path", folder.path_join("no_legacy.json"))
-	assert(saves.call("create_slot", 1, "StartupProbe"))
+	var legacy_fixture: Dictionary=saves.call("prepare_new_slot",1,"StartupProbe","ENTRY")
+	assert(not legacy_fixture.is_empty())
+	World.ensure_world(legacy_fixture)
+	assert(saves.call("commit_new_slot",1,legacy_fixture))
 	var existing: Dictionary = saves.call("load_career")
 	existing.erase("role_choice_confirmed")
 	existing["elo"] = 1777
@@ -182,7 +185,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/world-loading.png") == OK)
-	var deadline := Time.get_ticks_msec() + 180000
+	var deadline := Time.get_ticks_msec() + 600000
 	var previous_progress := 0.0
 	while current_scene == new_menu and Time.get_ticks_msec() < deadline:
 		if is_instance_valid(bar):
@@ -192,6 +195,9 @@ func _run() -> void:
 	assert(current_scene != new_menu)
 	assert(bool(current_scene.get("startup_complete")))
 	assert(current_scene.get("career")["player_name"] == "NewProbe")
+	assert(int(current_scene.get("career")["day"])==15)
+	assert(int(current_scene.get("career")["world_prehistory"]["days"])==14)
+	assert(int(current_scene.get("career")["matches"])==0)
 	assert(int(current_scene.get("career")["elo"]) == 650)
 	assert(current_scene.get("career")["preferred_role"]=="SUPPORT")
 	assert(current_scene.get("career")["role_choice_confirmed"])
