@@ -50,6 +50,14 @@ func _initialize() -> void:
 		var a: Dictionary = games[i-1]["lobby"]
 		var b: Dictionary = games[i]["lobby"]
 		assert(float(a["our_avg"]) + float(a["enemy_avg"]) >= float(b["our_avg"]) + float(b["enemy_avg"]))
+	# LIVE no longer has a separate random global-range path.
+	for room in games:
+		var lobby_data: Dictionary = room["lobby"]
+		var center := float(lobby_data["search_center"])
+		var radius := int(lobby_data["search_range"])
+		assert(radius in Rules.RankedPolicy.ranges(center,19))
+		for member in lobby_data["ours"]+lobby_data["theirs"]:
+			assert(absf(float(member["elo"])-center)<=float(radius))
 	var game: Dictionary = games[0]
 	assert(int(game["lobby"]["overtime_rules_version"])==Live.Simulator.ScoreRules.CURRENT)
 	assert(int(game["lobby"]["rating_model_version"])==Live.Simulator.RatingV2.CURRENT)

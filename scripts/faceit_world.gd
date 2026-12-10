@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
@@ -34,6 +35,7 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const BASE_POPULATION := Streamers.BASE_POPULATION
 const POPULATION := Streamers.TOTAL
+const PRE_EXPANSION_POPULATION := 1155
 const FLOOR := 400
 const PARTY_LIMIT := 4
 const ACCOUNT_BUYER_CHANCE := 0.015
@@ -141,7 +143,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			for slot in range(old_size,POPULATION):
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
 				players.append(added)
-				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats"):
+				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats") or (slot>=PRE_EXPANSION_POPULATION and str(added["id"])==Streamers.seed_identity(slot)):
 					var account_state := Accounts.state(career)
 					account_state["minted_elo"]=int(account_state.get("minted_elo",0))+int(added["elo"])
 				Chronicle.observe(added,int(career.get("day",1)),true)
@@ -419,6 +421,7 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		p["career_life"]["peak_elo"]=Special.START_ELO
 	else:
 		Balance.seed_profile(p)
+	if slot>=PRE_EXPANSION_POPULATION: p["elo_calibrated_v2"]=true
 	if Rules.season_period(day)>1 and not Special.is_identity(id):
 		p["elo"] = Rules.reset_elo(int(p["elo"]))
 		p["career_life"]["peak_elo"] = p["elo"]
@@ -644,6 +647,33 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 	var gain := clampi(roundi(float(k) * (1.0 - expected(ours, theirs))), 1, k-1)
 	return gain if won else gain - k
 
+# Shared lobby assembly for queued human, planner and LIVE anchors. A fixed
+# party is simply an accepted party; no special selection weight for "you".
+static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picked: Array, candidates: Array, day: int, minute: int, rng: RandomNumberGenerator, wide: bool, queued_only: bool) -> Dictionary:
+	if fixed.is_empty() or fixed.size()>5 or pool.size()+picked.size()<10-fixed.size(): return {}
+	var groups := NPCParties.form(candidates,day,minute,career)
+	var enemy_group: Array = []
+	var ally_group: Array = []
+	if rng.randf() < 0.75:
+		enemy_group = NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
+	if rng.randf() < 0.65:
+		ally_group = NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+	var party_groups: Array = []
+	if fixed.size()>1:
+		party_groups.append(NPCParties.ids(fixed))
+	for group in [ally_group,enemy_group]:
+		if not group.is_empty():
+			party_groups.append(NPCParties.ids(group))
+	var waiting := Callable()
+	if queued_only:
+		var now := Queue.stamp(day,minute)
+		waiting = func(id: String) -> int: return Queue.waiting(career,id,now)
+	for i in range(10-fixed.size()-picked.size()-ally_group.size()-enemy_group.size()):
+		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting)))
+	var teams := RankedPolicy.partition(fixed+ally_group,enemy_group,picked,rng,wide,22.0 if queued_only else 35.0)
+	if teams.is_empty(): return {}
+	return {"ours":teams[0],"theirs":teams[1],"party_groups":party_groups}
+
 static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1, queued_only: bool = false, extra_excluded: Array = []) -> Dictionary:
 	ensure_world(career)
 	if not Accounts.has_account(career) or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
@@ -727,7 +757,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			pool = preferred
 			wide = true
 	if search_range >= 0:
-		pool = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= search_range)
+		pool = RankedPolicy.within(candidates,center,search_range)
 		if pool.size() < 10-fixed.size():
 			return {}
 		wide = search_range >= 400
@@ -744,48 +774,11 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if remaining.size() >= 9 - fixed.size():
 			picked.append(alias)
 			pool = remaining
-	var groups := NPCParties.form(candidates,day,minute,career)
-	var enemy_group: Array = []
-	var ally_group: Array = []
-	if rng.randf() < 0.75:
-		enemy_group = NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
-	if rng.randf() < 0.65:
-		ally_group = NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
-	var party_groups: Array = []
-	if not party.is_empty():
-		party_groups.append(["you"]+party)
-	for group in [ally_group,enemy_group]:
-		if not group.is_empty():
-			party_groups.append(NPCParties.ids(group))
-	for i in range(10 - fixed.size() - picked.size() - ally_group.size() - enemy_group.size()):
-		var pick := rng.randi_range(0, pool.size() - 1)
-		if queued_only:
-			# Bounded tournament selection: waiting players get priority
-			# without repeatedly sorting the entire population.
-			var now := Queue.stamp(day,minute)
-			for sample in range(2):
-				var other := rng.randi_range(0,pool.size()-1)
-				if Queue.waiting(career,str(pool[other]["id"]),now)>Queue.waiting(career,str(pool[pick]["id"]),now):
-					pick = other
-		picked.append(pool.pop_at(pick))
-	var best_a: Array = []
-	var best_b: Array = []
-	var best_cost := INF
-	var target_gap := rng.randf_range(-240.0, 240.0) if wide else rng.randf_range(-95.0, 95.0)
-	for attempt in range(36):
-		var remaining: Array = picked.duplicate()
-		var a: Array = fixed + ally_group
-		while a.size() < 5:
-			a.append(remaining.pop_at(rng.randi_range(0, remaining.size() - 1)))
-		remaining.append_array(enemy_group)
-		# Role variety helps, but FACEIT players are not role-locked. Let
-		# naturally overlapping preferences survive matchmaking more often.
-		var role_weight := 22.0 if queued_only else 35.0
-		var cost := absf(average(a) - average(remaining) - target_gap) + role_weight * float(10 - Rules.role_coverage(a) - Rules.role_coverage(remaining))
-		if cost < best_cost:
-			best_cost = cost
-			best_a = a
-			best_b = remaining
+	var assembled := assemble_ranked(career,fixed,pool,picked,candidates,day,minute,rng,wide,queued_only)
+	if assembled.is_empty(): return {}
+	var best_a: Array = assembled["ours"]
+	var best_b: Array = assembled["theirs"]
+	var party_groups: Array = assembled["party_groups"]
 	var our_avg := average(best_a)
 	var enemy_avg := average(best_b)
 	var mixed := Rules.mixed_party(career,party)
@@ -793,7 +786,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
-	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate(), "party_groups": party_groups}
+	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "search_center": center, "party_ids": party.duplicate(), "party_groups": party_groups}
 
 static func open_npc_parties(career: Dictionary) -> Array:
 	var day := int(career.get("day",1))

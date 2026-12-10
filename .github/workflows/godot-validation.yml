@@ -212,6 +212,13 @@ jobs:
           timeout 180s godot --headless --path . --script res://tests/ovr_impact_test.gd 2>&1 | tee test-output/ovr-impact.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/ovr-impact.log; then exit 1; fi
           grep -F 'PASS: OVR materially controls individual output and team win rate' test-output/ovr-impact.log
+      - name: Validate shared ranked matchmaking policy
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --script res://tests/ranked_search_policy_test.gd 2>&1 | tee /tmp/ranked-search-policy.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/ranked-search-policy.log; then exit 1; fi
+          grep -F 'PASS: ranked search policy' /tmp/ranked-search-policy.log
       - name: Validate full pre-career match history
         run: timeout 300s godot --headless --path . --script res://tests/world_prehistory_test.gd
       - name: Validate smooth simulation and ordered background saves

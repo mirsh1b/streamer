@@ -10,7 +10,7 @@ func _initialize() -> void:
 	_nickname_regression()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
-	assert(World.POPULATION==Streamers.TOTAL and World.roster_complete(c["faceit_players"],c))
+	assert(World.POPULATION==1300 and World.POPULATION==Streamers.TOTAL and World.roster_complete(c["faceit_players"],c))
 	var ids := {}
 	var names := {}
 	var counts := {}
@@ -188,6 +188,22 @@ func _initialize() -> void:
 	assert(survivor["population_slot"]==late_slot+1)
 	assert(World.profile(shifted,original_id).has("retired_day"))
 	print("PASS: displaced generation identity and history preserved")
+	# Actual pre-patch 1155-slot save: append without modifying old histories.
+	var pre_patch := c.duplicate(true)
+	pre_patch["faceit_players"]=pre_patch["faceit_players"].slice(0,1155)
+	var original_roster: Array=pre_patch["faceit_players"].duplicate(true)
+	World.ensure_world(pre_patch)
+	assert(pre_patch["faceit_players"].size()==1300)
+	assert(pre_patch["faceit_players"].slice(0,1155)==original_roster)
+	for slot in range(1155,1300):
+		var added: Dictionary=pre_patch["faceit_players"][slot]
+		assert(added["id"]==Streamers.seed_identity(slot) and added["npc_category"]=="FACEIT")
+		assert(added["matches"]==0 and added["history"].is_empty())
+		assert(added.has("career_life") and added.has("development") and added.has("role_skills"))
+	var expanded_once: Array=pre_patch["faceit_players"].duplicate(true)
+	World.ensure_world(pre_patch)
+	assert(pre_patch["faceit_players"]==expanded_once)
+	print("PASS: 1155 -> 1300 migration preserves existing records and appends exactly 145 identities")
 	var once: Array=legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
 	assert(legacy["faceit_players"]==once)

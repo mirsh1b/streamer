@@ -239,7 +239,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				var social := Rules.social(c)
 				var previous_hour := int(social["queue_hour"])
 				social["queue_hour"] = floori(float(minute)/60.0)
-				for radius in Rules.search_ranges(c):
+				for radius in Rules.search_ranges(c,party):
 					lobby = World.search_shared(c,party,map_name,seed_value,int(radius))
 					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5:
 						break

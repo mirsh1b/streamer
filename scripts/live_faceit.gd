@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -206,74 +207,31 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var paid_pair:=DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
 		if not paid_pair.is_empty(): chosen=paid_pair[0]
-		var center := float(chosen["elo"])
-		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
-		var global_queue := Rules.night_queue(hour) or rng.randf() < 0.15
-		var elite_radius := Rules.base_search_radius(center)
-		var wide_queue := global_queue or center >= 2000.0
-		var pool: Array = candidates.duplicate() if global_queue else candidates.slice(0,mini(30,candidates.size()))
-		if not global_queue and center >= 2000.0:
-			var preferred: Array = candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center) <= elite_radius)
-			if preferred.size() >= 10:
-				pool = preferred
-		if not chosen in pool:
-			if not paid_pair.is_empty(): pool.append(chosen)
-			else: pool[pool.size()-1] = chosen
-		if not paid_pair.is_empty() and not paid_pair[1] in pool: pool.append(paid_pair[1])
-		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"]) - center) <= World.ACCOUNT_BUYER_MAX_GAP)
-		var special: Dictionary = {}
+		var fixed: Array = [chosen] if paid_pair.is_empty() else paid_pair.duplicate()
+		var center := World.average(fixed)
+		var candidates_without_party: Array = candidates.filter(func(p: Dictionary) -> bool: return not p in fixed)
+		var stage := RankedPolicy.first_viable(candidates_without_party,center,hour,10-fixed.size())
+		if stage.is_empty(): break
+		var radius := int(stage["radius"])
+		var pool: Array = stage["pool"]
+		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center)<=mini(radius,World.ACCOUNT_BUYER_MAX_GAP))
+		var picked: Array = []
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
-			special = eligible[rng.randi_range(0, eligible.size() - 1)]
+			var special: Dictionary = eligible[rng.randi_range(0,eligible.size()-1)]
+			picked.append(special)
 			rare.erase(special)
-		var npc_group: Array = []
-		if not paid_pair.is_empty():
-			npc_group=[paid_pair[1]]
-			pool.erase(paid_pair[1])
-		elif rng.randf()<0.75:
-			var social_groups := NPCParties.form(candidates,day,at,career).filter(func(group: Array) -> bool: return not chosen in group)
-			npc_group = NPCParties.take(social_groups,pool,3,rng)
+		var assembled := World.assemble_ranked(career,fixed,pool,picked,candidates_without_party,day,at,rng,radius>=400,true)
+		if assembled.is_empty(): break
 		var ours: Array = []
 		var theirs: Array = []
-		for i in range(10):
-			var selected: Dictionary
-			if i==0:
-				selected = chosen
-				pool.erase(chosen)
-			elif i<=npc_group.size():
-				selected = npc_group[i-1]
-			elif i==9 and not special.is_empty():
-				selected = special
-			else:
-				var eager: Array = pool.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"]))) if i<=2 else []
-				if not eager.is_empty() and rng.randf()<0.6:
-					selected = eager[rng.randi_range(0,eager.size()-1)]
-					pool.erase(selected)
-				else:
-					selected = pool.pop_at(rng.randi_range(0,pool.size()-1))
-			# Do not remove accepted participants until all ten agree.
-			# Omit historical rows before copying the lobby snapshot.
+		for selected in assembled["ours"]:
 			var p := World.live_snapshot(selected)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
-			if i % 2 == 0:
-				ours.append(p)
-			else:
-				theirs.append(p)
-		var party_members: Array=NPCParties.ids(paid_pair) if not paid_pair.is_empty() else NPCParties.ids(npc_group)
-		if not npc_group.is_empty():
-			var balanced := NPCParties.balance(ours+theirs,party_members)
-			ours = balanced[0]
-			theirs = balanced[1]
-		elif wide_queue:
-			# Keep broad individual ratings while balancing the two teams.
-			var mixed_players := ours + theirs
-			mixed_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-			ours.clear()
-			theirs.clear()
-			for member in mixed_players:
-				if theirs.size() >= 5 or (ours.size() < 5 and World.average(ours)*ours.size() <= World.average(theirs)*theirs.size()):
-					ours.append(member)
-				else:
-					theirs.append(member)
+			ours.append(p)
+		for selected in assembled["theirs"]:
+			var p := World.live_snapshot(selected)
+			p["potential_account_buyer"] = World.potential_account_buyer(selected)
+			theirs.append(p)
 		var invitation := {"ours":ours,"theirs":theirs}
 		var rejected := Queue.invite(career,invitation,day,at)
 		if not rejected.is_empty():
@@ -291,7 +249,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
-		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": [] if party_members.is_empty() else [party_members]}
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "wide": radius>=400}
 		var seed_value := absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value

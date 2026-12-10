@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -1162,7 +1163,7 @@ static func night_queue(hour: int) -> bool:
 # Elite queues have a smaller population, so allow broader individual Elo gaps
 # from the first stage. Keep the low-rating daytime queue narrow.
 static func base_search_radius(elo: float) -> int:
-	return mini(2000, 100 + maxi(0, floori((elo - 1000.0) / 500.0)) * 250)
+	return RankedPolicy.base_radius(elo)
 
 static func search_ranges(career: Dictionary, party: Array = []) -> Array:
 	var total := float(career.get("elo",650))
@@ -1172,11 +1173,7 @@ static func search_ranges(career: Dictionary, party: Array = []) -> Array:
 		if not profile.is_empty():
 			total += float(profile.get("elo",650))
 			count += 1
-	var base := base_search_radius(total / float(count))
-	if night_queue(queue_hour(career)):
-		var first := maxi(2000,base+1000)
-		return [first,maxi(3500,first+1000),999999]
-	return [base,maxi(400,base+300),maxi(1000,base+700),maxi(2000,base+1200),maxi(3500,base+2000),999999]
+	return RankedPolicy.ranges(total/float(count),queue_hour(career))
 
 static func queue_hour(career: Dictionary) -> int:
 	if career.get("calendar", {}) is Dictionary and career.get("calendar", {}).has("minute"):
