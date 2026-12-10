@@ -115,12 +115,26 @@ func _run() -> void:
 	if index<0:
 		index = 0
 	game.call("_dm_select",index)
+	# Waiting is not a percentage-based activity, nor a completed DM session.
+	var time_status := game.get("global_clock_status") as Label
+	assert(is_instance_valid(time_status))
+	game.set("activity_busy",true)
+	game.set("activity_name","DEATHMATCH")
+	game.set("dm_waiting",true)
+	game.call("_refresh_time_controls")
+	assert(time_status.text.contains("В очереди") and not time_status.text.contains("%"))
+	game.set("dm_waiting",false)
+	game.set("activity_busy",false)
+	game.set("activity_name","")
 	game.set("match_pacing_scale",0.05)
 	game.call("_dm_enter",false)
 	deadline = Time.get_ticks_msec()+90000
 	while int(DM.state(c)["session"].get("minutes",0))<15 and Time.get_ticks_msec()<deadline:
 		await process_frame
 	assert(int(DM.state(c)["session"].get("minutes",0))>=15)
+	game.call("_refresh_time_controls")
+	var elapsed := int(DM.state(c)["session"]["minutes"])
+	assert(time_status.text.contains("%d мин"%elapsed) and not time_status.text.contains("%"))
 	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==7)
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
@@ -130,6 +144,8 @@ func _run() -> void:
 	while bool(game.get("activity_busy")) and Time.get_ticks_msec()<deadline:
 		await process_frame
 	assert(not bool(game.get("activity_busy")))
+	game.call("_refresh_time_controls")
+	assert(not time_status.text.contains("ДЕЗМАТЧ") and not time_status.text.contains("В очереди"))
 	assert(DM.personal(c)["sessions"]>=1)
 	game.call("_dm_tab","PERSONAL")
 	await process_frame

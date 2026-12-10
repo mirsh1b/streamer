@@ -3954,7 +3954,13 @@ func _refresh_time_controls() -> void:
 		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
 		if room_clock:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
-		if activity_busy:
+		if activity_busy and activity_name=="DEATHMATCH":
+			if dm_waiting:
+				status += " · " + ("В очереди" if ui_language=="ru" else "Queued")
+			else:
+				var dm_minutes := int(DM.state(career)["session"].get("minutes",0))
+				status += (" · %d мин" if ui_language=="ru" else " · %d min") % dm_minutes
+		elif activity_busy:
 			status += " · %d%%" % activity_progress
 			if activity_name == "END DAY / SLEEP":
 				status += " · ×%d" % int(morning_speed)
