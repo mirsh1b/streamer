@@ -14,17 +14,23 @@ const MEDIUM_MAX := 1500
 const RARE_MIN := 3000
 const RARE_MAX := 8000
 
-static func state(c: Dictionary,s: Dictionary) -> Dictionary:
-	var d: Dictionary = s.get("elite_drops",{}) if s.get("elite_drops",{}) is Dictionary else {}
+static func _state(s: Dictionary,key: String,seed_value: String) -> Dictionary:
+	var d: Dictionary = s.get(key,{}) if s.get(key,{}) is Dictionary else {}
 	if not d.get("seed") is String or str(d.get("seed","")).is_empty():
-		d["seed"] = "elite-gift-v1/"+str(c.get("player_name",""))+"/"+str(c.get("career_id",""))
+		d["seed"] = seed_value
 	for key in ["attempts","awards","day","today","carry","last_until","cooldown_until"]:
 		var value = d.get(key,0)
 		d[key] = maxi(0,int(value)) if value is int or value is float else 0
 	d["carry"] = clampi(int(d["carry"]),0,MINUTES_PER_ATTEMPT-1)
 	d["today"] = clampi(int(d["today"]),0,DAILY_MINUTES)
-	s["elite_drops"] = d
+	s[key] = d
 	return d
+
+static func state(c: Dictionary,s: Dictionary) -> Dictionary:
+	return _state(s,"elite_drops","elite-gift-v1/"+str(c.get("player_name",""))+"/"+str(c.get("career_id","")))
+
+static func npc_state(c: Dictionary,p: Dictionary,f: Dictionary) -> Dictionary:
+	return _state(f,"dm_elite_drops","elite-gift-npc-v1/"+str(p.get("id",""))+"/"+str(c.get("career_id","")))
 
 # Stable attempt identity, independent of UI, wall-clock time, reloads or
 # disconnecting. Every failed attempt is consumed just like a successful one.
@@ -47,11 +53,9 @@ static func eligible_price(quality: String,amount: int) -> bool:
 		"RARE": return amount>=RARE_MIN and amount<=RARE_MAX
 	return false
 
-static func award(c: Dictionary,d: Dictionary,quality: String,at: int,map_name: String) -> bool:
-	var s := Market.state(c)
-	var own := Market.clean(s["own"])
+static func _candidate(s: Dictionary,own: Array,d: Dictionary,quality: String) -> String:
 	if own.size()>=Market.MAX_ITEMS:
-		return false
+		return ""
 	var candidates: Array = []
 	for item in Catalog.ITEMS:
 		var id := str(item["id"])
@@ -60,10 +64,15 @@ static func award(c: Dictionary,d: Dictionary,quality: String,at: int,map_name: 
 		if not own.has(id) and int(s["stock"].get(id,0))>0 and eligible_price(quality,int(item["price"])) and eligible_price(quality,Market.price_in(s,id)):
 			candidates.append(id)
 	if candidates.is_empty():
-		return false
+		return ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%s/item/%d"%[d["seed"],int(d["attempts"])]).hash()
-	var id := str(candidates[rng.randi_range(0,candidates.size()-1)])
+	return str(candidates[rng.randi_range(0,candidates.size()-1)])
+
+static func award(c: Dictionary,d: Dictionary,quality: String,at: int,map_name: String) -> bool:
+	var s := Market.state(c)
+	var id := _candidate(s,Market.clean(s["own"]),d,quality)
+	if id.is_empty(): return false
 	var item := Market.item(id)
 	var value := Market.price_in(s,id)
 	if not Market.grant_drop(c,id):
@@ -81,8 +90,25 @@ static func credit(c: Dictionary,s: Dictionary,start: int,end: int,map_name: Str
 	if str(s.get("subscription","FREE"))!="ELITE" or int(s.get("expires",0))<=start or end<=start:
 		return
 	var d := state(c,s)
+	_credit_interval(d,start,mini(end,int(s["expires"])),func(quality: String,at: int): award(c,d,quality,at,map_name))
+
+static func award_npc(c: Dictionary,f: Dictionary,d: Dictionary,quality: String,at: int) -> bool:
+	var s := Market.state(c)
+	var id := _candidate(s,Market.clean(f.get("ids",[])),d,quality)
+	if id.is_empty() or not Market.grant_npc_dm_drop(s,f,id): return false
+	d["awards"]=int(d["awards"])+1
+	d["cooldown_until"]=at+COOLDOWN_MINUTES
+	return true
+
+static func credit_npc(c: Dictionary,p: Dictionary,start: int,end: int) -> void:
+	var f := Market.finance(c,p)
+	if str(f.get("dm_plan","FREE"))!="ELITE" or int(f.get("dm_expires",0))<=start or end<=start: return
+	var d := npc_state(c,p,f)
+	_credit_interval(d,start,mini(end,int(f["dm_expires"])),func(quality: String,at: int): award_npc(c,f,d,quality,at))
+
+# Identical caps, odds, cooldown, paid-time clipping and idempotence.
+static func _credit_interval(d: Dictionary,start: int,until: int,deliver: Callable) -> void:
 	var from := maxi(start,int(d["last_until"]))
-	var until := mini(end,int(s["expires"]))
 	if until<=from:
 		return
 	d["last_until"] = until
@@ -101,4 +127,4 @@ static func credit(c: Dictionary,s: Dictionary,start: int,end: int,map_name: Str
 		d["attempts"] = int(d["attempts"])+1
 		var quality := roll(str(d["seed"]),int(d["attempts"]))
 		if not quality.is_empty():
-			award(c,d,quality,minute+1,map_name)
+			deliver.call(quality,minute+1)

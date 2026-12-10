@@ -133,5 +133,32 @@ func _run() -> void:
 			stock[key] = 0
 		assert(not Drop.award(gift,gd,quality,600,"ANCIENT"))
 		assert(Market.state(gift)["own"].size()==1)
+	# The paid NPC tier earns the same actual gift rolls, not just a badge.
+	var npc_world := Data.fresh_career()
+	var npc := {"id":"gift_npc","name":"Gift NPC","elo":1500}
+	npc_world["faceit_players"]=[npc]
+	Market.bootstrap(npc_world,1)
+	var funds := Market.finance(npc_world,npc)
+	funds["balance"]=100
+	var membership := preload("res://scripts/dm_membership.gd")
+	assert(membership.purchase(funds,"ELITE",600))
+	var nd := Drop.npc_state(npc_world,npc,funds)
+	nd["attempts"]=_winning(str(nd["seed"]),"COMMON")-1
+	assert(int(nd["attempts"])>=0)
+	nd["carry"]=59
+	var market := Market.state(npc_world)
+	var stock_before: Dictionary=market["stock"].duplicate()
+	var cash_before := int(funds["balance"])
+	var trades_before := int(market["transactions"])
+	Drop.credit_npc(npc_world,npc,600,603)
+	assert(int(nd["awards"])==1 and funds["ids"].size()==1)
+	var reward := str(funds["ids"][0])
+	assert(int(market["stock"][reward])==int(stock_before[reward])-1)
+	assert(int(funds["balance"])==cash_before and int(market["transactions"])==trades_before)
+	Drop.credit_npc(npc_world,npc,600,603)
+	assert(int(nd["awards"])==1)
+	funds["dm_expires"]=603
+	Drop.credit_npc(npc_world,npc,603,663)
+	assert(int(nd["today"])==1 and int(nd["awards"])==1)
 	print("PASS: rare ELITE gifts, real combat integration, supply conservation, required mail, cooldown, expiry and reload")
 	quit()

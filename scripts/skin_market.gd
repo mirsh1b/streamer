@@ -126,6 +126,20 @@ static func grant_drop(c: Dictionary,id: String) -> bool:
 	ids.append(id)
 	return true
 
+# Promotional reward to an actual NPC inventory. Same stock constraint as
+# human gifts; neither a trade nor extra cash, and never creates an item.
+static func grant_npc_dm_drop(s: Dictionary,f: Dictionary,id: String) -> bool:
+	var ids: Variant = f.get("ids",[])
+	if not ids is Array or item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS or int(s["stock"].get(id,0))<=0:
+		return false
+	s["stock"][id]=int(s["stock"][id])-1
+	ids.append(id)
+	f["ids"]=ids
+	if not f.get("costs") is Dictionary: f["costs"]={}
+	f["costs"][id]=0
+	f["value"]=int(f.get("value",0))+price_in(s,id)
+	return true
+
 static func sell(c: Dictionary, id: String) -> bool:
 	var s := state(c)
 	var ids := Cases.account_inventory(c)

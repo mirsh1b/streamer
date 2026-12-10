@@ -1216,6 +1216,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		elif profiles.has(p["id"]):
 			var profile: Dictionary = profiles[p["id"]]
 			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)
+			if n>=3 and int(count[0])+int(count[1])>0:
+				Drops.credit_npc(c,profile,end-minutes,end)
 			_refresh_power(profile,p)
 	if connected:
 		active["encounters"] = encounters
