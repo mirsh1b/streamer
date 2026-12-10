@@ -11,11 +11,12 @@ on:
   workflow_dispatch:
     inputs:
       export_runner:
-        description: 'Windows export machine (cloud works even when local runner is offline)'
+        description: 'Build in cloud, on a local runner, or both independently'
         type: choice
         required: true
-        default: cloud
+        default: both
         options:
+          - both
           - cloud
           - local
   schedule:
@@ -33,6 +34,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dispatch-local:
+    # A separate run keeps a busy/offline local machine out of the cloud
+    # release's critical path. A child always receives "local", never "both".
+    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Request independent local build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run windows-every-patch.yml --ref main -f export_runner=local
+          echo "Requested a separate local build from main. The cloud build will not wait for it." >> "$GITHUB_STEP_SUMMARY"
+
   linux-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -142,8 +164,8 @@ jobs:
 
   export:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
-    # Automatic snapshots always use GitHub-hosted Windows. A separate
-    # manual run can use the local runner without blocking cloud releases.
+    # Automatic snapshots and the parent of "both" use hosted Windows.
+    # An independent "local" run never holds up a cloud export.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.export_runner == 'local' && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
