@@ -1,6 +1,7 @@
 extends RefCounted
 
 const DAYS := 14
+const DAY_OPTIONS := [7, 14, 30, 90, 360]
 var _mutex := Mutex.new()
 var _progress: Dictionary = {"stage": "population", "done": 0, "total": 0, "rounds": 0}
 var _thread := Thread.new()
@@ -18,7 +19,8 @@ func progress() -> Dictionary:
 
 # The normal calendar drives both NPC-only modes and ranked rooms. Keep the
 # clock moving forwards: absolute days are shared by contracts and seasons.
-static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable()) -> Dictionary:
+static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS) -> Dictionary:
+	if not DAY_OPTIONS.has(days): return {}
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
 	var live_script: Script=load("res://scripts/live_faceit.gd")
@@ -44,13 +46,13 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	var segment:=func(start: int, minutes: int, excluded: Array):
 		var dm_busy: Array=dm.advance(fresh,start,minutes,excluded)
 		live.advance(fresh,start,minutes,excluded+dm_busy)
-	if report.is_valid(): report.call("live_history",0,DAYS,0)
-	for i in range(DAYS):
+	if report.is_valid(): report.call("live_history",0,days,0)
+	for i in range(days):
 		clock.advance(fresh,1440,true,["you"],null,segment)
 		if int(fresh["day"])!=i+2 or int(calendar["minute"])!=start_minute: return {}
 		var daily: Dictionary=live.state(fresh)
-		print("WORLD HISTORY DAY ",i+1,"/",DAYS," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
-		if report.is_valid(): report.call("live_history",i+1,DAYS,int(daily["completed_rounds"]))
+		print("WORLD HISTORY DAY ",i+1,"/",days," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
+		if report.is_valid(): report.call("live_history",i+1,days,int(daily["completed_rounds"]))
 	var state: Dictionary=live.state(fresh)
 	var storage: Dictionary=fresh.get("profile_match_archive",{})
 	var cards: Dictionary=storage.get("maps",{})
@@ -71,21 +73,22 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	if rounds!=int(state["completed_rounds"]) or int(fresh["matches"])!=before_matches or int(fresh["elo"])!=before_elo or int(fresh.get("pro_career",{}).get("balance",0))!=0: return {}
 	# History is immutable after generation, just like the legacy archive.
 	# Keep numeric match IDs and the serial: live matches continue from there.
-	fresh["world_prehistory"]={"version":2,"days":DAYS,"start_day":1,"end_day":DAYS+1,"start_minute":start_minute,"generation_seed":fresh["world_seed"],"maps":maps,"match_count":count,"rounds":rounds,"seed_ratings":seed_ratings,"elapsed_ms":Time.get_ticks_msec()-started}
+	fresh["world_prehistory"]={"version":2,"days":days,"start_day":1,"end_day":days+1,"start_minute":start_minute,"generation_seed":fresh["world_seed"],"maps":maps,"match_count":count,"rounds":rounds,"seed_ratings":seed_ratings,"elapsed_ms":Time.get_ticks_msec()-started}
 	storage["maps"]={}
 	fresh["calendar"]=hero_calendar
 	fresh["condition"]=hero_condition
 	fresh.erase("_world_generation_active")
-	if report.is_valid(): report.call("validate",DAYS,DAYS,rounds)
+	if report.is_valid(): report.call("validate",days,days,rounds)
 	return fresh
 
-func _generate(world: Script, fresh: Dictionary) -> Dictionary:
-	var generated:=generate_new(world,fresh,Callable(self,"_report"))
+func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
+	var generated:=generate_new(world,fresh,Callable(self,"_report"),days)
 	if generated.is_empty(): _report("failed")
 	return generated
 
-func start(world: Script, fresh: Dictionary) -> Error:
-	return _thread.start(Callable(self, "_generate").bind(world, fresh))
+func start(world: Script, fresh: Dictionary, days: int=DAYS) -> Error:
+	if not DAY_OPTIONS.has(days): return ERR_INVALID_PARAMETER
+	return _thread.start(Callable(self, "_generate").bind(world, fresh, days))
 
 func running() -> bool:
 	return _thread.is_alive()
