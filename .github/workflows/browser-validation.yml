@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/faceit_live_center.gd'
+      - 'scripts/faceit_live_card.gd'
+      - 'tests/faceit_live_center_test.gd'
+      - 'tests/faceit_live_card_test.gd'
       - 'scripts/darknet_ui.gd'
       - 'scripts/darknet_executor_directory.gd'
       - 'tests/darknet_executor_directory_test.gd'
@@ -53,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -74,7 +78,7 @@ jobs:
           TEST: ${{ matrix.test }}
         run: |
           set -euo pipefail
-          if [ "$TEST" = cs_updates_ui_test ] || [ "$TEST" = browser_catalog_test ] || [ "$TEST" = team_chemistry_ui_test ]; then
+          if [ "$TEST" = faceit_live_center_test ] || [ "$TEST" = faceit_live_card_test ] || [ "$TEST" = cs_updates_ui_test ] || [ "$TEST" = browser_catalog_test ] || [ "$TEST" = team_chemistry_ui_test ]; then
             sudo apt-get update -qq
             sudo apt-get install -y xvfb xauth
             timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --audio-driver Dummy --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
