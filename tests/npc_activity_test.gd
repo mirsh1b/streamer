@@ -170,5 +170,35 @@ func _initialize() -> void:
 	assert(weekend_quota*10>weekday_quota*4)
 	assert(weekend_intents*10>weekday_intents*4)
 	print("WEEKLY: weekday intents=",weekday_intents," weekend intents=",weekend_intents," weekday quota=",weekday_quota," weekend quota=",weekend_quota," club rounds=",weekday_pairs,"/",weekend_pairs)
+	_test_schedule_memo()
 	print("PASS: shared daily limits, cooldown, professional schedule, cup reserve, persistence.")
 	quit()
+
+# The memo is derived runtime data, not a save field or a daily frozen
+# availability decision. Check both invalidation keys and the worker path.
+func _test_schedule_memo() -> void:
+	var checked := 0
+	for day in [1,2,5,6,7,31,365,364,1]:
+		for i in range(1000):
+			var p := {"id":"memo_probe_%04d"%i,"skill":45.0+float(i%40),"development":{"age":16+i%22},"career_life":{"club":"unknown" if i%11==0 else "","mix":"mixed" if i%13==0 else ""}}
+			var kind := A.category(p)
+			var reaction := A.rating_reaction(p,day)
+			assert(A.day_type(p,day)==A._day_type_uncached(p,day,kind,reaction))
+			var expected := A._schedule_uncached(p,day,kind)
+			assert(A.schedule(p,day)==expected and A.schedule(p,day)==expected)
+			checked+=1
+	var probe := {"id":"memo_mutating_probe","skill":70.0,"development":{"age":20},"career_life":{"club":"","mix":""},"ranked_psychology":{"reaction":"REST","until":7}}
+	var day := 7
+	for club in ["","unknown",""]:
+		probe["career_life"]["club"]=club
+		for reaction in ["REST","CHASE","TRAIN",""]:
+			probe["ranked_psychology"]["reaction"]=reaction
+			var kind := A.category(probe)
+			assert(A.day_type(probe,day)==A._day_type_uncached(probe,day,kind,A.rating_reaction(probe,day)))
+			assert(A.schedule(probe,day)==A._schedule_uncached(probe,day,kind))
+			assert(A.schedule(probe,day+1)==A._schedule_uncached(probe,day+1,kind))
+			var worker := Thread.new()
+			assert(worker.start(func(): return [A.day_type(probe,day),A.schedule(probe,day)])==OK)
+			assert(worker.wait_to_finish()==[A.day_type(probe,day),A.schedule(probe,day)])
+	assert(A._day_type_days.size()<=A.MEMO_DAYS and A._schedule_days.size()<=A.MEMO_DAYS)
+	print("PASS: exact schedule memo across ",checked," identity/day probes; transfers, psychology, expiry, rewind and worker isolation.")

@@ -11,6 +11,24 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const CAPS := {"T1": [2, 8], "T2": [3, 12], "T3": [4, 17], "STREAMER": [5, 25], "GRINDER": [6, 32], "TALENT": [5, 23], "CASUAL": [3, 12], "VETERAN": [2, 5], "SEMI_PRO": [4, 18], "STUDENT": [3, 12]}
 static var tiers: Dictionary = {}
 static var division_tags: Dictionary = {}
+# Pure schedule/day-type memoization. Main thread only: fresh-world and
+# match workers never share the mutable memo. Day buckets are bounded.
+static var _day_type_days: Dictionary = {}
+static var _schedule_days: Dictionary = {}
+const MEMO_DAYS := 4
+const MEMO_PLAYERS := 4096
+
+static func _memo_day(cache: Dictionary,day: int) -> Dictionary:
+	if not cache.has(day):
+		if cache.size()>=MEMO_DAYS: cache.clear()
+		cache[day] = {}
+	var bucket: Dictionary = cache[day]
+	if bucket.size()>=MEMO_PLAYERS: bucket.clear()
+	return bucket
+
+static func _memo_allowed() -> bool:
+	return OS.get_thread_caller_id()==OS.get_main_thread_id()
+
 const CUP_NAMES := {"T3":"Challenger Cup","T2":"Masters Cup","T1":"Premier Cup"}
 const CUP_DAYS := 4
 const CUP_INTERVAL := 14
@@ -101,9 +119,21 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 static func day_type(p: Dictionary, day: int) -> String:
 	if Athlete.is_athlete(p): return "NORMAL"
 	var kind := category(p)
+	var id := str(p.get("id",""))
+	var reaction := rating_reaction(p,day)
+	if not _memo_allowed(): return _day_type_uncached(p,day,kind,reaction)
+	var bucket := _memo_day(_day_type_days,day)
+	var cached: Array = bucket.get(id,[])
+	if cached.size()==3 and cached[0]==kind and cached[1]==reaction:
+		return str(cached[2])
+	var result := _day_type_uncached(p,day,kind,reaction)
+	bucket[id] = [kind,reaction,result]
+	return result
+
+static func _day_type_uncached(p: Dictionary,day: int,kind: String,reaction: String) -> String:
 	if day==1 and str(p.get("id","")) in STARTER_IDS:
 		return "NORMAL"
-	if rating_reaction(p,day)=="CHASE": return "LATE NIGHT"
+	if reaction=="CHASE": return "LATE NIGHT"
 	var is_workday := not weekend(day)
 	var chance := _roll(p,day,"exception-v2")
 	if kind in PRO_KINDS:
@@ -371,6 +401,20 @@ static func chronotype(p: Dictionary) -> String:
 static func schedule(p: Dictionary, day: int) -> Vector2i:
 	if Athlete.is_athlete(p): return Athlete.window(p,day)
 	var kind := category(p)
+	var id := str(p.get("id",""))
+	var reaction := rating_reaction(p,day)
+	if not _memo_allowed(): return _schedule_uncached(p,day,kind)
+	var bucket := _memo_day(_schedule_days,day)
+	var cached: Array = bucket.get(id,[])
+	# Category and reaction may change even during the same game day.
+	# Everything else in the schedule formula is a pure identity/date roll.
+	if cached.size()==3 and cached[0]==kind and cached[1]==reaction:
+		return cached[2]
+	var result := _schedule_uncached(p,day,kind)
+	bucket[id] = [kind,reaction,result]
+	return result
+
+static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 	if day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
 		return Vector2i(8*60,22*60)
 	var mode := chronotype(p)
