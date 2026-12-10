@@ -151,6 +151,10 @@ static func complete_rest(c: Dictionary) -> void:
 	Form.update(c, "REST", int(c.get("day", 1)))
 	state(c)["matches_since_break"] = 0
 
+static func sync_sleep_debt(c: Dictionary) -> void:
+	var awake := int(state(c)["awake_minutes"])
+	Form.ensure(c)["sleep_debt"] = clampf(float(awake-960)/60.0,0.0,12.0)
+
 static func complete_sleep(c: Dictionary, minutes: int) -> void:
 	var slept := clampi(minutes, 0, 720)
 	var s := state(c)
@@ -164,6 +168,7 @@ static func complete_sleep(c: Dictionary, minutes: int) -> void:
 		s["awake_minutes"] = 0
 	else:
 		s["awake_minutes"] = maxi(0,int(s["awake_minutes"])-slept*2)
+	sync_sleep_debt(c)
 
 static func fatigue_label(c: Dictionary) -> String:
 	var value := float(Form.ensure(c)["fatigue"])
@@ -205,6 +210,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
 		s["minute"] = minute + step
 		s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
+		sync_sleep_debt(c)
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
 			var start := stamp(c)
@@ -219,6 +225,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				s["matches"] = int(s["matches"]) + played
 				mark_activity(c,"MATCH",played)
 				s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+60*played)
+				sync_sleep_debt(c)
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				if live_progress.is_valid():
 					live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
