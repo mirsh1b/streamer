@@ -51,8 +51,9 @@ func _run() -> void:
 		assert(not nav.text.is_empty() and nav.icon != null)
 	assert((compact_nav["OVERVIEW"] as Button).custom_minimum_size.y <= 30.0)
 	var overview_box := game.get("page_container") as Control
-	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
+	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
 		assert(overview_box.find_child(panel_name,true,false)!=null, "Missing dashboard panel: "+panel_name)
+	assert(overview_box.find_child("CyberLiveList",true,false)==null,"LIVE belongs exclusively to FACEIT")
 	var browser_status := game.find_child("BrowserCareerStatus",true,false) as Label
 	assert(is_instance_valid(browser_status) and browser_status.is_visible_in_tree())
 	assert(browser_status.text.contains("%d%%" % int(game.get("career")["calendar"]["energy"])))
