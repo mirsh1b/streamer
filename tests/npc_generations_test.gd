@@ -74,9 +74,19 @@ func _initialize() -> void:
 		if active["id"] != eligible_id:
 			reserved.append(active["id"])
 	restored["day"] = 84
-	assert(Gen.review(restored,84,reserved) == 1)
-	assert(World.profile(restored,eligible_id).has("retired_day"))
+	# A LIVE match prevents removal even if the caller omits its ID.
+	restored["live_faceit"]={"active":[{"lobby":{"ours":[{"id":eligible_id}],"theirs":[]}}]}
 	assert(Gen.review(restored,84,reserved) == 0)
+	assert(Gen.state(restored)["pending_retirements_v2"].has(eligible_id))
+	restored["live_faceit"]={"active":[]}
+	assert(Gen.review(restored,85,reserved) == 1)
+	assert(World.profile(restored,eligible_id).has("retired_day"))
+	assert(Gen.review(restored,85,reserved) == 0)
+	assert(not Gen.state(restored)["pending_retirements_v2"].has(eligible_id))
 	assert(_ledger(restored) == original)
+	var report := Gen.distribution(restored,85)
+	var total := 0
+	for n in report["bands"]: total+=int(n)
+	assert(total==World.POPULATION)
 	print("PASS: new unique identities, archived profiles/aliases, stable population, roster integrity, Elo accounting and save migration.")
 	quit()

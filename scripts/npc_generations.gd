@@ -13,10 +13,11 @@ const REVIEW_INTERVAL := 28
 const MAX_REPLACEMENTS := 12
 const FIRST_ID := 1000
 const Blueprint = preload("res://scripts/generation_blueprint.gd")
+const Dates = preload("res://scripts/career_dates.gd")
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("npc_generations", {}) if c.get("npc_generations", {}) is Dictionary else {}
-	Schema.fill(s, {"next_id": FIRST_ID, "last_review": 0, "retired": {}, "retired_aliases": {}, "retired_count": 0, "newcomers": 0, "elo_removed": 0, "elo_added": 0, "elo_recycled": 0, "news": [], "schema": 1})
+	Schema.fill(s, {"next_id": FIRST_ID, "last_review": 0, "retired": {}, "retired_aliases": {}, "retired_count": 0, "newcomers": 0, "elo_removed": 0, "elo_added": 0, "elo_recycled": 0, "news": [], "pending_retirements_v2": {}, "review_replacements_v2": 0, "last_attempt_v2": 0, "annual_v2": [], "schema": 1})
 	if int(s["next_id"]) < FIRST_ID:
 		s["next_id"] = FIRST_ID
 	c["npc_generations"] = s
@@ -76,7 +77,11 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 		if not partner.is_empty(): result[partner]=true
 	for id in external:
 		result[Accounts.owner_id(str(id))] = true
-	# Do not retire a person in an active DM session, human match or duel.
+	# Do not retire a person in a LIVE room, active DM session, human match or duel.
+	for room in Schema.dictionary_rows(c.get("live_faceit",{}).get("active",[])):
+		var lobby: Dictionary=room.get("lobby",{})
+		for member in Schema.dictionary_rows(lobby.get("ours",[]))+Schema.dictionary_rows(lobby.get("theirs",[])):
+			result[Accounts.owner_id(str(member.get("id","")))]=true
 	var dm: Dictionary = c.get("cybershoke",{})
 	for id in dm.get("ids",{}):
 		if str(id)!="you": result[Accounts.owner_id(str(id))] = true
@@ -168,7 +173,7 @@ static func _news(c: Dictionary, p: Dictionary, day: int, text: String, kind: St
 		p["career_life"]["events"].pop_back()
 
 # One atomic replacement between completed matches. No identity is ever reused.
-static func replace(c: Dictionary, slot: int, day: int) -> bool:
+static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> bool:
 	var players: Array = c.get("faceit_players", [])
 	if slot < 0 or slot >= players.size():
 		return false
@@ -198,9 +203,11 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 	Chronicle.observe(p,day,true)
 	p["last_club"] = former_club
 	var injury := Injuries.episode(Injuries.condition(p))
-	var medical := not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3
+	var medical := reason=="INJURY" or (not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3)
+	p["retirement_reason"]= "INJURY" if medical else "CAREER_END"
 	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
 	s["retired"][id] = p.duplicate(true)
+	s["pending_retirements_v2"].erase(id)
 	s["retired_count"] = int(s["retired_count"]) + 1
 	s["elo_removed"] = int(s["elo_removed"]) + (0 if bool(p.get("faceit_no_account",false)) else int(p["elo"]))
 	var accounts := Accounts.state(c)
@@ -219,41 +226,107 @@ static func replace(c: Dictionary, slot: int, day: int) -> bool:
 	_news(c, fresh, day, "%s зарегистрировался на FACEIT." % fresh["name"], "DEBUT")
 	return true
 
+# News is based on actual earned peak/pro maps, not potential or talent labels.
+# Each milestone is emitted once, on a monthly review, never for a mere cap.
+static func _observe_generation(c: Dictionary,p: Dictionary,day: int) -> void:
+	if not p.has("generation_v2"): return
+	var life: Dictionary=p.get("career_life",{})
+	var d: Dictionary=p.get("development",{})
+	var reached: Dictionary=p.get("generation_milestones_v2",{})
+	var milestone := ""
+	var message := ""
+	if float(d.get("peak_ovr",p["skill"]))>=96.0 and not reached.has("WORLD_CLASS"):
+		milestone="WORLD_CLASS"
+		message="%s достиг 96 OVR — новое поколение мировой элиты."%p["name"]
+		reached["ELITE"]=day
+	elif float(d.get("peak_ovr",p["skill"]))>=90.0 and not reached.has("ELITE"):
+		milestone="ELITE"
+		message="%s достиг 90 OVR благодаря матчам и тренировкам."%p["name"]
+	elif int(life.get("pro_maps",0))>0 and not reached.has("PRO_DEBUT"):
+		milestone="PRO_DEBUT"
+		message="%s сыграл первый профессиональный матч."%p["name"]
+	if not milestone.is_empty():
+		reached[milestone]=day
+		_news(c,p,day,message,milestone)
+	p["generation_milestones_v2"]=reached
+
+static func distribution(c: Dictionary, day: int) -> Dictionary:
+	var counts := [0,0,0,0,0,0,0]
+	var youth := 0
+	var generated := 0
+	var sum := 0.0
+	var players: Array=c.get("faceit_players",[])
+	for p in players:
+		var skill := float(p.get("skill",0.0))
+		sum+=skill
+		var band := 0 if skill>=96.0 else (1 if skill>=90.0 else (2 if skill>=80.0 else (3 if skill>=70.0 else (4 if skill>=60.0 else (5 if skill>=40.0 else 6)))))
+		counts[band]+=1
+		if int(p.get("development",{}).get("age",99))<21: youth+=1
+		if p.has("debut_day"): generated+=1
+	var s := state(c)
+	return {"day":day,"population":players.size(),"mean_ovr":snappedf(sum/maxi(1,players.size()),0.01),"bands":counts,"under_21":youth,"generated":generated,"retired":int(s["retired_count"]),"born":int(s["newcomers"]),"pending":s["pending_retirements_v2"].size()}
+
+# Decisions survive busy sessions and reloads. The same 12-per-28-day budget
+# remains; a delayed player does not consume another retirement RNG draw.
 static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 	var s := state(c)
-	if day % REVIEW_INTERVAL != 0 or day <= int(s["last_review"]):
+	var pending: Dictionary=s["pending_retirements_v2"]
+	var scheduled := day%REVIEW_INTERVAL==0 and day>int(s["last_review"])
+	if not scheduled and (pending.is_empty() or int(s["review_replacements_v2"])>=MAX_REPLACEMENTS):
 		return 0
-	s["last_review"] = day
-	var reserved := _reserved(c, excluded)
-	var players: Array = c.get("faceit_players", [])
-	var candidates: Array = []
-	for i in range(players.size()):
-		var p: Dictionary = players[i]
-		var id := str(p["id"])
-		if reserved.has(id):
-			continue
-		# Keep the authored three-year storyline reachable; normal retirement resumes afterwards.
-		if Special.is_identity(id) and Special.arc_elapsed(p,day)<=Special.ARC_DAYS:
-			continue
-		var age := int(Attributes.ensure(p)["age"])
-		var professional := not str(p["career_life"].get("club", "")).is_empty()
-		var chance := retirement_probability(age, professional, float(p["skill"]))
-		if str(p.get("npc_category",""))=="ATHLETE" and age<55: chance=0.0
-		var injury := Injuries.episode(Injuries.condition(p))
-		if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3 and day >= int(injury["start"])+28 and day < int(injury["end"]):
-			candidates.append({"slot":i,"age":100+age})
-			continue
-		if chance <= 0.0:
-			continue
-		var rng := RandomNumberGenerator.new()
-		rng.seed = ("%s/retire/%d" % [id, day]).hash()
-		if rng.randf() < chance:
-			candidates.append({"slot": i, "age": age})
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["age"]) > int(b["age"]) if a["age"] != b["age"] else int(a["slot"]) < int(b["slot"]))
+	if day<=int(s["last_attempt_v2"]): return 0
+	s["last_attempt_v2"]=day
+	var players: Array=c.get("faceit_players",[])
+	if scheduled:
+		s["last_review"]=day
+		s["review_replacements_v2"]=0
+		for p in players:
+			_observe_generation(c,p,day)
+			var id := str(p["id"])
+			if pending.has(id): continue
+			if Special.is_identity(id) and Special.arc_elapsed(p,day)<=Special.ARC_DAYS: continue
+			var age := int(Attributes.ensure(p)["age"])
+			var professional := not str(p["career_life"].get("club","")).is_empty()
+			var chance := retirement_probability(age,professional,float(p["skill"]))
+			if str(p.get("npc_category",""))=="ATHLETE" and age<55: chance=0.0
+			var injury := Injuries.episode(Injuries.condition(p))
+			if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"])==3 and day>=int(injury["start"])+28 and day<int(injury["end"]):
+				pending[id]={"day":day,"age":100+age,"reason":"INJURY"}
+				continue
+			if chance<=0.0: continue
+			var rng := RandomNumberGenerator.new()
+			rng.seed=("%s/retire/%d"%[id,day]).hash()
+			if rng.randf()<chance:
+				pending[id]={"day":day,"age":age,"reason":"CAREER_END"}
 	var count := 0
-	for candidate in candidates:
-		if count >= MAX_REPLACEMENTS:
-			break
-		if replace(c, int(candidate["slot"]), day):
-			count += 1
+	if not pending.is_empty():
+		var reserved := _reserved(c,excluded)
+		var slots := {}
+		for i in range(players.size()): slots[str(players[i]["id"])]=i
+		var candidates: Array=[]
+		for id in pending.keys():
+			if not slots.has(id):
+				pending.erase(id)
+				continue
+			if reserved.has(id): continue
+			var decision: Dictionary=pending[id]
+			candidates.append({"id":id,"slot":slots[id],"age":int(decision["age"]),"day":int(decision["day"]),"reason":str(decision["reason"])})
+		candidates.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
+			if int(a["age"])!=int(b["age"]): return int(a["age"])>int(b["age"])
+			if int(a["day"])!=int(b["day"]): return int(a["day"])<int(b["day"])
+			return str(a["id"])<str(b["id"]))
+		for candidate in candidates:
+			if int(s["review_replacements_v2"])>=MAX_REPLACEMENTS: break
+			if replace(c,int(candidate["slot"]),day,str(candidate["reason"])):
+				count+=1
+				s["review_replacements_v2"]=int(s["review_replacements_v2"])+1
+	if scheduled:
+		var report := distribution(c,day)
+		s["latest_distribution_v2"]=report
+		# One small snapshot per calendar year, retained for the whole career.
+		var year := int(Dates.date(day)["year"])
+		var annual: Array=s["annual_v2"]
+		if annual.is_empty() or int(annual[-1].get("year",-1))!=year:
+			report["year"]=year
+			annual.append(report.duplicate(true))
 	return count

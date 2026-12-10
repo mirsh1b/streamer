@@ -118,7 +118,7 @@ static func prospect_phase(profile: Dictionary, day: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (id+"/prospect-offset-v1").hash()
 	var offset := rng.randi_range(0,83)
-	var adjusted := maxi(0,day-int(profile.get("debut_day",1)))+offset
+	var adjusted := maxi(0,day-(int(profile.get("debut_day",1)) if profile.has("generation_v2") else 1))+offset
 	var era := floori(float(adjusted)/720.0)
 	rng.seed = (id+"/prospect-era-v1/"+str(era)).hash()
 	var prolonged := rng.randf()<0.20
@@ -398,6 +398,16 @@ const ProGame = preload("res://scripts/pro_game_skill.gd")
 
 static func overall(data: Dictionary) -> float:
 	return snappedf(average(data["attributes"], MECHANICS + MENTAL), 0.1)
+
+# The displayed maximum for calibrated elite/rookie profiles is the actual
+# attainable mean of the ten attributes, not the largest individual cap.
+static func peak_capacity(data: Dictionary) -> float:
+	if not bool(data.get("generation_caps_v2",false)) and not bool(data.get("elite_ceiling_v1",false)):
+		return float(data["potential"])
+	var sum := 0.0
+	for key in MECHANICS+MENTAL:
+		sum+=minf(float(data["potential"]),attribute_limit(data,key))
+	return snappedf(sum/10.0,0.1)
 
 # Lazy migration keeps old save files, old tests and standalone lineups compatible.
 static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:

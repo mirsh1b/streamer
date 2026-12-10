@@ -47,7 +47,9 @@ static func make(seed: String, serial: int) -> Dictionary:
 		elif roll<0.75: peak=rng.randf_range(62.0,70.0)
 		elif roll<0.95: peak=rng.randf_range(70.0,77.0)
 		else: peak=rng.randf_range(77.0,81.5)
-		start=minf(start,peak-7.0)
+		# Initial attributes vary by ±10; even the weakest future specialist
+		# must start below every individual cap without losing earned skill.
+		start=minf(start,peak-17.0)
 	var role_roll := rng.randi_range(0,99)
 	var role := "RIFLER"
 	for i in range(ROLES.size()):
@@ -71,8 +73,16 @@ static func make(seed: String, serial: int) -> Dictionary:
 # Install ceilings only. No stat, role experience, match, rating or money grant.
 # Rank the role's strongest attributes last, then scale offsets near 99.
 static func apply(data: Dictionary, spec: Dictionary, keys: Array) -> void:
-	if int(spec.get("version",0))!=2 or bool(data.get("generation_caps_v2",false)):
+	if int(spec.get("version",0))!=2:
 		return
+	if bool(data.get("generation_caps_v2",false)) and data.get("attribute_caps",{}) is Dictionary:
+		var existing: Dictionary=data["attribute_caps"]
+		var valid := existing.size()==keys.size()
+		for key in keys:
+			var value: Variant=existing.get(key)
+			if not (value is int or value is float) or not is_finite(float(value)) or float(value)<1.0 or float(value)>100.0:
+				valid=false
+		if valid: return
 	var target := clampf(float(spec["target"]),40.0,99.0)
 	var bias: Array = ROLE_BIAS.get(str(spec["role"]),ROLE_BIAS["RIFLER"])
 	var order: Array = range(keys.size())

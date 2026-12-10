@@ -1831,7 +1831,7 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 		views = RuntimeUI.workspace_tabs(ui,parent,"TrainingSkill",["Обзор","Механика","Игровой интеллект","Карты"] if ui.ui_language=="ru" else ["Overview","Mechanics","Game intelligence","Maps"])
 	var summary: Control = views[0] if compact else parent
 	var identity: VBoxContainer = ui._card(summary, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
-	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
+	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), Attributes.peak_capacity(development), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
 	pro_game_panel(ui,identity,development)

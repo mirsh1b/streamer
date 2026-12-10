@@ -169,6 +169,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var athlete_badge := label(ui,identity_meta,localized_text(ui,"ATHLETE","СПОРТСМЕН"),13,GOLD,true)
 		athlete_badge.name = "AthleteStatus"
 	label(ui,identity_meta,ui._t(str(p["preferred_role"])),13,MUTED,true)
+	if p.has("debut_day") and not bool(p.get("is_alias",false)):
+		var debut := Attributes.Dates.date(int(p["debut_day"]))
+		label(ui,details,"%s %02d.%02d.%04d"%[localized_text(ui,"DEBUT","ДЕБЮТ"),int(debut["day"]),int(debut["month"]),int(debut["year"])],12,MUTED)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)
 	style_text.name = "ProfilePlayingStyle"
@@ -328,7 +331,7 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 			number.autowrap_mode = TextServer.AUTOWRAP_OFF
 			number.custom_minimum_size.x = 52
 			number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var potential := float(development["potential"])
+	var potential := Attributes.peak_capacity(development)
 	label(ui,panel,"%s %.1f  ·  %s %.1f" % [localized_text(ui,"POTENTIAL","ПОТЕНЦИАЛ"),potential,localized_text(ui,"CONSISTENCY","СТАБИЛЬНОСТЬ"),float(development["consistency"])],13,WHITE,true)
 	var bar: ProgressBar = ui._progress(potential,GOLD)
 	bar.custom_minimum_size.y = 5
