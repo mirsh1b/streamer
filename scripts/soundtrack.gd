@@ -103,6 +103,10 @@ func request_quit() -> void:
 	var scene := tree.current_scene
 	if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
 		return
+	# The final career checkpoint is committed. Reject further GUI input and
+	# stop gameplay during the audio teardown delay.
+	tree.root.gui_disable_input = true
+	tree.paused = true
 	shutdown()
 	# Give the audio server time to release the playback before teardown.
 	await tree.create_timer(0.2).timeout
