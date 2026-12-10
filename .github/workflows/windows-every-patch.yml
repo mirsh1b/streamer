@@ -37,9 +37,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  dispatch-local:
-    # A separate run keeps a busy/offline local machine out of the cloud
-    # release's critical path. A child always receives "local", never "both".
+  dispatch-cloud:
+    # A "both" run queues the local export directly. Cloud capacity is
+    # needed only for launching the independent cloud export.
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -51,12 +51,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Request independent local build
+      - name: Request independent cloud build
         shell: bash
         run: |
           set -euo pipefail
-          gh workflow run windows-every-patch.yml --ref main -f export_runner=local
-          echo "Requested a separate local build from main. The cloud build will not wait for it." >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run windows-every-patch.yml --ref main -f export_runner=cloud
+          echo "Requested a separate cloud build from main. The local export is queued independently." >> "$GITHUB_STEP_SUMMARY"
 
   linux-validation:
     runs-on: ubuntu-latest
@@ -169,7 +169,7 @@ jobs:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
     # Automatic snapshots and the parent of "both" use hosted Windows.
     # An independent "local" run never holds up a cloud export.
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.export_runner == 'local' && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both') && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
