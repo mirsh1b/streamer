@@ -252,6 +252,8 @@ var scoreboard_sort := "KILLS"
 var scoreboard_ascending := false
 var queue_generation := 0
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
+const REST_SPEEDS := [0, 1, 2, 4]
+var rest_speed := 0 # No artificial timer at maximum speed.
 var room_stage := "WARMUP"
 var role_selecting := false
 var requested_role := "ENTRY"
@@ -4143,6 +4145,9 @@ func _process(delta: float) -> void:
 		_periodic_checkpoint()
 	if match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
 		return
+	# Freeze the game clock while selecting rest; cancel leaves its prior running state intact.
+	if is_instance_valid(get_node_or_null("RestOptions")):
+		return
 	if not clock_running:
 		return
 	var minute := int(Calendar.state(career)["minute"])
@@ -4209,7 +4214,7 @@ func _toggle_clock() -> void:
 	_refresh_clock()
 
 
-func _timed_activity(kind: String, minutes: int) -> void:
+func _timed_activity(kind: String, minutes: int, pacing_speed: int = 1) -> void:
 	activity_return_page = active_page
 	clock_running = false
 	clock_accumulator = 0.0
@@ -4219,7 +4224,10 @@ func _timed_activity(kind: String, minutes: int) -> void:
 	_show_page(active_page if faceit_workspace else ("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR"))
 	var remaining := minutes
 	while remaining > 0:
-		await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale)).timeout
+		if pacing_speed > 0:
+			await get_tree().create_timer(0.35 * maxf(0.05, match_pacing_scale) / float(pacing_speed)).timeout
+		else:
+			await get_tree().process_frame
 		var step := mini(30, remaining)
 		await _advance_clock(step,true,[],true)
 		remaining -= step
@@ -4239,20 +4247,36 @@ func _finish_activity(save_result: int = -1) -> void:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
 
 
+func _can_start_rest() -> bool:
+	return startup_complete and not career.is_empty() and not match_busy and not activity_busy and not planner_running and not room_open and not close_requested and not closing_career and not is_instance_valid(role_choice_window) and not RoleChoice.needs_choice(career)
+
+
 func _calendar_rest() -> void:
-	if match_busy or activity_busy or not Calendar.reason(career,"REST").is_empty():
+	if not _can_start_rest() or is_instance_valid(get_node_or_null("RestOptions")) or not Calendar.reason(career,"REST").is_empty():
 		return
 	var maximum := mini(4,floori(float(Calendar.NIGHT-int(Calendar.state(career)["minute"]))/60.0))
 	if maximum<1:
 		return
-	var dialog := ConfirmationDialog.new()
-	dialog.title = "Продолжительность отдыха" if ui_language=="ru" else "Rest duration"
-	dialog.ok_button_text = "Отдохнуть" if ui_language=="ru" else "Rest"
-	dialog.cancel_button_text = "Отмена" if ui_language=="ru" else "Cancel"
+	var dialog := Window.new()
+	dialog.name = "RestOptions"
+	dialog.title = "Отдых" if ui_language=="ru" else "Rest"
+	dialog.transient = true
+	dialog.exclusive = true
+	dialog.unresizable = true
+	dialog.visible = false
+	add_child(dialog)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_"+edge, 16)
+	dialog.add_child(margin)
 	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
 	var duration := _label("60 мин" if ui_language=="ru" else "60 min",20,ACCENT,true)
 	layout.add_child(duration)
 	var slider := HSlider.new()
+	slider.name = "RestDuration"
 	slider.min_value = 60
 	slider.max_value = maximum*60
 	slider.step = 60
@@ -4261,21 +4285,50 @@ func _calendar_rest() -> void:
 	layout.add_child(slider)
 	slider.value_changed.connect(func(value: float):
 		duration.text = ("%d мин" if ui_language=="ru" else "%d min")%int(value))
-	dialog.add_child(layout)
-	add_child(dialog)
-	dialog.confirmed.connect(func():
-		var minutes := int(slider.value)
+	layout.add_child(_label("Скорость пропуска времени" if ui_language=="ru" else "Time skip speed", 14, TEXT, true))
+	var speed_choice := OptionButton.new()
+	speed_choice.name = "RestSpeed"
+	speed_choice.custom_minimum_size = Vector2(300,36)
+	for speed in REST_SPEEDS:
+		speed_choice.add_item(("Максимум" if ui_language=="ru" else "Maximum") if speed==0 else "×%d" % speed, speed)
+	speed_choice.select(speed_choice.get_item_index(rest_speed))
+	layout.add_child(speed_choice)
+	layout.add_child(_label("Все события мира рассчитываются полностью." if ui_language=="ru" else "All world events are fully simulated.",12,MUTED,false))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(spacer)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	layout.add_child(actions)
+	var cancel := func():
+		dialog.hide()
 		dialog.queue_free()
-		_calendar_rest_for(minutes))
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(380,180))
+	var confirm := _button("Отдохнуть" if ui_language=="ru" else "Rest",func():
+		if dialog.is_queued_for_deletion(): return
+		var minutes := int(slider.value)
+		var speed := speed_choice.get_selected_id()
+		dialog.hide()
+		dialog.queue_free()
+		_calendar_rest_for(minutes, speed),true)
+	confirm.name = "RestConfirm"
+	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm.custom_minimum_size.y = 36
+	actions.add_child(confirm)
+	var cancel_button := _button("Отмена" if ui_language=="ru" else "Cancel",cancel,false)
+	cancel_button.name = "RestCancel"
+	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel_button.custom_minimum_size.y = 36
+	actions.add_child(cancel_button)
+	dialog.close_requested.connect(cancel)
+	dialog.popup_centered(Vector2i(430,280))
 
 
-func _calendar_rest_for(minutes: int) -> void:
-	if match_busy or activity_busy or minutes<60 or minutes>240 or minutes%60!=0 or int(Calendar.state(career)["minute"])+minutes>Calendar.NIGHT or not Calendar.begin(career, "REST"):
+func _calendar_rest_for(minutes: int, speed: int = 0) -> void:
+	if not _can_start_rest() or not speed in REST_SPEEDS or minutes<60 or minutes>240 or minutes%60!=0 or int(Calendar.state(career)["minute"])+minutes>Calendar.NIGHT or not Calendar.begin(career, "REST"):
 		return
 	var start := Calendar.stamp(career)
-	await _timed_activity("REST", minutes)
+	rest_speed = speed
+	await _timed_activity("REST", minutes, rest_speed)
 	for hour in range(floori(float(minutes)/60.0)):
 		Calendar.complete_rest(career)
 		DynamicCareer.activity(career, "REST")
