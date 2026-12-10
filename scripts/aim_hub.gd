@@ -225,7 +225,7 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	if p.has("retired_day") or not Activity.commitment(c,p,activity_day,0,true).is_empty():
 		return 0.0
 	var group := activity_group(c,p)
-	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.22,"T2":0.10,"T1":0.045} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
+	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.265,"T2":0.125,"T1":0.060} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
 	var weight := float(weights[group])
 	# Stable individual interests, so not every free agent is an AIM grinder.
 	weight *= 0.75+float(posmod(str(p.get("id","")).hash(),51))/100.0
@@ -769,11 +769,11 @@ static func _cup_wallet(c: Dictionary,id: String) -> Dictionary:
 # Cash duels are unranked and settle both wallets in one synchronous transaction.
 # Stable personality: a tiny minority actively seeks cash duels.
 static func money_enthusiast(p: Dictionary) -> bool:
-	return posmod(str(p.get("id","")).hash(),1000)<4
+	return posmod(str(p.get("id","")).hash(),1000)<6
 
 static func money_wants(p: Dictionary,day: int,hour: int) -> bool:
 	var roll := Activity.life_roll(p,day,"cash-interest/%d"%hour,10000)
-	return roll<(2400 if money_enthusiast(p) else 12)
+	return roll<(2400 if money_enthusiast(p) else 16)
 
 static func money_search(c: Dictionary,mode: String,stake: int) -> Dictionary:
 	if not mode in MODES or not stake in [5,25,50,100,250]: return {}

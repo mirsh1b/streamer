@@ -8,8 +8,10 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Save = preload("res://scripts/save_manager.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
 const Parity = preload("res://tests/aim_duel_parity_test.gd")
+const Interest = preload("res://tests/aim_interest_test.gd")
 
 func _initialize() -> void:
+	Interest.verify()
 	assert(AimSkin._localized({"ui_language":"ru"}, "Duels", "Дуэли") == "Дуэли")
 	assert(AimSkin._localized({"ui_language":"en"}, "Duels", "Дуэли") == "Duels")
 	var c := Data.fresh_career()
