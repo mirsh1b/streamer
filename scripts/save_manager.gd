@@ -262,6 +262,13 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	_finish_autosave(true)
 
+# Ordinary actions mutate the live career; only the periodic checkpoint and
+# explicit session exit write it to disk. Transaction callbacks validate the
+# in-memory state without creating another snapshot or touching the filesystem.
+func stage_career(career: Dictionary) -> bool:
+	return _readable(career)
+
+
 func save_career(career: Dictionary) -> bool:
 	if not _readable(career):
 		return false
