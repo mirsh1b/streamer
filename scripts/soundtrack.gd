@@ -96,14 +96,21 @@ func shutdown() -> void:
 		persist_timer.stop()
 		save_preferences()
 
+# OS close and in-game Exit use the same save/flush/shutdown path.
+func request_quit() -> void:
+	if _closing: return
+	var tree := get_tree()
+	var scene := tree.current_scene
+	if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
+		return
+	shutdown()
+	# Give the audio server time to release the playback before teardown.
+	await tree.create_timer(0.2).timeout
+	tree.quit()
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _closing:
-		var scene := get_tree().current_scene
-		if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
-			return
-		shutdown()
-		await get_tree().create_timer(0.2).timeout
-		get_tree().quit()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		request_quit()
 
 func _exit_tree() -> void:
 	if render_thread!=null:
@@ -167,7 +174,7 @@ func previous_track() -> void:
 	select_track(posmod(track_index-1,TRACKS.size()))
 
 func _on_finished() -> void:
-	if not enabled:
+	if _closing or not enabled:
 		return
 	if play_mode==REPEAT:
 		_start_track()

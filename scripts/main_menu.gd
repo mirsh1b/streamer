@@ -92,7 +92,7 @@ func _build_boot_notice() -> void:
 	box.add_child(menu_boot_label)
 	var quit_button := Button.new()
 	quit_button.text = "ВЫХОД / EXIT"
-	quit_button.pressed.connect(get_tree().quit)
+	quit_button.pressed.connect(_quit_safely)
 	box.add_child(quit_button)
 
 func _menu_boot_error(reason: String) -> void:
@@ -919,10 +919,17 @@ func _delete_slot(slot: int) -> void:
 	_show_view("SLOTS")
 
 
+func _quit_safely() -> void:
+	var music := get_node_or_null("/root/Soundtrack")
+	if is_instance_valid(music) and music.has_method("request_quit"):
+		music.call("request_quit")
+	else:
+		get_tree().quit()
+
 func _quit_prompt() -> void:
 	if transitioning:
 		return
-	_confirm("EXIT From faceit to legend?", "Quit the game? Career progress is saved locally.", get_tree().quit)
+	_confirm("EXIT From faceit to legend?", "Quit the game? Career progress is saved locally.", _quit_safely)
 
 
 func _option(parent: Control, title: String, choices: Array, selected: int) -> OptionButton:
