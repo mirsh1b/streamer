@@ -1,4 +1,5 @@
 extends RefCounted
+const Identity = preload("res://scripts/dm_visual_identity.gd")
 
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -151,11 +152,11 @@ static func build(ui) -> void:
 	DM.sync(c,DM.stamp(c),ui.party_ids)
 	var root: VBoxContainer = ui.page_container
 	root.theme = platform_theme()
-	var top := row(root)
+	var top := row(root,8)
+	Identity.mark(top)
 	var title := stack(top,1)
-	title.add_child(label("CYBERSHOKE   /   DEATHMATCH",21,WHITE))
-	if not ui.dm_tab in ["PROFILES","SEASON","COACH"]:
-		title.add_child(label(localize(ui,"FFA · 3 сервера · 24/7","FFA · 3 servers · 24/7"),11,MUTED))
+	title.add_child(label("CYBERSHOKE",24,WHITE))
+	title.add_child(label("DEATHMATCH  /  "+localize(ui,"ТРЕНИРОВОЧНАЯ ПЛАТФОРМА","TRAINING PLATFORM"),11,MUTED))
 	var plan := label("",15,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -194,8 +195,10 @@ static func _nav_button(ui,parent: Control,info: Array) -> Button:
 	var b := action(parent,str(info[1]),Callable(ui,"_dm_tab").bind(str(info[0])),"DMTab_"+str(info[0]))
 	b.custom_minimum_size.y=34
 	b.add_theme_font_size_override("font_size",13)
-	var skin := style(Color("#283649") if selected else BG,Color("#74e3cf") if selected else EDGE,5)
-	skin.border_width_bottom=3 if selected else 1
+	var skin := style(Color("#263343") if selected else Color("#151b25"),GREEN if selected else EDGE,5)
+	skin.set_border_width_all(0)
+	skin.border_width_bottom=3 if selected else 0
+	skin.set_corner_radius_all(3)
 	b.add_theme_stylebox_override("normal",skin)
 	b.add_theme_stylebox_override("hover",style(Color("#303b4e"),PURPLE,5))
 	b.add_theme_color_override("font_color",GREEN if selected else MUTED)
@@ -207,29 +210,27 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var server_row := row(root)
 	for i in range(DM.MAPS.size()):
 		var selected: bool = ui.dm_server==i
-		var card := studio_panel(server_row,Color("#222b40") if selected else PANEL,GREEN if selected else EDGE,6)
+		var card := studio_panel(server_row,Color("#233041") if selected else PANEL,GREEN if selected else EDGE,6)
 		card.add_theme_constant_override("separation",3)
 		var frame := card.get_parent() as PanelContainer
-		frame.add_theme_stylebox_override("panel",style(Color("#222b40") if selected else PANEL,GREEN if selected else EDGE,6))
-		if ui.get_viewport_rect().size.y>=820.0:
-			var picture := TextureRect.new()
-			picture.name="DMMapArt%d"%i
-			picture.texture=Art.map_art(str(DM.MAPS[i]))
-			picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			picture.custom_minimum_size.y=50
-			picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			card.add_child(picture)
-		var headline := row(card,6)
-		var map_title := label(str(DM.MAPS[i]).to_upper(),17,GREEN if selected else WHITE)
+		var tile_skin := style(Color("#233041") if selected else PANEL,GREEN if selected else EDGE,6)
+		tile_skin.set_border_width_all(0)
+		tile_skin.border_width_left=3 if selected else 0
+		frame.add_theme_stylebox_override("panel",tile_skin)
+		var tile := row(card,8)
+		if ui.get_viewport_rect().size.x>=1150:
+			Identity.plate(tile,str(DM.MAPS[i]),selected)
+		var body := stack(tile,3)
+		var headline := row(body,4)
+		var map_title := label(str(DM.MAPS[i]).to_upper(),18,WHITE)
 		map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		headline.add_child(map_title)
-		var count := label("",13,GREEN)
+		var count := label("",12,GREEN)
 		count.name = "DMCount%d"%i
 		count.custom_minimum_size.x = 104
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		headline.add_child(count)
-		var seats := row(card,2)
+		var seats := row(body,2)
 		seats.name = "DMSeats%d"%i
 		seats.tooltip_text = localize(ui,"18 обычных + 2 резервных места","18 public + 2 reserve seats")
 		for slot in range(DM.CAPACITY):
@@ -239,13 +240,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			seats.add_child(cell)
 		var access := label("",12,MUTED,false)
+		access.mouse_filter=Control.MOUSE_FILTER_STOP
 		access.name = "DMAccess%d"%i
-		card.add_child(access)
-		var metrics := label("",12,WHITE,false)
+		body.add_child(access)
+		var metrics := label("",11,MUTED,false)
 		metrics.name = "DMMetrics%d"%i
-		card.add_child(metrics)
-		var b := action(card,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
-		b.custom_minimum_size.y = 25
+		metrics.mouse_filter=Control.MOUSE_FILTER_STOP
+		body.add_child(metrics)
+		var b := action(body,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		b.custom_minimum_size.y = 23
 		b.add_theme_font_size_override("font_size",12)
 		b.add_theme_stylebox_override("normal",style(Color("#24453e") if selected else ALT,GREEN if selected else EDGE,3))
 		b.add_theme_stylebox_override("disabled",style(Color("#20332f") if selected else PANEL,GREEN if selected else EDGE,3))
