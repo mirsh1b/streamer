@@ -52,15 +52,40 @@ static func _event_color(value: String) -> Color:
 	if value.contains("FACEIT"): return CYAN
 	return INK
 
+# A month-progress indicator uses completed calendar days, not simulation speed.
+static func _month_progress(parent: Control, elapsed: int, total: int, ru: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	parent.add_child(row)
+	row.add_child(_label(("Прошло %d из %d дней" if ru else "%d of %d days elapsed")%[elapsed,total],11,MUTED))
+	var bar := ProgressBar.new()
+	bar.name = "CalendarMonthProgress"
+	bar.max_value = maxi(1,total)
+	bar.value = elapsed
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0,5)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background",_surface(Color("#223140"),Color("#223140"),3))
+	bar.add_theme_stylebox_override("fill",_surface(CYAN,CYAN,3))
+	row.add_child(bar)
+
 static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: bool, callback: Callable) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
 		child.queue_free()
 	var top := HBoxContainer.new()
 	parent.add_child(top)
-	var title := _label(str(row["date"]),21,INK)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation",0)
+	top.add_child(title_box)
+	var title := _label(str(row["date"]),19,INK)
+	title.name = "CalendarPreviewDate"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_box.add_child(title)
+	var weekend := int(row["weekday"])>=5
+	title_box.add_child(_label(("ВЫХОДНОЙ" if ru else "WEEKEND") if weekend else ("БУДНИЙ ДЕНЬ" if ru else "WEEKDAY"),10,GREEN if weekend else MUTED))
 	var edit := Button.new()
 	edit.name = "CalendarEditSelected"
 	edit.text = "Изменить план  ›" if ru else "Edit plan  ›"
@@ -85,10 +110,59 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 		parent.add_child(estimate)
 	if bool(row.get("draft",false)):
 		parent.add_child(_label("Несохранённый план" if ru else "Unsaved draft",12,GOLD))
+	parent.add_child(_label("ПЛАН И СОБЫТИЯ" if ru else "PLAN & EVENTS",11,MUTED))
 	for event in row.get("details",row["events"]):
-		var line := _label("•  "+str(event),13,_event_color(str(event)))
+		var entry := HBoxContainer.new()
+		entry.add_theme_constant_override("separation",6)
+		parent.add_child(entry)
+		var tint := _event_color(str(event))
+		var mark := ColorRect.new()
+		mark.color = tint
+		mark.custom_minimum_size = Vector2(3,0)
+		entry.add_child(mark)
+		var line := _label(str(event),12,tint)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		parent.add_child(line)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry.add_child(line)
+
+# Only display events supplied by the actual career calendar. The agenda
+# never generates fixtures or advances time; buttons merely select a date.
+static func _agenda(parent: Control, rows: Array, today: int, ru: bool, busy: bool, select_day: Callable) -> void:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel",_surface(Color("#111d29"),LINE,8))
+	parent.add_child(frame)
+	var m := _margin(frame,9)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation",5)
+	m.add_child(col)
+	col.add_child(_label("БЛИЖАЙШИЕ МАТЧИ И КУБКИ" if ru else "UPCOMING MATCHES & CUPS",11,GOLD))
+	var shown := 0
+	for row in rows:
+		var day := int(row["day"])
+		if day<today: continue
+		for event in row["events"]:
+			if not str(event).begins_with("18:00"): continue
+			var button := Button.new()
+			button.name = "CalendarAgenda%d_%d"%[day,shown]
+			button.text = "%02d · %s  ›"%[int(row["number"]),str(event)]
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			button.tooltip_text = str(row["date"])+"\n"+str(event)
+			button.custom_minimum_size.y = 31
+			button.add_theme_font_size_override("font_size",12)
+			button.add_theme_stylebox_override("normal",_surface(Color("#1b2936"),LINE,6))
+			button.add_theme_stylebox_override("hover",_surface(Color("#2a3844"),GOLD,6))
+			button.add_theme_color_override("font_color",GOLD)
+			button.disabled = busy
+			button.pressed.connect(select_day.bind(day))
+			col.add_child(button)
+			shown+=1
+			if shown>=3: break
+		if shown>=3: break
+	if shown==0:
+		var empty := _label("До конца месяца событий нет" if ru else "No events before month end",12,MUTED)
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(empty)
 
 static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int, ru: bool, busy: bool, compact: bool, callback: Callable, group: ButtonGroup) -> void:
 	var day := int(row["day"])
@@ -98,12 +172,12 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	var chosen := day==selected
 	var bg := Color("#111b27") if not weekend else Color("#142a2a")
 	if past: bg = Color("#111821")
-	if current: bg = Color("#193540")
-	var border := CYAN if current else (Color("#30524b") if weekend else LINE)
+	if current: bg = Color("#172c34")
+	var border := CYAN.darkened(0.35) if current else (Color("#30524b") if weekend else LINE)
 	var button := Button.new()
 	button.name = "CalendarMonthDay%d"%day
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0,77 if compact else 98)
+	button.custom_minimum_size = Vector2(0,73 if compact else 88)
 	button.clip_contents = true
 	button.toggle_mode = true
 	button.button_group = group
@@ -136,7 +210,8 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	var number := _label(str(row["number"]),22 if compact else 26,MUTED.darkened(0.25) if past else (GREEN if weekend else INK))
 	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(number)
-	var status_text := ("СЕГОДНЯ" if ru else "TODAY") if current else str(row["short"])
+	var status_text := ("СЕГ" if ru else "TODAY") if current else str(row["short"])
+	if bool(row.get("draft",false)): status_text += " *"
 	if events.size()>2: status_text += " +%d"%(events.size()-2)
 	var status := _label(status_text,9 if compact else 10,CYAN if current else MUTED)
 	top.add_child(status)
@@ -187,6 +262,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	_metric(metrics,"ДНЕЙ ОСТАЛОСЬ" if ru else "DAYS LEFT",str(remaining),CYAN)
 	_metric(metrics,"FACEIT · ПЛАН" if ru else "FACEIT · PLAN",str(matches),INK)
 	_metric(metrics,"ТРЕНИРОВКИ · ПЛАН" if ru else "TRAINING · PLAN",str(training),INK)
+	_month_progress(body,rows.size()-remaining,rows.size(),ru)
 	var compact := width<1150.0
 	var split := width>=1000.0
 	var content: BoxContainer = HBoxContainer.new() if split else VBoxContainer.new()
@@ -200,15 +276,21 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	var detail := VBoxContainer.new()
 	detail.name = "CalendarSelectedDay"
 	detail.add_theme_constant_override("separation",7)
-	detail_margin.add_child(detail)
+	var sidebar := VBoxContainer.new()
+	sidebar.add_theme_constant_override("separation",12)
+	detail_margin.add_child(sidebar)
+	sidebar.add_child(detail)
 	var chosen_row: Dictionary = {}
 	for row in rows:
 		if int(row["day"])==selected: chosen_row=row
 	if not chosen_row.is_empty(): _preview(detail,chosen_row,ru,busy,callback)
+	var group := ButtonGroup.new()
 	var select_day := func(day: int):
 		for row in rows:
 			if int(row["day"])==day:
 				_preview(detail,row,ru,busy,callback)
+				for tile in group.get_buttons():
+					tile.set_pressed_no_signal(tile.name=="CalendarMonthDay%d"%day)
 				break
 	var columns := 7 if width>=740.0 else (4 if width>=460.0 else 2)
 	var grid := GridContainer.new()
@@ -217,7 +299,6 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation",5)
 	grid.add_theme_constant_override("v_separation",5)
-	var group := ButtonGroup.new()
 	if not split: content.add_child(detail_frame)
 	grid.size_flags_stretch_ratio = 2.8
 	content.add_child(grid)
@@ -235,6 +316,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	for row in rows: _day(grid,row,today,selected,ru,busy,compact,select_day,group)
 	if columns==7 and not rows.is_empty():
 		for i in range(6-int(rows[-1]["weekday"])): grid.add_child(Control.new())
+	_agenda(sidebar if split else body,rows,today,ru,busy,select_day)
 	var legend := HFlowContainer.new()
 	legend.add_theme_constant_override("h_separation",12)
 	body.add_child(legend)
