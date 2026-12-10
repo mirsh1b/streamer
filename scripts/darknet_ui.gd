@@ -139,7 +139,12 @@ func _button(parent: Control, value: String, cb: Callable, active: bool = false)
 	btn.add_theme_color_override("font_hover_color",TEXT)
 	btn.add_theme_stylebox_override("normal",host._make_style(Color("#67313a") if active else RAISED,RED if active else EDGE,7))
 	btn.add_theme_stylebox_override("hover",host._make_style(Color("#38303c"),RED,7))
-	btn.add_theme_stylebox_override("pressed",host._make_style(Color("#783842"),RED,7))
+	var pressed: StyleBoxFlat = host._make_style(Color("#783842"),RED,7)
+	btn.add_theme_stylebox_override("pressed",pressed)
+	btn.add_theme_stylebox_override("hover_pressed",pressed)
+	for state in ["font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		btn.add_theme_color_override(state,TEXT)
+	btn.tooltip_text=value
 	btn.add_theme_stylebox_override("disabled",host._make_style(PANEL,EDGE,7))
 	btn.add_theme_color_override("font_disabled_color",MUTED)
 	if cb.is_valid(): btn.pressed.connect(cb)

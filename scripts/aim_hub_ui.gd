@@ -149,11 +149,15 @@ static func action(parent: Control, title: String, callback: Callable, primary: 
 	if primary:
 		b.add_theme_font_size_override("font_size",17)
 	b.add_theme_stylebox_override("hover", surface(Color("#ff7127") if primary else Color("#3b3028"), ORANGE, 5))
-	b.add_theme_stylebox_override("pressed", surface(Color("#d94700") if primary else Color("#4c3021"), ORANGE, 5))
+	var pressed := surface(Color("#e95a16") if primary else Color("#4c3021"), ORANGE, 5)
+	b.add_theme_stylebox_override("pressed",pressed)
+	b.add_theme_stylebox_override("hover_pressed",pressed)
 	b.add_theme_stylebox_override("disabled", surface(Color("#202633"), LINE, 5))
 	b.add_theme_color_override("font_color", Color("#1b130c") if primary else (ORANGE if selected else WHITE))
 	b.add_theme_color_override("font_hover_color", Color("#1b130c") if primary else WHITE)
 	b.add_theme_color_override("font_pressed_color", Color("#1b130c") if primary else WHITE)
+	b.add_theme_color_override("font_hover_pressed_color",Color("#1b130c") if primary else WHITE)
+	b.add_theme_color_override("font_focus_color",Color("#1b130c") if primary else (ORANGE if selected else WHITE))
 	var focus := StyleBoxFlat.new()
 	focus.bg_color = Color.TRANSPARENT
 	focus.border_color = VIOLET

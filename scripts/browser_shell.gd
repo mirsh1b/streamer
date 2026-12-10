@@ -305,11 +305,16 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 	button.add_theme_font_size_override("font_size",14)
 	button.add_theme_stylebox_override("normal",chrome(PANEL if selected else Color("#17222e"),BORDER))
 	button.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),Color("#57738d")))
-	button.add_theme_stylebox_override("pressed",chrome(Color("#243447"),Color("#7799b8")))
+	var pressed := chrome(Color("#243447"),Color("#7799b8"))
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
 	button.add_theme_stylebox_override("disabled",chrome(BG,Color("#273542")))
 	button.add_theme_color_override("font_disabled_color",Color("#667789"))
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",INK)
+	button.add_theme_color_override("font_pressed_color",INK)
+	button.add_theme_color_override("font_hover_pressed_color",INK)
+	button.add_theme_color_override("font_focus_color",INK)
 	button.pressed.connect(action)
 	return button
 

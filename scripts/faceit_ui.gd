@@ -180,10 +180,14 @@ static func _link_button(ui, label_text: String, action: Callable, selected: boo
 	var normal := _link_style(accent.darkened(0.72) if selected else Color("#171a25"),accent.darkened(0.40) if selected else Color("#2b303d"))
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",_link_style(accent.darkened(0.58) if selected else Color("#272b39"),accent.darkened(0.25)))
-	button.add_theme_stylebox_override("pressed",_link_style(accent.darkened(0.48),accent))
+	var pressed := _link_style(accent.darkened(0.55),accent)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
 	button.add_theme_color_override("font_color",Color("#eeeaff") if selected else Color("#c4cbdc"))
 	button.add_theme_color_override("font_hover_color",Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
+	button.add_theme_color_override("font_hover_pressed_color",Color.WHITE)
+	button.add_theme_color_override("font_focus_color",Color("#eeeaff") if selected else Color("#c4cbdc"))
 	button.disabled = ui.match_busy or ui.activity_busy
 	return button
 

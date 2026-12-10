@@ -11,6 +11,7 @@ const INK := Color("#edf3fa")
 const MUTED := Color("#a5b5c5")
 const PANEL := Color("#191e28")
 const EDGE := Color("#343d4c")
+static var _market_theme: Theme
 const RARITIES := ["","Ширпотреб","Промышленное","Промышленное качество","Армейское","Армейское качество","Запрещённое","Засекреченное","Тайное","Экстраординарное","Контрабанда"]
 var ui
 var person: Dictionary
@@ -98,8 +99,26 @@ func loc(ru: String,en: String) -> String:
 func owns() -> bool:
 	return str(person.get("id",""))=="you" and not AccountCases.account_uid(ui.career).is_empty()
 
+static func platform_theme() -> Theme:
+	if _market_theme != null: return _market_theme
+	var skin := SharedUI.make_theme().duplicate() as Theme
+	SharedUI.apply_control_skin(skin,Color("#11151d"),PANEL,EDGE,ACCENT,INK,MUTED)
+	for kind in ["Button","OptionButton"]:
+		skin.set_stylebox("normal",kind,SharedUI.surface(PANEL,EDGE,6))
+		skin.set_stylebox("hover",kind,SharedUI.surface(PANEL.lightened(0.10),ACCENT,6))
+		var pressed := SharedUI.surface(Color("#303b29"),ACCENT,6)
+		skin.set_stylebox("pressed",kind,pressed)
+		skin.set_stylebox("hover_pressed",kind,pressed)
+		skin.set_stylebox("disabled",kind,SharedUI.surface(Color("#151922"),EDGE,6))
+		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+			skin.set_color(state,kind,INK)
+		skin.set_color("font_disabled_color",kind,MUTED)
+	_market_theme=skin
+	return _market_theme
+
 func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	ui = host
+	theme = platform_theme()
 	person = p
 	embedded = in_browser
 	root = self
@@ -396,10 +415,7 @@ func refresh() -> void:
 	for mode in view_buttons:
 		var button: Button = view_buttons[mode]
 		button.custom_minimum_size.y=38
-		button.add_theme_stylebox_override("normal",_surface(ACCENT if mode==market_view else PANEL,ACCENT if mode==market_view else EDGE,6,9))
-		button.add_theme_color_override("font_color",Color("#10170a") if mode==market_view else INK)
-		button.add_theme_color_override("font_hover_color",INK)
-		button.add_theme_stylebox_override("hover",_surface(PANEL.lightened(0.10),ACCENT,6,9))
+		_style_market_action(button,mode==market_view,6,9)
 	var ids := Market.inventory(ui.career,person)
 	if embedded:
 		wallet_value.text="$%d"%Market.wallet(ui.career) if owns() else "—"
@@ -600,8 +616,7 @@ func _show_item(ids: Array) -> void:
 		action.name="SkinMarketTradeAction"
 		action.text=loc("Купить · $%d","Buy · $%d")%price if market_view=="market" else loc("Продать · $%d","Sell · $%d")%Market.sell_price(id,ui.career)
 		action.custom_minimum_size.y=42
-		action.add_theme_stylebox_override("normal",_surface(ACCENT,ACCENT,7,10))
-		action.add_theme_color_override("font_color",Color("#11170a"))
+		_style_market_action(action,true,7,10)
 		action.disabled=market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
 		action.pressed.connect(_confirm.bind(id))
 		inspector_footer.add_child(action)
@@ -617,6 +632,7 @@ func _show_item(ids: Array) -> void:
 			inspector_footer.add_child(listing_button)
 		elif action.disabled:
 			var reason := loc("Уже в коллекции","Already owned") if ids.has(id) else (loc("Нет в наличии","Sold out") if Market.stock(ui.career,id)<=0 else loc("Недостаточно денег","Insufficient funds"))
+			SharedUI.set_button_hint(action,reason)
 			inspector_footer.add_child(_label(reason,12,MUTED))
 	if market_view=="market":
 		inspector.add_child(HSeparator.new())
@@ -871,6 +887,19 @@ func _decline() -> void:
 			market["friend_offer"]=old
 			message.text=loc("Не удалось сохранить.","Could not save.")
 		refresh()
+
+func _style_market_action(button: Button, active: bool, radius: int, padding: int) -> void:
+	var ink := Color("#10170a") if active else INK
+	button.add_theme_stylebox_override("normal",_surface(ACCENT if active else PANEL,ACCENT if active else EDGE,radius,padding))
+	button.add_theme_stylebox_override("hover",_surface(ACCENT.lightened(0.10) if active else PANEL.lightened(0.10),ACCENT,radius,padding))
+	var pressed := _surface(ACCENT.darkened(0.16) if active else Color("#303b29"),ACCENT,radius,padding)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
+	button.add_theme_stylebox_override("disabled",_surface(Color("#151922"),EDGE,radius,padding))
+	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,ink)
+	button.add_theme_color_override("font_disabled_color",MUTED)
+	button.tooltip_text=button.text
 
 func _surface(fill: Color,border: Color,radius: int,padding: int) -> StyleBoxFlat:
 	var style := SharedUI.surface(fill,border,radius)

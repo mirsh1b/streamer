@@ -111,7 +111,12 @@ static func action(parent: Control, title: String, callback: Callable, key: Stri
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if primary:
 		b.add_theme_stylebox_override("normal",style(Color("#6544b0"),PURPLE))
-		b.add_theme_stylebox_override("hover",style(Color("#7955d0"),PURPLE))
+		b.add_theme_stylebox_override("hover",style(Color("#704bc0"),PURPLE))
+		var pressed := style(Color("#53368e"),PURPLE)
+		b.add_theme_stylebox_override("pressed",pressed)
+		b.add_theme_stylebox_override("hover_pressed",pressed)
+		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+			b.add_theme_color_override(state,WHITE)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -1347,8 +1352,10 @@ static func studio_button(parent: Control, value: String, cb: Callable, key: Str
 	if primary:
 		button.add_theme_stylebox_override("normal",style(STUDIO_MINT,STUDIO_MINT,9))
 		button.add_theme_stylebox_override("hover",style(Color("#a0f4e3"),STUDIO_MINT,9))
-		button.add_theme_stylebox_override("pressed",style(Color("#52c3b0"),STUDIO_MINT,9))
-		for key_name in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		var pressed := style(Color("#52c3b0"),STUDIO_MINT,9)
+		button.add_theme_stylebox_override("pressed",pressed)
+		button.add_theme_stylebox_override("hover_pressed",pressed)
+		for key_name in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 			button.add_theme_color_override(key_name,Color("#102420"))
 	return button
 

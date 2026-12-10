@@ -89,7 +89,10 @@ static func flat(bg: Color, edge: Color) -> StyleBoxFlat:
 static func contact_style(button: Button, selected: bool) -> void:
 	button.add_theme_stylebox_override("normal",flat(Color("#292342") if selected else Color("#171a25"),Color("#8b72db") if selected else Color("#242a37")))
 	button.add_theme_stylebox_override("hover",flat(Color("#302942"),Color("#7f70bb")))
-	button.add_theme_stylebox_override("pressed",flat(Color("#3d3158"),Color("#9b83ef")))
+	var pressed := flat(Color("#3d3158"),Color("#9b83ef"))
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
+	button.add_theme_stylebox_override("disabled",flat(Color("#181a24"),Color("#292d3b")))
 	button.add_theme_stylebox_override("focus",flat(Color.TRANSPARENT,Color("#b69eff")))
 
 static func contact_label(value: String, size: int, color: Color) -> Label:

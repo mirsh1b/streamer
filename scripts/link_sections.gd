@@ -121,10 +121,17 @@ static func button(ui, parent: Control, value: String, action: Callable, accent:
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_stylebox_override("normal",style(accent.darkened(0.64) if active else Color("#1a1d29"),accent.darkened(0.28) if active else Color("#303443")))
 	b.add_theme_stylebox_override("hover",style(accent.darkened(0.48) if active else Color("#272b3b"),accent))
-	b.add_theme_stylebox_override("pressed",style(accent.darkened(0.40),accent))
+	var pressed := style(accent.darkened(0.55),accent)
+	b.add_theme_stylebox_override("pressed",pressed)
+	b.add_theme_stylebox_override("hover_pressed",pressed)
+	b.add_theme_stylebox_override("disabled",style(Color("#181a24"),Color("#292d3b")))
 	b.add_theme_stylebox_override("focus",style(Color(0,0,0,0),accent))
 	b.add_theme_color_override("font_color",INK)
 	b.add_theme_color_override("font_hover_color",INK)
+	b.add_theme_color_override("font_pressed_color",INK)
+	b.add_theme_color_override("font_hover_pressed_color",INK)
+	b.add_theme_color_override("font_focus_color",INK)
+	b.add_theme_color_override("font_disabled_color",MUTED.darkened(0.15))
 	b.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 	parent.add_child(b)
 	return b
