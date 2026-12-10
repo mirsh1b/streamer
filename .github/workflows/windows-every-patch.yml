@@ -25,6 +25,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GODOT_VERSION: '4.7.2'
+
 # Preserve manual and workflow-edit snapshots; coalesce pending scheduled builds.
 # Never cancel a running build.
 concurrency:
@@ -64,7 +67,7 @@ jobs:
           ref: ${{ github.sha }}
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
       - name: Restore athlete portrait cache
@@ -178,7 +181,7 @@ jobs:
           persist-credentials: false
       - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
         with:
-          version: 4.7.2
+          version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: true
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -234,8 +237,8 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'nr-patch'
           $logs = Join-Path $env:RUNNER_TEMP 'nr-logs'
           New-Item -ItemType Directory -Force $dest, $logs | Out-Null
-          $godot = Join-Path $env:USERPROFILE 'godot/Godot_v4.7.2-stable_win64_console.exe'
-          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw 'Godot console executable was not installed' }
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable was not installed at $godot" }
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
@@ -317,7 +320,7 @@ jobs:
           ref: ${{ github.sha }}
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
       - uses: actions/download-artifact@v4
@@ -327,7 +330,8 @@ jobs:
       - name: Validate exact Windows native gameplay before publishing
         shell: pwsh
         run: |
-          $godot = (Get-Command godot).Source
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable was not installed at $godot" }
           New-Item -ItemType Directory -Force test-output/native-windows | Out-Null
           & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath test-output/native-windows/import.log
           if ($LASTEXITCODE -ne 0) { throw "Windows project import failed" }
