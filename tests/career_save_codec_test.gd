@@ -3,7 +3,11 @@ const Codec = preload("res://scripts/career_save_codec.gd")
 const Save = preload("res://scripts/save_manager.gd")
 
 func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
 	var save := Save.new()
+	root.add_child(save)
 	var path := ProjectSettings.globalize_path("user://qa_lossless_%d.json" % Time.get_ticks_usec())
 	var c := {"player_name":"Тест","elo":650,"day":1,"history": "История NPC / ".repeat(110000),"unknown_future":{"value":123,"list":[1,2,3]}}
 	var original := JSON.stringify(c)
@@ -35,6 +39,15 @@ func _initialize() -> void:
 	file.store_string("NRZ1")
 	file.close()
 	assert(save._read(path+".tmp").is_empty())
+	# The final planner checkpoint must supersede any earlier queued snapshot.
+	save.save_path = path
+	c["day"]=3
+	assert(save.queue_social_save(c))
+	c["day"]=4
+	assert(save.queue_social_save(c))
+	c["day"]=99
+	assert(await save.flush_queued_saves())
+	assert(int(save._read(path)["day"])==4)
 	var dir := DirAccess.open(path.get_base_dir())
 	for name in dir.get_files():
 		if name.begins_with(path.get_file()): dir.remove(name)
