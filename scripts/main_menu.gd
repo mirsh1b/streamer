@@ -407,19 +407,7 @@ func _build_home() -> void:
 		copy.add_child(resume)
 	elif vacant > 0:
 		copy.add_child(_label("No career yet. Choose a slot to get started.", 15, MUTED, true))
-		form.add_child(_label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY",15,LIME))
-	var history_picker := OptionButton.new()
-	history_picker.name = "MenuWorldDays"
-	history_picker.custom_minimum_size.y = 42
-	history_picker.add_theme_font_size_override("font_size", 16)
-	for days in WorldTask.DAY_OPTIONS:
-		history_picker.add_item(("%d дн." if ru else "%d days") % days, days)
-	history_picker.select(WorldTask.DAY_OPTIONS.find(creation_world_days))
-	form.add_child(history_picker)
-	form.add_child(_label("Все дни симулируются реально. Длинная история требует больше времени и места на диске." if ru else "Every day is simulated. Longer histories require more time and disk space.",14,MUTED,true))
-	history_picker.item_selected.connect(func(index: int):
-		creation_world_days = history_picker.get_item_id(index))
-	var start := _button("START CAREER   →", _start_create.bind(vacant), true)
+		var start := _button("START CAREER   →", _start_create.bind(vacant), true)
 		start.name = "PrimaryCareerAction"
 		copy.add_child(start)
 	else:
@@ -559,6 +547,7 @@ func _build_create() -> void:
 		role_description.text = RoleChoice.description(creation_role,ru))
 	form.add_child(_label("ПОРТРЕТ ПЕРСОНАЖА" if ru else "CHARACTER PORTRAIT",15,LIME))
 	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100, Color("#ff605c"))
+	_build_world_history_picker(form, ru)
 	var start := _button("START CAREER   →", _create_from_input, true)
 	start.name = "MenuCreateConfirm"
 	start.disabled = true
@@ -572,6 +561,49 @@ func _build_create() -> void:
 	back.name = "MenuCreateBack"
 	form.add_child(back)
 	name_input.call_deferred("grab_focus")
+
+
+
+func _build_world_history_picker(parent: Control, ru: bool) -> void:
+	var panel := _panel(parent)
+	panel.add_child(_label("WORLD ENGINE   /   03", 12, LIME))
+	panel.add_child(_label("История мира" if ru else "World history", 25, TEXT))
+	panel.add_child(_label("Выбери глубину реальной симуляции до начала карьеры." if ru else "Choose how much real history to simulate before your career.", 15, MUTED, true))
+	var group := ButtonGroup.new()
+	var options := HFlowContainer.new()
+	options.name = "MenuWorldDays"
+	options.add_theme_constant_override("h_separation", 8)
+	options.add_theme_constant_override("v_separation", 8)
+	panel.add_child(options)
+	var detail := _label("", 15, TEXT, true)
+	var names_ru := ["Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
+	var names_en := ["Quick start", "Standard", "Month", "Season", "Full year"]
+	var refresh := func():
+		detail.text = ("Старт карьеры: день %d. Все %d дней рассчитываются движком." if ru else "Career starts on day %d. All %d days run through the engine.") % [creation_world_days + 1, creation_world_days]
+	for i in range(WorldTask.DAY_OPTIONS.size()):
+		var days: int = WorldTask.DAY_OPTIONS[i]
+		var button := Button.new()
+		button.name = "WorldDays%d" % days
+		button.text = ("%d ДН.\n%s" if ru else "%d DAYS\n%s") % [days, names_ru[i] if ru else names_en[i]]
+		button.custom_minimum_size = Vector2(118, 72)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.toggle_mode = true
+		button.button_group = group
+		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_stylebox_override("normal", _style(BG, LINE, 10))
+		button.add_theme_stylebox_override("hover", _style(Color("#39171b"), LIME, 10))
+		button.add_theme_stylebox_override("pressed", _style(Color("#39171b"), LIME, 10))
+		button.add_theme_stylebox_override("hover_pressed", _style(Color("#39171b"), LIME, 10))
+		button.add_theme_color_override("font_pressed_color", LIME)
+		button.add_theme_color_override("font_hover_pressed_color", LIME)
+		options.add_child(button)
+		button.set_pressed_no_signal(days == creation_world_days)
+		button.pressed.connect(func():
+			creation_world_days = days
+			refresh.call())
+	panel.add_child(detail)
+	refresh.call()
+	panel.add_child(_label("90 и 360 дней могут занять много времени и места на диске." if ru else "90 and 360 days may require substantial time and disk space.", 14, MUTED, true))
 
 
 func _loading_text(ru: String, en: String) -> String:
