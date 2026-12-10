@@ -52,5 +52,27 @@ func _run() -> void:
 	Tours._pay_npc_prizes(c,event,tag,1000)
 	Tours._pay_npc_prizes(c,event,tag,1000)
 	assert(int(H.state(npc,13)["prizes"])==before+150)
+	_test_long_history()
 	print("PASS: 730 days, weekly samples, top 10, teams, phase history, JSON, legacy prehistory, wage and prize idempotence")
 	quit()
+
+
+func _test_long_history() -> void:
+	var p := {"id":"long_probe","elo":650,"skill":40.0,"career_life":{"club":"","mix":""}}
+	var expected := PackedInt32Array()
+	for day in range(1,3651):
+		p["elo"] = 650+posmod(day*17,3000)
+		p["skill"] = 40.0+float(day%450)/10.0
+		p["career_life"]["club"] = "CLUB%d"%floori(float(day)/60.0)
+		if expected.is_empty() or day-expected[-3]>=7 or day%47==0:
+			expected.append_array(PackedInt32Array([day,int(p["elo"]),roundi(float(p["skill"])*10.0)]))
+		H.observe(p,day,day%47==0)
+		if day%11==0:
+			p["elo"]+=1
+			H.observe(p,day)
+			if expected[-3]==day: expected[-2]=int(p["elo"])
+		assert(H.state(p,day)["samples"]==expected,"Long history cadence or values changed")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(p))
+	assert(H.state(saved,3650)["samples"]==expected,"Long JSON history lost earlier points")
+	assert(expected[0]==1 and expected.size()>1500)
+	print("PASS: 3650 consecutive dates, forced/same-day samples and full JSON history")

@@ -70,24 +70,26 @@ static func _rank_key(c: Dictionary, id: String) -> Dictionary:
 # or repeated match as a new award. Once reached, recognition persists.
 # Only the first ten positions award persistent recognition. Keep the same
 # total Elo/ID order without sorting the entire population.
-static func _top_entry(entries: Array, p: Dictionary) -> void:
+static func _top_entry(entries: Array, id: String, elo: int, matches: int) -> void:
 	var i := entries.size()
 	while i>0:
 		var other: Dictionary = entries[i-1]
-		if int(p["elo"])<int(other["elo"]) or (int(p["elo"])==int(other["elo"]) and str(p["id"])>=str(other["id"])): break
+		var other_elo := int(other["elo"])
+		if elo<other_elo or (elo==other_elo and id>=str(other["id"])): break
 		i-=1
 	if i>=10: return
-	entries.insert(i,p)
+	# Allocate a snapshot only for a candidate that enters the exact top ten.
+	entries.insert(i,{"id":id,"elo":elo,"matches":matches})
 	if entries.size()>10: entries.pop_back()
 
 static func refresh_ladder(c: Dictionary) -> void:
 	var entries: Array = []
 	for p in c.get("faceit_players",[]):
 		if not p.has("retired_day"):
-			_top_entry(entries,{"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
+			_top_entry(entries,str(p["id"]),int(p["elo"]),int(p.get("matches",0)))
 	for p in _dict(_dict(c.get("faceit_accounts",{})).get("npc",{})).values():
-		_top_entry(entries,{"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
-	_top_entry(entries,{"id":_public_key(c,c),"elo":int(c.get("elo",650)),"matches":int(c.get("matches",0))})
+		_top_entry(entries,str(p["id"]),int(p["elo"]),int(p.get("matches",0)))
+	_top_entry(entries,_public_key(c,c),int(c.get("elo",650)),int(c.get("matches",0)))
 	var history := _dict(c.get("respect_ladder",{}))
 	for i in range(mini(10,entries.size())):
 		var p: Dictionary = entries[i]

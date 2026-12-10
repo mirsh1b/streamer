@@ -35,5 +35,31 @@ func _initialize() -> void:
 	var high := Negotiation.evaluate(team,assignments,positions,prefs,{"seed":3,"style":"BALANCED"})
 	assert(float(high["friction"])<float(low["friction"]))
 	assert(float(high["commitment"])>float(low["commitment"]))
+	_test_exact_ladder()
 	print("PASS respect: rookie, ladder thresholds, legacy, achievements, alt privacy, idempotent ranks and negotiation")
 	quit()
+
+
+func _test_exact_ladder() -> void:
+	var c := {"player_name":"Probe","elo":2100,"matches":10,"faceit_players":[],"faceit_accounts":{"npc":{},"active":"main"}}
+	for i in range(1153):
+		c["faceit_players"].append({"id":"npc_%04d"%i,"elo":400+(i%21)*150,"matches":i%30})
+		if i%17==0: c["faceit_players"][-1]["retired_day"]=20
+	for i in range(30):
+		var id := "npc_alt_%04d_1"%i
+		c["faceit_accounts"]["npc"][id] = {"id":id,"elo":2100+i%5*325,"matches":i}
+	var expected := {}
+	for day in range(120):
+		c["elo"] = 1000+day*20
+		c["faceit_players"][day*7]["elo"] = 4000-day*2
+		var ranked: Array = c["faceit_players"].filter(func(p): return not p.has("retired_day"))
+		ranked.append_array(c["faceit_accounts"]["npc"].values())
+		ranked.append({"id":Respect._public_key(c,c),"elo":c["elo"],"matches":c["matches"]})
+		ranked.sort_custom(func(a,b): return int(a["elo"])>int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
+		for i in range(10):
+			var p: Dictionary = ranked[i]
+			if int(p["matches"])<10: continue
+			expected[p["id"]]={"best_rank":mini(int(expected.get(p["id"],{}).get("best_rank",11)),i+1)}
+		Respect.refresh_ladder(c)
+		assert(c["respect_ladder"]==expected,"Top ten diverged from complete Elo sort")
+	print("PASS: 120 exact top-ten updates with ties, aliases and retired identities")

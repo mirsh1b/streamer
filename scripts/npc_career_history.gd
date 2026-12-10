@@ -61,16 +61,20 @@ static func sample(p: Dictionary, day: int, force: bool = false) -> void:
 
 static func _sample(h: Dictionary, p: Dictionary, day: int, force: bool) -> void:
 	var rows: PackedInt32Array = h["samples"]
-	var elo := int(p.get("elo",650))
-	var skill := roundi(float(p.get("skill",0.0))*10.0)
+	var same_day := false
 	if rows.size()>=3:
 		var previous := rows[-3]
 		if day<previous: return
-		if day==previous:
-			rows[-2]=elo
-			rows[-1]=skill
-			return
-		if not force and day-previous<7: return
+		same_day = day==previous
+		if not same_day and not force and day-previous<7: return
+	# The sampling cadence is unchanged. Read/round values only when recording
+	# or updating a real sample; the other six days need no numeric conversion.
+	var elo := int(p.get("elo",650))
+	var skill := roundi(float(p.get("skill",0.0))*10.0)
+	if same_day:
+		rows[-2]=elo
+		rows[-1]=skill
+		return
 	rows.append(day)
 	rows.append(elo)
 	rows.append(skill)
