@@ -143,6 +143,16 @@ func _run() -> void:
 								for button in game.find_children("TrainingStart_*","Button",true,false):
 									if button.is_visible_in_tree(): drills[button.name]=true
 							assert(drills.size()==6,"Every training action must remain visible on a page")
+						if key=="SKILLS":
+							var skill_tabs := game.find_child("TrainingSkillTabs",true,false) as TabContainer
+							var groups := {}
+							for index in range(skill_tabs.get_tab_count() if skill_tabs!=null else 1):
+								if skill_tabs!=null: skill_tabs.current_tab=index
+								await measure("training-skill-%d"%index,true)
+								assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible,"Skill subpage must fit")
+								for group in game.find_children("TrainingSkillGroup_*","VBoxContainer",true,false):
+									if group.is_visible_in_tree(): groups[group.name]=true
+							assert(groups.size()==3,"All skill groups must remain reachable")
 						if key=="ROLES":
 							var role_pager = game.find_child("TrainingRoleList",true,false)
 							assert(role_pager!=null)

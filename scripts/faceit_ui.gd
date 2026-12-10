@@ -1368,7 +1368,14 @@ static func pro_game_panel(ui,parent: Control,development: Dictionary) -> void:
 	card.add_child(hint)
 
 static func attribute_panel(ui, parent: Control, development: Dictionary) -> void:
-	var identity: VBoxContainer = ui._card(parent, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
+	# Two stacked grid rows plus the professional adaptation card overflow
+	# the 720p workspace. Keep every value, but page the groups at narrow widths.
+	var compact: bool = ui.page_scroll.size.x<860.0
+	var views: Array[VBoxContainer] = []
+	if compact:
+		views = RuntimeUI.workspace_tabs(ui,parent,"TrainingSkill",["Обзор","Механика","Игровой интеллект","Карты"] if ui.ui_language=="ru" else ["Overview","Mechanics","Game intelligence","Maps"])
+	var summary: Control = views[0] if compact else parent
+	var identity: VBoxContainer = ui._card(summary, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
 	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), float(development["potential"]), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
@@ -1386,13 +1393,19 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 		var workload: Label = ui._label("%s %d  ·  %s %.2f" % [ui._t("TRAINING SESSIONS"), int(development["training_sessions"]), ui._t("PRACTICE XP PER DAY"), Attributes.training_pace(development)], 12, MUTED, false)
 		workload.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		identity.add_child(workload)
-	var grid := GridContainer.new()
-	grid.columns = 3 if ui.page_scroll.size.x>=860.0 else 2
-	grid.add_theme_constant_override("h_separation", 15)
-	grid.add_theme_constant_override("v_separation", 10)
-	identity.add_child(grid)
+	var grid: GridContainer = null
+	if not compact:
+		grid = GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 15)
+		grid.add_theme_constant_override("v_separation", 10)
+		identity.add_child(grid)
+	var group_index := 0
 	for group in ["MECHANICS", "GAME INTELLIGENCE", "MAP KNOWLEDGE"]:
-		var panel: VBoxContainer = ui._card(grid, group, "", 0)
+		group_index += 1
+		var group_parent: Control = views[group_index] if compact else grid
+		var panel: VBoxContainer = ui._card(group_parent, group, "", 0)
+		panel.name = "TrainingSkillGroup_"+str(group_index)
 		var values: Dictionary = development["attributes"] if group in ["MECHANICS", "GAME INTELLIGENCE"] else development["maps"]
 		var keys: Array = Attributes.MECHANICS if group == "MECHANICS" else (Attributes.MENTAL if group == "GAME INTELLIGENCE" else Attributes.MAPS)
 		for key in keys:
