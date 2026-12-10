@@ -7,6 +7,7 @@ func settle() -> void:
 func _run() -> void:
 	var host := VBoxContainer.new()
 	host.size = Vector2(500,500)
+	host.set_meta("nr_ui_language","ru")
 	root.add_child(host)
 	var pager := Pager.new()
 	var body := pager.setup(180)
@@ -19,6 +20,9 @@ func _run() -> void:
 		body.add_child(b)
 	await settle()
 	assert(pager.page_count>1)
+	assert(pager.previous.disabled and pager.previous.tooltip_text=="Первая страница")
+	assert(not pager.next.disabled and pager.next.tooltip_text=="Следующая страница")
+	assert(pager.counter.tooltip_text=="Страница 1 из %d"%pager.page_count)
 	var seen := {}
 	for index in range(pager.page_count):
 		pager.select_page(index)
@@ -28,6 +32,8 @@ func _run() -> void:
 				assert(not seen.has(child.name))
 				seen[child.name]=true
 	assert(seen.size()==25)
+	assert(pager.next.disabled and pager.next.tooltip_text=="Последняя страница")
+	assert(pager.previous.tooltip_text=="Предыдущая страница")
 	# Wrapped labels used to change page boundaries when first revealed.
 	var wrap_host := VBoxContainer.new()
 	wrap_host.size = Vector2(700,500)
@@ -103,9 +109,11 @@ func _run() -> void:
 	Pager.attach_text(host,label,original)
 	var all := label.text
 	var next := host.find_child("TextNext",true,false) as Button
+	assert(next.tooltip_text=="Следующая страница")
 	while not next.disabled:
 		next.pressed.emit()
 		all+=label.text
 	assert(all==original)
+	assert(next.tooltip_text=="Последняя страница")
 	print("PASS pagination: ",pager.page_count," pages, 25 controls, ",original.length()," chars, no lost text or rows")
 	quit()

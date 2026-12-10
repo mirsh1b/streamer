@@ -120,7 +120,10 @@ static func build(ui,parent: Control) -> void:
 		if spec[0]=="OFFERS" and pending_offers>0: caption += " (%d)"%pending_offers
 		if spec[0]=="NETWORK" and pending_network>0: caption += " (%d)"%pending_network
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
-	button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all")).disabled=unread==0 or ui.match_busy or ui.activity_busy or ui.planner_running
+	var read_all := button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all"))
+	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
+	read_all.disabled=unread==0 or busy
+	UISizes.set_button_hint(read_all,ui._t("Finish the current activity first.") if busy else loc(ui,"All letters are already read.","Все письма уже прочитаны."))
 	for m in Mail.state(ui.career)["messages"]:
 		if m is Dictionary and Mail.requires_open(m):
 			box.add_child(ui._label(loc(ui,"Open the ELITE reward letter to acknowledge it.","Открой письмо о награде ELITE, чтобы отметить его прочитанным."),13,ui.ACCENT,true))
@@ -159,9 +162,15 @@ static func build(ui,parent: Control) -> void:
 		open.add_theme_constant_override("h_separation",9)
 		open.add_theme_stylebox_override("normal",letter_style(tint,fresh))
 		open.add_theme_stylebox_override("hover",letter_style(tint,fresh,true))
-		open.add_theme_stylebox_override("pressed",letter_style(tint,fresh,true))
+		var pressed := letter_style(tint,fresh,true)
+		open.add_theme_stylebox_override("pressed",pressed)
+		open.add_theme_stylebox_override("hover_pressed",pressed)
 		open.add_theme_color_override("font_color",ui.TEXT if fresh else ui.MUTED)
-		open.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		open.add_theme_color_override("font_hover_color",ui.TEXT)
+		open.add_theme_color_override("font_pressed_color",ui.TEXT)
+		open.add_theme_color_override("font_hover_pressed_color",ui.TEXT)
+		open.disabled=busy
+		UISizes.set_button_hint(open,ui._t("Finish the current activity first."),title)
 		var active := Mail.opportunity(ui.career,m)
 		var remaining := int(m.get("expires",0))-int(ui.career.get("day",1))
 		if not active.is_empty():
@@ -174,18 +183,38 @@ static func build(ui,parent: Control) -> void:
 		date.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(date)
 	if visible.is_empty():
-		var empty: Label=ui._label(loc(ui,"No letters in this folder.","В этой папке нет писем."),14,ui.MUTED,false)
-		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var empty := VBoxContainer.new()
+		empty.name="MailEmptyState"
 		empty.custom_minimum_size.y=100
+		empty.alignment=BoxContainer.ALIGNMENT_CENTER
+		empty.add_theme_constant_override("separation",4)
 		list.add_child(empty)
+		var glyph := TextureRect.new()
+		glyph.texture=letter_icon("message")
+		glyph.custom_minimum_size=Vector2(32,32)
+		glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		empty.add_child(glyph)
+		var heading: Label=ui._label(loc(ui,"No letters in this folder.","В этой папке нет писем."),14,ui.TEXT,true)
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_child(heading)
+		var hints := {"UNREAD":loc(ui,"You are up to date.","Все сообщения прочитаны."),"OFFERS":loc(ui,"New offers will appear here.","Новые предложения появятся здесь."),"NETWORK":loc(ui,"Introductions and mix invitations appear here.","Знакомства и приглашения в миксы появятся здесь."),"ARCHIVE":loc(ui,"Archived letters will appear here.","Здесь будут письма из архива.")}
+		var note: Label=ui._label(str(hints.get(str(ui.mail_filter),loc(ui,"New career messages will appear here.","Новые сообщения карьеры появятся здесь."))),12,ui.MUTED,false)
+		note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_child(note)
 	# No pagination chrome for a single page.
 	if pages>1:
 		var pager := HBoxContainer.new()
 		box.add_child(pager)
-		button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1)).disabled=ui.mail_page<=0
+		var prev := button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1))
+		prev.disabled=ui.mail_page<=0
+		UISizes.set_button_hint(prev,loc(ui,"First page","Первая страница"),loc(ui,"Previous page","Предыдущая страница"))
 		pager.add_child(ui._label("%d / %d"%[ui.mail_page+1,pages],12,ui.MUTED,false))
-		button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1)).disabled=ui.mail_page+1>=pages
+		var next := button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1))
+		next.disabled=ui.mail_page+1>=pages
+		UISizes.set_button_hint(next,loc(ui,"Last page","Последняя страница"),loc(ui,"Next page","Следующая страница"))
 
 static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var nav := HBoxContainer.new()

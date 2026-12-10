@@ -337,6 +337,7 @@ func _ready() -> void:
 	startup_stage = "Preparing interface"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = str(prefs["language"])
+	set_meta("nr_ui_language",ui_language)
 	ui_scale = float(prefs["scale"])
 	animate_pages = bool(prefs["animations"])
 	get_window().content_scale_factor = ui_scale
@@ -589,6 +590,7 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
 func _show_page(page_id: String) -> void:
+	set_meta("nr_ui_language",ui_language)
 	if page_id!="PROFILE" and has_meta("profile_match_return"): remove_meta("profile_match_return")
 	clock_refresh_due = false
 	if activity_busy and activity_name=="DEATHMATCH" and page_id!="CYBERSHOKE":

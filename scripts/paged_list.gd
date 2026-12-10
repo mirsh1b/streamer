@@ -18,6 +18,30 @@ var _pages: Array = []
 var _rows: Array[Control] = []
 var _layout_width := -1.0
 var _heights: Array[float] = []
+var _language := "en"
+
+static func language_for(node: Node) -> String:
+	while node != null:
+		if node.has_meta("nr_ui_language"):
+			return str(node.get_meta("nr_ui_language"))
+		node = node.get_parent()
+	return "en"
+
+static func decorate_arrow(button: Button) -> void:
+	button.custom_minimum_size = Vector2(30,26)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override("font_size",16)
+
+static func update_hints(prev: Button, following: Button, count: Label, index: int, total: int, language: String) -> void:
+	var ru := language=="ru"
+	prev.tooltip_text = ("Первая страница" if prev.disabled else "Предыдущая страница") if ru else ("First page" if prev.disabled else "Previous page")
+	following.tooltip_text = ("Последняя страница" if following.disabled else "Следующая страница") if ru else ("Last page" if following.disabled else "Next page")
+	count.tooltip_text = ("Страница %d из %d" if ru else "Page %d of %d") % [index+1,total]
+	prev.mouse_default_cursor_shape = Control.CURSOR_ARROW if prev.disabled else Control.CURSOR_POINTING_HAND
+	following.mouse_default_cursor_shape = Control.CURSOR_ARROW if following.disabled else Control.CURSOR_POINTING_HAND
+
+func _ready() -> void:
+	_language = language_for(self)
 
 func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_budget = maxf(64.0,height-34.0)
@@ -36,17 +60,18 @@ func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	previous = Button.new()
 	previous.name = "ListPrevious"
 	previous.text = "‹"
-	previous.custom_minimum_size = Vector2(30,26)
+	decorate_arrow(previous)
 	previous.pressed.connect(func(): select_page(page-1))
 	nav.add_child(previous)
 	counter = Label.new()
 	counter.name = "ListPageCounter"
 	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	counter.mouse_filter = Control.MOUSE_FILTER_PASS
 	nav.add_child(counter)
 	next = Button.new()
 	next.name = "ListNext"
 	next.text = "›"
-	next.custom_minimum_size = Vector2(30,26)
+	decorate_arrow(next)
 	next.pressed.connect(func(): select_page(page+1))
 	nav.add_child(next)
 	nav.hide()
@@ -153,6 +178,7 @@ func _apply_page(index: int) -> void:
 	previous.disabled = page==0
 	next.disabled = page>=page_count-1
 	counter.text = "%d / %d" % [page+1,page_count]
+	update_hints(previous,next,counter,page,page_count,_language)
 	body.queue_sort()
 	queue_sort()
 	var ancestor := get_parent()
@@ -190,12 +216,15 @@ static func attach_text(parent: Control, label: Label, text: String, limit: int 
 	var prev := Button.new()
 	prev.name = "TextPrevious"
 	prev.text = "‹"
+	decorate_arrow(prev)
 	row.add_child(prev)
 	var count := Label.new()
+	count.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(count)
 	var following := Button.new()
 	following.name = "TextNext"
 	following.text = "›"
+	decorate_arrow(following)
 	row.add_child(following)
 	var show_page := func(index: int):
 		index = clampi(index,0,pages.size()-1)
@@ -204,6 +233,7 @@ static func attach_text(parent: Control, label: Label, text: String, limit: int 
 		count.text = "%d / %d" % [index+1,pages.size()]
 		prev.disabled = index==0
 		following.disabled = index==pages.size()-1
+		update_hints(prev,following,count,index,pages.size(),language_for(parent))
 	prev.pressed.connect(func(): show_page.call(int(label.get_meta("text_page"))-1))
 	following.pressed.connect(func(): show_page.call(int(label.get_meta("text_page"))+1))
 	show_page.call(0)

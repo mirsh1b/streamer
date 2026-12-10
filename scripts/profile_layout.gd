@@ -71,10 +71,18 @@ static func profile_tab_skin(active: bool, hover: bool=false) -> StyleBoxFlat:
 static func style_profile_nav(button: Button, active: bool) -> void:
 	button.add_theme_stylebox_override("normal",profile_tab_skin(active))
 	button.add_theme_stylebox_override("hover",profile_tab_skin(active,true))
-	button.add_theme_stylebox_override("pressed",profile_tab_skin(true))
+	var pressed := profile_tab_skin(true)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
+	var disabled := profile_tab_skin(false)
+	disabled.border_color = Color("#283442")
+	button.add_theme_stylebox_override("disabled",disabled)
 	button.add_theme_color_override("font_color",WHITE if active else MUTED)
 	button.add_theme_color_override("font_hover_color",WHITE)
 	button.add_theme_color_override("font_pressed_color",WHITE)
+	button.add_theme_color_override("font_hover_pressed_color",WHITE)
+	button.add_theme_color_override("font_focus_color",WHITE if active else MUTED)
+	button.add_theme_color_override("font_disabled_color",MUTED.darkened(0.18))
 	button.custom_minimum_size.y=30
 	Layout.fit_flow_button(button)
 
@@ -99,6 +107,7 @@ static func tab_bar(ui) -> void:
 	if ui.has_meta("profile_match_return"): back.custom_minimum_size.x=130
 	back.name = "ProfileBack"
 	back.disabled = ui.match_busy or ui.activity_busy
+	Layout.set_button_hint(back,ui._t("Finish the current activity first."))
 	if not ui.faceit_workspace: style_profile_nav(back,false)
 	row.add_child(back)
 	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
