@@ -44,6 +44,9 @@ on:
       - 'scripts/player_age_ui.gd'
       - 'scripts/profile_layout.gd'
       - 'scripts/faceit_portal.gd'
+      - 'scripts/faceit_profile_hud.gd'
+      - 'scripts/faceit_profile_finish.gd'
+      - 'tests/profile_finish_test.gd'
       - 'scripts/cyber_dashboard.gd'
       - 'scripts/stats_ui.gd'
       - 'tests/save_exit_regression.gd'
@@ -64,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [link_group_store_test, link_group_ui_test, link_channel_store_test, browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
+        test: [link_group_store_test, link_group_ui_test, link_channel_store_test, browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, profile_finish_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
