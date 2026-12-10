@@ -2,6 +2,8 @@ extends RefCounted
 # Persistent, bounded market memory; never awards cash or simulates matches.
 const REVIEW_LIMIT := 32
 const LINK_LIMIT := 32
+const Shift = preload("res://scripts/darknet_shift_plan.gd")
+const Dates = preload("res://scripts/career_dates.gd")
 static func profile(s: Dictionary,id: String) -> Dictionary:
 	return s.get("work_profiles",{}).get(id,{})
 
@@ -51,8 +53,8 @@ static func tariff(base: int,id: String,p: Dictionary) -> int:
 	return base
 
 static func demand(day: int) -> int:
-	# Career begins 5 January 2026. Mild demand seasonality only; no cash minting.
-	var month:=int(Time.get_datetime_dict_from_unix_time(1767571200+(maxi(1,day)-1)*86400)["month"])
+	# Shared calendar; mild demand seasonality only, no cash minting.
+	var month:=int(Dates.date(maxi(1,day))["month"])
 	return 115 if month in [6,7,8,12] else 90 if month in [5,9] else 100
 
 static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
@@ -66,6 +68,57 @@ static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 		a=human
 		lead="you"
 	if int(a.get("ready_day",0))>0 or day>int(a.get("deadline",0)): return false
+	var shift: Dictionary=a.get("work_shift",{})
+	if int(shift.get("day",0))==day: return Shift.inside(shift,day,minute)
+	# Legacy contracts and manual human invitations use their old intent until planned.
 	# Same deterministic intent for a pair. Availability, sleep, work shifts,
 	# club events, fatigue and all daily/weekly limits remain normal queue gates.
 	return posmod(hash(str(a.get("id",lead))+"/work/"+str(day)+"/"+str(floori(float(minute)/15.0))),100)<65
+
+# One record per customer, independent of bounded public reviews/history.
+static func customer(s: Dictionary,id: String) -> Dictionary:
+	return s.get("customer_memory",{}).get(id,{})
+
+static func note_customer(s: Dictionary,id: String,executor: String,day: int,status: String) -> void:
+	if id.is_empty(): return
+	if not s.get("customer_memory") is Dictionary: s["customer_memory"]={}
+	var row: Dictionary=s["customer_memory"].get(id,{"done":0,"failed":0,"unassigned":0,"preferred":"","repeated":0,"repeat_worker":0})
+	if status=="COMPLETED":
+		if int(row["done"])>0: row["repeated"]=int(row["repeated"])+1
+		if not executor.is_empty() and executor==str(row["preferred"]): row["repeat_worker"]=int(row["repeat_worker"])+1
+		row["done"]=int(row["done"])+1
+		row["preferred"]=executor
+		row["next_day"]=day+21
+	elif status=="UNASSIGNED":
+		row["unassigned"]=int(row["unassigned"])+1
+		row["next_day"]=day+28
+	else:
+		row["failed"]=int(row["failed"])+1
+		if executor==str(row["preferred"]): row["preferred"]=""
+		row["next_day"]=day+(84 if status=="BANNED" else 56)
+	row["last_day"]=day
+	row["last_status"]=status
+	s["customer_memory"][id]=row
+
+static func repeat_interest(row: Dictionary) -> int:
+	return 45 if int(row.get("done",0))>0 and str(row.get("last_status",""))=="COMPLETED" else 0
+
+static func _slots(person: Dictionary,day: int) -> Array:
+	if person.is_empty(): return []
+	var activity=load("res://scripts/npc_activity.gd")
+	if activity.personal_day_off(person,day): return []
+	var today: Vector2i=activity.schedule(person,day)
+	var yesterday: Vector2i=activity.schedule(person,maxi(1,day-1))
+	return Shift.slots(today,yesterday,day)
+
+static func overlap(lead: Dictionary,partner: Dictionary,day: int) -> bool:
+	if lead.is_empty() or partner.is_empty(): return false
+	for d in range(day,day+3):
+		if int(Shift.choose("overlap",d,_slots(lead,d),_slots(partner,d),true)["start"])>=0: return true
+	return false
+
+static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={}) -> void:
+	if int(contract.get("work_shift",{}).get("day",0))==day: return
+	if int(contract.get("ready_day",0))>0 or day>int(contract.get("deadline",0)): return
+	var paired:=not str(contract.get("helper","")).is_empty()
+	contract["work_shift"]=Shift.choose(str(contract.get("id","")),day,_slots(lead,day),_slots(partner,day) if paired else [],paired)

@@ -210,6 +210,12 @@ func _card(r: Dictionary) -> void:
 	if a.is_empty() and int(r["peak"]) >= 0:
 		detail += _t(" · Пик %d ELO", " · Peak %d Elo") % int(r["peak"])
 	site._label(body, detail, 13, DIM)
+	var shift: Dictionary=a.get("work_shift",{})
+	if not a.is_empty() and not shift.is_empty():
+		var start:=int(shift.get("start",-1))
+		var finish:=int(shift.get("end",-1))
+		if start<0: site._label(body,_t("Сегодня нет общей рабочей смены","No shared work shift today"),12,DIM)
+		else: site._label(body,_t("План смены: %02d:%02d–%02d:%02d","Planned shift: %02d:%02d–%02d:%02d")%[floori(float(start)/60.0),start%60,floori(float(finish)/60.0),finish%60],12,DIM)
 	var reviews: Array=r.get("reviews",[])
 	if not reviews.is_empty():
 		var latest: Dictionary=reviews[0]

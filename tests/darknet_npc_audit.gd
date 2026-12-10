@@ -36,6 +36,10 @@ func _run()->void:
 	var settled_paid:=0
 	var settled_fees:=0
 	var social_maps:=0
+	var shift_days:=0
+	var unavailable_shift_days:=0
+	var closed_pairs: Dictionary={}
+	var recurring_pairs:=0
 	var saver:=Save.new()
 	saver.set("save_path","user://darknet_npc_audit.json")
 	for day in range(1,days+1):
@@ -47,6 +51,10 @@ func _run()->void:
 		Service.daily(c,day)
 		var state:=Service.state(c)
 		for active in state["npc_active"].values():
+			var shift: Dictionary=active.get("work_shift",{})
+			if int(shift.get("day",0))==day:
+				if int(shift.get("start",-1))>=0: shift_days+=1
+				else: unavailable_shift_days+=1
 			var token:=str(active["id"])
 			if not str(active.get("helper","")).is_empty(): seen_duos[token]=true
 			if seen_accepted.has(token): continue
@@ -66,13 +74,27 @@ func _run()->void:
 			settled_paid+=int(row.get("paid",0))
 			settled_fees+=int(row.get("fee",0))
 			assert(int(row.get("paid",0))+int(row.get("fee",0))+int(row.get("refund",0))==int(row.get("escrow",0)))
-			if not str(row.get("helper","")).is_empty(): seen_duos[str(row["id"])]=true
+			if not str(row.get("helper","")).is_empty():
+				seen_duos[str(row["id"])]=true
+				if status=="COMPLETED":
+					var pair: Array=[str(row.get("executor","")),str(row["helper"])]
+					pair.sort()
+					var pair_key: String="/".join(pair)
+					if closed_pairs.has(pair_key): recurring_pairs+=1
+					closed_pairs[pair_key]=int(closed_pairs.get(pair_key,0))+1
+		# Focused audit samples one real planned window per day; no extra maps.
+		var sample_times: Array=[]
+		for a in state["npc_active"].values():
+			var shift: Dictionary=a.get("work_shift",{})
+			if int(shift.get("day",0))==day and int(shift.get("start",-1))>=0: sample_times.append(int(shift["start"]))
+		sample_times.sort()
+		var at:=1080 if sample_times.is_empty() else int(sample_times[day%sample_times.size()])
 		var pool: Array=[]
 		var jobs: Array=[]
 		var aliases:=Accounts.aliases_by_owner(c)
 		for p in c["faceit_players"]:
 			if bool(p.get("faceit_no_account",false)) or Mod.banned(c,str(p["id"]),day): continue
-			if not Activity.can_play(c,p,day,1080,true): continue
+			if not Activity.can_play(c,p,day,at,false): continue
 			var profile:=Accounts.background_profile(c,p,day,aliases)
 			if profile.is_empty(): continue
 			pool.append(profile)
@@ -126,7 +148,7 @@ func _run()->void:
 		var free_players:=pool.filter(func(p):return not used.has(Accounts.owner_id(str(p["id"]))) and not Duo.loan(p))
 		var rng_social:=RandomNumberGenerator.new()
 		rng_social.seed=day*4099
-		var proposals:=Parties.form(free_players,day,1080,c)
+		var proposals:=Parties.form(free_players,day,at,c)
 		var social_party:=Parties.take(proposals,free_players,3,rng_social)
 		if social_party.size()>=2:
 			var group: Array=social_party.duplicate()
@@ -148,7 +170,7 @@ func _run()->void:
 			var results:=batch.run(engine_jobs,true,true)
 			assert(results.size()==engine_jobs.size())
 			for result in results:
-				assert(World.settle_live(c,result,day,1140))
+				assert(World.settle_live(c,result,day,mini(1439,at+60)))
 				maps+=1
 		assert(int(state["npc_accepted"])==int(state["npc_completed"])+int(state["npc_failed"])+state["npc_active"].size())
 		assert(state["npc_active"].size()==state["npc_clients"].size())
@@ -175,7 +197,12 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"diagnostics":state.get("outcome_diagnostics",{}),"worker_elo_bands":worker_bands,"low_elo_workers":weak_workers,"inflated_claims":inflated_claims,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			var repeats:=0
+			var loyal:=0
+			for memory in state.get("customer_memory",{}).values():
+				repeats+=int(memory.get("repeated",0))
+				loyal+=int(memory.get("repeat_worker",0))
+			print("NPC CHECKPOINT ",JSON.stringify({"repeat_successes":repeats,"same_worker_successes":loyal,"recurring_duo_successes":recurring_pairs,"shift_days":shift_days,"unavailable_shift_days":unavailable_shift_days,"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"diagnostics":state.get("outcome_diagnostics",{}),"worker_elo_bands":worker_bands,"low_elo_workers":weak_workers,"inflated_claims":inflated_claims,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")
