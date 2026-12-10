@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from game_recovery_policy import active_game_build
 
 REPO = os.environ.get("GH_REPO", "")
 ACTIVE = {"queued", "pending", "in_progress", "waiting", "requested"}
@@ -92,7 +93,12 @@ def retry(run):
 
 
 def dispatch(workflow):
-    gh("workflow", "run", workflow, "--ref", "main", "--repo", REPO)
+    args = ["workflow", "run", workflow, "--ref", "main", "--repo", REPO]
+    # Recovery uses the independent hosted lane; scheduled local builds and
+    # explicit manual both/local choices retain their existing behavior.
+    if workflow == GAME:
+        args.extend(["-f", "export_runner=cloud"])
+    gh(*args)
     note(f"Requested {workflow} on main.")
 
 
@@ -195,8 +201,8 @@ def stable():
                         retry(last)
     # Recover a missing/cancelled/failed latest export, without constantly
     # rebuilding a commit that already passed or restarting an older commit.
-    if active(rows):
-        note("Game: existing Windows build retained.")
+    if active_game_build(rows, same_game):
+        note("Game: matching or recent Windows build retained.")
         return
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     exact = [r for r in rows if r["head_sha"] == head]

@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 import release_recovery as r
+from test_game_recovery_policy import GameRecoveryPolicy
 
 SHA = "a"*40
 REPO = "example/game"
@@ -26,6 +27,11 @@ class Recovery(unittest.TestCase):
         with patch.object(r,"published_launcher",return_value=""), patch.object(r,"same_launcher",return_value=False), patch.object(r,"runs",return_value=[run(status="queued")]), patch.object(r,"dispatch") as dispatch:
             r.launcher()
             dispatch.assert_not_called()
+
+    def test_game_recovery_dispatch_uses_only_cloud_lane(self):
+        with patch.object(r, "gh") as gh:
+            r.dispatch(r.GAME)
+            gh.assert_called_once_with("workflow", "run", r.GAME, "--ref", "main", "--repo", REPO, "-f", "export_runner=cloud")
 
     def test_failed_retry_once(self):
         with patch.object(r,"api",return_value=run()), patch.object(r,"gh") as gh:
