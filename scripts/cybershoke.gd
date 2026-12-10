@@ -144,6 +144,10 @@ static func recover(c: Dictionary) -> void:
 				clean["departure_bucket"] = clampi(int(old["departure_bucket"]),valid_bucket,valid_bucket+6)
 			if old.get("rhythm") is Dictionary:
 				clean["rhythm"] = old["rhythm"].duplicate(true)
+			if str(old.get("camp",""))==str(clean.get("club","")):
+				clean["camp"]=str(old.get("camp",""))
+			if str(old.get("training_focus","")) in ["OPENING","MECHANICS"]:
+				clean["training_focus"]=str(old["training_focus"])
 			if old.has("joined_at"):
 				clean["joined_at"] = clampi(int(old["joined_at"]),maxi(0,now-NPC_DM_LIMIT),now)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
@@ -235,13 +239,11 @@ static func skill_weights(weapon: String,style: String) -> Dictionary:
 	return weights
 
 static func power(p: Dictionary, weapon: String, style: String) -> float:
-	var attrs: Dictionary = Attributes.ensure(p)["attributes"]
-	var weights := skill_weights(weapon,style)
-	var total := 0.0
-	for key in weights:
-		total += float(attrs[key])*float(weights[key])
+	return _effective_power(p,weapon,mechanical_strength(p,weapon,style))
+
+static func _effective_power(p: Dictionary,weapon: String,mechanics: float) -> float:
 	# No overall rating, ELO, role label or subscription multiplier.
-	return clampf(total+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p))+specialist_bonus(p),1.0,100.0)
+	return clampf(mechanics+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p))+specialist_bonus(p),1.0,100.0)
 
 # A rare fictional NPC can specialize in this mode without receiving any
 # FACEIT/official attribute bonus. Never assign this trait to a public identity.
@@ -370,9 +372,9 @@ static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
 	return World.profile(c,str(r["id"]))
 
 static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
-	var strength := power(p,str(r["weapon"]),str(r["style"]))
-	r["power"] = strength
-	r["mechanics"] = mechanical_strength(p,str(r["weapon"]),str(r["style"]))
+	var mechanics := mechanical_strength(p,str(r["weapon"]),str(r["style"]))
+	r["power"] = _effective_power(p,str(r["weapon"]),mechanics)
+	r["mechanics"] = mechanics
 	r["club"] = TrainingPlan.club(p) if str(r["id"])!="you" else ""
 	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
 	r["consistency"] = consistency(p)
@@ -391,9 +393,10 @@ static func mechanical_strength(p: Dictionary,weapon: String,style: String) -> f
 	return clampf(total,0.0,100.0)
 
 static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Dictionary:
-	var strength := power(p,weapon,style)
+	var mechanics := mechanical_strength(p,weapon,style)
+	var strength := _effective_power(p,weapon,mechanics)
 	var hs_rate := headshot_rate(p,weapon,style)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "mechanics":mechanical_strength(p,weapon,style),"club":TrainingPlan.club(p) if str(p["id"])!="you" else "", "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "mechanics":mechanics,"club":TrainingPlan.club(p) if str(p["id"])!="you" else "", "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -428,6 +431,8 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bo
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
+	if camp_for(c,p,day) and minute>=19*60 and minute<21*60 and status not in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+		return false
 	if Activity.category(p) not in Activity.PRO_KINDS:
 		if status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]:
 			# DM is one kind of individual mechanical practice, not a second
@@ -662,6 +667,8 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				var entry := row(p,w,npc_style(p,w,day))
 				entry["joined_at"] = at
 				entry["departure_bucket"] = departure
+				entry["training_focus"] = str(TrainingPlan.current(p,day).get("focus",""))
+				if camp_target(c,p,day,minute)==index: entry["camp"]=TrainingPlan.club(p)
 				rows.append(entry)
 				used[id] = true
 		if player_here:
@@ -730,15 +737,19 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 	var now := stamp(c)
 	var total := 0
 	var strength := 0.0
+	var measured := 0
 	var minutes := 0
 	var timed := 0
 	var pros := 0
 	var clubs := {}
+	var camps := {}
 	var departures: Array[int] = []
 	for member in rows:
 		if member["id"]=="you": continue
 		total += int(member["elo"])
-		strength += float(member.get("mechanics",member.get("power",0.0)))
+		if member.has("mechanics"):
+			strength += float(member["mechanics"])
+			measured += 1
 		pros += int(member.get("pro",false))
 		if member.has("joined_at"):
 			minutes += maxi(0,now-int(member["joined_at"]))
@@ -746,16 +757,21 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 		if member.has("departure_bucket") and int(member["departure_bucket"])*WINDOW>now:
 			departures.append(int(member["departure_bucket"])*WINDOW-now)
 		var tag := str(member.get("club",""))
-		if not tag.is_empty() and bool(member.get("pro",false)): clubs[tag]=int(clubs.get(tag,0))+1
+		if not tag.is_empty() and bool(member.get("pro",false)):
+			clubs[tag]=int(clubs.get(tag,0))+1
+			if str(member.get("camp",""))==tag: camps[tag]=int(camps.get(tag,0))+1
 	var n := rows.size()-int(rows.any(func(r): return r["id"]=="you"))
 	var groups := []
 	for tag in clubs:
 		if int(clubs[tag])>=2: groups.append("%s ×%d"%[tag,clubs[tag]])
+	var camp_groups := []
+	for tag in camps:
+		if int(camps[tag])>=2: camp_groups.append("%s ×%d"%[tag,camps[tag]])
 	var limit := PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY
 	var needed := maxi(0,rows.size()-limit+1)
 	departures.sort()
 	var eta := 0 if needed==0 else (departures[needed-1] if departures.size()>=needed else -1)
-	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,n) if n>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"groups":groups,"eta":eta}
+	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,measured) if measured>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"groups":groups,"camp_groups":camp_groups,"eta":eta}
 
 static func reason(c: Dictionary) -> String:
 	# The shared calendar blocks training during medical leave in newer careers.

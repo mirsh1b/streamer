@@ -45,6 +45,8 @@ func _run() -> void:
 	assert(body.find_child("DMAccess0",true,false) is Label)
 	assert(body.find_child("DMMetrics0",true,false) is Label)
 	assert((body.find_child("DMMetrics0",true,false) as Label).text.contains("ELO"))
+	assert(body.find_child("DMSeats0",true,false).get_child_count()==20)
+	assert((body.find_child("DMCount0",true,false) as Label).custom_minimum_size.x>=100)
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
 	await _snap("dm-servers")

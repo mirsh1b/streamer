@@ -1,11 +1,11 @@
 extends RefCounted
 # Small, person-owned learning diary; no forecasts from invented round data.
 const LIMIT := 12
-const KEYS := ["aim","reaction","spray","crosshair","movement"]
 static func _roll(id: String,salt: String,count: int) -> int:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (id+"/"+salt).hash()
-	return rng.randi_range(0,count-1)
+	var x := (id+"/"+salt).hash() & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	return posmod(x ^ (x >> 16),count)
 
 static func state(p: Dictionary) -> Dictionary:
 	var s: Dictionary = p.get("adaptive_training",{}) if p.get("adaptive_training",{}) is Dictionary else {}
@@ -15,8 +15,8 @@ static func state(p: Dictionary) -> Dictionary:
 	return s
 
 static func current(p: Dictionary,day: int) -> Dictionary:
-	var s: Dictionary = p.get("adaptive_training",{})
-	var v: Dictionary = s.get("plan",{})
+	var s: Dictionary = p.get("adaptive_training",{}) if p.get("adaptive_training",{}) is Dictionary else {}
+	var v: Dictionary = s.get("plan",{}) if s.get("plan",{}) is Dictionary else {}
 	return v if day>=int(v.get("start",999999)) and day<int(v.get("until",0)) else {}
 
 static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:

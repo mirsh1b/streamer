@@ -161,7 +161,18 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		headline.add_child(map_title)
 		var count := label("",12,GREEN)
 		count.name = "DMCount%d"%i
+		count.custom_minimum_size.x = 128
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		headline.add_child(count)
+		var seats := row(card,2)
+		seats.name = "DMSeats%d"%i
+		seats.tooltip_text = localize(ui,"18 обычных + 2 резервных места","18 public + 2 reserve seats")
+		for slot in range(DM.CAPACITY):
+			var cell := ColorRect.new()
+			cell.custom_minimum_size = Vector2(0,4)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			seats.add_child(cell)
 		var access := label("",11,MUTED,false)
 		access.name = "DMAccess%d"%i
 		card.add_child(access)
@@ -478,6 +489,11 @@ static func refresh(ui) -> void:
 			count.text = "●  %d / %d  ·  PRO %d"%[s["servers"][i]["rows"].size(),DM.CAPACITY,pros]
 			var occupancy: int = s["servers"][i]["rows"].size()
 			count.modulate = Color(1.0,0.78,0.50) if occupancy>=DM.PUBLIC_CAPACITY else Color.WHITE
+			var seats := root.find_child("DMSeats%d"%i,true,false) as HBoxContainer
+			if is_instance_valid(seats):
+				for slot in range(seats.get_child_count()):
+					var cell := seats.get_child(slot) as ColorRect
+					cell.color = (PURPLE if slot>=DM.PUBLIC_CAPACITY else GREEN) if slot<occupancy else (Color("#3a304c") if slot>=DM.PUBLIC_CAPACITY else EDGE)
 			var line := root.find_child("DMMetrics%d"%i,true,false) as Label
 			if is_instance_valid(line):
 				var eta := int(metrics["eta"])
@@ -494,7 +510,7 @@ static func refresh(ui) -> void:
 				else:
 					access.text = localize(ui,"Свободный вход · %d обычных мест","Open · %d public seats")%(DM.PUBLIC_CAPACITY-occupancy)
 				if not metrics["groups"].is_empty():
-					access.text += " · "+str(metrics["groups"][0])
+					access.text += " · "+(localize(ui,"Сбор ","Camp ")+str(metrics["camp_groups"][0]) if not metrics["camp_groups"].is_empty() else str(metrics["groups"][0]))
 					access.tooltip_text = localize(ui,"Реально присутствующие одноклубники: ","Clubmates actually present: ")+", ".join(metrics["groups"])
 				else: access.tooltip_text = ""
 	var active: Dictionary = s["session"]
@@ -543,6 +559,9 @@ static func refresh(ui) -> void:
 		if connected and not own and p.get("rhythm") is Dictionary:
 			if not hint.is_empty(): hint+="\n"
 			hint+=_rhythm_text(ui,p["rhythm"])
+		if not own and str(p.get("training_focus","")) in ["OPENING","MECHANICS"]:
+			if not hint.is_empty(): hint+="\n"
+			hint+=localize(ui,"План: первые дуэли","Plan: opening duels") if p["training_focus"]=="OPENING" else localize(ui,"План: слабая механика","Plan: weak mechanics")
 		if not own and not str(p.get("club","")).is_empty():
 			if not hint.is_empty(): hint+="\n"
 			hint+=localize(ui,"Команда: ","Club: ")+str(p["club"])
