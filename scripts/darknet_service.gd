@@ -258,9 +258,10 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 	elif kind=="choose":
 		var job:=customer_order(staged)
 		if not job.is_empty() and bool(job.get("manual_choice",false)) and str(job.get("executor","")).is_empty():
-			for candidate in customer_bids(staged):
+			var pool:=_market_pool(staged,day,{})
+			for candidate in customer_bids(staged,pool):
 				if str(candidate["id"])!=uid or bool(candidate["flexible"])!=(target==1): continue
-				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,_market_pool(staged,day,{})["helpers"]),bool(candidate["flexible"]))
+				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,pool["helpers"]),bool(candidate["flexible"]))
 				break
 	elif kind=="extend":
 		var contract:=customer_order(staged)
@@ -368,11 +369,12 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 		return not bool(a["flexible"]) and bool(b["flexible"]))
 	return result
 
-static func customer_bids(c: Dictionary) -> Array:
+static func customer_bids(c: Dictionary,pool: Dictionary={}) -> Array:
 	var job:=customer_order(c)
 	var day:=int(c.get("day",1))
 	if job.is_empty() or not str(job.get("executor","")).is_empty() or not _valid_post(c,job,day) or state(c)["npc_active"].size()>=NPC_CAP or Trade.busy(c,"you"): return []
-	return ranked_bids(_market_pool(c,day,{})["workers"],job,day).slice(0,12)
+	var available:=_market_pool(c,day,{}) if pool.is_empty() else pool
+	return ranked_bids(available["workers"],job,day).slice(0,12)
 
 static func extension_available(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
 	if contract.is_empty(): return false
@@ -547,6 +549,19 @@ static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 		if bids.is_empty() or str(bids[0]["id"])!="you": return false
 		return accept(c,token,int(bids[0]["quote"]),int(bids[0]["due"]),flexible)
 	return false
+
+# Customer and worker dashboards use the same real settlement inputs.
+static func customer_progress(c: Dictionary,row: Dictionary) -> Dictionary:
+	var executor:=str(row.get("executor",""))
+	if executor.is_empty(): return {"status":"MISSING"}
+	var a:=Trade.find(c,executor,str(row.get("uid","")))
+	if a.is_empty(): return {"status":"MISSING"}
+	var elo:=int(a["data"].get("elo",row["start"]))
+	var maps:=mini(maxi(0,int(a["data"].get("matches",0))-int(row.get("start_matches",0))),int(row.get("completed_maps",0)))
+	var done:=Terms.achieved(row,elo,maps)
+	var status:=npc_progress(c,row,int(c.get("day",1)))
+	var settlement:=Terms.settlement(row,done,status=="READY",status in ["BANNED","SERVICE_REMOVED"])
+	return {"status":status,"elo":elo,"maps":maps,"achieved":done,"refund":settlement["refund"],"payable":settlement["paid"]}
 
 static func progress(c: Dictionary) -> Dictionary:
 	var active: Dictionary = state(c)["active"]

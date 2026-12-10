@@ -45,6 +45,12 @@ func _initialize()->void:
 	assert(Terms.failure_reason(failed)=="BANNED")
 	assert(Terms.failure_reason({"status":"UNASSIGNED","unassigned_reason":"ACCOUNT_CHANGED"})=="ACCOUNT_CHANGED")
 	assert(Terms.failure_reason({"status":"UNASSIGNED"})=="UNASSIGNED")
+	var feed: Dictionary={"start":650,"target":1650,"deadline":70,"net_match_delta":0,"completed_maps":0}
+	for i in range(30):
+		assert(Terms.record(feed,str(i),1,651+i,1+i,3))
+		assert(not Terms.record(feed,str(i),1,651+i,1+i,3))
+	assert(feed["recent_results"].size()==12 and int(feed["recent_results"][0]["elo"])==680)
+	assert(int(feed["recent_results"][-1]["elo"])==669 and int(feed["completed_maps"])==30)
 	# Every possible partial progress preserves escrow exactly.
 	for cost in range(1,201):
 		for n in range(101):

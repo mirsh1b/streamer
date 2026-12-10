@@ -74,6 +74,11 @@ static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day
 	contract["settled_matches"]=seen
 	contract["net_match_delta"]=int(contract.get("net_match_delta",0))+delta
 	contract["completed_maps"]=int(contract.get("completed_maps",0))+1
+	# A bounded public activity feed; idempotence is enforced above.
+	var recent: Array=contract.get("recent_results",[])
+	recent.push_front({"day":day,"delta":delta,"elo":elo})
+	if recent.size()>12: recent.resize(12)
+	contract["recent_results"]=recent
 	if int(contract["completed_maps"])>=min_maps and distance(contract)>0 and achieved(contract,elo,int(contract["completed_maps"]))>=distance(contract):
 		contract["ready_day"]=day
 	return true
