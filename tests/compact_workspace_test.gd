@@ -39,10 +39,13 @@ func measure(name: String,shot: bool=false) -> void:
 func visit(page: String) -> void:
 	game.call("_open_career_page",page)
 	await settle()
-	assert(game.get("active_page")==page)
-	if page=="FACEIT" and game.get("faceit_login_required"):
+	if page in ["FACEIT","LIVE"] and game.get("faceit_login_required"):
 		await press("FaceitLogin_main")
 		assert(not game.get("faceit_login_required"))
+		if page=="LIVE":
+			game.call("_show_page","LIVE")
+			await settle()
+	assert(game.get("active_page")==page)
 
 func _run() -> void:
 	var saves := root.get_node("SaveManager")

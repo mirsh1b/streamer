@@ -9,6 +9,17 @@ func _initialize() -> void:
 func frames() -> void:
 	for i in range(5): await process_frame
 
+func login_faceit() -> void:
+	var browser: Control=game.get("browser_shell")
+	browser.call("open_site","faceit")
+	await frames()
+	if bool(game.get("faceit_login_required")):
+		var login := game.find_child("FaceitLogin_main",true,false) as Button
+		assert(is_instance_valid(login) and login.is_visible_in_tree() and not login.disabled)
+		login.pressed.emit()
+		await frames()
+	assert(not bool(game.get("faceit_login_required")))
+
 func shot(name: String) -> void:
 	if DisplayServer.get_name()=="headless": return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
@@ -66,7 +77,7 @@ func _run() -> void:
 		if found.size()>=3: break
 	assert(found.has("TALENT") and found.has("WORKER") and found.has(""))
 	var browser: Control=game.get("browser_shell")
-	browser.call("open_site","faceit")
+	await login_faceit()
 	var badge:=await verify(found["TALENT"],"TALENT","ru",true)
 	# Matched control: same real profile, same resolution, only badge hidden.
 	badge.hide()
@@ -86,7 +97,7 @@ func _run() -> void:
 	root.size=Vector2i(1920,1080)
 	await frames()
 	browser=game.get("browser_shell")
-	browser.call("open_site","faceit")
+	await login_faceit()
 	await verify(found["WORKER"],"WORKER","en",true)
 	await shot("worker-en-1080")
 	# A long name must not push the marker or profile out of the card.
