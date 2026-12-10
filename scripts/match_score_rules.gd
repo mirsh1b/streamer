@@ -15,7 +15,8 @@ static func label(version: int = CURRENT) -> String:
 	return "MR%d" % half(version)
 
 static func version_of(result: Dictionary) -> int:
-	return clampi(int(result.get("overtime_rules_version", MR12)), LEGACY, CURRENT)
+	var raw: Variant=result.get("overtime_rules_version",MR12)
+	return clampi(int(raw),LEGACY,CURRENT) if (raw is int or raw is float) and is_finite(float(raw)) and float(raw)==floorf(float(raw)) and absf(float(raw))<=1000000.0 else MR12
 
 static func pistol(index: int, version: int = CURRENT) -> bool:
 	return index == 0 or index == half(version)

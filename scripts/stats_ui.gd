@@ -412,9 +412,10 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		if not Schema.valid_scoreboard_row(row):
 			return
 	var rounds: Array = result.get("rounds", [])
-	var mvp_index := int(result.get("mvp_index", -1)) if not rounds.is_empty() and (not result.has("mvp") or not str(result["mvp"]).is_empty()) else -1
+	var mvp_index := RatingPanel.match_mvp_index(result,players.size(),rounds.size())
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
-	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %d.0" % [result.get("map", ""), rounds.size(),RatingPanel.version(result)], 0)
+	var version:=RatingPanel.version(result)
+	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %s" % [result.get("map", ""), rounds.size(),str(version)+".0" if version>0 else "—"], 0)
 	var own: Dictionary = players[0]
 	var parts:=RatingPanel.evidence(own,rounds.size())
 	RatingPanel.build(card,own,parts,rounds.size(),ui.ui_language=="ru",mvp_index==0)

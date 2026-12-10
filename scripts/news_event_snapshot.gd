@@ -1,4 +1,5 @@
 extends RefCounted
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 # Compact immutable snapshots of settled results. No simulated replay, no
 # live profile lookup, no RNG, and no copies of the round-event ledger.
 static func match_card(result: Dictionary) -> Dictionary:
@@ -9,31 +10,43 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var sides := [0,0]
 	for raw in board:
 		if not raw is Dictionary: return {}
-		var id := str(raw.get("id",""))
-		var side := int(raw.get("team",-1))
-		if id.is_empty() or ids.has(id) or side<0 or side>1: return {}
+		if not raw.get("id") is String or not RatingV2.valid_count(raw.get("team"),1.0): return {}
+		var id := str(raw["id"]).left(128)
+		var side := int(raw["team"])
+		if id.is_empty() or ids.has(id): return {}
 		ids[id]=true
 		sides[side]+=1
 		var p := {"id":id.left(128),"name":str(raw.get("name",id)).left(100),"team":side}
 		for key in ["kills","deaths","assists","rating","damage","headshots","rounds","kas","rating_model_version","impact_points","team_points","objective_points","elo","elo_before","elo_after","elo_delta","elo_delta_actual","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
 			var v = raw.get(key)
-			if v is int or v is float: p[key]=v
-			elif v is String: p[key]=v.left(80)
+			if key=="rating_model_version": continue
+			if key in ["role","grief_target","grief_target_name","griefed_by","griefed_by_name"]:
+				if v is String: p[key]=v.left(80)
+			elif key in ["elo_delta","elo_delta_actual"]:
+				if (v is int or v is float) and is_finite(float(v)): p[key]=v
+			elif RatingV2.valid_number(v): p[key]=v
+		if raw.has("rating_model_version"): p["rating_model_version"]=RatingV2.recorded_version(raw)
+		elif result.has("rating_model_version"): p["rating_model_version"]=RatingV2.recorded_version(result)
 		rows.append(p)
 	if sides!=[5,5]: return {}
-	var a := int(result.get("our_score",-1))
-	var b := int(result.get("enemy_score",-1))
-	if a<0 or b<0: return {}
+	if not RatingV2.valid_count(result.get("our_score"),1000000.0) or not RatingV2.valid_count(result.get("enemy_score"),1000000.0): return {}
+	var a := int(result["our_score"])
+	var b := int(result["enemy_score"])
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
-	if result.has("overtime_rules_version"): card["overtime_rules_version"] = int(result["overtime_rules_version"])
-	if result.has("rating_model_version"): card["rating_model_version"] = int(result["rating_model_version"])
+	if RatingV2.valid_count(result.get("overtime_rules_version"),3.0) and int(result["overtime_rules_version"])>=1: card["overtime_rules_version"] = int(result["overtime_rules_version"])
+	if result.has("rating_model_version"): card["rating_model_version"] = RatingV2.recorded_version(result)
 	var mvp: Variant=result.get("mvp_index",-1)
-	if (mvp is int or mvp is float) and is_finite(float(mvp)) and float(mvp)==floorf(float(mvp)) and float(mvp)>=0.0 and float(mvp)<rows.size() and a+b>0 and (not result.has("mvp") or not str(result["mvp"]).is_empty()):
+	if RatingV2.valid_count(mvp,float(rows.size()-1)) and a+b>0 and (not result.has("mvp") or (result["mvp"] is String and not str(result["mvp"]).is_empty())):
 		card["mvp_id"]=str(rows[int(mvp)]["id"])
+	elif result.get("mvp_id") is String and not str(result["mvp_id"]).is_empty():
+		# Retain a recorded identity even if its row is unavailable. The UI
+		# must not silently crown a different player in a damaged archive.
+		card["mvp_id"]=str(result["mvp_id"]).left(128)
 	return card
 
 # Keep only one character per real round, not the event ledger.
 static func round_order(result: Dictionary) -> String:
+	if not RatingV2.valid_count(result.get("our_score"),1000000.0) or not RatingV2.valid_count(result.get("enemy_score"),1000000.0): return ""
 	var order := str(result.get("round_order",""))
 	if order.is_empty():
 		var rounds: Variant=result.get("rounds",[])

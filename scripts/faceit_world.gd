@@ -620,9 +620,10 @@ static func stats(profile: Dictionary,period: String = "all") -> Dictionary:
 		if (raw_rating is int or raw_rating is float) and is_finite(float(raw_rating)) and float(raw_rating)>=0.0:
 			rating_sum += float(raw_rating)
 			rated += 1
-			var index:=RatingV2.version_of(entry)-1
-			version_sums[index]+=float(raw_rating)
-			version_counts[index]+=1
+			var version:=RatingV2.recorded_version(entry)
+			if version>0:
+				version_sums[version-1]+=float(raw_rating)
+				version_counts[version-1]+=1
 	return {"count":count,"sample_size":sample_size,"kills":kills,"deaths":deaths,"kd_available":count>0 and deaths>0,"kr_available":kr_rounds>0,"kr":float(kr_kills)/maxf(1.0,kr_rounds),"winrate":100.0*wins/maxf(1.0,count),"avg_kills":float(kills)/maxf(1.0,count),"kd":float(kills)/maxf(1.0,deaths),"hs":100.0*hs/maxf(1.0,kills),"adr":damage/float(detailed_rounds) if detailed_rounds>0 else -1.0,"rating":rating_sum/float(rated) if rated>0 else -1.0,"rating_v1":version_sums[0]/float(version_counts[0]) if version_counts[0]>0 else -1.0,"rating_v2":version_sums[1]/float(version_counts[1]) if version_counts[1]>0 else -1.0,"rating_v1_count":version_counts[0],"rating_v2_count":version_counts[1]}
 
 static func squad(career: Dictionary) -> Array:

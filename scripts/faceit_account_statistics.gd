@@ -3,13 +3,24 @@ const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 # Compact account-level totals; the rolling last 20 rows are not lifetime data.
 const COUNTERS := ["kills","deaths","assists","damage","headshots","multi","kas"]
+static func _valid_row(row: Dictionary) -> bool:
+	if not row.get("map") is String or str(row["map"]).is_empty() or not row.get("won") is bool: return false
+	if not RatingV2.valid_count(row.get("rounds"),1000000.0) or int(row["rounds"])<=0: return false
+	var rounds:=int(row["rounds"])
+	if not RatingV2.valid_count(row.get("kills"),5.0*rounds) or not RatingV2.valid_count(row.get("deaths"),rounds): return false
+	if not RatingV2.valid_number(row.get("rating")) or not RatingV2.valid_count(row.get("damage")): return false
+	for key in ["assists","headshots","multi","kas"]:
+		var limit:=5.0*rounds if key=="assists" else (float(row["kills"]) if key=="headshots" else float(rounds))
+		if row.has(key) and not RatingV2.valid_count(row[key],limit): return false
+	return true
+
 static func _add(s: Dictionary,row: Dictionary) -> void:
-	if not row.has("map") or not row.has("won") or not row.has("kills") or not row.has("deaths") or not row.has("rating") or not row.has("damage") or int(row.get("rounds",0))<=0: return
+	if not _valid_row(row): return
 	var map_name:=str(row["map"])
 	if map_name.is_empty(): return
 	var bucket: Dictionary=s["map_stats"].get(map_name,{})
 	var scores:=str(row.get("score","")).split(":")
-	var won_rounds:=int(scores[0]) if scores.size()==2 and scores[0].is_valid_int() else 0
+	var won_rounds:=int(scores[0]) if scores.size()==2 and scores[0].is_valid_int() and scores[1].is_valid_int() and int(scores[0])>=0 and int(scores[1])>=0 and int(scores[0])+int(scores[1])==int(row["rounds"]) else 0
 	for b in [s["stats_totals"],bucket]:
 		RatingV2.record_rating(b,row)
 		b["matches"]=int(b.get("matches",0))+1
@@ -43,7 +54,7 @@ static func record_match(record: Dictionary,entry: Dictionary,delta: int) -> voi
 		var payload: Dictionary=record["faceit_account_payload"]
 		payload.merge(s,true)
 		# Transferred accounts keep the same bounded match archive as the hero.
-		if entry.has("map") and entry.has("kills") and entry.has("deaths"):
+		if _valid_row(entry):
 			var archive: Array=payload.get("match_archive",[])
 			var brief:=entry.duplicate(true)
 			brief["number"]=int(record["matches"])

@@ -80,29 +80,56 @@ static func calculate(row: Dictionary, rounds: int) -> float:
 	for part in components(row,rounds): total+=part
 	return snappedf(maxf(0.0,total),0.01)
 
+# Invalid or future metadata is not evidence that a map used either formula.
+static func valid_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0
+
+static func valid_count(value: Variant, limit: float=1000000000.0) -> bool:
+	return valid_number(value) and float(value)<=limit and float(value)==floorf(float(value))
+
+static func recorded_version(row: Dictionary) -> int:
+	var raw: Variant=row.get("rating_model_version",LEGACY)
+	return int(raw) if valid_number(raw) and float(raw) in [1.0,2.0] else 0
+
+# Existing gameplay consumers retain their legacy fallback; archive statistics
+# use recorded_version so unknown versions are never silently counted as V1.
 static func version_of(row: Dictionary) -> int:
-	return clampi(int(row.get("rating_model_version",LEGACY)),LEGACY,CURRENT)
+	return maxi(LEGACY,recorded_version(row))
 
 static func copy_evidence(target: Dictionary, row: Dictionary) -> void:
-	if version_of(row)!=CURRENT: return
-	target["rating_model_version"]=CURRENT
-	for field in FIELDS: target[field]=float(row.get(field,0.0))
+	var version:=recorded_version(row)
+	if row.has("rating_model_version"): target["rating_model_version"]=version
+	if version!=CURRENT: return
+	for field in FIELDS:
+		if valid_number(row.get(field)): target[field]=float(row[field])
+		else: target.erase(field)
 
-# Existing aggregate stats are all legacy until the first versioned result.
-# Keep the original aggregate and original match values untouched.
+static func _valid_record(raw: Variant) -> bool:
+	return raw is Dictionary and valid_count(raw.get("matches")) and valid_number(raw.get("rating_sum")) and valid_number(raw.get("best_rating"))
+
+# Migrate only truly unversioned totals. If a version ledger exists but is
+# damaged, retain its valid records and do not invent a historical split.
 static func rating_records(bucket: Dictionary) -> Dictionary:
-	if bucket.get("rating_records") is Dictionary:
-		return bucket["rating_records"]
-	return {"1":{"matches":int(bucket.get("matches",0)),"rating_sum":float(bucket.get("rating_sum",0.0)),"best_rating":float(bucket.get("best_rating",0.0))}}
+	if bucket.has("rating_records"):
+		var raw: Variant=bucket["rating_records"]
+		var records: Dictionary={}
+		if raw is Dictionary:
+			for key in ["1","2"]:
+				if _valid_record(raw.get(key)): records[key]=raw[key]
+		return records
+	var legacy: Dictionary={"matches":bucket.get("matches",0),"rating_sum":bucket.get("rating_sum",0.0),"best_rating":bucket.get("best_rating",0.0)}
+	return {"1":legacy} if _valid_record(legacy) else {}
 
 # Must be called before the aggregate match count/sum increments.
 static func record_rating(bucket: Dictionary, row: Dictionary) -> void:
 	var records:=rating_records(bucket)
-	var key:=str(version_of(row))
-	var record: Dictionary=records.get(key,{"matches":0,"rating_sum":0.0,"best_rating":0.0})
-	var rating:=float(row.get("rating",0.0))
-	record["matches"]=int(record.get("matches",0))+1
-	record["rating_sum"]=float(record.get("rating_sum",0.0))+rating
-	record["best_rating"]=maxf(float(record.get("best_rating",0.0)),rating)
-	records[key]=record
 	bucket["rating_records"]=records
+	var version:=recorded_version(row)
+	if version==0 or not valid_number(row.get("rating")): return
+	var key:=str(version)
+	var record: Dictionary=records.get(key,{"matches":0,"rating_sum":0.0,"best_rating":0.0}).duplicate()
+	var rating:=float(row["rating"])
+	record["matches"]=int(record["matches"])+1
+	record["rating_sum"]=float(record["rating_sum"])+rating
+	record["best_rating"]=maxf(float(record["best_rating"]),rating)
+	records[key]=record

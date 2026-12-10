@@ -101,12 +101,12 @@ static func _prehistory(c: Dictionary,id: String) -> Dictionary:
 		var row: Dictionary = entry.duplicate()
 		row["name"] = names.get(str(row.get("id","")),str(row.get("id","")))
 		rows.append(row)
-	var card := Snapshot.match_card({"map":game.get("map",""),"our_score":game.get("a",-1),"enemy_score":game.get("b",-1),"scoreboard":rows})
+	var source: Dictionary={"map":game.get("map",""),"our_score":game.get("a",-1),"enemy_score":game.get("b",-1),"scoreboard":rows}
+	for key in ["overtime_rules_version","rating_model_version","mvp_id"]:
+		if game.has(key): source[key]=game[key]
+	var card := Snapshot.match_card(source)
 	if not card.is_empty():
 		card["day"] = game.get("day",0)
-		if game.has("overtime_rules_version"): card["overtime_rules_version"] = int(game["overtime_rules_version"])
-		if game.has("rating_model_version"): card["rating_model_version"] = int(game["rating_model_version"])
-		if game.has("mvp_id"): card["mvp_id"]=str(game["mvp_id"])
 		var order := Snapshot.round_order({"round_order":game.get("round_order",""),"our_score":card["our_score"],"enemy_score":card["enemy_score"]})
 		if not order.is_empty(): card["round_order"]=order
 	return card

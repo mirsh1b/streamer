@@ -78,15 +78,14 @@ static func _metric(parent: Control, title: String, value: String, subtitle: Str
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 static func _valid_number(value: Variant) -> bool:
-	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0
+	return Rating.valid_number(value)
 
 static func _count(row: Dictionary,key: String) -> String:
 	return str(int(row[key])) if _counter(row,key,1000000000.0) else "—"
 
 # UI validation only. Never repair or recalculate an old recorded score.
 static func version(row: Dictionary) -> int:
-	var raw: Variant=row.get("rating_model_version",1)
-	return int(raw) if _valid_number(raw) and float(raw) in [1.0,2.0] else 0
+	return Rating.recorded_version(row)
 
 static func round_count(row: Dictionary, known: int=0) -> int:
 	if known>0: return known
@@ -106,16 +105,29 @@ static func evidence(row: Dictionary, rounds: int) -> Array:
 
 # An explicit frozen MVP takes precedence. Tied legacy records do not invent one.
 static func best_recorded(card: Dictionary) -> Dictionary:
+	var board: Variant=card.get("scoreboard",[])
+	if not board is Array: return {}
 	var winner: Dictionary={}
 	var tied:=false
+	var complete:=true
 	var recorded:=str(card.get("mvp_id",""))
-	for raw in card.get("scoreboard",[]):
-		if not raw is Dictionary or not _valid_number(raw.get("rating")): continue
-		if not recorded.is_empty() and str(raw.get("id",""))==recorded: return raw
+	for raw in board:
+		if not raw is Dictionary or not _valid_number(raw.get("rating")) or not raw.get("id") is String or str(raw["id"]).is_empty():
+			complete=false
+			continue
+		if not recorded.is_empty() and str(raw["id"])==recorded: return raw
 		if winner.is_empty() or float(raw["rating"])>float(winner["rating"]):
 			winner=raw;tied=false
 		elif float(raw["rating"])==float(winner["rating"]): tied=true
-	return {} if tied else winner
+	# Do not replace an unavailable recorded MVP with another player, or infer
+	# an award from an incomplete scoreboard.
+	return {} if not recorded.is_empty() or tied or not complete else winner
+
+static func match_mvp_index(result: Dictionary, players: int, rounds: int) -> int:
+	var raw: Variant=result.get("mvp_index")
+	if rounds<=0 or players<=0 or not Rating.valid_count(raw,float(players-1)): return -1
+	if result.has("mvp") and (not result["mvp"] is String or str(result["mvp"]).is_empty()): return -1
+	return int(raw)
 
 static func _scale(parent: Control,value: float,tint: Color) -> void:
 	var rail:=Control.new()
