@@ -10,6 +10,8 @@ on:
       - 'scripts/matchroom_layout.gd'
       - 'scripts/faceit_profile_hud.gd'
       - 'tests/ui_surface_polish_test.gd'
+      - 'scripts/ui_match_odds.gd'
+      - 'tests/ui_match_odds_test.gd'
       - 'scripts/club_market_ui.gd'
       - 'scripts/tournament_ui.gd'
       - 'scripts/cyber_career_ui.gd'
@@ -53,6 +55,8 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:' test-output/compact-import.log; then exit 1; fi
           timeout 30s godot --headless --path . --script res://tests/ui_surface_polish_test.gd 2>&1 | tee test-output/compact-surface.log
           grep -F 'PASS: shared visual finishes' test-output/compact-surface.log
+          timeout 30s godot --headless --path . --script res://tests/ui_match_odds_test.gd 2>&1 | tee test-output/compact-match-odds.log
+          grep -F 'PASS: real pre-match Elo estimate' test-output/compact-match-odds.log
           timeout 300s xvfb-run -a -s '-screen 0 1920x1080x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/compact_workspace_test.gd 2>&1 | tee test-output/compact-layout.log
           grep -F 'PASS: compact workspace navigation' test-output/compact-layout.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/compact-layout.log; then exit 1; fi
