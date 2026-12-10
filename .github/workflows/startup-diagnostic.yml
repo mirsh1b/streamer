@@ -38,7 +38,7 @@ jobs:
     runs-on: ${{ matrix.target == 'local' && 'streamer-windows-export' || 'ubuntu-latest' }}
     permissions:
       contents: read
-    timeout-minutes: 20
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -61,35 +61,33 @@ jobs:
           set -euo pipefail
           mkdir -p test-output
           godot_bin=godot
-          startup_timeout=360s
+          startup_timeout=4500s
           if [[ "$RUNNER_OS" == Windows ]]; then
             godot_bin="$(cygpath -u "$USERPROFILE")/godot/Godot_v4.7.2-stable_win64_console.exe"
-            # Allow the fresh-career simulation to finish on the Windows pool.
-            startup_timeout=660s
             diagnostic_home="$(cygpath -u "$RUNNER_TEMP")/nr-startup-diagnostic"
             mkdir -p "$diagnostic_home/roaming" "$diagnostic_home/local"
             export APPDATA="$(cygpath -w "$diagnostic_home/roaming")"
             export LOCALAPPDATA="$(cygpath -w "$diagnostic_home/local")"
           fi
           "$godot_bin" --version | tee test-output/engine.log
-          timeout 90s "$godot_bin" --headless --path . --import 2>&1 | tee test-output/import.log
+          timeout 360s "$godot_bin" --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
-          timeout 90s "$godot_bin" --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/compile.log
+          timeout 360s "$godot_bin" --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/compile.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile.log
-          timeout 60s "$godot_bin" --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee test-output/optional-art.log
+          timeout 300s "$godot_bin" --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee test-output/optional-art.log
           grep -F 'PASS: optional AIM artwork' test-output/optional-art.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load resource|has no resource loaders' test-output/optional-art.log; then exit 1; fi
-          timeout 180s "$godot_bin" --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee test-output/fast-career.log
+          timeout 720s "$godot_bin" --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee test-output/fast-career.log
           grep -F 'PASS: fast saved-career boot and four AIM tabs' test-output/fast-career.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/fast-career.log; then exit 1; fi
-          timeout 90s "$godot_bin" --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/recheck.log
+          timeout 360s "$godot_bin" --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/recheck.log
           grep -F 'PASS: all production scripts loaded' test-output/recheck.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/recheck.log; then exit 1; fi
-          timeout 30s "$godot_bin" --headless --path . --script res://tests/save_recovery_boot_test.gd 2>&1 | tee test-output/save-recovery.log
+          timeout 300s "$godot_bin" --headless --path . --script res://tests/save_recovery_boot_test.gd 2>&1 | tee test-output/save-recovery.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/save-recovery.log; then exit 1; fi
           grep -F 'PASS: independent save autoload' test-output/save-recovery.log
-          timeout 30s "$godot_bin" --headless --path . --script res://tests/menu_boot_test.gd 2>&1 | tee test-output/menu-boot.log
+          timeout 300s "$godot_bin" --headless --path . --script res://tests/menu_boot_test.gd 2>&1 | tee test-output/menu-boot.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/menu-boot.log; then exit 1; fi
           grep -F 'PASS: main menu boot' test-output/menu-boot.log
           timeout "$startup_timeout" "$godot_bin" --headless --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log

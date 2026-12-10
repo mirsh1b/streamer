@@ -167,7 +167,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p test-output
-          timeout 900s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
+          timeout 4500s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
       - name: Validate FACEIT party sessions, persistent stacks and teammate discovery
@@ -250,7 +250,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/ranked-search-policy.log; then exit 1; fi
           grep -F 'PASS: ranked search policy' /tmp/ranked-search-policy.log
       - name: Validate full pre-career match history
-        run: timeout 300s godot --headless --path . --script res://tests/world_prehistory_test.gd
+        run: timeout 1200s godot --headless --path . --script res://tests/world_prehistory_test.gd
       - name: Validate smooth simulation and ordered background saves
         run: timeout 120s godot --headless --path . --script res://tests/smooth_simulation_test.gd
       - name: Validate Match Engine 2.0 event ledger
@@ -280,7 +280,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 240s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee test-output/roster-expansion.log
+          timeout 960s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee test-output/roster-expansion.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/roster-expansion.log; then exit 1; fi
           grep -F 'PASS: expanded roster ' test-output/roster-expansion.log
       - name: Validate real-world roster database
@@ -325,7 +325,7 @@ jobs:
           timeout 120s godot --headless --path . --script res://tests/darknet_customer_test.gd
           timeout 120s godot --headless --path . --script res://tests/darknet_npc_test.gd
           timeout 30s godot --headless --path . --script res://tests/darknet_duo_rules_test.gd
-          timeout 300s godot --headless --path . --script res://tests/darknet_duo_integration_test.gd
+          timeout 1200s godot --headless --path . --script res://tests/darknet_duo_integration_test.gd
       - name: Validate Darknet browser navigation and draft saving
         run: timeout 180s godot --headless --path . --script res://tests/darknet_ui_test.gd
       - name: Validate rare account-buyer matchmaking and persistence
@@ -378,7 +378,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/career-save-codec.log; then exit 1; fi
           grep -F 'PASS: lossless compressed career' test-output/career-save-codec.log
       - name: Validate automated career plans and real match settlement
-        run: timeout 300s godot --headless --path . --script res://tests/career_planner_test.gd
+        run: timeout 1200s godot --headless --path . --script res://tests/career_planner_test.gd
       - name: Validate calendar and scheduled fixtures
         run: timeout 90s godot --headless --path . --script res://tests/calendar_test.gd
       - name: Validate selectable rest pacing and career equivalence

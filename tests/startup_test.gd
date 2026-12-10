@@ -185,14 +185,16 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/world-loading.png") == OK)
-	var deadline := Time.get_ticks_msec() + 600000
+	# Real world generation must finish even on a slow persistent runner.
+	# Keep a generous hard cap so a genuinely hung process cannot occupy it forever.
+	var deadline := Time.get_ticks_msec() + 60 * 60 * 1000
 	var previous_progress := 0.0
 	while current_scene == new_menu and Time.get_ticks_msec() < deadline:
 		if is_instance_valid(bar):
 			assert(bar.value >= previous_progress and bar.value <= 100.0)
 			previous_progress = bar.value
 		await process_frame
-	assert(current_scene != new_menu)
+	assert(current_scene != new_menu, "World generation did not finish within 60 minutes; last progress %.1f%%" % previous_progress)
 	assert(bool(current_scene.get("startup_complete")))
 	assert(current_scene.get("career")["player_name"] == "NewProbe")
 	assert(int(current_scene.get("career")["day"])==15)

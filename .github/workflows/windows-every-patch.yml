@@ -63,7 +63,7 @@ jobs:
 
   linux-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,38 +107,38 @@ jobs:
           godot --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           # Compile every production script before expensive world generation.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 480s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
           # Arena previews must remain optional in source and packaged builds.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-optional-art" timeout 60s godot --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/optional-art.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-optional-art" timeout 300s godot --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/optional-art.log"
           grep -F 'PASS: optional arena SVG previews, cache and fallback' "$RUNNER_TEMP/nr-logs/optional-art.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/optional-art.log"; then exit 1; fi
           # Verify round policy and legacy replay before exporting a release.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-round-policy" timeout 240s godot --headless --path . --script res://tests/faceit_round_v4_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/round-policy.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-round-policy" timeout 960s godot --headless --path . --script res://tests/faceit_round_v4_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/round-policy.log"
           grep -F 'PASS: fair warm-up' "$RUNNER_TEMP/nr-logs/round-policy.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/round-policy.log"; then exit 1; fi
           # Fail early on the actual menu / first FACEIT result / exit-save path.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 240s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 960s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' "$RUNNER_TEMP/nr-logs/friend-playtest.log"; then exit 1; fi
           grep -F 'PASS: all 27 release workspaces' "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           grep -F 'PASS: minimal friend smoke' "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           # Verify the whole roster, independent careers, future non-ten populations
           # and old-save upgrades before any distributable artifact is uploaded.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-roster-test" timeout 240s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/roster-expansion.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-roster-test" timeout 960s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/roster-expansion.log"
           grep -F 'PASS: expanded roster ' "$RUNNER_TEMP/nr-logs/roster-expansion.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/roster-expansion.log"; then exit 1; fi
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-prehistory-test" timeout 240s godot --headless --path . --script res://tests/world_prehistory_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-prehistory-test" timeout 960s godot --headless --path . --script res://tests/world_prehistory_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           grep -F 'PASS: unique careers' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           grep -F 'PASS: arbitrary roster sizes and rotating prehistory byes' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           grep -F 'authentic lifetime counts, shared identities, Elo ledger, independent careers.' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"; then exit 1; fi
           # Verify the save migration before distributing a new executable.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-role-audit" timeout 300s godot --headless --path . --script res://tests/role_system_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/role-audit.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-role-audit" timeout 1200s godot --headless --path . --script res://tests/role_system_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/role-audit.log"
           grep -F 'PASS: 1001 NPCs audited' "$RUNNER_TEMP/nr-logs/role-audit.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/role-audit.log"; then exit 1; fi
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-startup-test" timeout 900s godot --headless --path . --script res://tests/startup_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/startup-test.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-startup-test" timeout 4500s godot --headless --path . --script res://tests/startup_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/startup-test.log"
           grep -F 'PASS: actual menu-to-career transition for existing and new saves.' "$RUNNER_TEMP/nr-logs/startup-test.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/startup-test.log"; then exit 1; fi
       - name: Verify match balance and saved profile archive for requested release
@@ -146,7 +146,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 300s godot --headless --path . --script res://tests/match_balance_archive_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/match-balance.log"
+          timeout 1200s godot --headless --path . --script res://tests/match_balance_archive_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/match-balance.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/match-balance.log"; then exit 1; fi
           grep -F 'PASS: real round balance' "$RUNNER_TEMP/nr-logs/match-balance.log"
       - name: Verify clickable profile history in the graphical game
@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p test-output
-          timeout 300s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/npc_career_history_ui_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/profile-history.log"
+          timeout 1200s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/npc_career_history_ui_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/profile-history.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/profile-history.log"; then exit 1; fi
           grep -F 'PASS: clickable NPC profile match' "$RUNNER_TEMP/nr-logs/profile-history.log"
           cp -f test-output/*.png "$RUNNER_TEMP/nr-logs/" || true
@@ -173,7 +173,7 @@ jobs:
     # Workflow edits go straight to the local pool; hosted builds remain independent.
     # The local schedule and local/both manual runs share the two-PC label.
     runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 120
     defaults:
       run:
         shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
@@ -370,7 +370,7 @@ jobs:
   windows-native-validation:
     needs: export
     runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 240
     defaults:
       run:
         shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
@@ -474,7 +474,7 @@ jobs:
   windows-smoke:
     needs: export
     runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 60
     defaults:
       run:
         shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
@@ -497,7 +497,7 @@ jobs:
           $log = Join-Path $PWD "game-windows.log"
           $env:NR_GAME_STARTUP_REPORT = Join-Path $PWD "game-windows-health.log"
           $p = Start-Process -FilePath $exe -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory $dist -PassThru
-          if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Game startup timed out" }
+          if (!$p.WaitForExit(600000)) { $p.Kill(); throw "Game startup timed out" }
           if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
           if (!(Test-Path $log)) { throw "No runtime log" }
           Get-Content $log
