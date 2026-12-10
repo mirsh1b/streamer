@@ -513,7 +513,7 @@ func _start_create(slot: int) -> void:
 		return
 	selected_slot = slot
 	creation_role = "ENTRY"
-	creation_world_days = WorldTask.DAYS
+	creation_world_days = WorldTask.TEST_DAYS if OS.has_feature("headless") or DisplayServer.get_name() == "headless" else WorldTask.DAYS
 	creation_portrait = 0
 	status = ""
 	_show_view("CREATE")
@@ -589,8 +589,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	timeline.add_theme_stylebox_override("background", _style(BG, LINE, 4))
 	timeline.add_theme_stylebox_override("fill", _style(LIME, LIME, 4))
 	preview.add_child(timeline)
-	var names_ru := ["Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
-	var names_en := ["Quick start", "Standard", "Month", "Season", "Full year"]
+	var names_ru := ["Минимальная история", "Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
+	var names_en := ["Minimal history", "Quick start", "Standard", "Month", "Season", "Full year"]
 	var refresh := func():
 		day_label.text = ("Начало: день %d" if ru else "Start: day %d") % (creation_world_days + 1)
 		timeline.value = creation_world_days
@@ -622,7 +622,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		button.add_child(stack)
 		var index_label := _label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY", 11, MUTED)
 		stack.add_child(index_label)
-		var number := _label(("%d дней" if ru else "%d days") % days, 24, TEXT)
+		var number := _label(("1 день" if ru else "1 day") if days == 1 else (("%d дней" if ru else "%d days") % days), 24, TEXT)
 		stack.add_child(number)
 		var name_label := _label(names_ru[i] if ru else names_en[i], 13, MUTED, true)
 		stack.add_child(name_label)
