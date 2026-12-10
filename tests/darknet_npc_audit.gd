@@ -29,6 +29,7 @@ func _run()->void:
 	var seen_duos: Dictionary={}
 	var outcomes: Dictionary={}
 	var seen_closed: Dictionary={}
+	var social_maps:=0
 	var saver:=Save.new()
 	saver.set("save_path","user://darknet_npc_audit.json")
 	for day in range(1,days+1):
@@ -42,7 +43,7 @@ func _run()->void:
 		for active in state["npc_active"].values():
 			if not str(active.get("helper","")).is_empty(): seen_duos[str(active["id"])]=true
 		for row in state["npc_history"]:
-			var key:=str(row["id"])+"/"+str(row.get("closed",0))
+			var key:=str(row["id"])+"/"+str(int(row.get("closed",0)))
 			if seen_closed.has(key): continue
 			seen_closed[key]=true
 			var status:=str(row["status"])
@@ -102,6 +103,28 @@ func _run()->void:
 			var job:=Batch.job(group.slice(0,5),group.slice(5,10),"MIRAGE",day*7919+j*53)
 			job["lobby"]["party_groups"]=[] if members.is_empty() else [members]
 			engine_jobs.append(job)
+		# Add ordinary social matches, not synthetic friendships, so the
+		# focused economy run actually develops future collaboration partners.
+		var free_players:=pool.filter(func(p):return not used.has(Accounts.owner_id(str(p["id"]))) and not Duo.loan(p))
+		var rng_social:=RandomNumberGenerator.new()
+		rng_social.seed=day*4099
+		var proposals:=Parties.form(free_players,day,1080,c)
+		var social_party:=Parties.take(proposals,free_players,3,rng_social)
+		if social_party.size()>=2:
+			var group: Array=social_party.duplicate()
+			var center:=int(group[0]["elo"])
+			free_players.sort_custom(func(a,b):return absi(int(a["elo"])-center)<absi(int(b["elo"])-center))
+			for p in free_players:
+				if p in group: continue
+				group.append(p)
+				if group.size()==10: break
+			if group.size()==10:
+				var members:=Parties.ids(social_party)
+				var balanced:=Parties.balance(group,members)
+				var social_job:=Batch.job(balanced[0],balanced[1],"MIRAGE",day*4099)
+				social_job["lobby"]["party_groups"]=[members]
+				engine_jobs.append(social_job)
+				social_maps+=1
 		var batch:=Batch.new()
 		if not engine_jobs.is_empty():
 			var results:=batch.run(engine_jobs,true,true)
@@ -132,7 +155,7 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"outcomes":outcomes,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")

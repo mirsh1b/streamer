@@ -471,6 +471,8 @@ func _boost() -> void:
 	var box := _box(root_body)
 	var s := Service.state(c)
 	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
+	var tracked:=int(s.get("work_maps",0))
+	if tracked>0: _label(box,trn("Учтено матчей: %d · Раундов: %d (с этого обновления)","Tracked maps: %d · Rounds: %d (since this update)")%[tracked,int(s.get("work_rounds",0))],13,MUTED)
 	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 14–28 дней, комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 14–28 days, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
 	_label(box,trn("NPC: %d в работе · %d в дуо · %d выполнено · %d сорвано","NPC: %d active · %d duo · %d completed · %d failed")%[s["npc_active"].size(),s["npc_helpers"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
 	var active: Dictionary=s["active"]

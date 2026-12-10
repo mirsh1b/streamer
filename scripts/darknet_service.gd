@@ -26,7 +26,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("npc_history") is Array: s["npc_history"] = []
 	for key in ["npc_paid", "npc_fees", "npc_completed", "npc_failed", "npc_accepted"]:
 		if not s.has(key): s[key] = 0
-	for key in ["earned", "fees", "completed", "cancelled"]:
+	for key in ["earned", "fees", "completed", "cancelled", "work_maps", "work_rounds", "work_minutes"]:
 		if not s.has(key): s[key] = 0
 	c["darknet_service"] = s
 	return s
@@ -305,7 +305,11 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if not active.has("completed_maps"):
 		active["completed_maps"]=maxi(0,int(c.get("matches",0))-int(active.get("start_matches",0))-1)
 		active["net_match_delta"]=int(c.get("elo",650))-int(active["start"])-int(result.get("elo_delta",0))
-	Terms.record(active,str(result.get("profile_match_id","")),int(result.get("elo_delta",0)),int(c.get("elo",650)),int(c.get("day",1)),MIN_MAPS)
+	if Terms.record(active,str(result.get("profile_match_id","")),int(result.get("elo_delta",0)),int(c.get("elo",650)),int(c.get("day",1)),MIN_MAPS):
+		var totals:=state(c)
+		totals["work_maps"]=int(totals["work_maps"])+1
+		var rounds: Array=result.get("rounds",[])
+		totals["work_rounds"]=int(totals["work_rounds"])+rounds.size()
 
 static func close(c: Dictionary, claim: bool) -> bool:
 	var s := state(c)
@@ -315,7 +319,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	var p := progress(c)
 	if p.get("status")=="MISSING" or (claim and p.get("status")!="READY"): return false
 	var client := str(active["client"])
-	if actual_busy(c,client): return false
+	if actual_busy(c,client) or (not str(active.get("helper","")).is_empty() and actual_busy(c,str(active["helper"]))): return false
 	var a := Trade.find(c,"you",str(active["uid"]))
 	var customer := Trade.person(c,client)
 	var refund := Wallet.wallet(c,client)
@@ -457,10 +461,13 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var friends: bool=parties.friends(lead,p) and parties.friends(p,lead)
 	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
 	var known_teammate: bool=parties.compatible(lead,p,bond) and parties.compatible(p,lead,reverse) and mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55
-	if not friends and not known_teammate: return false
+	var familiar:=friends or known_teammate
+	# A real worker may accept a first paid collaboration, without granting
+	# friendship or inventing shared games. Hostile contacts never qualify.
+	if not familiar and (not worker_allowed(c,p,day) or not parties.compatible(lead,p,bond) or not parties.compatible(p,lead,reverse)): return false
 	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
 	var available:=int(Market.funds(c,helper)["available"])
-	var chance:=clampi(trust-(25 if available>=250 else 5),10,85)
+	var chance:=clampi(trust-(25 if available>=250 else 5),10,85) if familiar else clampi(20+floori(float(rating(s,executor))/5.0)-(10 if available>=250 else 0),10,40)
 	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<chance
 
 static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array) -> String:
@@ -475,6 +482,13 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 	for w in workers:
 		var helper:=str(w["id"])
 		if known.has(helper) and helper_allowed(c,offer,executor,helper,day): return helper
+	# Only actual, willing marketplace workers may be introduced to strangers.
+	# The cheap rating check avoids full relationship evaluation for the roster.
+	for w in workers:
+		var helper:=str(w["id"])
+		if known.has(helper) or absi(int(w.get("elo",100000))-int(offer["start"]))>Duo.MAX_GAP: continue
+		if not bool(w.get("worker",false)): continue
+		if helper_allowed(c,offer,executor,helper,day): return helper
 	return ""
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="") -> bool:
@@ -691,8 +705,9 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		if id in [str(human.get("client","")),str(human.get("helper",""))] or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: continue
 		# Cheap candidate list; helper_allowed performs full validation only
 		# on known teammates. A helper does not need a free rental slot.
-		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id})
-		if not worker_allowed(c,p,day) or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
+		var willing:=worker_allowed(c,p,day)
+		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
+		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
 		workers.append({"id":id,"ability":Balance.skill_elo(float(p.get("skill",34.0))),"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
 	# At most two assignments per day. Competition consumes the same offers
