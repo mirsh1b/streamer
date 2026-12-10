@@ -30,9 +30,10 @@ static func label(parent: Control, value: String, px: int, tint: Color, expand: 
 	l.text=value
 	l.add_theme_font_size_override("font_size",px)
 	l.add_theme_color_override("font_color",tint)
-	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	if expand: l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if expand:
+		l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(l)
 	return l
 
