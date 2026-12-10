@@ -9,14 +9,14 @@ func _persist(c: Dictionary) -> bool:
 func _reject(_c: Dictionary) -> bool:
 	return false
 func _initialize() -> void:
-	var c := {"player_name":"QA","day":21,"elo":2350,"matches":20,"pro_career":{"balance":200},"faceit_players":[{"id":"npc_0999","name":"Secret","elo":2500,"matches":100,"history":[{"id":"npc_0999","name":"Secret","news_match":{"name":"Secret"},"kills":20,"deaths":10,"won":true,"damage":1800,"rounds":20}]}],"faceit_account_economy":{"intentions":{"npc_0999":{"kind":"SELL","account_id":"npc_0999"}}}}
+	var c := {"player_name":"QA","day":21,"elo":2350,"matches":20,"pro_career":{"balance":200},"faceit_players":[{"id":"npc_0995","name":"Secret","elo":2500,"matches":100,"history":[{"id":"npc_0995","name":"Secret","news_match":{"name":"Secret"},"kills":20,"deaths":10,"won":true,"damage":1800,"rounds":20}]}],"faceit_account_economy":{"intentions":{"npc_0995":{"kind":"SELL","account_id":"npc_0995"}}}}
 	Accounts.state(c)
 	var owned := Data.own_accounts(c)
 	assert(owned.size()==1 and int(owned[0]["elo"])==2350)
-	assert(Trade.publish(c,"npc_0999",Trade.slot_uid(c,"npc_0999","npc_0999"),1000,21))
+	assert(Trade.publish(c,"npc_0995",Trade.slot_uid(c,"npc_0995","npc_0995"),1000,21))
 	var offers := Data.offers(c)
 	assert(offers.size()==1 and offers[0]["seller"]!= "Secret")
-	assert(not JSON.stringify(offers).contains("npc_0999") and not JSON.stringify(offers).contains("Secret"))
+	assert(not JSON.stringify(offers).contains("npc_0995") and not JSON.stringify(offers).contains("Secret"))
 	assert(Data.metrics(offers[0]["history"])["kd"]=="2.00")
 	assert(Data.metrics(offers[0]["history"])["adr"]=="90.0")
 	assert(Data.boost_quote(650,750)==3)
