@@ -372,7 +372,7 @@ static func _reprice(s: Dictionary,day: int) -> void:
 	s["flow"].clear()
 	s["price_day"] = day
 
-static func advance(c: Dictionary,day: int) -> void:
+static func advance(c: Dictionary,day: int,tree: SceneTree = null) -> void:
 	var s := state(c)
 	if day<=int(s.get("finance_day",s.get("price_day",0))): return
 	var active := {}
@@ -381,7 +381,11 @@ static func advance(c: Dictionary,day: int) -> void:
 			active[str(p["id"])] = p
 	var listing_index := Peer.index(s,active,day,func(market,finance,key,today,owner): return _npc_sell(market,finance,key,today,owner))
 	var finances: Array = []
+	var slice_started := Time.get_ticks_usec()
 	for owner in active:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		var p: Dictionary = active[owner]
 		var f := _seed(c,s,p,day-1)
 		finances.append(f)
@@ -394,11 +398,17 @@ static func advance(c: Dictionary,day: int) -> void:
 				var rng := _rng(str(owner),day+100000)
 				f["listing_day"] = day+7+rng.randi_range(0,7)
 				Peer.publish(s,p,f,day,rng)
+	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		await tree.process_frame
+		slice_started = Time.get_ticks_usec()
 	_reprice(s,day)
 	# All quotes exist after clearing. One lookup per active holding; retired
 	# inventories are repriced only when read, not on every future day.
 	var quotes: Dictionary = s["prices"]
 	for f in finances:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		var total := 0
 		for key in f["ids"]: total += int(quotes.get(key,0))
 		f["value"] = total

@@ -962,7 +962,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true)
 	Chemistry.record(career,result)
-	_record_party_social(career,lobby,bool(result["won"]),rng)
+	_record_party_social(career,lobby,bool(result["won"]),rng,by_id)
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
@@ -1202,8 +1202,9 @@ static func live_ids(career: Dictionary) -> Array:
 	return ids
 
 
-static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator) -> void:
-	var by_id := Life.index(career)
+static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, by_id: Dictionary) -> void:
+	# The settlement already indexed the active roster. Reuse it for both
+	# social passes, including aliases resolved to their owner.
 	var teams := [[],[]]
 	for side in range(2):
 		for row in lobby.get("ours" if side==0 else "theirs",[]):
@@ -1212,7 +1213,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 				teams[side].append(by_id[id])
 	if not teams[0].is_empty() and not teams[1].is_empty():
 		Life.social_match(teams[0],teams[1],won,rng,career)
-	Life.party_match(career,lobby,won,rng)
+	Life.party_match(career,lobby,won,rng,by_id)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
@@ -1261,6 +1262,6 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	var social_rng := RandomNumberGenerator.new()
 	social_rng.seed = int(result.get("seed",day*739391))
 	Chemistry.record(career,result,day)
-	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng)
+	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id)
 	Moderation.observe_result(career, result, false)
 	return true

@@ -262,12 +262,16 @@ static func party_match(c: Dictionary, lobby: Dictionary, won: bool, rng: Random
 
 # Sparse, deterministic social activity. Preserve close friendships and let
 # acquaintances slowly grow or former friends reconcile after cooling down.
-static func social_day(c: Dictionary, day: int) -> void:
+static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, tree: SceneTree = null) -> void:
 	var rng := _rng("npc-friendships-v2-%d" % day)
-	var by_id := index(c)
+	var by_id := index(c) if known_players.is_empty() else known_players
 	var ordered := by_id.values()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) < int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
+	var slice_started := Time.get_ticks_usec()
 	for i in range(ordered.size()):
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		var a: Dictionary = ordered[i]
 		var life: Dictionary = a["career_life"]
 		var records: Dictionary = life.get("social_bonds",{})
@@ -421,7 +425,12 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	var occupied := {}
 	for id in excluded:
 		occupied[str(id)] = true
+	# Keep RNG order and every NPC update intact; only yield between people.
+	var slice_started := Time.get_ticks_usec()
 	for p in by_id.values():
+		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+			await tree.process_frame
+			slice_started = Time.get_ticks_usec()
 		Form.ensure(p)
 		var medical := Injuries.daily(p,day,injury_seed)
 		if not medical.is_empty():
@@ -469,8 +478,16 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			if best != p["preferred_role"]:
 				p["preferred_role"] = best
 				_note(s, p, day, "%s switched role to %s." % [p["name"], best])
+	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		await tree.process_frame
+		slice_started = Time.get_ticks_usec()
 	Market.advance(c,day)
-	SkinFinance.advance(c,day)
+	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		await tree.process_frame
+	if tree != null:
+		await SkinFinance.advance(c,day,tree)
+	else:
+		SkinFinance.advance(c,day)
 	if Generations.review(c, day, excluded) > 0:
 		SkinFinance.bootstrap(c,day)
 		by_id = index(c)
@@ -481,7 +498,11 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			await _mix_fixtures(s,by_id,day,rng,c,tree)
 		else:
 			_mix_fixtures(s,by_id,day,rng,c)
-	social_day(c,day)
+	# Retirement above is the only roster replacement; its branch rebuilds by_id.
+	if tree != null:
+		await social_day(c,day,by_id,tree)
+	else:
+		social_day(c,day,by_id)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1
 
