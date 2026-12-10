@@ -32,7 +32,7 @@ static func _metric(ui, parent: Control, heading: String, value: String, hint: S
 	label.tooltip_text=hint
 	label.mouse_filter=Control.MOUSE_FILTER_PASS
 
-static func build(ui,parent: Control,p: Dictionary) -> void:
+static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	var report := Chronicle.report(ui.career,p)
 	var root := HUD.panel(ui,parent,words(ui,"CAREER CHRONICLE / PLAYER DOSSIER","ХРОНИКА КАРЬЕРЫ / ДОСЬЕ ИГРОКА"),Color("#a34c25"))
 	root.name = "NPCCareerChronicle"
@@ -70,6 +70,32 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		HUD.button(ui,button,section=="OVERVIEW")
 		tabs.add_child(button)
 	_render(ui,body,report,id,"OVERVIEW",0)
+	return report
+
+static func highlights(ui,parent: Control,report: Dictionary) -> void:
+	var card:=HUD.panel(ui,parent,words(ui,"ARCHIVE / BEST MATCH","АРХИВ / ЛУЧШИЙ МАТЧ"),Color("#465c65"))
+	card.name="CareerBestMatchHud"
+	var best: Array=report.get("best",[])
+	if best.is_empty():
+		line(ui,card,words(ui,"No rated match recorded yet.","Пока нет записанных матчей с рейтингом."),MUTED,12)
+		return
+	var entry: Dictionary=best[0]
+	var identity:=HBoxContainer.new()
+	card.add_child(identity)
+	var map_name:=str(entry.get("map",""))
+	if map_name in Art.MAPS: identity.add_child(Art.view(Art.map_art(map_name),Vector2(66,42)))
+	var title:=VBoxContainer.new()
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_child(title)
+	line(ui,title,map_name if not map_name.is_empty() else words(ui,"Match","Матч"),INK,16,true)
+	line(ui,title,str(entry.get("source",""))+" · "+str(entry.get("score","")),MUTED,12)
+	var metrics:=HFlowContainer.new()
+	metrics.add_theme_constant_override("h_separation",10)
+	card.add_child(metrics)
+	_metric(ui,metrics,"RATING","%.2f"%float(entry["rating"]))
+	_metric(ui,metrics,"K/D/A","%d/%d/%d"%[int(entry["kills"]),int(entry["deaths"]),int(entry["assists"])])
+	if int(entry.get("day",-999999))!=-999999:
+		line(ui,card,words(ui,"Recorded day %d","Запись: день %d")%int(entry["day"]),MUTED,11)
 
 static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int) -> void:
 	var tabs: Node=body.get_parent().get_child(body.get_index()-1)
