@@ -1138,16 +1138,16 @@ static func profile(ui) -> void:
 					activity_card.add_child(ui._label(ui._t(today),12,GREEN,true))
 				var window := Activity.schedule(person,day)
 				if group=="ATHLETE" and Accounts.owner_id(id)==id:
-				activity_card.add_child(ui._label(ui._t(str(Activity.Athlete.config(person)["sport"]))+" · "+ui._t(Activity.Athlete.day_kind(person,day)),13,GREEN,true))
-				for offset in range(7):
-					var d := day+offset
-					var w := Activity.schedule(person,d)
-					var hours := "%02d:%02d–%02d:%02d"%[floori(float(w.x)/60.0),w.x%60,floori(float(w.y)/60.0),w.y%60] if w!=Vector2i.ZERO else "—"
-					var line: Label = ui._label("%s %d · %s · %s"%[ui._t("DAY"),d,ui._t(Activity.Athlete.day_kind(person,d)),hours],12,MUTED,false)
-					line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					activity_card.add_child(line)
-			else:
-				activity_card.add_child(ui._label("%s %02d:%02d–%02d:%02d" % [ui._t("QUEUE WINDOW"),floori(float(window.x)/60.0),window.x%60,floori(float(window.y)/60.0),window.y%60],12,MUTED,false))
+					activity_card.add_child(ui._label(ui._t(str(Activity.Athlete.config(person)["sport"]))+" · "+ui._t(Activity.Athlete.day_kind(person,day)),13,GREEN,true))
+					for offset in range(7):
+						var d := day+offset
+						var w := Activity.schedule(person,d)
+						var hours := "%02d:%02d–%02d:%02d"%[floori(float(w.x)/60.0),w.x%60,floori(float(w.y)/60.0),w.y%60] if w!=Vector2i.ZERO else "—"
+						var line: Label = ui._label("%s %d · %s · %s"%[ui._t("DAY"),d,ui._t(Activity.Athlete.day_kind(person,d)),hours],12,MUTED,false)
+						line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+						activity_card.add_child(line)
+				else:
+					activity_card.add_child(ui._label("%s %02d:%02d–%02d:%02d" % [ui._t("QUEUE WINDOW"),floori(float(window.x)/60.0),window.x%60,floori(float(window.y)/60.0),window.y%60],12,MUTED,false))
 			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
 			follow.disabled = ui.match_busy or ui.activity_busy
 			activity_card.add_child(follow)
