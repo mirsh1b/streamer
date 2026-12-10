@@ -61,7 +61,9 @@ static func tilt_strength(p: Dictionary, day: int) -> float:
 	if str(state.get("reaction",""))!="CHASE" or day>int(state.get("until",0)): return 0.0
 	var consistency := clampf(float(p.get("development",{}).get("consistency",60.0)),0.0,100.0)
 	var losses := clampf(float(state.get("losses",3)),3.0,8.0)
-	return clampf(0.35+(losses-3.0)*0.10+(100.0-consistency)*0.003,0.0,1.0)
+	var experience := clampf(float(p.get("matches",0))/1000.0,0.0,1.0)
+	var temperament := float(posmod((str(p.get("id",""))+"/tilt-temperament").hash(),101))/100.0
+	return clampf(0.35+(losses-3.0)*0.10+(100.0-consistency)*0.003+temperament*0.15-experience*0.15-float(state.get("recovery_wins",0))*0.25,0.05,1.0)
 
 static func sleep_penalty(state: Dictionary) -> float:
 	return clampf(float(state.get("sleep_debt",0.0)),0.0,12.0)
