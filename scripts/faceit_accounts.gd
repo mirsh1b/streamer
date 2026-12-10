@@ -2,6 +2,7 @@ extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
 
 const Schema = preload("res://scripts/save_schema.gd")
+const DetailStats = preload("res://scripts/faceit_account_statistics.gd")
 const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
 const AccountMarket = preload("res://scripts/faceit_account_market.gd")

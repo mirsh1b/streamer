@@ -910,6 +910,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		profile["peak_elo"] = maxi(int(profile["peak_elo"]), int(profile["elo"]))
 	Accounts.record_result(profile,bool(entry.get("won",false)))
 	profile["matches"] = int(profile["matches"]) + 1
+	Accounts.DetailStats.record_match(profile,entry,delta)
 	if profile.has("faceit_account_payload"):
 		var payload: Dictionary=profile["faceit_account_payload"]
 		var archive: Array=payload.get("history",[])

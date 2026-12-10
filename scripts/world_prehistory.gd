@@ -89,6 +89,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 			if p.has("peak_elo"):
 				p["peak_elo"] = maxi(int(p["peak_elo"]), int(p["elo"]))
 			var entry := {"id": id, "team": side, "role": row["role"], "kills": row["kills"], "deaths": row["deaths"], "assists": row["assists"], "damage": row["damage"], "headshots": row["headshots"], "kas": row["kas"], "multi": row["multi"], "rating": row["rating"], "rounds": rounds, "won": won == (side == 0), "map": result["map"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])], "elo_before": before, "elo_delta": change, "elo_after": p["elo"], "engine_version": result["engine_version"], "prehistory_id": match_id, "day": day}
+			Accounts.DetailStats.record_match(p,entry,change)
 			p["history"].append(entry)
 			while p["history"].size() > 20:
 				p["history"].pop_front()

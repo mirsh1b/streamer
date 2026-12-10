@@ -610,6 +610,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	if p.is_empty() or lead.is_empty() or not Trade.eligible(c,helper,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
 	# Low-rated acquaintances may help only on exceptional weeks as well.
 	if int(p.get("elo",650))<1500 and not worker_allowed(c,p,day): return false
+	if Work.paused(s,helper,day): return false
 	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
 	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
@@ -740,43 +741,8 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
 	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
-	if Terms.record(active,match_id,delta,int(record["elo"]),day,MIN_MAPS) and str(active["client"])=="you":
-		var rows: Array=record.get("history",[])
-		if not rows.is_empty() and str(rows[-1].get("profile_match_id",""))==match_id:
-			_update_customer_stats(record,rows[-1])
-
-static func _update_customer_stats(record: Dictionary,entry: Dictionary) -> void:
-	var payload: Dictionary=record.get("faceit_account_payload",{})
-	var stats=load("res://scripts/career_stats.gd")
-	var totals: Dictionary=stats.safe_stats(payload.get("stats_totals",{}))
-	var maps: Dictionary=payload.get("map_stats",{})
-	var map_name:=str(entry.get("map",""))
-	var bucket: Dictionary=stats.safe_stats(maps.get(map_name,{}))
-	for b in [totals,bucket]:
-		b["matches"]=int(b["matches"])+1
-		b["wins"]=int(b["wins"])+int(bool(entry.get("won",false)))
-		b["rounds"]=int(b["rounds"])+int(entry.get("rounds",0))
-		var scores:=str(entry.get("score","")).split(":")
-		if scores.size()==2 and scores[0].is_valid_int(): b["round_wins"]=int(b["round_wins"])+int(scores[0])
-		b["overtimes"]=int(b["overtimes"])+int(int(entry.get("rounds",0))>24)
-		for key in ["kills","deaths","assists","damage","headshots","multi","kas"]: b[key]=int(b[key])+int(entry.get(key,0))
-		b["rating_sum"]=float(b["rating_sum"])+float(entry.get("rating",0))
-		b["best_kills"]=maxi(int(b["best_kills"]),int(entry.get("kills",0)))
-		b["best_rating"]=maxf(float(b["best_rating"]),float(entry.get("rating",0)))
-	maps[map_name]=bucket
-	payload["stats_totals"]=totals
-	payload["map_stats"]=maps
-	payload["streak"]=(maxi(0,int(payload.get("streak",0)))+1) if bool(entry.get("won",false)) else (mini(0,int(payload.get("streak",0)))-1)
-	var archive: Array=payload.get("match_archive",[])
-	var brief:=entry.duplicate(true)
-	brief["number"]=record["matches"]
-	brief["elo"]=record["elo"]
-	brief["delta"]=entry.get("elo_delta",0)
-	brief["adr"]=float(entry.get("damage",0))/maxf(1.0,float(entry.get("rounds",0)))
-	brief["opponent"]=""
-	archive.append(brief)
-	payload["match_archive"]=archive.slice(maxi(0,archive.size()-200))
-	record["faceit_account_payload"]=payload
+	# Account statistics are recorded once by the common match settlement.
+	Terms.record(active,match_id,delta,int(record["elo"]),day,MIN_MAPS)
 
 static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false) -> bool:
 	var s := state(c)

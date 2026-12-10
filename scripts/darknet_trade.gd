@@ -56,6 +56,7 @@ static func _payload(record: Dictionary) -> Dictionary:
 	var totals:=Accounts.result_totals(record)
 	data["wins"]=totals["wins"]
 	data["losses"]=totals["losses"]
+	data.merge(Accounts.DetailStats.snapshot(record).duplicate(true),true)
 	return data
 
 static func inventory(c: Dictionary, owner: String) -> Array:
@@ -130,6 +131,7 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	p["faceit_name"]=a["name"]
 	p["faceit_account_created"]=a["created"]
 	p.erase("faceit_result_totals")
+	p.erase("faceit_detailed_stats")
 	p["faceit_account_payload"]=data.duplicate(true)
 	p["elo"]=int(data.get("elo",650))
 	p["matches"]=int(data.get("matches",0))
@@ -173,6 +175,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p.erase("faceit_account_uid")
 		p.erase("faceit_account_payload")
 		p.erase("faceit_result_totals")
+		p.erase("faceit_detailed_stats")
 		p.erase("faceit_name")
 		p["elo"]=650 # compatibility placeholder, never enters ranked play
 		p["matches"]=0

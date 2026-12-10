@@ -71,7 +71,7 @@ static func offers(c: Dictionary) -> Array:
 		# Legacy NPC identity and main account share a name; mask this until transfer.
 		if owner!="you" and nickname==str(Trade.person(c,owner).get("name","")):
 			nickname=nickname.left(2)+"•••"
-		result.append({"lot":Trade.public_lot(row),"seller":alias(owner),"name":nickname,"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"created":int(a["created"]),"history":public_history(data.get("faceit_history",[])),"price":int(row["price"]),"own":owner=="you","available":not Trade.busy(c,owner),"listed":int(row["day"])})
+		result.append({"lot":Trade.public_lot(row),"seller":alias(owner),"name":nickname,"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"wins":int(data.get("wins",0)),"losses":int(data.get("losses",0)),"created":int(a["created"]),"history":public_history(data.get("faceit_history",[])),"price":int(row["price"]),"own":owner=="you","available":not Trade.busy(c,owner),"listed":int(row["day"])})
 	result.sort_custom(func(a: Dictionary,b: Dictionary):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["lot"])<str(b["lot"]))
 	return result
 
