@@ -3186,7 +3186,7 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if label.text.length() > 32 else TextServer.AUTOWRAP_OFF
 	if strong:
-		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.15))
+		label.add_theme_font_override("font", InterfaceUI.strong_font(InterfaceUI.make_theme().default_font))
 	return label
 
 

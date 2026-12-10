@@ -76,14 +76,23 @@ static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
 	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 5))
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = color.darkened(0.48)
+	pressed.border_color = color
+	pressed.border_width_bottom = 2
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 2))
 	button.add_theme_color_override("font_color", WHITE)
 	button.add_theme_color_override("font_hover_color", WHITE)
 	button.add_theme_color_override("font_pressed_color", WHITE)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
 	var focus := BaseUI.surface(Color.TRANSPARENT,color.lightened(0.25),2)
 	focus.set_border_width_all(2)
+	focus.content_margin_left = 0
+	focus.content_margin_right = 0
+	focus.content_margin_top = 0
+	focus.content_margin_bottom = 0
 	button.add_theme_stylebox_override("focus",focus)
 
 static func width(ui) -> float:

@@ -1348,13 +1348,25 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 	# Use the workspace accent for native tabs, dialogs and tooltips too.
 	# Keep compact margins so internal pages remain usable at 720p.
 	for kind in ["TabBar", "TabContainer"]:
-		var selected := surface(raised, accent, 2)
+		var selected := surface(raised, accent, 3)
+		selected.content_margin_left = 10
+		selected.content_margin_right = 10
+		selected.content_margin_top = 5
+		selected.content_margin_bottom = 5
 		selected.set_border_width_all(0)
 		selected.border_width_bottom = 2
 		theme.set_stylebox("tab_selected", kind, selected)
-		theme.set_stylebox("tab_unselected", kind, surface(bg, edge, 2))
-		theme.set_stylebox("tab_hovered", kind, surface(raised.lightened(0.08), accent, 2))
-		theme.set_stylebox("tab_disabled", kind, surface(bg, edge.darkened(0.25), 2))
+		var inactive := selected.duplicate() as StyleBoxFlat
+		inactive.bg_color = bg
+		inactive.border_color = edge
+		inactive.border_width_bottom = 1
+		var hovered := inactive.duplicate() as StyleBoxFlat
+		hovered.bg_color = raised.lightened(0.08)
+		var disabled := inactive.duplicate() as StyleBoxFlat
+		disabled.border_color = edge.darkened(0.25)
+		theme.set_stylebox("tab_unselected", kind, inactive)
+		theme.set_stylebox("tab_hovered", kind, hovered)
+		theme.set_stylebox("tab_disabled", kind, disabled)
 		theme.set_color("font_selected_color", kind, text)
 		theme.set_color("font_unselected_color", kind, muted)
 		theme.set_color("font_hovered_color", kind, text)
@@ -1374,6 +1386,18 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 
 
 static var _shared_theme: Theme
+static var _strong_fonts: Dictionary = {}
+
+# Reuse one weighted variation per base font; no per-label font resources.
+static func strong_font(base: Font) -> Font:
+	if base == null: base = ThemeDB.fallback_font
+	var key := base.get_instance_id()
+	if not _strong_fonts.has(key):
+		var variant := FontVariation.new()
+		variant.base_font = base
+		variant.variation_embolden = 0.35
+		_strong_fonts[key] = variant
+	return _strong_fonts[key]
 
 static func make_theme() -> Theme:
 	if _shared_theme != null:
