@@ -2039,7 +2039,7 @@ func _confirm_roles() -> void:
 	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
 	room_simulator = MatchSimulator.new()
 	pending_lobby["match_start"]=Form.dm_clock(career)
-	pending_lobby["warmup_policy"]=2
+	pending_lobby["warmup_policy"]=3
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	room_simulator.interactive_incidents = true
 	_show_page("FACEIT")
