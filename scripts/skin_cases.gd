@@ -92,8 +92,28 @@ static func remaining(c: Dictionary) -> int:
 	var s: Dictionary=c.get("skin_market",{})
 	return MAX_DAILY if int(s.get("case_player_day",0))!=int(c.get("day",1)) else maxi(0,MAX_DAILY-int(s.get("case_player_count",0)))
 
-static func _main(c: Dictionary) -> bool:
-	return str(c.get("faceit_accounts",{}).get("active","main"))=="main"
+static func account_uid(c: Dictionary) -> String:
+	var accounts: Dictionary=c.get("faceit_accounts",{})
+	if accounts.is_empty(): return "faceit_you_main"
+	var active := str(accounts.get("active",""))
+	var row: Dictionary=accounts.get("own",{}).get(active,{})
+	if row.is_empty() or not bool(accounts.get("signed_in",true)): return ""
+	return str(row.get("account_uid","faceit_you_"+active))
+
+static func account_inventory(c: Dictionary) -> Array:
+	var s: Dictionary=c.get("skin_market",{})
+	var uid := account_uid(c)
+	if uid.is_empty(): return []
+	if not s.get("account_items") is Dictionary: s["account_items"]={}
+	var items: Dictionary=s["account_items"]
+	if not items.has("faceit_you_main"): items["faceit_you_main"]=s.get("own",[])
+	if not items.get(uid) is Array: items[uid]=[]
+	return items[uid]
+
+static func account_results(c: Dictionary) -> Array:
+	var s: Dictionary=c.get("skin_market",{})
+	var uid := account_uid(c)
+	return s.get("account_case_results",{}).get(uid,s.get("case_last_batch",[]) if uid=="faceit_you_main" else [])
 
 static func _roll(index: int,rng: RandomNumberGenerator) -> Dictionary:
 	_prepare()
@@ -142,12 +162,13 @@ static func open_player(c: Dictionary,index: int,expected: int) -> Dictionary:
 # One purchase, one settlement, all-or-nothing. The limit and full price
 # are checked before any draw; worst-case duplicate liability is reserved.
 static func open_batch(c: Dictionary,index: int,count: int,expected: int) -> Array:
-	if count not in [1,3] or not _main(c) or remaining(c)<count or not c.get("skin_market") is Dictionary: return []
+	if count not in [1,3] or account_uid(c).is_empty() or remaining(c)<count or not c.get("skin_market") is Dictionary: return []
 	var s: Dictionary=c["skin_market"]
 	var cost := price(s,index)
 	var cash := int(c.get("pro_career",{}).get("balance",0))
 	if cost<=0 or cost*count!=expected or cash<expected: return []
-	var ids: Array=s.get("own",[])
+	var ids := account_inventory(c)
+	var uid := account_uid(c)
 	if ids.size()+count>MAX_ITEMS: return []
 	if count==3:
 		var max_payout := 0
@@ -164,11 +185,11 @@ static func open_batch(c: Dictionary,index: int,count: int,expected: int) -> Arr
 	var results: Array=[]
 	var payout := 0
 	for i in range(count):
-		var result := _settle(s,ids,index,cost,rng,day,"you")
+		var result := _settle(s,ids,index,cost,rng,day,uid)
 		if result.is_empty(): return []
 		results.append(result)
 		payout+=int(result["payout"])
-		History.record(s,{"day":day,"owner":"you","id":result["id"],"amount":cost,"buy":true,"case":index,"payout":result["payout"]})
+		History.record(s,{"day":day,"owner":"you","account_uid":uid,"id":result["id"],"amount":cost,"buy":true,"case":index,"payout":result["payout"]})
 	c["pro_career"]["balance"]=cash-expected+payout
 	if int(s["case_player_day"])!=day:
 		s["case_player_day"]=day
@@ -178,6 +199,8 @@ static func open_batch(c: Dictionary,index: int,count: int,expected: int) -> Arr
 	s["case_player_spent"]=int(s["case_player_spent"])+expected
 	s["case_last"]=results[-1].duplicate(true)
 	s["case_last_batch"]=results.duplicate(true)
+	if not s.get("account_case_results") is Dictionary: s["account_case_results"]={}
+	s["account_case_results"][uid]=results.duplicate(true)
 	return results
 
 static func open_npc(s: Dictionary,f: Dictionary,index: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
