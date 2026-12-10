@@ -156,9 +156,42 @@ func _initialize() -> void:
 	# Full sixteen-player bracket, no duplicate entrants and all fifteen matches.
 	var large: Dictionary = Aim.daily_events(c)[1]
 	assert(int(large["capacity"])==16)
+	# The evening cup now charges a real entry fee. Exercise both cancellation
+	# and a fully funded bracket; do not make broke NPCs register for free.
+	var fee := Aim.entry_fee(large)
+	assert(fee==100 and large["queue"].size()==16)
+	var entrants: Array=large["queue"].duplicate()
+	# Mirror normal career startup: the market owns the real NPC wallets.
+	load("res://scripts/skin_market.gd").bootstrap(c)
+	var cancelled_probe := c.duplicate(true)
+	var cancelled: Dictionary=Aim.daily_events(cancelled_probe)[1]
+	for index in range(entrants.size()):
+		var wallet := Aim._cup_wallet(cancelled_probe,str(entrants[index]))
+		wallet["balance"]=fee if index<15 else fee-1
+	Calendar.state(cancelled_probe)["minute"]=1140
+	Aim.daily_events(cancelled_probe)
+	assert(cancelled["status"]=="CANCELLED" and cancelled["bracket"].is_empty())
+	assert(cancelled.get("entry_paid",{}).is_empty(),"Cancelled cup must refund every fee")
+	for index in range(entrants.size()):
+		assert(int(Aim._cup_wallet(cancelled_probe,str(entrants[index]))["balance"])==(fee if index<15 else fee-1))
+	var funded_before := {}
+	for entrant in entrants:
+		var wallet := Aim._cup_wallet(c,str(entrant))
+		wallet["balance"]=fee
+		funded_before[entrant]=int(wallet.get("prizes",0))
 	Calendar.state(c)["minute"] = 1140
 	Aim.daily_events(c)
 	assert(large["status"]=="FINISHED" and large["bracket"]["results"].size()==15)
+	assert(large.get("entry_paid",{}).size()==16)
+	var distributed := 0
+	for entrant in entrants:
+		var wallet := Aim._cup_wallet(c,str(entrant))
+		var award := int(wallet.get("prizes",0))-int(funded_before[entrant])
+		assert(int(large["entry_paid"][entrant])==fee and int(wallet["balance"])==award)
+		distributed+=award
+	assert(distributed==Aim.prize_for(large,true)+Aim.prize_for(large,false)+200)
+	assert(int(Pro.state(c)["balance"])==balance)
+	print("PASS: paid cup entry, refund, sixteen paid entrants and exact prize ledger")
 	assert(large["bracket"]["roster"].size()==16)
 	_assert_bo3(large["bracket"]["results"].back())
 	var unique := {}
