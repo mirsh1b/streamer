@@ -248,7 +248,7 @@ static func post_customer(c: Dictionary,uid: String,target: int,day: int,budget_
 	state(c)["order_serial"]=serial
 	return true
 
-static func customer_action(c: Dictionary,kind: String,uid: String,target: int,persist: Callable,budget_percent: int=100,manual: bool=false) -> bool:
+static func customer_action(c: Dictionary,kind: String,uid: String,target: int,persist: Callable,budget_percent: int=100,manual: bool=false,expected: Dictionary={}) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged:=c.duplicate(true)
 	var day:=int(c.get("day",1))
@@ -261,8 +261,14 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 			var pool:=_market_pool(staged,day,{})
 			for candidate in customer_bids(staged,pool):
 				if str(candidate["id"])!=uid or bool(candidate["flexible"])!=(target==1): continue
+				if not expected.is_empty() and (int(expected.get("quote",-1))!=int(candidate["quote"]) or int(expected.get("due",-1))!=int(candidate["due"])): continue
 				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,pool["helpers"]),bool(candidate["flexible"]))
 				break
+	elif kind in ["auto","manual"]:
+		var job:=customer_order(staged)
+		if not job.is_empty() and str(job.get("executor","")).is_empty() and _valid_post(staged,job,day):
+			job["manual_choice"]=kind=="manual"
+			ok=true
 	elif kind=="extend":
 		var contract:=customer_order(staged)
 		var executor:=str(contract.get("executor",""))

@@ -468,13 +468,35 @@ func _service_action(kind: String, token: String = "") -> void:
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
-func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100,manual: bool=true) -> void:
+func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100,manual: bool=true,expected: Dictionary={}) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver:=host.get_node_or_null("/root/SaveManager")
-	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,manual)
+	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,manual,expected)
 	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
+	if kind=="choose" and not ok: notice=trn("Условия или доступность исполнителя изменились. Проверь обновлённые предложения.","Terms or availability changed. Review the refreshed bids.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
+
+func _confirm_contract_close(customer: bool) -> void:
+	var row: Dictionary=Service.customer_order(c) if customer else Service.state(c)["active"]
+	if row.is_empty(): return
+	var pending:=customer and str(row.get("executor","")).is_empty()
+	var detail: Dictionary={"refund":row.get("escrow",0)} if pending else (Service.customer_progress(c,row) if customer else Service.progress(c))
+	var dialog:=ConfirmationDialog.new()
+	dialog.title=trn("Закрытие договора","Close contract")
+	dialog.ok_button_text=trn("Подтвердить","Confirm")
+	dialog.cancel_button_text=trn("Продолжить договор","Keep contract")
+	var amount:=int(detail.get("refund",0)) if customer else int(detail.get("payable",0))
+	dialog.dialog_text=(trn("Ожидаемый возврат: $%d.","Estimated refund: $%d.") if customer else trn("Ожидаемая выплата: $%d.","Estimated payout: $%d."))%amount
+	dialog.dialog_text+="\n"+trn("Заказ будет закрыт. Уже сыгранные матчи и ELO сохранятся.","The contract will close. Played matches and Elo will be preserved.")
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		if customer: _customer_action("cancel")
+		else: _service_action("cancel")
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(440,180))
 
 func _contract_dashboard(parent: Control,row: Dictionary,p: Dictionary,customer: bool) -> void:
 	var view:=ContractView.new()
@@ -520,10 +542,14 @@ func _customer_order() -> void:
 					_label(item,trn("Оценка: %d матчей · прогноз до %d (не гарантия)","Estimate: %d maps · projected %d (not guaranteed)")%[int(bid["estimated_maps"]),int(bid["scheduled_maps"])],12,MUTED)
 					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
-					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
-			if not bool(row.get("manual_choice",false)): _label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
+					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"])),100,true,{"quote":int(bid["quote"]),"due":int(bid["due"])}))
+			if not bool(row.get("manual_choice",false)):
+				_label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
+				_button(box,trn("Выбирать самостоятельно","Choose manually"),_customer_action.bind("manual"))
+			else:
+				_button(box,trn("Включить автоматический поиск","Enable automatic matching"),_customer_action.bind("auto"))
 			_label(box,trn("Резерв хранится до назначения. При изменении ELO цена пересчитывается в рамках бюджета; иначе заявка закрывается.","Escrow stays reserved until assignment. Elo changes trigger repricing within budget or closure."),12,MUTED)
-		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
+		_button(box,trn("Отменить заказ","Cancel order"),_confirm_contract_close.bind(true))
 		return
 	if not Service.state(c)["active"].is_empty():
 		_label(box,trn("Сначала заверши текущую работу на чужом аккаунте.","Finish the current job first."),13,MUTED)
@@ -653,7 +679,7 @@ func _work() -> void:
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
-		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_service_action.bind("cancel",""))
+		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_confirm_contract_close.bind(false))
 		return
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
 	var hero_elo:=int(Accounts.primary(c,"elo",650))

@@ -33,6 +33,16 @@ func _run() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			assert(root.get_texture().get_image().save_png("res://test-output/darknet_"+key+".png")==OK)
+		if key=="boost":
+			var work:=site.find_child("DarknetBoostWork",true,false) as Button
+			assert(is_instance_valid(work))
+			work.pressed.emit()
+			await process_frame
+			assert(is_instance_valid(site.find_child("DarknetJobSort",true,false)))
+			assert(is_instance_valid(site.find_child("DarknetJobEligible",true,false)))
+			var customer:=site.find_child("DarknetBoostCustomer",true,false) as Button
+			customer.pressed.emit()
+			await process_frame
 		if key=="sell":
 			var draft := site.find_child("DarknetSaveSale",true,false) as Button
 			assert(is_instance_valid(draft) and draft.disabled)
