@@ -17,7 +17,7 @@ var _lock := Mutex.new()
 # save manager are never shared with workers.
 static func _snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode"]:
+	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode", "ranked_psychology", "matches"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -48,7 +48,7 @@ func _execute(index: int) -> void:
 		_peak_workers = maxi(_peak_workers,_active_workers)
 		_thread_ids[OS.get_thread_caller_id()] = true
 		_lock.unlock()
-	var item: Dictionary = _jobs[index]
+	var item: Dictionary = _jobs[index].duplicate(true)
 	var sim = _engine.new()
 	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
 	if not _valid_result(result):
@@ -106,10 +106,14 @@ func _launch() -> int:
 	# Explicit budget still reserves capacity for UI, I/O and coordination.
 	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),_workers(),true,"Full NPC match simulation")
 
-func _collect() -> Array:
+func _retry_missing(index: int) -> void:
+	if not _results[index] is Dictionary:
+		_execute(index)
+
+func _collect(retry: bool = true) -> Array:
 	# Same full engine and seed for a missing worker result.
 	for i in range(_results.size()):
-		if not _results[i] is Dictionary:
+		if retry and not _results[i] is Dictionary:
 			_execute(i)
 	for i in range(_results.size()):
 		if not _results[i] is Dictionary:
@@ -139,7 +143,12 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 	while not WorkerThreadPool.is_group_task_completed(task):
 		await tree.process_frame
 	WorkerThreadPool.wait_for_group_task_completion(task)
-	return _collect()
+	if _results.any(func(row): return not row is Dictionary):
+		var retry_task := WorkerThreadPool.add_group_task(Callable(self,"_retry_missing"),_jobs.size(),_workers(),true,"Retry NPC matches")
+		while not WorkerThreadPool.is_group_task_completed(retry_task):
+			await tree.process_frame
+		WorkerThreadPool.wait_for_group_task_completion(retry_task)
+	return _collect(false)
 
 static func _valid_result(result: Dictionary) -> bool:
 	for key in ["won","map","our_score","enemy_score","elo_delta","scoreboard","rounds","engine_version","mvp"]:
