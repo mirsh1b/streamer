@@ -48,7 +48,9 @@ const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er
 # explicit slot. Old cached worlds may have moved the late-debut NPC to the tail.
 static func population_slot(row: Dictionary) -> int:
 	var canonical := Streamers.seed_slot(str(row.get("id","")))
-	return canonical if canonical>=0 else int(row.get("population_slot",-1))
+	if canonical>=0: return canonical
+	var slot: Variant=row.get("population_slot",-1)
+	return int(slot) if (slot is int or slot is float) and is_finite(float(slot)) else -1
 
 static func roster_complete(players: Array, career: Dictionary = {}) -> bool:
 	if players.size()!=POPULATION: return false
@@ -70,6 +72,53 @@ static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
 	var ordered: Array=[]
 	for i in range(players.size()): ordered.append(slots[i])
 	return ordered
+
+# Repair old unordered worlds containing generations that inherited an array
+# index from the buggy template. Prioritize permanent IDs, then valid saved
+# successors; never discard an active identity because another row claims its
+# slot. Archived original identities tell us which seed slots are vacant.
+static func _recover_saved_slots(players: Array, career: Dictionary) -> Dictionary:
+	var slots := {}
+	var seen := {}
+	var successors: Array=[]
+	var displaced: Array=[]
+	var recovery: Dictionary=career.get("recovery_archive",{}) if career.get("recovery_archive",{}) is Dictionary else {}
+	for row in players:
+		if not row is Dictionary: continue
+		var id := str(row.get("id",""))
+		if id.is_empty() or id=="you" or Generations.retired(career,id): continue
+		if seen.has(id):
+			recovery["npc_duplicate/"+id]=row.duplicate(true)
+			continue
+		seen[id]=true
+		var canonical := Streamers.seed_slot(id)
+		if canonical>=0:
+			slots[canonical]=row
+		else:
+			successors.append(row)
+	for row in successors:
+		var slot := population_slot(row)
+		if slot>=0 and slot<POPULATION and not slots.has(slot):
+			slots[slot]=row
+		else:
+			displaced.append(row)
+	# If multiple successors have stale indexes, preserve their exact progress
+	# while assigning available slots deterministically. Prefer retired seeds.
+	var vacant: Array[int]=[]
+	for i in range(POPULATION):
+		if not slots.has(i) and Generations.retired(career,Streamers.seed_identity(i)): vacant.append(i)
+	for i in range(POPULATION):
+		if not slots.has(i) and not Generations.retired(career,Streamers.seed_identity(i)): vacant.append(i)
+	for row in displaced:
+		var id := str(row["id"])
+		if vacant.is_empty():
+			recovery["npc_unplaced/"+id]=row.duplicate(true)
+			continue
+		var slot: int=vacant.pop_front()
+		row["population_slot"]=slot
+		slots[slot]=row
+	if not recovery.is_empty(): career["recovery_archive"]=recovery
+	return slots
 
 static func ensure_world(career: Dictionary, progress: Callable = Callable()) -> void:
 	Attributes.ensure(career, "you")
@@ -162,15 +211,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	if progress.is_valid():
 		progress.call("population", 0, 0, 0)
 	# Recreate missing records only; retain the valid saved identities and histories.
-	var previous := {}
-	var previous_ids := {}
-	for row in players:
-		if row is Dictionary and not str(row.get("id", "")).is_empty():
-			var id := str(row["id"])
-			var slot := population_slot(row)
-			if slot >= 0 and slot < POPULATION and not previous.has(slot) and not previous_ids.has(id) and not Generations.retired(career, id):
-				previous[slot] = row
-				previous_ids[id]=true
+	var previous := _recover_saved_slots(players,career)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []

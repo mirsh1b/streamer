@@ -111,6 +111,32 @@ func _initialize() -> void:
 	assert(gap["faceit_players"][missing_slot]["id"]==missing_id)
 	var after := World.profile(gap,retained_id)
 	assert(after["elo"]==retained["elo"] and after["matches"]==retained["matches"] and after["history"]==retained["history"])
+	# A predecessor from the old broken template was retired using a shifted
+	# array index. Its live successor must not disappear during slot repair.
+	var shifted := c.duplicate(true)
+	var late_slot := Streamers.seed_slot("npc_900130")
+	var original: Dictionary=shifted["faceit_players"][late_slot+1]
+	var original_id := str(original["id"])
+	var successor: Dictionary=original.duplicate(true)
+	successor["id"]="npc_50000"
+	successor["name"]="migration_successor50000"
+	successor["population_slot"]=late_slot
+	successor["debut_day"]=2
+	successor["elo"]=1733
+	successor["matches"]=123
+	shifted["npc_generations"]={"retired":{original_id:original.duplicate(true)}}
+	shifted["npc_generations"]["retired"][original_id]["retired_day"]=2
+	shifted["faceit_players"][late_slot+1]=successor
+	shifted["faceit_players"].append(shifted["faceit_players"].pop_at(late_slot))
+	shifted.erase("population_schema_v4")
+	var saved_history: Array=successor["history"].duplicate(true)
+	World.ensure_world(shifted)
+	assert(World.roster_complete(shifted["faceit_players"],shifted))
+	var survivor := World.profile(shifted,"npc_50000")
+	assert(not survivor.is_empty() and survivor["elo"]==1733 and survivor["matches"]==123 and survivor["history"]==saved_history)
+	assert(survivor["population_slot"]==late_slot+1)
+	assert(World.profile(shifted,original_id).has("retired_day"))
+	print("PASS: displaced generation identity and history preserved")
 	var once: Array=legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
 	assert(legacy["faceit_players"]==once)

@@ -45,9 +45,26 @@ func _initialize() -> void:
 		for id in picked:
 			pro_entries += int(str(id).begins_with("p"))
 	assert(pro_entries>0 and pro_entries<30,"Tier 1 should be rare but present")
-	var ids := Aim.opponents(c,7,42)
-	assert(ids.size()==7)
-	var p := World.profile(c,str(ids[0]))
+	_check_cancelled_duel()
+	# Live arrival windows may contain fewer than seven opponents.
+	# Exercise the actual queue rather than creating unavailable NPCs.
+	var old_minute := int(Calendar.state(c)["minute"])
+	var ids: Array=[]
+	for minute in range(960,1380,5):
+		Calendar.state(c)["minute"]=minute
+		var pool := Aim.queue_pool(c,"RIFLE")
+		var found := Aim.opponents(c,7,42)
+		assert(found.size()==mini(7,pool.size()))
+		var seen := {}
+		for id in found:
+			assert(not seen.has(id) and pool.any(func(row): return row["id"]==id))
+			seen[id]=true
+		assert(Aim.opponents(c,0,42).is_empty() and Aim.opponents(c,-1,42).is_empty())
+		assert(Aim.opponents(c,7,42,"INVALID").is_empty())
+		if found.size()>=5:
+			ids=found
+			break
+	assert(ids.size()>=5,"No populated real AIM queue during evening")
 	var strong := c.duplicate(true)
 	var weak := c.duplicate(true)
 	for key in Attr.MECHANICS:
@@ -64,7 +81,8 @@ func _initialize() -> void:
 		assert(wins>90)
 	var elo := int(c["elo"])
 	for i in range(5):
-		assert(not Aim.ranked(c,str(p["id"]),"RIFLE",i).is_empty())
+		assert(not Aim.ranked(c,str(ids[i]),"RIFLE",i).is_empty())
+	Calendar.state(c)["minute"]=old_minute
 	assert(int(c["elo"])==elo and int(c["matches"])==0)
 	Aim.state(c)["elo"] = 1000
 	var events := Aim.daily_events(c)
@@ -211,6 +229,19 @@ func _initialize() -> void:
 	assert(int(Calendar.state(c)["energy"])==12)
 	print("PASS: stat weighting, 300 duels, independent Elo, eight-player bracket and calendar limits.")
 	quit()
+
+func _check_cancelled_duel() -> void:
+	var probe := Data.fresh_career()
+	assert(Calendar.begin(probe,"AIM_DUEL"))
+	Calendar.state(probe)["minute"]=int(Calendar.state(probe)["minute"])+15
+	assert(Calendar.begin(probe,"AIM_DUEL"))
+	assert(Calendar.recent_count(probe,"AIM")==2)
+	assert(Calendar.cancel_aim_start(probe))
+	assert(Calendar.recent_count(probe,"AIM")==1)
+	assert(int(Calendar.state(probe)["aim"])==1)
+	assert(int(Calendar.state(probe)["energy"])==100-Calendar.AIM_ENERGY)
+	assert(not Calendar.cancel_aim_start(probe),"Cancelled or older start refunded twice")
+	print("PASS: failed AIM start refunds energy and rolling activity quota exactly once")
 
 func _assert_bo3(result: Dictionary) -> void:
 	assert(result["best_of"]==3)

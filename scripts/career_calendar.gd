@@ -141,6 +141,20 @@ static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
 		s["matches_since_break"] = int(s["matches_since_break"]) + 1
 	return true
 
+# Undo the matching rolling activity entry as well as visible counters.
+# A refused duel must not consume energy or the daily quota.
+static func cancel_aim_start(c: Dictionary) -> bool:
+	var s := state(c)
+	var starts: Array=s["activity_starts"]
+	if starts.is_empty() or int(s["aim"])<=0: return false
+	var last: Variant=starts.back()
+	var now := (int(c.get("day",1))-1)*1440+int(s["minute"])
+	if not last is Dictionary or str(last.get("kind",""))!="AIM" or int(last.get("at",-1))!=now: return false
+	starts.pop_back()
+	s["aim"]=int(s["aim"])-1
+	s["energy"]=mini(100,int(s["energy"])+AIM_ENERGY)
+	return true
+
 static func add_energy(c: Dictionary, amount: int) -> void:
 	var s := state(c)
 	s["energy"] = clampi(int(s["energy"]) + amount, 0, 100)

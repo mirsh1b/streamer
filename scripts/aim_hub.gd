@@ -288,6 +288,7 @@ static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
 	return pool
 
 static func opponents(c: Dictionary, count: int, seed_value: int, mode: String = "RIFLE") -> Array:
+	if count<=0 or not mode in MODES: return []
 	var pool := queue_pool(c,mode)
 	var candidates: Array = []
 	var rng := RandomNumberGenerator.new()

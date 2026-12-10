@@ -4898,9 +4898,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 	var result := Aim.play_money(career,randi()) if money else (Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi())))
 	aim_opponent = ""
 	if result.is_empty():
-		Calendar.add_energy(career, Calendar.AIM_ENERGY)
-		var s := Calendar.state(career)
-		s["aim"] = maxi(0, int(s["aim"]) - 1)
+		Calendar.cancel_aim_start(career)
 		_show_page("AIM")
 		return
 	aim_busy_ids = [str(result["b"])]
