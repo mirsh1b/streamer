@@ -66,6 +66,7 @@ static func decorate_button(ui, button: Button, selected: bool) -> void:
 	button.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#242426"),Color("#303032"),4))
 	button.add_theme_color_override("font_disabled_color",Color("#b0b0b5"))
+	SharedSkin.SurfaceDetails.action(button,ORANGE)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
 static func orange_button(ui, title: String, action: Callable, selected: bool = true) -> Button:

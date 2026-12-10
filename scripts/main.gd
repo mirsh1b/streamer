@@ -3130,7 +3130,9 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	panel.add_theme_stylebox_override("panel", _make_style(Color("#202124"),Color("#393a3f"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style()))
+	var card_skin: StyleBoxFlat = _make_style(Color("#202124"),Color("#393a3f"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
+	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else ACCENT)
+	panel.add_theme_stylebox_override("panel", InterfaceUI.SurfaceDetails.card(card_skin,card_skin.border_color,card_accent,not heading.is_empty()))
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()

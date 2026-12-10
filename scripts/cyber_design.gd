@@ -97,6 +97,7 @@ static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
 	focus.content_margin_bottom = 0
 	focus.draw_center = false
 	button.add_theme_stylebox_override("focus",focus)
+	BaseUI.SurfaceDetails.action(button,color)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 static func width(ui) -> float:

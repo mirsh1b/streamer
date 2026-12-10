@@ -71,7 +71,7 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 	var panel := column.get_parent().get_parent() as PanelContainer
 	var surface := _skin_box(SURFACE,EDGE)
 	surface.border_width_left = 3
-	surface.border_color = EDGE.lerp(HOT,0.25)
+	InterfaceUI.SurfaceDetails.card(surface,EDGE,HOT,true)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		surface.set_content_margin(side,2)
 	panel.add_theme_stylebox_override("panel",surface)
