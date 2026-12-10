@@ -1,9 +1,9 @@
 extends RefCounted
 
 const VERSION := 4
-const WARMUP_POLICY := 2
-const WARMUP_MAX := 0.75
-const WARMUP_WINDOW := 45
+const WARMUP_POLICY := 3
+const WARMUP_MAX := 2.0
+const WARMUP_WINDOW := 100
 const TACTICS := ["BALANCED","FAST","DEFAULT"]
 
 static func cohesion(communication: float, chemistry: float) -> float:
@@ -89,10 +89,12 @@ static func warmup_bonus(condition: Dictionary, stamp: int, policy: int = WARMUP
 	var w: Dictionary=condition.get("dm_warmup",{}) if condition.get("dm_warmup",{}) is Dictionary else {}
 	var minutes:=int(w.get("minutes",0))
 	var elapsed:=stamp-int(w.get("end",-10000))
-	if int(w.get("day",-1))!=floori(float(stamp)/1440.0)+1 or elapsed<0 or elapsed>=90 or minutes<9 or minutes>30 or int(w.get("combat",0))<9 or float(condition.get("fatigue",100.0))>=35.0: return 0.0
+	var window := 90 if policy<2 else (45 if policy==2 else WARMUP_WINDOW)
+	if policy<3 and int(w.get("day",-1))!=floori(float(stamp)/1440.0)+1: return 0.0
+	if elapsed<0 or elapsed>=window or minutes<9 or minutes>30 or int(w.get("combat",0))<9 or float(condition.get("fatigue",100.0))>=35.0: return 0.0
 	var duration := clampf(float(minutes)/15.0,0.0,1.0)*clampf(float(36-minutes)/12.0,0.0,1.0)
 	if policy<2: return 3.5*duration*(1.0-float(elapsed)/90.0)
-	if elapsed>=WARMUP_WINDOW: return 0.0
 	var freshness := clampf((35.0-float(condition.get("fatigue",100.0)))/20.0,0.0,1.0)
 	var combat := clampf(float(w.get("combat",0))/12.0,0.0,1.0)
-	return WARMUP_MAX*duration*combat*freshness*(1.0-float(elapsed)/WARMUP_WINDOW)
+	var maximum := 0.75 if policy==2 else WARMUP_MAX
+	return maximum*duration*combat*freshness*(1.0-float(elapsed)/float(window))

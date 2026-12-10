@@ -48,18 +48,28 @@ func _initialize() -> void:
 	Form.record_dm_warmup(other,15,15)
 	for elapsed in [10,5,0]: Form.record_dm_warmup_at(p,stamp-elapsed,5,5)
 	assert(p["condition"]["dm_warmup"]==other["condition"]["dm_warmup"])
-	assert(Form.dm_warmup_bonus(p)==0.75 and Form.dm_warmup_bonus(p)==Form.dm_warmup_bonus(other))
+	assert(Form.dm_warmup_bonus(p)==2.0 and Form.dm_warmup_bonus(p)==Form.dm_warmup_bonus(other))
+	assert(V4.warmup_bonus(p["condition"],stamp,2)==0.75)
 	assert(V4.warmup_bonus(p["condition"],stamp,1)==3.5)
-	assert(V4.warmup_bonus(p["condition"],stamp+90)==0.0)
+	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+90),0.2))
+	assert(V4.warmup_bonus(p["condition"],stamp+100)==0.0)
 	assert(V4.warmup_bonus(p["condition"],stamp-1)==0.0)
-	assert(V4.warmup_bonus(p["condition"],stamp+45)==0.0)
-	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+15),0.5))
+	assert(V4.warmup_bonus(p["condition"],stamp+45,2)==0.0)
+	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+15,2),0.5))
+	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+15),1.7))
+	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+50),1.0))
+	var midnight: Dictionary=p["condition"].duplicate(true)
+	midnight["dm_warmup"]=V4.warmup_record({},1435,15,15)
+	assert(is_equal_approx(V4.warmup_bonus(midnight,1445),1.8))
+	assert(V4.warmup_bonus(midnight,1445,2)==0.0)
 	assert(is_equal_approx(V4.warmup_bonus(p["condition"],stamp+45,1),1.75))
 	# Fifteen minutes of actual DM adds 4 fatigue and 0.4 strain.
 	var trained: Dictionary=p["condition"].duplicate(true)
 	trained["fatigue"]=4.0
 	trained["strain"]=0.4
-	assert(Form.modifier(trained)+V4.warmup_bonus(trained,stamp)<=Form.modifier(p["condition"]))
+	assert(Form.modifier(trained)+V4.warmup_bonus(trained,stamp)<=Form.modifier(p["condition"])+1.00001)
+	trained["fatigue"]=25.0
+	assert(is_equal_approx(V4.warmup_bonus(trained,stamp),1.0))
 	var duplicate: Dictionary=p["condition"]["dm_warmup"].duplicate()
 	Form.record_dm_warmup_at(p,stamp,5,5)
 	assert(p["condition"]["dm_warmup"]==duplicate)
@@ -123,6 +133,10 @@ func _initialize() -> void:
 	modern["warmup_policy"]=2
 	var modern_result:=Sim.new().start_match({},str(modern["map"]),93201,modern)
 	assert(is_equal_approx(float(modern_result["scoreboard"][0]["dm_warmup"]),0.5))
+	modern["warmup_policy"]=3
+	var current_result:=Sim.new().start_match({},str(modern["map"]),93201,modern)
+	assert(is_equal_approx(float(current_result["scoreboard"][0]["dm_warmup"]),1.7))
+	assert(float(current_result["scoreboard"][1]["dm_warmup"])==0.0)
 	warm_engine.play_round("FAST")
 	assert(warm_result["rounds"][0]["tactic"]=="FAST","Manual command must remain authoritative")
 	for version in [1,2,3,V4.VERSION]:
