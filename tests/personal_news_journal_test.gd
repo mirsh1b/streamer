@@ -12,7 +12,48 @@ func _find(rows: Array,key: String) -> Dictionary:
 		if row["key"]==key: return row
 	return {}
 
+func _assert_contact_categories() -> void:
+	var id := "npc_900021"
+	var key := "npc-match:%s:1:1"%id
+	var c := {"day":1,"elo":650,"matches":0,"faceit_players":[{"id":id,"name":"Recrent","elo":2700,"matches":1,"history":[{"day":1,"kills":39,"deaths":20,"assists":5,"map":"ANCIENT","score":"17:19"}]}],"faceit_social":{"friends":[],"dm_encounters":{}}}
+	assert(_find(News.collect(c,"SCENE"),key)["category"]=="SCENE")
+	c["faceit_social"]["dm_encounters"][id]={"days":1,"last_day":1,"wins":3,"losses":9}
+	var before := c.duplicate(true)
+	var row := _find(News.collect(c),key)
+	assert(row["category"]=="SCENE","One DM day does not make a pro a personal acquaintance")
+	assert(c==before)
+	assert(_find(News.collect(c,"CONTACTS"),key).is_empty())
+	assert(not _find(News.collect(c,"PERSONAL"),"dm:%s:1"%id).is_empty())
+	var stale := row.duplicate(true)
+	stale["category"]="CONTACTS"
+	c["personal_news"]={"archive":{key:stale.duplicate(true)},"saved":{key:stale.duplicate(true)},"read":{key:1}}
+	c["faceit_players"][0]["history"]=[]
+	before=c.duplicate(true)
+	assert(_find(News.collect(c,"SAVED"),key)["category"]=="SCENE")
+	assert(_find(News.collect(c,"ARCHIVE"),key)["category"]=="SCENE")
+	assert(_find(News.collect(c,"CONTACTS"),key).is_empty())
+	assert(c==before and News.saved(c,key) and News.read(c,key))
+	News.capture(c)
+	assert(c["personal_news"]["archive"][key]["category"]=="SCENE")
+	c["day"]=2
+	c["faceit_social"]["dm_encounters"][id]["days"]=2
+	assert(_find(News.collect(c,"CONTACTS"),key)["category"]=="CONTACTS")
+	c["faceit_social"]["dm_encounters"]={}
+	c["faceit_social"]["shared_matches"]={id:{"played":1}}
+	assert(_find(News.collect(c,"CONTACTS"),key)["category"]=="CONTACTS")
+	c["faceit_social"]["shared_matches"]={}
+	c["faceit_social"]["rivals"]={id:{"played":1}}
+	assert(_find(News.collect(c,"CONTACTS"),key)["category"]=="CONTACTS")
+	c["faceit_social"]["rivals"]={}
+	c["faceit_social"]["friends"]=[id]
+	assert(_find(News.collect(c,"CONTACTS"),key)["category"]=="CONTACTS")
+	c["faceit_accounts"]={"active":"alt","own":{"main":{"data":{"faceit_social":{"friends":[]}}}}}
+	assert(_find(News.collect(c,"CONTACTS"),key).is_empty())
+	assert(_find(News.collect(c,"SCENE"),key)["category"]=="SCENE")
+	print("PASS: day-one Recrent news, archive and saved category repair, true contacts, primary-account isolation")
+
 func _run() -> void:
+	_assert_contact_categories()
 	var c := {"day":12,"player_name":"NewsJournalQA","elo":1010,"matches":1,"faceit_players":[{"id":"friend","name":"Friend","matches":20,"history":[{"day":11,"kills":41,"map":"NUKE"},{"day":12,"kills":39,"map":"MIRAGE"}]}],"faceit_social":{"friends":["friend"],"rivals":{"friend":{"played":3,"name":"Friend","recent":[{"day":12,"remark":"REVENGE","known":true,"kills":5,"deaths":2,"map":"MIRAGE","score":"13:7"}]}}},"match_archive":[_match(1,12,1010,25)],"career_museum":{"unlocked":{"FIRST_CONTRACT":{"day":9,"detail":"Club"}}},"tournaments":{"archive":[{"finished":true,"start":8,"edition":2,"tier":"T3","name":"Challenger Cup","champion":"Club","matches":[{"player_tag":"Club"}],"mvp":{"id":"friend","name":"Friend","rating":1.32}},{"finished":false,"start":9,"edition":3,"champion":"Never"}]},"annual_awards":{"years":{"2026":{"year":2026,"top":[{"id":"you","name":"NewsJournalQA","rank":5,"rating":1.15}]}}}}
 	var original := c.duplicate(true)
 	var live := News.collect(c)

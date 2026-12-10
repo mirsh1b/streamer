@@ -21,7 +21,19 @@ static func primary(c: Dictionary) -> Dictionary:
 	return _dict(_dict(_dict(accounts.get("own")).get("main")).get("data"))
 
 static func _known(social: Dictionary, id: String) -> bool:
-	return not id.is_empty() and (id in _array(social.get("friends")) or int(_dict(_dict(social.get("shared_matches")).get(id)).get("played", 0)) > 0 or int(_dict(_dict(social.get("rivals")).get(id)).get("played", 0)) > 0 or int(_dict(_dict(social.get("dm_encounters")).get(id)).get("days", 0)) > 0)
+	return not id.is_empty() and (id in _array(social.get("friends")) or int(_dict(_dict(social.get("shared_matches")).get(id)).get("played", 0)) > 0 or int(_dict(_dict(social.get("rivals")).get(id)).get("played", 0)) > 0 or int(_dict(_dict(social.get("dm_encounters")).get(id)).get("days", 0)) >= 2)
+
+# An event snapshot preserves the result, not a permanent relationship label.
+# Match the social system's two-day DM familiarity threshold. A single DM
+# session is a personal encounter, but does not make the other player a contact.
+static func _current_category(row: Dictionary, social: Dictionary) -> String:
+	var source := str(row.get("source",""))
+	var category := str(row.get("category","SCENE"))
+	var id := str(row.get("id",""))
+	if source=="DM": return "CONTACTS" if _known(social,id) else "PERSONAL"
+	if source=="NPC_MATCH" or (category!="PERSONAL" and source in ["TRANSFER","WORLD","CUP","YEAR"]):
+		return "CONTACTS" if _known(social,id) else "SCENE"
+	return category
 
 static func _add(rows: Array, seen: Dictionary, entry: Dictionary) -> void:
 	var key := str(entry["key"])
@@ -92,7 +104,7 @@ static func live_rows(c: Dictionary) -> Array:
 		var m := _dict(encounters[id])
 		var day := int(m.get("last_day",0))
 		if not people.has(id) or day<1 or day>current_day or day<current_day-7 or int(m.get("wins",0))+int(m.get("losses",0))<8: continue
-		_add(rows,seen,{"key":"dm:%s:%d"%[id,day],"source":"DM","category":"CONTACTS","day":day,"order":0,"priority":1,"id":id,"person":people[id],"profile":true,"data":m})
+		_add(rows,seen,{"key":"dm:%s:%d"%[id,day],"source":"DM","category":"CONTACTS" if _known(social,id) else "PERSONAL","day":day,"order":0,"priority":1,"id":id,"person":people[id],"profile":true,"data":m})
 	var transfers := {}
 	for raw in _array(_dict(c.get("club_market")).get("news")):
 		var m := _dict(raw)
@@ -236,10 +248,13 @@ static func capture(c: Dictionary) -> void:
 		if source=="MATCH" and int(row.get("milestone",0))>0:
 			s["elo_crossings"][str(int(row["milestone"]))] = int(row["order"])
 	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[]}
+	var social := _dict(primary(c).get("faceit_social"))
 	for key in archive.keys():
 		var row := _dict(archive[key])
 		if not _valid(row,today): archive.erase(key)
-		else: buckets[row["category"]].append(row)
+		else:
+			row["category"] = _current_category(row,social)
+			buckets[row["category"]].append(row)
 	# Separate quotas protect a player's story from thousands of scene transfers.
 	for category in buckets:
 		var entries: Array = buckets[category]
@@ -304,8 +319,9 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
 		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]): continue
 		if category=="UNREAD" and read(c,str(row["key"])): continue
-		if category in buckets and row["category"]!=category: continue
 		row = row.duplicate(false)
+		row["category"] = _current_category(row,social)
+		if category in buckets and row["category"]!=category: continue
 		if bool(row.get("profile",false)) and not profiles.has(str(row.get("id",""))): row["profile"] = false
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]): row["mail_missing"] = true
 		if predicate.is_valid() and not bool(predicate.call(row)): continue
