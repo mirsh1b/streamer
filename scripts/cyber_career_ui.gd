@@ -345,7 +345,7 @@ static func _busy(ui) -> bool:
 	return ui.match_busy or ui.activity_busy or ui.planner_running
 
 static func _save_refresh(ui) -> void:
-	var saved: bool = ui.get_node("/root/SaveManager").save_career(ui.career)
+	var saved: bool = ui.get_node("/root/SaveManager").stage_career(ui.career)
 	ui._show_page("CAREER")
 	if not saved: ui._career_line(ui.page_container,loc(ui,"Save failed · progress is in memory only","Ошибка сохранения · прогресс пока только в памяти"),true)
 
