@@ -1,4 +1,6 @@
 extends RefCounted
+
+const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -40,7 +42,7 @@ static func club_name(tag: String) -> String:
 static func color(value: float) -> Color:
 	return GREEN if value >= 75.0 else (CYAN if value >= 55.0 else (GOLD if value >= 35.0 else RED))
 
-static func label(ui, parent: Control, value: String, size: int = 13, tint: Color = WHITE, strong: bool = false) -> Label:
+static func label(ui, parent: Control, value: String, size: int = UISizes.FONT_BODY, tint: Color = WHITE, strong: bool = false) -> Label:
 	var item: Label = ui._label(value,size,tint,strong)
 	parent.add_child(item)
 	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if value.length()>24 else TextServer.AUTOWRAP_OFF
