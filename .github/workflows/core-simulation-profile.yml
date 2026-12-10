@@ -8,6 +8,12 @@ on:
       - 'tests/dm_busy_index_test.gd'
       - 'tests/dm_combat_kernel_test.gd'
   workflow_dispatch:
+
+concurrency:
+  # Keep the latest ordinary push waiting while the running validation finishes.
+  group: core-simulation-profile-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   equivalence:
     runs-on: ubuntu-latest

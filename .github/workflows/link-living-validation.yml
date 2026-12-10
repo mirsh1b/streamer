@@ -11,6 +11,12 @@ on:
       - 'tests/link_conversation_*.gd'
       - '.github/workflows/link-living-validation.yml'
   workflow_dispatch:
+
+concurrency:
+  # Keep the latest ordinary push waiting while the running validation finishes.
+  group: link-living-validation-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   living:
     runs-on: ubuntu-latest

@@ -11,6 +11,12 @@ on:
       - 'tests/cybershoke_rhythm_test.gd'
       - '.github/workflows/cybershoke-balance.yml'
   workflow_dispatch:
+
+concurrency:
+  # Keep the latest ordinary push waiting while the running validation finishes.
+  group: cybershoke-balance-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   audit:
     runs-on: ubuntu-latest

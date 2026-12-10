@@ -9,6 +9,12 @@ on:
       - 'tests/cybershoke_drop_test.gd'
       - '.github/workflows/cybershoke-drops.yml'
   workflow_dispatch:
+
+concurrency:
+  # Keep the latest ordinary push waiting while the running validation finishes.
+  group: cybershoke-drops-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   drops:
     runs-on: ubuntu-latest
