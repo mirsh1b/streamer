@@ -435,15 +435,15 @@ func refresh() -> void:
 	affordable_picker.visible=market_view=="market"
 	favorite_picker.visible=owns()
 	if embedded and not owns():
-		finance_label.text=loc("Просмотр каталога. Сделки доступны только с основного аккаунта.","Browse the catalogue. Trading requires the main account.")
+		finance_label.text=loc("Кейсы и инвентарь текущего аккаунта. Торговля пока доступна с основного.","Cases and inventory of the current account. Trading still requires the main account.")
 		finance_label.visible=true
 	if market_view=="cases":
 		_page(0)
-		if owns():
+		if _cases_allowed():
 			var cases := CasePanel.new()
 			list.add_child(cases)
 			cases.setup(ui,self)
-		else: _empty_peer(loc("Кейсы доступны на основном аккаунте.","Cases require the main account."))
+		else: _empty_peer(loc("Войди в Steam-аккаунт и заверши текущую активность.","Sign into an account and finish the current activity."))
 		_remember()
 		return
 	if market_view=="my_listings":
@@ -675,6 +675,9 @@ func _empty_peer(text: String) -> void:
 	label.text=text
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	list.add_child(label)
+
+func _cases_allowed() -> bool:
+	return str(person.get("id",""))=="you" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running and not load("res://scripts/skin_cases.gd").account_uid(ui.career).is_empty()
 
 func _peer_allowed() -> bool:
 	return str(ui.career.get("faceit_accounts",{}).get("active","main"))=="main" and not ui.match_busy and not ui.activity_busy and not ui.room_open and not ui.planner_running
