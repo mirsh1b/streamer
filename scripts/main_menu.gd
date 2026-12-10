@@ -1,5 +1,6 @@
 extends Control
 
+const Portraits = preload("res://scripts/player_portraits.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 
 const Settings = preload("res://scripts/game_settings.gd")
@@ -35,6 +36,7 @@ var view_tween: Tween
 var status := ""
 var name_input: LineEdit
 var creation_role := "ENTRY"
+var creation_portrait := 0
 var creation_role_picker: OptionButton
 var selected_slot := 0
 var transitioning := false
@@ -450,6 +452,16 @@ func _build_slots() -> void:
 		var number := _label("%02d" % slot, 34, LIME)
 		number.custom_minimum_size.x = 57
 		row.add_child(number)
+		if bool(info.get("occupied", false)) and not bool(info.get("damaged", false)):
+			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
+			portrait.name = "MenuSlotPortrait%d" % slot
+			portrait.icon = Portraits.texture(int(info.get("player_portrait", 0)))
+			portrait.expand_icon = true
+			portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			portrait.custom_minimum_size = Vector2(76,76)
+			portrait.add_theme_constant_override("icon_max_width", 68)
+			portrait.tooltip_text = "Изменить портрет" if ui_language == "ru" else "Change portrait"
+			row.add_child(portrait)
 		var details := VBoxContainer.new()
 		details.custom_minimum_size.x = 170
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -485,11 +497,22 @@ func _build_slots() -> void:
 			actions.add_child(create_button)
 
 
+func _pick_slot_portrait(slot: int, selected: int) -> void:
+	if transitioning: return
+	Portraits.open_picker(self, selected, ui_language == "ru", func(index: int):
+		if transitioning: return
+		if not SaveManager.set_slot_portrait(slot, index):
+			status = "Не удалось сохранить портрет." if ui_language == "ru" else "Could not save portrait."
+		else: status = ""
+		_show_view("SLOTS"))
+
+
 func _start_create(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
 	selected_slot = slot
 	creation_role = "ENTRY"
+	creation_portrait = 0
 	status = ""
 	_show_view("CREATE")
 
@@ -520,6 +543,8 @@ func _build_create() -> void:
 	creation_role_picker.item_selected.connect(func(index: int):
 		creation_role = str(RoleChoice.ROLES[index])
 		role_description.text = RoleChoice.description(creation_role,ru))
+	form.add_child(_label("ПОРТРЕТ ПЕРСОНАЖА" if ru else "CHARACTER PORTRAIT",15,LIME))
+	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100)
 	var start := _button("START CAREER   →", _create_from_input, true)
 	start.name = "MenuCreateConfirm"
 	start.disabled = true
@@ -696,6 +721,7 @@ func _create_from_input() -> void:
 		status = _loading_text("Не удалось создать карьеру. Проверьте имя и слот.", "Could not create career. Check nickname and slot.")
 		_show_view("CREATE")
 		return
+	fresh[Portraits.FIELD] = creation_portrait
 	transitioning = true
 	_begin_startup_capture()
 	_show_loading(nickname, true)

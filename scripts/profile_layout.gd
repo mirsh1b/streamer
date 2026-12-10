@@ -10,6 +10,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Data = preload("res://scripts/game_data.gd")
+const Portraits = preload("res://scripts/player_portraits.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
@@ -91,7 +92,10 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation",10)
 	identity_column.add_child(identity)
-	identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(104,104)))
+	if id == "you":
+		identity.add_child(Portraits.avatar_button(ui,Vector2(104,104),Art.account_avatar(ui.career,id)))
+	else:
+		identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(104,104)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)

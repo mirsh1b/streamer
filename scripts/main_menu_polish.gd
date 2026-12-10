@@ -188,6 +188,16 @@ func _build_slots() -> void:
 		var number := _brand_title("%02d" % slot,42,HOT)
 		number.custom_minimum_size.x = 68
 		row.add_child(number)
+		if bool(info.get("occupied", false)) and not bool(info.get("damaged", false)):
+			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
+			portrait.name = "MenuSlotPortrait%d" % slot
+			portrait.icon = Portraits.texture(int(info.get("player_portrait", 0)))
+			portrait.expand_icon = true
+			portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			portrait.custom_minimum_size = Vector2(76,76)
+			portrait.add_theme_constant_override("icon_max_width", 68)
+			portrait.tooltip_text = "Изменить портрет" if ui_language == "ru" else "Change portrait"
+			row.add_child(portrait)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(details)
@@ -248,6 +258,8 @@ func _build_create() -> void:
 	creation_role_picker.item_selected.connect(func(index: int):
 		creation_role = str(RoleChoice.ROLES[index])
 		role_description.text = RoleChoice.description(creation_role,ru))
+	form.add_child(_label(_local("ПОРТРЕТ ПЕРСОНАЖА","CHARACTER PORTRAIT"),15,HOT,true))
+	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	form.add_child(row)

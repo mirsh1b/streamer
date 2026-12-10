@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Portraits = preload("res://scripts/player_portraits.gd")
 const CharacterArt = preload("res://scripts/npc_character_art.gd")
 
 # Original vector art; deterministic across saves and page rebuilds.
@@ -196,6 +197,9 @@ static func account_avatar(c: Dictionary, id: String, account_id: String = "") -
 	var own: Dictionary = state.get("own",{})
 	var record: Dictionary = own.get(key,{})
 	var choice := clampi(int(record.get("avatar_choice",-1)),-1,29)
+	if choice < 0:
+		var photo := Portraits.texture(Portraits.choice(c))
+		if photo != null: return photo
 	return avatar("you:"+str(c.get("player_name","ROOKIE"))+":"+key,choice)
 
 static func faceit_banner() -> Texture2D:

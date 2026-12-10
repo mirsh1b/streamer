@@ -3,6 +3,7 @@ const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Planner = preload("res://scripts/career_planner.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
+const Portraits = preload("res://scripts/player_portraits.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
@@ -103,7 +104,7 @@ static func career_hero(ui, root: Control) -> void:
 	identity_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	identity_box.name = "CyberIdentity"
 	var line := Design.row(identity_box,true,8)
-	var avatar: Control = Art.view(Art.account_avatar(c,"you"),Vector2(58,58))
+	var avatar: Control = Portraits.avatar_button(ui,Vector2(66,66),Art.account_avatar(c,"you"))
 	line.add_child(avatar)
 	var info := Design.column(line,1.3)
 	var nick: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),24,Design.WHITE,true)
@@ -340,7 +341,7 @@ static func identity(ui, parent: Control) -> void:
 	var body := Design.accent_card(ui,parent,"PLAYER STATUS")
 	body.name = "CyberIdentity"
 	var line := Design.row(body,true)
-	line.add_child(Art.view(Art.account_avatar(c,"you"),Vector2(70,70)))
+	line.add_child(Portraits.avatar_button(ui,Vector2(70,70),Art.account_avatar(c,"you")))
 	var text := Design.column(line)
 	var nickname: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),27,Design.WHITE,true)
 	nickname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
