@@ -918,15 +918,16 @@ func _label(value: String,font_size: int,color: Color) -> Label:
 
 func _metric(parent: Container,title: String,color: Color) -> Label:
 	var panel := PanelContainer.new()
-	var metric_style := _surface(PANEL.lerp(color,0.035),EDGE.lerp(color,0.40),8,9)
-	metric_style.border_width_left=3
+	var metric_style := _surface(Color.TRANSPARENT,EDGE,0,9)
+	metric_style.set_border_width_all(0)
+	metric_style.border_width_right=1
 	panel.add_theme_stylebox_override("panel",metric_style)
 	panel.custom_minimum_size.x=112
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	col.add_child(_label(title,11,MUTED))
-	var number := _label("—",20,color)
+	var number := _label("—",24,color)
 	col.add_child(number)
 	return number
 
