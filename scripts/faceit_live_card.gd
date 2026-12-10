@@ -49,7 +49,7 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	button.custom_minimum_size=Vector2(244,80)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",map_name,a,score,b,avg]
-	button.add_theme_stylebox_override("normal",surface(Color("#32251e") if selected else Color("#202328"),ORANGE if selected else Color("#373b42")))
+	button.add_theme_stylebox_override("normal",surface(Color("#2d2424") if selected else Color("#19232f"),ORANGE if selected else Color("#344354"),7))
 	button.add_theme_stylebox_override("hover",surface(Color("#3d2c22") if selected else Color("#2b2f36"),ORANGE))
 	button.add_theme_stylebox_override("pressed",surface(Color("#3d2c22"),ORANGE))
 	var margin := MarginContainer.new()
@@ -65,13 +65,13 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	art.texture=map_texture
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.custom_minimum_size=Vector2(55,0)
+	art.custom_minimum_size=Vector2(52,0)
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_child(art)
 	var body := VBoxContainer.new()
 	body.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",2)
+	body.add_theme_constant_override("separation",0)
 	content.add_child(body)
 	var top := HBoxContainer.new()
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -80,15 +80,26 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	status.name="LiveCardStatus"
 	var map_label := label(top,map_name,11,MUTED,true)
 	map_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var names := HBoxContainer.new()
+	var matchup:=HBoxContainer.new()
+	matchup.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	matchup.add_theme_constant_override("separation",5)
+	body.add_child(matchup)
+	var names:=VBoxContainer.new()
 	names.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	names.add_theme_constant_override("separation",4)
-	body.add_child(names)
+	names.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	names.add_theme_constant_override("separation",0)
+	matchup.add_child(names)
 	label(names,a,12,ORANGE,true)
-	var score_label := label(names,score,17,WHITE)
+	label(names,b,12,BLUE,true)
+	var score_box:=PanelContainer.new()
+	score_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	score_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	score_box.custom_minimum_size.x=58
+	score_box.add_theme_stylebox_override("panel",surface(Color("#111821"),Color("#45505c"),4))
+	matchup.add_child(score_box)
+	var score_label:=label(score_box,score,18,WHITE)
 	score_label.name="LiveCardScore"
-	var enemy := label(names,b,12,BLUE,true)
-	enemy.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var meta := label(body,"%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))],11,MUTED)
 	meta.name="LiveCardMeta"
 	button.set_meta("live_round_revision",revision(game))
