@@ -39,6 +39,9 @@ var form_account := ""
 var root_body: VBoxContainer
 var boost_mode := "customer"
 var job_page := 0
+var job_sort := 0
+var job_eligible := false
+var manual_order := true
 var market_sort := 0
 
 static func platform_theme() -> Theme:
@@ -77,10 +80,13 @@ func setup(ui: Control) -> void:
 	boost_mode=str(memory.get("boost_mode","customer"))
 	if not boost_mode in ["customer","work"]: boost_mode="customer"
 	job_page=maxi(0,int(memory.get("job_page",0)))
+	job_sort=clampi(int(memory.get("job_sort",0)),0,2)
+	job_eligible=bool(memory.get("job_eligible",false))
+	manual_order=bool(memory.get("manual_order",true))
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_page":job_page})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_page":job_page,"job_sort":job_sort,"job_eligible":job_eligible,"manual_order":manual_order})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -462,10 +468,10 @@ func _service_action(kind: String, token: String = "") -> void:
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
-func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100) -> void:
+func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100,manual: bool=true) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver:=host.get_node_or_null("/root/SaveManager")
-	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,true)
+	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,manual)
 	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
@@ -515,6 +521,7 @@ func _customer_order() -> void:
 					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
 					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
+			if not bool(row.get("manual_choice",false)): _label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
 			_label(box,trn("Резерв хранится до назначения. При изменении ELO цена пересчитывается в рамках бюджета; иначе заявка закрывается.","Escrow stays reserved until assignment. Elo changes trigger repricing within budget or closure."),12,MUTED)
 		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
 		return
@@ -538,6 +545,11 @@ func _customer_order() -> void:
 	target.value=mini(5000,start+100)
 	target.suffix=" ELO"
 	box.add_child(target)
+	var presets:=_flow(box)
+	for gap in [50,100,200,500,1000]:
+		var preset:=_button(presets,"+%d ELO"%gap,func():target.value=mini(5000,start+gap))
+		preset.name="DarknetTargetPreset_"+str(gap)
+		preset.disabled=start+gap>5000
 	_label(box,trn("3. Выбери предельный бюджет","3. Choose maximum budget"),14,MUTED)
 	var budget:=OptionButton.new()
 	budget.name="DarknetOrderBudget"
@@ -546,10 +558,20 @@ func _customer_order() -> void:
 	budget.add_item(trn("Расширенный · до 130% тарифа","Extended · up to 130%"),130)
 	budget.select(1)
 	box.add_child(budget)
+	var manual:=CheckBox.new()
+	manual.name="DarknetManualChoice"
+	manual.text=trn("Выбрать исполнителя вручную","Choose executor manually")
+	manual.button_pressed=manual_order
+	box.add_child(manual)
+	manual.toggled.connect(func(value):manual_order=value;_remember())
+	_label(box,trn("Сними галочку для автоматического назначения по тем же критериям цены и репутации.","Uncheck for automatic assignment using the same price and reputation criteria."),12,MUTED)
 	var order_summary:=_flow(box)
 	var cost:=_stat(order_summary,trn("Резерв","Escrow"),"$%d"%Service.price(start,int(target.value)),AMBER)
 	var remaining:=_stat(order_summary,trn("Доступно после резерва","Available after escrow"),"",GREEN)
 	var period:=_label(box,"",13,MUTED)
+	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
+	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value),budget.get_selected_id(),manual.button_pressed),true)
+	btn.name="DarknetPlaceOrder"
 	var refresh_price:=func():
 		var gap:=int(target.value)-start
 		var amount:=Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
@@ -557,14 +579,12 @@ func _customer_order() -> void:
 		var left:=int(Market.funds(c,"you")["available"])-amount
 		remaining.text="$%d"%left
 		remaining.add_theme_color_override("font_color",GREEN if left>=0 else RED)
+		btn.disabled=left<0 or amount<=0 or bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid) or not Trade.eligible(c,"you",int(c.get("day",1))) or Trade.busy(c,"you")
+		btn.text=trn("Недостаточно средств","Insufficient funds") if left<0 else trn("Разместить заказ · $%d","Place order · $%d")%amount
 		period.text=trn("Поиск до %d дн. · работа %d дн. с назначения","Search up to %d days · work %d days from assignment")%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
 	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
 	budget.item_selected.connect(func(_i):refresh_price.call())
-	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
-	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value),budget.get_selected_id()),true)
-	btn.name="DarknetPlaceOrder"
-	btn.disabled=bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid)
 	_label(box,trn("Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.","Selected budget is a maximum. Unused funds are returned on assignment. Executor Elo is self-reported; success is not guaranteed."),12,MUTED)
 
 func _boost() -> void:
@@ -636,7 +656,24 @@ func _work() -> void:
 		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_service_action.bind("cancel",""))
 		return
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
+	var hero_elo:=int(Accounts.primary(c,"elo",650))
+	if job_eligible: rows=rows.filter(func(row):return hero_elo>=int(row["target"])+100)
+	if job_sort==1: rows.sort_custom(func(a,b):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["id"])<str(b["id"]))
+	elif job_sort==2: rows.sort_custom(func(a,b):return int(a.get("search_deadline",a.get("deadline",0)))<int(b.get("search_deadline",b.get("deadline",0))) if int(a.get("search_deadline",a.get("deadline",0)))!=int(b.get("search_deadline",b.get("deadline",0))) else str(a["id"])<str(b["id"]))
 	_label(box,trn("Биржа заказов","Job board"),20)
+	var filters:=_flow(box)
+	var sort:=OptionButton.new()
+	sort.name="DarknetJobSort"
+	for title in [trn("По близости ELO","Closest Elo"),trn("По бюджету","Highest budget"),trn("Скоро истекают","Expiring first")]: sort.add_item(title)
+	sort.select(job_sort)
+	filters.add_child(sort)
+	sort.item_selected.connect(func(i):job_sort=i;job_page=0;_render())
+	var eligible:=CheckBox.new()
+	eligible.name="DarknetJobEligible"
+	eligible.text=trn("Подходящие по ELO","Eligible by Elo")
+	eligible.button_pressed=job_eligible
+	filters.add_child(eligible)
+	eligible.toggled.connect(func(value):job_eligible=value;job_page=0;_render())
 	var controls:=_flow(box)
 	var pages:=maxi(1,ceili(float(rows.size())/JOB_PAGE_SIZE))
 	job_page=clampi(job_page,0,pages-1)
@@ -660,17 +697,22 @@ func _work() -> void:
 		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
 		_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
 		_stat(overview,trn("Резерв заказчика","Customer reserve"),"$%d"%int(row["price"]),GREEN)
+		_stat(overview,trn("Срок работы","Work term"),trn("%d дн.","%d days")%Service.Policy.work_term(row))
+		_label(card,trn("Поиск исполнителя ещё %d дн.","Executor search: %d days left")%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
+		var rating_ok:=hero_elo>=int(row["target"])+100
+		if not rating_ok: _label(card,trn("Необходим ELO от %d","Requires Elo %d or higher")%(int(row["target"])+100),12,AMBER)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
 			_label(card,trn("Прогноз: %d матчей по плану / %d ориентир · до дня %d","Forecast: %d planned / %d estimated maps · due day %d")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
 		var actions:=_flow(card)
-		var btn:=_button(actions,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])),true)
+		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
+		var btn:=_button(actions,trn("Заявка · чистыми $%d","Bid · net $%d")%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
-		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
+		btn.disabled=not can_accept or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
 		if not flexible.is_empty():
 			var alt:=_button(actions,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
-			alt.disabled=not can_accept or int(flexible["quote"])>int(row["price"])
+			alt.disabled=not can_accept or not rating_ok or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
 	var directory = load("res://scripts/darknet_executor_directory.gd").new()
