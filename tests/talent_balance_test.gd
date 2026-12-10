@@ -90,6 +90,7 @@ func _initialize() -> void:
 	# Stress migration with deliberately inflated legacy NPCs, then check every skill.
 	var perfect_slots := 0
 	var exceptional := 0
+	var named_specialists := 0
 	var special_count := 0
 	for p in c["faceit_players"]:
 		var profile: Dictionary = p["development"]
@@ -115,12 +116,23 @@ func _initialize() -> void:
 			else:
 				perfect_slots += int(value>=99.5)
 			has_exceptional = has_exceptional or value>=95.0
-		exceptional += int(has_exceptional and not is_special)
+		# Jerry is an explicitly authored captain with a single 96 cap, not
+		# a generated talent. Keep the standard quota and verify his exact caps.
+		if str(p["id"])=="npc_900143":
+			assert(str(p["name"])=="Jerry" and profile["talent_class"]=="ORDINARY")
+			var expected_caps := [76,73,78,73,80,93,89,91,96,83]
+			for index in range(expected_caps.size()):
+				assert(is_equal_approx(A.attribute_limit(profile,(A.MECHANICS+A.MENTAL)[index]),float(expected_caps[index])))
+			assert(has_exceptional)
+			named_specialists+=1
+		else:
+			exceptional += int(has_exceptional and not is_special)
 		for role in R.ROLES:
 			assert(float(p["role_skills"][role])<=A.role_limit(profile,role==p["preferred_role"]))
 		for map_name in A.MAPS:
 			assert(float(profile["maps"][map_name])<=A.map_limit(profile))
 	assert(special_count==1, "Expected exactly one EvilArthas exception")
+	assert(named_specialists==1,"Expected one authored captain specialization")
 	assert(perfect_slots==5 and exceptional<=25, "Standard NPC balance: perfect=%d exceptional=%d"%[perfect_slots,exceptional])
 	var unique_names := {}
 	var signatures := {}
