@@ -695,7 +695,8 @@ static func refresh(ui) -> void:
 		item.set_metadata(0,str(p["id"]))
 		for col in range(tree.columns): item.set_selectable(col,true)
 		if own:
-			for col in range(tree.columns-1): item.set_custom_bg_color(col,Color("#283649")) := localize(ui,"Открыть профиль","Open profile")
+			for col in range(tree.columns-1): item.set_custom_bg_color(col,Color("#283649"))
+		var hint := localize(ui,"Открыть профиль","Open profile")
 		var age_hint := AgeUI.hint(person,int(c.get("day",1)),ui.ui_language)
 		if not age_hint.is_empty(): hint+="\n"+age_hint
 		if connected and not own and p.has("joined_at"):
