@@ -86,6 +86,19 @@ func _run() -> void:
 	assert(body.find_child("DMProfileHistory",true,false) is Tree)
 	assert(body.find_child("DMProfileChart",true,false)!=null)
 	await _snap("dm-career-profile")
+	var chart := body.find_child("DMProfileChart",true,false)
+	var period := body.find_child("DMProfilePeriod",true,false) as OptionButton
+	var metric := body.find_child("DMProfileMetric",true,false) as OptionButton
+	period.select(1)
+	period.item_selected.emit(1)
+	metric.select(1)
+	metric.item_selected.emit(1)
+	assert(chart.points.size()==18 and chart.metric==2)
+	(body.find_child("DMProfileMine",true,false) as Button).pressed.emit()
+	await process_frame
+	assert(str(game.get_meta("dm_platform_profile"))=="you")
+	game.call("_dm_open_platform_profile",who)
+	await process_frame
 	var profile_search := body.find_child("DMProfileSearch",true,false) as LineEdit
 	profile_search.text="__no_such_dm_player__"
 	profile_search.text_changed.emit(profile_search.text)
@@ -100,6 +113,9 @@ func _run() -> void:
 	var board := body.find_child("DMSeasonBoard",true,false) as Tree
 	assert(board!=null and board.get_root().get_child_count()==13)
 	await _snap("dm-career-season")
+	(body.find_child("DMSeasonMine",true,false) as Button).pressed.emit()
+	assert(str(board.get_selected().get_metadata(0))=="you")
+	assert((body.find_child("DMSeasonPage",true,false) as Label).text.contains("13"))
 	var season_search := body.find_child("DMSeasonSearch",true,false) as LineEdit
 	season_search.text=who
 	season_search.text_changed.emit(who)
