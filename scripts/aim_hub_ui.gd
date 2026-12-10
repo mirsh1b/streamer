@@ -799,12 +799,16 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	heading(page,_localized(ui,"AIM HUB ladder","Ладдер AIM HUB"),_localized(ui,"Top 15 • Ranked by AIM Elo • All disciplines","Топ-15 • По AIM Elo • Все дисциплины"))
 	var ranks := Aim.ladder(ui.career)
 	var own_rank := 0
+	var own_row: Dictionary = {}
+	var active_count := 0
 	for i in range(ranks.size()):
+		if bool(ranks[i]["ranked"]): active_count += 1
 		if ranks[i]["id"] == "you":
-			own_rank = i+1
-			break
+			own_row = ranks[i]
+			if bool(ranks[i]["ranked"]): own_rank = i+1
 	var summary := row(panel(page))
-	metric(summary,_localized(ui,"Your rank","Твоё место"),"#%d" % own_rank,ORANGE)
+	metric(summary,_localized(ui,"Your rank","Твоё место"),"#%d" % own_rank if own_rank>0 else _localized(ui,"Unranked","Без места"),ORANGE)
+	metric(summary,_localized(ui,"Ranked players","В рейтинге"),"%d / %d"%[active_count,ranks.size()])
 	metric(summary,"AIM Elo",str(int(s["elo"])),ORANGE)
 	metric(summary,_localized(ui,"Peak","Пик"),str(int(s["peak"])))
 	metric(summary,"Winrate",winrate(int(s["wins"]),int(s["played"])))
@@ -819,13 +823,15 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	cell(r,_localized(ui,"W / L","В / П"),60,MUTED)
 	cell(r,"Winrate",60,MUTED)
 	cell(r,_localized(ui,"Power","Сила"),54,MUTED)
-	var limit := mini(15,ranks.size())
+	var limit := mini(15,active_count)
 	var page_size := 4 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 15)
 	var pages := maxi(1,ceili(float(limit)/float(page_size)))
 	var current := clampi(int(ui.get_meta("aim_ladder_page",0)),0,pages-1)
 	for i in range(current*page_size,mini(limit,(current+1)*page_size)):
 		_ladder_row(ui,board,ranks[i],i+1,s)
-	if own_rank>15 and current==pages-1:
+	if own_rank==0:
+		_ladder_row(ui,board,own_row,0,s)
+	elif own_rank>15 and current==pages-1:
 		_ladder_row(ui,board,ranks[own_rank-1],own_rank,s)
 	var pager := row(board,5)
 	var previous := action(pager,"‹",func(): ui.set_meta("aim_ladder_page",current-1); ui._show_page("AIM"))
@@ -835,13 +841,13 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	var next := action(pager,"›",func(): ui.set_meta("aim_ladder_page",current+1); ui._show_page("AIM"))
 	next.name = "AimLadderNext"
 	next.disabled = current>=pages-1
-	board.add_child(label(_localized(ui,"— means no recorded AIM match statistic for this NPC.","— означает, что статистика дуэлей этого NPC ещё не записана."),12,MUTED,true))
+	board.add_child(label(_localized(ui,"Only players with ranked duels have a place. New players start at 0 Elo.","Место получают только сыгравшие рейтинговую дуэль. Новые игроки начинают с 0 Elo.") if int(s["rating_version"])>=Aim.RATING_VERSION else _localized(ui,"Legacy rating history is preserved.","История прежнего рейтинга сохранена."),12,MUTED,true))
 
 static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Dictionary) -> void:
 	var own: bool = p["id"]=="you"
 	var c := panel(board,"",ORANGE if own else LINE,Color("#332219") if own else (ALT if rank%2==0 else PANEL),3)
 	var r := row(c,5)
-	cell(r,str(rank),30,ORANGE if own or rank<=3 else MUTED)
+	cell(r,str(rank) if rank>0 else "—",30,ORANGE if own or rank<=3 else MUTED)
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),24)

@@ -187,12 +187,23 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	rng.randomize()
 	# Store as text so JSON saves preserve all 64 bits of the seed.
 	archive["generation_seed"] = str(rng.seed)
+	# Load at runtime: AIM HUB also uses the world lookup script.
+	var aim: Script = load("res://scripts/aim_hub.gd")
+	var aim_archive: Dictionary = aim.begin_prehistory(c,int(rng.seed & 0x7fffffff))
+	if not aim_archive.is_empty():
+		var early_days := int(aim.PREHISTORY_DAYS)-MAIN_WAVES-ALIAS_WAVES
+		for i in range(early_days):
+			var day := i+int(aim_archive["first_day"])
+			aim.prehistory_day(c,day,aim_archive)
+			for p in players: Form.npc_sleep(p,day)
+			if progress.is_valid(): progress.call("aim_history",i+1,early_days,int(aim_archive["rounds"]))
 	if progress.is_valid():
 		progress.call("main_matches", 0, total, 0)
 	for wave in range(MAIN_WAVES):
 		var groups := _main_groups(players,wave)
 		if not _wave(groups, records, people, archive, wave - MAIN_WAVES - ALIAS_WAVES + 1, rng):
 			return
+		aim.prehistory_day(c,wave-MAIN_WAVES-ALIAS_WAVES+1,aim_archive)
 		for p in players:
 			Form.update(p, "REST", wave - MAIN_WAVES - ALIAS_WAVES + 1, 1.0, false, 0, true)
 			Form.npc_sleep(p,wave - MAIN_WAVES - ALIAS_WAVES + 1)
@@ -220,6 +231,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 			groups.append(group)
 		if not _wave(groups, records, people, archive, wave - ALIAS_WAVES + 1, rng):
 			return
+		aim.prehistory_day(c,wave-ALIAS_WAVES+1,aim_archive)
 		for p in players:
 			Form.update(p, "REST", wave - ALIAS_WAVES + 1, 1.0, false, 0, true)
 			Form.npc_sleep(p,wave - ALIAS_WAVES + 1)
@@ -237,5 +249,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	if not complete(archive, players, aliases):
 		push_error("Initial world simulation did not finish; refusing to save partial history.")
 		return
+	aim.finish_prehistory(c,aim_archive)
+	if not aim_archive.is_empty(): archive["aim"] = aim_archive
 	c["world_prehistory"] = archive
 	print("WORLD PREHISTORY: ", archive["match_count"], " real maps / ", archive["rounds"], " rounds in ", Time.get_ticks_msec() - started, " ms.")

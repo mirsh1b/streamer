@@ -40,12 +40,19 @@ static func npc_duel_limit(day: int) -> int:
 	return 40 if Activity.weekend(day) else 20
 const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
 const NPC_HISTORY_LIMIT := 40
+const RATING_VERSION := 2
+const PREHISTORY_DAYS := 90
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("aim_hub", {}) if c.get("aim_hub", {}) is Dictionary else {}
-	var defaults := {"elo": 1000, "peak": 1000, "played": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "npc_delta": {}, "npc_stats": {}, "npc_history": [], "npc_last_day": 0, "registration": {}, "daily_cups": [], "daily_cup_day": 0, "npc_cups": [], "cup": {}, "cups": [], "titles": 0, "prize": 0, "next_cup_day": 1, "mode_stats": {}, "serial": 0}
+	# Old saves keep their existing scale and history. New careers have no seed Elo.
+	var legacy_version := 1 if s.has("elo") or s.has("npc_delta") else RATING_VERSION
+	var saved_version: Variant = s.get("rating_version",legacy_version)
+	var version := int(saved_version) if Schema.compatible(saved_version,0) else legacy_version
+	var initial := 0 if version>=RATING_VERSION else 1000
+	var defaults := {"rating_version":version,"ranked_played":0,"elo": initial, "peak": initial, "played": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "npc_delta": {}, "npc_stats": {}, "npc_history": [], "npc_last_day": 0, "registration": {}, "daily_cups": [], "daily_cup_day": 0, "npc_cups": [], "cup": {}, "cups": [], "titles": 0, "prize": 0, "next_cup_day": 1, "mode_stats": {}, "serial": 0}
 	Schema.fill(s,defaults)
-	s["elo"] = clampi(int(s["elo"]),100,4000)
+	s["elo"] = clampi(int(s["elo"]),0 if int(s["rating_version"])>=RATING_VERSION else 100,4000)
 	s["peak"] = maxi(int(s["elo"]),int(s["peak"]))
 	var cup: Dictionary = s["cup"]
 	var registration: Dictionary = s["registration"]
@@ -179,6 +186,10 @@ static func _weighted(a: Dictionary, mode: String) -> float:
 static func rating(c: Dictionary, p: Dictionary) -> int:
 	if p.get("id", "you") == "you":
 		return int(state(c)["elo"])
+	var s := state(c)
+	# In v2 the offset is the entire rating measured from zero, not a skill estimate.
+	if int(s["rating_version"])>=RATING_VERSION:
+		return clampi(int(s["npc_delta"].get(str(p["id"]),0)),0,4000)
 	var a := Attributes.ensure(p)
 	var average := (_weighted(a["attributes"], "RIFLE") + _weighted(a["attributes"], "PISTOL") + _weighted(a["attributes"], "AWP")) / 3.0
 	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(state(c)["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
@@ -209,8 +220,9 @@ static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 				return true
 	return false
 
-static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -1, first_prize: int = 200) -> float:
-	if p.has("retired_day") or not Activity.commitment(c,p,int(c.get("day",1)) if day<0 else day,0,true).is_empty():
+static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -2147483648, first_prize: int = 200) -> float:
+	var activity_day := int(c.get("day",1)) if day==-2147483648 else day
+	if p.has("retired_day") or not Activity.commitment(c,p,activity_day,0,true).is_empty():
 		return 0.0
 	var group := activity_group(c,p)
 	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.22,"T2":0.10,"T1":0.045} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
@@ -231,14 +243,15 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	else:
 		var fatigue := float(Form.ensure(p)["fatigue"])
 		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
-		if _club_played_today(c,p,int(c.get("day",1)) if day<0 else day):
+		if _club_played_today(c,p,activity_day):
 			weight *= 0.08
 	if not cup:
-		weight *= Activity.daily_mode_interest(p,int(c.get("day",1)) if day<0 else day,"AIM") if (int(c.get("day",1)) if day<0 else day)>1 else 1.0
+		weight *= Activity.daily_mode_interest(p,activity_day,"AIM") if activity_day!=1 else 1.0
 	return clampf(weight,0.0,1.0)
 
 # Weighted sampling without replacement; a low-weight pro can still enter.
 static func cup_rating(c: Dictionary,p: Dictionary) -> int:
+	if int(state(c)["rating_version"])>=RATING_VERSION: return rating(c,p)
 	# A low earned AIM rating cannot disguise elite mechanics.
 	var a := Attributes.ensure(p)
 	var average := (_weighted(a["attributes"],"RIFLE")+_weighted(a["attributes"],"PISTOL")+_weighted(a["attributes"],"AWP"))/3.0
@@ -251,7 +264,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,int(c.get("day",1))) or Activity.faceit_busy(c,id) or Activity.dm_busy(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))) or Activity.aim_busy(p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480))):
 			continue
-		var weight := activity_weight(c,p,true,-1,first_prize)
+		var weight := activity_weight(c,p,true,int(c.get("day",1)),first_prize)
 		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
 			continue
 		var priority := -log(maxf(0.0000001,rng.randf()))/weight
@@ -349,7 +362,12 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 	var old := rating(c,p)
 	var stats: Dictionary = s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
 	Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":old})
-	offsets[id] = clampi(int(offsets.get(id,0))+delta,-800,800)
+	if int(s["rating_version"])>=RATING_VERSION:
+		offsets[id] = clampi(old+delta,0,4000)
+		if bool(duel.get("ranked",not bool(duel.get("friendly_challenge",false)))):
+			stats["ranked_played"] = int(stats.get("ranked_played",0))+1
+	else:
+		offsets[id] = clampi(int(offsets.get(id,0))+delta,-800,800)
 	stats["played"] = int(stats["played"])+1
 	stats["wins"] = int(stats["wins"])+int(won)
 	stats["losses"] = int(stats["losses"])+int(not won)
@@ -371,10 +389,11 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 		stats["recent"] = recent
 	s["npc_stats"][id] = stats
 
-static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_minute: int = -1) -> int:
+static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_minute: int = -1, archive: Dictionary = {}) -> int:
+	var historical := not archive.is_empty()
 	var s := state(c)
 	var duel_minute := npc_duel_hour(day)*60 if at_minute<0 else at_minute
-	if day<1 or day<int(s["npc_last_day"]):
+	if (day<1 and not historical) or (day>=1 and historical) or day<int(s["npc_last_day"]):
 		return 0
 	# Existing saves that finished their legacy daily batch must not replay it.
 	if day==int(s["npc_last_day"]) and not s.has("npc_duel_windows"):
@@ -392,7 +411,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 	if players.size()<2:
 		return 0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = day*9137+127+duel_minute*193
+	rng.seed = day*9137+127+duel_minute*193+int(str(archive.get("seed","0")))
 	var unavailable := {}
 	for id in World.live_ids(c)+excluded:
 		unavailable[str(id)] = true
@@ -403,6 +422,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
 		var id := str(player["id"])
+		if historical and (Special.is_identity(id) or (player.has("debut_day") and int(player["debut_day"])>day)): continue
 		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Activity.can_train_aim(c,player,day,duel_minute,busy_index):
 			continue
 		unavailable[id] = true
@@ -427,12 +447,16 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		var mode: String = MODES[rng.randi_range(0,MODES.size()-1)]
 		Activity.reserve_aim(a,day,duel_minute,15)
 		Activity.reserve_aim(b,day,duel_minute,15)
-		var result := simulate(a,b,mode,rng.randi())
+		var duel_seed := rng.randi()
+		var result := simulate(a,b,mode,duel_seed)
 		var won := bool(result["won"])
-		if money_wants(a,day,floori(float(duel_minute)/60.0)) and money_wants(b,day,floori(float(duel_minute)/60.0)) and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
+		result["ranked"] = true
+		# The initial archive is ranked only; it must not create cash transactions.
+		if not historical and money_wants(a,day,floori(float(duel_minute)/60.0)) and money_wants(b,day,floori(float(duel_minute)/60.0)) and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
 			result["money_stake"] = 5
+			result["ranked"] = false
 		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
-		var delta := roundi(32.0*(float(int(won))-expected))
+		var delta := roundi(32.0*(float(int(won))-expected)) if bool(result["ranked"]) else 0
 		var b_rating := rating(c,b)
 		result["day"] = day
 		result["a_name"] = str(a["name"])
@@ -444,18 +468,51 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		result["day"] = day
 		result["minute"] = duel_minute
-		result["ranked"] = true
 		result["a_group"] = activity_group(c,a)
 		result["b_group"] = activity_group(c,b)
 		result["a_name"] = str(a["name"])
 		result["a_delta"] = rating(c,a)-a_rating
 		result["b_delta"] = rating(c,b)-b_rating
+		if historical:
+			result["seed"] = duel_seed
+			result["a_before"] = a_rating
+			result["b_before"] = b_rating
+			result["a_after"] = rating(c,a)
+			result["b_after"] = rating(c,b)
+			archive["maps"].append(result.duplicate(true))
+			archive["rounds"] = int(archive["rounds"])+result["rounds"].size()
 		s["npc_history"].push_front(result)
 		while s["npc_history"].size()>NPC_HISTORY_LIMIT:
 			s["npc_history"].pop_back()
 		completed += 1
 	s["npc_duel_day_count"] = int(s.get("npc_duel_day_count",0))+completed
 	return completed
+
+# The coordinator calls these only while creating a fresh world. Historical
+# maps use exactly the same queue, capacity, round engine and rating settlement.
+static func begin_prehistory(c: Dictionary, seed_value: int) -> Dictionary:
+	var s := state(c)
+	if int(s["rating_version"])<RATING_VERSION or s.has("prehistory") or int(s["played"])!=0 or not s["npc_stats"].is_empty(): return {}
+	s["npc_last_day"] = -PREHISTORY_DAYS
+	return {"version":RATING_VERSION,"seed":str(seed_value),"first_day":1-PREHISTORY_DAYS,"last_day":0,"maps":[],"rounds":0}
+
+static func prehistory_day(c: Dictionary, day: int, archive: Dictionary) -> void:
+	if archive.is_empty(): return
+	for minute in npc_duel_windows(day):
+		advance_npc_duels(c,day,[],int(minute),archive)
+
+static func finish_prehistory(c: Dictionary, archive: Dictionary) -> void:
+	if archive.is_empty(): return
+	var s := state(c)
+	archive["match_count"] = archive["maps"].size()
+	# The full map archive belongs to the immutable world history, not every autosave snapshot.
+	var summary := archive.duplicate()
+	summary.erase("maps")
+	s["prehistory"] = summary
+	s["npc_last_day"] = 0
+	s["npc_duel_windows"] = []
+	s["npc_duel_day_count"] = 0
+	print("AIM PREHISTORY: ",archive["match_count"]," real maps / ",archive["rounds"]," rounds; ",s["npc_stats"].size()," participating NPCs")
 
 static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	var s := state(c)
@@ -480,9 +537,10 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		var old := int(s["elo"])
 		var expected := 1.0 / (1.0 + pow(10.0, float(rating(c, opponent) - old) / 400.0))
 		var delta := roundi(32.0 * (float(int(won)) - expected))
-		s["elo"] = clampi(old + delta, 100, 4000)
+		s["elo"] = clampi(old + delta, 0 if int(s["rating_version"])>=RATING_VERSION else 100, 4000)
+		s["ranked_played"] = int(s["ranked_played"])+1
 		result["elo_delta"] = int(s["elo"]) - old
-		_record_npc(c,opponent,not won,-int(result["elo_delta"]),result,false)
+		_record_npc(c,opponent,not won,-delta if int(s["rating_version"])>=RATING_VERSION else -int(result["elo_delta"]),result,false)
 		Attributes.practice_aim(opponent,mode,int(c["day"]))
 		Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))
@@ -1100,8 +1158,13 @@ static func _finish_npc_bracket(c: Dictionary, cup: Dictionary, winners: Array) 
 		cup["champion"] = winners[0]
 
 static func ladder(c: Dictionary) -> Array:
-	var rows: Array = [{"id": "you", "name": str(c["player_name"]), "elo": int(state(c)["elo"])}]
+	var s := state(c)
+	var legacy := int(s["rating_version"])<RATING_VERSION
+	var rows: Array = [{"id":"you","name":str(c["player_name"]),"elo":int(s["elo"]),"ranked":legacy or int(s["ranked_played"])>0}]
 	for p in c.get("faceit_players", []):
-		rows.append({"id": p["id"], "name": p["name"], "elo": rating(c, p)})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
+		var stats: Dictionary = s["npc_stats"].get(p["id"],{})
+		rows.append({"id":p["id"],"name":p["name"],"elo":rating(c,p),"ranked":legacy or int(stats.get("ranked_played",0))>0})
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if bool(a["ranked"])!=bool(b["ranked"]): return bool(a["ranked"])
+		return int(a["elo"])>int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
 	return rows

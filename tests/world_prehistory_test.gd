@@ -4,13 +4,17 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Prehistory = preload("res://scripts/world_prehistory.gd")
+const AimHistory = preload("res://tests/aim_zero_history_test.gd")
 
 func _initialize() -> void:
+	AimHistory.verify_zero_start()
 	var first_start := Time.get_ticks_msec()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
 	var first_ms := Time.get_ticks_msec()-first_start
+	var aim_first := AimHistory.verify(c)
+	print("AIM HISTORY FIRST ",JSON.stringify(aim_first))
 	assert(not str(archive.get("generation_seed","")).is_empty())
 	assert(World.roster_complete(c["faceit_players"],c))
 	assert(int(archive["match_count"])==Prehistory.expected_match_count(c["faceit_players"],Accounts.state(c)["npc"]))
@@ -65,6 +69,8 @@ func _initialize() -> void:
 	# ledger in its decoded representation, not int-vs-float JSON spelling.
 	var expected_maps := JSON.stringify(JSON.parse_string(JSON.stringify(archive["maps"])),"",true,true)
 	World.ensure_world(restored)
+	assert(restored["world_prehistory"]["aim"]==JSON.parse_string(JSON.stringify(archive["aim"])))
+	assert(AimHistory.verify(restored)["matches"]==aim_first["matches"])
 	assert(restored["world_prehistory"]["generation_seed"]==archive["generation_seed"])
 	assert(JSON.stringify(restored["world_prehistory"]["maps"],"",true,true)==expected_maps,"Reload changed the persisted prehistory match ledger")
 	assert(int(restored["world_prehistory"]["match_count"]) == int(archive["match_count"]))
@@ -73,6 +79,9 @@ func _initialize() -> void:
 	var second_start := Time.get_ticks_msec()
 	World.ensure_world(independent)
 	var other: Dictionary = independent["world_prehistory"]
+	var aim_second := AimHistory.verify(independent)
+	assert(aim_first["seed"]!=aim_second["seed"] and archive["aim"]["maps"]!=other["aim"]["maps"])
+	print("AIM HISTORY SECOND ",JSON.stringify(aim_second))
 	assert(other["match_count"] == archive["match_count"])
 	assert(Prehistory.complete(other,independent["faceit_players"],Accounts.state(independent)["npc"]))
 	assert(other["generation_seed"] != archive["generation_seed"],"New careers reused a generation seed")

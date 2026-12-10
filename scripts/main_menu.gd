@@ -652,6 +652,10 @@ func _update_loading(data: Dictionary) -> void:
 		"accounts":
 			progress = 5
 			text = _loading_text("Создание команд и аккаунтов", "Creating teams and accounts")
+		"aim_history":
+			progress = 5 + floori(4.0*fraction)
+			active = 1
+			text = _loading_text("Симуляция предыстории AIM HUB", "Simulating AIM HUB history")
 		"main_matches", "aliases":
 			progress = 10 + floori(78.0 * fraction)
 			active = 1 if stage == "main_matches" else 2
@@ -677,7 +681,10 @@ func _update_loading(data: Dictionary) -> void:
 	loading_stage.text = text
 	loading_bar.value = maxi(int(loading_bar.value), progress)
 	loading_percent.text = "%d%%" % int(loading_bar.value)
-	loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")
+	if stage=="aim_history":
+		loading_counts.text = _loading_text("Дни: %d / %d    •    Раунды: %d", "Days: %d / %d    •    Rounds: %d") % [done,total,rounds]
+	else:
+		loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")
 	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
 	loading_elapsed.text = _loading_text("Прошло: %02d:%02d", "Elapsed: %02d:%02d") % [floori(float(seconds) / 60.0), seconds % 60]
 	for i in range(loading_steps.size()):

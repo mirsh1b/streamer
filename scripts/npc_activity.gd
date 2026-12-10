@@ -39,7 +39,7 @@ const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 # no save/load rerolls, and different weekday and weekend behavior.
 # Day 1 is Tuesday, 2026-12-01. Use the same origin as the UI.
 static func weekday(day: int) -> int:
-	return Dates.weekday(maxi(1,day))
+	return Dates.weekday(day)
 
 static func weekend(day: int) -> bool:
 	return weekday(day)>=5
@@ -67,7 +67,7 @@ static func life_roll(p: Dictionary,day: int,salt: String,modulo: int = 100) -> 
 # These are personal days away from the game, distinct from ranked quota=0.
 # Keep the introductory friends and exceptional marathon/leave days intact.
 static func personal_day_off(p: Dictionary,day: int) -> bool:
-	if day<=1 or day_type(p,day)!="NORMAL":
+	if day==1 or day_type(p,day)!="NORMAL":
 		return false
 	var kind := category(p)
 	var chance := int({"T1":3,"T2":3,"T3":4,"GRINDER":4,"TALENT":4,"SEMI_PRO":5,"STREAMER":5,"STUDENT":8,"CASUAL":12,"VETERAN":14}.get(kind,8))
@@ -83,7 +83,7 @@ static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 
 # routine_status already checked the day off; avoid a second identical roll.
 static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
-	if day<=1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
+	if day==1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
 		return false
 	var window := schedule(p,day)
 	var span := posmod(window.y-window.x,1440)
@@ -428,7 +428,7 @@ static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 	var mode := chronotype(p)
 	var kind_today := day_type(p,day)
 	var offset := personal_roll(p,"queue-offset-v2",121)-60
-	var variation := _roll(p,day,"queue-jitter-v2")-50 if day<=1 else life_roll(p,day,"queue-jitter-v3",151)-75
+	var variation := _roll(p,day,"queue-jitter-v2")-50 if day==1 else life_roll(p,day,"queue-jitter-v3",151)-75
 	var drift := offset+variation
 	if kind_today in ["DAY LEAVE","MARATHON"]:
 		return Vector2i(7*60+personal_roll(p,"marathon-start",61),23*60+30)
@@ -437,7 +437,7 @@ static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 	if kind_today=="FLEX DAY":
 		drift += (_roll(p,day,"flex-shift")-50)*3
 		# Even pros have occasional earlier free time; team practice still blocks.
-	var shift := personal_roll(p,"queue-shift-v1",3) if day<=1 else life_roll(p,0,"queue-shift-v3",3)
+	var shift := personal_roll(p,"queue-shift-v1",3) if day==1 else life_roll(p,0,"queue-shift-v3",3)
 	var free_time := (60+personal_roll(p,"weekend-free-time",121)) if weekend(day) else 0
 	# Keep overnight chronotypes and at least seven hours between possible
 	# night sessions. No automatic recovery or removal of fatigue limits.
@@ -485,12 +485,12 @@ static func ranked_status(c: Dictionary,p: Dictionary,day: int,minute: int) -> S
 
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
-	var previous := schedule(p,day-1) if day>1 else window
+	var previous := schedule(p,day-1) if day!=1 else window
 	return _scheduled_at_windows(day,minute,window,previous)
 
 static func _scheduled_at_windows(day: int, minute: int, window: Vector2i, previous: Vector2i) -> bool:
 	var at := posmod(minute,1440)
-	if day>1 and previous.x>previous.y and at<previous.y: return true
+	if day!=1 and previous.x>previous.y and at<previous.y: return true
 	if window.x>window.y:
 		return at>=window.x or (day==1 and at<window.y)
 	return at>=window.x and at<window.y
@@ -520,7 +520,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		var mode := chronotype(p)
 		var starter := day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]
 		var window := schedule(p,day)
-		var previous_window := schedule(p,maxi(1,day-1)) if day!=1 else window
+		var previous_window := schedule(p,day-1) if day!=1 else window
 		var scheduled := _scheduled_at_windows(day,minute,window,previous_window)
 		var exceptional := day_type(p,day)
 		# Morning players have a later work shift; night players can queue
@@ -539,7 +539,8 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
-	if (not background or Athlete.is_athlete(p)) and (day-1)*1440+minute<int(ledger(p)["until"]):
+	var until := int(ledger(p)["until"])
+	if (not background or Athlete.is_athlete(p)) and (day>=1 or until!=0) and (day-1)*1440+minute<until:
 		return "ON BREAK"
 	var limit := daily_limit(p,day)
 	if limit==0:
@@ -566,7 +567,7 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 		s["aim_day"] = day
 	s["aim_start"] = at
 	s["aim_until"] = at+duration
-	s["until"] = maxi(int(s["until"]),at+duration+15)
+	s["until"] = at+duration+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),at+duration+15)
 
 static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_index: Variant = null) -> bool:
 	if faceit_busy(c,str(p.get("id","")),busy_index) or aim_busy(p,day,minute): return false

@@ -136,7 +136,7 @@ static func duels(c: Dictionary,p: Dictionary,days: int = 0) -> Dictionary:
 	result["prize"] = null
 	result["modes"] = {}
 	for row in result["recent"]:
-		if since>0 and int(row["day"])>=since: continue
+		if s.get("profile_days",{}).has(id) and int(row["day"])>=since: continue
 		result["played"] += 1
 		result["wins"] += int(row["won"])
 		var mode := str(row["mode"])

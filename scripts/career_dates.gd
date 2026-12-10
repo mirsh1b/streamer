@@ -11,7 +11,7 @@ static func weekday(day: int) -> int:
 	return posmod(day-1+WEEKDAY_OFFSET,7)
 
 static func week(day: int) -> int:
-	return floori(float(maxi(1,day)-1+WEEKDAY_OFFSET)/7.0)
+	return floori(float(day-1+WEEKDAY_OFFSET)/7.0)
 
 static func month_bounds(day: int) -> Vector2i:
 	var current := date(maxi(1,day))
