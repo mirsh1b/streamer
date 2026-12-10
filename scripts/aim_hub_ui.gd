@@ -1,5 +1,7 @@
 extends RefCounted
 
+const UISizes = preload("res://scripts/interface_ui.gd")
+
 const Aim = preload("res://scripts/aim_hub.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -38,7 +40,7 @@ static func platform_theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
-	t.default_font_size = 14
+	t.default_font_size = UISizes.FONT_BODY
 	t.set_color("font_color", "Label", WHITE)
 	t.set_color("font_color", "Button", WHITE)
 	t.set_color("font_hover_color", "Button", WHITE)
@@ -92,7 +94,7 @@ static func panel(parent: Control, title: String = "", edge: Color = LINE, fill:
 		c.add_child(label(title, 17, WHITE, true))
 	return c
 
-static func action(parent: Control, title: String, callback: Callable, primary: bool = false, selected: bool = false, height: int = 34) -> Button:
+static func action(parent: Control, title: String, callback: Callable, primary: bool = false, selected: bool = false, height: int = UISizes.BUTTON_HEIGHT) -> Button:
 	var b := Button.new()
 	b.text = title
 	b.clip_text = true
@@ -140,7 +142,7 @@ static func heading(parent: Control, title: String, subtitle: String) -> void:
 	parent.add_child(label(title, 27, WHITE, true))
 	parent.add_child(label(subtitle, 13, MUTED, true))
 
-static func avatar(parent: Control, ui, id: String, size_value: int = 30) -> void:
+static func avatar(parent: Control, ui, id: String, size_value: int = UISizes.LIST_AVATAR) -> void:
 	parent.add_child(Assets.view(Assets.account_avatar(ui.career, id), Vector2(size_value, size_value)))
 
 static func name_for(ui, id: String) -> String:
