@@ -2,11 +2,12 @@ extends Control
 
 # Paint the profile identity once per resize. No shader, timer or game-state writes.
 const WHITE := Color("#eef2f6")
-const MUTED := Color("#9ba6b4")
+const MUTED := Color("#a8b4c3")
 const ORANGE := Color("#ff8b45")
 const CYAN := Color("#55d8e8")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
+const Finish = preload("res://scripts/faceit_profile_finish.gd")
 const Charts = preload("res://scripts/profile_charts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
@@ -23,6 +24,13 @@ func _draw() -> void:
 	for i in range(32):
 		var f:=float(i)/32.0
 		draw_rect(Rect2(size.x*f,0,size.x/32.0+1,size.y),Color(0.35,0.12,0.035,0.14*f*f))
+	# Fine etched grid at the right edge, kept behind the real header labels.
+	if size.x>=700:
+		for i in range(12):
+			var x:=size.x-28.0*float(i)
+			draw_line(Vector2(x,0),Vector2(x,size.y),Color(0.65,0.44,0.30,0.035),1.0)
+		for y in range(24,int(size.y),24):
+			draw_line(Vector2(size.x*0.68,y),Vector2(size.x,y),Color(0.65,0.44,0.30,0.035),1.0)
 	for i in range(5):
 		var x:=size.x*(0.43+0.15*float(i))
 		var slant:=size.y*0.72
@@ -34,7 +42,9 @@ func _draw() -> void:
 		for i in range(3):
 			draw_arc(center,extent*0.52+float(i)*9.0,0,TAU,64,Color(1.0,0.43,0.15,0.07),1.0,true)
 		draw_texture_rect(crest,Rect2(center-Vector2.ONE*extent*0.5,Vector2.ONE*extent),false,Color(1,1,1,0.23))
-	draw_rect(Rect2(10,0,maxf(0,size.x-20),2),Color("#ee7131"))
+	# A short bright leading edge, not a fully illuminated outline.
+	draw_rect(Rect2(10,0,maxf(0,size.x-20),1),Color("#703a23"))
+	draw_rect(Rect2(10,0,minf(maxf(0,size.x-20),124.0),2),ORANGE)
 
 static func words(ui,en: String,ru: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -49,15 +59,19 @@ static func label(ui,parent: Control,value: String,px: int=13,color: Color=WHITE
 static func shell(ui,body: VBoxContainer,accent: Color=Color("#343b45"),fill: Color=Color("#15191f"),padding: int=10) -> void:
 	var margin:=body.get_parent() as MarginContainer
 	var box:=margin.get_parent() as PanelContainer
-	box.add_theme_stylebox_override("panel",ui._make_style(fill,accent,8))
+	var surface: StyleBoxFlat=ui._make_style(fill,accent,9)
+	box.add_theme_stylebox_override("panel",surface)
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,padding)
 	body.add_theme_constant_override("separation",6)
 
 static func button(ui,b: Button,primary: bool=false) -> void:
-	var ink:=Color("#ff711f") if primary else Color("#313944")
-	b.add_theme_stylebox_override("normal",ui._make_style(Color("#b83e0b") if primary else Color("#20262e"),ink,6))
+	var ink:=Color("#ff711f") if primary else Color("#39434e")
+	b.add_theme_stylebox_override("normal",ui._make_style(Color("#b83e0b") if primary else Color("#202731"),ink,6))
 	b.add_theme_stylebox_override("hover",ui._make_style(Color("#de5417") if primary else Color("#303944"),ORANGE,6))
 	b.add_theme_stylebox_override("pressed",ui._make_style(Color("#8b320c"),ORANGE,6))
+	var focus:=Finish.style(Color.TRANSPARENT,Color("#ffb27b"),6)
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_color",WHITE)
 	b.add_theme_color_override("font_hover_color",WHITE)
 	b.add_theme_color_override("font_pressed_color",WHITE)
@@ -76,22 +90,27 @@ static func panel(ui,parent: Control,title: String="",accent: Color=Color("#343b
 	if not title.is_empty(): label(ui,body,title,12,MUTED,true)
 	return body
 
-static func metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE) -> void:
+static func metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE,percentage: float=-1.0) -> void:
 	var tile:=panel(ui,parent,"",Color("#3c4a55") if tint==CYAN else Color("#303842"))
 	var surface := tile.get_parent().get_parent() as PanelContainer
-	surface.custom_minimum_size.x=125
+	surface.custom_minimum_size=Vector2(125,80)
 	var style := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	style.border_width_left=3
-	style.border_color=Color("#36818b") if tint==CYAN else Color("#43535e")
+	style.border_width_left=2
+	style.border_color=Color("#36818b") if tint==CYAN else Color("#39434e")
+	style.bg_color=Color("#15252c") if tint==CYAN else Color("#1b222a")
 	surface.add_theme_stylebox_override("panel",style)
 	label(ui,tile,title,11,MUTED,true)
-	var number:=label(ui,tile,value,25,tint,true)
+	var number:=label(ui,tile,value,28,tint,true)
 	number.name="ProfileHudMetricValue"
+	Finish.percent_meter(tile,percentage,tint if tint!=WHITE else CYAN)
 
 static func summary(ui,parent: Control,stats: Dictionary) -> void:
 	var bar:=panel(ui,parent)
 	bar.name="ProfileHudSummary"
-	label(ui,bar,words(ui,"PERFORMANCE · LAST %d MATCHES","РЕЗУЛЬТАТИВНОСТЬ · ПОСЛЕДНИЕ %d МАТЧЕЙ")%int(stats["count"]),12,MUTED,true)
+	var section:=HBoxContainer.new()
+	bar.add_child(section)
+	label(ui,section,words(ui,"PERFORMANCE","РЕЗУЛЬТАТИВНОСТЬ"),13,WHITE,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,section,words(ui,"LAST %d MATCHES","ПОСЛЕДНИЕ %d МАТЧЕЙ")%int(stats["count"]),11,MUTED)
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",6)
 	flow.add_theme_constant_override("v_separation",6)
@@ -101,12 +120,16 @@ static func summary(ui,parent: Control,stats: Dictionary) -> void:
 	metric(ui,flow,"RATING","%.2f"%rating if rating>=0 else "—",CYAN)
 	metric(ui,flow,"K/D","%.2f"%float(stats["kd"]) if bool(stats.get("kd_available",false)) else "—")
 	metric(ui,flow,"ADR","%.1f"%float(stats["adr"]) if float(stats["adr"])>=0 else "—")
-	metric(ui,flow,"HS%","%.0f%%"%float(stats["hs"]) if played and int(stats.get("kills",0))>0 else "—")
-	metric(ui,flow,words(ui,"WIN RATE","ПОБЕДЫ"),"%.1f%%"%float(stats["winrate"]) if played else "—",GREEN if played and float(stats["winrate"])>=50.0 else WHITE)
+	metric(ui,flow,"HS%","%.0f%%"%float(stats["hs"]) if played and int(stats.get("kills",0))>0 else "—",WHITE,float(stats["hs"]) if played and int(stats.get("kills",0))>0 else -1.0)
+	metric(ui,flow,words(ui,"WIN RATE","ПОБЕДЫ"),"%.1f%%"%float(stats["winrate"]) if played else "—",GREEN if played and float(stats["winrate"])>=50.0 else WHITE,float(stats["winrate"]) if played else -1.0)
 	metric(ui,flow,words(ui,"KILLS / MATCH","УБИЙСТВ / МАТЧ"),"%.1f"%float(stats["avg_kills"]) if played else "—")
 
 static func performance(ui,parent: Control,p: Dictionary) -> void:
-	var body:=panel(ui,parent,words(ui,"RATING TREND · LAST 20 MATCHES","ДИНАМИКА РЕЙТИНГА · 20 МАТЧЕЙ"))
+	var body:=panel(ui,parent)
+	var heading:=HBoxContainer.new()
+	body.add_child(heading)
+	label(ui,heading,words(ui,"RATING TREND","ДИНАМИКА РЕЙТИНГА"),13,WHITE,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,heading,words(ui,"LAST 20 MATCHES","20 МАТЧЕЙ"),11,MUTED)
 	body.name="ProfileHudTrend"
 	var history: Array=p.get("history",[])
 	var values: Array=[]
@@ -115,8 +138,14 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 		if (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0: values.append(float(value))
 	var chart:=Charts.new()
 	chart.configure("TREND",values,PackedStringArray([words(ui,"NO DATA","НЕТ ДАННЫХ"),words(ui,"Recent matches","Последние матчи")]),CYAN)
-	chart.custom_minimum_size.y=110
+	chart.custom_minimum_size.y=116
 	body.add_child(chart)
+	if not values.is_empty():
+		var insight:=HFlowContainer.new()
+		insight.add_theme_constant_override("h_separation",12)
+		body.add_child(insight)
+		label(ui,insight,words(ui,"Best %.2f","Лучший %.2f")%float(values.max()),12,CYAN,true)
+		label(ui,insight,words(ui,"Latest %.2f","Последний %.2f")%float(values.back()),12,MUTED)
 	var form:=HFlowContainer.new()
 	form.add_theme_constant_override("h_separation",4)
 	body.add_child(form)
@@ -124,10 +153,7 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	for item in history.slice(maxi(0,history.size()-10)):
 		var won:=bool(item.get("won",false))
 		var tile:=label(ui,form,"W" if won else "L",12,GREEN if won else RED,true)
-		tile.custom_minimum_size=Vector2(24,22)
-		tile.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		tile.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		tile.add_theme_stylebox_override("normal",ui._make_style(Color("#18382b") if won else Color("#382027"),Color("#285440") if won else Color("#64333c"),4))
+		Finish.result_badge(tile,won)
 	var account:=panel(ui,parent,words(ui,"ACCOUNT STATUS","СТАТУС АККАУНТА"))
 	var info:=HFlowContainer.new()
 	info.add_theme_constant_override("h_separation",14)
