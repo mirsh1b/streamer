@@ -23,11 +23,66 @@ static func quote(base: int, percent: int) -> int:
 	if base<=0: return 0
 	return maxi(1,roundi(float(base)*percent/100.0))
 
+const MAX_STANDARD_DAYS := 336
+const MAX_WORK_DAYS := 364
+
+# Both directions use the actual rating distance, including changed targets.
+# These are contractual deadlines, not simulated or promised outcomes.
+static func standard_days(distance: int) -> int:
+	var gap:=absi(distance)
+	if gap<=50: return 35
+	if gap<=75: return 42
+	if gap<=125: return 56
+	if gap<=200: return 84
+	if gap<=350: return 126
+	if gap<=500: return 182
+	if gap<=750: return 252
+	return MAX_STANDARD_DAYS
+
+static func work_term(job: Dictionary) -> int:
+	var term:=clampi(int(job.get("term",21)),7,MAX_STANDARD_DAYS)
+	if job.has("start") and job.has("target"):
+		term=maxi(term,standard_days(int(job["target"])-int(job["start"])))
+	return term
+
+static func search_days(distance: int) -> int:
+	var gap:=absi(distance)
+	return 14 if gap<=125 else (21 if gap<=350 else 28)
+
+static func counter_days(term: int) -> int:
+	return mini(28,maxi(7,ceili(float(term)/28.0)*7))
+
+# Keep the exact near-term calendar and estimate the distant weeks from the
+# last three complete forecast weeks. No hundreds of per-worker day scans.
+static func projected_capacity(curve: Array,days: int) -> int:
+	if curve.is_empty(): return -1
+	var index:=maxi(0,days)
+	if index<curve.size(): return int(curve[index])
+	var end:=curve.size()-1
+	if end<8: return int(curve[-1])
+	var start:=maxi(1,end-21)
+	var recent:=maxi(0,int(curve[end])-int(curve[start]))
+	return int(curve[end])+floori(float(index-end)*float(recent)/float(end-start))
+
+# Autonomous customers are less eager to post into a crowded market.
+# Player-initiated orders still use the ordinary escrow/availability checks.
+static func can_auto_post(day: int,last_post: int,active: int,pending: int,cap: int) -> bool:
+	if cap<=0 or active>=cap or pending>=4 or active+pending>=cap+2: return false
+	var interval:=3 if active+pending<ceili(float(cap)*0.5) else 7
+	return day-last_post>=interval
+
+static func customer_interest(ambition: float,losses: int,repeat_bonus: int) -> int:
+	return clampi(30+roundi(clampf(ambition,0.0,100.0)*0.35)+(25 if losses>=5 else 0)+maxi(0,repeat_bonus),20,140)
+
+static func distance_band(distance: int) -> String:
+	var gap:=absi(distance)
+	return "1-75" if gap<=75 else ("76-125" if gap<=125 else ("126-200" if gap<=200 else "201-1000"))
+
 # A bounded counter-offer trades a lower price for a longer initial term.
 # The posting itself still expires on its original deadline.
 static func contract_terms(base: int, percent: int, job: Dictionary, day: int, flexible: bool=false) -> Dictionary:
 	if base<=0 or percent<60 or percent>130: return {}
-	var term:=clampi(int(job.get("term",21)),7,28)
+	var term:=work_term(job)
 	var created:=int(job.get("created",day))
 	var expiry:=int(job.get("search_deadline",job.get("deadline",created+term)))
 	if day<created or day>expiry: return {}
@@ -35,7 +90,7 @@ static func contract_terms(base: int, percent: int, job: Dictionary, day: int, f
 	var rate:=percent
 	if flexible:
 		rate=maxi(60,percent-10)
-		var longer:=day+mini(term+7,28)
+		var longer:=day+mini(term+counter_days(term),MAX_WORK_DAYS)
 		if longer<=due or quote(base,rate)>=quote(base,percent): return {}
 		due=longer
 	return {"tariff":rate,"quote":quote(base,rate),"due":due,"extra_days":due-(day+term),"flexible":flexible}
@@ -51,7 +106,7 @@ static func estimated_maps(job: Dictionary,claimed: int) -> int:
 
 static func schedule_penalty(required: int,capacity: int) -> float:
 	if required<=0 or capacity<0: return 0.0
-	return 100.0*clampf(1.0-float(capacity)/float(required),0.0,1.0)
+	return 180.0*clampf(1.0-float(capacity)/float(required),0.0,1.0)
 
 # Public selection: no hidden skill, own rating or fraud flag may enter this score.
 static func bid(claimed: int, rating: int, percent: int, tier: String, fatigue: float, budget: int, base: int, target: int, kind: String, token: String, id: String) -> float:

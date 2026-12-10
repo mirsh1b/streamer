@@ -45,14 +45,47 @@ func _initialize()->void:
 					var flex:=P.contract_terms(base,percent,job,day,true)
 					if not flex.is_empty():
 						assert(flex["quote"]<regular["quote"] and flex["quote"]>=1)
-						assert(flex["due"]>regular["due"] and flex["due"]<=day+28)
-						assert(flex["extra_days"]<=7 and flex["tariff"]>=60)
+						assert(flex["due"]>regular["due"] and flex["due"]<=day+P.MAX_WORK_DAYS)
+						assert(flex["extra_days"]<=P.counter_days(term) and flex["tariff"]>=60)
 					checked+=1
 				assert(P.contract_terms(base,percent,job,11+term,true).is_empty())
 				assert(P.contract_terms(base,percent,job,9).is_empty())
 	assert(P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},1300)>P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},3000))
 	assert(P.schedule_penalty(20,5)>P.schedule_penalty(20,15) and P.schedule_penalty(20,20)==0)
 	assert(P.contract_terms(100,100,{"created":10,"search_deadline":24,"deadline":24,"term":14},24)["due"]==38)
+	var long_checked:=0
+	var last_term:=0
+	for gap in range(1,1001):
+		var expected:=P.standard_days(gap)
+		assert(expected>=last_term and expected<=P.MAX_STANDARD_DAYS)
+		last_term=expected
+		for direction in [-1,1]:
+			var job: Dictionary={"start":2000,"target":2000+direction*gap,"term":14,"created":1,"search_deadline":1+P.search_days(gap)}
+			for day in [1,int(job["search_deadline"])]:
+				var standard:=P.contract_terms(100,100,job,day)
+				var counter:=P.contract_terms(100,100,job,day,true)
+				assert(standard["due"]==day+expected and standard["quote"]==100)
+				assert(counter["due"]==day+expected+P.counter_days(expected) and counter["quote"]==90)
+				assert(counter["due"]<=day+P.MAX_WORK_DAYS)
+				long_checked+=1
+			assert(P.contract_terms(100,100,job,int(job["search_deadline"])+1).is_empty())
+	var curve: Array=[0]
+	for k in range(29): curve.append(int(curve[-1])+int(k%7!=0))
+	assert(P.projected_capacity(curve,0)==0 and P.projected_capacity(curve,29)==int(curve[-1]))
+	assert(P.projected_capacity(curve,84)>int(curve[-1]))
+	assert(P.projected_capacity([0,0,0,0,0,0,0,0,0],84)==0)
+	assert(P.projected_capacity([],84)==-1)
+	var gates:=0
+	for day in range(1,361):
+		for active in range(13):
+			for pending in range(7):
+				for elapsed in range(9):
+					var allowed:=P.can_auto_post(day,day-elapsed,active,pending,12)
+					var expected:=active<12 and pending<4 and active+pending<14 and elapsed>=(3 if active+pending<6 else 7)
+					assert(allowed==expected)
+					gates+=1
+	assert(P.customer_interest(50,5,45)>P.customer_interest(50,0,0))
+	print("PASS: ",long_checked," long contract combinations; ",gates," market admission checks")
 	print("PASS: ",checked," negotiated offer combinations")
 	print("PASS weekly eligibility: ",counts," fake claims: ",fake," premium/unchanged/discount: ",premium,"/",unchanged,"/",discount,"; 35500 price checks")
 	quit()

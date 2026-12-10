@@ -68,7 +68,11 @@ func checkpoint(elapsed: int)->void:
 		assert(int(job["escrow"])==int(job["price"]))
 	for row in s["history"]+s["npc_history"]:
 		assert(int(row["paid"])+int(row.get("helper_paid",0) if not row.has("executor") else 0)+int(row["fee"])+int(row["refund"])==int(row["escrow"]))
-	var row: Dictionary={"days":elapsed,"player_bids":bids,"player_accepted":accepted,"player_purchased":purchased,"player_completed":s["completed"],"player_failed":s["cancelled"],"player_work_maps":s["work_maps"],"npc_accepted":s["npc_accepted"],"npc_completed":s["npc_completed"],"npc_failed":s["npc_failed"],"npc_active":s["npc_active"].size(),"posted":s["posted"].size(),"diagnostics":s.get("outcome_diagnostics",{}),"runtime_ms":Time.get_ticks_msec()}
+	var active_bands: Dictionary={}
+	for job in s["npc_active"].values():
+		var band:=Service.Policy.distance_band(int(job["target"])-int(job["start"]))
+		active_bands[band]=int(active_bands.get(band,0))+1
+	var row: Dictionary={"days":elapsed,"active_distance_bands":active_bands,"player_bids":bids,"player_accepted":accepted,"player_purchased":purchased,"player_completed":s["completed"],"player_failed":s["cancelled"],"player_work_maps":s["work_maps"],"npc_accepted":s["npc_accepted"],"npc_completed":s["npc_completed"],"npc_failed":s["npc_failed"],"npc_active":s["npc_active"].size(),"posted":s["posted"].size(),"diagnostics":s.get("outcome_diagnostics",{}),"runtime_ms":Time.get_ticks_msec()}
 	var line:=JSON.stringify(row)
 	print("DARKNET LIVE CHECKPOINT ",line)
 	file.store_line(line)

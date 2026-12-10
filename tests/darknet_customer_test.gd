@@ -25,6 +25,7 @@ func _initialize()->void:
 	assert(not Service.customer_action(c,"post",uid,750,_persist))
 	assert(not Trade.publish(c,"you",uid,500,1,true))
 	var offer:=Service.customer_order(c)
+	assert(int(offer["term"])==56 and int(offer["search_deadline"])==15)
 	var executor:=""
 	for p in c["faceit_players"]:
 		if int(p["elo"])>=2500 and Service.worker_allowed(c,p,1):
@@ -130,6 +131,7 @@ func _initialize()->void:
 	assert(Service.customer_action(c,"cancel","",0,_persist))
 	assert(c["pro_career"]["balance"]==200)
 	assert(Service.post_customer(c,uid,1650,1,130))
+	assert(int(Service.customer_order(c)["term"])==336 and int(Service.customer_order(c)["search_deadline"])==29)
 	var reserve:=int(Service.customer_order(c)["escrow"])
 	assert(reserve>=base and c["pro_career"]["balance"]==200-reserve)
 	assert(Service.accept_npc(c,Service.customer_order(c),premium,1))

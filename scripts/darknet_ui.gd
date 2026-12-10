@@ -426,7 +426,7 @@ func _customer_order() -> void:
 		_label(box,trn("Ожидает исполнителя","Waiting for executor") if executor.is_empty() else trn("Выполняется","In progress"),16,RED)
 		_label(box,"%d → %d ELO · $%d"%[int(row["start"]),int(row["target"]),int(row["escrow"])],20)
 		if executor.is_empty():
-			_label(box,trn("Поиск до дня %d · работа %d дн. с назначения","Search until day %d · work %d days from assignment")%[int(row.get("search_deadline",row["deadline"])),int(row.get("term",21))],13)
+			_label(box,trn("Поиск до дня %d · работа %d дн. с назначения","Search until day %d · work %d days from assignment")%[int(row.get("search_deadline",row["deadline"])),Service.Policy.work_term(row)],13)
 		else:
 			_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
@@ -448,7 +448,7 @@ func _customer_order() -> void:
 					var item:=_box(box,RAISED)
 					_label(item,"%s · %d ELO · $%d"%[Data.alias(str(bid["id"])),int(bid["claimed"]),int(bid["quote"])],16)
 					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(bid["due"])],12,MUTED)
-					_label(item,trn("Оценка: %d матчей · доступный лимит до %d (не гарантия)","Estimate: %d maps · capacity up to %d (not guaranteed)")%[int(bid["estimated_maps"]),int(bid["scheduled_maps"])],12,MUTED)
+					_label(item,trn("Оценка: %d матчей · прогноз до %d (не гарантия)","Estimate: %d maps · projected %d (not guaranteed)")%[int(bid["estimated_maps"]),int(bid["scheduled_maps"])],12,MUTED)
 					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
 					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
@@ -481,7 +481,12 @@ func _customer_order() -> void:
 	budget.select(1)
 	box.add_child(budget)
 	var cost:=_label(box,trn("Резерв $%d","Reserve $%d")%Service.price(start,int(target.value)),22,RED)
-	var refresh_price:=func():cost.text=trn("Резерв $%d","Reserve $%d")%Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
+	var period:=_label(box,"",13,MUTED)
+	var refresh_price:=func():
+		var gap:=int(target.value)-start
+		cost.text=trn("Резерв $%d","Reserve $%d")%Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
+		period.text=trn("Поиск до %d дн. · работа %d дн. с назначения","Search up to %d days · work %d days from assignment")%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
+	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
 	budget.item_selected.connect(func(_i):refresh_price.call())
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
@@ -498,7 +503,7 @@ func _boost() -> void:
 	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
 	var tracked:=int(s.get("work_maps",0))
 	if tracked>0: _label(box,trn("Учтено матчей: %d · Раундов: %d (с этого обновления)","Tracked maps: %d · Rounds: %d (since this update)")%[tracked,int(s.get("work_rounds",0))],13,MUTED)
-	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 14–28 дней, комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 14–28 days, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
+	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок зависит от цели (35–336 дней), комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 35–336 days depending on target, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
 	_label(box,trn("NPC: %d в работе · %d в дуо · %d выполнено · %d сорвано","NPC: %d active · %d duo · %d completed · %d failed")%[s["npc_active"].size(),s["npc_helpers"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
@@ -539,11 +544,11 @@ func _boost() -> void:
 	for row in rows:
 		var card:=_box(box,RAISED)
 		var line := _flow(card)
-		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
+		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),Service.Policy.work_term(row)],14)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
-			_label(card,trn("По плану: %d матчей · ориентир %d · лимит не гарантирует результат","Planned: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
+			_label(card,trn("Прогноз по плану: %d матчей · ориентир %d · не гарантия результата","Projected plan: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
 		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])

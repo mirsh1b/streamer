@@ -50,7 +50,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var roll := posmod(hash(id+"/service/"+str(week)), 1000)
 		var memory:=Work.customer(s,id)
 		var retry_blocked:=day<int(memory.get("next_day",0)) if not memory.is_empty() else recent.has(id)
-		if roll>=220 or retry_blocked or s["posted_clients"].has(id) or s["npc_clients"].has(id) or s["npc_active"].has(id) or s["npc_helpers"].has(id) or bool(p.get("faceit_no_account", false)): continue
+		if roll>=150 or retry_blocked or s["posted_clients"].has(id) or s["npc_clients"].has(id) or s["npc_active"].has(id) or s["npc_helpers"].has(id) or bool(p.get("faceit_no_account", false)): continue
 		var history_rows: Array=p.get("history",[])
 		var losses:=0
 		var gain:=0
@@ -60,8 +60,8 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var dialogue=load("res://scripts/social_dialogue.gd")
 		var traits: Dictionary=dialogue.traits(id)
 		var ambition:=float(traits.get("ambition",50))
-		var threshold:=clampi(60+roundi(ambition*0.65)+(45 if losses>=5 else 0),45,175)+Work.repeat_interest(memory)
-		if roll>=mini(220,roundi(float(threshold)*Work.demand(day)/100.0)): continue
+		var threshold:=Policy.customer_interest(ambition,losses,Work.repeat_interest(memory))
+		if roll>=mini(150,roundi(float(threshold)*Work.demand(day)/100.0)): continue
 		if not Trade.eligible(c,id,day) or Trade.busy(c,id) or not Accounts.aliases_for(c,id).is_empty(): continue
 		var uid := Trade.slot_uid(c,id,id)
 		if uid.is_empty() or Trade.state(c)["listings"].has(uid): continue
@@ -70,7 +70,8 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var start := int(a["data"].get("elo",650))
 		if start<400 or start>=4900: continue
 		var down:=roll%3==0 and start>=550 and start<=2400
-		var size := int([50,75,125,200][posmod(hash(id+"/size/"+str(week)),4)])
+		var sizes: Array=[50,50,75,75,75,125,125,200]
+		var size := int(sizes[posmod(hash(id+"/size/"+str(week)),sizes.size())])
 		var target := maxi(400,start-size) if down else mini(5000,start+size)
 		var reason:="LOSSES" if losses>=5 else ("STALLED" if history_rows.size()>=6 and gain<=0 else ("AMBITION" if ambition>=65 else ("HIGH_ELO" if roll%2==0 else "IMPRESS")))
 		if not down:
@@ -79,7 +80,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 					target=boundary+5
 					reason="LEVEL"
 					break
-		var term := 14 if size<=75 else (21 if size<=125 else 28)
+		var term := Policy.standard_days(target-start)
 		var cost := price(start,target)
 		if int(Market.funds(c,id)["available"]) < cost: continue
 		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
@@ -114,7 +115,8 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=base or int(Market.funds(c,client)["available"])<cost: return false
 	if not kind in ["BOOST","DEBOOST"] or (kind=="BOOST" and target<=start) or (kind=="DEBOOST" and target>=start) or absi(target-start)>1000: return false
 	var row:=offer.duplicate(true)
-	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"search_deadline":day+clampi(int(offer.get("term",TERM)),7,28),"deadline":day+clampi(int(offer.get("term",TERM)),7,28)},true)
+	var search_until:=day+Policy.search_days(target-start)
+	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
 	if not Ledger.reserve(s,wallet,row): return false
 	s["posted_initialized"]=true
 	return true
@@ -146,7 +148,11 @@ static func reprice_post(c: Dictionary,id: String,day: int) -> bool:
 	var base:=price(start,target)
 	var cost:=Policy.quote(base,int(row.get("budget_percent",100)))
 	if client=="you" and cost>int(row["escrow"]): return false
-	return Ledger.resize(s,Wallet.wallet(c,client),id,start,base,cost,int(Market.funds(c,client)["available"]))
+	if not Ledger.resize(s,Wallet.wallet(c,client),id,start,base,cost,int(Market.funds(c,client)["available"])): return false
+	# The quoted work period may grow with the revised distance, never shrink.
+	var revised: Dictionary=s["posted"][id]
+	revised["term"]=Policy.work_term(revised)
+	return true
 
 static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
 	return _invalid_post_reason(c,row,day).is_empty()
@@ -176,6 +182,16 @@ static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
 	for reason_key in row.get("planner_samples",{}):
 		planner[reason_key]=int(planner.get(reason_key,0))+int(row["planner_samples"][reason_key])
 	data["planner_samples"]=planner
+	var bands: Dictionary=data.get("distance_bands",{})
+	var band:=Policy.distance_band(Terms.distance(row))
+	var totals: Dictionary=bands.get(band,{"closed":0,"completed":0,"failed":0,"maps":0,"elapsed_days":0})
+	totals["closed"]=int(totals["closed"])+1
+	totals["completed"]=int(totals["completed"])+int(reason.is_empty())
+	totals["failed"]=int(totals["failed"])+int(not reason.is_empty())
+	totals["maps"]=int(totals["maps"])+int(row.get("maps",0))
+	totals["elapsed_days"]=int(totals["elapsed_days"])+maxi(0,int(row.get("closed",0))-int(row.get("accepted",row.get("created",0))))
+	bands[band]=totals
+	data["distance_bands"]=bands
 	all[bucket]=data
 	s["outcome_diagnostics"]=all
 
@@ -228,7 +244,7 @@ static func post_customer(c: Dictionary,uid: String,target: int,day: int,budget_
 	var start:=int(a["data"]["elo"])
 	var serial:=int(state(c).get("order_serial",0))+1
 	var id:="customer_"+str(serial)
-	var offer:={"id":id,"client":"you","uid":uid,"start":start,"target":target,"price":price(start,target),"term":14 if target-start<=75 else (21 if target-start<=200 else 28),"kind":"BOOST","reason":"PLAYER","budget_percent":budget_percent,"manual_choice":manual}
+	var offer:={"id":id,"client":"you","uid":uid,"start":start,"target":target,"price":price(start,target),"term":Policy.standard_days(target-start),"kind":"BOOST","reason":"PLAYER","budget_percent":budget_percent,"manual_choice":manual}
 	if not post(c,offer,day): return false
 	state(c)["order_serial"]=serial
 	return true
@@ -281,7 +297,7 @@ static func npc_capacity(c: Dictionary,person: Dictionary,day: int,days: int=28)
 			var quota:=Activity.daily_limit(p,at)
 			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
 			daily=mini(quota,floori(float(minutes)/90.0))
-		var count:=mini(daily,maxi(0,weekly-taken))
+		var count:=mini(mini(daily,1),maxi(0,weekly-taken)) # One conservative paid map per scheduled shift; ordinary queue remains unrestricted.
 		used[wk]=taken+count
 		result.append(int(result[-1])+count)
 	return result
@@ -297,8 +313,7 @@ static func player_capacity(c: Dictionary,day: int,days: int=28) -> Array:
 	return result
 
 static func bid_capacity(curve: Array,day: int,due: int) -> int:
-	if curve.is_empty(): return -1
-	return int(curve[clampi(due-day+1,0,curve.size()-1)])
+	return Policy.projected_capacity(curve,maxi(0,due-day+1))
 
 # The NPC market and the player use exactly the same available worker pool.
 static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Dictionary:
@@ -335,10 +350,10 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			if score<0: continue
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
 			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]))
-			if str(worker["id"])!="you" and capacity>=0 and capacity<MIN_MAPS: continue
+			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
 			row["estimated_maps"]=needed
 			row["scheduled_maps"]=capacity
-			row["score"]=score-2.0*float(row["extra_days"])-Policy.schedule_penalty(needed,capacity)
+			row["score"]=score-0.8*float(row["extra_days"])-Policy.schedule_penalty(ceili(float(needed)*1.25),capacity)
 			var link: Dictionary=worker.get("customers",{}).get(str(job["client"]),{})
 			row["previous_successes"]=int(link.get("done",0))
 			row["previous_failures"]=int(link.get("failed",0))
@@ -469,6 +484,10 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	var previous := Accounts.active_id(c)
 	var signed := Accounts.signed_in(c)
 	var day := int(c.get("day",1))
+	var work_days:=Policy.work_term(offer)
+	if agreed_due!=-1:
+		var expected_due:=day+work_days+(Policy.counter_days(work_days) if flexible else 0)
+		if agreed_due!=expected_due or agreed_due>day+Policy.MAX_WORK_DAYS: return false
 	Trade._take(c,client,a,day)
 	Trade._give(c,"you",a)
 	var loan := Trade.find(c,"you",str(offer["uid"]))
@@ -486,7 +505,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 		debit["darknet_service_spent"] = int(debit.get("darknet_service_spent",0))+int(offer["price"])
 	var active := offer.duplicate(true)
 	if agreed_price!=-1: active["price"]=agreed_price
-	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":day+clampi(int(offer.get("term",TERM)),7,28),"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
+	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"term":work_days,"deadline":day+work_days,"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
 	if agreed_due!=-1: active["deadline"]=agreed_due
 	active["flexible"]=flexible
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(Accounts.primary(c,"elo",650)))
@@ -851,7 +870,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["advertised_elo"]=advertised["claimed"]
 	active["tariff_percent"]=terms["tariff"]
 	active["flexible"]=flexible
-	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
+	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"term":Policy.work_term(offer),"deadline":terms["due"],"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["deadline"]=terms["due"]
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
 	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]))
@@ -984,16 +1003,19 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		if reason=="ACCOUNT_CHANGED" and reprice_post(c,str(id),day): continue
 		if not reason.is_empty(): refund_post(c,str(id),day,reason)
 	s["posted_initialized"]=true
-	var posted_today:=0
-	for proposal in proposals(c,MAX_OFFERS,day):
-		if posted_today>=3: break
+	var pending_npc:=s["posted"].size()-int(s["posted_clients"].has("you"))
+	var allow_auto_post:=Policy.can_auto_post(day,int(s.get("last_auto_post",-1000)),s["npc_active"].size(),pending_npc,NPC_CAP)
+	var new_proposals:=proposals(c,MAX_OFFERS,day) if allow_auto_post else []
+	for proposal in new_proposals:
 		if occupied.has(proposal["client"]): continue
 		var client_id:=str(proposal["client"])
 		var available:=int(Market.funds(c,client_id)["available"])
 		var choice:=posmod(hash(str(proposal["id"])+"/budget"),100)
 		var percent:=80 if choice<20 else 130 if choice>=65 and available>=int(proposal["price"])*3 else 100
 		proposal["budget_percent"]=percent if Policy.quote(int(proposal["price"]),percent)<=available else 100
-		if post(c,proposal,day): posted_today+=1
+		if post(c,proposal,day):
+			s["last_auto_post"]=day
+			break
 	if s["npc_active"].size()>=NPC_CAP: return
 	var jobs := offers(c,MAX_OFFERS,day)
 	if jobs.is_empty(): return
