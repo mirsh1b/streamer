@@ -21,6 +21,7 @@ static func subject(ui,m: Dictionary) -> String:
 		"CONTRACT_OFFER": return loc(ui,"First-team contract offer","Предложение контракта")
 		"EXPIRY_REMINDER": return loc(ui,"Offer expires tomorrow","Срок предложения истекает завтра")
 		"FACEIT_ELO_REFUND": return loc(ui,"FACEIT: Elo returned","FACEIT: возврат ELO")
+		"FACEIT: ELO correction", "FACEIT_ELO_REVOKED": return loc(ui,"FACEIT: Elo adjustment","FACEIT: корректировка ELO")
 		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
 		"DM_PRO_ONLINE": return loc(ui,"Pro players online in DM","Профессионалы онлайн на DM")
 		"DM_ELITE_DROP": return loc(ui,"ELITE: a skin has dropped!","ELITE: тебе выпал скин!")
@@ -54,16 +55,17 @@ static var _letter_icons: Dictionary = {}
 static func letter_category(m: Dictionary) -> String:
 	if str(m.get("kind","")) in ["OFFER","TRIAL"]: return "contract"
 	if is_connection(m): return "network"
+	if str(m.get("subject","")) in ["FACEIT: ELO correction","FACEIT_ELO_REVOKED"]: return "security"
 	if str(m.get("subject","")).begins_with("MEDICAL_"): return "medical"
 	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT"]: return "reward"
 	return "message"
 
 static func letter_tint(category: String) -> Color:
-	return Color(str({"contract":"#ffd073","network":"#64d9e3","medical":"#f08db6","reward":"#51d9a5","message":"#a994f5"}.get(category,"#a994f5")))
+	return Color(str({"contract":"#ffd073","network":"#64d9e3","medical":"#f08db6","security":"#f18b91","reward":"#51d9a5","message":"#a994f5"}.get(category,"#a994f5")))
 
 static func letter_icon(category: String) -> Texture2D:
 	if _letter_icons.has(category): return _letter_icons[category]
-	var paths := {"contract":"<rect x='9' y='6' width='14' height='20' rx='2'/><path d='M12 12h8m-8 4h8m-8 4h5'/>","network":"<circle cx='10' cy='12' r='3'/><circle cx='22' cy='12' r='3'/><path d='M4 23v-2q0-5 6-5t6 5v2m1 0v-2q0-5 5-5t6 5v2'/>","medical":"<path d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z'/>","reward":"<path d='M6 12h20v15H6zM4 8h24v4H4zM16 8v19M16 8q-10 0-7-5 4-2 7 5 3-7 7-5 3 5-7 5z'/>","message":"<rect x='5' y='8' width='22' height='16' rx='3'/><path d='m6 10 10 8 10-8'/>"}
+	var paths := {"security":"<path d='M16 4 26 8v8c0 6-5 10-10 13-5-3-10-7-10-13V8zM16 10v8m0 4h.1'/>","contract":"<rect x='9' y='6' width='14' height='20' rx='2'/><path d='M12 12h8m-8 4h8m-8 4h5'/>","network":"<circle cx='10' cy='12' r='3'/><circle cx='22' cy='12' r='3'/><path d='M4 23v-2q0-5 6-5t6 5v2m1 0v-2q0-5 5-5t6 5v2'/>","medical":"<path d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z'/>","reward":"<path d='M6 12h20v15H6zM4 8h24v4H4zM16 8v19M16 8q-10 0-7-5 4-2 7 5 3-7 7-5 3 5-7 5z'/>","message":"<rect x='5' y='8' width='22' height='16' rx='3'/><path d='m6 10 10 8 10-8'/>"}
 	var hex := letter_tint(category).to_html(false)
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='1' y='1' width='30' height='30' rx='7' fill='#%s' fill-opacity='.12'/><g stroke='#%s' fill='none' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,paths.get(category,paths["message"])]
 	var image := Image.new()
@@ -75,14 +77,14 @@ static func letter_icon(category: String) -> Texture2D:
 static func letter_style(tint: Color, fresh: bool, hover: bool = false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#172638") if hover else (Color("#142131") if fresh else Color("#101a26"))
-	style.border_color = tint if hover else Color("#263c4f")
+	style.border_color = tint if hover else Color("#263c4f").lerp(tint,0.32 if fresh else 0.0)
 	style.set_border_width_all(1)
 	style.border_width_left = 3 if fresh else 1
 	style.set_corner_radius_all(7)
 	style.content_margin_left=8
 	style.content_margin_right=8
-	style.content_margin_top=3
-	style.content_margin_bottom=3
+	style.content_margin_top=5
+	style.content_margin_bottom=5
 	return style
 
 static func button(ui,parent: Control,title: String,id: String,callback: Callable,accent: bool = false) -> Button:
@@ -114,6 +116,35 @@ static func build(ui,parent: Control) -> void:
 			continue
 		pending_offers += int(m.get("kind","") in ["TRIAL","OFFER"])
 		pending_network += int(is_connection(m))
+	var summary := HFlowContainer.new()
+	summary.add_theme_constant_override("h_separation",8)
+	summary.add_theme_constant_override("v_separation",6)
+	box.add_child(summary)
+	box.move_child(summary,0)
+	for spec in [[loc(ui,"UNREAD","НЕПРОЧИТАННЫЕ"),unread,"message"],[loc(ui,"OFFERS","ПРЕДЛОЖЕНИЯ"),pending_offers,"contract"],[loc(ui,"CONNECTIONS","СВЯЗИ"),pending_network,"network"]]:
+		var tint := letter_tint(str(spec[2]))
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.x=150
+		var skin := letter_style(tint,true)
+		skin.bg_color=Color("#142131").lerp(tint,0.045)
+		skin.set_content_margin_all(10)
+		tile.add_theme_stylebox_override("panel",skin)
+		summary.add_child(tile)
+		var tile_row := HBoxContainer.new()
+		tile_row.add_theme_constant_override("separation",10)
+		tile.add_child(tile_row)
+		var art := TextureRect.new()
+		art.texture=letter_icon(str(spec[2]))
+		art.custom_minimum_size=Vector2(34,34)
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tile_row.add_child(art)
+		var values := VBoxContainer.new()
+		values.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile_row.add_child(values)
+		values.add_child(ui._label(str(spec[0]),11,tint,true))
+		values.add_child(ui._label(str(spec[1]),24,ui.TEXT,true))
 	for spec in [["ALL","Входящие","Inbox"],["UNREAD","Непрочитанные","Unread"],["OFFERS","Предложения","Offers"],["NETWORK","Связи","Connections"],["ARCHIVE","Архив","Archive"]]:
 		var caption := loc(ui,str(spec[2]),str(spec[1]))
 		if spec[0]=="UNREAD" and unread>0: caption += " (%d)"%unread
