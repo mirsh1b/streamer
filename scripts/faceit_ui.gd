@@ -1717,9 +1717,14 @@ static func _duel_identity(ui,parent: Control,id: String,person: Dictionary,is_s
 	var name_button: Button=ui._nickname_button(id,nick,17,WHITE)
 	text.add_child(name_button)
 	var elo := int(person.get("elo",ui.career.get("elo",0) if is_self else 0))
-	var level: Label=ui._label("LVL %d  ·  %d ELO"%[Rules.level(elo),elo],11,Color("#aeb6c5"),true)
+	var rank_line := HBoxContainer.new()
+	rank_line.add_theme_constant_override("separation",5)
+	text.add_child(rank_line)
+	if elo>=100: rank_line.add_child(Portal.LevelBadge.make(elo,ui.ui_language=="ru",31.0))
+	var level: Label=ui._label("%d ELO"%elo if elo>=100 else "—",12,Color("#aeb6c5"),true)
 	level.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	text.add_child(level)
+	level.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rank_line.add_child(level)
 
 static func _duel_update_card(ui,card: PanelContainer,pending: Dictionary) -> void:
 	var id := str(card.get_meta("duel_id",""))
@@ -1761,6 +1766,16 @@ static func refresh_duel_challenges(ui) -> void:
 	var pending: Dictionary=Rules.social(ui.career)["duel_offers"]
 	for card in cards:
 		_duel_update_card(ui,card,pending)
+	for group in ui.page_container.find_children("PostMatchDuelChallenges","VBoxContainer",true,false):
+		var counter := group.find_child("DuelChallengeCount",true,false) as Label
+		if counter==null: continue
+		var active := 0
+		for card in group.find_children("DuelCard_*","PanelContainer",true,false):
+			active+=int(pending.has(str(card.get_meta("duel_id",""))))
+		counter.text=_duel_count_text(active,ui.ui_language=="ru")
+
+static func _duel_count_text(active: int,ru: bool) -> String:
+	return ("%d АКТИВНЫЙ" if active==1 else "%d АКТИВНЫХ")%active if ru else "%d ACTIVE"%active
 
 static func duel_challenges(ui,parent: Control,result: Dictionary={},play_prefix: String="PostMatchDuelPlay_") -> void:
 	if not Accounts.signed_in(ui.career): return
@@ -1793,7 +1808,8 @@ static func duel_challenges(ui,parent: Control,result: Dictionary={},play_prefix
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	heading.add_child(title)
-	var count: Label=ui._label(("%d АКТИВНЫХ" if ru else "%d ACTIVE")%ids.filter(func(id): return pending.has(id)).size(),11,Color("#ff9a54"),true)
+	var count: Label=ui._label(_duel_count_text(ids.filter(func(id): return pending.has(id)).size(),ru),11,Color("#ff9a54"),true)
+	count.name="DuelChallengeCount"
 	heading.add_child(count)
 	for raw in ids:
 		var id := str(raw)
