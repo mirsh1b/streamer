@@ -175,4 +175,53 @@ static func prune(s: Dictionary,day: int) -> void:
 		var loss: Dictionary=ledger[key]
 		if loss.has("pending_case"): continue
 		if day-int(loss.get("day",day))>(90 if not loss.get("cheating_opponents",[]).is_empty() else 21): ledger.erase(key)
+	var gains: Dictionary=s.get("gain_ledger",{})
+	for key in gains.keys():
+		if day-int(gains[key].get("day",day))>90: gains.erase(key)
 	rebuild(s)
+
+# Record only positive actual Elo from matches with direct teammate evidence.
+static func store_gain(s: Dictionary, gain: Dictionary) -> void:
+	var uid := str(gain.get("uid",""))
+	var serial := str(gain.get("match_id",""))
+	if uid.is_empty() or serial.is_empty() or int(gain.get("gained",0))<=0 or gain.get("cheaters",[]).is_empty(): return
+	if not s.get("gain_ledger") is Dictionary: s["gain_ledger"]={}
+	var key := uid+":"+serial
+	if not s["gain_ledger"].has(key): s["gain_ledger"][key]=gain
+
+static func settle_gains(c: Dictionary,s: Dictionary,item: Dictionary) -> Array:
+	var ledger: Dictionary=s.get("gain_ledger",{})
+	var target := str(item["target"])
+	var charges := []
+	var holders := {}
+	for key in ledger:
+		var gain: Dictionary=ledger[key]
+		if bool(gain.get("settled",false)) or not target in gain.get("cheaters",[]): continue
+		if holders.is_empty(): holders=accounts_by_uid(c)
+		var uid := str(gain["uid"])
+		var holder: Dictionary=holders.get(uid,{})
+		if holder.is_empty(): continue
+		var data: Dictionary=holder["data"]
+		var points := mini(int(gain["gained"]),maxi(0,int(data["elo"])-400))
+		data["elo"]=int(data["elo"])-points
+		gain["settled"]=true
+		gain["case"]=int(item["number"])
+		gain["removed"]=points
+		for history_key in ["history","faceit_history","match_archive"]:
+			for row in data.get(history_key,[]):
+				if row is Dictionary and str(row.get("profile_match_id",""))==str(gain["match_id"]):
+					row["elo_revoked"]=points
+		if data.get("faceit_account_payload") is Dictionary:
+			var payload: Dictionary=data["faceit_account_payload"]
+			payload["elo"]=data["elo"]
+			for history_key in ["history","faceit_history","match_archive"]:
+				for row in payload.get(history_key,[]):
+					if row is Dictionary and str(row.get("profile_match_id",""))==str(gain["match_id"]): row["elo_revoked"]=points
+		var card: Dictionary=c.get("profile_match_archive",{}).get("maps",{}).get(str(gain["match_id"]),{})
+		for row in card.get("scoreboard",[]):
+			if str(row.get("id",""))==str(gain["participant"]): row["elo_revoked"]=points
+		if bool(holder["retired"]):
+			var generations: Dictionary=c["npc_generations"]
+			generations["elo_removed"]=int(generations.get("elo_removed",0))-points
+		charges.append({"uid":uid,"slot":holder["slot"],"human":holder["human"],"points":points})
+	return charges
