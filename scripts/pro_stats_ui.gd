@@ -348,6 +348,36 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 		_cell(ui,row,"%d %s" % [p["players"].size(),loc(ui,"players","игроков")],100)
 	_pager(ui,body,opts,groups.size())
 
+static func team_cell(ui, parent: Control, tag: String, right: bool, won: bool) -> void:
+	var group := HBoxContainer.new()
+	group.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	group.add_theme_constant_override("separation",6)
+	parent.add_child(group)
+	var logo := Art.view(Art.logo(tag),Vector2(28,28))
+	var team_name: Label = ui._label(tag,14,WHITE if won else MUTED,true)
+	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	team_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	team_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	if not right: group.add_child(logo)
+	group.add_child(team_name)
+	if right: group.add_child(logo)
+
+static func score_cell(ui,parent: Control,a: int,b: int,large: bool=false) -> void:
+	var scores := HBoxContainer.new()
+	scores.custom_minimum_size.x=100 if large else 76
+	scores.alignment=BoxContainer.ALIGNMENT_CENTER
+	scores.add_theme_constant_override("separation",5)
+	parent.add_child(scores)
+	for index in range(3):
+		var value := str(a) if index==0 else (str(b) if index==2 else ":")
+		var tint := GREEN if (index==0 and a>b) or (index==2 and b>a) else (MUTED if index==1 else WHITE)
+		var number: Label = ui._label(value,27 if large else 17,tint,true)
+		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		number.custom_minimum_size.x=24 if index!=1 else 8
+		scores.add_child(number)
+
 static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var reversed := maps.duplicate()
 	reversed.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["day"]) > int(b["day"]) if int(a["day"]) != int(b["day"]) else int(a["id"]) > int(b["id"]))
@@ -360,11 +390,10 @@ static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 			last_day = int(m["day"])
 			box.add_child(ui._label(Calendar.date_text(last_day),13,BLUE,true))
 		var row := _line(ui,box,i%2==0)
-		row.add_child(Art.view(Art.logo(str(m["a"])),Vector2(28,28)))
-		var label: Label = ui._label("%s  %d : %d  %s · %s" % [m["a"],m["score_a"],m["score_b"],m["b"],m["map"]],14,WHITE,true)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		row.add_child(Art.view(Art.logo(str(m["b"])),Vector2(28,28)))
+		team_cell(ui,row,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
+		score_cell(ui,row,int(m["score_a"]),int(m["score_b"]))
+		team_cell(ui,row,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
+		_cell(ui,row,str(m["map"]).capitalize(),78,MUTED)
 		var event_label: Label = ui._label("%s · %s" % [m["tier"],m["event"]],11,MUTED,false)
 		event_label.custom_minimum_size.x = 100
 		event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -427,7 +456,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	var box := panel(ui,body)
 	var overview := HBoxContainer.new()
 	box.add_child(overview)
-	overview.add_child(Art.view(Art.avatar(id),Vector2(88,88)))
+	overview.add_child(Art.view(Art.avatar(id),Vector2(100,100)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overview.add_child(details)
@@ -459,14 +488,24 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		teams.add_child(team_link)
 	var metrics := GridContainer.new()
 	metrics.columns = 3
-	metrics.add_theme_constant_override("h_separation",12)
-	metrics.add_theme_constant_override("v_separation",8)
+	metrics.add_theme_constant_override("h_separation",4)
+	metrics.add_theme_constant_override("v_separation",4)
 	box.add_child(metrics)
 	for spec in [[loc(ui,"Maps","Карты"),str(p["maps"])],[loc(ui,"Win rate","Победы"),"%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
-		var metric := panel(ui,metrics)
-		metric.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		metric.add_child(ui._label(str(spec[0]),11,MUTED,true))
-		metric.add_child(ui._label(str(spec[1]),22,WHITE,true))
+		var metric := HBoxContainer.new()
+		metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel",ui._make_style(BG,LINE,1))
+		metrics.add_child(tile)
+		tile.add_child(metric)
+		var caption: Label=ui._label(str(spec[0]),12,MUTED,false)
+		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		metric.add_child(caption)
+		var value: Label=ui._label(str(spec[1]),18,BLUE if str(spec[0])=="Rating" else WHITE,true)
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		metric.add_child(value)
 	if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
 		ProfileLayout.biography_content(ui,panel(ui,body),identity)
 	var form := panel(ui,body,loc(ui,"RECENT FORM · LAST 10 MAPS","ФОРМА · ПОСЛЕДНИЕ 10 КАРТ"))
@@ -542,7 +581,10 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		if int(m["id"]) != int(opts["match"]):
 			continue
 		var box := panel(ui,body,str(m["event"]))
-		box.add_child(ui._label("%s  %d : %d  %s" % [m["a"],m["score_a"],m["score_b"],m["b"]],28,WHITE,true))
+		var score := _line(ui,box,true)
+		team_cell(ui,score,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
+		score_cell(ui,score,int(m["score_a"]),int(m["score_b"]),true)
+		team_cell(ui,score,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
 		box.add_child(ui._label("%s · %s · %s" % [m["map"],m["tier"],Calendar.date_text(int(m["day"]))],13,MUTED,false))
 		for side in [0,1]:
 			var tag := str(m["a"] if side==0 else m["b"])

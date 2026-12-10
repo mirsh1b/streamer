@@ -261,8 +261,8 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 	button.tooltip_text = tip
 	button.custom_minimum_size = Vector2(34,30)
 	button.add_theme_font_size_override("font_size",14)
-	button.add_theme_stylebox_override("normal",SharedUI.surface(PANEL if selected else BG,Color("#65d9e3") if selected else BORDER,6))
-	button.add_theme_stylebox_override("hover",SharedUI.surface(PANEL.lightened(0.10),BORDER,6))
+	button.add_theme_stylebox_override("normal",SharedUI.surface(PANEL if selected else BG,BORDER,2))
+	button.add_theme_stylebox_override("hover",SharedUI.surface(PANEL.lightened(0.10),BORDER,2))
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",INK)
 	button.pressed.connect(action)
@@ -770,9 +770,11 @@ func _update(force: bool = false) -> void:
 			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 20)
 			if id=="messages": LinkVisuals.decorate(button,"LINK",Color("#ba96ff"),19)
 			if site==id:
-				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke","messages"] else Color("#65d9e3")))
-				var selected_style := SharedUI.surface(Color("#2b2340") if id=="messages" else PANEL,accent,6)
-				selected_style.border_width_bottom = 3
+				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke","messages"] else Color("#8cb3d7")))
+				var selected_style := SharedUI.surface(Color("#2b2340") if id=="messages" else PANEL,BORDER,2)
+				selected_style.border_color = accent
+				selected_style.set_border_width_all(0)
+				selected_style.border_width_bottom = 2
 				button.add_theme_stylebox_override("normal",selected_style)
 				button.add_theme_color_override("font_color",accent)
 			button.name = "BrowserTab_"+str(id)

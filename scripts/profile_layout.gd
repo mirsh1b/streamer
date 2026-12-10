@@ -19,8 +19,8 @@ const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
-const GREEN := Color("#b9f447")
-const CYAN := Color("#44d4de")
+const GREEN := Color("#82bf92")
+const CYAN := Color("#8cb3d7")
 const GOLD := Color("#eeb65b")
 const RED := Color("#f27479")
 const WHITE := Color("#e2eaf3")
@@ -85,7 +85,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
-	identity_frame.add_theme_stylebox_override("panel",Layout.surface(Color("#101b28"),Color("#38566a"),12))
+	identity_frame.add_theme_stylebox_override("panel",Layout.surface(Color("#222c38"),Color("#3b4858"),2))
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
 	var summary: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
 	summary.add_theme_constant_override("separation",20 if wide else 6)
@@ -174,14 +174,27 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	VisualKit.metric(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
 	VisualKit.metric(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
 	VisualKit.metric(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
-	var gauges := HBoxContainer.new()
-	gauges.add_theme_constant_override("separation",4)
+	var gauges := VBoxContainer.new()
+	gauges.name="ProfileConditionRows"
+	gauges.add_theme_constant_override("separation",3)
 	performance.add_child(gauges)
 	var freshness := Form.freshness(condition)
 	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
-		var gauge := Graph.new()
-		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
-		gauges.add_child(gauge)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",8)
+		gauges.add_child(row)
+		var caption := label(ui,row,str(item[0]),12,MUTED)
+		caption.custom_minimum_size.x=96
+		var value:=clampf(float(item[1]),0.0,100.0)
+		var tint: Color=item[2]
+		var bar: ProgressBar=ui._progress(value,tint)
+		bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		bar.custom_minimum_size.y=7
+		row.add_child(bar)
+		var number:=label(ui,row,"%d%%"%roundi(value),12,WHITE,true)
+		number.custom_minimum_size.x=38
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	label(ui,performance,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
 	CharacterLinks.faceit_button(ui,performance,p)
 
