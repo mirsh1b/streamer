@@ -13,6 +13,9 @@ func _initialize() -> void:
 		assert(rendered!=null and rendered==Art.texture(weapon))
 		assert(rendered.get_width()<=original.get_width() and rendered.get_height()<=original.get_height())
 		assert(rendered.get_width()>0 and rendered.get_height()>0)
+		var icon := Art.icon(weapon)
+		assert(icon!=null and icon.get_size()==Vector2(56,28) and icon==Art.icon(weapon))
+		assert(icon.get_image().get_used_rect().has_area())
 		assert(not seen.has(path))
 		seen[path]=true
 	assert(seen.size()==DM.WEAPONS.size())

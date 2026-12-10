@@ -13,6 +13,7 @@ const FILES := {
 }
 # Decorative, stylised inventory silhouettes, hand drawn in SVG.
 static var cache: Dictionary = {}
+static var icon_cache: Dictionary = {}
 
 static func _fallback(weapon: String) -> Texture2D:
 	var shape := ""
@@ -63,3 +64,29 @@ static func texture(weapon: String) -> Texture2D:
 			cache[weapon]=original
 			return original
 	return _fallback(weapon)
+
+# A bounded thumbnail keeps the native popup menu from inheriting the
+# full 512 px source dimensions. Both views share the same cropped texture.
+static func icon(weapon: String) -> Texture2D:
+	if icon_cache.has(weapon): return icon_cache[weapon]
+	var source := texture(weapon)
+	if source==null: return null
+	var image := source.get_image()
+	if image==null or image.is_empty(): return null
+	if image.is_compressed() and image.decompress()!=OK: return null
+	image.convert(Image.FORMAT_RGBA8)
+	var factor := minf(52.0/float(image.get_width()),24.0/float(image.get_height()))
+	var w := maxi(1,roundi(float(image.get_width())*factor))
+	var h := maxi(1,roundi(float(image.get_height())*factor))
+	image.resize(w,h,Image.INTERPOLATE_LANCZOS)
+	var thumb := Image.create_empty(56,28,false,Image.FORMAT_RGBA8)
+	thumb.fill(Color.TRANSPARENT)
+	thumb.blit_rect(image,Rect2i(Vector2i.ZERO,image.get_size()),Vector2i(floori(float(56-w)/2.0),floori(float(28-h)/2.0)))
+	var result := ImageTexture.create_from_image(thumb)
+	icon_cache[weapon]=result
+	return result
+
+static func category(weapon: String) -> String:
+	if weapon=="AWP": return "SNIPER"
+	if weapon in ["AK-47","M4A1-S","M4A4"]: return "RIFLE"
+	return "PISTOL"
