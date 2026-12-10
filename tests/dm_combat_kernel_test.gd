@@ -9,7 +9,7 @@ func _reference_chance(p: float,other: float,n: int) -> float:
 	var contested := lerpf(0.45,0.55,clampf(float(n-2)/18.0,0.0,1.0))
 	return lerpf(clear,messy,contested)
 
-func reference(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary) -> void:
+func reference(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary) -> void:
 	var n := rows.size()
 	for i in range(events):
 		var a := clampi(prefix.bsearch(rng.randf()*total_weight,false),0,n-1)
@@ -42,9 +42,10 @@ func reference(rows: Array, fluctuating: Dictionary, prefix: Array[float], weigh
 			encounter[result_key] = int(encounter[result_key])+1
 			encounters[contact] = encounter
 			var own_win := int(winner["id"]=="you")
-			DuelStats.add_pair(slice_pairs,contact,own_win,1-own_win)
-	if connected:
-		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
+			var entry: Array=slice_pairs.get(contact,[0,0])
+			entry[0]=int(entry[0])+own_win
+			entry[1]=int(entry[1])+1-own_win
+			slice_pairs[contact]=entry
 
 func _initialize() -> void:
 	var gen := RandomNumberGenerator.new()
@@ -63,7 +64,7 @@ func _initialize() -> void:
 		var counts: Dictionary={}
 		for i in range(n):
 			var id:="you" if connected and i==0 else "npc_%d"%i
-			rows.append({"id":id,"hs_rate":gen.randf_range(0.03,0.90),"rhythm":{"modifier":gen.randf_range(-18.0,12.0)}})
+			rows.append({"id":id,"hs_rate":gen.randf_range(0.03,0.90),"rhythm":{"modifier":gen.randf_range(-18.0,12.0)},"habit":"TILT" if (trial+i)%3==0 else "NORMAL","death_streak":i%4,"worst_streak":5})
 			fluctuating[id]=gen.randf_range(1.0,100.0)
 			var weight:=gen.randf_range(0.50,1.75)
 			weights.append(weight)
@@ -72,6 +73,9 @@ func _initialize() -> void:
 			counts[id]=[0,0,0]
 		var expected:=float(n*[1,3,15][trial%3])*clampf(float(n-1)/13.0,0.16,1.0)*3.5
 		var events:=floori(expected)+int(gen.randf()<fposmod(expected,1.0))
+		var rows2:=rows.duplicate(true)
+		var pairs1: Dictionary={}
+		var pairs2: Dictionary={}
 		var c1:=counts.duplicate(true)
 		var c2:=counts.duplicate(true)
 		var e1: Dictionary={}
@@ -81,12 +85,12 @@ func _initialize() -> void:
 		r1.seed=gen.randi()
 		r2.seed=r1.seed
 		var t:=Time.get_ticks_usec()
-		reference(rows,fluctuating,prefix,weights,total_weight,events,r1,c1,connected,e1)
+		reference(rows,fluctuating,prefix,weights,total_weight,events,r1,c1,connected,e1,pairs1)
 		before+=Time.get_ticks_usec()-t
 		t=Time.get_ticks_usec()
-		Kernel.roll(rows,fluctuating,prefix,weights,total_weight,events,r2,c2,connected,e2)
+		Kernel.roll(rows2,fluctuating,prefix,weights,total_weight,events,r2,c2,connected,e2,pairs2)
 		after+=Time.get_ticks_usec()-t
-		assert(c1==c2 and e1==e2 and r1.state==r2.state,"Mismatch at trial %d"%trial)
+		assert(c1==c2 and e1==e2 and pairs1==pairs2 and rows==rows2 and r1.state==r2.state,"Mismatch at trial %d"%trial)
 		var kills:=0
 		var deaths:=0
 		for count in c2.values():
@@ -95,5 +99,5 @@ func _initialize() -> void:
 			assert(int(count[2])<=int(count[0]))
 		assert(kills==events and deaths==events)
 		total_events+=events
-	print("PASS exact DM combat counts, encounters, RNG state: 1200 slices, ",total_events," events; reference_us=",before," optimized_us=",after)
+	print("PASS exact DM combat counts, encounters, tilt, duel breakdown, RNG state: 1200 slices, ",total_events," events; reference_us=",before," optimized_us=",after)
 	quit()

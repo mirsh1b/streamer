@@ -1110,7 +1110,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	# kills from one selected opponent. Fractional events are unbiased.
 	var expected := float(n*minutes)*density*3.5
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
-	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters)
+	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs)
+	if connected:
+		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
