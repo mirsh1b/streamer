@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in darknet_whole_dollars_test darknet_shift_plan_test darknet_detailed_stats_test darknet_lifetime_stats_test darknet_work_history_test darknet_worker_policy_test darknet_executor_directory_test darknet_trade_test darknet_followers_transfer_test darknet_service_test darknet_service_terms_test darknet_contract_panel_test darknet_order_ledger_test darknet_customer_test darknet_npc_test darknet_duo_rules_test darknet_duo_integration_test live_faceit_test npc_parties_integration darknet_ui_test; do
+          for test in darknet_whole_dollars_test darknet_shift_plan_test darknet_detailed_stats_test darknet_lifetime_stats_test darknet_work_history_test darknet_business_test darknet_worker_policy_test darknet_executor_directory_test darknet_trade_test darknet_followers_transfer_test darknet_service_test darknet_service_terms_test darknet_contract_panel_test darknet_order_ledger_test darknet_customer_test darknet_npc_test darknet_duo_rules_test darknet_duo_integration_test live_faceit_test npc_parties_integration darknet_ui_test; do
             timeout 300s godot --headless --path . --script "res://tests/${test}.gd" 2>&1 | tee "test-output/${test}.log"
             if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/${test}.log"; then exit 1; fi
             grep -F 'PASS' "test-output/${test}.log"

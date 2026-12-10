@@ -5,6 +5,7 @@ const Trade = preload("res://scripts/darknet_trade.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Policy = preload("res://scripts/darknet_worker_policy.gd")
 const Work = preload("res://scripts/darknet_work_history.gd")
+const Business = preload("res://scripts/darknet_business.gd")
 const Ledger = preload("res://scripts/darknet_order_ledger.gd")
 const Duo = preload("res://scripts/darknet_duo.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -30,6 +31,7 @@ static func state(c: Dictionary) -> Dictionary:
 		if not s.has(key): s[key] = 0
 	for key in ["earned", "fees", "completed", "cancelled", "work_maps", "work_rounds", "work_minutes"]:
 		if not s.has(key): s[key] = 0
+	Business.ensure(s,int(c.get("day",1)))
 	c["darknet_service"] = s
 	return s
 
@@ -60,7 +62,8 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var dialogue=load("res://scripts/social_dialogue.gd")
 		var traits: Dictionary=dialogue.traits(id)
 		var ambition:=float(traits.get("ambition",50))
-		var threshold:=Policy.customer_interest(ambition,losses,Work.repeat_interest(memory))
+		var repeat:=Business.repeat_priority(memory,day)
+		var threshold:=Policy.customer_interest(ambition,losses,maxi(Work.repeat_interest(memory),repeat))
 		if roll>=mini(150,roundi(float(threshold)*Work.demand(day)/100.0)): continue
 		if not Trade.eligible(c,id,day) or Trade.busy(c,id) or not Accounts.aliases_for(c,id).is_empty(): continue
 		var uid := Trade.slot_uid(c,id,id)
@@ -72,23 +75,23 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var sizes: Array=[50,50,75,75,75,125,125,200]
 		var size := int(sizes[posmod(hash(id+"/size/"+str(week)),sizes.size())])
 		var target := mini(5000,start+size)
-		var reason:="LOSSES" if losses>=5 else ("STALLED" if history_rows.size()>=6 and gain<=0 else ("AMBITION" if ambition>=65 else ("HIGH_ELO" if roll%2==0 else "IMPRESS")))
+		var reason:="REPEAT" if repeat>0 else "LOSSES" if losses>=5 else ("STALLED" if history_rows.size()>=6 and gain<=0 else ("AMBITION" if ambition>=65 else ("HIGH_ELO" if roll%2==0 else "IMPRESS")))
 		for boundary in [500,750,900,1050,1200,1350,1530,1750,2000]:
 			if boundary>start and boundary-start<=100:
 				target=boundary+5
-				reason="LEVEL"
+				if reason!="REPEAT": reason="LEVEL"
 				break
 		var term := Policy.standard_days(target-start)
 		var cost := price(start,target)
 		if int(Market.funds(c,id)["available"]) < cost: continue
 		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
-		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"term":term,"reason":reason,"kind":"BOOST","preferred_worker":str(memory.get("preferred",""))})
+		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"term":term,"reason":reason,"kind":"BOOST","preferred_worker":str(memory.get("preferred","")),"repeat_priority":repeat})
 	# Prefer jobs close to the player's current competitive ability, not just roster order.
 	var current := int(Accounts.primary(c,"elo",650))
 	if at_day<0:
 		result.sort_custom(func(a,b): return absi(int(a["start"])-current)<absi(int(b["start"])-current) if absi(int(a["start"])-current)!=absi(int(b["start"])-current) else str(a["id"])<str(b["id"]))
 	else:
-		result.sort_custom(func(a,b):return hash(str(a["id"])+str(day))<hash(str(b["id"])+str(day)))
+		result.sort_custom(func(a,b):return int(a.get("repeat_priority",0))>int(b.get("repeat_priority",0)) if int(a.get("repeat_priority",0))!=int(b.get("repeat_priority",0)) else hash(str(a["id"])+str(day))<hash(str(b["id"])+str(day)))
 	return result.slice(0,limit)
 
 # A posted order owns a single escrow; the two executor paths consume it.
@@ -158,6 +161,7 @@ static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
 
 # Lifetime counters survive bounded history and save/load, with no retroactive guesses.
 static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
+	Business.record(s,row,worker)
 	var all: Dictionary=s.get("outcome_diagnostics",{})
 	var bucket:= "unassigned" if worker.is_empty() else ("player" if worker=="you" else "npc")
 	var data: Dictionary=all.get(bucket,{"closed":0,"maps":0,"completed":0,"reasons":{},"forecast_orders":0,"forecast_maps":0})
@@ -269,10 +273,10 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 		if not job.is_empty() and str(job.get("executor","")).is_empty() and _valid_post(staged,job,day):
 			job["manual_choice"]=kind=="manual"
 			ok=true
-	elif kind=="extend":
+	elif kind in ["extend","decline_extension"]:
 		var contract:=customer_order(staged)
 		var executor:=str(contract.get("executor",""))
-		if not executor.is_empty(): ok=extend_order(staged,contract,executor,day)
+		if not executor.is_empty(): ok=extend_order(staged,contract,executor,day,kind=="extend")
 	elif kind=="cancel":
 		var s:=state(staged)
 		var executor:=str(s["npc_clients"].get("you",""))
@@ -342,7 +346,7 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
 		var verified: Dictionary=s["reputation"].get(id,{})
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day)})
+		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day),"evidence":Business.evidence(s,id)})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
@@ -363,9 +367,11 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
 			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]),Terms.distance(job),str(worker["id"])!="you")
 			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
+			var estimate:=Business.forecast(job,int(worker.get("claimed",650)),capacity,int(row["due"])-today+1,worker.get("evidence",{}))
+			row["completion_forecast"]=estimate
 			row["estimated_maps"]=needed
 			row["scheduled_maps"]=capacity
-			row["score"]=score-0.8*float(row["extra_days"])-Policy.schedule_penalty(ceili(float(needed)*1.25),capacity)
+			row["score"]=score-0.8*float(row["extra_days"])-Policy.schedule_penalty(ceili(float(needed)*1.25),capacity)+float(maxi(0,int(estimate["percent"])))*1.2
 			var link: Dictionary=worker.get("customers",{}).get(str(job["client"]),{})
 			row["previous_successes"]=int(link.get("done",0))
 			row["previous_failures"]=int(link.get("failed",0))
@@ -397,11 +403,41 @@ static func extension_available(c: Dictionary,contract: Dictionary,executor: Str
 	var status:=str(progress(c).get("status","")) if executor=="you" else npc_progress(c,contract,day)
 	return status=="ACTIVE" and Terms.can_extend(contract,int(a["data"]["elo"]),day)
 
-static func extend_order(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
+static func request_extension(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
+	if not extension_available(c,contract,executor,day) or contract.has("extension_request"): return false
+	var helper:=str(contract.get("helper",""))
+	if actual_busy(c,executor) or actual_busy(c,str(contract["client"])) or (not helper.is_empty() and actual_busy(c,helper)): return false
+	contract["extension_request"]={"day":day,"days":Business.extension_days(contract),"old_due":int(contract["deadline"]),"status":"PENDING"}
+	return true
+
+static func extend_order(c: Dictionary,contract: Dictionary,executor: String,day: int,approve: bool=true) -> bool:
+	var request: Dictionary=contract.get("extension_request",{})
+	if request.get("status","")!="PENDING" or int(request.get("old_due",-1))!=int(contract.get("deadline",0)): return false
 	if not extension_available(c,contract,executor,day): return false
-	if actual_busy(c,executor) or actual_busy(c,str(contract["client"])): return false
+	var helper:=str(contract.get("helper",""))
+	if actual_busy(c,executor) or actual_busy(c,str(contract["client"])) or (not helper.is_empty() and actual_busy(c,helper)): return false
+	if not approve:
+		request["status"]="DECLINED"
+		request["resolved"]=day
+		return true
 	var a:=Trade.find(c,executor,str(contract["uid"]))
-	return Terms.extend(contract,int(a["data"]["elo"]),day)
+	if not Terms.extend(contract,int(a["data"]["elo"]),day): return false
+	contract["deadline"]=int(request["old_due"])+int(request["days"])
+	request["status"]="ACCEPTED"
+	request["resolved"]=day
+	return true
+
+static func npc_extension_decision(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
+	var a:=Trade.find(c,executor,str(contract.get("uid","")))
+	if a.is_empty(): return false
+	var maps:=int(contract.get("completed_maps",0))
+	var progress:=Terms.achieved(contract,int(a["data"]["elo"]),maps)
+	var remaining:=Terms.distance(contract)-progress
+	var elapsed:=maxi(1,day-int(contract.get("accepted",day))+1)
+	var extra:=int(contract.get("extension_request",{}).get("days",7))
+	var expected:=float(progress)*float(extra)/elapsed
+	var loyal:=Business.repeat_priority(Work.customer(state(c),str(contract.get("client",""))),day)>0
+	return expected>=float(remaining)*(0.55 if loyal else 0.75) or progress*5>=Terms.distance(contract)*4
 
 static func actual_busy(c: Dictionary,owner: String) -> bool:
 	if owner=="you": return Accounts.session_busy(c)
@@ -551,6 +587,7 @@ static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false,curv
 	if result.is_empty(): return result
 	result["estimated_maps"]=Policy.estimated_maps(job,int(Accounts.primary(c,"elo",650)))
 	result["scheduled_maps"]=bid_capacity(player_capacity(c,day) if curve.is_empty() else curve,day,int(result["due"]))
+	result["completion_forecast"]=Business.forecast(job,int(Accounts.primary(c,"elo",650)),int(result["scheduled_maps"]),int(result["due"])-day+1,Business.evidence(state(c),"you"))
 	return result
 
 static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
@@ -560,7 +597,7 @@ static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 		var day:=int(c.get("day",1))
 		var elo:=int(Accounts.primary(c,"elo",650))
 		var s:=state(c)
-		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible,"capacity_curve":player_capacity(c,day)}
+		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible,"capacity_curve":player_capacity(c,day),"evidence":Business.evidence(s,"you")}
 		if me["tier"]=="T1" or float(me["fatigue"])>=55.0: return false
 		var workers: Array=_market_pool(c,day,{})["workers"]
 		workers.append(me)
@@ -683,7 +720,11 @@ static func close(c: Dictionary, claim: bool) -> bool:
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged := c.duplicate(true)
-	var ok := compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else extend_order(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+	var ok := compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+	if ok and kind=="extend":
+		var row: Dictionary=state(staged)["active"]
+		var day:=int(staged.get("day",1))
+		extend_order(staged,row,"you",day,npc_extension_decision(staged,row,"you",day))
 	if not ok or not bool(persist.call(staged)): return false
 	c.clear()
 	c.merge(staged)
@@ -1119,14 +1160,17 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 			var partner:=str(a.get("helper",""))
 			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,partner) if not partner.is_empty() else {},int(c.get("calendar",{}).get("minute",0)) if day==int(c.get("day",0)) else 0,c)
 			continue
-		# NPC clients grant the same progress-based extension as humans can.
-		if str(a["client"])!="you": extend_order(c,a,str(executor),day)
+		if not a.has("extension_request"): request_extension(c,a,str(executor),day)
+		if str(a["client"])!="you" and a.get("extension_request",{}).get("status","")=="PENDING":
+			extend_order(c,a,str(executor),day,npc_extension_decision(c,a,str(executor),day))
 		if not close_npc(c,str(executor),day):
 			var helper:=str(a.get("helper",""))
 			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)) if day==int(c.get("day",0)) else 0,c)
 	var human: Dictionary=s["active"]
 	if not human.is_empty():
 		risk(c,human,"you",day)
+		if human.get("extension_request",{}).get("status","")=="PENDING":
+			extend_order(c,human,"you",day,npc_extension_decision(c,human,"you",day))
 		# Human settlement is performed through the saved UI transaction, except
 		# terminal expiry/ban handled by the planner. No automatic payout.
 	# Release stale or expired orders even if the worker market is saturated.

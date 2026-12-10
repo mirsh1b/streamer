@@ -543,8 +543,11 @@ func _customer_order() -> void:
 			var helper:=str(row.get("helper",""))
 			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
 			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
-			if Service.extension_available(c,row,executor,int(c.get("day",1))):
-				_button(box,trn("Согласовать продление на 7 дней","Approve seven-day extension"),_customer_action.bind("extend","",0))
+			var request: Dictionary=row.get("extension_request",{})
+			if request.get("status","")=="PENDING" and Service.extension_available(c,row,executor,int(c.get("day",1))):
+				_label(box,trn("Исполнитель просит ещё %d дней. Цена и цель не меняются.","Executor requests %d more days. Price and target stay unchanged.")%int(request["days"]),14,AMBER)
+				_button(box,trn("Согласовать новый срок","Approve deadline"),_customer_action.bind("extend","",0))
+				_button(box,trn("Отклонить","Decline"),_customer_action.bind("decline_extension","",0))
 		else:
 			if bool(row.get("manual_choice",false)):
 				_label(box,trn("Отклики исполнителей","Executor bids"),18)
@@ -581,6 +584,7 @@ func _customer_order() -> void:
 						_stat(details,trn("Вернётся из резерва","Escrow returned"),"$%d"%maxi(0,int(row["escrow"])-int(offer["quote"])))
 						_stat(details,trn("Срок работы","Work term"),trn("%d дн.","%d days")%maxi(0,int(offer["due"])-int(c.get("day",1))))
 						_label(quote_box,trn("Ориентир %d матчей · прогноз по графику %d","Estimated %d maps · projected schedule %d")%[int(offer["estimated_maps"]),int(offer["scheduled_maps"])],12,MUTED)
+						_forecast_line(quote_box,offer)
 						_button(quote_box,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(id),int(bool(offer["flexible"])),100,true,{"quote":int(offer["quote"]),"due":int(offer["due"])}))
 			if not bool(row.get("manual_choice",false)):
 				_label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
@@ -713,8 +717,11 @@ func _work() -> void:
 				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
 		var status := str(p.get("status",""))
 		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}.get(status,status)),14,RED if status!="READY" else GREEN)
-		if Service.extension_available(c,active,"you",int(c.get("day",1))):
-			_button(box,trn("Запросить продление на 7 дней","Request seven-day extension"),_service_action.bind("extend",""))
+		var request: Dictionary=active.get("extension_request",{})
+		if request.is_empty() and Service.extension_available(c,active,"you",int(c.get("day",1))):
+			_button(box,trn("Запросить ещё %d дней","Request %d more days")%Service.Business.extension_days(active),_service_action.bind("extend",""))
+		elif not request.is_empty():
+			_label(box,trn("Продление: ","Extension: ")+str({"ACCEPTED":trn("согласовано","accepted"),"DECLINED":trn("отклонено","declined"),"PENDING":trn("ожидает ответа","pending")}.get(request.get("status",""),"")),13,AMBER)
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
@@ -770,6 +777,7 @@ func _work() -> void:
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
 			_label(card,trn("Прогноз: %d матчей по плану / %d ориентир · до дня %d","Forecast: %d planned / %d estimated maps · due day %d")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
+			_forecast_line(card,regular)
 		var actions:=_flow(card)
 		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
 		var btn:=_button(actions,trn("Заявка · чистыми $%d","Bid · net $%d")%net,_service_action.bind("bid",str(row["id"])),true)
@@ -785,11 +793,40 @@ func _boosters() -> void:
 	root_body.add_child(directory)
 	directory.setup(self)
 
+func _forecast_line(parent: Control,offer: Dictionary) -> void:
+	var estimate: Dictionary=offer.get("completion_forecast",{})
+	if int(estimate.get("percent",-1))<0: return
+	var percent:=int(estimate["percent"])
+	_label(parent,trn("Оценка цели к сроку: ~%d%% · выборка %d матчей","Estimated target by deadline: ~%d%% · sample %d maps")%[percent,int(estimate["sample"])],13,AMBER if percent<50 else GREEN)
+	_label(parent,trn("Модельная оценка, не гарантия. Учитывает график и доступные реальные результаты.","Model estimate, not a guarantee. Uses schedule and available actual results."),11,MUTED)
+
+func _business_finances(parent: Control,totals: Dictionary) -> void:
+	var key:=Service.Business.month_key(int(c.get("day",1)))
+	var year:=key.substr(0,4)
+	var card:=_box(parent,RAISED)
+	_label(card,trn("Финансы бустера","Booster finances"),22)
+	for period in [key,year]:
+		var data:=Service.Business.totals(totals,"you",period)
+		_label(card,period,14,MUTED)
+		var metrics:=_flow(card)
+		_stat(metrics,trn("Чистые выплаты","Net payouts"),"$%d"%int(data["earned"]),GREEN)
+		_stat(metrics,trn("Расходы на буст","Boost spending"),"$%d"%int(data["spent"]),AMBER)
+		_stat(metrics,trn("Выполнено / сорвано","Completed / failed"),"%d / %d"%[data["completed"],data["failed"]])
+		_stat(metrics,trn("Матчи","Maps"),str(data["maps"]))
+	var months:=Service.Business.months(totals,"you")
+	if not months.is_empty():
+		_label(card,trn("Архив по месяцам","Monthly archive"),16)
+		for month in months:
+			var data:=Service.Business.totals(totals,"you",str(month))
+			_label(card,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]],13)
+	_label(card,trn("Учитываются закрытые договоры. Старые данные — только сохранившаяся история; активный резерв не считается доходом.","Closed contracts only. Older data covers retained history; active escrow is not income."),11,MUTED)
+
 func _deals() -> void:
 	_section(root_body,trn("Мои сделки","My deals"),trn("История денег, заказов и объявлений в одном месте.","Money, orders and listings in one place."))
 	var finances:=_box(root_body)
 	var wallet:=Service.Wallet.wallet(c,"you")
 	var totals:=Service.state(c)
+	_business_finances(root_body,totals)
 	var finance_stats:=_flow(finances)
 	_stat(finance_stats,trn("Заработано","Earned"),"$%d"%int(wallet.get("darknet_service_earned",totals["earned"])),GREEN)
 	_stat(finance_stats,trn("Списано за заказы","Customer debits"),"$%d"%int(wallet.get("darknet_service_spent",0)),AMBER)
