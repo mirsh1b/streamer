@@ -44,7 +44,20 @@ jobs:
           DAYS: ${{ inputs.days || '360' }}
         run: |
           set -euo pipefail
-          timeout 20700s godot --headless --path . --script res://tests/darknet_live_year_audit.gd -- "$DAYS" 2>&1 | tee test-output/darknet-live.log
+          # Publish each monthly checkpoint immediately as a workflow notice.
+          # Keep the original log and preserve the Godot exit status via pipefail.
+          timeout 20700s godot --headless --path . --script res://tests/darknet_live_year_audit.gd -- "$DAYS" 2>&1 | tee test-output/darknet-live.log | while IFS= read -r line || [[ -n "$line" ]]; do
+            printf '%s\n' "$line"
+            if [[ "$line" == "DARKNET LIVE CHECKPOINT "* ]]; then
+              payload=${line#DARKNET LIVE CHECKPOINT }
+              if jq -e '(.days | type) == "number"' <<< "$payload" >/dev/null 2>&1; then
+                summary=$(jq -c '{days,runtime_ms,player_bids,player_accepted,player_purchased,player_completed,player_failed,player_work_maps,npc_accepted,npc_completed,npc_failed,npc_active,posted,business,player_finance}' <<< "$payload")
+                escaped=${summary//%/%25}
+                printf '::notice title=DARKNET live checkpoint::%s\n' "$escaped"
+                printf '### DARKNET checkpoint\n\n`%s`\n\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          done
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/darknet-live.log; then exit 1; fi
           grep -F "PASS: DARKNET LIVE COMPLETE days=$DAYS" test-output/darknet-live.log
           test "$(grep -c 'DARKNET LIVE CHECKPOINT ' test-output/darknet-live.log)" -eq "$((DAYS/30))"
