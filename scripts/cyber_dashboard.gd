@@ -83,7 +83,7 @@ static func career_hero(ui, root: Control) -> void:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(art)
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(0.035,0.065,0.10,0.97), Color(0.035,0.065,0.10,0.93)])
+	gradient.colors = PackedColorArray([Color(0.133,0.173,0.220,0.985), Color(0.133,0.173,0.220,0.97)])
 	var wash := GradientTexture2D.new()
 	wash.gradient = gradient
 	wash.width = 128
@@ -161,7 +161,7 @@ static func career_hero(ui, root: Control) -> void:
 static func hub_metric(ui, parent: Control, heading: String, value: String, tint: Color) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Color("#102334"),Color("#25465d"),9))
+	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Design.ALT,Design.LINE,1))
 	parent.add_child(frame)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -169,20 +169,20 @@ static func hub_metric(ui, parent: Control, heading: String, value: String, tint
 	var label: Label = ui._label(heading,12,Design.MUTED,false)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label)
-	var number: Label = ui._label(value,30,tint,true)
+	var number: Label = ui._label(value,26,tint,true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(number)
 
 static func hub_card(ui, parent: Control, heading: String) -> VBoxContainer:
 	var body: VBoxContainer = ui._card(parent, heading, "", 0)
 	var frame := body.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Color("#0e1b29"), Color("#264660"), 12))
+	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Design.PANEL, Design.LINE, 2))
 	body.add_theme_constant_override("separation", 5)
 	var padding := body.get_parent() as MarginContainer
 	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_" + edge, 8)
 	if body.get_child_count()>0:
 		var heading_label := body.get_child(0) as Label
-		heading_label.add_theme_color_override("font_color", Color("#d9f4ff"))
+		heading_label.add_theme_color_override("font_color", Design.WHITE)
 	return body
 
 static func hub_text(ui, en: String, ru: String) -> String:
@@ -262,7 +262,7 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = not in_month or cell_day < day
 			if in_month and weekday>=5 and not b.disabled:
-				b.add_theme_color_override("font_color",Color("#83dcd1"))
+				b.add_theme_color_override("font_color",Design.CYAN)
 			if in_month and cell_day >= day:
 				var plan := Planner.plan(c,cell_day)
 				b.tooltip_text = Clock.display_date(cell_day,ui.ui_language) + " · FACEIT ×%d · %s ×%d" % [int(plan["matches"]),ui._t("TRAINING"),plan["training"].size()]
@@ -472,20 +472,46 @@ static func results(ui, parent: Control, limit: int = 5) -> void:
 	var card := hub_card(ui,parent,"RECENT RESULTS")
 	card.name = "CyberRecentResults"
 	var history: Array = ui.career.get("match_archive",[])
+	if not history.is_empty():
+		var heading := Design.row(card,true,4)
+		var captions := ["","КАРТА","СЧЁТ","ELO"] if ui.ui_language=="ru" else ["","MAP","SCORE","ELO"]
+		for i in range(4):
+			var caption: Label=ui._label(captions[i],10,Design.MUTED,false)
+			if i==1: caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			else: caption.custom_minimum_size.x=[20,0,66,42][i]
+			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if i==1 else HORIZONTAL_ALIGNMENT_RIGHT
+			heading.add_child(caption)
 	for i in range(history.size()-1,maxi(-1,history.size()-limit-1),-1):
-		if not history[i] is Dictionary:
-			continue
-		var m: Dictionary = history[i]
-		var line := Design.row(card,true,4)
+		if not history[i] is Dictionary: continue
+		var m: Dictionary=history[i]
+		var surface := PanelContainer.new()
+		surface.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var skin := Design.BaseUI.surface(Design.ALT if i%2==0 else Design.PANEL,Design.LINE,0)
+		skin.set_border_width_all(0)
+		skin.border_width_bottom=1
+		skin.content_margin_left=0
+		skin.content_margin_right=0
+		surface.add_theme_stylebox_override("panel",skin)
+		card.add_child(surface)
+		var line := Design.row(surface,true,4)
 		var won := bool(m.get("won",false))
-		line.add_child(ui._badge("W" if won else "L",Design.ALT,Design.GREEN if won else Design.RED))
-		var name_label: Label = ui._label(str(m.get("map","—"))+"  "+str(m.get("score","—")),12,Design.WHITE,true)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var result: Label=ui._label("W" if won else "L",12,Design.GREEN if won else Design.RED,true)
+		result.custom_minimum_size.x=20
+		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.add_child(result)
+		var name_label: Label=ui._label(str(m.get("map","—")),12,Design.WHITE,false)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		line.add_child(name_label)
-		line.add_child(ui._label("%+d" % int(m.get("delta",0)),12,Design.GREEN if int(m.get("delta",0))>=0 else Design.RED,true))
-	if history.is_empty():
-		card.add_child(ui._label("NO MATCHES YET",12,Design.MUTED,false))
+		var score: Label=ui._label(str(m.get("score","—")),12,Design.WHITE,true)
+		score.custom_minimum_size.x=66
+		score.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(score)
+		var delta: Label=ui._label("%+d"%int(m.get("delta",0)),12,Design.GREEN if int(m.get("delta",0))>=0 else Design.RED,true)
+		delta.custom_minimum_size.x=42
+		delta.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(delta)
+	if history.is_empty(): card.add_child(ui._label("NO MATCHES YET",12,Design.MUTED,false))
 	jump(ui,card,"OPEN STATISTICS","STATS")
 
 static func statistics(ui, parent: Control) -> void:

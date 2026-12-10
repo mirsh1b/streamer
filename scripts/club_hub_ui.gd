@@ -69,7 +69,6 @@ static func build(ui) -> void:
 	line(ui,title,str(selected["name"]),D.WHITE,23 if compact else 30)
 	line(ui,title,loc(ui,"Рейтинг команды %d · Место #%d","Team rating %d · Rank #%d")%[selected["rating"],selected["rank"]],D.MUTED,15)
 	if signed: line(ui,title,loc(ui,"Ваш клуб","Your club"),D.GREEN)
-	if not compact and D.width(ui)>=900.0: Studio.art(identity,"CLUB",Vector2(134,72))
 	var metrics := GridContainer.new()
 	metrics.columns = 4 if D.width(ui)>=680.0 else 2
 	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -109,7 +108,7 @@ static func build(ui) -> void:
 				for p in starters:
 					var tile := D.accent_card(ui,grid,"","",accent)
 					var frame := tile.get_parent().get_parent() as PanelContainer
-					frame.add_theme_stylebox_override("panel",Studio.surface(accent,Color("#121c28"),true))
+					frame.add_theme_stylebox_override("panel",Studio.surface(D.LINE,D.PANEL,false))
 					var extent := 96.0 if D.width(ui)>=1150.0 else 84.0
 					var picture := Art.view(Art.account_avatar(c,str(p["id"])),Vector2(extent,extent))
 					picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
