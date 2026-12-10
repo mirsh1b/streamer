@@ -3806,6 +3806,8 @@ func _refresh_clock() -> void:
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
+	if active_page in ["FACEIT","SOCIAL","AIM"]:
+		FaceitUI.refresh_duel_challenges(self)
 	if is_instance_valid(browser_shell):
 		browser_shell.refresh_status()
 
