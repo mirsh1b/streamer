@@ -56,6 +56,13 @@ static func label(state: Dictionary) -> String:
 	return "SLUMP"
 
 # Additive duel-power modifier; fatigue remains costly even for elite players.
+static func tilt_strength(p: Dictionary, day: int) -> float:
+	var state: Dictionary = p.get("ranked_psychology",{})
+	if str(state.get("reaction",""))!="CHASE" or day>int(state.get("until",0)): return 0.0
+	var consistency := clampf(float(p.get("development",{}).get("consistency",60.0)),0.0,100.0)
+	var losses := clampf(float(state.get("losses",3)),3.0,8.0)
+	return clampf(0.35+(losses-3.0)*0.10+(100.0-consistency)*0.003,0.0,1.0)
+
 static func sleep_penalty(state: Dictionary) -> float:
 	return clampf(float(state.get("sleep_debt",0.0)),0.0,12.0)
 
@@ -79,7 +86,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	var performance := 0.0
 	match action:
 		"MATCH":
-			fatigue += (7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)
+			fatigue += ((7.0 if npc else 12.0) + clampf((rounds-20)*0.24,-2.0,8.0)) * (1.15 if npc and tilt_strength(p,day)>0.0 else 1.0)
 			if not npc:
 				overload += clampf(3.0 + (rounds-24)*0.05,2.0,4.5)
 			performance = clampf((rating-1.0)*(5.0 if npc else 11.0),-2.5 if npc else -5.0,2.5 if npc else 5.0)
