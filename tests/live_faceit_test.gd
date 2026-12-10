@@ -50,6 +50,7 @@ func _initialize() -> void:
 		var b: Dictionary = games[i]["lobby"]
 		assert(float(a["our_avg"]) + float(a["enemy_avg"]) >= float(b["our_avg"]) + float(b["enemy_avg"]))
 	var game: Dictionary = games[0]
+	assert(int(game["lobby"]["overtime_rules_version"])==Live.Simulator.ScoreRules.CURRENT)
 	var followed := str(game["lobby"]["ours"][0]["id"])
 	live.toggle_follow(c,followed)
 	assert(live.is_following(c,followed) and live.feed(c,"FOLLOWING").has(game))
@@ -61,6 +62,12 @@ func _initialize() -> void:
 	var copy := next.find_game(restored, str(game["id"]))
 	assert(int(next.match_result(copy)["our_score"]) == int(before["our_score"]))
 	assert(int(next.match_result(copy)["enemy_score"]) == int(before["enemy_score"]))
+	assert(next.engine(copy).overtime_rules_version==Live.Simulator.ScoreRules.CURRENT)
+	var legacy_game: Dictionary = copy.duplicate(true)
+	legacy_game["lobby"].erase("overtime_rules_version")
+	var legacy_live := Live.new()
+	assert(legacy_live.engine(legacy_game).overtime_rules_version==Live.Simulator.ScoreRules.LEGACY)
+	assert(not legacy_game["lobby"].has("overtime_rules_version"), "Legacy replay must not mutate saved rooms.")
 	var lobby := World.make_lobby(c, [], "MIRAGE", 22, 999999)
 	assert(not lobby.is_empty())
 	for p in lobby["ours"] + lobby["theirs"]:

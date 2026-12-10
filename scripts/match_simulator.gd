@@ -4,6 +4,7 @@ var meta_snapshot: Dictionary = {}
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
+const ScoreRules = preload("res://scripts/match_score_rules.gd")
 
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
@@ -48,6 +49,7 @@ var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
 const ROUND_BALANCE_VERSION := 2
 var round_balance_model := ROUND_BALANCE_VERSION
+var overtime_rules_version := ScoreRules.CURRENT
 var pair_scores: Array = []
 var pair_opportunities: Array[int] = []
 var pair_trades: Array[int] = []
@@ -82,6 +84,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	# Roll from the immutable lobby before attribute/role migration touches it.
 	grief_plan=RankedGrief.plan(lobby.get("ours",[])+lobby.get("theirs",[]),lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
+	overtime_rules_version = clampi(int(lobby.get("overtime_rules_version",ScoreRules.CURRENT)),ScoreRules.LEGACY,ScoreRules.CURRENT)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
 	if not lobby.is_empty() and int(meta_snapshot["serial"])>0:
 		lobby["cs_meta"]=meta_snapshot.duplicate(true)
@@ -698,10 +701,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	result["our_kills"] += round_kills[0]
 	result["enemy_kills"] += round_kills[1]
 	result["player_rating"] = board[0]["rating"]
-	if index < 24:
-		finished = maxi(score[0], score[1]) >= 13
-	else:
-		finished = maxi(score[0], score[1]) >= 16 and absi(score[0] - score[1]) >= 2
+	finished = ScoreRules.finished(score[0], score[1], overtime_rules_version)
 	if finished:
 		_finish()
 	return entry

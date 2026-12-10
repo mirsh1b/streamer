@@ -4,8 +4,21 @@ const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const Batch = preload("res://scripts/npc_match_batch.gd")
+const ScoreRules = preload("res://scripts/match_score_rules.gd")
 
 func _initialize() -> void:
+	# Each tied MR3 block starts a new target, not a generic win-by-two.
+	assert(ScoreRules.finished(13,11) and not ScoreRules.finished(12,12))
+	assert(not ScoreRules.finished(17,15) and not ScoreRules.finished(18,16))
+	assert(ScoreRules.finished(19,15) and ScoreRules.finished(17,19))
+	assert(ScoreRules.finished(17,15,ScoreRules.LEGACY))
+	for base in range(12,208,3):
+		for offset in range(4):
+			assert(not ScoreRules.finished(base+3,base+offset))
+			assert(not ScoreRules.finished(base+offset,base+3))
+		for offset in range(3):
+			assert(ScoreRules.finished(base+4,base+offset))
+			assert(ScoreRules.finished(base+offset,base+4))
 	var career := GameData.fresh_career()
 	var simulator := MatchSimulator.new()
 	var rounds_checked := 0
@@ -70,6 +83,7 @@ func _initialize() -> void:
 			var side := 0 if entry["winner"] == "YOU" else 1
 			prior[side] += 1
 			assert(prior[0] == entry["our_score"] and prior[1] == entry["enemy_score"])
+			assert(ScoreRules.finished(prior[0],prior[1]) == (n == result["rounds"].size()), "Match must end exactly at the correct score.")
 			for i in range(10):
 				var delta: Dictionary = entry["player_rounds"][i]
 				assert(int(delta["deaths"]) == int(not alive[i]))

@@ -253,6 +253,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			lobby["auto_role_seed"] = seed_value
 			lobby["match_start"] = absolute
 		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
+		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
 		lobby["ranked_grief_v1"]=true
 		lobby["grief_day"]=day
 		Chemistry.freeze(career,lobby,day)
@@ -275,11 +276,14 @@ func engine(game: Dictionary) -> Simulator:
 	if not simulators.has(id):
 		var match_engine := Simulator.new()
 		var frozen: Dictionary = game["lobby"]
-		# start_match owns the deep snapshot; only copy the root when adding the
-		# legacy balance version. Never mutate the persisted lobby during replay.
-		if not frozen.has("round_balance_model"):
+		# Missing versions belong to rooms saved before those rule changes.
+		# Never mutate the persisted lobby during deterministic replay.
+		if not frozen.has("round_balance_model") or not frozen.has("overtime_rules_version"):
 			frozen = frozen.duplicate()
-			frozen["round_balance_model"] = 1
+			if not frozen.has("round_balance_model"):
+				frozen["round_balance_model"] = 1
+			if not frozen.has("overtime_rules_version"):
+				frozen["overtime_rules_version"] = Simulator.ScoreRules.LEGACY
 		match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
 		for i in range(int(game["rounds"])):
 			if match_engine.finished:
