@@ -101,13 +101,19 @@ func _run()->void:
 					var friend:=str(raw)
 					if not Rules.available(c,friend,day,1140): continue
 					duo_attempts+=1
-					if Rules.request_party(c,friend,true,Trade.busy(c,Accounts.owner_id(friend)),false)=="PARTY INVITATION ACCEPTED" and Service.add_helper(c,friend): break
+					if Rules.request_party(c,friend,true,Trade.busy(c,Accounts.owner_id(friend)),false)=="PARTY INVITATION ACCEPTED" and Service.add_helper(c,friend):
+						party=[friend]
+						break
 			var helper:=str(active.get("helper_account",""))
+			var party_ready:=helper.is_empty()
 			if not helper.is_empty():
-				if Rules.available(c,helper,day,1140) and Rules.request_party(c,helper,true,Trade.busy(c,Accounts.owner_id(helper)),false)=="PARTY INVITATION ACCEPTED": party=[helper]
-				else: continue
+				# A teammate just invited above is already in the party; do not
+				# immediately repeat the invitation and trigger its cooldown.
+				if helper in party or (Rules.available(c,helper,day,1140) and Rules.request_party(c,helper,true,Trade.busy(c,Accounts.owner_id(helper)),false)=="PARTY INVITATION ACCEPTED"):
+					party=[helper]
+					party_ready=true
 			var seed_value:=day*7919+71
-			var lobby:=World.make_lobby(c,party,"MIRAGE",seed_value,-1)
+			var lobby: Dictionary=World.make_lobby(c,party,"MIRAGE",seed_value,-1) if party_ready else {}
 			if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Clock.begin(c,"FACEIT"):
 				Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"","MIRAGE")
 				var result:=Simulator.new().simulate_match(c,"MIRAGE",seed_value,lobby)
