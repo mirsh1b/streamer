@@ -78,6 +78,39 @@ static func tab_bar(ui) -> void:
 		if key=="CHEMISTRY": button.name="ProfileChemistry"
 		row.add_child(button)
 
+# Profile-only typography and stat strip. Use the existing theme font on every platform.
+static var _emphasis_font: FontVariation
+
+static func emphasize(item: Label) -> void:
+	if _emphasis_font == null:
+		_emphasis_font = FontVariation.new()
+		_emphasis_font.base_font = item.get_theme_font("font")
+		_emphasis_font.variation_embolden = 0.35
+	item.add_theme_font_override("font",_emphasis_font)
+
+static func section_heading(ui, parent: Control, title: String) -> void:
+	var heading := label(ui,parent,title,12,Color("#aebdcb"),true)
+	emphasize(heading)
+
+static func profile_stat(ui, parent: Control, title: String, value: String, tint: Color) -> void:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation",3)
+	parent.add_child(column)
+	var caption := label(ui,column,title,11,MUTED)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var number := label(ui,column,value,25,tint,true)
+	emphasize(number)
+
+static func profile_rule(parent: Control, vertical: bool=false) -> void:
+	var rule: Separator = VSeparator.new() if vertical else HSeparator.new()
+	var line := StyleBoxLine.new()
+	line.color=Color("#35414e")
+	line.thickness=1
+	line.vertical=vertical
+	rule.add_theme_stylebox_override("separator",line)
+	parent.add_child(rule)
+
 static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int) -> void:
 	var id := str(p["id"])
 	var tag := club_tag(ui.career,p)
@@ -85,20 +118,33 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
-	identity_frame.add_theme_stylebox_override("panel",Layout.surface(Color("#222c38"),Color("#3b4858"),2))
+	var skin := Layout.surface(Color("#1c2631"),Color("#35414e"),6)
+	skin.border_width_top=2
+	identity_frame.add_theme_stylebox_override("panel",skin)
+	var padding := panel.get_parent() as MarginContainer
+	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,12)
+	panel.add_theme_constant_override("separation",8)
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
+	var full_profile := str(ui.profile_tab) in ["ATTRIBUTES","FACEIT","SOCIAL"]
+	var three: bool = wide and full_profile and ui.page_scroll.size.x>=980.0
 	var summary: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
-	summary.add_theme_constant_override("separation",20 if wide else 6)
+	summary.add_theme_constant_override("separation",16 if wide else 10)
 	panel.add_child(summary)
 	var identity_column := VBoxContainer.new()
 	identity_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity_column.size_flags_stretch_ratio=1.2 if three else 0.95
+	identity_column.add_theme_constant_override("separation",10)
 	summary.add_child(identity_column)
+	section_heading(ui,identity_column,localized_text(ui,"PLAYER","ИГРОК"))
+	profile_rule(summary,wide)
 	var performance := VBoxContainer.new()
 	performance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	performance.add_theme_constant_override("separation",6)
+	performance.size_flags_stretch_ratio=1.0 if three else 1.15
+	performance.add_theme_constant_override("separation",7)
 	summary.add_child(performance)
+	section_heading(ui,performance,"FACEIT")
 	var identity := HBoxContainer.new()
-	var portrait_size := 128.0 if wide and ui.get_viewport_rect().size.y>=820.0 else 104.0
+	var portrait_size := 144.0 if three and ui.get_viewport_rect().size.y>=820.0 else (112.0 if wide else 96.0)
 	identity.add_theme_constant_override("separation",14)
 	identity_column.add_child(identity)
 	if id == "you":
@@ -109,7 +155,8 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
-	ProfileName.add(ui,details,p,str(p["name"]),30,WHITE,132.0)
+	var nickname := ProfileName.add(ui,details,p,str(p["name"]),30,WHITE,160.0)
+	emphasize(nickname)
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",7)
 	identity_meta.add_theme_constant_override("v_separation",3)
@@ -143,7 +190,8 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	else:
 		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
 	var ovr := Attributes.overall(development)
-	label(ui,details,"%.1f OVR" % ovr,24,color(ovr),true)
+	var skill_label := label(ui,details,"%.1f OVR" % ovr,23,WHITE,true)
+	emphasize(skill_label)
 	if not bool(p.get("is_alias",false)):
 		var pro_level := Attributes.ProGame.level(development)
 		var pro_label := label(ui,details,"%s %.1f / 99"%[localized_text(ui,"PRO PLAY","ПРО-ИГРА"),pro_level],13,color(pro_level),true)
@@ -155,7 +203,8 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	performance.add_child(rating_row)
-	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),26,Color("#ff8b38"),true)
+	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),30,Color("#e8a66e"),true)
+	emphasize(elo_label)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 112
@@ -164,25 +213,40 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	profile_rule(performance)
+	section_heading(ui,performance,localized_text(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ")+" · "+str(int(recent["count"])))
 	var stats := GridContainer.new()
 	stats.name = "ProfilePerformanceMetrics"
-	stats.columns = 4 if ui.page_scroll.size.x>=1050.0 else 2
-	stats.add_theme_constant_override("h_separation",6)
-	stats.add_theme_constant_override("v_separation",6)
+	stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
+	stats.add_theme_constant_override("h_separation",12)
+	stats.add_theme_constant_override("v_separation",7)
 	performance.add_child(stats)
-	VisualKit.metric(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
-	VisualKit.metric(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
-	VisualKit.metric(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
-	VisualKit.metric(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
+	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
+	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
+	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
+	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
+	var condition_panel := performance
+	if three:
+		profile_rule(summary,true)
+		condition_panel=VBoxContainer.new()
+		condition_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		condition_panel.size_flags_stretch_ratio=1.08
+		condition_panel.add_theme_constant_override("separation",7)
+		summary.add_child(condition_panel)
+	else:
+		profile_rule(performance)
+	section_heading(ui,condition_panel,localized_text(ui,"PLAYER CONDITION","СОСТОЯНИЕ ИГРОКА"))
 	var gauges := HBoxContainer.new()
-	gauges.add_theme_constant_override("separation",4)
-	performance.add_child(gauges)
+	gauges.name="ProfileConditionDials"
+	gauges.add_theme_constant_override("separation",5)
+	condition_panel.add_child(gauges)
 	var freshness := Form.freshness(condition)
-	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
+	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕННОСТЬ"),float(condition["confidence"]),color(float(condition["confidence"]))]]:
 		var gauge := Graph.new()
 		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
 		gauges.add_child(gauge)
-	label(ui,performance,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
+	var note := label(ui,condition_panel,localized_text(ui,"Sleep restores freshness.","Сон восстанавливает свежесть."),11,MUTED)
+	note.tooltip_text=localized_text(ui,"Freshness = 100 − fatigue.","Свежесть = 100 − усталость.")
 	CharacterLinks.faceit_button(ui,performance,p)
 
 # The biography is a separate, compact, responsive card. Keep live stats and
