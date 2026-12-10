@@ -1,0 +1,100 @@
+extends RefCounted
+
+# Internal match-time evidence, never a public profile or NPC knowledge source.
+# Reads only selected profiles and normalized inventory, not the entire roster.
+const KEY := "_identity_at_start"
+
+static func _dict(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+static func _id(value: Variant) -> String:
+	return value if value is String and not value.is_empty() and value==value.strip_edges() else ""
+
+static func _alias_operator(slot: String) -> String:
+	var parts := slot.split("_")
+	return "npc_"+parts[2] if parts.size()==4 and parts[0]=="npc" and parts[1]=="alt" and not parts[2].is_empty() and not parts[3].is_empty() else ""
+
+static func capture(c: Dictionary, profile: Dictionary) -> Dictionary:
+	var id := _id(profile.get("id"))
+	var nick := _id(profile.get("name"))
+	if id.is_empty() or nick.is_empty() or bool(profile.get("faceit_no_account",false)) or profile.has("retired_day"): return {}
+	var accounts := _dict(c.get("faceit_accounts"))
+	var slot := id
+	var operator := id
+	var uid := ""
+	var locked := false
+	if id=="you":
+		slot=_id(profile.get("account_id"))
+		if slot.is_empty() or accounts.get("active")!=slot: return {}
+		var row := _dict(_dict(accounts.get("own")).get(slot))
+		if row.is_empty(): return {}
+		uid=_id(row.get("account_uid","faceit_you_"+slot))
+		locked=bool(row.get("locked",false))
+	elif id.begins_with("npc_alt_"):
+		var row := _dict(_dict(accounts.get("npc")).get(slot))
+		operator=_alias_operator(slot)
+		if row.is_empty() or operator.is_empty() or row.get("owner")!=operator: return {}
+		uid=_id(row.get("account_uid",slot))
+		locked=bool(row.get("locked",false)) or bool(row.get("darknet_contract",false))
+	elif id.begins_with("npc_"):
+		uid=_id(profile.get("faceit_account_uid","faceit_primary_"+id))
+		locked=bool(profile.get("locked",false))
+	else: return {}
+	if uid.is_empty(): return {}
+	var service := _dict(c.get("darknet_service"))
+	var contract := _dict(service.get("active")) if operator=="you" else _dict(_dict(service.get("npc_active")).get(operator))
+	var owner := operator
+	var client := _id(contract.get("client"))
+	if not contract.is_empty() and (contract.get("uid")==uid or contract.get("slot")==slot):
+		# An inconsistent contract is not evidence of permanent ownership.
+		owner=client if contract.get("uid")==uid and contract.get("slot")==slot and contract.get("kind")=="BOOST" and not client.is_empty() and client!=operator else ""
+	elif locked:
+		owner=""
+	return {"account_uid":uid,"operator_id":operator,"owner_id":owner,"slot":slot,"nick":nick}
+
+# Capture at lobby creation on the main thread. A snapshot contains only
+# strings; no references to mutable account/person dictionaries survive.
+static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
+	var records := {}
+	var counts := {}
+	var controllers := {}
+	var ids := {}
+	for raw in ours+theirs:
+		if not raw is Dictionary: continue
+		var id := _id(raw.get("id"))
+		ids[id]=int(ids.get(id,0))+1
+		var row := capture(c,raw)
+		if row.is_empty(): continue
+		var uid: String=row["account_uid"]
+		var operator: String=row["operator_id"]
+		counts[uid]=int(counts.get(uid,0))+1
+		controllers[operator]=int(controllers.get(operator,0))+1
+		records[id]=row
+	for id in records.keys():
+		var row: Dictionary=records[id]
+		if ids[id]!=1 or counts[row["account_uid"]]!=1 or controllers[row["operator_id"]]!=1: records.erase(id)
+	lobby[KEY]=records
+
+# Legacy lobbies have no stamp: preserve the old slot check in Accounts.
+# New stamped lobbies fail closed for the human if the account UID changed.
+static func matches_human(c: Dictionary, lobby: Dictionary) -> bool:
+	if not lobby.has(KEY): return true
+	var row := _dict(_dict(lobby.get(KEY)).get("you"))
+	var accounts := _dict(c.get("faceit_accounts"))
+	var slot := _id(accounts.get("active"))
+	var current := _dict(_dict(accounts.get("own")).get(slot))
+	var uid := _id(current.get("account_uid","faceit_you_"+slot))
+	return not row.is_empty() and not slot.is_empty() and not current.is_empty() and not uid.is_empty() and row.get("operator_id")=="you" and row.get("slot")==slot and row.get("account_uid")==uid
+
+# Only copy rows for actual participants. Never derive historical identity
+# from current inventory, including old and compacted prehistory matches.
+static func for_archive(result: Dictionary, board: Array) -> Dictionary:
+	var records := _dict(_dict(result.get("lobby")).get(KEY))
+	var out := {}
+	for raw in board:
+		if not raw is Dictionary: continue
+		var id := _id(raw.get("id"))
+		var row := _dict(records.get(id))
+		if row.is_empty() or _id(row.get("account_uid")).is_empty() or _id(row.get("operator_id")).is_empty() or _id(row.get("slot")).is_empty() or _id(row.get("nick")).is_empty(): continue
+		out[id]={"account_uid":row["account_uid"],"operator_id":row["operator_id"],"owner_id":_id(row.get("owner_id")),"slot":row["slot"],"nick":row["nick"]}
+	return out

@@ -17,4 +17,4 @@ All stages are gated: implement, test the human and NPC paths under identical ru
 | 11 | Integrated visual rework, RU/EN and in-game comparison |
 | 12 | Long-run simulation, migration, performance, regression and polish |
 
-Stage 1 is split into 1A (read-only audit foundation), 1B (actual legacy normalization and UID invariants, integration with real save lifecycle), 1C (real career/save regression and stable build verification). Do not begin stage 2 until all three pass. Read PROGRESS.md, ARCHITECTURE.md, DECISIONS.md, KNOWN_ISSUES.md and TEST_RESULTS.md before the next change.
+Stage 1 is split into 1A (read-only audit foundation), 1B (actual legacy normalization and UID invariants, integration with real save lifecycle), 1C (real career/save regression and stable build verification). User override 2026-12-10: begin stage 2 with the outstanding stage 1 checks explicitly deferred, not passed. Do not silently enable UID materialization; return to the deferred regression and historical save gates before final release. Read PROGRESS.md, ARCHITECTURE.md, DECISIONS.md, KNOWN_ISSUES.md and TEST_RESULTS.md before the next change.

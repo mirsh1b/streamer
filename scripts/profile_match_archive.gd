@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const MAX_UNREFERENCED := 256
@@ -42,6 +43,10 @@ static func prune(c: Dictionary) -> void:
 			if p is Dictionary: _keep(p.get("history",[]),used)
 	for id in s["maps"].keys():
 		if not used.has(id): s["maps"].erase(id)
+	# Private attribution shares the lifetime of the existing public card.
+	if s.get("identity_by_match") is Dictionary:
+		for id in s["identity_by_match"].keys():
+			if not s["maps"].has(id): s["identity_by_match"].erase(id)
 
 static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1) -> String:
 	var card := Snapshot.match_card(result)
@@ -63,6 +68,11 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 		for key in ["kas","multi"]:
 			if row.has(key): card["scoreboard"][i][key] = row[key]
 	s["maps"][id] = card
+	# Kept separate from public cards returned by resolve() and news snapshots.
+	var evidence := MatchIdentity.for_archive(result,card["scoreboard"])
+	if not evidence.is_empty():
+		if not s.get("identity_by_match") is Dictionary: s["identity_by_match"]={}
+		s["identity_by_match"][id]=evidence
 	return id
 
 # Called after the real settlement, including clamping at the Elo floor.

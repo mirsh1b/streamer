@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -33,14 +34,16 @@ static func _average(team: Array) -> float:
 		total += float(p["elo"])
 	return total / maxf(1.0, team.size())
 
-static func job(ours: Array, theirs: Array, map_name: String, seed_value: int) -> Dictionary:
+static func job(ours: Array, theirs: Array, map_name: String, seed_value: int, career: Dictionary = {}) -> Dictionary:
 	var a: Array = []
 	var b: Array = []
 	for p in ours:
 		a.append(_snapshot(p))
 	for p in theirs:
 		b.append(_snapshot(p))
-	return {"seed": seed_value, "map": map_name, "lobby": {"ours": a, "theirs": b, "our_avg": _average(a), "enemy_avg": _average(b),"auto_role_seed":seed_value}}
+	var lobby := {"ours": a, "theirs": b, "our_avg": _average(a), "enemy_avg": _average(b),"auto_role_seed":seed_value}
+	if not career.is_empty(): MatchIdentity.freeze(career,lobby,ours,theirs)
+	return {"seed": seed_value, "map": map_name, "lobby":lobby}
 
 # Every job runs the same engine as the interactive match room. Full round
 # events exist during simulation; only completed scoreboards are retained in
@@ -64,6 +67,9 @@ func _execute(index: int) -> void:
 			_lock.unlock()
 		return
 	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{}),"party_groups":result.get("lobby",{}).get("party_groups",[])}}
+	# The compact worker result omits the teams but must retain match-time evidence.
+	if not _detailed and item["lobby"].has(MatchIdentity.KEY):
+		output["lobby"][MatchIdentity.KEY]=item["lobby"][MatchIdentity.KEY].duplicate(true)
 	output["overtime_rules_version"] = int(result["overtime_rules_version"])
 	output["round_balance_model"] = int(result["round_balance_model"])
 	output["rating_model_version"] = int(result["rating_model_version"])

@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -786,7 +787,9 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
-	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "search_center": center, "party_ids": party.duplicate(), "party_groups": party_groups}
+	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "search_center": center, "party_ids": party.duplicate(), "party_groups": party_groups}
+	MatchIdentity.freeze(career,lobby,best_a,best_b)
+	return lobby
 
 static func open_npc_parties(career: Dictionary) -> Array:
 	var day := int(career.get("day",1))
@@ -1110,7 +1113,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
-		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()),career)
 		job["lobby"]["party_groups"]=group_parties[-1]
 		job["lobby"]["simulation_day"]=day
 		job["lobby"]["ranked_grief_v1"]=day>0
@@ -1225,7 +1228,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 		for old in previous.get("ours" if side == 0 else "theirs", []):
 			var id: String = old["id"]
 			var owner := Accounts.owner_id(id)
-			if id == "you" and str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career):
+			if id == "you" and (str(old.get("account_id", Accounts.active_id(career))) != Accounts.active_id(career) or not MatchIdentity.matches_human(career,previous)):
 				return {}
 			if id!="you" and not Activity.commitment_for(career,id,int(career["day"]),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))).is_empty():
 				return {}
@@ -1244,7 +1247,9 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	var a := average(teams[0])
 	var b := average(teams[1])
 	var mixed := Rules.mixed_party(career,old_party)
-	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
+	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
+	MatchIdentity.freeze(career,lobby,teams[0],teams[1])
+	return lobby
 
 
 # Freeze match-relevant data without duplicating long career histories.

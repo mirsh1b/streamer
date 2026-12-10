@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const Special = preload("res://scripts/special_npc.gd")
 
 const Schema = preload("res://scripts/save_schema.gd")
@@ -374,7 +375,7 @@ static func matches_session(c: Dictionary, lobby: Dictionary) -> bool:
 		return false
 	for member in lobby.get("ours", []) + lobby.get("theirs", []):
 		if str(member.get("id", "")) == "you":
-			return str(member.get("account_id", active_id(c))) == active_id(c)
+			return str(member.get("account_id", active_id(c))) == active_id(c) and MatchIdentity.matches_human(c,lobby)
 	return false
 
 static func set_local_pin(c: Dictionary, old_pin: String, new_pin: String) -> bool:

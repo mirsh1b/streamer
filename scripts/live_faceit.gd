@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
@@ -259,6 +260,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
 		lobby["ranked_grief_v1"]=true
 		lobby["grief_day"]=day
+		MatchIdentity.freeze(career,lobby,assembled["ours"],assembled["theirs"])
 		Chemistry.freeze(career,lobby,day)
 		CSMeta.freeze(lobby,day)
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
