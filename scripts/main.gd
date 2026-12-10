@@ -5187,7 +5187,7 @@ func _cyber_reflow() -> void:
 
 
 func _dm_tab(tab: String) -> void:
-	if activity_busy or match_busy or not tab in ["SERVERS","RECORDS","PERSONAL","SUBSCRIPTIONS"]:
+	if activity_busy or match_busy or not tab in ["SERVERS","RECORDS","PERSONAL","ANALYTICS","SUBSCRIPTIONS"]:
 		return
 	dm_tab = tab
 	dm_notice = ""

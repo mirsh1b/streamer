@@ -136,6 +136,12 @@ func _run() -> void:
 	assert(body.find_child("DMHistory",true,false)!=null)
 	assert(body.find_child("DMRhythmHistory",true,false) is Tree)
 	await _snap("dm-personal")
+	game.call("_dm_tab","ANALYTICS")
+	await process_frame
+	assert(body.find_child("DMOpponentAnalysis",true,false)!=null)
+	assert(body.find_child("DMRivalries",true,false)!=null)
+	assert(DM.opponent_analysis(c).get("ALL",[0,0])==[DM.personal(c)["k"],DM.personal(c)["d"]])
+	await _snap("dm-analytics")
 	print("PASS: actual CYBERSHOKE tabs, filters and training session")
 	game.queue_free()
 	await process_frame

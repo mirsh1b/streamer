@@ -3,6 +3,8 @@ const Special = preload("res://scripts/special_npc.gd")
 
 const Activity = preload("res://scripts/npc_activity.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
+const Habits = preload("res://scripts/dm_habits.gd")
+const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -148,6 +150,10 @@ static func recover(c: Dictionary) -> void:
 				clean["camp"]=str(old.get("camp",""))
 			if str(old.get("training_focus","")) in ["OPENING","MECHANICS"]:
 				clean["training_focus"]=str(old["training_focus"])
+			if str(old.get("habit","")) in Habits.KINDS+["PRO_WARMUP"]:
+				clean["habit"]=str(old["habit"])
+			for key in ["death_streak","worst_streak"]:
+				clean[key]=clampi(int(old.get(key,0)),0,10000)
 			if old.has("joined_at"):
 				clean["joined_at"] = clampi(int(old["joined_at"]),maxi(0,now-NPC_DM_LIMIT),now)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
@@ -306,9 +312,13 @@ static func hit_chance(p: float, other: float, population: int = CAPACITY) -> fl
 	var contested := lerpf(0.45,0.55,clampf(float(population-2)/18.0,0.0,1.0))
 	return lerpf(clear,messy,contested)
 
+static func npc_habit(p: Dictionary,day: int) -> String:
+	return Habits.habit(p,day,Activity.category(p) in Activity.PRO_KINDS)
+
 static func npc_weapon(p: Dictionary,day: int = -1) -> String:
 	var training := TrainingPlan.current(p,day)
 	if training.get("focus","")=="OPENING": return "AK-47"
+	if day>=1 and npc_habit(p,day)=="SNIPER" and Habits.roll(str(p["id"]),"sniper/%d"%day,100)<88: return "AWP"
 	var data := Attributes.ensure(p)
 	var a: Dictionary = data["attributes"]
 	var seed_value := _personal_choice(p,"dm-weapon-v2",100)
@@ -324,7 +334,7 @@ static func npc_weapon(p: Dictionary,day: int = -1) -> String:
 static func npc_style(p: Dictionary, weapon: String,day: int = -1) -> String:
 	var training := TrainingPlan.current(p,day)
 	if training.get("focus","")=="OPENING" and "TAP" in styles(weapon): return "TAP"
-	if training.get("focus","")=="MECHANICS":
+	if training.get("focus","")=="MECHANICS" or (day>=1 and npc_habit(p,day)=="PERFECTIONIST"):
 		var weak: Dictionary = Attributes.ensure(p)["attributes"]
 		var choice := "BALANCED"
 		var least := 999.0
@@ -379,6 +389,7 @@ static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
 	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
 	r["consistency"] = consistency(p)
 	r["tempo"] = tempo(p,str(r["weapon"]))
+	r["playing_style"] = MatchPerf.playing_style(Attributes.ensure(p),str(p.get("preferred_role","RIFLER")))
 	r["specialist"] = specialist_bonus(p)>0.0
 	r["elo"] = int(p.get("elo",r["elo"]))
 	r["slot"] = int(p.get("population_slot",-1))
@@ -396,7 +407,7 @@ static func row(p: Dictionary, weapon: String, style: String = "BALANCED") -> Di
 	var mechanics := mechanical_strength(p,weapon,style)
 	var strength := _effective_power(p,weapon,mechanics)
 	var hs_rate := headshot_rate(p,weapon,style)
-	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "mechanics":mechanics,"club":TrainingPlan.club(p) if str(p["id"])!="you" else "", "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
+	return {"id": str(p["id"]), "slot": int(p.get("population_slot",-1)), "name": str(p.get("name",p["id"])), "elo": int(p.get("elo",650)), "pro": Activity.category(p) in Activity.PRO_KINDS, "weapon": weapon, "style": style, "power": strength, "mechanics":mechanics,"club":TrainingPlan.club(p) if str(p["id"])!="you" else "", "hs_rate": hs_rate,"consistency":consistency(p),"tempo":tempo(p,weapon),"playing_style":MatchPerf.playing_style(Attributes.ensure(p),str(p.get("preferred_role","RIFLER"))),"specialist":specialist_bonus(p)>0.0,"k":0,"d":0,"hs":0,"sample_k":0,"sample_d":0,"sample_hs":0,"sample_minutes":0}
 
 static func target_load(server: int, at: int) -> int:
 	var hour := posmod(at,1440)/60.0
@@ -520,7 +531,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# Players who have already done a meaningful warm-up are less likely
 	# to begin a second one. The daily 90-minute safety limit is unchanged.
 	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
-	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)
+	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)*Habits.interest(npc_habit(p,day))
 	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
@@ -537,6 +548,10 @@ static func session_duration(p: Dictionary,at: int) -> int:
 	var salt := "dm-session-v4/%d"%bucket
 	var habit := _personal_choice(p,"dm-session-habit-v4",21)-10
 	var roll := _personal_choice(p,salt,101)
+	var day := floori(float(at)/1440.0)+1
+	var personality := npc_habit(p,day)
+	if personality=="HARDWORKER": return 60+Habits.roll(str(p["id"]),salt+"/hardwork",31)
+	if personality=="PRO_WARMUP": return 15+Habits.roll(str(p["id"]),salt+"/warmup",16)
 	if roll<6:
 		return 15+_personal_choice(p,salt+"/quick",10)
 	var kind := Activity.category(p)
@@ -553,6 +568,8 @@ static func _departure_bucket(c: Dictionary,p: Dictionary,at: int) -> int:
 	var day := floori(float(at)/1440.0)+1
 	var minute := posmod(at,1440)
 	var desired := session_duration(p,at)
+	if Activity.category(p) in Activity.PRO_KINDS and Activity.club_day(c,p,day+1):
+		desired=mini(desired,30)
 	var minimum := 15 if desired<30 else 25
 	var remaining := NPC_DM_LIMIT-npc_minutes(p,day)
 	var fatigue_room := floori(maxf(0.0,60.0-Activity.available_fatigue(p,day,minute))/0.16)
@@ -636,9 +653,20 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 					continue
 				old["departure_bucket"]=departure
 				old["joined_at"]=at
-			if bucket>=int(old["departure_bucket"]):
+			if Habits.tilt_exit(old,at,WINDOW):
 				_rest_after_dm(p,bucket)
 				continue
+			if bucket>=int(old["departure_bucket"]):
+				# Record hunters may stay for one extra interval only if their
+				# measured pace is close to a real personal record.
+				var probe := {"id":id,"map":MAPS[index],"weapon":old["weapon"],"elo":old["elo"]}
+				var best: Dictionary = s["record_scopes"].get(_record_key(probe),{})
+				if Habits.wants_record(old,best) and not bool(old.get("record_extension",false)) and NPC_DM_LIMIT-npc_minutes(p,day)>=WINDOW and Activity.available_fatigue(p,day,minute)<55.0 and dm_available(c,p,day,minute+WINDOW-1):
+					old["departure_bucket"]=bucket+1
+					old["record_extension"]=true
+				else:
+					_rest_after_dm(p,bucket)
+					continue
 			_refresh_power(p,old)
 			# Existing occupants keep their seats; only new admissions check reserves.
 			rows.append(old)
@@ -668,6 +696,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				entry["joined_at"] = at
 				entry["departure_bucket"] = departure
 				entry["training_focus"] = str(TrainingPlan.current(p,day).get("focus",""))
+				entry["habit"] = npc_habit(p,day)
 				if camp_target(c,p,day,minute)==index: entry["camp"]=TrainingPlan.club(p)
 				rows.append(entry)
 				used[id] = true
@@ -1046,6 +1075,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty() and int(active.get("server",-1))==index
 	var encounters: Dictionary = active.get("encounters",{}) if connected else {}
+	var slice_pairs := {}
+	var rival_pairs: Dictionary = active.get("rival_pairs",{}) if connected else {}
 	var profiles := {}
 	for p in rows:
 		counts[p["id"]] = [0,0,0]
@@ -1096,6 +1127,10 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		var loser: Dictionary = two if winner==one else one
 		counts[winner["id"]][0] += 1
 		counts[loser["id"]][1] += 1
+		if winner.get("habit","")=="TILT": winner["death_streak"]=0
+		if loser.get("habit","")=="TILT":
+			loser["death_streak"]=int(loser.get("death_streak",0))+1
+			loser["worst_streak"]=maxi(int(loser.get("worst_streak",0)),int(loser["death_streak"]))
 		var rhythm: Dictionary = winner.get("rhythm",{})
 		var hs := clampf(float(winner["hs_rate"])+float(rhythm.get("modifier",0.0))*0.002,0.03,0.90)
 		counts[winner["id"]][2] += int(rng.randf()<hs)
@@ -1106,6 +1141,14 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			var result_key := "wins" if winner["id"]=="you" else "losses"
 			encounter[result_key] = int(encounter[result_key])+1
 			encounters[contact] = encounter
+			var own_win := int(winner["id"]=="you")
+			DuelStats.add_pair(slice_pairs,contact,own_win,1-own_win)
+			var rival: Dictionary = rival_pairs.get(contact,{"wins":0,"losses":0})
+			rival[result_key]=int(rival[result_key])+1
+			rival_pairs[contact]=rival
+	if connected:
+		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
+		active["rival_pairs"]=rival_pairs
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
@@ -1244,6 +1287,9 @@ static func finish(c: Dictionary) -> Dictionary:
 	if int(active.get("minutes",0))>0:
 		active["map"] = str(MAPS[index]) if index>=0 and index<MAPS.size() else ""
 		_update_personal(s,active)
+		DuelStats.finish(s,active)
+		# Aggregate analytics are persisted once, not copied into every history row.
+		for key in ["rival_pairs","rival_names","opponent_types","classified_duels","analytics_since"]: active.erase(key)
 		Form.record_dm_warmup(c,int(active.get("minutes",0)),int(active.get("combat_minutes",0)))
 		_credit_program(c,active)
 		if int(active.get("minutes",0))>=15:
@@ -1259,6 +1305,12 @@ static func finish(c: Dictionary) -> Dictionary:
 
 # Lifetime totals are exact for new sessions. Older saves can recover only
 # the most recent sessions they actually retained, never invent missing history.
+static func opponent_analysis(c: Dictionary) -> Dictionary:
+	return state(c).get("opponent_analysis",{})
+
+static func rivalries(c: Dictionary) -> Dictionary:
+	return state(c).get("rivalries",{})
+
 static func personal(c: Dictionary) -> Dictionary:
 	var s := state(c)
 	if not s.get("personal") is Dictionary:

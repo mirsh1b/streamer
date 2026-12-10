@@ -1,0 +1,36 @@
+name: CYBERSHOKE habits and rivalries
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cybershoke*.gd'
+      - 'scripts/dm_habits.gd'
+      - 'scripts/dm_duel_stats.gd'
+      - 'tests/cybershoke_rivalry_test.gd'
+      - '.github/workflows/cybershoke-rivalries.yml'
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Validate actual duels
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then exit 1; fi
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_rivalry_test.gd 2>&1 | tee test-output/rivalries.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/rivalries.log; then exit 1; fi
+          grep -F 'PASS: individual habits' test-output/rivalries.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cybershoke-rivalries
+          path: test-output/

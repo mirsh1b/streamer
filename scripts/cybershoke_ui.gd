@@ -3,6 +3,7 @@ extends RefCounted
 const UISizes = preload("res://scripts/interface_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const DM = preload("res://scripts/cybershoke.gd")
+const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -132,13 +133,15 @@ static func build(ui) -> void:
 	plan.custom_minimum_size.x = 230
 	top.add_child(plan)
 	var tabs := row(root)
-	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
+	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
 		var b := action(tabs,str(info[1]),Callable(ui,"_dm_tab").bind(str(info[0])),"DMTab_"+str(info[0]),ui.dm_tab==info[0])
 		b.disabled = ui.activity_busy
 	if ui.dm_tab=="RECORDS":
 		_build_records(ui,root)
 	elif ui.dm_tab=="PERSONAL":
 		_build_personal(ui,root,s)
+	elif ui.dm_tab=="ANALYTICS":
+		_build_duel_analytics(ui,root)
 	elif ui.dm_tab=="SUBSCRIPTIONS":
 		_build_subscriptions(ui,root)
 	else:
@@ -559,6 +562,8 @@ static func refresh(ui) -> void:
 		if connected and not own and p.get("rhythm") is Dictionary:
 			if not hint.is_empty(): hint+="\n"
 			hint+=_rhythm_text(ui,p["rhythm"])
+		if not own and not str(p.get("habit","")).is_empty():
+			hint+="\n"+localize(ui,"Привычка: ","Habit: ")+_habit_name(ui,str(p["habit"]))
 		if not own and str(p.get("training_focus","")) in ["OPENING","MECHANICS"]:
 			if not hint.is_empty(): hint+="\n"
 			hint+=localize(ui,"План: первые дуэли","Plan: opening duels") if p["training_focus"]=="OPENING" else localize(ui,"План: слабая механика","Plan: weak mechanics")
@@ -608,6 +613,98 @@ static func refresh(ui) -> void:
 	if is_instance_valid(join):
 		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
 		join.disabled = not DM.reason(c).is_empty() or ui.match_busy
+
+static func _habit_name(ui,key: String) -> String:
+	var ru: String = {"REGULAR":"Обычная тренировка","HARDWORKER":"Хардворкер","SNIPER":"Снайпер","PERFECTIONIST":"Перфекционист","TILT":"Эмоциональный","RECORD_HUNTER":"Охотник за рекордами","PRO_WARMUP":"Короткая разминка PRO"}.get(key,key)
+	var en: String = {"REGULAR":"Regular","HARDWORKER":"Hardworker","SNIPER":"Sniper","PERFECTIONIST":"Perfectionist","TILT":"Emotional","RECORD_HUNTER":"Record hunter","PRO_WARMUP":"Pro warm-up"}.get(key,key)
+	return localize(ui,ru,en)
+
+static func _group_name(ui,key: String) -> String:
+	var ru: String = {"AGGRESSIVE":"Агрессивные","SNIPER":"Снайперы (AWP)","PASSIVE":"Позиционные / пассивные","PRO":"Профессионалы","PEER":"Близкий ELO (±200)"}.get(key,key)
+	var en: String = {"AGGRESSIVE":"Aggressive","SNIPER":"Snipers (AWP)","PASSIVE":"Positional / passive","PRO":"Professionals","PEER":"Similar Elo (±200)"}.get(key,key)
+	return localize(ui,ru,en)
+
+static func _build_duel_analytics(ui,root: Control) -> void:
+	var totals := DM.opponent_analysis(ui.career)
+	var box := panel(root,localize(ui,"Профиль эффективности","Opponent effectiveness"),PURPLE)
+	box.name="DMOpponentAnalysis"
+	var all: Array = totals.get("ALL",[0,0])
+	box.add_child(label(localize(ui,"Измеренные перестрелки: %d · с игрового дня %s","Measured duels: %d · since career day %s")%[int(all[0])+int(all[1]),str(totals.get("since","—"))],12,MUTED,true))
+	box.add_child(label(localize(ui,"Группы пересекаются. Тип соперника и ELO фиксируются в момент перестрелки.","Categories overlap. Opponent style and Elo are captured at the time of each duel."),12,MUTED,true))
+	for key in DuelStats.GROUPS:
+		var pair: Array = totals.get(key,[0,0])
+		var n := int(pair[0])+int(pair[1])
+		var line := row(box,8)
+		var title := label(_group_name(ui,key),14)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(title)
+		var value := label("%d / %d · %s K/D"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)],14,GREEN if int(pair[0])>=int(pair[1]) and n>0 else PURPLE)
+		value.custom_minimum_size.x=190
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(value)
+		var bar := ProgressBar.new()
+		bar.max_value=100
+		bar.value=100.0*float(pair[0])/maxi(1,n)
+		bar.show_percentage=false
+		bar.custom_minimum_size.y=7
+		box.add_child(bar)
+		if n<60: box.add_child(label(localize(ui,"Мало данных (%d/60)","Small sample (%d/60)")%n,11,MUTED))
+	var rec := DuelStats.recommendation(totals)
+	if rec.is_empty():
+		box.add_child(label(localize(ui,"Пока нет устойчиво слабой группы с достаточной выборкой.","No consistently weak group with enough data yet."),13,MUTED,true))
+	else:
+		var advice := localize(ui,"Проверь реакцию и постановку прицела против AWP.","Practice reaction and crosshair placement against AWP.") if rec=="SNIPER" else localize(ui,"Попробуй точность первого выстрела и движение; сравни следующие сессии.","Try first-shot precision and movement; compare future sessions.")
+		box.add_child(label(localize(ui,"Цель для проверки: ","Target to investigate: ")+_group_name(ui,rec)+" · "+advice,13,GREEN,true))
+	var rivals := DM.rivalries(ui.career)
+	var rival_box := panel(root,localize(ui,"Личные противостояния","Head-to-head rivalries"),PURPLE)
+	rival_box.name="DMRivalries"
+	rival_box.add_child(label(localize(ui,"Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.","Only direct duels. A meeting is a session with ≥8 duels. Ten meetings are needed for non-overlapping trend samples."),12,MUTED,true))
+	var ids: Array = rivals.keys()
+	ids=ids.filter(func(id): return int(rivals[id].get("meetings",0))>=2)
+	ids.sort_custom(func(a,b): return int(rivals[a]["meetings"])>int(rivals[b]["meetings"]))
+	var search := LineEdit.new()
+	search.name="DMRivalSearch"
+	search.placeholder_text=localize(ui,"Никнейм соперника","Opponent nickname")
+	rival_box.add_child(search)
+	var picker := OptionButton.new()
+	picker.name="DMRivalPicker"
+	picker.clip_text=true
+	rival_box.add_child(picker)
+	var title := label("",18,PURPLE,true)
+	rival_box.add_child(title)
+	var score := label("",25,WHITE,true)
+	rival_box.add_child(score)
+	var trend := label("",14,GREEN,true)
+	rival_box.add_child(trend)
+	var render := func(i: int):
+		if i<0 or i>=picker.item_count: return
+		var id := str(picker.get_item_metadata(i))
+		var r: Dictionary = rivals[id]
+		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
+		score.text="%d : %d  ·  %s K/D"%[int(r["k"]),int(r["d"]),DuelStats.kd([r["k"],r["d"]])]
+		trend.text=localize(ui,"Совместных тренировок: %d","Shared sessions: %d")%int(r["meetings"])
+		if int(r["meetings"])>=10:
+			trend.text+="\n"+localize(ui,"Первые 5 / последние 5: ","First 5 / last 5: ")+DuelStats.kd(DuelStats.sample_sum(r["early"]))+" → "+DuelStats.kd(DuelStats.sample_sum(r["recent"]))
+		else:
+			trend.text+="\n"+localize(ui,"Динамика появится после 10 встреч.","Trend unlocks after ten meetings.")
+	var fill := func(query: String):
+		picker.clear()
+		for id in ids:
+			var r: Dictionary = rivals[id]
+			if not str(r["name"]).to_lower().contains(query.to_lower().strip_edges()): continue
+			picker.add_item("%s · %d"%[r["name"],r["meetings"]])
+			picker.set_item_metadata(picker.item_count-1,id)
+			if picker.item_count>=60: break
+		if picker.item_count>0:
+			picker.select(0)
+			render.call(0)
+		else:
+			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet")
+			score.text="—"
+			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.")
+	search.text_changed.connect(fill)
+	picker.item_selected.connect(render)
+	fill.call("")
 
 static func _rhythm_text(ui,rhythm: Dictionary) -> String:
 	var phase := str(rhythm.get("phase","IDLE"))
