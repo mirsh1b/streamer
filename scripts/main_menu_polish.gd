@@ -63,6 +63,7 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",_skin_box(Color("#c51d2b") if primary else Color("#42202a"),HOT))
 	button.add_theme_stylebox_override("pressed",_skin_box(Color("#8b1420"),HOT))
+	InterfaceUI.SurfaceDetails.action(button,HOT)
 	return button
 
 func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:

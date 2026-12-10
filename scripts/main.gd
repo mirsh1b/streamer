@@ -3189,6 +3189,8 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 		FaceitPortal.decorate_button(self,button,accent)
 	elif CyberDesign.enabled(active_page):
 		CyberDesign.action(button, accent)
+	else:
+		InterfaceUI.SurfaceDetails.action(button,ACCENT)
 	button.pressed.connect(callback)
 	return button
 
@@ -3240,7 +3242,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.custom_minimum_size = Vector2(0, 9)
 	bar.add_theme_stylebox_override("background", _make_style(Color("#28282a"),Color("#343436"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
 	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
-	bar.add_theme_stylebox_override("fill", _make_style(ink, ink, 5))
+	bar.add_theme_stylebox_override("fill", InterfaceUI.SurfaceDetails.progress_fill(_make_style(ink, ink, 5),ink))
 	return bar
 
 
