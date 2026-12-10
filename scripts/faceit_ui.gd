@@ -1,4 +1,5 @@
 extends RefCounted
+const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Sessions = preload("res://scripts/party_sessions.gd")
@@ -1344,7 +1345,23 @@ static func profile(ui) -> void:
 	var metrics: Control=profile_content
 	var maps: Control=profile_content
 	if compact_history:
-		ChronicleUI.build(ui,ui.page_container,p)
+		if str(ui.profile_tab)=="CAREER":
+			var career_columns:=HFlowContainer.new()
+			career_columns.add_theme_constant_override("h_separation",10)
+			career_columns.add_theme_constant_override("v_separation",8)
+			ui.page_container.add_child(career_columns)
+			var chronicle:=VBoxContainer.new()
+			chronicle.custom_minimum_size.x=560
+			chronicle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			chronicle.size_flags_stretch_ratio=3.0
+			career_columns.add_child(chronicle)
+			ChronicleUI.build(ui,chronicle,p)
+			var contract:=VBoxContainer.new()
+			contract.custom_minimum_size.x=220
+			contract.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			career_columns.add_child(contract)
+			ProfileLayout.career(ui,contract,p)
+		else: ChronicleUI.build(ui,ui.page_container,p)
 		profile_content=ChronicleUI.details(ui,ui.page_container)
 		overview=profile_content
 		about=profile_content
@@ -1524,7 +1541,7 @@ static func profile(ui) -> void:
 			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
 			FaceitSeasonUI.profile(ui,season,id)
 		"CAREER":
-			ProfileLayout.career(ui,right,p)
+			if not compact_history: ProfileLayout.career(ui,right,p)
 			if not bool(p.get("is_alias",false)):
 				_life_profile(ui,profile_content,p)
 			if not compact_history:
@@ -1564,27 +1581,8 @@ static func profile(ui) -> void:
 				condition_card(ui,training,p,true)
 
 
-static func _scouted_attributes(ui,parent: Control,p: Dictionary,development: Dictionary,id: String) -> void:
-	var social := Rules.social(ui.career)
-	var together := int(social.get("shared_matches",{}).get(id,{}).get("played",0))
-	var against := int(social.get("rivals",{}).get(id,{}).get("played",0))
-	var count := together+against
-	var ru: bool = ui.ui_language=="ru"
-	var card: VBoxContainer = ui._card(parent,"СКАУТИНГ" if ru else "SCOUTING","",0)
-	card.add_child(ui._label(("Изученность: %d%% · Вместе: %d · Против: %d" if ru else "Knowledge: %d%% · Together: %d · Against: %d")%[mini(100,count*5),together,against],15,WHITE,true))
-	card.add_child(ui._label("Играй вместе или против игрока, чтобы уточнить оценку." if ru else "Play with or against this player to improve estimates.",13,MUTED,false))
-	var keys := Attributes.MECHANICS+Attributes.MENTAL
-	var names := ["Стрельба","Реакция","Контроль спрея","Передвижение","Прицеливание","Понимание игры","Позиционирование","Гранаты","Коммуникация","Клатчи"] if ru else ["Aim","Reaction","Spray","Movement","Crosshair","Game sense","Positioning","Utility","Communication","Clutch"]
-	var values: Dictionary = development.get("attributes",{})
-	for i in range(keys.size()):
-		var caption: String = names[i]
-		var threshold := 1+i
-		var shown := "—"
-		if count>=threshold and values.has(keys[i]):
-			var actual := float(values[keys[i]])
-			var spread := maxi(0,20-count)
-			shown = str(roundi(actual)) if spread==0 else "%d–%d"%[maxi(0,floori(actual-spread)),mini(100,ceili(actual+spread))]
-		card.add_child(ui._label(caption+"   "+shown,14,WHITE if shown!="—" else MUTED,true))
+static func _scouted_attributes(ui,parent: Control,_p: Dictionary,development: Dictionary,id: String) -> void:
+	ScoutHUD.build(ui,parent,development,id)
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
 	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
