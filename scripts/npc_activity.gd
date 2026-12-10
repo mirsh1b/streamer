@@ -34,6 +34,9 @@ const CUP_DAYS := 4
 const CUP_INTERVAL := 14
 const PRO_KINDS := ["T1","T2","T3"]
 const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
+# The native module is opt-in and not shipped with stable builds.
+const NATIVE_RANK_KINDS := ["T1","T2","T3","GRINDER","TALENT","SEMI_PRO","STREAMER","STUDENT","CASUAL","VETERAN"]
+static var native_ranked_enabled := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"compute")
 
 # Identity-specific probability and a daily deterministic roll. No UI rerolls,
 # no save/load rerolls, and different weekday and weekend behavior.
@@ -107,6 +110,15 @@ static func rating_reaction(p: Dictionary, day: int) -> String:
 
 static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var kind := category(p)
+	# Read all mutable inputs at the exact decision point, never before a yield.
+	# Only the pure intent formula is native; all actual availability stays here.
+	if native_ranked_enabled and _memo_allowed():
+		var code := NATIVE_RANK_KINDS.find(kind)
+		if code>=0:
+			var input := PackedFloat64Array([day,minute,str(p.get("id","")).hash(),code,int(marathon(p,day)),int(rating_reaction(p,day)=="CHASE")])
+			var result = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",1,input)
+			if result is PackedFloat64Array and result.size()==1 and (result[0]==0.0 or result[0]==1.0):
+				return result[0]==1.0
 	var base := float({"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}.get(kind,22))
 	var hour := float(minute)/60.0
 	var peak := exp(-pow((hour-19.5)/5.5,2.0))
