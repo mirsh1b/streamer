@@ -50,13 +50,40 @@ static func metric(ui,p: Control,head: String,value: String,tint: Color=TEXT) ->
 	label(ui,v,head,11,MUTED,true)
 	label(ui,v,value,24,tint,true)
 
+static func podium(ui,p: Control,rows: Array) -> void:
+	var v:=panel(p,Color("#171f2a"),Color("#4d4840"),10)
+	v.name="MonthlyLadderPodium"
+	label(ui,v,w(ui,"PODIUM  /  THE FRONT RUNNERS","ПЬЕДЕСТАЛ  /  ЛИДЕРЫ ГОНКИ"),15,GOLD,true)
+	var h:=row(v,6)
+	for i in [1,0,2]:
+		var tint: Color=MEDALS[i]
+		var entry: Dictionary=rows[i] if i<rows.size() else {}
+		var slot:=panel(h,Color("#161e28").lerp(tint,0.16 if i==0 else 0.08),tint.darkened(0.28 if i==0 else 0.45),5)
+		slot.name="MonthlyPodium%d"%(i+1)
+		var rank_label:=label(ui,slot,[w(ui,"01  /  GOLD","01  /  ЗОЛОТО"),w(ui,"02  /  SILVER","02  /  СЕРЕБРО"),w(ui,"03  /  BRONZE","03  /  БРОНЗА")][i],11,tint,true)
+		rank_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if entry.is_empty() or entry.get("id","")=="you":
+			var name_label:=label(ui,slot,w(ui,"Vacant","Свободно") if entry.is_empty() else str(entry.get("name","")),13,TEXT,true)
+			name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"]),32,82)
+			b.name="MonthlyPodiumProfile%d"%(i+1)
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			b.add_theme_stylebox_override("hover",style(Color("#394654"),tint))
+			slot.add_child(b)
+		var points_label:=label(ui,slot,"—" if entry.is_empty() else str(L.points(entry))+w(ui," pts"," очк."),17,tint,true)
+		points_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var amount:=label(ui,slot,"$%d"%int(L.PRIZES[i]),13,tint,true)
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
 static func crest(p: Control) -> void:
-	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="156" height="130" viewBox="0 0 156 130"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ffde95"/><stop offset="1" stop-color="#e66429"/></linearGradient></defs><path d="M78 4 143 37 143 90 78 126 13 90 13 37Z" fill="#211e20" stroke="#7c4c33"/><path d="M78 12 135 41 135 86 78 117 21 86 21 41Z" fill="#141c27" stroke="#ba763e"/><path d="M38 40 58 54 78 25 99 54 118 40 105 85 51 85Z" fill="url(#g)"/><path d="M54 91H102L110 103H46Z" fill="#d5a467"/><path d="M45 37 78 65 112 37M78 65V83" fill="none" stroke="#fff0c5" stroke-opacity=".6" stroke-width="2"/></svg>'
+	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="224" height="144" viewBox="0 0 224 144"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c4"/><stop offset=".4" stop-color="#ffb34e"/><stop offset="1" stop-color="#a44320"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#526174"/><stop offset="1" stop-color="#121821"/></linearGradient></defs><path d="M0 113 68 8H100L15 137H0Z M173 0H224V13L152 144H130Z" fill="#da7438" opacity=".1"/><path d="M16 121 97 0M150 144 224 18M31 144 119 11" stroke="#d47b40" stroke-opacity=".25"/><path d="M112 6 169 34 169 94 112 131 55 94 55 34Z" fill="#131a24" stroke="#875330"/><path d="M112 13 162 38 162 91 112 123 62 91 62 38Z" fill="#20232b" stroke="#d88b48" stroke-opacity=".6"/><path d="M69 35 94 50 112 19 131 50 155 35 142 84 82 84Z" fill="url(#g)" stroke="#ffd68a" stroke-width="1.5"/><path d="M69 35 112 65 82 84Z" fill="#b65a2e"/><path d="M112 19 131 50 112 65 94 50Z" fill="#ffe3a2"/><path d="M155 35 142 84 112 65Z" fill="#8e3f24"/><path d="M112 65 142 84H82Z" fill="#f2a14b"/><path d="M89 89H135L142 100H82Z" fill="url(#b)" stroke="#b7864d"/><path d="M78 104H146L151 115H73Z" fill="url(#b)" stroke="#bb7e47"/><path d="M98 109H126" stroke="#e9b86c" stroke-width="2"/><path d="M44 57H29L35 51M180 57H195L189 51M39 80H20M185 80H204" fill="none" stroke="#dd9b5b" stroke-opacity=".7"/><circle cx="112" cy="6" r="2" fill="#ffe2a3"/></svg>'
 	var img:=Image.new()
 	if img.load_svg_from_string(svg)!=OK: return
 	var view:=TextureRect.new()
 	view.texture=ImageTexture.create_from_image(img)
-	view.custom_minimum_size=Vector2(112,100)
+	view.custom_minimum_size=Vector2(150,100)
 	view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	view.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	view.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -127,7 +154,7 @@ static func build(ui) -> void:
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
-	label(ui,intro,"FACEIT   /   MONTHLY RACE",11,ORANGE,true)
+	label(ui,intro,"FACEIT   /   MONTHLY RACE  /  "+L.month_text(key),11,ORANGE,true)
 	label(ui,intro,w(ui,"Monthly ladder","Ладдер месяца"),30,TEXT,true)
 	label(ui,intro,w(ui,"Every match counts. Race for ten paid places.","Каждый матч имеет значение. Борись за десять призовых мест."),13,MUTED)
 	var tiles:=GridContainer.new()
@@ -203,6 +230,11 @@ static func build(ui) -> void:
 	var prize:=panel(personal,Color("#30251e"),Color("#a76c3d"),10)
 	label(ui,prize,w(ui,"CURRENT PROJECTED PRIZE","ТЕКУЩИЙ ПРОГНОЗ ПРИЗА") if live else w(ui,"FINAL PRIZE","ИТОГОВЫЙ ПРИЗ"),11,GOLD,true)
 	label(ui,prize,"$%d"%int(own.get("prize",0)),28,GOLD,true)
+	if live and rank>10:
+		label(ui,prize,w(ui,"Finish in the top 10 to earn at least $%d.","Заверши месяц в топ-10, чтобы получить минимум $%d.")%int(L.PRIZES[-1]),11,MUTED)
+	elif live and rank>0 and rank<=10:
+		label(ui,prize,w(ui,"Based on the current standings, not a guaranteed payout.","По текущему рейтингу, не гарантированная выплата."),11,MUTED)
+	podium(ui,right,rows)
 	var rules:=panel(right)
 	label(ui,rules,w(ui,"RULES","ПРАВИЛА"),17,TEXT,true)
 	for item in [w(ui,"WIN  +3 points","ПОБЕДА  +3 очка"),w(ui,"LOSS  +1 point","ПОРАЖЕНИЕ  +1 очко"),w(ui,"10 ranked matches to qualify","10 матчей для зачёта"),w(ui,"Main accounts · no pros","Основные аккаунты · без профи"),w(ui,"Reset on the first of each month","Сброс первого числа каждого месяца")]: label(ui,rules,item,12,MUTED)
