@@ -26,7 +26,7 @@ func _initialize() -> void:
 	assert(JSON.stringify(c)==snapshot)
 	c["faceit_accounts"]={"active":"alt"}
 	assert(Cases.open_player(c,0,price).is_empty())
-	c["faceit_accounts"]={"active":"main"}
+	c["faceit_accounts"]={"active":"main","own":{"main":{"account_uid":"faceit_you_main"}}}
 	for i in range(Cases.MAX_DAILY):
 		var result := Cases.open_player(c,0,price)
 		assert(not result.is_empty())
@@ -73,6 +73,7 @@ func _initialize() -> void:
 			assert(absf(float(counts_by_tier[i]-expected))<maxf(15.0,6.0*sqrt(float(expected))))
 		draws.append(counts_by_tier)
 		print("CASE BALANCE %s price=%d ev=%.2f loss=%.3f draws=%s"%[Cases.LABELS[index],cost,ev,loss,counts_by_tier])
+	_test_account_isolation()
 	_test_batch()
 	_test_insolvent_exchange()
 	print("PASS: skin cases pools, daily limits, settlement, duplicate handling, cash, new item accounting, reload and odds; draws=",draws)
@@ -137,3 +138,29 @@ func _test_batch() -> void:
 	assert(not Cases.open_player(c,2,cost).is_empty())
 	snapshot=JSON.stringify(c)
 	assert(Cases.open_batch(c,2,3,cost*3).is_empty() and JSON.stringify(c)==snapshot)
+
+func _test_account_isolation() -> void:
+	var c := {"day":1,"pro_career":{"balance":1000000},"faceit_players":[],"faceit_accounts":{"active":"main","own":{"main":{"account_uid":"faceit_you_main"},"alt_1":{"account_uid":"test_alt_uid"}}}}
+	var s := Market.state(c)
+	var id := str(Catalog.ITEMS[0]["id"])
+	assert(Market.buy(c,id))
+	c["faceit_accounts"]["active"]="alt_1"
+	assert(Market.inventory(c,{"id":"you"}).is_empty())
+	assert(not Market.sell(c,id))
+	assert(Market.buy(c,id))
+	var result := Cases.open_player(c,0,Cases.price(s,0))
+	assert(not result.is_empty() and result["owner"]=="test_alt_uid")
+	assert(Cases.remaining(c)==2)
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(c))
+	assert(Market.inventory(restored,{"id":"you"}).has(id))
+	assert(Cases.account_results(restored).size()==1)
+	restored["faceit_accounts"]["active"]="main"
+	assert(Market.inventory(restored,{"id":"you"})==[id])
+	assert(Cases.account_results(restored).is_empty())
+	assert(Cases.remaining(restored)==2)
+	assert(Market.sell(restored,id))
+	restored["faceit_accounts"]["active"]="alt_1"
+	assert(Market.inventory(restored,{"id":"you"}).has(id))
+	restored["faceit_accounts"]["signed_in"]=false
+	assert(not Market.sell(restored,id))
+	assert(Cases.open_player(restored,0,Cases.price(s,0)).is_empty())
