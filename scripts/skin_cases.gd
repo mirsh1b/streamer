@@ -106,7 +106,7 @@ static func account_inventory(c: Dictionary) -> Array:
 	if uid.is_empty(): return []
 	if not s.get("account_items") is Dictionary: s["account_items"]={}
 	var items: Dictionary=s["account_items"]
-	if not items.has("faceit_you_main"): items["faceit_you_main"]=s.get("own",[])
+	items["faceit_you_main"]=s.get("own",[])
 	if not items.get(uid) is Array: items[uid]=[]
 	return items[uid]
 
@@ -197,8 +197,9 @@ static func open_batch(c: Dictionary,index: int,count: int,expected: int) -> Arr
 	s["case_player_count"]=int(s["case_player_count"])+count
 	s["case_player_total"]=int(s["case_player_total"])+count
 	s["case_player_spent"]=int(s["case_player_spent"])+expected
-	s["case_last"]=results[-1].duplicate(true)
-	s["case_last_batch"]=results.duplicate(true)
+	if uid=="faceit_you_main":
+		s["case_last"]=results[-1].duplicate(true)
+		s["case_last_batch"]=results.duplicate(true)
 	if not s.get("account_case_results") is Dictionary: s["account_case_results"]={}
 	s["account_case_results"][uid]=results.duplicate(true)
 	return results
