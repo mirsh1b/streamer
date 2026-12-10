@@ -32,9 +32,10 @@ func _initialize()->void:
 			break
 	assert(not executor.is_empty())
 	assert(Service.accept_npc(c,offer,executor,1))
-	assert(c["pro_career"]["balance"]==197)
 	assert(not Accounts.has_account(c))
 	var active:=Service.customer_order(c)
+	assert(c["pro_career"]["balance"]==200-int(active["escrow"]))
+	assert(int(active["escrow"])<=int(offer["escrow"]))
 	var record:=Accounts.alias_record(c,str(active["slot"]))
 	assert(record["locked"] and record["account_uid"]==uid)
 	for i in range(4):
@@ -49,7 +50,7 @@ func _initialize()->void:
 	assert(Trade.slot_uid(c,"you","main")==uid and c["elo"]==750 and c["matches"]==4)
 	assert(c["skill"]==35.0 and Trade.person(c,executor)["elo"]==3000)
 	assert(c["skin_market"]["npc"][executor]["balance"]==100+int(active["escrow"])-Trade.fee(int(active["escrow"])))
-	assert(c["pro_career"]["balance"]==197 and Service.state(c)["npc_fees"]==1)
+	assert(c["pro_career"]["balance"]==200-int(active["escrow"]) and Service.state(c)["npc_fees"]==Trade.fee(int(active["escrow"])))
 	assert(not Service.close_npc(c,executor,1))
 	assert(Service.customer_order(c).is_empty())
 	# A funded NPC order is not charged twice when the hero accepts it.
@@ -97,5 +98,37 @@ func _initialize()->void:
 	assert(charged>base and charged<=reserve and c["pro_career"]["balance"]==200-charged)
 	assert(Service.close_npc(c,premium,1,true))
 	assert(c["pro_career"]["balance"]==200)
-	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund")
+	# Rare fictional low-Elo advertiser: matching uses its public claim,
+	# while the actual account and skill remain unchanged.
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	var weak:=""
+	var weak_day:=0
+	var claim:=0
+	for p in c["faceit_players"]:
+		p["elo"]=1000
+		p["skill"]=40.0
+	for day in range(1,183,7):
+		for p in c["faceit_players"]:
+			if not Service.worker_allowed(c,p,day): continue
+			var profile:=Service.public_worker(c,p,1000)
+			if int(profile["claimed"])<2500: continue
+			weak=str(p["id"])
+			weak_day=day
+			claim=int(profile["claimed"])
+			break
+		if not weak.is_empty(): break
+	assert(not weak.is_empty())
+	c["day"]=weak_day
+	assert(Service.post_customer(c,uid,1650,weak_day))
+	var weak_offer:=Service.customer_order(c)
+	var public_worker:=Service.public_worker(c,Trade.person(c,weak),1000)
+	assert(Service._bid({"id":weak,"claimed":claim,"ability":1000,"rating":50,"tariff":public_worker["tariff"],"tier":""},weak_offer)>=0)
+	assert(Service.accept_npc(c,weak_offer,weak,weak_day))
+	assert(int(Service.customer_order(c)["advertised_elo"])==claim)
+	assert(int(Service.customer_order(c)["escrow"])<int(weak_offer["escrow"]))
+	assert(int(Trade.person(c,weak)["elo"])==1000 and float(Trade.person(c,weak)["skill"])==40.0)
+	assert(Service.close_npc(c,weak,weak_day,true))
+	assert(c["pro_career"]["balance"]==200)
+	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch")
 	quit()
