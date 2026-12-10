@@ -16,32 +16,53 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner for the startup diagnostic on main
+        type: choice
+        default: local
+        options: [local, cloud]
 # A new automatic push replaces only the stale pending diagnostic, not one
 # that is already executing. Keep explicit manual runs independent.
 concurrency:
-  group: next-round-startup-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || format('{0}-{1}', github.event_name, github.ref) }}
+  group: next-round-startup-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || (github.repository == 'mirsh1b/streamer' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'windows-main') || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: false
 jobs:
   startup:
-    runs-on: ubuntu-latest
+    # Only trusted main snapshots can run on persistent Windows machines.
+    runs-on: ${{ github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.runner == 'local')) && 'streamer-windows-export' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Download official engine
-        shell: bash
-        run: |
-          set -euxo pipefail
-          mkdir -p test-output
-          curl --fail --location --retry 2 -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot-engine
-          chmod +x /tmp/godot-engine/Godot_v4.7.2-stable_linux.x86_64
-          echo /tmp/godot-engine >> "$GITHUB_PATH"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MSYS
       - name: Verify script import and saved career startup
-        shell: bash
-        run: |
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          MSYS2_ARG_CONV_EXCL: 'res://'
+        run: &verify |
           set -euo pipefail
           mkdir -p test-output
-          godot_bin=Godot_v4.7.2-stable_linux.x86_64
+          godot_bin=godot
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            godot_bin="$(cygpath -u "$USERPROFILE")/godot/Godot_v4.7.2-stable_win64_console.exe"
+            diagnostic_home="$(cygpath -u "$RUNNER_TEMP")/nr-startup-diagnostic"
+            mkdir -p "$diagnostic_home/roaming" "$diagnostic_home/local"
+            export APPDATA="$(cygpath -w "$diagnostic_home/roaming")"
+            export LOCALAPPDATA="$(cygpath -w "$diagnostic_home/local")"
+          fi
           "$godot_bin" --version | tee test-output/engine.log
           timeout 90s "$godot_bin" --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
@@ -66,10 +87,17 @@ jobs:
           timeout 360s "$godot_bin" --headless --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
-      - name: Report first failure
-        if: always()
+      - name: Verify script import and saved career startup on Linux
+        if: runner.os == 'Linux'
         shell: bash
-        run: |
+        run: *verify
+      - name: Report first failure on Windows
+        if: always() && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: &report |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            GITHUB_STEP_SUMMARY="$(cygpath -u "$GITHUB_STEP_SUMMARY")"
+          fi
           echo '### Startup diagnostic' >> "$GITHUB_STEP_SUMMARY"
           echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           for file in test-output/*.log; do
@@ -80,7 +108,11 @@ jobs:
             echo >> "$GITHUB_STEP_SUMMARY"
             echo '~~~' >> "$GITHUB_STEP_SUMMARY"
           done
-      - uses: actions/upload-artifact@v4
+      - name: Report first failure on Linux
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: *report
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: startup-diagnostic
