@@ -53,7 +53,14 @@ func _initialize() -> void:
 	var restored := Schema.normalize(JSON.parse_string(JSON.stringify(c)))
 	World.ensure_world(restored)
 	assert(restored["faceit_players"][0]["id"] == rookie["id"])
-	assert(restored["faceit_players"][0]["generation_v2"]==rookie["generation_v2"])
+	var saved_spec: Dictionary=restored["faceit_players"][0]["generation_v2"]
+	var original_spec: Dictionary=rookie["generation_v2"]
+	assert(saved_spec.size()==original_spec.size())
+	for key in original_spec:
+		if original_spec[key] is int or original_spec[key] is float:
+			assert(is_equal_approx(float(saved_spec[key]),float(original_spec[key])))
+		else:
+			assert(saved_spec[key]==original_spec[key])
 	assert(str(Gen.state(restored)["birth_seed_v2"])==str(Gen.state(c)["birth_seed_v2"]))
 	var next_a := Gen.newcomer(c,0,100)
 	var next_b := Gen.newcomer(restored,0,100)

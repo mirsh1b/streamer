@@ -1,0 +1,40 @@
+extends SceneTree
+const Gen=preload("res://scripts/npc_generations.gd")
+const A=preload("res://scripts/player_attributes.gd")
+const Data=preload("res://scripts/game_data.gd")
+const Accounts=preload("res://scripts/faceit_accounts.gd")
+func _initialize() -> void:
+	var c:=Data.fresh_career()
+	c["world_prehistory"]={"generation_seed":"career-alpha"}
+	var roles:={}
+	var names:={}
+	var ids:={}
+	for i in range(1000):
+		var p:=Gen.newcomer(c,i,1)
+		var d:Dictionary=p["development"]
+		assert(p["matches"]==0 and p["elo"]==Accounts.START_ELO and p["history"].is_empty())
+		assert(d["talent_class"]==p["generation_v2"]["kind"])
+		assert(d["age"]>=16 and d["age"]<=19)
+		assert(d["peak_age"]==p["generation_v2"]["peak_age"])
+		var mean:=0.0
+		for k in A.MECHANICS+A.MENTAL:
+			mean+=float(d["attribute_caps"][k])/10.0
+			assert(float(d["attributes"][k])<=float(d["attribute_caps"][k])+0.001)
+		assert(absf(mean-float(p["generation_v2"]["target"]))<0.015)
+		assert(absf(A.peak_capacity(d)-mean)<0.051)
+		roles[p["preferred_role"]]=int(roles.get(p["preferred_role"],0))+1
+		var name:=str(p["name"]).to_lower()
+		assert(not names.has(name) and not ids.has(p["id"]))
+		names[name]=true
+		ids[p["id"]]=true
+		c["faceit_players"].append(p)
+		var old:Dictionary=d.duplicate(true)
+		A.ensure(p)
+		assert(old["attributes"]==d["attributes"] and old["attribute_caps"]==d["attribute_caps"])
+	var restored:Dictionary=JSON.parse_string(JSON.stringify(c))
+	var a:=Gen.newcomer(c,0,500)
+	var b:=Gen.newcomer(restored,0,500)
+	assert(a["generation_v2"]==b["generation_v2"] and a["id"]==b["id"] and a["name"]==b["name"])
+	assert(roles.size()==5)
+	print("PASS: 1000 actual newcomer profiles, unique names, exact ceilings, equal starting Elo, save continuation; roles=",roles)
+	quit()

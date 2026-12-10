@@ -526,6 +526,11 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	for p in c.get("faceit_players", []):
 		if used.has(p["id"]) or _ac_excluded(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
+		# A future rookie cannot use an emergency vacancy to bypass the real
+		# amateur/ranked route. Established pros still qualify as emergency cover.
+		if p.has("debut_day") and int(p.get("career_life",{}).get("pro_maps",0))==0:
+			var tier := int(b["tier"])
+			if int(p.get("matches",0))<8 or int(p.get("elo",0))<[1400,1750,2100][tier] or float(p["skill"])<[45.0,60.0,72.0][tier]: continue
 		var score := Roles.skill(p, role) + float(p["skill"]) * 0.25
 		if score > best:
 			best = score

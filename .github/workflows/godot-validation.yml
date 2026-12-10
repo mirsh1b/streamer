@@ -164,6 +164,9 @@ jobs:
           mkdir -p test-output
           timeout 90s godot --headless --path . --script res://tests/generation_blueprint_test.gd 2>&1 | tee test-output/generation-blueprint.log
           grep -F 'PASS generation counts=' test-output/generation-blueprint.log
+          timeout 90s godot --headless --path . --script res://tests/generation_constructor_test.gd 2>&1 | tee test-output/generation-constructor.log
+          grep -F 'PASS: 1000 actual newcomer profiles' test-output/generation-constructor.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/generation-constructor.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/generation-blueprint.log; then exit 1; fi
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
