@@ -6,8 +6,8 @@ const CYAN := Color("#64d9e3")
 const GREEN := Color("#42e6ad")
 const GOLD := Color("#ffd073")
 const VIOLET := Color("#ad8dff")
-const PANEL := Color("#101a26")
-const LINE := Color("#293a4c")
+const PANEL := Color("#101925")
+const LINE := Color("#2b3b4e")
 
 static func _surface(bg: Color, border: Color, radius: int = 9) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -16,6 +16,25 @@ static func _surface(bg: Color, border: Color, radius: int = 9) -> StyleBoxFlat:
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
 	return s
+
+# Shared visual treatment for the two primary calendar actions.
+static func _action(button: Button) -> void:
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not button.disabled else Control.CURSOR_ARROW
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override("font_size",13)
+	for state in ["normal","hover","pressed","disabled"]:
+		var tint := CYAN if state!="disabled" else MUTED
+		var bg := Color("#1b3945") if state=="normal" else (Color("#2a505c") if state=="hover" else (Color("#16303b") if state=="pressed" else Color("#18222d")))
+		var style := _surface(bg,tint.darkened(0.35),8)
+		style.set_content_margin(SIDE_LEFT,12)
+		style.set_content_margin(SIDE_RIGHT,12)
+		button.add_theme_stylebox_override(state,style)
+	button.add_theme_color_override("font_color",INK)
+	button.add_theme_color_override("font_hover_color",Color.WHITE)
+	button.add_theme_color_override("font_pressed_color",CYAN)
+	var focus := _surface(Color.TRANSPARENT,CYAN,8)
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("focus",focus)
 
 static func _label(value: String, size: int, tint: Color) -> Label:
 	var l := Label.new()
@@ -35,7 +54,9 @@ static func _margin(parent: Control, inset: int) -> MarginContainer:
 static func _metric(parent: Control, caption: String, value: String, tint: Color) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel",_surface(Color("#182635"),LINE,7))
+	var style := _surface(Color("#192635"),LINE.lerp(tint,0.22),8)
+	style.border_width_left = 3
+	frame.add_theme_stylebox_override("panel",style)
 	parent.add_child(frame)
 	var m := _margin(frame,7)
 	var col := VBoxContainer.new()
@@ -44,7 +65,7 @@ static func _metric(parent: Control, caption: String, value: String, tint: Color
 	var name_label := _label(caption,11,MUTED)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(name_label)
-	col.add_child(_label(value,19,tint))
+	col.add_child(_label(value,21,tint))
 
 static func _event_color(value: String) -> Color:
 	if value.begins_with("18:00"): return GOLD
@@ -63,7 +84,7 @@ static func _month_progress(parent: Control, elapsed: int, total: int, ru: bool)
 	bar.max_value = maxi(1,total)
 	bar.value = elapsed
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0,5)
+	bar.custom_minimum_size = Vector2(0,6)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_theme_stylebox_override("background",_surface(Color("#223140"),Color("#223140"),3))
@@ -91,8 +112,7 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	edit.text = "Изменить план  ›" if ru else "Edit plan  ›"
 	edit.disabled = busy
 	edit.custom_minimum_size.y = 34
-	edit.add_theme_stylebox_override("normal",_surface(Color("#203b45"),CYAN,7))
-	edit.add_theme_stylebox_override("hover",_surface(Color("#31505a"),CYAN,7))
+	_action(edit)
 	edit.pressed.connect(callback.bind(int(row["day"])))
 	top.add_child(edit)
 	var metrics := GridContainer.new()
@@ -150,8 +170,14 @@ static func _agenda(parent: Control, rows: Array, today: int, ru: bool, busy: bo
 			button.tooltip_text = str(row["date"])+"\n"+str(event)
 			button.custom_minimum_size.y = 31
 			button.add_theme_font_size_override("font_size",12)
-			button.add_theme_stylebox_override("normal",_surface(Color("#1b2936"),LINE,6))
-			button.add_theme_stylebox_override("hover",_surface(Color("#2a3844"),GOLD,6))
+			var agenda_style := _surface(Color("#1b2936"),LINE.lerp(GOLD,0.15),6)
+			agenda_style.border_width_left = 3
+			agenda_style.set_content_margin(SIDE_LEFT,8)
+			button.add_theme_stylebox_override("normal",agenda_style)
+			var agenda_hover := _surface(Color("#2a3844"),GOLD,6)
+			agenda_hover.border_width_left = 3
+			agenda_hover.set_content_margin(SIDE_LEFT,8)
+			button.add_theme_stylebox_override("hover",agenda_hover)
 			button.add_theme_color_override("font_color",GOLD)
 			button.disabled = busy
 			button.pressed.connect(select_day.bind(day))
@@ -170,8 +196,8 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	var weekend := int(row["weekday"])>=5
 	var current := day==today
 	var chosen := day==selected
-	var bg := Color("#111b27") if not weekend else Color("#142a2a")
-	if past: bg = Color("#111821")
+	var bg := Color("#131f2c") if not weekend else Color("#132b2c")
+	if past: bg = Color("#121923")
 	if current: bg = Color("#172c34")
 	var border := CYAN.darkened(0.35) if current else (Color("#30524b") if weekend else LINE)
 	var button := Button.new()
@@ -186,7 +212,7 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not button.disabled else Control.CURSOR_ARROW
 	button.add_theme_stylebox_override("normal",_surface(bg,border))
 	button.add_theme_stylebox_override("hover",_surface(bg.lightened(0.10),CYAN))
-	var selected_style := _surface(Color("#213d49"),CYAN)
+	var selected_style := _surface(Color("#23434f"),CYAN)
 	selected_style.set_border_width_all(2)
 	button.add_theme_stylebox_override("pressed",selected_style)
 	button.add_theme_stylebox_override("hover_pressed",selected_style)
@@ -218,9 +244,20 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	var limit := 2
 	for i in range(mini(limit,events.size())):
 		var tint := MUTED if past else _event_color(events[i])
+		var event_row := HBoxContainer.new()
+		event_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		event_row.add_theme_constant_override("separation",4)
+		body.add_child(event_row)
+		var dot := ColorRect.new()
+		dot.color = tint.darkened(0.25)
+		dot.custom_minimum_size = Vector2(3,9)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		event_row.add_child(dot)
 		var line := _label(events[i],10 if compact else 12,tint)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		body.add_child(line)
+		event_row.add_child(line)
 
 static func build(parent: Control, title: String, ru: bool, today: int, selected: int, rows: Array, busy: bool, width: float, callback: Callable) -> void:
 	var shell := PanelContainer.new()
@@ -237,14 +274,13 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(col)
 	col.add_child(_label("КАРЬЕРА / РАСПИСАНИЕ" if ru else "CAREER / SCHEDULE",11,CYAN))
-	col.add_child(_label(title,26,INK))
+	col.add_child(_label(title,28,INK))
 	var jump := Button.new()
 	jump.name = "CalendarMonthToday"
 	jump.text = "Сегодня" if ru else "Today"
 	jump.custom_minimum_size = Vector2(80,34)
 	jump.disabled = busy
-	jump.add_theme_stylebox_override("normal",_surface(Color("#203b45"),CYAN,7))
-	jump.add_theme_stylebox_override("hover",_surface(Color("#31505a"),CYAN,7))
+	_action(jump)
 	jump.pressed.connect(callback.bind(today))
 	heading.add_child(jump)
 	var remaining := 0
@@ -271,7 +307,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	var detail_frame := PanelContainer.new()
 	detail_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_frame.custom_minimum_size.x = 280 if split else 0
-	detail_frame.add_theme_stylebox_override("panel",_surface(Color("#142331"),LINE,9))
+	detail_frame.add_theme_stylebox_override("panel",_surface(Color("#152331"),LINE.lerp(CYAN,0.12),10))
 	var detail_margin := _margin(detail_frame,10)
 	var detail := VBoxContainer.new()
 	detail.name = "CalendarSelectedDay"
@@ -297,8 +333,8 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	grid.name = "CalendarMonthGrid"
 	grid.columns = columns
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",5)
-	grid.add_theme_constant_override("v_separation",5)
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
 	if not split: content.add_child(detail_frame)
 	grid.size_flags_stretch_ratio = 2.8
 	content.add_child(grid)
