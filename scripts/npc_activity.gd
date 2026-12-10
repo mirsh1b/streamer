@@ -342,7 +342,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		return "OFFLINE"
 	if not background and personal_busy(p,day,minute):
 		return "OFFLINE"
-	if not background and aim_busy(p,day,minute):
+	if aim_busy(p,day,minute):
 		return "AIM DUEL"
 	if (float(Form.ensure(p)["fatigue"]) if background else available_fatigue(p,day,minute))>=60.0:
 		return "RECOVERING"
@@ -399,6 +399,7 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 	s["until"] = maxi(int(s["until"]),at+duration+15)
 
 static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
+	if faceit_busy(c,str(p.get("id",""))) or aim_busy(p,day,minute): return false
 	if dm_busy(c,str(p.get("id","")),day,minute):
 		return false
 	var s := ledger(p)
@@ -460,9 +461,22 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 
 
 # Read the shared DM registry without creating a circular script dependency.
+static func faceit_busy(c: Dictionary,id: String) -> bool:
+	var owner := Accounts.owner_id(id)
+	var queue: Dictionary = c.get("shared_faceit_queue",{})
+	var human: Dictionary = queue.get("human",{})
+	if owner in human.get("ids",[]) or owner in human.get("party",[]): return true
+	if queue.get("entries",{}).has(owner): return true
+	var live: Dictionary = c.get("live_faceit",{})
+	for game in live.get("active",[]):
+		var lobby: Dictionary = game.get("lobby",{})
+		for row in lobby.get("ours",[])+lobby.get("theirs",[]):
+			if Accounts.owner_id(str(row.get("id","")))==owner: return true
+	return false
+
 static func dm_busy(c: Dictionary, id: String, day: int, minute: int) -> bool:
 	var dm: Dictionary = c.get("cybershoke",{}) if c.get("cybershoke",{}) is Dictionary else {}
 	var at := (day-1)*1440+minute
 	var until := int(dm.get("roster_until",-1))
 	var ids = dm.get("ids",{})
-	return ids is Dictionary and at>=until-15 and at<until and ids.has(id)
+	return ids is Dictionary and at>=until-15 and at<until and ids.has(Accounts.owner_id(id))
