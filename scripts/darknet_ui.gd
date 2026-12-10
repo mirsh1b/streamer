@@ -171,7 +171,11 @@ func _progress(parent: Control,done: int,total: int,caption: String) -> void:
 func _nav(parent: Control) -> void:
 	var names := {"market":trn("Аккаунты","Accounts"),"sell":trn("Продажа","Sell"),"boost":trn("Буст","Boost"),"boosters":trn("Исполнители","Executors"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Правила","Rules")}
 	for key in Data.SECTIONS:
-		var btn := _button(parent,str(names[key]),_view.bind(key),section==key)
+		var title:=str(names[key])
+		if key=="messages":
+			var attention:=_business_attention()
+			if attention>0: title+="  ·  "+str(attention)
+		var btn := _button(parent,title,_view.bind(key),section==key)
 		btn.name="DarknetNav_"+key
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size.y=36
@@ -697,6 +701,13 @@ func _work() -> void:
 	_stat(stats,trn("Выполнено","Completed"),str(s["completed"]))
 	_stat(stats,trn("Сорвано","Failed"),str(s["cancelled"]),AMBER)
 	_stat(stats,trn("Репутация","Reputation"),"%d/100"%Service.rating(s,"you"))
+	var clients:=Service.Business.client_summary(s,"you")
+	var relationships:=_flow(box)
+	_stat(relationships,trn("Довольные клиенты","Satisfied clients"),str(clients["satisfied"]),GREEN)
+	_stat(relationships,trn("Повторные клиенты","Repeat clients"),str(Service.repeat_clients(s,"you")))
+	var month:=Service.Business.totals(s,"you",Service.Business.month_key(int(c.get("day",1))))
+	_stat(relationships,trn("Выплаты за месяц","Monthly payouts"),"$%d"%int(month["earned"]),GREEN)
+	_button(box,trn("Финансы и архив","Finances and archive"),_view.bind("deals"))
 	var tracked:=int(s.get("work_maps",0))
 	if tracked>0: _label(box,trn("Учтено матчей: %d · Раундов: %d (с этого обновления)","Tracked maps: %d · Rounds: %d (since this update)")%[tracked,int(s.get("work_rounds",0))],13,MUTED)
 	_label(box,trn("Резерв заказчика · минимум 3 матча · риск блокировки. Оплата за реальный прогресс; при бане — возврат.","Customer escrow · minimum 3 maps · suspension risk. Payment for actual progress; ban means refund."),13,MUTED)
@@ -933,11 +944,31 @@ func _failure_text(row: Dictionary) -> String:
 	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time"),"SEARCH_EXPIRED":trn("Истёк срок поиска исполнителя","Search deadline expired"),"ACCOUNT_CHANGED":trn("ELO изменился до назначения","Elo changed before assignment"),"ACCOUNT_UNAVAILABLE":trn("Аккаунт недоступен","Account unavailable"),"CUSTOMER_UNAVAILABLE":trn("Заказчик недоступен","Customer unavailable"),"CUSTOMER_CANCELLED":trn("Заказчик снял заявку","Customer withdrew order"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}
 	return str(reasons.get(str(row.get("failure_reason","")),""))
 
+func _business_attention() -> int:
+	var s:=Service.state(c)
+	var count:=0
+	for row in s["posted"].values():
+		if Service.Business.reserved_for(row,int(c.get("day",1)))=="you": count+=1
+	var order:=Service.customer_order(c)
+	count+=int(order.get("extension_request",{}).get("status","")=="PENDING")
+	var active: Dictionary=s["active"]
+	if not active.is_empty(): count+=int(Service.progress(c).get("status","")=="READY")
+	return count
+
 func _messages() -> void:
 	_section(root_body,trn("Уведомления","Notifications"),trn("Статусы настоящих договоров и расчётов.","Actual contract and payment events."))
 	var s:=Service.state(c)
 	var current:=Service.customer_order(c)
 	var own: Dictionary=s["active"]
+	var priority_offers:=0
+	for job in Service.offers(c):
+		if Service.Business.reserved_for(job,int(c.get("day",1)))!="you": continue
+		priority_offers+=1
+		var offer:=_box(root_body,RAISED)
+		_label(offer,trn("ПОВТОРНЫЙ ЗАКАЗ","RETURNING CUSTOMER"),12,GREEN)
+		_label(offer,"%s  ·  %d → %d ELO"%[Data.alias(str(job["client"])),int(job["start"]),int(job["target"])],19)
+		_label(offer,trn("Приоритет до завтра · резерв $%d","Priority until tomorrow · escrow $%d")%int(job["price"]),13,MUTED)
+		_button(offer,trn("К предложениям","View jobs"),_open_boost_mode.bind("work"),true)
 	for row in [current,own]:
 		if row.is_empty(): continue
 		var box:=_box(root_body,RAISED)
@@ -948,7 +979,10 @@ func _messages() -> void:
 			_label(box,trn("Заказ размещён. Доступные предложения находятся в разделе буста.","Order posted. Available bids are in the boost section."),13,MUTED)
 		else:
 			_label(box,trn("Заказ принят · сыграно матчей: %d","Order accepted · maps played: %d")%int(row.get("completed_maps",0)),13,MUTED)
-		if bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
+		var request: Dictionary=row.get("extension_request",{})
+		if request.get("status","")=="PENDING": _label(box,trn("Запрос продления: +%d дн. · ожидает ответа","Extension request: +%d days · awaiting reply")%int(request.get("days",0)),13,AMBER)
+		elif request.get("status","")=="DECLINED": _label(box,trn("Продление отклонено","Extension declined"),13,AMBER)
+		elif bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
 		_button(box,trn("Открыть заказ","Open order"),_open_boost_mode.bind("work" if row==own else "customer"),true)
 	var closed: Array=s["history"].duplicate()
 	for row in s["npc_history"]:
@@ -962,7 +996,7 @@ func _messages() -> void:
 		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
 		var why:=_failure_text(row)
 		if not why.is_empty(): _label(box,why,12,RED)
-	if current.is_empty() and own.is_empty() and closed.is_empty(): _empty(trn("Пока тихо","All quiet"),trn("Здесь появятся реальные события твоих заказов.","Actual order events will appear here."))
+	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty(): _empty(trn("Пока тихо","All quiet"),trn("Здесь появятся реальные события твоих заказов.","Actual order events will appear here."))
 
 func _risks() -> void:
 	_section(root_body,trn("Правила и риски","Rules and risks"),trn("Теневая карьера не гарантирует прибыль или безопасность аккаунта.","A shadow career guarantees neither profit nor account safety."))

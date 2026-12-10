@@ -29,7 +29,7 @@ func _run() -> void:
 		button.pressed.emit()
 		await process_frame
 		assert(site.get("section")==key)
-		if "--screenshots" in OS.get_cmdline_user_args() and key in ["boost","boosters","messages"]:
+		if "--screenshots" in OS.get_cmdline_user_args() and key in ["boost","boosters","messages","deals","market","sell","risks"]:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			assert(root.get_texture().get_image().save_png("res://test-output/darknet_"+key+".png")==OK)
@@ -40,6 +40,10 @@ func _run() -> void:
 			await process_frame
 			assert(is_instance_valid(site.find_child("DarknetJobSort",true,false)))
 			assert(is_instance_valid(site.find_child("DarknetJobEligible",true,false)))
+			if "--screenshots" in OS.get_cmdline_user_args():
+				await process_frame
+				await RenderingServer.frame_post_draw
+				assert(root.get_texture().get_image().save_png("res://test-output/darknet_work.png")==OK)
 			var customer:=site.find_child("DarknetBoostCustomer",true,false) as Button
 			customer.pressed.emit()
 			await process_frame

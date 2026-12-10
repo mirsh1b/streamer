@@ -51,6 +51,17 @@ func _initialize()->void:
 			intensive_checked+=1
 	assert(S.intensive("empty",1,[],[],true)["planned_minutes"]==0)
 	assert(S.intensive("long",1,S.slots(Vector2i(600,1320),Vector2i(600,1320),1),[],false,600,540)["planned_minutes"]==540)
+	var capacity_cases:=0
+	for budget in [240,360,450,540]:
+		var full:=S.slots_in_windows([Vector2i(0,540)])
+		assert(S.map_capacity(full,[],false,budget)==floori(float(budget)/90.0))
+		for offset in range(0,541,15):
+			var partner:=S.slots_in_windows([Vector2i(offset,540)])
+			assert(S.map_capacity(full,partner,true,budget)==mini(floori(float(540-offset)/90.0),floori(float(budget)/90.0)))
+			capacity_cases+=1
+	var broken:=S.slots_in_windows([Vector2i(0,60),Vector2i(120,180),Vector2i(240,300)])
+	assert(S.map_capacity(broken)==0)
+	print("PASS contiguous capacity: ",capacity_cases)
 	print("PASS intensive shift combinations: ",intensive_checked)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)
 	quit()

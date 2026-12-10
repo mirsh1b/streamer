@@ -138,6 +138,42 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 	if not c.is_empty() and not activity.commitment(c,person,day,0,true).is_empty(): return []
 	return Shift.slots_in_windows(activity.forecast_ranked_windows(person,day,from_minute))
 
+# A pair needs sustainable common hours, not merely one overlapping session.
+# Use the same calendar windows and normal daily/weekly quotas as solo play.
+static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> bool:
+	if lead.is_empty() or partner.is_empty(): return false
+	var activity=load("res://scripts/npc_activity.gd")
+	var a:=lead.duplicate()
+	var b:=partner.duplicate()
+	for p in [a,b]:
+		for key in ["npc_activity","condition"]:
+			if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
+	var a_used: Dictionary={}
+	var b_used: Dictionary={}
+	a_used[activity.week(day)]=activity.week_count(a,day)
+	b_used[activity.week(day)]=activity.week_count(b,day)
+	var solo:=0
+	var together:=0
+	var budget:=Policy.daily_work_minutes(distance)
+	var common_days:=0
+	for at in range(day,day+7):
+		var wk: int=activity.week(at)
+		var minute:=int(c.get("calendar",{}).get("minute",0)) if at==int(c.get("day",0)) else 0
+		var sa:=_slots(a,at,c,minute)
+		var sb:=_slots(b,at,c,minute)
+		var qa: int=activity.daily_limit(a,at)-int(activity.count(a,at) if at==day else 0)
+		var qb: int=activity.daily_limit(b,at)-int(activity.count(b,at) if at==day else 0)
+		var a_left:=maxi(0,int(activity.weekly_limit(a))-int(a_used.get(wk,0)))
+		var b_left:=maxi(0,int(activity.weekly_limit(b))-int(b_used.get(wk,0)))
+		var a_maps:=maxi(0,mini(mini(qa,a_left),Shift.map_capacity(sa,[],false,budget)))
+		var shared:=maxi(0,mini(mini(mini(qa,qb),mini(a_left,b_left)),Shift.map_capacity(sa,sb,true,budget)))
+		solo+=a_maps
+		together+=shared
+		common_days+=int(shared>0)
+		a_used[wk]=int(a_used.get(wk,0))+a_maps
+		b_used[wk]=int(b_used.get(wk,0))+shared
+	return common_days>=2 and together>=3 and together*5>=solo*3
+
 static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
 	if lead.is_empty() or partner.is_empty(): return false
 	for d in range(day,day+3):

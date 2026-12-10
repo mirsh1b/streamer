@@ -48,6 +48,11 @@ func _initialize()->void:
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},21)>0)
 	assert(B.extension_days({"term":70})==14 and B.extension_days({"term":14})==3)
 	assert(B.year_months(s,"you","2027").size()==12)
+	var retention: Dictionary={"customer_memory":{"a":{"preferred":"you","done":2,"failed":0,"repeat_worker":1},"b":{"preferred":"you","done":1,"failed":2},"c":{"preferred":"npc","done":9,"failed":0}}}
+	assert(B.client_summary(retention,"you")=={"preferred":2,"satisfied":1,"repeat":1})
+	var returning: Dictionary={"status":"COMPLETED","client":"a","closed":32,"kind":"BOOST","reason":"REPEAT","preferred_worker":"you","paid":5,"maps":4}
+	B.record(retention,returning,"you")
+	assert(retention["business_cohorts"]["returning"]["completed"]==1 and retention["business_cohorts"]["returning"]["same_worker"]==1)
 	var report:=B.market_report(s)
 	assert(int(report["earned"])+int(report["fees"])==int(report["spent"]))
 	assert(absf(B.hitting_chance(50.0,0.0,625.0,16)-0.617075)<0.00001)

@@ -47,6 +47,17 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 		summary["brier_sum"]=float(summary["brier_sum"])+error*error
 		all[bucket]=summary
 		s["forecast_calibration"]=all
+	# Settlement cohorts distinguish repeat demand from actual successful retention.
+	var cohorts: Dictionary=s.get("business_cohorts",{})
+	var key:="returning" if str(row.get("reason",""))=="REPEAT" else "new_or_other"
+	var cohort: Dictionary=cohorts.get(key,{"closed":0,"completed":0,"failed":0,"same_worker":0,"maps":0})
+	cohort["closed"]=int(cohort["closed"])+1
+	cohort["completed"]=int(cohort["completed"])+int(success)
+	cohort["failed"]=int(cohort["failed"])+int(not success)
+	cohort["maps"]=int(cohort["maps"])+maps
+	cohort["same_worker"]=int(cohort["same_worker"])+int(key=="returning" and worker==str(row.get("preferred_worker","")))
+	cohorts[key]=cohort
+	s["business_cohorts"]=cohorts
 	var request: Dictionary=row.get("extension_request",{})
 	if not request.is_empty():
 		var counters: Dictionary=s.get("business_extensions",{})
@@ -123,7 +134,19 @@ static func market_report(s: Dictionary) -> Dictionary:
 	for customer in s.get("customer_memory",{}).values():
 		repeat+=int(customer.get("repeated",0))
 		loyal+=int(customer.get("repeat_worker",0))
-	return {"earned":earned,"spent":spent,"fees":fees,"repeat_orders":repeat,"same_worker":loyal,"extensions":extension_counts,"calibration":s.get("forecast_calibration",{})}
+	return {"earned":earned,"spent":spent,"fees":fees,"repeat_orders":repeat,"same_worker":loyal,"extensions":extension_counts,"cohorts":s.get("business_cohorts",{}),"calibration":s.get("forecast_calibration",{})}
+
+# Count only persisted order relationships, never inspect hidden player skill.
+static func client_summary(s: Dictionary,worker: String) -> Dictionary:
+	var repeat:=0
+	var satisfied:=0
+	var eligible:=0
+	for memory in s.get("customer_memory",{}).values():
+		if str(memory.get("preferred",""))!=worker: continue
+		eligible+=1
+		if int(memory.get("done",0))>int(memory.get("failed",0)): satisfied+=1
+		repeat+=int(int(memory.get("repeat_worker",0))>0)
+	return {"preferred":eligible,"satisfied":satisfied,"repeat":repeat}
 
 static func months(s: Dictionary,id: String) -> Array:
 	var keys: Array=s.get("business_months",{}).get(id,{}).keys()

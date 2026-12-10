@@ -105,6 +105,25 @@ static func intensive(token: String,day: int,lead: Array,partner: Array=[],paire
 	windows.sort_custom(func(a,b):return int(a["start"])<int(b["start"]))
 	return {"day":day,"start":int(windows[0]["start"]) if not windows.is_empty() else -1,"end":int(windows[-1]["end"]) if not windows.is_empty() else -1,"windows":windows,"planned_minutes":planned}
 
+# Count complete 90-minute sessions in contiguous 15-minute slots. Fragmented
+# time cannot become a match merely by adding unrelated pieces of free time.
+static func map_capacity(lead: Array,partner: Array=[],paired: bool=false,budget: int=540) -> int:
+	var other: Dictionary={}
+	for minute in partner: other[int(minute)]=true
+	var available: Dictionary={}
+	for minute in lead:
+		if int(minute)>=0 and int(minute)<1440 and (not paired or other.has(int(minute))): available[int(minute)]=true
+	var run:=0
+	var maps:=0
+	for minute in range(0,1440,STEP):
+		if available.has(minute):
+			run+=STEP
+			if run>=MINUTES:
+				maps+=1
+				run=0
+		else: run=0
+	return mini(maps,floori(float(maxi(0,budget))/MINUTES))
+
 static func inside(shift: Dictionary,day: int,minute: int) -> bool:
 	if int(shift.get("day",0))!=day: return false
 	if shift.has("windows"):

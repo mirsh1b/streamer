@@ -5,6 +5,7 @@ const Trade = preload("res://scripts/darknet_trade.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Policy = preload("res://scripts/darknet_worker_policy.gd")
 const Work = preload("res://scripts/darknet_work_history.gd")
+const Shift = preload("res://scripts/darknet_shift_plan.gd")
 const Business = preload("res://scripts/darknet_business.gd")
 const Ledger = preload("res://scripts/darknet_order_ledger.gd")
 const Duo = preload("res://scripts/darknet_duo.gd")
@@ -297,28 +298,39 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 # Forecast the existing physical-person calendar, not a separate worker quota.
 # This is an upper bound: future fatigue, fixtures, queue delays and opponents
 # can reduce it. Current day is included only through its remaining allowance.
-static func npc_capacity(c: Dictionary,person: Dictionary,day: int,days: int=28) -> Array:
+# Compute every contract-sized forecast in a single calendar pass. Keep
+# weekly quota ledgers separate for each shift budget.
+static func npc_capacity_curves(c: Dictionary,person: Dictionary,day: int,days: int=28) -> Dictionary:
 	var p:=person.duplicate()
 	for key in ["npc_activity","condition"]:
 		if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
-	var result: Array=[0]
-	var weekly:=Activity.weekly_limit(p)
+	var budgets: Array=[240,360,450,540]
+	var result: Dictionary={}
 	var used: Dictionary={}
-	used[Activity.week(day)]=Activity.week_count(p,day)
+	var weekly:=Activity.weekly_limit(p)
+	for budget in budgets:
+		result[budget]=[0]
+		used[budget]={Activity.week(day):Activity.week_count(p,day)}
 	for offset in range(days+1):
 		var at:=day+offset
 		var wk:=Activity.week(at)
-		var taken:=int(used.get(wk,0))
-		var daily:=0
+		var slots: Array=[]
+		var quota:=0
 		if not Activity.personal_day_off(p,at) and Activity.commitment(c,p,at,0,true).is_empty() and Activity.rating_reaction(p,at)!="REST":
-			var minutes:=Activity.forecast_ranked_minutes(p,at,int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0)
-			var quota:=Activity.daily_limit(p,at)
+			var minute:=int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0
+			slots=Shift.slots_in_windows(Activity.forecast_ranked_windows(p,at,minute))
+			quota=Activity.daily_limit(p,at)
 			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
-			daily=mini(quota,floori(float(minutes)/90.0))
-		var count:=mini(mini(daily,6),maxi(0,weekly-taken)) # Forecast several maps, never change the actual player quota.
-		used[wk]=taken+count
-		result.append(int(result[-1])+count)
+		var possible:=Shift.map_capacity(slots,[],false,540)
+		for budget in budgets:
+			var taken:=int(used[budget].get(wk,0))
+			var count:=mini(mini(quota,mini(possible,floori(float(budget)/90.0))),maxi(0,weekly-taken))
+			used[budget][wk]=taken+count
+			result[budget].append(int(result[budget][-1])+count)
 	return result
+
+static func npc_capacity(c: Dictionary,person: Dictionary,day: int,days: int=28,distance: int=1000) -> Array:
+	return npc_capacity_curves(c,person,day,days)[Policy.daily_work_minutes(distance)]
 
 static func player_capacity(c: Dictionary,day: int,days: int=28) -> Array:
 	var planner=load("res://scripts/career_planner.gd")
@@ -343,6 +355,10 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 	var human: Dictionary=s["active"]
 	var workers: Array=[]
 	var helpers: Array=[]
+	var referrals: Dictionary={}
+	for job in s["posted"].values():
+		var preferred:=Business.reserved_for(job,day)
+		if not preferred.is_empty() and preferred!="you": referrals[preferred]=str(job["id"])
 	for p in c.get("faceit_players",[]):
 		var id := str(p.get("id",""))
 		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["npc_helpers"].has(id) or s["posted_clients"].has(id): continue
@@ -351,10 +367,11 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		# on known teammates. A helper does not need a free rental slot.
 		var willing:=worker_allowed(c,p,day)
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
-		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
+		var referral_only:=not willing and referrals.has(id) and worker_allowed(c,p,day,true)
+		if (not willing and not referral_only) or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
 		var verified: Dictionary=s["reputation"].get(id,{})
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day),"evidence":Business.evidence(s,id)})
+		workers.append({"id":id,"referral_only":str(referrals.get(id,"")) if referral_only else "","claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_by_budget":npc_capacity_curves(c,p,day),"evidence":Business.evidence(s,id)})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
@@ -365,6 +382,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 	var reserved_for:=Business.reserved_for(job,today)
 	for worker in workers:
 		if str(worker["id"])==str(job["client"]) or (not reserved_for.is_empty() and str(worker["id"])!=reserved_for): continue
+		if not str(worker.get("referral_only","")).is_empty() and str(worker["referral_only"])!=str(job["id"]): continue
 		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
 		for flexible in modes:
 			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
@@ -374,7 +392,8 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			var score:=_bid(row,job)
 			if score<0: continue
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
-			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]),Terms.distance(job),str(worker["id"])!="you")
+			var curve: Array=worker.get("capacity_by_budget",{}).get(Policy.daily_work_minutes(Terms.distance(job)),worker.get("capacity_curve",[]))
+			var capacity:=bid_capacity(curve,today,int(row["due"]),Terms.distance(job),str(worker["id"])!="you")
 			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
 			var estimate:=Business.forecast(job,int(worker.get("claimed",650)),capacity,int(row["due"])-today+1,worker.get("evidence",{}))
 			row["completion_forecast"]=estimate
@@ -759,7 +778,7 @@ static func worker_tier(c: Dictionary,p: Dictionary) -> String:
 	# Unknown club classification is conservative: no job until resolved.
 	return tier if tier in ["T3","T2","T1"] else "T1"
 
-static func worker_allowed(c: Dictionary,p: Dictionary,day: int) -> bool:
+static func worker_allowed(c: Dictionary,p: Dictionary,day: int,referral: bool=false) -> bool:
 	var id := str(p.get("id",""))
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int() or Anti.protected_identity(p) or p.has("retired_day") or bool(p.get("faceit_no_account",false)) or Moderation.banned(c,id,day): return false
 	var tier := worker_tier(c,p)
@@ -774,6 +793,10 @@ static func worker_allowed(c: Dictionary,p: Dictionary,day: int) -> bool:
 	var reputation: Dictionary=c.get("darknet_service",{}).get("reputation",{}).get(id,{})
 	if int(p.get("elo",650))>=2000 and int(reputation.get("done",0))>=2 and int(reputation.get("done",0))>int(reputation.get("failed",0)):
 		limit=mini(450,roundi(float(limit)*1.5))
+	if referral and int(p.get("elo",650))>=1500:
+		# A genuine repeat request can motivate an otherwise idle worker.
+		# Existing affordability, reputation, fatigue and tier checks remain.
+		limit=mini(450,limit+120)
 	return roll < limit
 
 static func public_worker(c: Dictionary,p: Dictionary,elo: int) -> Dictionary:
@@ -903,16 +926,16 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		preferred.sort_custom(func(a,b):return Work.affinity(partners,str(a["id"]))>Work.affinity(partners,str(b["id"])) if Work.affinity(partners,str(a["id"]))!=Work.affinity(partners,str(b["id"])) else str(a["id"])<str(b["id"]))
 		for w in preferred:
 			var partner:=str(w["id"])
-			if helper_allowed(c,offer,executor,partner,day) and Work.overlap(person,Trade.person(c,partner),day,c): return partner
+			if helper_allowed(c,offer,executor,partner,day) and Work.duo_schedule(person,Trade.person(c,partner),day,c,Terms.distance(offer)): return partner
 	for w in workers:
 		var helper:=str(w["id"])
-		if known.has(helper) and helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day,c): return helper
+		if known.has(helper) and helper_allowed(c,offer,executor,helper,day) and Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
 	# Only actual, willing marketplace workers may be introduced to strangers.
 	# The cheap rating check avoids full relationship evaluation for the roster.
 	for w in workers:
 		var helper:=str(w["id"])
 		if known.has(helper) or not bool(w.get("worker",false)): continue
-		if helper_allowed(c,offer,executor,helper,day) and Work.overlap(person,Trade.person(c,helper),day,c): return helper
+		if helper_allowed(c,offer,executor,helper,day) and Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
 	return ""
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
@@ -928,7 +951,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor) or s["npc_helpers"].has(executor): return false
 	if not helper.is_empty() and (worker_tier(c,person)!="" or not helper_allowed(c,offer,executor,helper,day)): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0: return false
-	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day): return false
+	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day,reserved_for==executor): return false
 	if s["npc_clients"].has(client) or s["npc_active"].has(client) or not Trade.eligible(c,client,day) or Trade.busy(c,client) or Trade.busy(c,executor): return false
 	if Trade.inventory(c,executor).size()>=Accounts.LIMIT or (client!="you" and not Accounts.aliases_for(c,client).is_empty()): return false
 	var uid := str(offer["uid"])
@@ -945,9 +968,9 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var negotiated:=int(terms["quote"])
 	if negotiated>cost: return false
 	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
-	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty()): return false
+	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
 	var refund:=cost-negotiated
-	var capacity_curve:=npc_capacity(c,person,day)
+	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
 	if client=="you":
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
