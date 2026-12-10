@@ -14,6 +14,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 StartupHealth="*res://scripts/startup_health.gd"
 SaveManager="*res://scripts/save_manager.gd"
 Soundtrack="*res://scripts/soundtrack.gd"
+PlaytimeTracker="*res://scripts/playtime_tracker.gd"
 
 [display]
 window/size/viewport_width=1600

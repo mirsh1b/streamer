@@ -68,6 +68,34 @@ func run() -> void:
 	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(app)
 	await process_frame
+	# The ledger is independent of the launcher process and ignores partial writes.
+	var time_dir: String=app.game_data_path().path_join("playtime")
+	assert(DirAccess.make_dir_recursive_absolute(time_dir)==OK)
+	for pair in [["session-1-2-3.time","3600000"],["session-1-2-4.time","125000"],["session-1-2-5.time.tmp","999999999"],["session-1-2-6.time","invalid"]]:
+		var f := FileAccess.open(time_dir.path_join(pair[0]),FileAccess.WRITE)
+		assert(f!=null)
+		f.store_string(pair[1])
+		f.close()
+	app.playtime_next_ms=0
+	for frame in range(120):
+		if app.playtime_label.text=="1 ч 02 мин": break
+		await process_frame
+	assert(app.playtime_label.text=="1 ч 02 мин")
+	app.progress.value=0.0
+	app.smooth_progress(60.0,0.016)
+	assert(app.progress.value>0.0 and app.progress.value<60.0)
+	for i in range(60): app.smooth_progress(60.0,0.016)
+	assert(is_equal_approx(app.progress.value,60.0))
+	app.smooth_progress(10.0,0.016)
+	assert(app.progress.value==10.0)
+	app.smooth_progress(100.0,0.016)
+	assert(app.progress.value==100.0)
+	app.progress.value=0.0
+	await click("Nav1")
+	await create_timer(0.20).timeout
+	assert(is_equal_approx(app.overlay.modulate.a,1.0))
+	await click("Nav0")
+	print("PASS: persistent total playtime, partial record rejection, smooth progress and tab animation")
 	await click("UpdateLauncher")
 	await idle()
 	assert(app.self_handoffs==1,"Launcher update button did not download and verify")

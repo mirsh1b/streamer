@@ -1,6 +1,7 @@
 extends Control
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
+const Playtime = preload("res://playtime.gd")
 const Maintenance = preload("res://maintenance.gd")
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
@@ -38,6 +39,9 @@ var native_game_pid := -1
 var migration_worker: Thread
 var disk_worker: Thread
 var storage_worker: Thread
+var playtime_worker: Thread
+var playtime_label: Label
+var playtime_next_ms := 0
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
 var play: Button
@@ -308,7 +312,22 @@ func button(text: String, r: Rect2, action: Callable, accent: bool = false, pare
 	b.add_theme_color_override("font_color",WHITE)
 	b.pressed.connect(action)
 	parent.add_child(b)
+	# Animate tint only: the hitbox and keyboard focus never move.
+	b.mouse_entered.connect(func(): animate_button(b,Color(1.09,1.09,1.09)) if not b.disabled else animate_button(b,Color.WHITE))
+	b.mouse_exited.connect(func(): animate_button(b,Color.WHITE))
 	return b
+
+func animate_button(b: Button, tint: Color) -> void:
+	if b.has_meta("hover_tween"):
+		var old: Tween=b.get_meta("hover_tween")
+		if old!=null and old.is_valid(): old.kill()
+	var tween := b.create_tween()
+	b.set_meta("hover_tween",tween)
+	tween.tween_property(b,"modulate",tint,0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func animate_page(page: Control) -> void:
+	page.modulate.a=0.0
+	page.create_tween().tween_property(page,"modulate:a",1.0,0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func build() -> void:
 	panel(Rect2(15,15,1618,888),"0c0c0f","303035")
@@ -390,7 +409,11 @@ func build() -> void:
 	label("Канал обновлений",Rect2(815,705,245,27),17,MUTED)
 	label("● Stable",Rect2(815,733,200,25),17,GREEN)
 	panel(Rect2(40,786,1065,83),"181416","42251b")
-	label("♜  ПУТЬ КИБЕРСПОРТСМЕНА",Rect2(64,799,345,54),17,WHITE,true)
+	label("ВРЕМЯ В ИГРЕ",Rect2(64,797,230,25),14,MUTED,true)
+	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)
+	playtime_label.name="TotalPlaytime"
+	playtime_label.mouse_filter=Control.MOUSE_FILTER_PASS
+	playtime_label.tooltip_text="Реальное время с момента добавления счётчика. Все карьеры на этом ПК."
 	label("♟  Команды     ·     ♜  Турниры     ·     ▦  Календарь     ·     ↗  Карьера",Rect2(408,799,680,54),17,ORANGE,true)
 	panel(Rect2(1123,123,501,746),"111114")
 	label("НОВОСТИ И ПАТЧИ",Rect2(1140,131,320,43),23,WHITE,true)
@@ -428,6 +451,7 @@ func show_tab(tab: int) -> void:
 	tab_status = null
 	if tab == 0: return
 	overlay = panel(Rect2(40,118,1568,750),"111115","37373b")
+	animate_page(overlay)
 	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay).name = "CloseTab"
 	var titles := ["","НОВОСТИ И ОБНОВЛЕНИЯ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
 	label(titles[tab],Rect2(30,20,850,55),30,WHITE,true,overlay)
@@ -501,6 +525,13 @@ func render_news() -> void:
 func change_news_page(delta: int) -> void:
 	news_page+=delta
 	render_news.call_deferred()
+	# The new card list fades without moving navigation or changing hitboxes.
+	animate_news_cards.call_deferred()
+
+func animate_news_cards() -> void:
+	if is_instance_valid(news_content) and selected_tab==1:
+		var cards := news_content.find_child("NewsCards",true,false) as Control
+		if is_instance_valid(cards): animate_page(cards)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and selected_tab!=0:
@@ -855,6 +886,7 @@ func _exit_tree() -> void:
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
 	if disk_worker!=null and disk_worker.is_started(): disk_worker.wait_to_finish()
 	if storage_worker!=null and storage_worker.is_started(): storage_worker.wait_to_finish()
+	if playtime_worker!=null and playtime_worker.is_started(): playtime_worker.wait_to_finish()
 
 func file_matches(path: String, size: int, digest: String) -> bool:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -1554,7 +1586,31 @@ func resume_updates() -> void:
 	refresh()
 	check_remote()
 
+func poll_playtime() -> void:
+	if not is_instance_valid(playtime_label): return
+	if playtime_worker!=null:
+		if playtime_worker.is_alive(): return
+		var total: int=playtime_worker.wait_to_finish()
+		playtime_worker=null
+		playtime_label.text=Playtime.caption(total)
+	var now := Time.get_ticks_msec()
+	if now<playtime_next_ms: return
+	playtime_next_ms=now+5000
+	playtime_worker=Thread.new()
+	if playtime_worker.start(Callable(Playtime,"total_ms").bind(game_data_path().path_join("playtime")))!=OK:
+		playtime_worker=null
+
+func smooth_progress(target: float, delta: float) -> void:
+	# The percentage is measured, not animated. Regressions/retries reset the
+	# fill immediately; a successful transfer never displays a fake 100%.
+	if target<=progress.value or target>=100.0:
+		progress.value=target
+	else:
+		progress.value=lerpf(progress.value,target,1.0-exp(-maxf(delta,0.0)*14.0))
+		if target-progress.value<0.05: progress.value=target
+
 func _process(_delta: float) -> void:
+	poll_playtime()
 	if downloading:
 		var received := disk_bytes(curl_download_path) if not curl_download_path.is_empty() else http.get_downloaded_bytes()
 		if not range_jobs.is_empty():
@@ -1565,7 +1621,7 @@ func _process(_delta: float) -> void:
 				elif is_instance_valid(request): received += request.get_downloaded_bytes()
 		var amount := mini(download_total,download_done + received)
 		var ratio := float(amount)*100.0/maxi(1,download_total)
-		progress.value = ratio
+		smooth_progress(ratio,_delta)
 		percent.text = "%d%%" % ratio
 		var now := Time.get_ticks_msec()
 		if speed_sample_ms==0 or amount<speed_sample_bytes:
