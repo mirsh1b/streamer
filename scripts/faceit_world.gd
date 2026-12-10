@@ -149,6 +149,11 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	if intact and not bool(career.get("population_schema_v4", false)):
 		intact=roster_complete(players,career)
 	if intact:
+		if not bool(career.get("athlete_category_v1",false)):
+			for p in players:
+				if str(p.get("id","")) in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
+					p["npc_category"]="ATHLETE"
+			career["athlete_category_v1"]=true
 		career["population_schema_v3"] = true
 		career["population_schema_v4"] = true
 		if not bool(career.get("world_fields_checked_v4", false)):

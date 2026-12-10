@@ -5,6 +5,7 @@ const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const CharacterLinks = preload("res://scripts/character_profile_links.gd")
 const Special = preload("res://scripts/special_npc.gd")
+const Athlete = preload("res://scripts/athlete_life.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const PerformanceModel = preload("res://scripts/match_performance.gd")
@@ -111,6 +112,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if Special.is_identity(id):
 		var signature := label(ui,identity_meta,"♛ "+Special.profile_status(p,int(ui.career.get("day",1)),ui.ui_language),12,GOLD,true)
 		signature.name="EvilArthasStatus"
+	if Athlete.is_athlete(p):
+		var athlete_badge := label(ui,identity_meta,localized_text(ui,"ATHLETE","СПОРТСМЕН"),13,GOLD,true)
+		athlete_badge.name = "AthleteStatus"
 	label(ui,identity_meta,ui._t(str(p["preferred_role"])),13,MUTED,true)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)

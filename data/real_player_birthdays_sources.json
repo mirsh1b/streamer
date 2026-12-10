@@ -2834,6 +2834,20 @@
       "source": "https://en.wikipedia.org/wiki/Lionel_Messi",
       "quality": "public_date",
       "note": "Public birth date only; FACEIT gameplay is fictional."
+    },
+    "npc_900153": {
+      "handle": "Neymar Jr",
+      "birth_date": "1992-02-05",
+      "source": "https://en.wikipedia.org/wiki/Neymar",
+      "quality": "public_date",
+      "note": "Public birth date; schedule and match results are simulated."
+    },
+    "npc_900154": {
+      "handle": "LeBron James",
+      "birth_date": "1984-12-30",
+      "source": "https://www.nba.com/player/2544/lebron-james/bio",
+      "quality": "public_date",
+      "note": "Public birth date; CS profile fictional."
     }
   }
 }

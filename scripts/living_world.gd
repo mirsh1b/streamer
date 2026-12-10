@@ -331,7 +331,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			_dissolve(s, by_id, str(id), day)
 	if s["mixes"].size() >= MAX_MIXES:
 		return
-	var free: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not Special.is_identity(str(p["id"])) and str(p["career_life"]["club"]).is_empty() and str(p["career_life"]["mix"]).is_empty() and p["career_life"]["offer"].is_empty())
+	var free: Array = by_id.values().filter(func(p: Dictionary) -> bool: return str(p.get("npc_category",""))!="ATHLETE" and not Special.is_identity(str(p["id"])) and str(p["career_life"]["club"]).is_empty() and str(p["career_life"]["mix"]).is_empty() and p["career_life"]["offer"].is_empty())
 	if free.size() < 5:
 		return
 	for attempt in range(3):

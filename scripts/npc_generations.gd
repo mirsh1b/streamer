@@ -223,6 +223,7 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 		var age := int(Attributes.ensure(p)["age"])
 		var professional := not str(p["career_life"].get("club", "")).is_empty()
 		var chance := retirement_probability(age, professional, float(p["skill"]))
+		if str(p.get("npc_category",""))=="ATHLETE" and age<55: chance=0.0
 		var injury := Injuries.episode(Injuries.condition(p))
 		if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3 and day >= int(injury["start"])+28 and day < int(injury["end"]):
 			candidates.append({"slot":i,"age":100+age})

@@ -551,8 +551,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
 		var day := int(ui.career["day"])
-		var category := Activity.category(person)
-		identity.add_child(ui._label("%s · FACEIT %d/%d · %s %d/%d" % [ui._t(category),Activity.count(person,day),Activity.daily_limit(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[category][1])],11,MUTED,false))
+		var category := Activity.display_category(person)
+		identity.add_child(ui._label("%s · FACEIT %d/%d · %s %d/%d" % [ui._t(category),Activity.count(person,day),Activity.daily_limit(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day),Activity.weekly_limit(person)],11,MUTED,false))
 	var actions := HFlowContainer.new()
 	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
@@ -1129,14 +1129,24 @@ static func profile(ui) -> void:
 		if not person.is_empty():
 			var day := int(ui.career["day"])
 			var activity_card: VBoxContainer = ui._card(left if compact_history else about,"FACEIT ACTIVITY","",0)
-			var group := Activity.category(person)
+			var group := Activity.display_category(person)
 			activity_card.add_child(ui._label("%s · %s %d/%d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day),Activity.daily_limit(person,day)],13,WHITE,true))
-			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[group][1])],12,MUTED,false))
+			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),Activity.weekly_limit(person)],12,MUTED,false))
 			if Accounts.owner_id(id)==id:
 				var today := Activity.day_type(person,day)
 				if today!="NORMAL":
 					activity_card.add_child(ui._label(ui._t(today),12,GREEN,true))
 				var window := Activity.schedule(person,day)
+				if group=="ATHLETE" and Accounts.owner_id(id)==id:
+				activity_card.add_child(ui._label(ui._t(str(Activity.Athlete.config(person)["sport"]))+" · "+ui._t(Activity.Athlete.day_kind(person,day)),13,GREEN,true))
+				for offset in range(7):
+					var d := day+offset
+					var w := Activity.schedule(person,d)
+					var hours := "%02d:%02d–%02d:%02d"%[floori(float(w.x)/60.0),w.x%60,floori(float(w.y)/60.0),w.y%60] if w!=Vector2i.ZERO else "—"
+					var line: Label = ui._label("%s %d · %s · %s"%[ui._t("DAY"),d,ui._t(Activity.Athlete.day_kind(person,d)),hours],12,MUTED,false)
+					line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					activity_card.add_child(line)
+			else:
 				activity_card.add_child(ui._label("%s %02d:%02d–%02d:%02d" % [ui._t("QUEUE WINDOW"),floori(float(window.x)/60.0),window.x%60,floori(float(window.y)/60.0),window.y%60],12,MUTED,false))
 			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
 			follow.disabled = ui.match_busy or ui.activity_busy

@@ -1,5 +1,6 @@
 extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
+const Athlete = preload("res://scripts/athlete_life.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Data = preload("res://scripts/game_data.gd")
@@ -56,6 +57,7 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 # An errand, social visit or meal can interrupt the person's usual session.
 # Absolute game-clock queries are deterministic and never mutate a save.
 static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
+	if Athlete.is_athlete(p): return not Athlete.duty(p,day,minute).is_empty()
 	if personal_day_off(p,day):
 		return true
 	return _personal_errand(p,day,minute)
@@ -96,6 +98,7 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
 
 static func day_type(p: Dictionary, day: int) -> String:
+	if Athlete.is_athlete(p): return "NORMAL"
 	var kind := category(p)
 	if day==1 and str(p.get("id","")) in STARTER_IDS:
 		return "NORMAL"
@@ -179,6 +182,7 @@ static func week(day: int) -> int:
 	return floori(float(maxi(1,day)-1)/7.0)
 
 static func daily_limit(p: Dictionary, day: int) -> int:
+	if Athlete.is_athlete(p): return Athlete.daily_limit(p,day)
 	var kind := category(p)
 	var cap: int = CAPS[kind][0]
 	if weekend(day): cap = mini(10,cap*2)
@@ -194,10 +198,14 @@ static func daily_limit(p: Dictionary, day: int) -> int:
 		return 1 if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] else 0
 	return 1 + floori(float((roll-off)*cap)/float(100-off))
 
+static func display_category(p: Dictionary) -> String:
+	return "ATHLETE" if Athlete.is_athlete(p) else category(p)
+
 static func count(p: Dictionary, day: int) -> int:
 	return int(ledger(p)["days"].get(str(day),0))
 
 static func weekly_limit(p: Dictionary) -> int:
+	if Athlete.is_athlete(p): return Athlete.weekly_limit(p)
 	var caps: Array = CAPS[category(p)]
 	# Extra weekend availability must not be blocked by Friday's old cap.
 	return int(caps[1])+int(caps[0])*2
@@ -293,6 +301,9 @@ static func regular_fixtures(c: Dictionary,day: int) -> Array:
 static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false) -> String:
 	if Injuries.blocked(p,day):
 		return "INJURED"
+	if Athlete.is_athlete(p):
+		var duty := Athlete.duty(p,day,minute)
+		if not duty.is_empty(): return duty
 	if club_day(c,p,day):
 		return "IN TOURNAMENT"
 	var club := str(p.get("career_life",{}).get("club",""))
@@ -324,6 +335,7 @@ static func training_focus(p: Dictionary,day: int) -> int:
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
+	if Athlete.is_athlete(p): return false
 	if not commitment(c,p,day,0,true).is_empty() or personal_day_off(p,day):
 		return false
 	if marathon(p,day):
@@ -351,6 +363,7 @@ static func chronotype(p: Dictionary) -> String:
 	return "DAY"
 
 static func schedule(p: Dictionary, day: int) -> Vector2i:
+	if Athlete.is_athlete(p): return Athlete.window(p,day)
 	var kind := category(p)
 	if day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]:
 		return Vector2i(8*60,22*60)
@@ -402,15 +415,15 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		return reserved
 	var kind := category(p)
 	if rating_reaction(p,day)=="REST": return "RECOVERING"
-	if personal_day_off(p,day):
+	if not Athlete.is_athlete(p) and personal_day_off(p,day):
 		return "OFFLINE"
-	if not background and _personal_errand(p,day,minute):
+	if not Athlete.is_athlete(p) and not background and _personal_errand(p,day,minute):
 		return "OFFLINE"
 	if aim_busy(p,day,minute):
 		return "AIM DUEL"
 	if (float(Form.ensure(p)["fatigue"]) if background else available_fatigue(p,day,minute))>=60.0:
 		return "RECOVERING"
-	if not background:
+	if not background and not Athlete.is_athlete(p):
 		var hour := float(minute)/60.0
 		var mode := chronotype(p)
 		var starter := day==1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] and not kind in ["T1","T2","T3"]
@@ -434,8 +447,8 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
-		if (day-1)*1440+minute<int(ledger(p)["until"]):
-			return "ON BREAK"
+	if (not background or Athlete.is_athlete(p)) and (day-1)*1440+minute<int(ledger(p)["until"]):
+		return "ON BREAK"
 	var limit := daily_limit(p,day)
 	if limit==0:
 		return "DAY OFF"

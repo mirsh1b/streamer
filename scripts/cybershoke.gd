@@ -488,6 +488,8 @@ static func camp_target(c: Dictionary,p: Dictionary,day: int,minute: int) -> int
 	return TrainingPlan.camp_map(TrainingPlan.club(p),day)
 
 static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
+	if Activity.Athlete.is_athlete(p):
+		return Activity.Athlete.window(p,day)!=Vector2i.ZERO and Activity.Athlete.roll(p,day,"dm")<(48 if str(p["id"])=="npc_900153" else 18)
 	if Special.is_identity(str(p.get("id",""))):
 		return _personal_choice(p,"dm-rare-special/%d"%day,100)<Special.DM_DAY_CHANCE
 	if category in Activity.PRO_KINDS:

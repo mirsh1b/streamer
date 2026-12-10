@@ -30,7 +30,7 @@ func _initialize() -> void:
 		assert(str(ru["text"]).length()>=120 and str(en["text"]).length()>=120)
 		assert(not lore.has(ru["text"]))
 		lore[ru["text"]]=true
-		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or str(p["id"])=="npc_900130" else "REFERENCE"))
+		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or (p["npc_category"]=="ATHLETE" and int(source.get("source_elo",0))==0) or str(p["id"])=="npc_900130" else "REFERENCE"))
 		assert(Bio.describe({"id":p["id"],"is_alias":true},"ru")["kind"]=="PRIVATE")
 	# Real names and birth dates, explicitly fictional Counter-Strike profiles.
 	for spec in [["npc_900151","Cristiano Ronaldo","1985-02-05"],["npc_900152","Lionel Messi","1987-06-24"]]:
@@ -42,6 +42,23 @@ func _initialize() -> void:
 		assert(star["development"]["birth_reference_quality"]=="PUBLIC BIRTH DATE")
 		assert(star["development"]["birth_reference_v1"]==str(spec[2]))
 		assert(int(star["matches"])>0 and not star["history"].is_empty())
+	var activity = preload("res://scripts/npc_activity.gd")
+	var art = preload("res://scripts/visual_assets.gd")
+	for id in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
+		var star := World.profile(c,id)
+		assert(star["npc_category"]=="ATHLETE")
+		assert(activity.display_category(star)=="ATHLETE")
+		assert(art.character_texture(id)!=null)
+		var total := 0
+		for day in range(1,31):
+			var window: Vector2i=activity.schedule(star,day)
+			var quota: int=activity.daily_limit(star,day)
+			total+=quota
+			assert(quota<=3 and not activity.can_play(c,star,day,10*60))
+			assert(not activity.can_play(c,star,day,10*60,true))
+			if window==Vector2i.ZERO: assert(quota==0)
+		assert(total>0)
+	print("PASS: four athlete identities, avatars, sports commitments and 30-day quota schedules")
 	var expected_categories := {}
 	for slot in range(Streamers.LEGACY_TOTAL,Streamers.TOTAL):
 		var category := str(Streamers.roster_profile(Streamers.identity(slot))["category"])
