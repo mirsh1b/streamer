@@ -35,15 +35,27 @@ Copy-Item $source $portableLauncher -Force
 $portableRoot = Join-Path $fixture 'NextRound'
 $installedExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
 $launcherLog = Join-Path $fixture "launcher-start.log"
+$diagnostic = Join-Path $data 'downloads.log'
+# The runner is disposable. Remove ONLY prior diagnostic files to prevent a
+# successful direct control or earlier test from satisfying the real launch.
+$health = Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND/logs/startup-health.txt'
+Remove-Item $health,$diagnostic -ErrorAction SilentlyContinue
+$launchTime = [DateTime]::UtcNow
 $p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--log-file',('"' + $launcherLog + '"'),'--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
 try {
     $ready = $false
     for ($i=0; $i -lt 180; $i++) {
         if ($p.HasExited) { throw "Launcher exited unexpectedly: $($p.ExitCode)" }
-        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'MENU READY:' -Quiet)) { $ready=$true; break }
+        # Require the launcher to recognize readiness, backed by an independent
+        # game-originated record (engine log OR its explicit startup-health report).
+        $tracked = (Test-Path $diagnostic) -and (Select-String -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)
+        $engineReady = (Test-Path $log) -and (Select-String -Path $log -Pattern 'MENU READY:' -Quiet)
+        $healthReady = (Test-Path $health) -and ((Get-Item $health).LastWriteTimeUtc -ge $launchTime) -and (Select-String -Path $health -Pattern '^Stage: Menu ready$' -Quiet)
+        if ($tracked -and ($engineReady -or $healthReady)) { $ready=$true; break }
         Start-Sleep -Milliseconds 500
     }
     if (Test-Path $log) { Get-Content $log | Tee-Object -FilePath launcher-game-startup.log }
+    if (Test-Path $health) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }
     if (!$ready) {
         if (Test-Path $launcherLog) { Get-Content $launcherLog }
         if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content (Join-Path $data 'downloads.log') -Tail 30 }
@@ -51,9 +63,15 @@ try {
         Get-CimInstance Win32_Process -Filter "Name='NextRound.exe'" | Select-Object ProcessId,ExecutablePath,CommandLine | Format-List
         $defaultLog = Join-Path $env:APPDATA "Godot/app_userdata/NEXT ROUND/logs/godot.log"
         if (Test-Path $defaultLog) { Get-Content $defaultLog -Tail 80 }
+        if (Test-Path $health) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }
+        Get-ChildItem (Join-Path $data 'launch_sessions') -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "Native session $($_.Name)"
+            Get-Content $_.FullName -Tail 60 -ErrorAction SilentlyContinue
+        }
         throw 'Installed game never reached MENU READY through launcher'
     }
-    if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw 'Game startup error' }
+    if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Game startup error' }
+    if ((Test-Path $health) -and (Select-String -Path $health -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Game startup health error' }
     $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
     if (!$child) { throw 'Game process not running from portable path' }
     # The launcher must track the actual lifecycle, not merely have produced a PID.

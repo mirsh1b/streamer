@@ -169,7 +169,7 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		var v := row(c,a,b).duplicate()
 		if v.is_empty(): v=[0,0,0,0,0,at,50.0]
 		var won := bool(result.get("won",false))==(i<5)
-		var evidence := observed(opportunities,trades,assists)
+		var observed_quality := observed(opportunities,trades,assists)
 		# Do not resurrect all stale coordination after a single reunion map.
 		var age := maxi(0,at-int(v[5])-30)
 		var prior := 50.0+(float(v[6])-50.0)/(1.0+float(age)/90.0)
@@ -179,7 +179,7 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		v[3]=mini(MAX_COUNT,int(v[3])+assists)
 		v[4]=mini(MAX_COUNT,int(v[4])+opportunities)
 		v[5]=maxi(int(v[5]),at)
-		v[6]=snappedf(lerpf(prior,evidence,0.16),0.1)
+		v[6]=snappedf(lerpf(prior,observed_quality,0.16),0.1)
 		_store(graph,a,b,v,at)
 	# Apply resolved conflicts to the same persistent pair graph used by matchmaking.
 	for event in result.get("incidents",[]):

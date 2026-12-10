@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -58,6 +58,12 @@ jobs:
             if [[ -n "$published" ]] && { [[ "$sha" == "$published" ]] || git merge-base --is-ancestor "$sha" "$published"; }; then
               echo "already_current=true" >> "$GITHUB_OUTPUT"
               echo "Newest eligible tested build is already published; no artifact download."
+              head=$(git rev-parse origin/main)
+              if [[ "$head" != "$published" ]]; then
+                lag=$(git rev-list --count "$published..$head")
+                echo "::warning::Stable is $lag commits behind main ($published -> $head); no newer eligible Windows-tested build. The previous good release remains available."
+                echo "## Stable is $lag commits behind main; awaiting a newer tested build" >> "$GITHUB_STEP_SUMMARY"
+              fi
               exit 0
             fi
             if ! gh run download "$run" --name "NextRound-Windows-$sha" --dir "$RUNNER_TEMP/nr-publish"; then
@@ -154,4 +160,9 @@ jobs:
           fi
           gh release edit "$tag" --draft=false --prerelease=false --latest
           gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,url
+          # Verify the actual latest pointer and its manifest after publication.
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+          mkdir -p "$RUNNER_TEMP/nr-published-check"
+          gh release download "$tag" --pattern manifest.json --dir "$RUNNER_TEMP/nr-published-check"
+          cmp manifest.json "$RUNNER_TEMP/nr-published-check/manifest.json"
           echo "Launcher manifest: https://github.com/$GH_REPO/releases/latest/download/manifest.json" >> "$GITHUB_STEP_SUMMARY"

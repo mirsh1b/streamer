@@ -6,26 +6,70 @@ static func literal(value: String) -> String:
 	return "'"+value.replace("'","''")+"'"
 
 static func command(path: String,log_path: String,standalone: bool,headless: bool,session: String) -> String:
-	var args := '--log-file "'+log_path+'"'
+	# Native Windows paths also avoid ambiguity in Win32 argument parsing.
+	var native_path := path.replace("/", "\\")
+	var native_log := log_path.replace("/", "\\")
+	var args := '--log-file "'+native_log+'"'
 	if not standalone:
-		args+=' --main-pack "'+path.get_base_dir().path_join("NextRound.pck")+'"'
+		args+=' --main-pack "'+native_path.get_base_dir().path_join("NextRound.pck").replace("/", "\\")+'"'
 	if headless: args+=" --headless --max-fps 60"
-	var prefix := "$ErrorActionPreference='Stop'; $state="+literal(session+".started")+"; $end="+literal(session+".ended")+"; $cancel="+literal(session+".cancel")+"; $reply="+literal(session+".reply")+"; $log="+literal(log_path)+"; "
+	var prefix := "$ErrorActionPreference='Stop'; $state="+literal(session+".started")+"; $end="+literal(session+".ended")+"; $cancel="+literal(session+".cancel")+"; $reply="+literal(session+".reply")+"; $log="+literal(native_log)+"; $readyFile="+literal(session+".ready")+"; $health="+literal(session+".health")+"; $stdout="+literal(session+".stdout")+"; $stderr="+literal(session+".stderr")+"; $headless="+("$true" if headless else "$false")+"; "
 	var script := """
 function Record($file,$value) {
     try { [IO.File]::WriteAllText($file,($value | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false)) } catch {}
 }
+# Read a live file even while Godot has it open; never confuse a stale report
+# from a previous launch with readiness of this exact native process.
+function ReadText($file) {
+    if (-not [IO.File]::Exists($file)) { return '' }
+    try {
+        $fs=[IO.File]::Open($file,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+        try { $reader=[IO.StreamReader]::new($fs); try { return $reader.ReadToEnd() } finally { $reader.Dispose() } } finally { $fs.Dispose() }
+    } catch { return '' }
+}
+function FreshText($file,$since) {
+    if ([IO.File]::Exists($file) -and [IO.File]::GetLastWriteTimeUtc($file) -ge $since) { return (ReadText $file) }
+    return ''
+}
 try {
-    $p=Start-Process -FilePath %s -WorkingDirectory %s -ArgumentList %s -WindowStyle Normal -PassThru
+    $exe=%s
+    $working=%s
+    $arguments=%s
+    $processName=[IO.Path]::GetFileNameWithoutExtension($exe)
+    $legacyHealth=Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND/logs/startup-health.txt'
+    $exclusive=@(Get-Process -Name $processName -ErrorAction SilentlyContinue).Count -eq 0
+    $env:NR_GAME_STARTUP_REPORT=$health
+    $since=[DateTime]::UtcNow
+    $params=@{FilePath=$exe;WorkingDirectory=$working;ArgumentList=$arguments;PassThru=$true}
+    if ($headless) {
+        # The direct Windows control uses a normal headless launch. Redirect
+        # inherited hidden-console handles to real files for diagnosis.
+        $params.RedirectStandardOutput=$stdout
+        $params.RedirectStandardError=$stderr
+    } else { $params.WindowStyle='Normal' }
+    $p=Start-Process @params
     Record $state @{pid=$p.Id}
     $cancelled=$false
+    $isReady=$false
     while (-not $p.HasExited) {
+        if (-not $isReady) {
+            $source=''
+            $report=ReadText $health
+            if ($report.Contains("PID: $($p.Id)" + [char]10) -and $report.Contains('Stage: Menu ready')) { $source='session-health' }
+            elseif ((FreshText $stdout $since).Contains('MENU READY:')) { $source='stdout' }
+            elseif ($exclusive) {
+                $active=@(Get-Process -Name $processName -ErrorAction SilentlyContinue)
+                if ($active.Count -eq 1 -and $active[0].Id -eq $p.Id) {
+                    if ((FreshText $log $since).Contains('MENU READY:')) { $source='game-log' }
+                    elseif ((FreshText $legacyHealth $since).Contains('Stage: Menu ready')) { $source='legacy-health' }
+                }
+            }
+            if ($source) { $isReady=$true; Record $readyFile @{pid=$p.Id;source=$source} }
+        }
         if ([IO.File]::Exists($cancel)) {
             Remove-Item -LiteralPath $cancel -ErrorAction SilentlyContinue
             try {
-                $ready=$false
-                if ([IO.File]::Exists($log)) { $ready=([IO.File]::ReadAllText($log)).Contains('MENU READY:') }
-                if ($ready) { Record $reply @{ready=$true} }
+                if ($isReady -or (ReadText $health).Contains('Stage: Menu ready') -or (FreshText $stdout $since).Contains('MENU READY:') -or (FreshText $log $since).Contains('MENU READY:')) { Record $reply @{ready=$true} }
                 else { $p.Kill(); $p.WaitForExit(); $cancelled=$true; break }
             } catch { Record $reply @{error=$_.Exception.Message} }
         }
@@ -40,7 +84,7 @@ try {
     exit 1
 }
 """
-	return prefix + (script % [literal(path),literal(path.get_base_dir()),literal(args)])
+	return prefix + (script % [literal(native_path),literal(native_path.get_base_dir().replace("/", "\\")),literal(args)])
 
 static func start(path: String,log_path: String,standalone: bool,headless: bool,session: String) -> int:
 	var shell := OS.get_environment("SystemRoot").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
@@ -69,5 +113,5 @@ static func cancel(session: String) -> int:
 
 static func cleanup(session: String) -> void:
 	if session.is_empty(): return
-	for suffix in [".started",".ended",".cancel",".reply",".probe"]:
+	for suffix in [".started",".ended",".cancel",".reply",".probe",".ready",".health",".stdout",".stderr"]:
 		DirAccess.remove_absolute(session+suffix)

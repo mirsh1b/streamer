@@ -1073,10 +1073,16 @@ func launch_recovery() -> void:
 	if U.valid(local) and not launching and not _game_running() and (not busy or checking_remote):
 		open_folder(U.directory(local))
 
+func _launch_ready() -> bool:
+	if not launch_session.is_empty():
+		var marker := WindowsGameProcess.read(launch_session+".ready")
+		return native_game_pid>0 and int(marker.get("pid",-1))==native_game_pid and not str(marker.get("source","")).is_empty()
+	return FileAccess.file_exists(GAME_LOG) and FileAccess.get_file_as_string(GAME_LOG).contains("MENU READY:")
+
 func _cancel_launch(target: int) -> void:
 	# A delayed confirmation cannot kill a different launch or a ready game.
 	if target<=0 or target!=game_pid or not _slow_launch(): return
-	if FileAccess.file_exists(GAME_LOG) and FileAccess.get_file_as_string(GAME_LOG).contains("MENU READY:"):
+	if _launch_ready():
 		game_ready=true
 		status.text="Игра запущена · главное меню готово"
 		refresh()
@@ -1440,12 +1446,12 @@ func _process(_delta: float) -> void:
 		if now-launch_poll_ms>=500 and (not game_ready or launch_cancelled):
 			launch_poll_ms=now
 			_read_native_start()
-			var startup := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
-			if not game_ready and startup.contains("MENU READY:"):
+			if not game_ready and _launch_ready():
 				game_ready=true
 				status.text="Игра запущена · главное меню готово"
 				details.text="Установленная версия · без обновления"
-				log_download("Запуск: MENU READY")
+				var ready_source := str(WindowsGameProcess.read(launch_session+".ready").get("source","game-log")) if not launch_session.is_empty() else "game-log"
+				log_download("Запуск: MENU READY · "+ready_source)
 				refresh()
 			elif _slow_launch():
 				status.text="Игра ещё загружается…"

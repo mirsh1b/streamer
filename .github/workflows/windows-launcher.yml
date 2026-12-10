@@ -102,6 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path launcher/app --export-release "Windows Desktop" "$PWD/dist/NextRoundLauncher.exe" 2>&1 | tee dist/export.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' dist/export.log; then exit 1; fi
           test -s dist/NextRoundLauncher.exe
           test ! -f dist/NextRoundLauncher.pck
           python launcher/tests/build_manifest.py dist
@@ -148,6 +149,7 @@ jobs:
             launcher-windows.log
             launcher-self-update.log
             launcher-game-startup.log
+            launcher-game-health.log
   publish:
     needs: [build, windows-smoke]
     runs-on: ubuntu-latest

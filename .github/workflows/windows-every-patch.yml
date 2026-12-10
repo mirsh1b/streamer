@@ -72,6 +72,10 @@ jobs:
           set -euo pipefail
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
+          # Compile every production script before expensive world generation.
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/check_release_scripts.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
+          grep -F 'PASS: production script graph' "$RUNNER_TEMP/nr-logs/script-check.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
           XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/world-bake.log"
           grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-logs/world-bake.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/nr-logs/world-bake.log"; then exit 1; fi
@@ -161,18 +165,22 @@ jobs:
           if ($manifest.commit -ne $env:GITHUB_SHA) { throw "Commit mismatch" }
           if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.files.'NextRound.exe'.sha256) { throw "Hash mismatch" }
           $log = Join-Path $PWD "game-windows.log"
+          $env:NR_GAME_STARTUP_REPORT = Join-Path $PWD "game-windows-health.log"
           $p = Start-Process -FilePath $exe -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory "$PWD/dist" -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Game startup timed out" }
           if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
           if (!(Test-Path $log)) { throw "No runtime log" }
           Get-Content $log
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Packed game script error" }
-          if (!(Select-String -Path $log -Pattern 'NEXT ROUND BUILD')) { throw "Main menu did not initialize" }
+          if (!(Select-String -Path $log -Pattern 'MENU READY:')) { throw "Main menu did not initialize" }
+          if (!(Test-Path $env:NR_GAME_STARTUP_REPORT) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern '^Stage: Menu ready$' -Quiet) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern "^PID: $($p.Id)$" -Quiet)) { throw "Per-process menu readiness handshake failed" }
       - name: Upload Windows startup log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-startup-${{ github.sha }}
-          path: game-windows.log
+          path: |
+            game-windows.log
+            game-windows-health.log
           if-no-files-found: ignore
           retention-days: 7

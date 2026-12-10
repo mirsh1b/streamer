@@ -29,6 +29,7 @@ class Capture extends Logger:
 const REPORT_PATH := "user://logs/startup-health.txt"
 var capture: Capture = Capture.new()
 var last_report: String = ""
+var last_launch_report: String = ""
 var next_flush: float = 0.0
 var stage: String = "Autoload"
 var installed: bool = false
@@ -59,13 +60,22 @@ func flush_report() -> void:
 	for entry in entries:
 		lines.append(entry)
 	var report: String = "NEXT ROUND startup health\nEngine: "+str(Engine.get_version_info().get("string","?"))+"\nStage: "+stage+"\n"+ "\n".join(lines)+"\n"
-	if report==last_report:
-		return
-	var file: FileAccess = FileAccess.open(REPORT_PATH,FileAccess.WRITE)
-	if file!=null:
-		file.store_string(report)
-		file.close()
-		last_report=report
+	if report!=last_report:
+		var file: FileAccess = FileAccess.open(REPORT_PATH,FileAccess.WRITE)
+		if file!=null:
+			file.store_string(report)
+			file.close()
+			last_report=report
+	# Optional, per-process handshake supplied by the native launcher. No save data
+	# is touched. A shared log can be missing or held by another process on Windows.
+	var launch_path := OS.get_environment("NR_GAME_STARTUP_REPORT")
+	if not launch_path.is_empty() and report!=last_launch_report:
+		var launch_file := FileAccess.open(launch_path,FileAccess.WRITE)
+		if launch_file!=null:
+			launch_file.store_string("PID: "+str(OS.get_process_id())+"\n"+report)
+			launch_file.flush()
+			launch_file.close()
+			last_launch_report=report
 
 func _process(delta: float) -> void:
 	next_flush+=delta
