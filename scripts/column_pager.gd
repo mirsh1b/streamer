@@ -85,6 +85,9 @@ func _rebuild() -> void:
 
 func _select(index: int) -> void:
 	if pages.is_empty(): return
+	# Hidden controls may change without emitting minimum_size_changed.
+	# Recompute the table before showing a different group of columns.
+	_rebuild()
 	_busy = true
 	_apply(clampi(index,0,pages.size()-1))
 	_busy = false

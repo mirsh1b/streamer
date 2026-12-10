@@ -50,4 +50,30 @@ func _run() -> void:
 	assert(single_pager.pages.size()==1 and single.columns==1)
 	for cell in single.get_children(): assert(cell.visible)
 	print("PASS single-column fallback with ladder identity metadata")
+	var dynamic_table := GridContainer.new()
+	dynamic_table.columns=7
+	for i in range(14):
+		var label := Label.new()
+		label.text=str(i)
+		label.custom_minimum_size.x=60
+		dynamic_table.add_child(label)
+	var dynamic_pager := Pager.new()
+	host.add_child(dynamic_pager)
+	dynamic_pager.size=Vector2(260,0)
+	dynamic_pager.setup(dynamic_table)
+	await settle()
+	assert(dynamic_pager.pages.size()==2)
+	var hidden := dynamic_table.get_child(4) as Label
+	assert(not hidden.visible)
+	hidden.custom_minimum_size.x=150
+	await settle()
+	dynamic_pager._select(1)
+	assert(dynamic_pager.pages.size()==3,"Hidden columns must reflow before navigation")
+	await settle()
+	assert(dynamic_table.get_combined_minimum_size().x<=260)
+	hidden.custom_minimum_size.x=60
+	dynamic_pager._select(0)
+	await settle()
+	assert(dynamic_pager.pages.size()==2)
+	print("PASS hidden column reflow 2 -> 3 -> 2")
 	quit()

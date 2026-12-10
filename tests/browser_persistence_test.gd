@@ -21,7 +21,18 @@ func _fixture(path: String, nickname: String) -> Control:
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	return game
 
+func _assert_social_routes() -> void:
+	for site in ["messages","faceit"]:
+		for tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","INVALID"]:
+			var routes := [{"page":"SOCIAL","workspace":site=="faceit","fields":{"social_tab":tab}}]
+			var raw := {"version":Browser.MEMORY_VERSION,"order":[site],"tabs":{site:{"history":routes,"index":0}}}
+			var parsed := Browser.sanitize_memory(raw)
+			var restored: String = parsed["tabs"][site]["history"][0]["fields"].get("social_tab","FRIENDS")
+			assert(restored==("FRIENDS" if tab=="INVALID" else tab),"Social route lost: "+site+"/"+tab)
+	print("PASS all social subpages restored, invalid route rejected")
+
 func _run() -> void:
+	_assert_social_routes()
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1280,720)
 	var folder := "user://browser_persistence_%d" % Time.get_ticks_usec()

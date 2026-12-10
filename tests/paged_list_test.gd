@@ -73,6 +73,29 @@ func _run() -> void:
 	await settle()
 	assert(dynamic_pager.page_count==1,"Shrinking rows must recombine pages")
 	print("PASS dynamic list reflow: 1 -> 2 -> 1 pages")
+	var hidden_pager := Pager.new()
+	var hidden_body := hidden_pager.setup(180)
+	host.add_child(hidden_pager)
+	for i in range(8):
+		var entry := Label.new()
+		entry.text = str(i)
+		entry.custom_minimum_size.y=25
+		hidden_body.add_child(entry)
+	await settle()
+	assert(hidden_pager.page_count==2)
+	var hidden := hidden_body.get_child(5) as Label
+	assert(not hidden.visible)
+	hidden.custom_minimum_size.y=135
+	await settle()
+	hidden_pager.select_page(1)
+	assert(hidden_pager.page_count==3,"Hidden rows must reflow before navigation")
+	await settle()
+	assert(hidden_body.get_combined_minimum_size().y<=146)
+	hidden.custom_minimum_size.y=25
+	hidden_pager.select_page(0)
+	await settle()
+	assert(hidden_pager.page_count==2)
+	print("PASS hidden row reflow 2 -> 3 -> 2")
 	assert(host.find_children("*","ScrollContainer",true,false).is_empty())
 	var original := "История игрока. \n".repeat(80)+"Конец"
 	var label := Label.new()

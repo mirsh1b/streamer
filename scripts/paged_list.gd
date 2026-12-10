@@ -138,6 +138,8 @@ func _row_height(row: Control, width: float) -> float:
 func select_page(index: int) -> void:
 	if _pages.is_empty(): return
 	_latest = false
+	# Hidden rows may not emit minimum_size_changed until they become visible.
+	_rebuild()
 	_updating = true
 	_apply_page(clampi(index,0,page_count-1))
 	_updating = false
