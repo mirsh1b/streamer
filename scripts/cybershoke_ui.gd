@@ -219,7 +219,12 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		frame.add_theme_stylebox_override("panel",tile_skin)
 		var tile := row(card,8)
 		if ui.get_viewport_rect().size.x>=1150:
-			Identity.plate(tile,str(DM.MAPS[i]),selected)
+			var thumbnail := Identity.plate(tile,str(DM.MAPS[i]),selected)
+			var map_texture := Art.map_art(str(DM.MAPS[i]))
+			if map_texture!=null:
+				thumbnail.texture=map_texture
+				thumbnail.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			thumbnail.custom_minimum_size=Vector2(95,66)
 		var body := stack(tile,3)
 		var headline := row(body,4)
 		var map_title := label(str(DM.MAPS[i]).to_upper(),18,WHITE)
@@ -242,12 +247,16 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var access := label("",12,MUTED,false)
 		access.mouse_filter=Control.MOUSE_FILTER_STOP
 		access.name = "DMAccess%d"%i
-		body.add_child(access)
-		var metrics := label("",11,MUTED,false)
+		var metrics := label("",12,MUTED,false)
 		metrics.name = "DMMetrics%d"%i
 		metrics.mouse_filter=Control.MOUSE_FILTER_STOP
 		body.add_child(metrics)
-		var b := action(body,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть сервер","View server"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		var footer := row(body,4)
+		access.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		footer.add_child(access)
+		var b := action(footer,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть ›","Open ›"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		b.size_flags_horizontal=Control.SIZE_FILL
+		b.custom_minimum_size.x=76
 		b.custom_minimum_size.y = 23
 		b.add_theme_font_size_override("font_size",12)
 		b.add_theme_stylebox_override("normal",style(Color("#24453e") if selected else ALT,GREEN if selected else EDGE,3))
@@ -260,7 +269,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	(roster.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(PANEL,EDGE,5))
 	roster.add_theme_constant_override("separation",3)
 	var roster_header := row(roster,6)
-	var roster_title := label(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else localize(ui,"СОСТАВ","ROSTER")),15,GREEN)
+	var roster_title := label(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else localize(ui,"СОСТАВ","ROSTER")),18,WHITE)
 	roster_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roster_header.add_child(roster_title)
 	var sorting := OptionButton.new()
@@ -280,9 +289,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	tree.add_theme_font_size_override("font_size",12)
 	tree.add_theme_font_size_override("title_button_font_size",12)
 	tree.add_theme_constant_override("v_separation",0)
-	tree.add_theme_stylebox_override("panel",style(BG,EDGE,2))
+	var table_skin := style(BG,EDGE,2)
+	table_skin.set_border_width_all(0)
+	tree.add_theme_stylebox_override("panel",table_skin)
+	var header_skin := style(Color("#273444"),EDGE,2)
+	header_skin.set_border_width_all(0)
+	header_skin.set_corner_radius_all(2)
 	for kind in ["title_button_normal","title_button_hover","title_button_pressed"]:
-		tree.add_theme_stylebox_override(kind,style(ALT,EDGE,2))
+		tree.add_theme_stylebox_override(kind,header_skin)
+	tree.add_theme_constant_override("draw_guides",0)
 	# Size for the maximum roster, not the current occupancy. The board
 	# never jumps when someone joins or leaves the server.
 	var line_height := ceili(tree.get_theme_font("font").get_height(12))
@@ -636,21 +651,24 @@ static func refresh(ui) -> void:
 			if is_instance_valid(line):
 				var eta := int(metrics["eta"])
 				var wait := "≈%dм"%eta if eta>0 and ui.ui_language=="ru" else ("≈%dm"%eta if eta>0 else ("—" if eta<0 else "0"))
-				line.text = "ELO %s · %s %s · %s %s · ⏱ %s"%[str(metrics["avg_elo"]) if int(metrics["avg_elo"])>=0 else "—",localize(ui,"Мех.","Mech."),"%.0f"%float(metrics["mechanics"]) if float(metrics["mechanics"])>=0 else "—",localize(ui,"Сесс.","Sess."),str(metrics["avg_minutes"]) if int(metrics["avg_minutes"])>=0 else "—",wait]
+				line.text = "ELO %s  ·  ⏱ %s"%[str(metrics["avg_elo"]) if int(metrics["avg_elo"])>=0 else "—",wait]
 				line.tooltip_text = localize(ui,"Средний ELO · механика /100 без формы · среднее время на сервере (мин) · ожидаемая очередь для вашего тарифа. Прогноз по текущим выходам, не гарантия.","Mean Elo · mechanics /100 without form · mean elapsed session (min) · estimated queue for your plan. Based on scheduled departures, not guaranteed.")
+				line.tooltip_text += "\n"+localize(ui,"Механика: %.0f · Средняя сессия: %d мин","Mechanics: %.0f · Mean session: %d min")%[float(metrics["mechanics"]),int(metrics["avg_minutes"])] if float(metrics["mechanics"])>=0 and int(metrics["avg_minutes"])>=0 else ""
 				if not metrics["groups"].is_empty(): line.tooltip_text += "\n"+localize(ui,"Одноклубники онлайн: ","Clubmates online: ")+", ".join(metrics["groups"])
 			var access := root.find_child("DMAccess%d"%i,true,false) as Label
 			if is_instance_valid(access):
 				if occupancy>=DM.CAPACITY:
-					access.text = localize(ui,"Полный · очередь для всех","Full · all plans wait")
+					access.text = localize(ui,"Очередь","Queue")
+					access.tooltip_text=localize(ui,"Сервер заполнен: очередь для всех тарифов.","Server full: all plans wait.")
 				elif occupancy>=DM.PUBLIC_CAPACITY:
-					access.text = localize(ui,"FREE: очередь · платные / PRO: вход","FREE: queue · paid / PRO: join")
+					access.text = localize(ui,"Резерв","Reserved")
+					access.tooltip_text=localize(ui,"FREE: очередь. Платные тарифы и PRO могут войти через резерв.","FREE: queue. Paid plans and PRO may use reserved seats.")
 				else:
-					access.text = localize(ui,"Свободный вход · %d обычных мест","Open · %d public seats")%(DM.PUBLIC_CAPACITY-occupancy)
+					access.text = localize(ui,"Свободно: %d","Open: %d")%(DM.PUBLIC_CAPACITY-occupancy)
+					access.tooltip_text=localize(ui,"Свободные обычные места.","Available public seats.")
 				if not metrics["groups"].is_empty():
 					access.text += " · "+(localize(ui,"Сбор ","Camp ")+str(metrics["camp_groups"][0]) if not metrics["camp_groups"].is_empty() else str(metrics["groups"][0]))
-					access.tooltip_text = localize(ui,"Реально присутствующие одноклубники: ","Clubmates actually present: ")+", ".join(metrics["groups"])
-				else: access.tooltip_text = ""
+					access.tooltip_text += "\n"+localize(ui,"Реально присутствующие одноклубники: ","Clubmates actually present: ")+", ".join(metrics["groups"])
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
 	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()
@@ -677,8 +695,12 @@ static func refresh(ui) -> void:
 			if int(a["k"])!=int(b["k"]): return int(a["k"])>int(b["k"])
 			if int(a["d"])!=int(b["d"]): return int(a["d"])<int(b["d"])
 			return str(a["id"])<str(b["id"]))
+	var stripe := 0
 	for p in rows:
 		var item := tree.create_item(head)
+		if stripe%2==1:
+			for col in range(tree.columns-1): item.set_custom_bg_color(col,Color("#18212d"))
+		stripe+=1
 		var own: bool = p["id"]=="you"
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
 		var tag := " · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else "")

@@ -47,6 +47,9 @@ func _run() -> void:
 	assert(body.find_child("DMMetrics0",true,false) is Label)
 	assert((body.find_child("DMMetrics0",true,false) as Label).text.contains("ELO"))
 	assert(body.find_child("DMSeats0",true,false).get_child_count()==20)
+	for map_name in DM.MAPS:
+		var plate := body.find_child("DMMapPlate_"+str(map_name).to_upper(),true,false) as TextureRect
+		assert(is_instance_valid(plate) and plate.texture!=null)
 	assert((body.find_child("DMCount0",true,false) as Label).custom_minimum_size.x>=100)
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
