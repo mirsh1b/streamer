@@ -8,6 +8,7 @@ var _failed_saves: Dictionary = {}
 const DATA_PATH := "res://scripts/game_data.gd"
 const ACCOUNTS_PATH := "res://scripts/faceit_accounts.gd"
 const SCHEMA_PATH := "res://scripts/save_schema.gd"
+const ROSTER_PATH := "res://scripts/russian_streamers.gd"
 const SAVE_PATH := "user://next_round_career.json"
 const SLOT_COUNT := 3
 var save_path: String = SAVE_PATH
@@ -90,6 +91,17 @@ func load_career() -> Dictionary:
 		if not _backup_before_migration(save_path,".pre_roles_v3.bak"):
 			push_error("Cannot protect original career before NPC role migration: " + save_path)
 			return {}
+	# Keep exact pre-expansion bytes for each catalog size, including future
+	# additions. Do this before normalization can touch the saved NPC records.
+	if not parsed.is_empty():
+		var roster := _dependency(ROSTER_PATH)
+		if roster==null: return {}
+		var total := int(roster.get_script_constant_map().get("TOTAL",0))
+		var players: Variant=parsed.get("faceit_players",[])
+		if total>0 and (not players is Array or players.size()!=total or not bool(parsed.get("population_schema_v4",false))):
+			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total):
+				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
+				return {}
 	return _with_defaults(parsed)
 
 
@@ -421,6 +433,15 @@ func delete_slot(slot: int) -> bool:
 				return false
 			file.store_string("1")
 			file.close()
+	# Explicit slot deletion also removes that slot's catalog migration snapshots;
+	# never reuse a previous occupant's backup when the slot is recreated.
+	var absolute := ProjectSettings.globalize_path(path)
+	var directory := DirAccess.open(absolute.get_base_dir())
+	if directory!=null:
+		var prefix := absolute.get_file()+".pre_roster_"
+		for name in directory.get_files():
+			if name.begins_with(prefix) and (name.ends_with(".bak") or name.ends_with(".bak.tmp")):
+				if directory.remove(name)!=OK: return false
 	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:

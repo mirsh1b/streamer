@@ -51,7 +51,9 @@ static func population_slot(row: Dictionary) -> int:
 	return canonical if canonical>=0 else int(row.get("population_slot",-1))
 
 static func roster_complete(players: Array, career: Dictionary = {}) -> bool:
-	return players.size()==POPULATION and not _ordered_prefix(players,career).is_empty() and _ordered_prefix(players,career)==players
+	if players.size()!=POPULATION: return false
+	var ordered := _ordered_prefix(players,career)
+	return not ordered.is_empty() and ordered==players
 
 static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
 	if players.is_empty() or players.size()>POPULATION: return []
