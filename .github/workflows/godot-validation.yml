@@ -150,6 +150,14 @@ jobs:
           timeout 180s godot --headless --path . --script res://tests/amateur_circuit_test.gd 2>&1 | tee test-output/amateur-circuit.log
           grep -F 'PASS real teams' test-output/amateur-circuit.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/amateur-{format,roster,circuit}.log; then exit 1; fi
+      - name: Validate future generation cohorts and reproducible potentials
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p test-output
+          timeout 90s godot --headless --path . --script res://tests/generation_blueprint_test.gd 2>&1 | tee test-output/generation-blueprint.log
+          grep -F 'PASS generation counts=' test-output/generation-blueprint.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' test-output/generation-blueprint.log; then exit 1; fi
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate exact fast roster lookup and profile ordering

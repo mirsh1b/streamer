@@ -12,7 +12,7 @@ const Schema = preload("res://scripts/save_schema.gd")
 const REVIEW_INTERVAL := 28
 const MAX_REPLACEMENTS := 12
 const FIRST_ID := 1000
-const ROOTS := ["aero", "koi", "mizu", "nox", "rune", "vex", "kest", "taro", "silk", "nova", "wisp", "volt", "kairo", "juno", "sora", "onyx", "drift", "frost", "echo", "lynx", "zero", "orbit", "zen", "revo", "sain", "tempo", "mako", "qiro", "haku", "riven"]
+const Blueprint = preload("res://scripts/generation_blueprint.gd")
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("npc_generations", {}) if c.get("npc_generations", {}) is Dictionary else {}
@@ -111,34 +111,45 @@ static func _unique_id(c: Dictionary) -> String:
 	s["next_id"] = int(s["next_id"]) + 1
 	return id
 
+# Bind once to this career's unique prehistory seed. Legacy saves get their
+# own persisted random seed without changing any existing player's identity.
+static func _birth_seed(c: Dictionary,s: Dictionary) -> String:
+	var seed := str(s.get("birth_seed_v2",""))
+	if not seed.is_empty(): return seed
+	seed=str(c.get("world_prehistory",{}).get("generation_seed",""))
+	if seed.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		seed=str(rng.seed)
+	s["birth_seed_v2"]=seed
+	return seed
+
 static func newcomer(c: Dictionary, slot: int, day: int) -> Dictionary:
 	var id := _unique_id(c)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (id + "/generation").hash()
-	var age := rng.randi_range(16, 19)
-	var birth := day - ceili(float(age) * Attributes.YEAR_DAYS) - rng.randi_range(4, 340)
-	var kind := Attributes.talent_class(id)
-	var skill := rng.randf_range(24.0, 42.0)
-	if kind == "PROMISING":
-		skill += 4.0
-	elif kind == "TALENT":
-		skill += 8.0
-	elif kind == "PRODIGY":
-		# Rare rookies arrive with credible junior-level mechanics, not as
-		# instant superstars. They still need years of training to approach 90.
-		skill = rng.randf_range(55.0,68.0)
-	var elo := rng.randi_range(500, 800)
-	# Numeric suffix is unique for each identity, including archived generations.
-	var name := str(ROOTS[rng.randi_range(0, ROOTS.size() - 1)]) + id.trim_prefix("npc_")
-	while not Accounts.valid_name(c, name):
-		name = "rookie" + id.trim_prefix("npc_") + str(rng.randi_range(10, 99))
-	var p := {"id": id, "name": name, "country": "EU", "elo": elo, "skill": skill, "matches": 0, "history": [], "population_slot": slot, "debut_day": day, "day": day, "career_life": {"birth_day": birth}}
+	var s := state(c)
+	var serial := maxi(int(s.get("birth_serial_v2",0)),int(s["newcomers"]))
+	var spec := Blueprint.make(_birth_seed(c,s),serial)
+	s["birth_serial_v2"]=serial+1
+	var age := int(spec["age"])
+	var birth := day - ceili(float(age) * Attributes.YEAR_DAYS) - int(spec["birthday_offset"])
+	# Same initial account rating as the human; real wins/losses earn all changes.
+	var elo := Accounts.START_ELO
+	var name := str(spec["name"])
+	if not Accounts.valid_name(c,name):
+		var stem := name.left(9)
+		var suffix := id.trim_prefix("npc_")
+		name=stem+suffix
+		var attempt := 0
+		while not Accounts.valid_name(c,name):
+			attempt+=1
+			name=stem.left(6)+suffix+"_"+str(attempt)
+	var p := {"id":id,"name":name,"country":"EU","elo":elo,"skill":float(spec["start"]),"matches":0,"history":[],"population_slot":slot,"debut_day":day,"day":day,"career_life":{"birth_day":birth},"generation_v2":spec,"preferred_role":str(spec["role"]),"npc_category":"FACEIT","elo_calibrated_v2":true}
 	var development := Attributes.ensure(p)
-	Attributes.sync_age(p, day, false)
+	Attributes.sync_age(p,day,false)
 	Roles.init_profile(p)
 	Form.ensure(p)
 	p.erase("day")
-	p["career_life"] = {"birth_day": int(development["birth_day"]), "talent": Attributes.talent_rate(development), "form": 0.0, "club": "", "mix": "", "relations": {}, "training": 0, "pro_maps": 0, "pro_wins": 0, "pro_rating_sum": 0.0, "peak_elo": elo, "events": [], "joined": day, "offer": {}, "released_day": 0}
+	p["career_life"]={"birth_day":int(development["birth_day"]),"talent":Attributes.talent_rate(development),"form":0.0,"club":"","mix":"","relations":{},"training":0,"pro_maps":0,"pro_wins":0,"pro_rating_sum":0.0,"peak_elo":elo,"events":[],"joined":day,"offer":{},"released_day":0}
 	return p
 
 static func _news(c: Dictionary, p: Dictionary, day: int, text: String, kind: String) -> void:

@@ -524,7 +524,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	var candidate: Dictionary = {}
 	var best := -1.0
 	for p in c.get("faceit_players", []):
-		if used.has(p["id"]) or _ac_excluded(p) or int(p.get("development", {}).get("age", 25)) >= 35:
+		if used.has(p["id"]) or _ac_excluded(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
 		var score := Roles.skill(p, role) + float(p["skill"]) * 0.25
 		if score > best:

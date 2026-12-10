@@ -25,6 +25,7 @@ const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const AthleteLife = preload("res://scripts/athlete_life.gd")
 const ElitePotential = preload("res://scripts/elite_potential.gd")
+const GenerationBlueprint = preload("res://scripts/generation_blueprint.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
 # Account aliases never receive their own talent lottery.
@@ -113,11 +114,11 @@ static func prospect_phase(profile: Dictionary, day: int) -> String:
 	if Special.is_identity(str(profile.get("id",""))): return "NORMAL"
 	if prospect_kind(profile).is_empty():
 		return "NORMAL"
-	var id := str(profile.get("id",""))
+	var id := str(profile.get("generation_v2",{}).get("seed",profile.get("id","")))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (id+"/prospect-offset-v1").hash()
 	var offset := rng.randi_range(0,83)
-	var adjusted := maxi(0,day-1)+offset
+	var adjusted := maxi(0,day-int(profile.get("debut_day",1)))+offset
 	var era := floori(float(adjusted)/720.0)
 	rng.seed = (id+"/prospect-era-v1/"+str(era)).hash()
 	var prolonged := rng.randf()<0.20
@@ -266,6 +267,13 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		for map_name in MAPS:
 			data["maps"][map_name]=minf(float(data["maps"][map_name]),map_limit(data))
 		return
+	var generation: Dictionary = profile.get("generation_v2",{}) if profile.get("generation_v2",{}) is Dictionary else {}
+	if int(generation.get("version",0))==2:
+		if not data.get("attribute_caps") is Dictionary:
+			data["attribute_caps"]={}
+		GenerationBlueprint.apply(data,generation,MECHANICS+MENTAL)
+		data["talent_version"]=TALENT_VERSION
+		return
 	if _finite_number(data.get("talent_version")) and int(data["talent_version"]) == TALENT_VERSION and data.get("attribute_caps",{}) is Dictionary:
 		var existing_caps: Dictionary = data.get("attribute_caps",{})
 		var valid_caps := str(data.get("talent_class","")) in ["PLAYER","ORDINARY","PROMISING","TALENT","PRODIGY"] and existing_caps.size()==10
@@ -411,7 +419,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
 		_apply_reference_birth(existing,profile,identity)
-		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false,profile.has("debut_day"))
+		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false,profile.has("debut_day") and not profile.has("generation_v2"))
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
@@ -421,7 +429,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	var base := clampf(float(profile.get("skill", 34.0)), 0.0, 100.0)
 	var id := identity if not identity.is_empty() else str(profile.get("id", "you"))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = id.hash()
+	rng.seed = str(profile.get("generation_v2",{}).get("seed",id)).hash()
 	var attributes := {}
 	var keys: Array = MECHANICS + MENTAL
 	# Paired offsets retain the old OVR exactly (even at the bounds).
@@ -439,7 +447,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
-	ElitePotential.apply(data,id,keys,true,profile.has("debut_day"))
+	ElitePotential.apply(data,id,keys,true,profile.has("debut_day") and not profile.has("generation_v2"))
 	_record_peak(data)
 	_migrate_signature_progress(profile,data,identity)
 	ProGame.ensure(profile,data,identity)
