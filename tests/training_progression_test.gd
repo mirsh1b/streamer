@@ -20,11 +20,28 @@ func _initialize() -> void:
 	assert(A.progress_state(d)["sources"].has("TOURNAMENT"))
 	assert(A.progress_state(d)["sources"].has("FACEIT"))
 	assert(float(A.progress_state(d)["used"]) <= A.DAILY_PRACTICE_LIMIT)
+	# The initial focus session and two matches leave unused daily practice.
+	# Check that the remaining budget is usable, then test the exhausted cap.
+	var remaining := A.remaining_practice(c)
+	assert(remaining > 0.0, "Fixture must leave room for another drill.")
+	var before_fill := float(d["training_units"])
+	A.train(c,"GAME SENSE")
+	assert(float(d["training_units"]) > before_fill)
+	assert(A.remaining_practice(c) < remaining)
+	for i in range(ceili(A.DAILY_PRACTICE_LIMIT / float(A.SOURCE_UNITS["FOCUS"]))):
+		if A.remaining_practice(c) <= 0.00001:
+			break
+		A.train(c,"GAME SENSE")
+	assert(is_equal_approx(float(A.progress_state(d)["used"]),A.DAILY_PRACTICE_LIMIT))
+	assert(is_zero_approx(A.remaining_practice(c)))
 	var total := float(d["training_units"])
 	var saved_attrs: Dictionary = d["attributes"].duplicate(true)
+	var sessions := int(d["training_sessions"])
 	for i in range(50):
 		A.train(c,"GAME SENSE")
 	assert(is_equal_approx(float(d["training_units"]),total) and d["attributes"] == saved_attrs)
+	assert(int(d["training_sessions"]) == sessions)
+	assert(is_zero_approx(float(A.progress_state(d)["last"]["gain"])))
 	c["day"] = 2
 	A.sync_age(c,2)
 	assert(float(A.progress_state(d)["used"]) == 0.0)
