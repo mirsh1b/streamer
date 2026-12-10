@@ -4563,8 +4563,11 @@ func _refresh_planner_controls() -> void:
 			status.text = "Выбери количество дней. Время на паузе." if ru and not clock_running else ("Choose days. Time is paused." if not ru and not clock_running else ("Выбери дни или поставь часы на паузу." if ru else "Choose days or pause the clock."))
 	if is_instance_valid(start):
 		start.disabled = not startup_complete or activity_busy or match_busy or planner_running or planner_days<=0
+		var start_reason: String = _t("Career is still loading.") if not startup_complete else _t("Finish the current activity first.") if activity_busy or match_busy else _t("Simulation is already running.") if planner_running else _t("Choose the number of days to simulate.")
+		InterfaceUI.set_button_hint(start,start_reason)
 	if is_instance_valid(stop):
 		stop.disabled = not planner_running or planner_cancel
+		InterfaceUI.set_button_hint(stop,_t("Stopping after the current activity.") if planner_cancel else _t("No simulation is running."))
 
 
 func _request_planner_site(site: String) -> void:

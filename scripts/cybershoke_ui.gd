@@ -475,8 +475,10 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	else:
 		var play := studio_button(control,localize(ui,"Подключиться","Connect"),Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
 		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
+		SharedSkin.set_button_hint(play,ui._t("Finish the current activity first.") if ui.match_busy else _why(ui,DM.reason(ui.career)))
 		var pro := action(control,localize(ui,"К про-игроку · ELITE","Join a pro · ELITE"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
 		pro.disabled = DM.tier(ui.career)!="ELITE" or not DM.reason(ui.career).is_empty() or ui.match_busy
+		SharedSkin.set_button_hint(pro,ui._t("Finish the current activity first.") if ui.match_busy else localize(ui,"Требуется тариф ELITE.","ELITE membership required.") if DM.tier(ui.career)!="ELITE" else _why(ui,DM.reason(ui.career)))
 	# Optional drill details belong below the full roster, never above it.
 	_program_card(ui,root,s)
 
@@ -644,6 +646,7 @@ static func _build_subscriptions(ui,root: Control) -> void:
 			if cost>=0: title+=" · $%.2f"%(float(cost)/100.0)
 			var buy := studio_button(card,title,Callable(ui,"_dm_buy").bind(plan),"DMPlan_"+plan,true)
 			buy.disabled=cost<0 or DM.wallet_cents(c)<cost or ui.activity_busy or ui.match_busy
+			SharedSkin.set_button_hint(buy,ui._t("Finish the current activity first.") if ui.activity_busy or ui.match_busy else localize(ui,"Этот тариф ниже текущего.","This plan is below your current tier.") if cost<0 else localize(ui,"Недостаточно средств для оплаты.","Insufficient funds for this purchase."))
 	var lower := studio_layout(ui,root)
 	var verified := studio_panel(lower,Color("#172e30"),membership_color("PRO"),12)
 	studio_kicker(verified,"TIER 1 / VERIFIED",membership_color("PRO"))
@@ -894,6 +897,7 @@ static func refresh(ui) -> void:
 	if is_instance_valid(join):
 		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
 		join.disabled = not DM.reason(c).is_empty() or ui.match_busy
+		SharedSkin.set_button_hint(join,ui._t("Finish the current activity first.") if ui.match_busy else _why(ui,DM.reason(c)))
 
 static func _habit_name(ui,key: String) -> String:
 	var ru: String = {"REGULAR":"Обычная тренировка","HARDWORKER":"Хардворкер","SNIPER":"Снайпер","PERFECTIONIST":"Перфекционист","TILT":"Эмоциональный","RECORD_HUNTER":"Охотник за рекордами","PRO_WARMUP":"Короткая разминка PRO"}.get(key,key)

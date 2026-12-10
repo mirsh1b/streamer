@@ -815,7 +815,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
 	invite.disabled = busy or (not joined and (status not in ["ONLINE","QUEUED FOR FACEIT"] or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
-	invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
+	var invite_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("PARTY FULL") if ui.party_ids.size()>=World.PARTY_LIMIT else ui._t("PLAYER UNAVAILABLE") if status not in ["ONLINE","QUEUED FOR FACEIT"] else ui._t(reason)
+	RuntimeUI.set_button_hint(invite,invite_reason)
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():
 		details.add_child(ui._label(ui._t(reason),11,MUTED,false))
@@ -823,6 +824,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var join_party: Button = _link_button(ui,ui._t("ASK TO JOIN PARTY"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
+	RuntimeUI.set_button_hint(join_party,ui._t("Finish the current activity first.") if busy else ui._t("LEAVE YOUR PARTY FIRST") if not ui.party_ids.is_empty() else ui._t("PLAYER UNAVAILABLE"))
 	actions.add_child(join_party)
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
@@ -1773,9 +1775,15 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 			if compact: actions.custom_minimum_size.x = 205
 			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
 			choose.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or p["preferred_role"]==role
+			RuntimeUI.set_button_hint(choose,ui._t("This role is already preferred.") if p["preferred_role"]==role else ui._t("Finish the current activity first."))
 			actions.add_child(choose)
 			var train: Button = ui._button("TRAIN ROLE",Callable(ui,"_train_role").bind(role),false)
 			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=99.0 or float(Attributes.progress_state(Attributes.ensure(ui.career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001
+			if train.disabled:
+				var training_reason: String = ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(ui._calendar_reason("TRAINING"))
+				if training_reason.is_empty():
+					training_reason = ui._t("Role mastery has reached its training limit.") if Roles.skill(p,role)>=99.0 else ui._t("Daily training limit reached.")
+				RuntimeUI.set_button_hint(train,training_reason)
 			actions.add_child(train)
 
 
@@ -1813,6 +1821,15 @@ static func community(ui, parent: Control = null) -> void:
 	qualifier.add_child(ui._label(ui._t("%s · %d/5 played · %d wins · %d badges") % [q.get("status", "NOT ENTERED"), int(q.get("played", 0)), int(q.get("wins", 0)), int(s["qualification_titles"])], 13, WHITE, true))
 	var enter: Button = ui._button("ENTER QUALIFIER", Callable(ui, "_enter_qualification"), true)
 	enter.disabled = ui.match_busy or ui.activity_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
+	if enter.disabled:
+		var qualifier_reason: String = ui._t("Finish the current activity first.")
+		if not ui.match_busy and not ui.activity_busy:
+			if str(s["community"]).is_empty(): qualifier_reason = ui._t("Join a community first.")
+			elif int(ui.career["elo"])<1400: qualifier_reason = ui._t("At least 1400 Elo is required.")
+			elif int(ui.career["matches"])<15: qualifier_reason = ui._t("At least 15 FACEIT matches are required.")
+			elif q.get("status","")=="ACTIVE": qualifier_reason = ui._t("Qualification is already in progress.")
+			else: qualifier_reason = ui._t("The attempt for this season has already been used.")
+		RuntimeUI.set_button_hint(enter,qualifier_reason)
 	qualifier.add_child(enter)
 	if q.get("status", "") == "QUALIFIED":
 		qualifier.add_child(ui._label(ui._t("Scout priority until day %d (normal professional eligibility still applies).") % int(q.get("scouting_until", 0)), 12, GREEN, true))

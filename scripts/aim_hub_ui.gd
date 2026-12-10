@@ -492,9 +492,11 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 			var play := action(controls,_localized(ui,"▶ PLAY DUEL","▶ ИГРАТЬ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false),true,false,43)
 			play.name = "AimPlay"
 			play.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+			SharedSkin.set_button_hint(play,ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(reason))
 	var search := action(controls,_localized(ui,"▶ FIND DUEL","▶ НАЙТИ ДУЭЛЬ") if ui.aim_opponent.is_empty() else _localized(ui,"Find another opponent","Найти другого соперника"),Callable(ui,"_aim_find"),ui.aim_opponent.is_empty(),false,52)
 	search.name = "AimFind"
 	search.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+	SharedSkin.set_button_hint(search,ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(reason))
 	if not reason.is_empty():
 		controls.add_child(label(ui._t(reason), 13, RED, true))
 	elif not ui.aim_notice.is_empty():
@@ -569,6 +571,8 @@ static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
 		search.name = "AimCashStake%d"%stake
 		search.tooltip_text = _localized(ui,"Entry $%d · Winner receives $%d","Взнос $%d · Победитель получает $%d")%[stake,2*stake]
 		search.disabled = busy or grouped or not reason.is_empty() or balance<stake or not offer.is_empty()
+		var cash_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("LEAVE YOUR PARTY FIRST") if grouped else ui._t(reason) if not reason.is_empty() else _localized(ui,"Insufficient funds for this stake.","Недостаточно денег для этого взноса.") if balance<stake else _localized(ui,"Respond to the current invitation first.","Сначала ответь на текущее предложение.")
+		SharedSkin.set_button_hint(search,cash_reason,search.tooltip_text)
 	if grouped:
 		cash_search.add_child(label(_localized(ui,"Leave your party to search for a cash duel.","Выйди из группы, чтобы искать денежную дуэль."),14,RED,true))
 	elif not reason.is_empty():
@@ -605,6 +609,7 @@ static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
 	var accept := action(buttons,_localized(ui,"ACCEPT","ПРИНЯТЬ"),Callable(ui,"_aim_play").bind(false,"",true),true,false,42)
 	accept.name = "AimCashAccept"
 	accept.disabled = busy or grouped or not reason.is_empty() or balance<stake
+	SharedSkin.set_button_hint(accept,ui._t("Finish the current activity first.") if busy else ui._t("LEAVE YOUR PARTY FIRST") if grouped else ui._t(reason) if not reason.is_empty() else _localized(ui,"Insufficient funds for this stake.","Недостаточно денег для этого взноса."))
 	var decline := action(buttons,_localized(ui,"DECLINE","ОТКАЗАТЬСЯ"),func():
 		Aim.state(ui.career)["money_offer"] = {}
 		ui._save_faceit_social()

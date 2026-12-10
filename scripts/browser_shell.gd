@@ -190,7 +190,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	# Outside the scroll container, always first even when every tab is closed.
 	top.move_child(add,0)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
-	skin_shortcut = _button("SKIN MARKET",tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
+	skin_shortcut = _button(tr_ui("СКИНЫ","SKIN MARKET"),tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
 	skin_shortcut.custom_minimum_size = Vector2(124,30)
 	skin_shortcut.add_theme_color_override("font_color",Color("#b7d4a3"))
@@ -458,16 +458,20 @@ func _refresh_manager() -> void:
 		pin.name = "BrowserManagerPin_"+id
 		if pinned: pin.add_theme_color_override("font_color",Color("#f5c66a"))
 		pin.disabled = not pinned and state["pinned"].size()>=MAX_PINNED_TABS
+		SharedUI.set_button_hint(pin,tr_ui("Достигнут лимит закреплённых вкладок.","Pinned tab limit reached."),pin.tooltip_text)
 		row.add_child(pin)
 		var up := _button("↑",tr_ui("Выше","Move up"),_tab_action.bind(1,id))
 		up.name = "BrowserManagerUp_"+id
 		up.disabled = i==0
+		SharedUI.set_button_hint(up,tr_ui("Это первая вкладка.","This is the first tab."),up.tooltip_text)
 		row.add_child(up)
 		var down := _button("↓",tr_ui("Ниже","Move down"),_tab_action.bind(2,id))
 		down.disabled = i==order.size()-1
+		SharedUI.set_button_hint(down,tr_ui("Это последняя вкладка.","This is the last tab."),down.tooltip_text)
 		row.add_child(down)
 		var close := _button("×",tr_ui("Закрыть","Close"),_tab_action.bind(3,id))
 		close.disabled = id=="home"
+		SharedUI.set_button_hint(close,tr_ui("Основную вкладку закрыть нельзя.","The home tab cannot be closed."),close.tooltip_text)
 		row.add_child(close)
 
 func move_tab(source: String, target: String, after: bool = false) -> bool:
@@ -852,14 +856,21 @@ func _set_enabled() -> void:
 	var tab: Dictionary = state["tabs"][state["active"]]
 	back.disabled = busy or int(tab["index"])==0
 	forward.disabled = busy or int(tab["index"])>=tab["history"].size()-1
+	var busy_hint := tr_ui("Заверши текущую активность.","Finish the current activity first.")
+	SharedUI.set_button_hint(back,busy_hint if busy else tr_ui("Нет предыдущей страницы.","No previous page."),tr_ui("Назад","Back"))
+	SharedUI.set_button_hint(forward,busy_hint if busy else tr_ui("Нет следующей страницы.","No next page."),tr_ui("Вперёд","Forward"))
 	reload.disabled = busy
+	SharedUI.set_button_hint(reload,busy_hint,tr_ui("Обновить страницу","Reload page"))
 	add.disabled = busy
 	overflow.disabled = busy
 	address.editable = not busy
 	go_button.disabled = busy
 	skin_shortcut.disabled = busy
+	SharedUI.set_button_hint(skin_shortcut,busy_hint,tr_ui("Открыть торговую площадку скинов","Open skin market"))
 	notification_button.disabled = busy
+	SharedUI.set_button_hint(notification_button,busy_hint,tr_ui("Входящие письма","Inbox"))
 	social_notification_button.disabled = busy
+	SharedUI.set_button_hint(social_notification_button,busy_hint,tr_ui("Заявки и приглашения FACEIT","FACEIT requests and invitations"))
 	for node in tabs.find_children("*","Button",true,false):
 		node.disabled = busy and not (bool(game.get("planner_running")) and str(node.name).begins_with("BrowserTab_"))
 

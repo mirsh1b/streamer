@@ -122,7 +122,10 @@ func _build_settings() -> void:
 		resolutions.append("%d × %d" % [resolution.x,resolution.y])
 	resolution_options = _option(resolution_col,"Windowed resolution",resolutions,int(settings_values["resolution"]))
 	resolution_options.disabled = int(settings_values["mode"]) != 0
-	display_options.item_selected.connect(func(index: int) -> void: resolution_options.disabled = index != 0)
+	InterfaceUI.set_button_hint(resolution_options,_t("Resolution is available only in windowed mode."),_t("Windowed resolution"))
+	display_options.item_selected.connect(func(index: int) -> void:
+		resolution_options.disabled = index != 0
+		InterfaceUI.set_button_hint(resolution_options,_t("Resolution is available only in windowed mode."),_t("Windowed resolution")))
 	fps_options = _option(display,"FPS limit",["60","120","144","240","Unlimited"],int(settings_values["fps"]))
 	vsync_toggle = CheckButton.new()
 	vsync_toggle.text = _t("Vertical sync")
@@ -164,7 +167,7 @@ func _build_settings() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
 	actions.add_child(row)
-	var note := _label(_local("Настройки экрана и общей громкости применяются после сохранения. Музыка — сразу.","Display and master volume apply on save. Music applies immediately."),14,FAINT,true)
+	var note := _label(_local("Экран и общая громкость — после сохранения. Музыка — сразу.","Display and master volume apply on save. Music applies immediately."),14,FAINT,true)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(note)
 	var defaults := _button("RESTORE DEFAULTS",_restore_defaults)
@@ -271,9 +274,11 @@ func _build_create() -> void:
 	start.name = "MenuCreateConfirm"
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start.disabled = true
+	InterfaceUI.set_button_hint(start,_t("Enter a valid nickname: 2–20 characters, no control characters."))
 	row.add_child(start)
 	name_input.text_changed.connect(func(value: String) -> void:
 		start.disabled = not SaveManager.valid_name(value)
+		InterfaceUI.set_button_hint(start,_t("Enter a valid nickname: 2–20 characters, no control characters."))
 		hint.text = _local("Никнейм принят • 650 Elo","Nickname accepted • 650 Elo") if not start.disabled else _local("Введи от 2 до 20 символов","Enter 2–20 characters"))
 	name_input.text_submitted.connect(func(value: String) -> void:
 		if SaveManager.valid_name(value):

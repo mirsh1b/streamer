@@ -2,11 +2,13 @@ extends SceneTree
 
 const SaveScript = preload("res://scripts/save_manager.gd")
 const Settings = preload("res://scripts/game_settings.gd")
+const UI = preload("res://scripts/interface_ui.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	_test_button_hints()
 	var saves := root.get_node("SaveManager")
 	var folder := "user://menu_test_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory", folder)
@@ -112,12 +114,14 @@ func _run() -> void:
 	assert(input != null and input.max_length == 20)
 	var create := menu.find_child("MenuCreateConfirm",true,false) as Button
 	assert(create!=null and create.disabled)
+	assert(create.tooltip_text.contains("\n") and create.tooltip_text.begins_with(create.text))
 	input.text = "a"
 	input.text_changed.emit(input.text)
 	assert(create.disabled)
 	input.text = "ui_test_player"
 	input.text_changed.emit(input.text)
 	assert(not create.disabled)
+	assert(create.tooltip_text==create.text,"Enabled button must not retain an invalid-nickname hint")
 	var role_picker := menu.find_child("MenuRolePicker",true,false) as OptionButton
 	assert(role_picker!=null and role_picker.item_count==5)
 	role_picker.select(2)
@@ -143,9 +147,11 @@ func _run() -> void:
 	mode.select(2)
 	mode.item_selected.emit(2)
 	assert((menu.get("resolution_options") as OptionButton).disabled)
+	assert((menu.get("resolution_options") as OptionButton).tooltip_text.contains("\n"))
 	mode.select(0)
 	mode.item_selected.emit(0)
 	assert(not (menu.get("resolution_options") as OptionButton).disabled)
+	assert(not (menu.get("resolution_options") as OptionButton).tooltip_text.contains("\n"))
 	var volume := menu.get("volume_slider") as HSlider
 	volume.value = 42
 	_press_named(menu,"MenuNavSETTINGS")
@@ -176,6 +182,36 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("PASS: legacy migration, three isolated slots, nickname validation, deletion, settings round trip and menu navigation.")
 	quit()
+
+func _test_button_hints() -> void:
+	var button := Button.new()
+	button.text = "Зарегистрировать аккаунт"
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.size = Vector2(110,40)
+	assert(button.tooltip_text.is_empty())
+	UI.ensure_button_caption(button)
+	assert(button.tooltip_text==button.text)
+	button.disabled = true
+	UI.set_button_hint(button,"Нет свободных слотов")
+	assert(button.tooltip_text==button.text+"\nНет свободных слотов")
+	UI.ensure_button_caption(button)
+	assert(button.tooltip_text.ends_with("Нет свободных слотов"))
+	button.disabled = false
+	UI.set_button_hint(button,"Нет свободных слотов")
+	assert(button.tooltip_text==button.text)
+	button.free()
+	var option := OptionButton.new()
+	option.disabled = true
+	UI.set_button_hint(option,"Только в оконном режиме","Разрешение окна")
+	assert(option.tooltip_text=="Разрешение окна\nТолько в оконном режиме")
+	option.disabled = false
+	UI.set_button_hint(option,"Только в оконном режиме","Разрешение окна")
+	assert(option.tooltip_text=="Разрешение окна")
+	option.free()
+	for key in ["TRAIN ROLE","WINS","OFFICIAL MAPS","Finish the current activity first.","No free account slots."]:
+		assert(UI.translate(key,"ru")!=key,"Missing Russian translation: "+key)
+		assert(UI.translate(key,"en")==key,"English translation changed: "+key)
 
 func _press_named(parent: Node, name: String) -> void:
 	var button := parent.find_child(name,true,false) as Button

@@ -748,6 +748,7 @@ func _work() -> void:
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
+		if claim.disabled: claim.tooltip_text=claim.text+"\n"+trn("Выплата доступна после выполнения условий договора.","Payment is available after the contract requirements are met.")
 		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_confirm_contract_close.bind(false))
 		return
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []

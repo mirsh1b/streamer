@@ -30,6 +30,37 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["PRO_STATS","PRO STATS","ПРО-СТАТИСТИКА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","MAIL","ПОЧТА"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"WINS": "ПОБЕДЫ",
+	"OFFICIAL MAPS": "ОФИЦИАЛЬНЫЕ КАРТЫ",
+	"LAST REQUEST: ": "ПОСЛЕДНЯЯ ЗАЯВКА: ",
+	"CHANGE AVATAR": "СМЕНИТЬ АВАТАР",
+	"CREATE ACCOUNT · $100": "СОЗДАТЬ АККАУНТ · $100",
+	"FACEIT / STATISTICS": "FACEIT / СТАТИСТИКА",
+	"Sign in to FACEIT to use friends and messages.": "Войди в FACEIT, чтобы пользоваться списком друзей и перепиской.",
+	"REMATCH": "РЕВАНШ",
+	"AMATEUR CIRCUIT": "ЛЮБИТЕЛЬСКАЯ СЦЕНА",
+	"CONTRACT DETAILS": "УСЛОВИЯ КОНТРАКТА",
+	"No completed activities": "Пока нет завершённых занятий",
+	"Elo trend": "Динамика Elo",
+	"No notifications": "Нет уведомлений",
+	"Finish the current activity first.": "Сначала заверши текущую активность.",
+	"Resolution is available only in windowed mode.": "Разрешение можно выбрать только в оконном режиме.",
+	"Enter a valid nickname: 2–20 characters, no control characters.": "Введи никнейм из 2–20 символов без управляющих символов.",
+	"Already signed in.": "Ты уже вошёл в этот аккаунт.",
+	"No free account slots.": "Нет свободных слотов для аккаунтов.",
+	"Sign in to FACEIT first.": "Сначала войди в аккаунт FACEIT.",
+	"This role is already preferred.": "Эта роль уже выбрана основной.",
+	"Role mastery has reached its training limit.": "Достигнут предел владения этой ролью для тренировок.",
+	"Join a community first.": "Сначала вступи в сообщество.",
+	"At least 1400 Elo is required.": "Требуется минимум 1400 Elo.",
+	"At least 15 FACEIT matches are required.": "Нужно сыграть минимум 15 матчей FACEIT.",
+	"Qualification is already in progress.": "Квалификация уже идёт.",
+	"The attempt for this season has already been used.": "Попытка в этом сезоне уже использована.",
+	"Career is still loading.": "Карьера ещё загружается.",
+	"Simulation is already running.": "Симуляция уже идёт.",
+	"Choose the number of days to simulate.": "Выбери количество дней для симуляции.",
+	"Stopping after the current activity.": "Остановка после текущей активности.",
+	"No simulation is running.": "Симуляция не запущена.",
 	"PRO STATS": "ПРО-СТАТИСТИКА",
 	"PRO STATS / HLTV": "ПРО-СТАТИСТИКА / HLTV",
 	"CAREER PLANNER": "ПЛАНИРОВЩИК КАРЬЕРЫ",
@@ -1558,11 +1589,23 @@ static func fit_flow_button(button: Button) -> void:
 		if button.tooltip_text.is_empty():
 			button.tooltip_text = button.text
 
+static func set_button_hint(button: Button, reason: String, normal: String = "") -> void:
+	var caption := normal if not normal.is_empty() else button.text
+	button.tooltip_text = caption
+	if button.disabled and not reason.is_empty():
+		button.tooltip_text += ("\n" if not caption.is_empty() else "") + reason
+
+static func ensure_button_caption(button: Button) -> void:
+	if not button.text.is_empty() and button.tooltip_text.is_empty() and (button.clip_text or button.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+		button.tooltip_text = button.text
+
 static func stabilize_layout(node: Node) -> void:
 	if node is Label:
 		readable_label(node)
-	elif node is Button and node.get_parent() is FlowContainer:
-		fit_flow_button(node)
+	elif node is Button:
+		if node.get_parent() is FlowContainer:
+			fit_flow_button(node)
+		ensure_button_caption(node)
 	for child in node.get_children():
 		stabilize_layout(child)
 
@@ -1580,6 +1623,14 @@ static func layout_defects(node: Node) -> PackedStringArray:
 			var required: float = natural if label.autowrap_mode == TextServer.AUTOWRAP_OFF else minf(natural,44.0)
 			if label.size.x+2.0 < required:
 				defects.append("%s: %.1f px for %s" % [str(label.get_path()),label.size.x,label.text.left(60)])
+	if node is Button and not node is OptionButton and not node is CheckButton and not node is CheckBox:
+		var button: Button = node
+		if button.icon == null and not button.text.is_empty() and button.tooltip_text.is_empty() and (button.clip_text or button.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+			var font: Font = button.get_theme_font("font")
+			var font_size: int = button.get_theme_font_size("font_size")
+			var padding: float = button.get_theme_stylebox("normal").get_minimum_size().x
+			if button.size.x + 2.0 < widest_line(button.text,font,font_size) + padding:
+				defects.append("%s: clipped button without tooltip: %s" % [str(button.get_path()),button.text.left(60)])
 	for child in node.get_children():
 		defects.append_array(layout_defects(child))
 	return defects

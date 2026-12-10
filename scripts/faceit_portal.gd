@@ -149,6 +149,7 @@ static func accounts(ui) -> void:
 		var login := orange_button(ui,words(ui,"ACTIVE","АКТИВЕН") if active else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
 		login.name = "FaceitLogin_" + key
 		login.disabled = active or busy
+		SharedSkin.set_button_hint(login,ui._t("Already signed in.") if active else ui._t("Finish the current activity first."))
 		actions.add_child(login)
 		var remove := orange_button(ui,words(ui,"DELETE","УДАЛИТЬ"),Callable(ui,"_faceit_delete_input").bind(key),false)
 		remove.name = "FaceitDelete_" + key
@@ -156,8 +157,7 @@ static func accounts(ui) -> void:
 		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
 		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
 		remove.disabled = busy or bool(account.get("locked", false))
-		if bool(account.get("locked", false)):
-			remove.tooltip_text = words(ui,"Borrowed account must be returned to its owner.","Временный аккаунт нужно вернуть владельцу.")
+		SharedSkin.set_button_hint(remove,words(ui,"Borrowed account must be returned to its owner.","Временный аккаунт нужно вернуть владельцу.") if bool(account.get("locked",false)) else ui._t("Finish the current activity first."))
 		actions.add_child(remove)
 		if active:
 			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
@@ -175,12 +175,17 @@ static func accounts(ui) -> void:
 	var create := orange_button(ui,words(ui,"REGISTER · $100","РЕГИСТРАЦИЯ · $100"),Callable(ui,"_faceit_create_input").bind(nick))
 	create.name = "FaceitRegisterAccount"
 	create.disabled = busy or state["own"].size()>=Accounts.LIMIT or not Accounts.can_afford_registration(c)
+	var registration_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("No free account slots.") if state["own"].size()>=Accounts.LIMIT else words(ui,"You need $100 to register.","Для регистрации необходимо $100.")
+	SharedSkin.set_button_hint(create,registration_reason)
+	if state["own"].size()>=Accounts.LIMIT:
+		line(ui,create_card,ui._t("No free account slots."),12,MUTED)
 	if not Accounts.can_afford_registration(c):
 		line(ui,create_card,words(ui,"You need $100 to register.","Для регистрации необходимо $100."),12,MUTED)
 	create_card.add_child(create)
 	if confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0:
 		var rename := orange_button(ui,words(ui,"SET MAIN NICKNAME","ИЗМЕНИТЬ ОСНОВНОЙ НИК"),Callable(ui,"_faceit_rename_input").bind(nick),false)
 		rename.disabled = busy
+		SharedSkin.set_button_hint(rename,ui._t("Finish the current activity first."))
 		create_card.add_child(rename)
 	if confirmed:
 		var security := panel(ui,card,words(ui,"LOCAL ACCOUNT PIN","ЛОКАЛЬНЫЙ PIN"))
@@ -197,10 +202,12 @@ static func accounts(ui) -> void:
 		security.add_child(new_pin)
 		var change := orange_button(ui,words(ui,"SAVE PIN","СОХРАНИТЬ PIN"),Callable(ui,"_faceit_pin_input").bind(old_pin,new_pin),false)
 		change.disabled = busy
+		SharedSkin.set_button_hint(change,ui._t("Finish the current activity first."))
 		security.add_child(change)
 		var logout := orange_button(ui,words(ui,"SIGN OUT","ВЫЙТИ ИЗ АККАУНТА"),Callable(ui,"_faceit_sign_out"),false)
 		logout.name = "FaceitSignOut"
 		logout.disabled = busy
+		SharedSkin.set_button_hint(logout,ui._t("Finish the current activity first."))
 		card.add_child(logout)
 	if not ui.social_notice.is_empty():
 		line(ui,card,str(ui.social_notice),13,ORANGE,true)
@@ -424,10 +431,13 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.add_theme_stylebox_override("normal",ui._make_style(Color("#292929") if selected else Color("#171717"),Color("#3a3a3a") if selected else Color("#171717"),3))
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
 		button.disabled = busy or (not logged_in and key!="PLAY")
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		SharedSkin.set_button_hint(button,ui._t("Finish the current activity first.") if busy else ui._t("Sign in to FACEIT first."))
 		nav.add_child(button)
 	var exit_button := orange_button(ui,words(ui,"← BACK TO CAREER","← В КАРЬЕРУ"),Callable(ui,"_exit_faceit_workspace"),false)
 	exit_button.name = "ExitFaceit"
 	exit_button.disabled = busy
+	SharedSkin.set_button_hint(exit_button,ui._t("Finish the current activity first."))
 	nav.add_child(exit_button)
 	
 	var spacer := Control.new()
@@ -442,11 +452,12 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	link.clip_text = false
 	link.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(link)
-	var live_link := orange_button(ui,"● LIVE",Callable(ui,"_open_live_list"),ui.active_page=="LIVE")
+	var live_link := orange_button(ui,words(ui,"● LIVE","● МАТЧИ"),Callable(ui,"_open_live_list"),ui.active_page=="LIVE")
 	live_link.name="FaceitTopLive"
 	live_link.custom_minimum_size.x=70
 	live_link.clip_text=false
 	live_link.disabled=busy or not logged_in
+	SharedSkin.set_button_hint(live_link,ui._t("Finish the current activity first.") if busy else ui._t("Sign in to FACEIT first."))
 	live_link.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	top.add_child(live_link)
 	var search := LineEdit.new()
