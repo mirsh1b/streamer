@@ -14,15 +14,21 @@ func _run():
 	var c: Dictionary=saves.call("prepare_new_slot",1,"World14QA","ENTRY")
 	assert(not c.is_empty())
 	var task:=Task.new()
-	assert(task.start(World,c)==OK)
+	assert(Task.DAY_OPTIONS == [7,14,30,90,360])
+	assert(task.start(World,c,8)==ERR_INVALID_PARAMETER)
+	var days := 14
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty(): days = int(args[0])
+	assert(Task.DAY_OPTIONS.has(days))
+	assert(task.start(World,c,days)==OK)
 	while task.running():
 		assert(not saves.call("slot_info",1)["occupied"])
 		await create_timer(0.5).timeout
 	c=task.join()
 	assert(not c.is_empty())
-	assert(int(c["day"])==15 and int(c["matches"])==0 and int(c["elo"])==650)
+	assert(int(c["day"])==days+1 and int(c["matches"])==0 and int(c["elo"])==650)
 	assert(c["calendar"]["energy"]==100 and c["calendar"]["awake_minutes"]==0)
-	assert(int(c["world_prehistory"]["days"])==14)
+	assert(int(c["world_prehistory"]["days"])==days)
 	assert(int(c["world_prehistory"]["match_count"])==c["world_prehistory"]["maps"].size())
 	assert(not c.has("_world_generation_active"))
 	assert(saves.call("commit_new_slot",1,c))
@@ -30,7 +36,7 @@ func _run():
 	assert(not restored.is_empty())
 	var hash_before:=hash(restored["world_prehistory"])
 	World.ensure_world(restored)
-	assert(hash(restored["world_prehistory"])==hash_before and int(restored["day"])==15)
+	assert(hash(restored["world_prehistory"])==hash_before and int(restored["day"])==days+1)
 	var n:=0
 	var moved:=0
 	for p in restored["faceit_players"]+Accounts.state(restored)["npc"].values():
@@ -41,7 +47,7 @@ func _run():
 				if str(entry.get("id",p["id"]))!=str(p["id"]): moved+=1
 	assert(n>0)
 	assert(Task.generate_new(World,restored).is_empty())
-	print("PASS: 14 live days, untouched player, isolated slot, restored archive links=",n," moved accounts=",moved," maps=",restored["world_prehistory"]["match_count"])
+	print("PASS: ",days," live days, untouched player, isolated slot, restored archive links=",n," moved accounts=",moved," maps=",restored["world_prehistory"]["match_count"])
 	saves.call("leave_slot")
 	assert(saves.call("delete_slot",1))
 	root.get_node("Soundtrack").call("shutdown")
