@@ -43,6 +43,7 @@ var job_sort := 0
 var job_eligible := false
 var manual_order := true
 var market_sort := 0
+var finance_year := ""
 
 static func platform_theme() -> Theme:
 	var t := SharedUI.make_theme().duplicate(true) as Theme
@@ -538,6 +539,9 @@ func _customer_order() -> void:
 		if not executor.is_empty():
 			_label(box,trn("Исполнитель: %s","Executor: %s")%Data.alias(executor),16)
 			_contract_dashboard(box,row,Service.customer_progress(c,row),true)
+			if row.has("completion_forecast"):
+				_label(box,trn("Оценка на момент назначения (не текущая):","Estimate at assignment (not current):"),11,MUTED)
+				_forecast_line(box,row)
 			if bool(row.get("flexible",false)): _label(box,trn("Согласованы скидка и увеличенный срок.","Discount and longer term agreed."),13,GREEN)
 			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
@@ -802,23 +806,39 @@ func _forecast_line(parent: Control,offer: Dictionary) -> void:
 
 func _business_finances(parent: Control,totals: Dictionary) -> void:
 	var key:=Service.Business.month_key(int(c.get("day",1)))
-	var year:=key.substr(0,4)
+	var current_year:=key.substr(0,4)
+	var years: Array=[current_year]
+	for month in Service.Business.months(totals,"you"):
+		var value:=str(month).substr(0,4)
+		if not value in years: years.append(value)
+	years.sort()
+	years.reverse()
+	if not finance_year in years: finance_year=current_year
+	var year:=finance_year
 	var card:=_box(parent,RAISED)
 	_label(card,trn("Финансы бустера","Booster finances"),22)
+	var select:=OptionButton.new()
+	select.name="DarknetFinanceYear"
+	for value in years: select.add_item(str(value))
+	select.select(years.find(year))
+	card.add_child(select)
+	select.item_selected.connect(func(i):finance_year=str(years[i]);_render())
 	for period in [key,year]:
 		var data:=Service.Business.totals(totals,"you",period)
-		_label(card,period,14,MUTED)
+		_label(card,(trn("Текущий месяц · ","Current month · ") if period==key else trn("Год · ","Year · "))+period,14,MUTED)
 		var metrics:=_flow(card)
 		_stat(metrics,trn("Чистые выплаты","Net payouts"),"$%d"%int(data["earned"]),GREEN)
 		_stat(metrics,trn("Расходы на буст","Boost spending"),"$%d"%int(data["spent"]),AMBER)
 		_stat(metrics,trn("Выполнено / сорвано","Completed / failed"),"%d / %d"%[data["completed"],data["failed"]])
 		_stat(metrics,trn("Матчи","Maps"),str(data["maps"]))
-	var months:=Service.Business.months(totals,"you")
+	var months: Array=Service.Business.months(totals,"you").filter(func(month):return str(month).begins_with(year))
 	if not months.is_empty():
 		_label(card,trn("Архив по месяцам","Monthly archive"),16)
+		var maximum:=1
+		for month in months: maximum=maxi(maximum,int(Service.Business.totals(totals,"you",str(month))["earned"]))
 		for month in months:
 			var data:=Service.Business.totals(totals,"you",str(month))
-			_label(card,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]],13)
+			_progress(card,int(data["earned"]),maximum,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]])
 	_label(card,trn("Учитываются закрытые договоры. Старые данные — только сохранившаяся история; активный резерв не считается доходом.","Closed contracts only. Older data covers retained history; active escrow is not income."),11,MUTED)
 
 func _deals() -> void:

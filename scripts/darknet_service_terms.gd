@@ -28,14 +28,14 @@ static func achieved(contract: Dictionary,elo: int,maps: int) -> int:
 	var match_progress:=maxi(0,direction*int(contract.get("net_match_delta",direction*rating_progress)))
 	return mini(distance(contract),mini(rating_progress,match_progress))
 
-# One optional seven-day extension; neither escrow nor target changes.
+# One optional extension; neither escrow nor target changes.
 static func can_extend(contract: Dictionary, elo: int, day: int) -> bool:
 	if contract.is_empty() or bool(contract.get("extended",false)) or int(contract.get("ready_day",0))>0: return false
 	var remaining:=int(contract.get("deadline",0))-day
 	var maps:=int(contract.get("completed_maps",0))
 	var total:=distance(contract)
 	var progress:=achieved(contract,elo,maps)
-	return remaining>=0 and remaining<=2 and maps>=3 and total>0 and progress*2>=total and progress<total
+	return remaining>=0 and remaining<=5 and maps>=3 and total>0 and progress*2>=total and progress<total
 
 static func extend(contract: Dictionary,elo: int,day: int) -> bool:
 	if not can_extend(contract,elo,day): return false
@@ -73,6 +73,9 @@ static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day
 	seen.append(match_id)
 	contract["settled_matches"]=seen
 	contract["net_match_delta"]=int(contract.get("net_match_delta",0))+delta
+	contract["observed_delta_count"]=int(contract.get("observed_delta_count",0))+1
+	contract["observed_delta_sum"]=int(contract.get("observed_delta_sum",0))+delta
+	contract["observed_delta_sq"]=int(contract.get("observed_delta_sq",0))+delta*delta
 	contract["completed_maps"]=int(contract.get("completed_maps",0))+1
 	# A bounded public activity feed; idempotence is enforced above.
 	var recent: Array=contract.get("recent_results",[])

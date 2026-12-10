@@ -38,6 +38,9 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 	data["maps"]=int(data["maps"])+maps
 	data["delta"]=int(data["delta"])+int(row.get("net_match_delta",int(row.get("final_elo",row.get("start",0)))-int(row.get("start",0))))
 	data["days"]=int(data["days"])+maxi(1,day-int(row.get("accepted",day))+1)
+	data["sample_count"]=int(data.get("sample_count",0))+int(row.get("observed_delta_count",0))
+	data["sample_sum"]=int(data.get("sample_sum",0))+int(row.get("observed_delta_sum",0))
+	data["sample_sq"]=int(data.get("sample_sq",0))+int(row.get("observed_delta_sq",0))
 	data["done"]=int(data["done"])+int(success)
 	data["failed"]=int(data["failed"])+int(not success)
 	evidence[worker]=data
@@ -74,14 +77,19 @@ static func forecast(job: Dictionary,claimed: int,capacity: int,days: int,observ
 	var gap:=maxi(1,int(job.get("target",0))-int(job.get("start",0)))
 	var count:=maxi(0,int(observed.get("maps",0)))
 	var prior:=clampf(0.5+float(claimed-int(job.get("target",0)))/4000.0,0.50,0.76)
-	var wins:=clampf((float(count)+float(observed.get("delta",0))/25.0)*0.5,0.0,float(count))
-	var p:=clampf((prior*24.0+wins)/(24.0+count),0.05,0.95)
+	var prior_mean:=25.0*(2.0*prior-1.0)
+	var sample_count:=clampi(int(observed.get("sample_count",0)),0,count)
+	var old_count:=count-sample_count
+	var old_delta:=float(observed.get("delta",0))-float(observed.get("sample_sum",0))
+	var mean_per_map:=clampf((24.0*prior_mean+old_delta+float(observed.get("sample_sum",0)))/(24.0+count),-45.0,45.0)
+	var second_moment: float=(625.0*(24.0+old_count)+float(observed.get("sample_sq",0)))/(24.0+count)
+	var variance:=maxf(100.0,second_moment-mean_per_map*mean_per_map)
 	var observed_rate:=float(count)/maxf(1.0,float(observed.get("days",0)))
 	var rate: float=lerpf(float(capacity)/days*0.70,observed_rate,clampf(float(count)/80.0,0.0,0.85))
 	var maps:=mini(capacity,maxi(0,roundi(rate*days)))
-	if maps<3 or maps*25<gap: return {"percent":0,"maps":maps,"sample":count}
-	var mean:=25.0*maps*(2.0*p-1.0)
-	var sigma:=maxf(1.0,50.0*sqrt(float(maps)*p*(1.0-p)))
+	if maps<3: return {"percent":0,"maps":maps,"sample":count}
+	var mean:=mean_per_map*maps
+	var sigma:=sqrt(float(maps)*variance)
 	var z: float=(mean-gap+12.5)/sigma
 	# Logistic approximation of standard normal CDF; bounded, deterministic.
 	var chance:=1.0/(1.0+exp(-clampf(1.702*z,-30.0,30.0)))
@@ -93,6 +101,11 @@ static func forecast(job: Dictionary,claimed: int,capacity: int,days: int,observ
 static func extension_days(row: Dictionary) -> int:
 	var term:=int(row.get("term",21))
 	return mini(14,maxi(3,ceili(float(term)*0.2)))
+
+static func repeat_size(memory: Dictionary,gap: int) -> int:
+	# A satisfied customer may return for another modest step, not an
+	# unlimited automatic purchase. Existing price and wallet gates remain.
+	return mini(gap,125) if int(memory.get("done",0))>=2 and int(memory.get("done",0))>int(memory.get("failed",0)) else gap
 
 static func repeat_priority(memory: Dictionary,day: int) -> int:
 	if day<int(memory.get("next_day",0)) or str(memory.get("preferred","")).is_empty(): return 0

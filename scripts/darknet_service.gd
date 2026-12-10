@@ -74,6 +74,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		if start<400 or start>=4900: continue
 		var sizes: Array=[50,50,75,75,75,125,125,200]
 		var size := int(sizes[posmod(hash(id+"/size/"+str(week)),sizes.size())])
+		if repeat>0: size=Business.repeat_size(memory,size)
 		var target := mini(5000,start+size)
 		var reason:="REPEAT" if repeat>0 else "LOSSES" if losses>=5 else ("STALLED" if history_rows.size()>=6 and gain<=0 else ("AMBITION" if ambition>=65 else ("HIGH_ELO" if roll%2==0 else "IMPRESS")))
 		for boundary in [500,750,900,1050,1200,1350,1530,1750,2000]:
@@ -570,6 +571,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	active["flexible"]=flexible
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(Accounts.primary(c,"elo",650)))
 	active["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(active["deadline"]))
+	active["completion_forecast"]=Business.forecast(offer,int(Accounts.primary(c,"elo",650)),int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,"you"))
 	active["account_profile_v2"]=true
 	s["active"]=active
 	return true
@@ -958,6 +960,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["deadline"]=terms["due"]
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
 	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]),Terms.distance(offer),true)
+	active["completion_forecast"]=Business.forecast(offer,int(advertised["claimed"]),int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,executor))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)

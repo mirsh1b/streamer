@@ -25,9 +25,19 @@ func _initialize()->void:
 				var estimate:=B.forecast({"start":1000,"target":1000+gap},claimed,capacity,30)
 				assert(int(estimate["percent"])>=0 and int(estimate["percent"])<=95)
 				assert(int(estimate["maps"])<=capacity)
-				if capacity<3 or capacity*25<gap: assert(int(estimate["percent"])==0)
+				if capacity<3: assert(int(estimate["percent"])==0)
 				checked+=1
 	assert(B.forecast({"start":1000,"target":1200},3000,-1,30)["percent"]==-1)
+	var good: Dictionary={"maps":100,"delta":1000,"days":25,"sample_count":100,"sample_sum":1000,"sample_sq":70000,"done":5,"failed":1}
+	var bad: Dictionary=good.duplicate(true)
+	bad["delta"]=-500
+	bad["sample_sum"]=-500
+	bad["done"]=1
+	bad["failed"]=5
+	var job: Dictionary={"start":1000,"target":1200}
+	assert(B.forecast(job,3000,70,30,good)["percent"]>B.forecast(job,3000,70,30,bad)["percent"])
+	assert(B.forecast(job,3000,70,30,good)["sample"]==100)
+	assert(B.repeat_size({"done":3,"failed":0},200)==125)
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},20)==0)
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},21)>0)
 	assert(B.extension_days({"term":70})==14 and B.extension_days({"term":14})==3)

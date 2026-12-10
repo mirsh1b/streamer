@@ -26,7 +26,8 @@ func _initialize()->void:
 	assert(Terms.settlement(legacy,50,false)["refund"]==18)
 	# Extension is only for real progress close to the deadline, once.
 	var extension: Dictionary={"start":650,"target":750,"escrow":10,"deadline":14,"net_match_delta":50,"completed_maps":3}
-	assert(not Terms.can_extend(extension,700,11))
+	assert(not Terms.can_extend(extension,700,8))
+	assert(Terms.can_extend(extension,700,9))
 	assert(not Terms.can_extend(extension,699,12))
 	assert(not Terms.can_extend(extension,700,15))
 	assert(Terms.extend(extension,700,12))
