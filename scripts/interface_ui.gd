@@ -8,6 +8,13 @@ const SCALE_MAX := 1.2
 const SCALE_DEFAULT := 0.9
 const SCALE_LABELS := ["70%", "80%", "90%", "100%", "110%", "120%"]
 const DENSITY_VERSION := 2
+const FONT_BODY := 14
+const FONT_SECONDARY := 12
+const FONT_HEADING := 18
+const BUTTON_HEIGHT := 38
+const PLAYER_CARD_HEIGHT := 58
+const LIST_AVATAR := 40
+const PROFILE_AVATAR := 88
 const BG := Color("#090e17")
 const SIDEBAR := Color("#0e1928")
 const PANEL := Color("#132133")
@@ -1366,7 +1373,7 @@ static func make_theme() -> Theme:
 	font.font_names = PackedStringArray(["Segoe UI", "Noto Sans", "DejaVu Sans"])
 	if font.has_char(0x0416) and font.has_char(0x0449):
 		theme.default_font = font
-	theme.default_font_size = 14
+	theme.default_font_size = FONT_BODY
 	for type in ["HBoxContainer", "VBoxContainer"]:
 		theme.set_constant("separation", type, 6)
 	for type in ["GridContainer", "HFlowContainer", "VFlowContainer"]:
