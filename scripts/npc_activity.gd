@@ -1,4 +1,5 @@
 extends RefCounted
+const Dates = preload("res://scripts/career_dates.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Athlete = preload("res://scripts/athlete_life.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -18,9 +19,9 @@ const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 
 # Identity-specific probability and a daily deterministic roll. No UI rerolls,
 # no save/load rerolls, and different weekday and weekend behavior.
-# Day 1 is Monday (the calendar's existing 2026-01-05 epoch).
+# Day 1 is Tuesday, 2026-12-01. Use the same origin as the UI.
 static func weekday(day: int) -> int:
-	return posmod(maxi(1,day)-1,7)
+	return Dates.weekday(maxi(1,day))
 
 static func weekend(day: int) -> bool:
 	return weekday(day)>=5
@@ -171,15 +172,20 @@ static func ledger(p: Dictionary) -> Dictionary:
 	var s: Dictionary = p.get("npc_activity", {}) if p.get("npc_activity", {}) is Dictionary else {}
 	if not s.get("days") is Dictionary:
 		s["days"] = {}
-	if not s.get("weeks") is Dictionary:
+	if not s.get("weeks") is Dictionary or not bool(s.get("calendar_dec_2026",false)):
+		# Rebuild from retained exact daily usage when week boundaries change.
 		s["weeks"] = {}
+		for key in s["days"]:
+			var wk := str(Dates.week(int(key)))
+			s["weeks"][wk] = int(s["weeks"].get(wk,0))+int(s["days"][key])
+		s["calendar_dec_2026"] = true
 	if not (s.get("until") is int or s.get("until") is float):
 		s["until"] = 0
 	p["npc_activity"] = s
 	return s
 
 static func week(day: int) -> int:
-	return floori(float(maxi(1,day)-1)/7.0)
+	return Dates.week(day)
 
 static func daily_limit(p: Dictionary, day: int) -> int:
 	if Athlete.is_athlete(p): return Athlete.daily_limit(p,day)

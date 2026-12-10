@@ -39,20 +39,20 @@ static func workload(ui,plan: Dictionary) -> String:
 static func build(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var busy: bool = ui.activity_busy or ui.match_busy or ui.planner_running
-	var day: int = maxi(int(c["day"]),int(ui.planner_day))
+	var day: int = clampi(int(ui.planner_day),int(c["day"]),Calendar.Dates.month_bounds(int(c["day"])).y)
 	var p := Planner.clean_plan(ui.planner_drafts.get(str(day),Planner.plan(c,day)))
 	var card: VBoxContainer = ui._card(parent,"CAREER PLANNER","CHOOSE A DAY IN THE CALENDAR BELOW",0)
 	card.name = "CareerPlanner"
 	var date_row := HFlowContainer.new()
 	card.add_child(date_row)
-	date_row.add_child(ui._label(Calendar.date_text(day)+" · "+ui._t(["MON","TUE","WED","THU","FRI","SAT","SUN"][(day-1)%7]),17,ui.ACCENT,true))
+	date_row.add_child(ui._label(Calendar.display_date(day,ui.ui_language),17,ui.ACCENT,true))
 	var previous: Button = ui._button("PREVIOUS",Callable(ui,"_select_planner_day").bind(maxi(int(c["day"]),day-1)),false)
 	previous.name = "PlannerPreviousDay"
 	previous.disabled = busy or day<=int(c["day"])
 	date_row.add_child(previous)
 	var next: Button = ui._button("NEXT",Callable(ui,"_select_planner_day").bind(day+1),false)
 	next.name = "PlannerNextDay"
-	next.disabled = busy
+	next.disabled = busy or day>=Calendar.Dates.month_bounds(int(c["day"])).y
 	date_row.add_child(next)
 	var today: Button = ui._button("TODAY",Callable(ui,"_select_planner_day").bind(int(c["day"])),false)
 	today.name = "PlannerToday"

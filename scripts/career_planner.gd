@@ -118,12 +118,12 @@ static func state(c: Dictionary) -> Dictionary:
 static func plan(c: Dictionary, day: int) -> Dictionary:
 	var s := state(c)
 	var key := str(maxi(1,day))
-	return clean_plan(s["dates"].get(key,s["week"][(maxi(1,day)-1)%7]))
+	return clean_plan(s["dates"].get(key,s["week"][Calendar.Dates.weekday(maxi(1,day))]))
 
 static func set_plan(c: Dictionary, day: int, value: Dictionary, weekly: bool) -> void:
 	var s := state(c)
 	if weekly:
-		s["week"][(maxi(1,day)-1)%7] = clean_plan(value)
+		s["week"][Calendar.Dates.weekday(maxi(1,day))] = clean_plan(value)
 		s["dates"].erase(str(day))
 	elif day >= int(c.get("day",1)):
 		s["dates"][str(day)] = clean_plan(value)

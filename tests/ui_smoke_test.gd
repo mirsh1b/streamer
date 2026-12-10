@@ -868,10 +868,14 @@ func _run() -> void:
 	assert((calendar_body.find_child("CalendarStartSimulation",true,false) as Button).disabled)
 	game.call("_simulate_calendar_days")
 	assert(not game.get("planner_running"),"No duration must not start a simulation")
-	_press_named(calendar_body,"CalendarWeekNext")
-	assert(int(game.get("calendar_week_offset"))==1)
-	_press_named(calendar_body,"CalendarWeekToday")
-	assert(int(game.get("calendar_week_offset"))==0)
+	game.call("_select_page_section","WEEK")
+	var dates: Script = load("res://scripts/career_dates.gd")
+	var month_bounds: Vector2i = dates.month_bounds(int(career["day"]))
+	var month_grid := calendar_body.find_child("CalendarMonthGrid",true,false) as GridContainer
+	assert(is_instance_valid(month_grid))
+	assert(is_instance_valid(month_grid.find_child("CalendarMonthDay%d"%month_bounds.y,true,false)))
+	assert(not is_instance_valid(month_grid.find_child("CalendarMonthDay%d"%(month_bounds.y+1),true,false)))
+	_press_named(calendar_body,"CalendarMonthToday")
 	_press_named(calendar_body,"PlannerNextDay")
 	assert(int(game.get("planner_day"))==int(career["day"])+1)
 	_press_named(calendar_body,"PlannerToday")
@@ -901,7 +905,7 @@ func _run() -> void:
 	game.set("activity_busy",true)
 	game.set("planner_running",true)
 	game.call("_show_page","CALENDAR")
-	for key in ["CalendarOpenTraining","CalendarOpenFaceit","CalendarWeekNext","PlannerNextDay","CalendarStartSimulation"]:
+	for key in ["CalendarOpenTraining","CalendarOpenFaceit","CalendarMonthToday","PlannerNextDay","CalendarStartSimulation"]:
 		assert((calendar_body.find_child(key,true,false) as Button).disabled,"Calendar action active while simulating: "+key)
 	assert((game.get("nav_buttons")["FACEIT"] as Button).disabled)
 	(game.get("nav_buttons")["FACEIT"] as Button).pressed.emit()

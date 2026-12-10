@@ -1,4 +1,5 @@
 extends RefCounted
+const Dates = preload("res://scripts/career_dates.gd")
 
 # Simulated sports calendar; never claims to describe a real athlete's private schedule.
 const DATA := {
@@ -16,7 +17,7 @@ static func roll(p: Dictionary,day: int,salt: String) -> int:
 static func day_kind(p: Dictionary,day: int) -> String:
 	var d := config(p)
 	if d.is_empty(): return ""
-	var weekday := posmod(day-1,7)
+	var weekday := Dates.weekday(day)
 	if weekday in d["days"]: return "SPORT MATCH"
 	if posmod(weekday-1,7) in d["days"]: return "SPORT RECOVERY"
 	if roll(p,day,"travel")<12: return "SPORT TRAVEL"

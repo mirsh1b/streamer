@@ -34,7 +34,8 @@ const MAX_MATCHES := 5
 const MAX_STRAIGHT_MATCHES := 3
 const FATIGUE_LIMIT := 60.0
 const MIN_SLEEP_MINUTES := 360
-const EPOCH := 1767571200 # 2026-01-05, Monday
+const Dates = preload("res://scripts/career_dates.gd")
+const EPOCH := Dates.EPOCH
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
@@ -56,14 +57,14 @@ static func clock_text(minute: int) -> String:
 	return "%02d:%02d" % [floori(float(minute) / 60.0), minute % 60]
 
 static func date_text(day: int) -> String:
-	var d := Time.get_datetime_dict_from_unix_time(EPOCH + (maxi(1, day) - 1) * 86400)
+	var d := Dates.date(maxi(1,day))
 	return "%02d.%02d.%04d" % [int(d["day"]), int(d["month"]), int(d["year"])]
 
 # A display-only weekday: raw timestamps remain compatible with old saves,
 # history and any code that parses the existing date/time format.
 static func weekday_text(day: int, language: String = "en") -> String:
 	var names := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
-	return names[posmod(maxi(1,day)-1,7)]
+	return names[Dates.weekday(maxi(1,day))]
 
 static func display_date(day: int, language: String = "en") -> String:
 	return weekday_text(day,language)+" · "+date_text(day)

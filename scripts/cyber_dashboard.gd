@@ -199,7 +199,7 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 	var events := hub_card(ui, left, hub_text(ui,"UPCOMING PLAN","БЛИЖАЙШИЙ ПЛАН"))
 	events.name = "CareerHubPlan"
 	var day := int(c.get("day", 1))
-	for offset in range(3):
+	for offset in range(mini(3,Clock.Dates.month_bounds(day).y-day+1)):
 		var p := Planner.plan(c, day + offset)
 		var items: PackedStringArray = []
 		for focus in p["training"]:
@@ -229,21 +229,15 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 	var month := hub_card(ui, middle, hub_text(ui,"CALENDAR","КАЛЕНДАРЬ"))
 	month.name = "CareerHubMonth"
 	var current := Time.get_datetime_dict_from_unix_time(Clock.EPOCH + (day - 1) * 86400)
-	var shift := clampi(int(ui.get_meta("career_hub_month_shift",0)), -120, 120)
+	var shift := 0
 	var index := int(current["year"]) * 12 + int(current["month"]) - 1 + shift
 	var now := {"year":floori(float(index)/12.0),"month":posmod(index,12)+1}
 	var months := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] if ui.ui_language == "ru" else ["January","February","March","April","May","June","July","August","September","October","November","December"]
 	var month_header := Design.row(month,true,4)
-	var previous: Button = ui._button("‹", func(): hub_month_shift(ui, -1), false)
-	previous.custom_minimum_size = Vector2(30,26)
-	month_header.add_child(previous)
 	var title: Label = ui._label("%s %d" % [months[int(now["month"]) - 1],int(now["year"])], 18, Design.WHITE, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	month_header.add_child(title)
-	var next: Button = ui._button("›", func(): hub_month_shift(ui, 1), false)
-	next.custom_minimum_size = Vector2(30,26)
-	month_header.add_child(next)
 	var first := Time.get_unix_time_from_datetime_dict({"year":now["year"],"month":now["month"],"day":1,"hour":0,"minute":0,"second":0})
 	var start := int((first - Clock.EPOCH) / 86400) + 1
 	var offset := (int(Time.get_datetime_dict_from_unix_time(first)["weekday"]) + 6) % 7
@@ -267,6 +261,8 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 			b.custom_minimum_size = Vector2(24, 27 if ui.get_viewport_rect().size.y >= 820 else 24)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = not in_month or cell_day < day
+			if in_month and weekday>=5 and not b.disabled:
+				b.add_theme_color_override("font_color",Color("#83dcd1"))
 			if in_month and cell_day >= day:
 				var plan := Planner.plan(c,cell_day)
 				b.tooltip_text = Clock.display_date(cell_day,ui.ui_language) + " · FACEIT ×%d · %s ×%d" % [int(plan["matches"]),ui._t("TRAINING"),plan["training"].size()]

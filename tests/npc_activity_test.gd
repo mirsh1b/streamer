@@ -132,8 +132,8 @@ func _initialize() -> void:
 	A.recover_break(copy,leave_day,at)
 	assert(float(Form.ensure(copy)["fatigue"])==recovered)
 	# Weekly activity is a property of the calendar, not a save/load reroll.
-	assert(A.weekday(1)==0 and A.weekday(6)==5 and A.weekday(7)==6 and A.weekday(8)==0)
-	assert(A.cup_start_on_or_after(3)==4 and A.cup_start_on_or_after(18)==18)
+	assert(A.weekday(1)==1 and A.weekday(5)==5 and A.weekday(6)==6 and A.weekday(7)==0)
+	assert(A.cup_start_on_or_after(3)==3 and A.cup_start_on_or_after(18)==24)
 	var schedule_c := {"day":1,"tournaments":{"next_start":1000,"events":[],"archive":[]}}
 	var weekday_pairs := 0
 	var weekend_pairs := 0
@@ -151,8 +151,8 @@ func _initialize() -> void:
 		if A.weekend(d): weekend_pairs+=fixtures.size()
 		else: weekday_pairs+=fixtures.size()
 	assert(weekday_pairs>0 and weekend_pairs==2*weekday_pairs)
-	schedule_c["tournaments"]["next_start"]=4
-	for d in range(4,8): assert(A.regular_fixtures(schedule_c,d).is_empty())
+	schedule_c["tournaments"]["next_start"]=3
+	for d in range(3,7): assert(A.regular_fixtures(schedule_c,d).is_empty())
 	var weekday_intents := 0
 	var weekend_intents := 0
 	var weekday_quota := 0

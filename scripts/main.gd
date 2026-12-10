@@ -4342,8 +4342,8 @@ func _select_planner_day(day: int) -> void:
 		return
 	_pause_clock(false)
 	section_preferences["CALENDAR"]="PLAN"
-	planner_day = maxi(int(career["day"]),day)
-	calendar_week_offset = floori(float(planner_day-1)/7.0)-floori(float(int(career["day"])-1)/7.0)
+	planner_day = clampi(day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
+	calendar_week_offset = 0
 	_show_page("CALENDAR")
 
 
@@ -4574,6 +4574,7 @@ func _calendar_clock_revision() -> int:
 	return hash([career.get("day"),Calendar.state(career).get("history",[]),Planner.state(career),planner_drafts,planner_day,calendar_week_offset,ContractData.state(career),Tournaments.state(career),Attributes.ensure(career).get("age"),Calendar.reason(career,"REST")])
 
 func _build_calendar() -> void:
+	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
 	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
 	var plan_page := _section_content("PLAN")
@@ -4632,35 +4633,38 @@ func _build_calendar() -> void:
 	calendar_faceit.name = "CalendarOpenFaceit"
 	calendar_faceit.disabled = match_busy or activity_busy
 	controls.add_child(calendar_faceit)
-	var week := _card(week_page, "WEEKLY CALENDAR", "", 0)
+	var week := _card(week_page, "КАЛЕНДАРЬ МЕСЯЦА" if ui_language=="ru" else "MONTHLY CALENDAR", "", 0)
 	var nav := HFlowContainer.new()
 	week.add_child(nav)
-	var week_min := -floori(float(int(career["day"])-1)/7.0)
-	var previous_week := _button("PREVIOUS", Callable(self,"_calendar_change_week").bind(-1), false)
-	previous_week.name = "CalendarWeekPrevious"
-	previous_week.disabled = activity_busy or match_busy or calendar_week_offset<=week_min
-	nav.add_child(previous_week)
-	var current_week := _button("TODAY", Callable(self,"_calendar_change_week").bind(0), false)
-	current_week.name = "CalendarWeekToday"
-	current_week.disabled = activity_busy or match_busy or calendar_week_offset==0
-	nav.add_child(current_week)
-	var next_week := _button("NEXT", Callable(self,"_calendar_change_week").bind(1), false)
-	next_week.name = "CalendarWeekNext"
-	next_week.disabled = activity_busy or match_busy or calendar_week_offset>=522
-	nav.add_child(next_week)
-	var week_start := 1 + floori(float(int(career["day"]) - 1) / 7.0) * 7 + calendar_week_offset * 7
+	var month_bounds := Calendar.Dates.month_bounds(int(career["day"]))
+	var current_month := _label(Calendar.Dates.month_title(int(career["day"]),ui_language),20,ACCENT,true)
+	nav.add_child(current_month)
+	var today_button := _button("TODAY", Callable(self,"_select_planner_day").bind(int(career["day"])), false)
+	today_button.name = "CalendarMonthToday"
+	today_button.disabled = activity_busy or match_busy or planner_running
+	nav.add_child(today_button)
 	var grid := GridContainer.new()
-	grid.name = "CalendarWeekGrid"
-	grid.columns = 7 if CyberDesign.width(self)>=1240.0 else (4 if CyberDesign.width(self)>=740.0 else 2)
+	grid.name = "CalendarMonthGrid"
+	grid.columns = 7 if CyberDesign.width(self)>=1040.0 else (4 if CyberDesign.width(self)>=740.0 else 2)
 	grid.add_theme_constant_override("h_separation", 6)
 	week.add_child(grid)
 	var ps := ContractData.state(career)
 	var cups := Tournaments.state(career)
-	for i in range(7):
-		var day := week_start + i
-		var tile := _card(grid, ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], "", 110)
+	var activity_counts := {}
+	for entry in s["history"]:
+		if entry is Dictionary:
+			var key := int(entry.get("day",0))
+			activity_counts[key] = int(activity_counts.get(key,0))+1
+	if grid.columns==7:
+		for blank in range(Calendar.Dates.weekday(month_bounds.x)):
+			grid.add_child(Control.new())
+	for day in range(month_bounds.x,month_bounds.y+1):
+		var tile := _card(grid, Calendar.weekday_text(day,ui_language), "", 82)
 		var day_button := _button(Calendar.display_date(day,ui_language),Callable(self,"_select_planner_day").bind(day),day==maxi(int(career["day"]),planner_day))
-		day_button.disabled = match_busy or activity_busy or day<int(career["day"])
+		day_button.name = "CalendarMonthDay%d"%day
+		day_button.disabled = match_busy or activity_busy or planner_running or day<int(career["day"])
+		if Calendar.Dates.weekday(day)>=5 and not day_button.disabled:
+			day_button.add_theme_color_override("font_color",Color("#83dcd1"))
 		tile.add_child(day_button)
 		var events := PackedStringArray()
 		if day>=int(career["day"]):
@@ -4673,6 +4677,8 @@ func _build_calendar() -> void:
 		var next_cup := int(cups["next_start"])
 		if (day >= next_cup and (day - next_cup) % Tournaments.INTERVAL < 4) or (not cups["events"].is_empty() and day >= int(cups["events"][0]["start"]) and day <= int(cups["events"][0]["start"]) + 3):
 			events.append("18:00 " + _t("CUP"))
+		if day>=int(career["day"]) and not Tournaments.Activity.regular_fixture(career,day).is_empty():
+			events.append("18:00 "+("МАТЧ КЛУБА" if ui_language=="ru" else "CLUB MATCH"))
 		if not ps["contract"].is_empty() and day == int(ps["contract"]["end"]):
 			events.append(_t("CONTRACT END"))
 		if not ps["trial"].is_empty() and day == int(ps["trial"]["expires"]):
@@ -4683,10 +4689,7 @@ func _build_calendar() -> void:
 				break
 		if day % FaceitRules.SEASON_DAYS == 0:
 			events.append(_t("SEASON END"))
-		var count := 0
-		for entry in s["history"]:
-			if entry is Dictionary:
-				count += int(int(entry.get("day",0)) == day)
+		var count := int(activity_counts.get(day,0))
 		if count > 0:
 			events.append("%d %s" % [count, _t("ACTIVITIES")])
 		if events.is_empty():

@@ -6,7 +6,8 @@ const MECHANICS = ["aim", "reaction", "spray", "movement", "crosshair"]
 const MENTAL = ["game_sense", "positioning", "utility", "communication", "clutch"]
 const ROLES = ["RIFLER", "ENTRY", "SUPPORT", "AWP", "IGL"]
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-const EPOCH := 1767571200
+const Dates = preload("res://scripts/career_dates.gd")
+const EPOCH := Dates.EPOCH
 const START_AGE := 16
 const MAX_OVR := 99.0
 const YEAR_DAYS := 365.2425
@@ -605,7 +606,7 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 	var preserved := data.duplicate(true)
 	var birth_day := 1 - roundi(START_AGE * YEAR_DAYS)
 	if player:
-		birth_day = 1 + roundi(float(Time.get_unix_time_from_datetime_dict({"year": 2010, "month": 1, "day": 5, "hour": 0, "minute": 0, "second": 0}) - EPOCH) / 86400.0)
+		birth_day = 1 + roundi(float(Time.get_unix_time_from_datetime_dict({"year": 2010, "month": 12, "day": 1, "hour": 0, "minute": 0, "second": 0}) - EPOCH) / 86400.0)
 	else:
 		var old_age := clampi(int(data.get("age", 21)), 16, 40)
 		var life: Dictionary = profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
@@ -645,7 +646,7 @@ static func _apply_reference_birth(data: Dictionary, profile: Dictionary, identi
 	if not Birthdays.DATES.has(id):
 		return
 	var reference := str(Birthdays.DATES[id])
-	if str(data.get("birth_reference_v1","")) == reference:
+	if str(data.get("birth_reference_v1","")) == reference and int(data["birth_day"])==Birthdays.birth_day(id,EPOCH):
 		return
 	data["birth_reference_v1"] = reference
 	data["birth_reference_quality"] = "ESTIMATED AGE" if id in Birthdays.ESTIMATED else "PUBLIC BIRTH DATE"

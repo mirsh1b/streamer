@@ -3,7 +3,8 @@ const Memories = preload("res://scripts/career_memories.gd")
 
 # Awards use completed official cups only, not Elo, training, trial maps or
 # repeatable friendlies. All data belongs to the individual career save.
-const EPOCH := 1767571200
+const Dates = preload("res://scripts/career_dates.gd")
+const EPOCH := Dates.EPOCH
 const MIN_MAPS := 12
 const MIN_EVENTS := 3
 const TIER_WEIGHT := {"T3": 1.0, "T2": 1.35, "T1": 1.75}
