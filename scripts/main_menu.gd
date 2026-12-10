@@ -544,7 +544,7 @@ func _build_create() -> void:
 		creation_role = str(RoleChoice.ROLES[index])
 		role_description.text = RoleChoice.description(creation_role,ru))
 	form.add_child(_label("ПОРТРЕТ ПЕРСОНАЖА" if ru else "CHARACTER PORTRAIT",15,LIME))
-	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100)
+	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100, Color("#ff605c"))
 	var start := _button("START CAREER   →", _create_from_input, true)
 	start.name = "MenuCreateConfirm"
 	start.disabled = true

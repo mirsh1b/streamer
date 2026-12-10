@@ -259,7 +259,7 @@ func _build_create() -> void:
 		creation_role = str(RoleChoice.ROLES[index])
 		role_description.text = RoleChoice.description(creation_role,ru))
 	form.add_child(_label(_local("ПОРТРЕТ ПЕРСОНАЖА","CHARACTER PORTRAIT"),15,HOT,true))
-	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100)
+	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100, Color("#ff605c"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	form.add_child(row)
