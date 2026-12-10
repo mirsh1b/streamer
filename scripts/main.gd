@@ -153,9 +153,10 @@ var clock_toggle_buttons: Array[Button] = []
 var clock_speed_buttons: Array[Button] = []
 var clock_sleep_buttons: Array[Button] = []
 var clock_accumulator := 0.0
-var clock_save_minutes := 0
-var clock_save_pending := 0
-var clock_pause_save_frame := -1
+const AUTOSAVE_INTERVAL_MS := 5 * 60 * 1000
+var next_autosave_ms := 0
+var close_requested := false
+var closing_career := false
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
@@ -325,6 +326,7 @@ func _ready() -> void:
 		return
 	startup_stage = "Ready"
 	startup_complete = true
+	next_autosave_ms = Time.get_ticks_msec() + AUTOSAVE_INTERVAL_MS
 	SaveManager.save_finished.connect(_on_save_finished)
 	_refresh_clock()
 	print("Career ready: ", career.get("player_name", ""), " day ", career.get("day", 1))
@@ -991,6 +993,9 @@ func _return_to_menu() -> void:
 		add_child(notice)
 		notice.popup_centered()
 		return
+	if is_instance_valid(browser_shell):
+		browser_shell.flush_memory()
+	closing_career = true
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 
@@ -1453,7 +1458,7 @@ func _open_analysis_dm(report: Dictionary) -> void:
 	dm_tab = "SERVERS"
 	dm_weapon = "AK-47"
 	dm_style = "TAP"
-	if not SaveManager.save_career(career):
+	if not SaveManager.stage_career(career):
 		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
 	_show_page("CYBERSHOKE")
 
@@ -2599,7 +2604,7 @@ func _match_friend_action(id: String) -> void:
 	social_notice = message
 	match_friend_notice = str(profile.get("name",id)) + " · " + _t(message)
 	# The running match commits once at completion; don't save a partial match.
-	if not match_busy and not SaveManager.queue_social_save(career):
+	if not match_busy and not SaveManager.stage_career(career):
 		match_friend_notice += " · " + _t("SAVE FAILED")
 	_refresh_match_friend_buttons()
 
@@ -2681,7 +2686,7 @@ func _finish_match(result: Dictionary) -> void:
 	section_preferences["MATCH"]="BOARD"
 	pending_lobby = {}
 	room_round = result["rounds"].size()
-	var saved: bool = SaveManager.save_career(career)
+	var saved: bool = SaveManager.stage_career(career)
 	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
 	if not saved:
 		match_status += "  |  Save failed. Progress is only in memory."
@@ -3212,7 +3217,7 @@ func _career_action(action: String, tag: String = "") -> void:
 			ProCareer.decline(career)
 		"renew":
 			ProCareer.renew(career)
-	var saved := SaveManager.save_career(career)
+	var saved := SaveManager.stage_career(career)
 	_show_page("CAREER")
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
@@ -3401,7 +3406,7 @@ func _open_role_choice(required: bool = false) -> void:
 		var confirmed: bool = not RoleChoice.needs_choice(career)
 		if not RoleChoice.choose(career,RoleChoice.selected(picker)): return
 		Roles.player_data(career)
-		if not SaveManager.save_career(career):
+		if not SaveManager.stage_career(career):
 			career["preferred_role"] = previous
 			career["role_choice_confirmed"] = confirmed
 			notice.text = "Не удалось сохранить. Повтори попытку." if ru else "Save failed. Try again."
@@ -3426,7 +3431,7 @@ func _set_preferred_role(role: String) -> void:
 	if match_busy or activity_busy or planner_running or not RoleChoice.choose(career,role):
 		return
 	Roles.player_data(career)
-	var saved: bool = SaveManager.save_career(career)
+	var saved: bool = SaveManager.stage_career(career)
 	_show_page(active_page)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — role preference is only in memory.", 12, RED, true))
@@ -3457,7 +3462,7 @@ func _mail_refresh() -> void:
 	page_scroll.set_deferred("scroll_vertical",0)
 
 func _mail_save() -> void:
-	if not SaveManager.queue_social_save(career):
+	if not SaveManager.stage_career(career):
 		mail_notice = "Не удалось поставить сохранение в очередь." if ui_language=="ru" else "Could not queue save."
 
 func _mail_open(id: int) -> void:
@@ -3525,9 +3530,9 @@ func _mail_action(action: String,id: int) -> void:
 		if ok:
 			m["status"]="ACCEPTED" if action=="accept" else "DECLINED"
 			m["read"]=true
-			mail_notice="Решение сохранено." if ui_language=="ru" else "Decision recorded."
+			mail_notice="Решение принято." if ui_language=="ru" else "Decision recorded."
 			PlayerMail.sync(career)
-			if not SaveManager.save_career(career):
+			if not SaveManager.stage_career(career):
 				mail_notice="Ошибка сохранения — решение только в памяти." if ui_language=="ru" else "Save failed — decision only in memory."
 			elif joined_mix:
 				faceit_tab="PLAY"
@@ -3632,7 +3637,7 @@ func _enter_qualification() -> void:
 		_save_faceit_social()
 
 func _save_faceit_social() -> void:
-	var saved: bool = SaveManager.queue_social_save(career)
+	var saved: bool = SaveManager.stage_career(career)
 	_show_page(active_page)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
@@ -3898,75 +3903,90 @@ func _set_clock_speed(speed: float) -> void:
 	_refresh_time_controls()
 
 
-func _on_save_finished(path: String, success: bool) -> void:
-	if path != SaveManager.save_path:
-		return
-	if success:
-		clock_save_minutes = maxi(0,clock_save_minutes-clock_save_pending)
-	else:
-		clock_save_minutes = maxi(60,clock_save_minutes)
-	clock_save_pending = 0
-	if startup_complete:
+func _on_save_finished(path: String, _success: bool) -> void:
+	if path == SaveManager.save_path and startup_complete and not closing_career:
 		_refresh_time_controls()
 
-func _queue_clock_save() -> void:
-	if clock_save_pending == 0 and SaveManager.queue_autosave(career):
-		clock_save_pending = clock_save_minutes
+
+# Monotonic wall time, independent of game clock speed or pause. Called only
+# at settled transaction boundaries. A busy writer or failed write is retried.
+func _periodic_checkpoint() -> void:
+	if not startup_complete or career.is_empty() or closing_career or close_requested:
+		return
+	var now := Time.get_ticks_msec()
+	if now < next_autosave_ms and not SaveManager.retry_due():
+		return
+	if SaveManager.queue_autosave(career):
+		next_autosave_ms = now + AUTOSAVE_INTERVAL_MS
+		if is_instance_valid(browser_shell):
+			browser_shell.flush_memory()
+
 
 func _exit_tree() -> void:
 	Chronicle.clear_index()
 
 func prepare_close() -> bool:
-	if not startup_complete or career.is_empty():
+	if not startup_complete or career.is_empty() or closing_career:
 		return true
-	if not match_busy and not activity_busy and not planner_running:
-		clock_running = false
-		clock_accumulator = 0.0
-		if SaveManager.save_career(career):
-			return true
+	clock_running = false
+	clock_accumulator = 0.0
+	# A queue search can be cancelled safely; a live result must settle first.
+	if match_busy and not room_open:
+		_cancel_search()
+	if match_busy or activity_busy or planner_running:
+		close_requested = true
+		if planner_running:
+			planner_cancel = true
+		if activity_name == "DEATHMATCH":
+			dm_stop = true
+		if _playing_room():
+			room_paused = false
+		if find_child("CareerCloseNotice",false,false) == null:
+			var pending := AcceptDialog.new()
+			pending.name = "CareerCloseNotice"
+			pending.title = "Выход из игры" if ui_language=="ru" else "Exiting game"
+			pending.dialog_text = "Игра сохранится и закроется после завершения текущей активности. Если требуется выбор, сделай его." if ui_language=="ru" else "The game will save and close after the current activity. Complete any required choices."
+			pending.confirmed.connect(pending.queue_free)
+			pending.canceled.connect(pending.queue_free)
+			add_child(pending)
+			pending.popup_centered()
+		return false
+	close_requested = false
+	closing_career = true
+	if SaveManager.save_career(career):
+		if is_instance_valid(browser_shell):
+			browser_shell.flush_memory()
+		return true
+	closing_career = false
 	if find_child("CareerCloseNotice",false,false) == null:
 		var notice := AcceptDialog.new()
 		notice.name = "CareerCloseNotice"
-		notice.title = _t("SAVE FAILED") if not match_busy and not activity_busy and not planner_running else _t("MATCH IN PROGRESS")
-		notice.dialog_text = ("Заверши текущую активность перед выходом." if ui_language=="ru" else "Finish the current activity before quitting.") if match_busy or activity_busy or planner_running else _t("Career could not be saved. Stay here and retry.")
+		notice.title = _t("SAVE FAILED")
+		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)
 		notice.popup_centered()
 	return false
 
-func _pause_clock(save: bool = true) -> void:
+
+func _pause_clock(_save: bool = true) -> void:
 	clock_running = false
 	clock_accumulator = 0.0
 	_refresh_clock()
-	# The button must not wait for a disk write or even the deep snapshot copy.
-	# Give the paused controls a frame to paint, then queue the latest state.
-	# Explicit save/close/slot changes still drain writes synchronously.
-	if save and clock_pause_save_frame < 0:
-		clock_pause_save_frame = Engine.get_process_frames() + 2
-
-
-func _flush_pause_save() -> void:
-	if clock_pause_save_frame < 0 or Engine.get_process_frames() < clock_pause_save_frame:
-		return
-	# Never snapshot a half-settled match, sleep, or planner transaction.
-	if match_busy or activity_busy or planner_running:
-		return
-	clock_pause_save_frame = -1
-	if SaveManager.queue_social_save(career):
-		clock_save_minutes = 0
-		clock_save_pending = 0
-	else:
-		clock_save_minutes = maxi(60,clock_save_minutes)
 
 
 func _process(delta: float) -> void:
 	if not startup_complete or career.is_empty():
 		return
-	_flush_pause_save()
-	# A paused career or an open role dialog must not suppress disk recovery.
-	if not match_busy and not activity_busy and not planner_running and SaveManager.retry_due():
-		_queue_clock_save()
+	if closing_career:
+		return
+	if not match_busy and not activity_busy and not planner_running:
+		if close_requested:
+			# Re-enter the shared OS-close path only once the active work settled.
+			get_node("/root/Soundtrack").call("request_quit")
+			return
+		_periodic_checkpoint()
 	if match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
 		return
 	if not clock_running:
@@ -3999,11 +4019,8 @@ func _process(delta: float) -> void:
 	_advance_clock(step)
 	var now := int(Calendar.state(career)["minute"])
 	var after := (int(career["day"]) - 1) * 1440 + now
-	clock_save_minutes += maxi(0, after - before)
 	if now >= Calendar.NIGHT or now < Calendar.MORNING:
 		_pause_clock()
-	elif clock_save_minutes >= 60 and (not SaveManager.has_save_failure() or SaveManager.retry_due()):
-		_queue_clock_save()
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM", "NEWS"]:
 			# Do not rebuild controls in the simulation/save frame. Deferred
@@ -4055,7 +4072,7 @@ func _finish_activity() -> void:
 	activity_busy = false
 	activity_name = ""
 	activity_progress = 0
-	var saved := SaveManager.save_career(career)
+	var saved := SaveManager.stage_career(career)
 	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
 	activity_return_page = ""
 	_show_page(destination)
@@ -4171,7 +4188,7 @@ func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
 	_pause_clock(false)
 	Planner.set_plan(career,day,plan,weekly)
 	planner_drafts.erase(str(day))
-	var saved := SaveManager.save_career(career)
+	var saved := SaveManager.stage_career(career)
 	_show_page("CALENDAR")
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
@@ -4183,7 +4200,7 @@ func _clear_planner_day(day: int) -> void:
 	_pause_clock(false)
 	Planner.clear_date(career,day)
 	planner_drafts.erase(str(day))
-	var saved := SaveManager.save_career(career)
+	var saved := SaveManager.stage_career(career)
 	_show_page("CALENDAR")
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
@@ -4261,7 +4278,6 @@ func _simulate_calendar_days() -> void:
 	planner_start_day = int(career["day"])
 	planner_target_day = target
 	planner_step_name = ""
-	var saved_day := int(career["day"])
 	_show_page("CALENDAR")
 	await get_tree().process_frame
 	while int(career["day"])<target and not planner_cancel:
@@ -4271,14 +4287,10 @@ func _simulate_calendar_days() -> void:
 			planner_cancel = true
 			break
 		activity_progress = clampi(roundi(100.0*float(int(career["day"])-int(before["day"]))/float(days)),0,100)
-		if int(career["day"])!=saved_day:
-			saved_day = int(career["day"])
+		# A planner step is fully settled: checkpoint only if the wall-clock timer is due.
+		if Time.get_ticks_msec() >= next_autosave_ms or SaveManager.retry_due():
 			Planner.report(career,before,days,true)
-			# Let the progress indicator paint before serializing a large career.
-			_refresh_clock()
-			await get_tree().process_frame
-			if not SaveManager.save_career(career):
-				planner_cancel = true
+			_periodic_checkpoint()
 		_refresh_clock()
 		await get_tree().process_frame
 	Planner.report(career,before,days,int(career["day"])<target)
@@ -4457,7 +4469,7 @@ func _toggle_live_follow(id: String) -> void:
 	if match_busy or activity_busy:
 		return
 	live_world.toggle_follow(career,id)
-	if not SaveManager.save_career(career):
+	if not SaveManager.stage_career(career):
 		social_notice = "SAVE FAILED — progress is only in memory."
 	_show_page(active_page)
 
@@ -4617,7 +4629,7 @@ func _faceit_transition(action: String, value: String = "", pin: String = "") ->
 	if _faceit_account_busy():
 		return
 	var deleting_active := action == "delete" and FaceitAccounts.active_id(career) == value
-	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "save_career"))
+	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "stage_career"))
 	if status == "OK":
 		if action == "delete":
 			var notice := FaceitPortal.words(self,"Account permanently deleted.","Аккаунт удалён.")
@@ -4705,7 +4717,7 @@ func _faceit_pin_input(old_pin: LineEdit, new_pin: LineEdit) -> void:
 	var ok := FaceitAccounts.set_local_pin(career,old_pin.text,new_pin.text)
 	if ok:
 		social_notice = FaceitPortal.words(self,"Local PIN updated.","Локальный PIN обновлён.")
-		if not SaveManager.save_career(career):
+		if not SaveManager.stage_career(career):
 			social_notice = "SAVE FAILED — progress is only in memory."
 	else:
 		social_notice = FaceitPortal.words(self,"Incorrect current PIN or invalid new PIN.","Неверный текущий PIN или недопустимый новый PIN.")
@@ -4716,7 +4728,7 @@ func _faceit_set_avatar(choice: int) -> void:
 	if match_busy or activity_busy or room_open:
 		return
 	if FaceitAccounts.set_avatar(career,choice):
-		if not SaveManager.save_career(career):
+		if not SaveManager.stage_career(career):
 			social_notice = "SAVE FAILED — progress is only in memory."
 		_show_page("PROFILE" if active_page=="PROFILE" else "FACEIT")
 
@@ -5158,7 +5170,7 @@ func _dm_buy(plan: String) -> void:
 		return
 	if DM.buy(career,plan):
 		dm_notice = "Подписка активирована" if ui_language=="ru" else "Subscription activated"
-		if not SaveManager.save_career(career):
+		if not SaveManager.stage_career(career):
 			dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
 	else:
 		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or unavailable plan"
@@ -5168,7 +5180,7 @@ func _dm_alerts(enabled: bool) -> void:
 	if activity_busy or match_busy or DM.tier(career)!="ELITE":
 		return
 	DM.state(career)["pro_alerts"] = enabled
-	if not SaveManager.save_career(career):
+	if not SaveManager.stage_career(career):
 		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
 
 func _dm_leave() -> void:
@@ -5214,6 +5226,7 @@ func _dm_enter(pro: bool = false) -> void:
 			break
 		await _advance_clock(DM.STEP,false,[],true)
 		wait_minutes += DM.STEP
+		_periodic_checkpoint()
 		dm_notice = ("В очереди %d мин. · %s" if ui_language=="ru" else "Queued %d min · %s")%[wait_minutes,DM.tier(career)]
 		DMUI.refresh(self)
 		if DM.can_join(career,dm_server):
@@ -5224,16 +5237,13 @@ func _dm_enter(pro: bool = false) -> void:
 	if joined:
 		dm_notice = ""
 		_show_page("CYBERSHOKE")
-		var last_save := 0
 		while not dm_stop and DM.reason(career).is_empty():
 			await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
 			if dm_stop or not DM.train_step(career):
 				break
 			await _advance_clock(DM.STEP,true,[],true)
-			var minutes := int(DM.state(career)["session"]["minutes"])
-			if minutes-last_save>=15:
-				if SaveManager.queue_autosave(career):
-					last_save = minutes
+			# DM.recover can restore completed training steps, never partial steps.
+			_periodic_checkpoint()
 			DMUI.refresh(self)
 		var why := DM.reason(career)
 		DM.finish(career)
@@ -5244,6 +5254,6 @@ func _dm_enter(pro: bool = false) -> void:
 	activity_busy = false
 	activity_name = ""
 	activity_progress = 0
-	if not SaveManager.save_career(career):
+	if not SaveManager.stage_career(career):
 		dm_notice += " · " + ("Ошибка сохранения" if ui_language=="ru" else "Save failed")
 	_show_page("CYBERSHOKE")
