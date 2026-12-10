@@ -57,6 +57,33 @@ static func demand(day: int) -> int:
 	var month:=int(Dates.date(maxi(1,day))["month"])
 	return 115 if month in [6,7,8,12] else 90 if month in [5,9] else 100
 
+# Capture the already-evaluated queue result only once per worker/tick.
+# Store counts, never individual round or minute logs.
+static func active_queue_contracts(c: Dictionary,day: int) -> Dictionary:
+	var s: Dictionary=c.get("darknet_service",{})
+	var result: Dictionary={}
+	for id in s.get("npc_active",{}):
+		var row: Dictionary=s["npc_active"][id]
+		if int(row.get("ready_day",0))>0 or day>int(row.get("deadline",0)): continue
+		result[str(id)]=row
+		var helper:=str(row.get("helper",""))
+		if not helper.is_empty(): result[helper]=row
+	var human: Dictionary=s.get("active",{})
+	var partner:=str(human.get("helper",""))
+	if not partner.is_empty() and int(human.get("ready_day",0))==0 and day<=int(human.get("deadline",0)):
+		result[partner]=human
+	return result
+
+static func observe(row: Dictionary,worker: String,tick: int,reason: String,channel: String="queue") -> void:
+	if row.is_empty() or reason.is_empty(): return
+	var last: Dictionary=row.get(channel+"_last_tick",{})
+	if int(last.get(worker,-1))>=tick: return
+	last[worker]=tick
+	var counts: Dictionary=row.get(channel+"_samples",{})
+	counts[reason]=int(counts.get(reason,0))+1
+	row[channel+"_last_tick"]=last
+	row[channel+"_samples"]=counts
+
 static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 	var s: Dictionary=c.get("darknet_service",{})
 	var jobs: Dictionary=s.get("npc_active",{})

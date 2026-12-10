@@ -146,6 +146,14 @@ static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
 	if row.has("estimated_maps"):
 		data["forecast_orders"]=int(data["forecast_orders"])+1
 		data["forecast_maps"]=int(data["forecast_maps"])+int(row["estimated_maps"])
+	var samples: Dictionary=data.get("queue_samples",{})
+	for reason_key in row.get("queue_samples",{}):
+		samples[reason_key]=int(samples.get(reason_key,0))+int(row["queue_samples"][reason_key])
+	data["queue_samples"]=samples
+	var planner: Dictionary=data.get("planner_samples",{})
+	for reason_key in row.get("planner_samples",{}):
+		planner[reason_key]=int(planner.get(reason_key,0))+int(row["planner_samples"][reason_key])
+	data["planner_samples"]=planner
 	all[bucket]=data
 	s["outcome_diagnostics"]=all
 
@@ -233,20 +241,20 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 # Forecast the existing physical-person calendar, not a separate worker quota.
 # This is an upper bound: future fatigue, fixtures, queue delays and opponents
 # can reduce it. Current day is included only through its remaining allowance.
-static func npc_capacity(p: Dictionary,day: int,days: int=28) -> Array:
+static func npc_capacity(c: Dictionary,p: Dictionary,day: int,days: int=28) -> Array:
 	var result: Array=[0]
 	var weekly:=Activity.weekly_limit(p)
-	var used: Dictionary={}
+	var used: Dictionary={Activity.week(day):Activity.week_count(p,day)}
 	for offset in range(days+1):
 		var at:=day+offset
 		var wk:=Activity.week(at)
-		var taken:=int(used.get(wk,Activity.week_count(p,at) if wk==Activity.week(day) else 0))
+		var taken:=int(used.get(wk,0))
 		var daily:=0
-		if not Activity.personal_day_off(p,at):
-			var window:=Activity.schedule(p,at)
-			var minutes:=posmod(window.y-window.x,1440)
-			daily=mini(Activity.daily_limit(p,at),floori(float(minutes)/90.0))
-		if offset==0: daily=maxi(0,daily-Activity.count(p,at))
+		if not Activity.personal_day_off(p,at) and Activity.commitment(c,p,at,0,true).is_empty() and Activity.rating_reaction(p,at)!="REST":
+			var minutes:=Activity.forecast_ranked_minutes(p,at,int(c.get("calendar",{}).get("minute",0)) if offset==0 else 0)
+			var quota:=Activity.daily_limit(p,at)
+			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
+			daily=mini(quota,floori(float(minutes)/90.0))
 		var count:=mini(daily,maxi(0,weekly-taken))
 		used[wk]=taken+count
 		result.append(int(result[-1])+count)
@@ -282,7 +290,7 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
 		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(p,day)})
+		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day)})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
@@ -301,6 +309,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			if score<0: continue
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
 			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]))
+			if str(worker["id"])!="you" and capacity>=0 and capacity<MIN_MAPS: continue
 			row["estimated_maps"]=needed
 			row["scheduled_maps"]=capacity
 			row["score"]=score-2.0*float(row["extra_days"])-Policy.schedule_penalty(needed,capacity)
@@ -466,12 +475,12 @@ static func player_tariff(c: Dictionary) -> int:
 	var s:=state(c)
 	return Work.tariff(Policy.tariff("you",elo,int(s["completed"]),int(s["cancelled"])),"you",Work.profile(s,"you"))
 
-static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false) -> Dictionary:
+static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false,curve: Array=[]) -> Dictionary:
 	var day:=int(c.get("day",1))
 	var result:=Policy.contract_terms(price(int(job["start"]),int(job["target"])),player_tariff(c),job,day,flexible)
 	if result.is_empty(): return result
 	result["estimated_maps"]=Policy.estimated_maps(job,int(Accounts.primary(c,"elo",650)))
-	result["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(result["due"]))
+	result["scheduled_maps"]=bid_capacity(player_capacity(c,day) if curve.is_empty() else curve,day,int(result["due"]))
 	return result
 
 static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
@@ -819,7 +828,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["deadline"]=terms["due"]
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
-	active["scheduled_maps"]=bid_capacity(npc_capacity(person,day),day,int(terms["due"]))
+	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {})

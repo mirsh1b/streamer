@@ -117,6 +117,10 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	for id in cooldown.keys():
 		if int(cooldown[id])<=now: cooldown.erase(id)
 	var seen := {}
+	var contracts:=DarknetWork.active_queue_contracts(c,day)
+	var observations: Dictionary={}
+	for worker in contracts:
+		if busy.has(worker): observations[worker]="RESERVED_OR_PLAYING"
 	var slice_started := Time.get_ticks_usec()
 	for person in c.get("faceit_players",[]):
 		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
@@ -129,27 +133,39 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			profile["population_checks"] = int(profile.get("population_checks",0))+1
 		var existing := entries.has(id)
 		var banned := Moderation.banned(c,id,day)
+		var tracked:=contracts.has(id)
 		# Existing queue members and cooldowns still receive the full availability
 		# check. New candidates first pass the deterministic, cheaper intent gate.
 		if existing or cooldown.has(id):
+			var availability: String=""
 			if banned:
 				if existing: _leave_owner(s,id,now)
-			elif not Activity.can_play(c,person,day,minute):
-				if existing: _leave_owner(s,id,now)
+				if tracked: observations[id]="BANNED"
 			else:
-				if profile_enabled:
-					profile["availability_checks"] = int(profile.get("availability_checks",0))+1
+				availability=Activity.ranked_status(c,person,day,minute) if tracked else ("ONLINE" if Activity.can_play(c,person,day,minute) else "BLOCKED")
+				if availability!="ONLINE":
+					if existing: _leave_owner(s,id,now)
+					if tracked: observations[id]=availability
+				else:
+					if profile_enabled:
+						profile["availability_checks"] = int(profile.get("availability_checks",0))+1
+					if tracked: observations[id]="QUEUE_WAIT" if existing else "COOLDOWN"
 			continue
 		if banned or bool(person.get("faceit_no_account",false)):
+			if tracked: observations[id]="BANNED" if banned else "NO_ACCOUNT"
 			continue
 		if profile_enabled:
 			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
 		if not Activity.wants_ranked(person,day,minute) and not DarknetWork.wants_work(c,id,day,minute):
+			if tracked: observations[id]="NO_INTENT"
 			continue
 		if profile_enabled:
 			profile["availability_checks"] = int(profile.get("availability_checks",0))+1
-		if not Activity.can_play(c,person,day,minute):
+		var status:=Activity.ranked_status(c,person,day,minute) if tracked else ("ONLINE" if Activity.can_play(c,person,day,minute) else "BLOCKED")
+		if status!="ONLINE":
+			if tracked: observations[id]=status
 			continue
+		if tracked: observations[id]="QUEUE_JOIN"
 		var patience := 18+posmod(("%s/%d/patience" % [id,tick]).hash(),43)
 		entries[id] = {"since":now,"until":now+patience}
 		s["joined"] = int(s["joined"])+1
@@ -160,8 +176,12 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		if latest != original:
 			# A user action may have changed reservations while yielding.
 			refresh(c,day,minute,busy_ids,excluded,null,profile)
+			return
 		else:
 			latest.assign(s)
+	# Only publish observations for the queue refresh that actually committed.
+	for id in observations:
+		DarknetWork.observe(contracts[id],str(id),tick,str(observations[id]))
 
 # Each invitation is resolved once. The nonce is stored, so reopening a UI
 # cannot reroll the same offer. Human-party members already agreed to queue.

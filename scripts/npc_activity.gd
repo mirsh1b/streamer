@@ -443,6 +443,40 @@ static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 		_:
 			return Vector2i(clampi((10+personal_roll(p,"day-start",7))*60+drift-free_time,8*60,18*60),clampi((22*60 if kind in ["CASUAL","VETERAN"] else 1350)+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 
+# Forecast of scheduled minutes only: no queue, energy or future result
+# is generated here. Use the same current and previous overnight windows.
+static func forecast_ranked_minutes(p: Dictionary,day: int,from_minute: int=0) -> int:
+	var window:=schedule(p,day)
+	var previous:=schedule(p,maxi(1,day-1))
+	var intervals: Array=[]
+	if previous.x>previous.y:
+		intervals.append(Vector2i(0,previous.y))
+	intervals.append(Vector2i(window.x,1440 if window.x>window.y else window.y))
+	var kind:=category(p)
+	var block_start:=0
+	var block_end:=0
+	var starter:=day==1 and str(p.get("id","")) in STARTER_IDS and kind not in PRO_KINDS
+	if not starter and not weekend(day) and not Athlete.is_athlete(p):
+		if kind=="STUDENT":
+			block_start=8*60
+			block_end=15*60
+		elif kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
+			block_start=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
+			block_end=block_start+8*60
+	var total:=0
+	for span in intervals:
+		var low:=maxi(int(span.x),from_minute)
+		var high:=int(span.y)
+		total+=maxi(0,high-low)-maxi(0,mini(high,block_end)-maxi(low,block_start))
+	return maxi(0,total)
+
+# Expose the exact existing gate for contract telemetry; do not make a
+# second availability decision or change any player's eligibility.
+static func ranked_status(c: Dictionary,p: Dictionary,day: int,minute: int) -> String:
+	if bool(p.get("faceit_no_account",false)): return "NO_ACCOUNT"
+	if dm_busy(c,str(p.get("id","")),day,minute): return "DEATHMATCH"
+	return routine_status(c,p,day,minute)
+
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
 	var previous := schedule(p,day-1) if day>1 else window

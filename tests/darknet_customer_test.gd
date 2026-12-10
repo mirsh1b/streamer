@@ -72,6 +72,20 @@ func _initialize()->void:
 	assert(int(Service.customer_order(c)["deadline"])==int(bids[0]["due"]))
 	assert(Service.close_npc(c,chosen,1,true))
 	assert(c["pro_career"]["balance"]==200)
+	# Waiting for an executor cannot consume the agreed working term.
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	assert(Service.post_customer(c,uid,750,1,130,true))
+	c["day"]=10
+	var later:=Service.customer_bids(c)
+	assert(not later.is_empty())
+	var late: Dictionary=later[0]
+	var late_id:=str(late["id"])
+	assert(Service.customer_action(c,"choose",late_id,int(bool(late["flexible"])),_persist))
+	assert(int(Service.customer_order(c)["deadline"])==10+int(Service.customer_order(c)["term"])+int(late["extra_days"]))
+	assert(Service.close_npc(c,late_id,10,true))
+	assert(c["pro_career"]["balance"]==200)
+	assert(Service.state(c)["outcome_diagnostics"]["npc"]["reasons"]["CANCELLED"]==1)
 	# A funded NPC order is not charged twice when the hero accepts it.
 	c=fixture()
 	var client:="npc_1300"

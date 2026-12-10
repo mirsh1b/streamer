@@ -535,11 +535,12 @@ func _boost() -> void:
 	if Service.player_tier(c)=="T1": _label(box,trn("Игроки TIER 1 не выполняют заказы DARKNET.","TIER 1 players cannot take DARKNET jobs."),13,RED)
 	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
 	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
+	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
 	for row in rows:
 		var line := _flow(box)
 		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
-		var regular:=Service.player_offer(c,row)
-		var flexible:=Service.player_offer(c,row,true)
+		var regular:=Service.player_offer(c,row,false,curve)
+		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
 			_label(box,trn("По плану: %d матчей · ориентир %d · лимит не гарантирует результат","Planned: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
 		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))

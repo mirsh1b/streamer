@@ -49,11 +49,16 @@ func _trade_day(day: int)->void:
 					purchased+=1
 					return
 			Service.customer_action(c,"cancel","",0,Callable(saver,"stage_career"))
-	for job in Service.offers(c):
-		bids+=1
-		if Service.compete(c,str(job["id"])) or Service.compete(c,str(job["id"]),true):
-			accepted+=1
-			break
+	var jobs:=Service.offers(c)
+	# One real bid decision per day; no repeated expensive rescans or rerolls.
+	var elo:=int(Accounts.primary(c,"elo",650))
+	jobs=jobs.filter(func(j):return str(j["kind"])=="DEBOOST" or elo>=int(j["target"])+100)
+	if jobs.is_empty(): return
+	jobs.sort_custom(func(a,b):return Service.Policy.estimated_maps(a,elo)<Service.Policy.estimated_maps(b,elo))
+	bids+=1
+	var job: Dictionary=jobs[0]
+	if Service.compete(c,str(job["id"])):
+		accepted+=1
 
 func checkpoint(elapsed: int)->void:
 	var s:=Service.state(c)
@@ -94,9 +99,10 @@ func _run()->void:
 		if day!=last:
 			last=day
 			_trade_day(day)
-		var before:=Clock.stamp(c)
+		var before: int=(day-1)*1440+int(Clock.state(c)["minute"])
 		await Planner.step(c,Callable(self,"advance"))
-		assert(Clock.stamp(c)>before)
+		var after: int=(int(c["day"])-1)*1440+int(Clock.state(c)["minute"])
+		assert(after>before)
 		steps+=1
 		assert(steps<=days*120)
 		var elapsed:=int(c["day"])-first

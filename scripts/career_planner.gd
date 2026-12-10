@@ -153,6 +153,12 @@ static func _rest(c: Dictionary, advance: Callable) -> void:
 
 # Advance one bounded activity or wait. All mutations run on the main thread.
 # The same calendar, match engine, settlement and training paths are used manually.
+static func _contract_observe(c: Dictionary,reason: String) -> void:
+	var service: Dictionary=c.get("darknet_service",{}).get("active",{})
+	if service.is_empty() or Accounts.active_id(c)!=str(service.get("slot","")) or int(service.get("ready_day",0))>0: return
+	var history=load("res://scripts/darknet_work_history.gd")
+	history.observe(service,"you",(int(c.get("day",1))-1)*1440+int(Calendar.state(c)["minute"]),reason,"planner")
+
 static func step(c: Dictionary, advance: Callable) -> String:
 	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
 	if not service.is_empty() and (int(c.get("day",1))>int(service.get("deadline",0)) or Calendar.Moderation.banned(c,"you") or str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1"):
@@ -198,6 +204,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 		var cost := Calendar.TRAIN_ENERGY if kind=="TRAINING" else Calendar.MATCH_ENERGY
 		var duration := Calendar.TRAIN_MINUTES if kind=="TRAINING" else Calendar.MATCH_RESERVE
 		var reason := Calendar.reason(c,kind)
+		if kind=="FACEIT" and not reason.is_empty(): _contract_observe(c,reason)
 		var enough := int(s["energy"]) >= cost + reserve * Calendar.MATCH_ENERGY
 		var is_match := kind=="FACEIT"
 		var fatigue := float(Form.ensure(c)["fatigue"])
@@ -225,6 +232,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 					if Rules.available(c,helper,day,minute) and Rules.request_party(c,helper,true,World.live_ids(c).has(Accounts.owner_id(helper)),false)=="PARTY INVITATION ACCEPTED":
 						party=[helper]
 					else:
+						_contract_observe(c,"PARTNER_UNAVAILABLE")
 						await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 						return "WAIT"
 				var social := Rules.social(c)
@@ -252,6 +260,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
 				# No viable lobby: don't charge energy or invent a result.
+				_contract_observe(c,"NO_LOBBY")
 				await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 				return "WAIT"
 		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0) and int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES)):

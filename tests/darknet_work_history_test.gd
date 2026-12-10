@@ -25,5 +25,13 @@ func _initialize()->void:
 	assert(W.customer(s,"client")["repeat_worker"]==1 and W.customer(s,"client")["repeated"]==1)
 	W.note_customer(s,"client","npc_1",60,"BANNED")
 	assert(W.customer(s,"client")["preferred"]=="" and W.customer(s,"client")["next_day"]==144)
+	var observed: Dictionary={"id":"job","deadline":20}
+	W.observe(observed,"npc_1",10,"AT WORK")
+	W.observe(observed,"npc_1",10,"RECOVERING")
+	W.observe(observed,"npc_2",10,"RECOVERING")
+	W.observe(observed,"npc_1",11,"QUEUE_WAIT")
+	assert(observed["queue_samples"]=={"AT WORK":1,"RECOVERING":1,"QUEUE_WAIT":1})
+	W.observe(observed,"you",50,"NO_LOBBY","planner")
+	assert(observed["planner_samples"]=={"NO_LOBBY":1})
 	print("PASS: work intent, persistent reviews and referrals, customer memory, hiatus, seasonality, bounded memory and save roundtrip")
 	quit()

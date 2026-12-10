@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/darknet-live-year.yml'
+      - 'tests/darknet_live_year_audit.gd'
   workflow_dispatch:
     inputs:
       days:
