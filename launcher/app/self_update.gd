@@ -1,6 +1,7 @@
 extends RefCounted
 const U = preload("res://updater.gd")
 const BUILD = preload("res://build_version.gd")
+const Cleanup = preload("res://self_update_cleanup.gd")
 const JOBS := "user://launcher_updates"
 const POINTER := "download/nr-launcher-v1/launcher-manifest.json"
 
@@ -75,8 +76,12 @@ static func launch_helper(target: String, token: String, m: Dictionary) -> int:
 	var helper_path := ProjectSettings.globalize_path(JOBS.path_join(token+".exe"))
 	if DirAccess.copy_absolute(target,helper_path)!=OK: return -1
 	var j := {"target":target,"parent":OS.get_process_id(),"old_sha":FileAccess.get_sha256(target),"manifest":m,"headless":DisplayServer.get_name()=="headless"}
-	if not U.atomic_write(job_path(token),j): return -1
-	return OS.create_process(helper_path,PackedStringArray(["--headless","--","--apply-launcher-update",token]))
+	if not U.atomic_write(job_path(token),j):
+		DirAccess.remove_absolute(helper_path)
+		return -1
+	var pid := OS.create_process(helper_path,PackedStringArray(["--headless","--","--apply-launcher-update",token]))
+	if pid<=0: DirAccess.remove_absolute(helper_path)
+	return pid
 
 static func finish(token: String, ok: bool, message: String) -> int:
 	U.atomic_write(result_path(token),{"ok":ok,"message":message})
@@ -148,7 +153,12 @@ static func apply(token: String) -> int:
 	while pid>0 and OS.is_process_running(pid) and Time.get_ticks_msec()<deadline:
 		var ack := U.read(confirmation(token))
 		if int(ack.get("pid",0))==pid and str(ack.get("sha256",""))==str(m["sha256"]):
-			return finish(token,true,"New launcher started; backup retained")
+			var result := finish(token,true,"New launcher started; confirmed, cleanup enabled")
+			# Retain the rollback copy until the replacement confirms its own
+			# hash and a durable successful result is present. If Windows locks
+			# a file, the running launcher retries completed-job cleanup later.
+			Cleanup.job(target,token,JOBS,int(m["number"]))
+			return result
 		OS.delay_msec(100)
 	if pid>0 and OS.is_process_running(pid):
 		OS.kill(pid)

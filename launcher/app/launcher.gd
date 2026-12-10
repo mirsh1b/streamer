@@ -5,6 +5,7 @@ const Playtime = preload("res://playtime.gd")
 const Maintenance = preload("res://maintenance.gd")
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
+const SelfCleanup = preload("res://self_update_cleanup.gd")
 const Build = preload("res://build_version.gd")
 const PatchData = preload("res://patch_data.gd")
 const WindowsGameProcess = preload("res://windows_game_process.gd")
@@ -202,6 +203,10 @@ func periodic_check() -> void:
 			auto_retry_at_ms=0 if str(local.get("commit",""))==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 	if busy or _game_running(): return
 	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
+		busy=true
+		var cleaned: Variant=await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
+		busy=false
+		if cleaned is int and cleaned>0: log_download("Самообновление: удалено временных файлов %d"%cleaned)
 		await check_self()
 		if busy or _game_running(): return
 		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):

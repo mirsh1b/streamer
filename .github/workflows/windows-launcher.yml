@@ -96,6 +96,9 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/launcher-test" NR_LAUNCHER_TEST=1 timeout 30s godot --headless --path launcher/app --script res://test_updater.gd 2>&1 | tee dist/updater.log
           grep -F 'PASS: manifest bounds' dist/updater.log
           grep -F 'PASS: opaque save snapshots' dist/updater.log
+          XDG_DATA_HOME="$RUNNER_TEMP/launcher-cleanup-test" NR_LAUNCHER_TEST=1 timeout 30s godot --headless --path launcher/app --script res://tests/self_update_cleanup_test.gd 2>&1 | tee dist/self-cleanup.log
+          grep -F 'PASS: verified launcher backup cleanup' dist/self-cleanup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/self-cleanup.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed' dist/updater.log; then exit 1; fi
       - name: Click every launcher control and exercise HTTP update recovery
         shell: bash

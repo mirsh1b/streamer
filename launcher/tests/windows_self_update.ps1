@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Force $work,$jobs | Out-Null
 $original = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
 function Check-Update([string]$mode) {
     $target = Join-Path $work "$mode.exe"
-    Copy-Item $source $target
+    Copy-Item $source $target -Force
     $token = [Guid]::NewGuid().ToString('N')
     $part = "$target.$token.part"
     $backup = "$target.$token.previous.exe"
@@ -40,7 +40,7 @@ function Check-Update([string]$mode) {
         $result = Get-Content $resultPath -Raw | ConvertFrom-Json
         Write-Host "$mode : $($result.message)"
         if ($mode -eq 'success') {
-            if (!$result.ok -or $worker.ExitCode -ne 0 -or !(Test-Path $backup) -or !(Test-Path (Join-Path $jobs "$token.ready"))) { throw 'Replacement or boot acknowledgement failed' }
+            if (!$result.ok -or $worker.ExitCode -ne 0 -or (Test-Path $backup) -or !(Test-Path (Join-Path $jobs "$token.ready"))) { throw 'Replacement, boot acknowledgement or backup cleanup failed' }
         } elseif ($mode -eq 'corrupt') {
             if ($result.ok -or (Test-Path $backup) -or $parent.HasExited) { throw 'Corrupt asset changed running launcher' }
         } else {
@@ -54,5 +54,7 @@ function Check-Update([string]$mode) {
 }
 Check-Update 'corrupt'
 Check-Update 'success'
+Check-Update 'success'
 Check-Update 'rollback'
-Write-Host 'PASS: Windows locked EXE handoff, boot acknowledgement, rejected corrupt update and automatic rollback'
+if (Get-ChildItem -LiteralPath $work -Filter 'success.exe.*.previous.exe') { throw 'Successful updates accumulated backup EXEs' }
+Write-Host 'PASS: Windows locked EXE handoff, boot acknowledgement, rejected corrupt update and automatic rollback; no duplicate backups after repeated updates'
