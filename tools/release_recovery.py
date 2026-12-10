@@ -19,8 +19,9 @@ def api(path):
     return json.loads(gh("api", f"repos/{REPO}/{path}"))
 
 
-def runs(workflow):
-    return api(f"actions/workflows/{workflow}/runs?branch=main&per_page=50")["workflow_runs"]
+def runs(workflow, status=None):
+    suffix = f"&status={status}" if status else ""
+    return api(f"actions/workflows/{workflow}/runs?branch=main&per_page=100{suffix}")["workflow_runs"]
 
 
 def local_commit(sha):
@@ -153,7 +154,7 @@ def launcher():
 
 def stable():
     rows = [r for r in runs(GAME) if trusted(r)]
-    good = [r for r in rows if r.get("conclusion") == "success" and ancestor(r["head_sha"])]
+    good = [r for r in runs(GAME, "success") if trusted(r) and r.get("conclusion") == "success" and ancestor(r["head_sha"])]
     latest = release("releases/latest")
     tag = latest.get("tag_name", "")
     published = tag.removeprefix("nr-game-") if tag.startswith("nr-game-") else ""
