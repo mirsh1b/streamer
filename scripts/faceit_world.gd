@@ -899,7 +899,11 @@ static func _background_entry(rng: RandomNumberGenerator, won: bool, kills: int,
 	return {"won": won, "kills": kills, "deaths": deaths, "headshots": Headshots.aggregate_headshots(profile,kills,rng), "rounds": rounds, "damage": damage, "rating": rating}
 
 static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
-	profile["elo"] = maxi(FLOOR, int(profile["elo"]) + delta)
+	var old_elo := int(profile["elo"])
+	profile["elo"] = maxi(FLOOR, old_elo + delta)
+	if not entry.has("elo_before"): entry["elo_before"]=old_elo
+	entry["elo_after"]=int(profile["elo"])
+	entry["elo_delta_actual"]=int(profile["elo"])-old_elo
 	if profile.has("career_life"):
 		profile["career_life"]["peak_elo"] = maxi(int(profile["career_life"]["peak_elo"]), int(profile["elo"]))
 	if profile.has("peak_elo"):
@@ -981,6 +985,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					continue
 				var before_elo:=int(record["elo"])
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				MatchArchive.record_elo(career,match_id,details[id])
 				if bool(record.get("darknet_contract",false)):
 					var services = load("res://scripts/darknet_service.gd")
 					details[id]["elo_delta"]=int(record["elo"])-before_elo
@@ -1147,6 +1152,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			var before_elo:=int(record["elo"])
 			_append(record, entry, int(deltas[id]))
+			MatchArchive.record_elo(career,match_id,entry)
 			if bool(record.get("darknet_contract",false)):
 				var services = load("res://scripts/darknet_service.gd")
 				entry["elo_delta"]=int(record["elo"])-before_elo
@@ -1307,6 +1313,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))
+		MatchArchive.record_elo(career,match_id,entry)
 		if bool(record.get("darknet_contract",false)):
 			var services = load("res://scripts/darknet_service.gd")
 			entry["elo_delta"]=int(record["elo"])-before_elo

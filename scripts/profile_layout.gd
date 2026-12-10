@@ -60,7 +60,9 @@ static func tab_bar(ui) -> void:
 	row.add_theme_constant_override("v_separation",5)
 	row.name = "ProfileTabs"
 	ui.fixed_page_bar.add_child(row)
-	var back: Button = ui._button("‹ "+localized_text(ui,"BACK","НАЗАД"),Callable(ui,"_back_from_profile"),false)
+	var back_text := localized_text(ui,"BACK TO MATCH","К МАТЧУ") if ui.has_meta("profile_match_return") else localized_text(ui,"BACK","НАЗАД")
+	var back: Button = ui._button("‹ "+back_text,Callable(ui,"_back_from_profile"),false)
+	if ui.has_meta("profile_match_return"): back.custom_minimum_size.x=130
 	back.name = "ProfileBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	row.add_child(back)

@@ -103,11 +103,11 @@ func _run() -> void:
 	var team_a := detail.find_child("ProfileMatchTeam0",true,false) as GridContainer
 	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
 	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
-	assert(team_a.get_child_count()==48 and team_b.get_child_count()==48)
+	assert(team_a.get_child_count()==54 and team_b.get_child_count()==54)
 	for grid in [team_a,team_b]:
 		assert(grid.get_child(0).text=="LVL / ELO")
-		for j in range(8,48,8):
-			var elo_cell := grid.get_child(j) as PanelContainer
+		for j in range(9,54,9):
+			var elo_cell := grid.get_child(j) as Button
 			var nick := grid.get_child(j+1) as Button
 			assert(is_instance_valid(elo_cell) and is_instance_valid(nick))
 			assert(elo_cell.name.begins_with("ProfileMatchElo_") and nick.name.begins_with("ProfileMatchNickname_"))
@@ -127,6 +127,35 @@ func _run() -> void:
 		for cell in grid.get_children():
 			if bool(cell.get_meta("selected",false)): highlighted+=1
 	assert(highlighted==1,"Exactly one archived player must be highlighted")
+	assert(detail.find_child("ProfileMatchMVP",true,false)!=null)
+	var sort_button := team_a.find_child("ProfileMatchSort_rating",true,false) as Button
+	sort_button.pressed.emit()
+	for frame in range(4): await process_frame
+	assert(team_a.get_child(8).text.begins_with("Rating") and team_a.get_child(8).text.ends_with("↓"))
+	(detail.find_child("ProfileMatchView_COMPARE",true,false) as Button).pressed.emit()
+	for frame in range(4): await process_frame
+	assert(detail.find_child("MatchCompareA",true,false)!=null and detail.find_child("MatchCompareB",true,false)!=null)
+	(detail.find_child("ProfileMatchView_ELO",true,false) as Button).pressed.emit()
+	for frame in range(4): await process_frame
+	assert(detail.find_child("MatchEloHistoryPlayer",true,false)!=null)
+	(detail.find_child("ProfileMatchView_ROUNDS",true,false) as Button).pressed.emit()
+	for frame in range(4): await process_frame
+	(detail.find_child("ProfileMatchView_TABLE",true,false) as Button).pressed.emit()
+	for frame in range(4): await process_frame
+	var exact_score: String=detail.find_child("ProfileMatchScore",true,false).text
+	var rank_links := detail.find_children("ProfileMatchElo*","Button",true,false)
+	assert(rank_links.size()==10)
+	var nick_links := detail.find_children("ProfileMatchNickname*","Button",true,false)
+	var destination_id := str(nick_links[0].get_meta("profile_id"))
+	(rank_links[0] as Button).pressed.emit()
+	for frame in range(5): await process_frame
+	assert(game.get("profile_id")==destination_id)
+	var back_to_match := game.find_child("ProfileBack",true,false) as Button
+	assert(is_instance_valid(back_to_match) and game.has_meta("profile_match_return"))
+	back_to_match.pressed.emit()
+	for frame in range(5): await process_frame
+	detail=game.get_node_or_null("ProfileMatchDetails") as Window
+	assert(is_instance_valid(detail) and detail.find_child("ProfileMatchScore",true,false).text==exact_score)
 	var match_close := detail.find_child("ProfileMatchClose",true,false) as Button
 	assert(is_instance_valid(match_close) and match_close.is_visible_in_tree())
 	match_close.pressed.emit()

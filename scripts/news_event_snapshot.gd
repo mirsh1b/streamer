@@ -15,7 +15,7 @@ static func match_card(result: Dictionary) -> Dictionary:
 		ids[id]=true
 		sides[side]+=1
 		var p := {"id":id.left(128),"name":str(raw.get("name",id)).left(100),"team":side}
-		for key in ["kills","deaths","assists","rating","damage","headshots","elo","elo_before","elo_after","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
+		for key in ["kills","deaths","assists","rating","damage","headshots","elo","elo_before","elo_after","elo_delta","elo_delta_actual","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
 			var v = raw.get(key)
 			if v is int or v is float: p[key]=v
 			elif v is String: p[key]=v.left(80)
@@ -25,6 +25,21 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var b := int(result.get("enemy_score",-1))
 	if a<0 or b<0: return {}
 	return {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+
+# Keep only one character per real round, not the event ledger.
+static func round_order(result: Dictionary) -> String:
+	var order := str(result.get("round_order",""))
+	if order.is_empty():
+		var rounds: Variant=result.get("rounds",[])
+		if not rounds is Array: return ""
+		for r in rounds:
+			if not r is Dictionary: return ""
+			var winner := str(r.get("winner",""))
+			if winner not in ["YOU","OPPONENT"]: return ""
+			order+="A" if winner=="YOU" else "B"
+	if order.length()!=int(result.get("our_score",-1))+int(result.get("enemy_score",-1)): return ""
+	if order.count("A")!=int(result.get("our_score",-1)) or order.count("B")!=int(result.get("enemy_score",-1)): return ""
+	return order
 
 static func cup_card(cup: Dictionary) -> Array:
 	var result := []

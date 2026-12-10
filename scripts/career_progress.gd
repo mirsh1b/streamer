@@ -41,6 +41,12 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
+	var archived: Dictionary=result.get("player_stats",{}).get("you",{})
+	if not archived.is_empty():
+		if not archived.has("elo_before"): archived["elo_before"]=previous_elo
+		archived["elo_after"]=int(career["elo"])
+		archived["elo_delta_actual"]=int(result["elo_delta"])
+		FaceitWorld.MatchArchive.record_elo(career,str(result.get("profile_match_id","")),archived)
 	DMProgress.record_faceit(career,result)
 	Attributes.practice(career, str(result["map"]), str(personal["role"]), float(result["player_rating"]), false, "FACEIT", result["rounds"].size())
 	Form.update(career,"MATCH",int(career["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())

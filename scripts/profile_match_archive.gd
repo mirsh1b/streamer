@@ -53,6 +53,8 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	var id := str(serial)
 	s["serial"] = serial
 	card["day"] = day
+	var order := Snapshot.round_order(result)
+	if not order.is_empty(): card["round_order"]=order
 	# end_minute may cross midnight; retain the absolute game minute.
 	if day>0 and end_minute>=0: card["finished_at"] = (day-1)*1440+end_minute
 	# Add only public numeric statistics from the actual engine.
@@ -62,6 +64,16 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 			if row.has(key): card["scoreboard"][i][key] = row[key]
 	s["maps"][id] = card
 	return id
+
+# Called after the real settlement, including clamping at the Elo floor.
+static func record_elo(c: Dictionary,match_id: String,entry: Dictionary) -> void:
+	if match_id.is_empty(): return
+	var card: Dictionary=c.get("profile_match_archive",{}).get("maps",{}).get(match_id,{})
+	for row in card.get("scoreboard",[]):
+		if str(row["id"])!=str(entry.get("id","")): continue
+		for key in ["elo_before","elo_after","elo_delta_actual"]:
+			if entry.has(key): row[key]=entry[key]
+		return
 
 static func _known_names(c: Dictionary) -> Dictionary:
 	var names := {"you":str(c.get("player_name","You"))}
@@ -90,7 +102,10 @@ static func _prehistory(c: Dictionary,id: String) -> Dictionary:
 		row["name"] = names.get(str(row.get("id","")),str(row.get("id","")))
 		rows.append(row)
 	var card := Snapshot.match_card({"map":game.get("map",""),"our_score":game.get("a",-1),"enemy_score":game.get("b",-1),"scoreboard":rows})
-	if not card.is_empty(): card["day"] = game.get("day",0)
+	if not card.is_empty():
+		card["day"] = game.get("day",0)
+		var order := Snapshot.round_order({"round_order":game.get("round_order",""),"our_score":card["our_score"],"enemy_score":card["enemy_score"]})
+		if not order.is_empty(): card["round_order"]=order
 	return card
 
 static func _matches(card: Dictionary,id: String,entry: Dictionary) -> bool:

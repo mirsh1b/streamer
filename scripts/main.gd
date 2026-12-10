@@ -582,6 +582,7 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
 func _show_page(page_id: String) -> void:
+	if page_id!="PROFILE" and has_meta("profile_match_return"): remove_meta("profile_match_return")
 	clock_refresh_due = false
 	if activity_busy and activity_name=="DEATHMATCH" and page_id!="CYBERSHOKE":
 		return
@@ -2472,6 +2473,7 @@ func _set_profile_tab(tab: String) -> void:
 
 
 func _open_profile(id: String, requested_tab: String = "") -> void:
+	if has_meta("profile_match_return") and get_meta("profile_match_return").get("target","")!=id: remove_meta("profile_match_return")
 	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
 		return
 	# Viewing information must not destroy a live room or interrupt training.
@@ -2494,6 +2496,7 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 func _back_from_profile() -> void:
 	if match_busy or activity_busy or planner_running or active_page!="PROFILE":
 		return
+	if has_meta("profile_match_return") and load("res://scripts/profile_match_details_ui.gd").return_to_match(self): return
 	var destination := profile_return
 	var scroll := profile_return_scroll
 	_show_page(destination)

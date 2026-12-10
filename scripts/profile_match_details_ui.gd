@@ -5,6 +5,8 @@ const UI = preload("res://scripts/interface_ui.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const NewsBoard = preload("res://scripts/news_match_scoreboard.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
+const Analysis = preload("res://scripts/profile_match_analysis_ui.gd")
+const World = preload("res://scripts/faceit_world.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
@@ -116,25 +118,30 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 	b.add_theme_stylebox_override("normal",UI.surface(fill,fill,3))
 	b.add_theme_stylebox_override("hover",UI.surface(Color("#473025"),ORANGE,3))
 	b.add_theme_stylebox_override("pressed",UI.surface(Color("#54351e"),ORANGE,3))
-	b.pressed.connect(NewsBoard._open_player.bind(ui,window,p))
+	b.pressed.connect(_open_match_player.bind(ui,window,p))
 	grid.add_child(b)
 	return b
 
-static func _elo_cell(ui,grid: GridContainer,p: Dictionary,fill: Color,ink: Color) -> void:
+static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: Color,ink: Color) -> void:
 	var data := NewsBoard.rating(ui.career,p)
 	var elo := int(data["elo"])
-	var cell := PanelContainer.new()
+	var cell := Button.new()
 	cell.name="ProfileMatchElo_%d"%grid.get_child_count()
 	cell.custom_minimum_size=Vector2(100,31)
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
 	style.bg_color=fill
-	cell.add_theme_stylebox_override("panel",style)
+	cell.add_theme_stylebox_override("normal",style)
+	cell.add_theme_stylebox_override("hover",UI.surface(Color("#473025"),ORANGE,3))
+	cell.add_theme_stylebox_override("pressed",UI.surface(Color("#54351e"),ORANGE,3))
+	cell.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	cell.pressed.connect(_open_match_player.bind(ui,window,p))
 	grid.add_child(cell)
 	var row := HBoxContainer.new()
 	row.alignment=BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation",5)
 	cell.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if elo>0:
 		row.add_child(Badge.make(elo,ui.ui_language=="ru",31.0))
 	else:
@@ -145,15 +152,12 @@ static func _elo_cell(ui,grid: GridContainer,p: Dictionary,fill: Color,ink: Colo
 	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
 	value.custom_minimum_size.x=58
 	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	value.mouse_filter=Control.MOUSE_FILTER_STOP
-	value.tooltip_text=loc(ui,"Текущий ELO, исторический не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
+	cell.tooltip_text=loc(ui,"Текущий ELO, исторический не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
+	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
+	_pass(row)
 
 static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
-	team.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		if int(a.get("kills",0))!=int(b.get("kills",0)): return int(a.get("kills",0))>int(b.get("kills",0))
-		if int(a.get("damage",0))!=int(b.get("damage",0)): return int(a.get("damage",0))>int(b.get("damage",0))
-		return str(a.get("id",""))<str(b.get("id","")))
 	var box := _panel(parent,Color("#15171a"),Color("#35383d"))
 	var head := HBoxContainer.new()
 	box.add_child(head)
@@ -162,26 +166,73 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	_hero_label(ui,head,str(score),20,tint)
 	var grid := GridContainer.new()
 	grid.name="ProfileMatchTeam%d"%side
-	grid.columns=8
+	grid.columns=9
 	grid.add_theme_constant_override("h_separation",0)
 	grid.add_theme_constant_override("v_separation",2)
 	box.add_child(grid)
-	var widths := [100,0,42,42,42,64,58,66]
-	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),"K","D","A","ADR","HS%","Rating"]
-	for i in range(headings.size()): _cell(ui,grid,headings[i],widths[i],MUTED,Color("#24272b"),true)
-	for i in range(team.size()):
-		var p: Dictionary=team[i]
+	var state := {"key":"kills","descending":true}
+	_fill_table(ui,window,grid,team,id,rounds,state,str(Analysis.best(board).get("id","")))
+
+static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
+	if not is_instance_valid(grid) or not is_instance_valid(window): return
+	Analysis.clear(grid)
+	var widths := [100,0,58,42,42,42,64,58,66]
+	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),"Δ ELO","K","D","A","ADR","HS%","Rating"]
+	var keys := ["elo","name","delta","kills","deaths","assists","adr","hs","rating"]
+	for i in range(headings.size()):
+		var key: String=keys[i]
+		var button := Button.new()
+		button.name="ProfileMatchSort_"+key
+		button.text=headings[i]+(" ↓" if state["descending"] else " ↑") if state["key"]==key else headings[i]
+		button.custom_minimum_size=Vector2(190 if widths[i]==0 else widths[i],30)
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.clip_text=true
+		button.add_theme_font_size_override("font_size",12)
+		button.add_theme_color_override("font_color",ORANGE if state["key"]==key else MUTED)
+		button.add_theme_stylebox_override("normal",UI.surface(Color("#24272b"),Color("#24272b"),2))
+		button.tooltip_text=loc(ui,"Сортировать: ","Sort: ")+headings[i]
+		button.pressed.connect(func():
+			state["descending"]=not state["descending"] if state["key"]==key else key!="name"
+			state["key"]=key
+			_fill_table.call_deferred(ui,window,grid,team,id,rounds,state,mvp))
+		grid.add_child(button)
+	var sorted := Analysis.sorted(ui,team,state["key"],state["descending"],rounds)
+	for i in range(sorted.size()):
+		var p: Dictionary=sorted[i]
 		var selected := str(p["id"])==id
 		var ink := ORANGE if selected else WHITE
 		var fill := Color("#3d271b") if selected else Color("#1c1e22") if i%2==0 else Color("#15171a")
-		_elo_cell(ui,grid,p,fill,ink)
-		_name_link(ui,window,grid,p,selected,ink,fill)
+		_elo_cell(ui,window,grid,p,fill,ink)
+		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
+		if str(p["id"])==mvp: nick.text+=" ★"; nick.tooltip_text+=" · MVP (Rating)"
+		var d: Variant=Analysis.delta(p)
+		_cell(ui,grid,Analysis.signed(d),58,Analysis.delta_color(d),fill,true)
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
 		_cell(ui,grid,_metric(p,"rating",2),66,ink,fill,true)
 
-static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
+static func _open_match_player(ui,window: Window,p: Dictionary) -> void:
+	if not is_instance_valid(window) or not window.visible: return
+	var id := str(p["id"])
+	if not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not World.profile(ui.career,id).is_empty():
+		var context: Dictionary=window.get_meta("return_context",{}).duplicate(false)
+		context["target"]=id
+		ui.set_meta("profile_match_return",context)
+	NewsBoard._open_player(ui,window,p)
+
+static func return_to_match(ui) -> bool:
+	if not ui.has_meta("profile_match_return"): return false
+	var context: Dictionary=ui.get_meta("profile_match_return")
+	ui.remove_meta("profile_match_return")
+	if context.get("target","")!=ui.profile_id: return false
+	var origin: Dictionary=context["profile"]
+	ui._open_profile(str(origin["id"]),str(context["tab"]))
+	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",int(context["scroll"]))
+	open.call_deferred(ui,origin,context["entry"],context["card"])
+	return true
+
+static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={}) -> void:
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
 	if is_instance_valid(role_dialog) and role_dialog.visible: return
 	var old: Node=ui.get_node_or_null("ProfileMatchDetails")
@@ -189,9 +240,10 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 		if not old.is_queued_for_deletion(): return
 		ui.remove_child(old)
 	var id := str(profile["id"])
-	var card := Archive.resolve(ui.career,id,entry)
+	var card := Archive.resolve(ui.career,id,entry) if frozen.is_empty() else frozen
 	var window := Window.new()
 	window.name="ProfileMatchDetails"
+	window.set_meta("return_context",{"profile":{"id":id,"name":str(profile.get("name",id))},"entry":entry.duplicate(true),"card":card.duplicate(true),"tab":str(ui.profile_tab),"scroll":ui.page_scroll.scroll_vertical if is_instance_valid(ui.page_scroll) else 0})
 	window.title=loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
 	window.transient=true
 	window.exclusive=true
@@ -290,8 +342,44 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 			_label(ui,details,_metric(entry,key),13)
 	else:
 		var rounds := own+opponent
-		_table(ui,window,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
-		_table(ui,window,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
+		var nav := HFlowContainer.new()
+		body.add_child(nav)
+		var view := VBoxContainer.new()
+		body.add_child(view)
+		var group := ButtonGroup.new()
+		var best := Analysis.best(card["scoreboard"])
+		var show_view := func(key: String):
+			Analysis.clear(view)
+			match key:
+				"TABLE":
+					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
+					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
+				"COMPARE": Analysis.comparison(ui,view,card["scoreboard"],id,rounds)
+				"ROUNDS": Analysis.rounds_view(ui,view,card,side)
+				"ELO": Analysis.elo_history(ui,view,card["scoreboard"],id)
+			scroll.scroll_vertical=0
+		for tab in [["TABLE",loc(ui,"Таблица","Scoreboard")],["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO",loc(ui,"ELO · 20 матчей","Elo · 20 matches")]]:
+			var key: String=tab[0]
+			var button := Button.new()
+			button.text=tab[1]
+			button.custom_minimum_size=Vector2(170 if key=="ELO" else 120,34)
+			button.add_theme_font_size_override("font_size",14)
+			button.add_theme_stylebox_override("normal",UI.surface(Color("#24272b"),Color("#35383d"),4))
+			button.add_theme_stylebox_override("hover",UI.surface(Color("#38271e"),ORANGE,4))
+			button.add_theme_stylebox_override("pressed",UI.surface(Color("#422818"),ORANGE,4))
+			button.add_theme_color_override("font_pressed_color",ORANGE)
+			button.pressed.connect(func(): show_view.call(key))
+			button.name="ProfileMatchView_"+key
+			button.toggle_mode=true
+			button.button_group=group
+			button.set_pressed_no_signal(key=="TABLE")
+			button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+			nav.add_child(button)
+		if not best.is_empty():
+			var star := _label(ui,nav,"★ MVP: %s · %.2f"%[best.get("name",best["id"]),float(best["rating"])],14,ORANGE,true)
+			star.name="ProfileMatchMVP"
+			star.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		show_view.call("TABLE")
 	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
 	close.name="ProfileMatchClose"
 	close.custom_minimum_size=Vector2(260,34)

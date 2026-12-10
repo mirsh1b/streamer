@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 ## Zero means automatic. A positive limit is useful for diagnostics and restricted hosts.
@@ -61,6 +62,7 @@ func _execute(index: int) -> void:
 		return
 	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{}),"party_groups":item["lobby"].get("party_groups",[])}}
 	if result.has("cs_meta_version"): output["cs_meta_version"]=int(result["cs_meta_version"])
+	if not _detailed: output["round_order"]=Snapshot.round_order(result)
 	_lock.lock()
 	_results[index] = output
 	if collect_worker_metrics: _active_workers -= 1
