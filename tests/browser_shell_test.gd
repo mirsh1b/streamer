@@ -50,7 +50,16 @@ func _run() -> void:
 	browser.open_site("home")
 	await process_frame
 	await process_frame
-	assert(game.find_child("CareerHero",true,false)!=null)
+	var hero := game.find_child("CareerHero",true,false) as Control
+	assert(hero!=null)
+	var artwork := hero.find_children("*","TextureRect",true,false)[0] as TextureRect
+	assert(artwork.texture!=null)
+	assert(artwork.get_global_rect().is_equal_approx(hero.get_global_rect()), "Career art must cover the entire hero, not just its right half")
+	assert(artwork.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	assert(artwork.mouse_filter==Control.MOUSE_FILTER_IGNORE and hero.clip_contents)
+	var shade := hero.get_node_or_null("CareerHeroShade") as TextureRect
+	assert(shade!=null and shade.get_global_rect().is_equal_approx(hero.get_global_rect()))
+	assert(shade.mouse_filter==Control.MOUSE_FILTER_IGNORE)
 	var before_route: Dictionary = mem["tabs"]["home"].duplicate(true)
 	var drag_target := browser.find_child("BrowserTab_faceit",true,false) as Button
 	var drag_payload := {"browser":browser,"site":"skins"}

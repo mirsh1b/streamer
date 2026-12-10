@@ -73,22 +73,31 @@ static func career_hero(ui, root: Control) -> void:
 	frame.custom_minimum_size.y = 142 if ui.get_viewport_rect().size.y >= 820 else 86
 	frame.add_theme_stylebox_override("panel", Design.panel(Design.RED, true))
 	root.add_child(frame)
+	# The artwork and contrast wash share the full panel bounds; no split spacer.
+	frame.clip_contents = true
 	var art := TextureRect.new()
+	art.name = "CareerHeroArtwork"
 	art.texture = Art.optional_webp("res://assets/career_room.webp", "MIRAGE")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var art_row := HBoxContainer.new()
-	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_row.add_theme_constant_override("separation", 0)
-	frame.add_child(art_row)
-	var empty := Control.new()
-	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	empty.size_flags_stretch_ratio = 0.75
-	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_row.add_child(empty)
-	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	art_row.add_child(art)
+	frame.add_child(art)
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.35, 0.70, 1.0])
+	fade.colors = PackedColorArray([Color(0.035, 0.055, 0.085, 0.55), Color(0.035, 0.055, 0.085, 0.36), Color(0.035, 0.055, 0.085, 0.04), Color(0.035, 0.055, 0.085, 0.0)])
+	var wash := GradientTexture2D.new()
+	wash.gradient = fade
+	wash.width = 256
+	wash.height = 2
+	wash.fill_from = Vector2.ZERO
+	wash.fill_to = Vector2.RIGHT
+	var shade := TextureRect.new()
+	shade.name = "CareerHeroShade"
+	shade.texture = wash
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(shade)
 	var margin := MarginContainer.new()
 	for edge in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + edge, 10)
