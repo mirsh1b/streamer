@@ -303,7 +303,7 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 	if kind_today in ["DAY LEAVE","MARATHON"]:
 		return Vector2i(7*60+personal_roll(p,"marathon-start",61),23*60+30)
 	if kind_today=="LATE NIGHT":
-		return Vector2i(60+personal_roll(p,"night-start",46),4*60+30+personal_roll(p,"night-end",61))
+		return Vector2i(20*60+personal_roll(p,"night-start",46),4*60+30+personal_roll(p,"night-end",61))
 	if kind_today=="FLEX DAY":
 		drift += (_roll(p,day,"flex-shift")-50)*3
 		# Even pros have occasional earlier free time; team practice still blocks.
@@ -321,8 +321,11 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 	var window := schedule(p,day)
 	var at := posmod(minute,1440)
+	if day>1:
+		var previous := schedule(p,day-1)
+		if previous.x>previous.y and at<previous.y: return true
 	if window.x>window.y:
-		return at>=window.x or at<window.y
+		return at>=window.x
 	return at>=window.x and at<window.y
 
 static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> String:
@@ -358,7 +361,9 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
-			if not scheduled and ((mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
+			var previous_window := schedule(p,maxi(1,day-1))
+			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
+			if not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
 				return "SLEEPING"
 			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and training_today(c,p,day):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
