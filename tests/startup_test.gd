@@ -96,13 +96,22 @@ func _run() -> void:
 	var role_picker := role_window.find_child("PlayerRolePicker",true,false) as OptionButton
 	assert(role_picker.item_count==5)
 	var old_mastery: Dictionary = current_scene.get("career")["role_skills"].duplicate(true)
+	var disk_before: Dictionary = saves.call("_read",saves.get("save_path"))
+	assert(not disk_before.is_empty(),"Missing original checkpoint")
 	role_picker.select(1)
 	(role_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
 	await process_frame
 	assert(current_scene.get("career")["preferred_role"]=="AWP")
 	assert(current_scene.get("career")["role_skills"]==old_mastery)
+	assert(current_scene.get("career")["role_choice_confirmed"])
+	# Role changes are staged in memory. An ordinary click must not write a save.
+	assert(saves.call("_read",saves.get("save_path"))==disk_before,"Role confirmation wrote to disk before the checkpoint")
+	# Exercise the real periodic checkpoint while paused without waiting five minutes.
+	current_scene.set("next_autosave_ms",Time.get_ticks_msec()-1)
+	current_scene.call("_periodic_checkpoint")
+	assert(await saves.call("flush_queued_saves"),"Periodic checkpoint failed")
 	var saved_role: Dictionary = saves.call("load_career")
-	assert(saved_role["role_choice_confirmed"] and saved_role["preferred_role"]=="AWP")
+	assert(saved_role["role_choice_confirmed"] and saved_role["preferred_role"]=="AWP","Periodic checkpoint lost the selected role")
 	var restored: Dictionary = current_scene.get("career")
 	assert(World.roster_complete(restored["faceit_players"],restored),"Current catalog incomplete after old-save load")
 	assert(World.roster_complete(saved_role["faceit_players"],saved_role),"Expanded roster not persisted")
@@ -200,12 +209,18 @@ func _run() -> void:
 	var change_picker := change_window.find_child("PlayerRolePicker",true,false) as OptionButton
 	change_picker.select(4)
 	var mastery: Dictionary = current_scene.get("career")["role_skills"].duplicate(true)
+	var disk_before_change: Dictionary = saves.call("_read",saves.get("save_path"))
+	assert(disk_before_change.get("preferred_role")=="SUPPORT")
 	(change_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
 	await process_frame
 	assert(current_scene.get("career")["preferred_role"]=="IGL")
 	assert(current_scene.get("career")["role_skills"]==mastery)
+	assert(saves.call("_read",saves.get("save_path"))==disk_before_change,"Role change wrote before the scheduled checkpoint")
+	# The real close handler must persist staged changes before the scene is freed.
+	assert(current_scene.call("prepare_close"),"Career exit failed to save")
 	var persisted: Dictionary = saves.call("load_career")
-	assert(persisted["preferred_role"]=="IGL" and persisted["role_choice_confirmed"])
+	assert(persisted["preferred_role"]=="IGL" and persisted["role_choice_confirmed"],"Exit checkpoint lost the selected role")
+	print("PASS: role changes stay in memory until the periodic or exit checkpoint.")
 	current_scene.queue_free()
 	await process_frame
 	saves.call("leave_slot")
