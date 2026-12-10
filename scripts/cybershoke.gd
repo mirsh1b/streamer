@@ -398,6 +398,7 @@ static func in_window(minute: int,window: Vector2i) -> bool:
 	return (minute>=window.x or minute<window.y) if window.x>window.y else (minute>=window.x and minute<window.y)
 
 static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
+	if Activity.faceit_busy(c,str(p.get("id",""))): return false
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
