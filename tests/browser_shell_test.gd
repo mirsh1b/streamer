@@ -124,13 +124,34 @@ func _run() -> void:
 	assert(game.find_child("SocialTabs",true,false)==null,"LINK must not duplicate FACEIT navigation")
 	var link_day := int(game.get("career")["day"])
 	(game.find_child("LinkSection_CLASSIC",true,false) as Button).pressed.emit()
-	assert(game.get("social_tab")=="COMMUNITY" and game.find_child("LinkNavigation",true,false)!=null)
+	assert(game.get("social_tab")=="COMMUNITY" and game.find_child("LinkClassicWorkspace",true,false)!=null)
+	var join := game.find_child("LinkCommunityJoin",true,false) as Button
+	assert(join!=null and not join.disabled)
+	join.pressed.emit()
+	assert(not str(preload("res://scripts/faceit_rules.gd").social(game.get("career"))["community"]).is_empty())
+	var public_input := game.find_child("LinkPublicInput",true,false) as LineEdit
+	assert(public_input!=null and public_input.editable)
+	public_input.text="Browser public probe"
+	public_input.text_changed.emit(public_input.text)
+	var public_send := game.find_child("LinkPublicSend",true,false) as Button
+	assert(public_send!=null and not public_send.disabled)
+	public_send.pressed.emit()
+	var channel_state := preload("res://scripts/link_channel_store.gd")
+	var joined_group: String=preload("res://scripts/faceit_rules.gd").social(game.get("career"))["community"]
+	assert(channel_state.posts(game.get("career"),joined_group).back()["text"]=="Browser public probe")
+	(game.find_child("LinkChannel1",true,false) as Button).pressed.emit()
+	assert(int(game.get_meta("LinkClassicChannel"))==1)
 	(game.find_child("LinkSection_HQ",true,false) as Button).pressed.emit()
-	assert(game.get("social_tab")=="PARTNERS" and game.find_child("PartySeriesAmount",true,false)!=null)
+	assert(game.get("social_tab")=="PARTNERS" and game.find_child("LinkHQWorkspace",true,false)!=null)
+	(game.find_child("LinkHQPlanning",true,false) as Button).pressed.emit()
+	assert(game.find_child("PartySeriesAmount",true,false)!=null)
 	(game.find_child("LinkSection_LFG",true,false) as Button).pressed.emit()
-	var party_browser := game.get_node_or_null("NpcPartyBrowser")
-	assert(party_browser!=null and party_browser.find_child("PartySearch",true,false)!=null)
-	party_browser.queue_free()
+	assert(game.get("social_tab")=="LFG" and game.find_child("LinkLFGWorkspace",true,false)!=null)
+	var lfg_search := game.find_child("LinkLFGSearch",true,false) as LineEdit
+	assert(lfg_search!=null and game.get_node_or_null("NpcPartyBrowser")==null)
+	lfg_search.text="not_a_real_player_9823"
+	lfg_search.text_changed.emit(lfg_search.text)
+	assert(game.find_child("LinkLFGJoin",true,false)==null)
 	await process_frame
 	(game.find_child("LinkSection_SOCIAL",true,false) as Button).pressed.emit()
 	assert(game.get("social_tab")=="MESSAGES" and int(game.get("career")["day"])==link_day)

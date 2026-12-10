@@ -925,6 +925,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
+const LinkChannels = preload("res://scripts/link_channel_store.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 
@@ -999,6 +1000,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 	Chemistry.record(career,result)
 	_record_party_social(career,lobby,bool(result["won"]),rng,by_id)
+	LinkChannels.observe(career,str(match_id),result,by_id,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
@@ -1329,4 +1331,5 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	Chemistry.record(career,result,day)
 	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id)
 	Moderation.observe_result(career, result, false)
+	LinkChannels.observe(career,str(match_id),result,by_id,day,minute)
 	return true

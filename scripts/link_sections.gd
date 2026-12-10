@@ -1,0 +1,362 @@
+extends RefCounted
+
+const Rules = preload("res://scripts/faceit_rules.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Sessions = preload("res://scripts/party_sessions.gd")
+const Pro = preload("res://scripts/pro_career.gd")
+const Contract = preload("res://scripts/career_contract_data.gd")
+const Channels = preload("res://scripts/link_channel_store.gd")
+const PURPLE := Color("#a890ff")
+const CYAN := Color("#56dce2")
+const RED := Color("#ee718b")
+const MUTED := Color("#a3aec5")
+const INK := Color("#e9edf7")
+
+static func loc(ui, ru: String, en: String) -> String:
+	return ru if ui.ui_language=="ru" else en
+
+static func style(bg: Color, edge: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color=bg
+	s.border_color=edge
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(8)
+	s.content_margin_left=12
+	s.content_margin_right=12
+	s.content_margin_top=9
+	s.content_margin_bottom=9
+	return s
+
+static func label(parent: Control, value: String, size: int=14, color: Color=INK) -> Label:
+	var l := Label.new()
+	l.text=value
+	l.add_theme_color_override("font_color",color)
+	l.add_theme_font_size_override("font_size",size)
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+	return l
+
+static func panel(parent: Control, bg: Color=Color("#121722"), ratio: float=1.0) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	p.size_flags_stretch_ratio=ratio
+	if parent is HBoxContainer: p.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel",style(bg,Color("#2b3345")))
+	parent.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation",8)
+	p.add_child(v)
+	return v
+
+static func button(ui, parent: Control, value: String, action: Callable, accent: Color, active: bool=false) -> Button:
+	var b: Button=ui._button(value,action,false)
+	b.custom_minimum_size.y=36
+	b.add_theme_font_size_override("font_size",14)
+	if parent is HBoxContainer: b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_stylebox_override("normal",style(accent.darkened(0.72) if active else Color("#1b2130"),accent if active else Color("#343c50")))
+	b.add_theme_stylebox_override("hover",style(Color("#2b3549"),accent))
+	b.add_theme_color_override("font_color",INK)
+	b.add_theme_color_override("font_hover_color",INK)
+	b.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+	parent.add_child(b)
+	return b
+
+static func columns(ui, parent: Control) -> BoxContainer:
+	var row: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1180 else VBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	parent.add_child(row)
+	return row
+
+static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
+	var id := str(p.get("id",""))
+	if id.is_empty(): return
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	row.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(36,36)))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	var b := button(ui,info,str(p.get("name",id)),Callable(ui,"_open_profile").bind(id,"FACEIT"),CYAN)
+	b.custom_minimum_size.y=28
+	b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover",style(Color("#283345"),CYAN))
+	label(info,detail,12,MUTED)
+
+static func classic(ui, parent: Control, s: Dictionary) -> void:
+	var row := columns(ui,parent)
+	row.name="LinkClassicWorkspace"
+	var servers := panel(row,Color("#111622"),0.66)
+	label(servers,"LINK CLASSIC",20,PURPLE)
+	label(servers,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),12,MUTED)
+	var selected := str(ui.get_meta("LinkClassicServer",s.get("community","")))
+	if not selected in Rules.COMMUNITIES: selected=Rules.COMMUNITIES[0]
+	var groups := {}
+	for name in Rules.COMMUNITIES: groups[name]=[]
+	for p in ui.career.get("faceit_players",[]):
+		groups[Rules.community_for(str(p["id"]))].append(p)
+	for name in Rules.COMMUNITIES:
+		var b := button(ui,servers,"#  %s · %d"%[name,groups[name].size()],func(): ui.set_meta("LinkClassicServer",name); ui._set_social_tab("COMMUNITY"),PURPLE,name==selected)
+		b.name="LinkCommunity_"+name.replace(" ","_")
+	var channel := int(ui.get_meta("LinkClassicChannel",0))
+	label(servers,loc(ui,"КАНАЛЫ","CHANNELS"),12,MUTED)
+	for i in range(4):
+		var names := [loc(ui,"#  общий","#  general"),loc(ui,"#  правила","#  rules"),loc(ui,"#  поиск-пати","#  looking-for-party"),loc(ui,"#  квалификация","#  qualifier")]
+		button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i).name="LinkChannel%d"%i
+	var body := panel(row,Color("#151a26"),1.55)
+	label(body,selected,24)
+	var joined: bool=s.get("community","")==selected
+	label(body,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество FACEIT","Open FACEIT community"),13,CYAN if joined else MUTED)
+	var join := button(ui,body,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),Callable(ui,"_join_community").bind("" if joined else selected),PURPLE,true)
+	join.name="LinkCommunityJoin"
+	join.disabled=join.disabled or s["qualification"].get("status","")=="ACTIVE"
+	match channel:
+		1:
+			label(body,loc(ui,"Правила сообщества","Community rules"),19,PURPLE)
+			label(body,loc(ui,"Уважай игроков, учитывай их расписание. Доступность пати и согласие определяет симуляция. Жалобы рассматриваются на FACEIT.","Respect players and their schedules. Availability and consent are determined by the simulation. Reports are reviewed on FACEIT."),15)
+		2:
+			label(body,loc(ui,"Поиск реальной группы","Find a real group"),19,RED)
+			button(ui,body,loc(ui,"Открыть Underground","Open Underground"),Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
+		3:
+			var progress: Dictionary=s["community_stats"].get(selected,{})
+			label(body,"%s  ·  %d %s  ·  %d/%d"%[Rules.community_rank(int(progress.get("points",0))),int(progress.get("points",0)),loc(ui,"очков","points"),int(progress.get("wins",0)),int(progress.get("played",0))],18,CYAN)
+			label(body,"PROSPECT QUALIFIER",19)
+			var q: Dictionary=s["qualification"]
+			label(body,loc(ui,"1400 Elo · 15 матчей · 3 победы из 5","1400 Elo · 15 matches · 3 wins out of 5"),13,MUTED)
+			label(body,"%s · %d/5 · %d W"%[ui._t(str(q.get("status","NOT ENTERED"))),int(q.get("played",0)),int(q.get("wins",0))],15)
+			var enter := button(ui,body,loc(ui,"Участвовать","Enter qualifier"),Callable(ui,"_enter_qualification"),PURPLE,true)
+			enter.disabled=enter.disabled or not joined or int(ui.career["elo"])<1400 or int(ui.career["matches"])<15 or q.get("status","")=="ACTIVE" or int(q.get("season",0))==Rules.season_number(ui.career)
+		_:
+			general(ui,body,s,selected,joined)
+	var members := panel(row,Color("#111622"),0.95)
+	label(members,loc(ui,"УЧАСТНИКИ","MEMBERS"),14,MUTED)
+	var people: Array=groups[selected]
+	var ranked := people.duplicate()
+	ranked.sort_custom(func(a,b): return int(a["elo"])>int(b["elo"]))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y=300
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	members.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var live := Rules.live_owners(ui.career)
+	var shown := 0
+	for p in ranked:
+		var id := str(p["id"])
+		if id in s["blocked"] or id in s["muted"]: continue
+		var status := Rules.presence(ui.career,id,ui.party_ids,live)
+		var public := World.profile(ui.career,id)
+		profile(ui,list,public,"LVL %d · %d Elo · %s"%[Rules.level(int(public.get("elo",0))),int(public.get("elo",0)),ui._t(status)])
+		shown+=1
+		if shown>=24: break
+	label(members,loc(ui,"Показаны первые %d по рейтингу","Top %d by rating")%shown,12,MUTED)
+
+static func general(ui, body: Control, s: Dictionary, group: String, joined: bool) -> void:
+	label(body,loc(ui,"#  общий чат","#  general chat"),19,PURPLE)
+	var scroll := ScrollContainer.new()
+	scroll.name="LinkPublicHistory"
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size.y=250
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var history := VBoxContainer.new()
+	history.add_theme_constant_override("separation",10)
+	history.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(history)
+	var shown := 0
+	for msg in Channels.posts(ui.career,group):
+		if not msg is Dictionary: continue
+		var id := str(msg.get("id",""))
+		if id!="you" and (id in s["blocked"] or id in s["muted"]): continue
+		var row := HBoxContainer.new()
+		history.add_child(row)
+		row.add_child(Art.view(Art.avatar("link_player" if id=="you" else id),Vector2(38,38)))
+		var bubble := panel(row,Color("#193039") if id=="you" else Color("#202636"))
+		var at := int(msg.get("at",0))
+		label(bubble,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],14,CYAN if id=="you" else PURPLE)
+		label(bubble,Channels.message(msg,ui.ui_language),15)
+		shown+=1
+	if shown==0:
+		label(history,loc(ui,"Начало истории канала","Start of channel history"),20,PURPLE)
+		label(history,loc(ui,"Здесь появляются сообщения участников после реально завершённых матчей. Вступи, чтобы написать первым.","Members post here after actual completed matches. Join to start the conversation."),14,MUTED)
+	scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
+	var composer := HBoxContainer.new()
+	body.add_child(composer)
+	var input := LineEdit.new()
+	input.name="LinkPublicInput"
+	input.placeholder_text=loc(ui,"Написать в #общий…","Message #general…") if joined else loc(ui,"Вступи в сообщество, чтобы писать","Join the community to post")
+	input.max_length=300
+	input.editable=joined and not ui.match_busy and not ui.activity_busy and not ui.planner_running
+	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	input.custom_minimum_size.y=42
+	composer.add_child(input)
+	var submit := func():
+		if not input.editable or ui.match_busy or ui.activity_busy or ui.planner_running: return
+		if Channels.post(ui.career,group,input.text): ui._save_faceit_social()
+	var send := button(ui,composer,"➤",submit,PURPLE,true)
+	send.name="LinkPublicSend"
+	send.size_flags_horizontal=Control.SIZE_SHRINK_END
+	send.custom_minimum_size=Vector2(52,42)
+	send.disabled=not input.editable or input.text.strip_edges().is_empty()
+	input.text_changed.connect(func(value): send.disabled=not input.editable or str(value).strip_edges().is_empty())
+	input.text_submitted.connect(func(_value): submit.call())
+
+static func hq(ui, parent: Control) -> void:
+	var tabs := HBoxContainer.new()
+	parent.add_child(tabs)
+	var planning: bool=ui.get_meta("LinkHQPlanning",false)
+	var team_tab := button(ui,tabs,loc(ui,"#  команда","#  team"),func(): ui.set_meta("LinkHQPlanning",false); ui._set_social_tab("PARTNERS"),CYAN,not planning)
+	team_tab.name="LinkHQTeam"
+	team_tab.custom_minimum_size.x=150
+	var practice_tab := button(ui,tabs,loc(ui,"#  напарники и тренировки","#  partners and practice"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,planning)
+	practice_tab.name="LinkHQPlanning"
+	practice_tab.custom_minimum_size.x=240
+	if planning:
+		Sessions.build(ui,parent)
+		return
+	var row := columns(ui,parent)
+	row.name="LinkHQWorkspace"
+	var center := panel(row,Color("#151a26"),1.65)
+	var roster := panel(row,Color("#111622"),1.0)
+	var pro := Contract.state(ui.career)
+	var tag := str(pro["contract"].get("tag",""))
+	var players: Array=[]
+	var name := loc(ui,"Моя пати FACEIT","My FACEIT party")
+	if not tag.is_empty():
+		var team := Pro.team(tag,ui.career)
+		if not team.is_empty():
+			name=str(team.get("name",tag))
+			players=Pro.lineup(ui.career,team,int(pro["bench_since"])==0)
+			center.add_child(Art.view(Art.logo(tag),Vector2(56,56)))
+			button(ui,center,loc(ui,"Открыть клуб","Open club"),Callable(ui,"_open_club_page").bind(tag),CYAN)
+	if players.is_empty():
+		for id in ["you"]+ui.party_ids:
+			var p := World.profile(ui.career,str(id))
+			if not p.is_empty(): players.append(p)
+	label(center,name,26,CYAN)
+	label(center,"%d/5 · %d Elo"%[players.size(),roundi(Pro.average(players))],17)
+	label(roster,loc(ui,"СОСТАВ","ROSTER")+" (%d)"%players.size(),16,MUTED)
+	for p in players:
+		profile(ui,roster,p,"%s · %d Elo"%[str(p.get("role",p.get("preferred_role","—"))),int(p.get("elo",0))])
+	for i in range(players.size(),5):
+		var slot := panel(roster,Color("#181e2a"))
+		label(slot,loc(ui,"＋  Свободное место","＋  Open slot"),14,MUTED)
+	if tag.is_empty():
+		label(center,loc(ui,"Ты пока не подписан в профессиональную команду.","You are not signed to a professional club yet."),14,MUTED)
+		button(ui,center,loc(ui,"Найти тиммейтов","Find teammates"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
+	var session := Sessions.state(ui.career)
+	label(center,loc(ui,"ДОГОВОРЁННОСТИ","UPCOMING SESSIONS"),15,MUTED)
+	for id in session["plans"]:
+		var plan: Dictionary=session["plans"][id]
+		var p := World.profile(ui.career,str(id))
+		if p.is_empty(): continue
+		var event := panel(center,Color("#192a35"))
+		label(event,str(p["name"])+" · "+Sessions.time_text(int(plan["at"])),18,CYAN)
+		label(event,loc(ui,"До %d матчей · по доступности NPC","Up to %d matches · subject to NPC availability")%int(plan.get("target",0)),13,MUTED)
+	if session["plans"].is_empty(): label(center,loc(ui,"Нет запланированных совместных игр.","No scheduled sessions."),15,MUTED)
+	button(ui,center,loc(ui,"Договориться о тренировке или матчах","Schedule practice or games"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
+	button(ui,center,loc(ui,"Календарь карьеры","Career calendar"),Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
+
+static func lfg(ui, parent: Control) -> void:
+	var layout := columns(ui,parent)
+	var body := panel(layout,Color("#151722"),2.3)
+	body.name="LinkLFGWorkspace"
+	var side := panel(layout,Color("#111622"),0.9)
+	label(side,loc(ui,"БЫСТРЫЙ ПОИСК","QUICK SEARCH"),17,RED)
+	label(body,"UNDERGROUND  /  LFG",24,RED)
+	label(body,loc(ui,"Реальные доступные группы · запрос вступления требует согласия","Real available groups · joining requires consent"),13,MUTED)
+	var tools := VBoxContainer.new()
+	side.add_child(tools)
+	var search := LineEdit.new()
+	search.name="LinkLFGSearch"
+	search.placeholder_text=loc(ui,"Ник игрока","Player nickname")
+	search.custom_minimum_size=Vector2(0,40)
+	search.text=str(ui.get_meta("LinkLFGQuery",""))
+	tools.add_child(search)
+	label(tools,loc(ui,"Средний Elo группы","Average party Elo"),12,MUTED)
+	var elo := OptionButton.new()
+	for value in [0,1000,1500,2000,2500,3000]: elo.add_item(loc(ui,"Любой Elo","Any Elo") if value==0 else "%d+ Elo"%value,value)
+	elo.select(clampi(int(ui.get_meta("LinkLFGElo",0)),0,elo.item_count-1))
+	tools.add_child(elo)
+	label(tools,loc(ui,"Роль участника","Member role"),12,MUTED)
+	var role := OptionButton.new()
+	for value in ["ANY","RIFLER","AWP","SUPPORT","IGL","ENTRY"]: role.add_item(loc(ui,"Любая роль","Any role") if value=="ANY" else value)
+	role.select(clampi(int(ui.get_meta("LinkLFGRole",0)),0,role.item_count-1))
+	tools.add_child(role)
+	button(ui,tools,loc(ui,"Обновить","Refresh"),Callable(ui,"_set_social_tab").bind("LFG"),RED)
+	label(side,loc(ui,"МОЯ ПАТИ","MY PARTY"),17,RED)
+	label(side,"%d/5"%(ui.party_ids.size()+1),22)
+	for id in ["you"]+ui.party_ids:
+		var p := World.profile(ui.career,str(id))
+		if not p.is_empty(): profile(ui,side,p,"%d Elo"%int(p.get("elo",0)))
+	label(side,loc(ui,"Группы обновляются по текущему игровому времени. Состав и согласие повторно проверяются при запросе.","Groups reflect current game time. Lineup and consent are rechecked on request."),13,MUTED)
+	var status := label(body,"",13,MUTED)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y=320
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation",8)
+	scroll.add_child(rows)
+	var groups := []
+	for ids in World.open_npc_parties(ui.career):
+		var players: Array=[]
+		for id in ids:
+			var p := World.profile(ui.career,str(id))
+			if not p.is_empty(): players.append(p)
+		if players.size()==ids.size(): groups.append({"ids":ids,"players":players,"avg":roundi(Pro.average(players)),"reason":Rules.join_party_reason(ui.career,ids)})
+	groups.sort_custom(func(a,b): return (str(a["reason"]).is_empty() and not str(b["reason"]).is_empty()) if str(a["reason"]).is_empty()!=str(b["reason"]).is_empty() else absi(int(a["avg"])-int(ui.career["elo"]))<absi(int(b["avg"])-int(ui.career["elo"])))
+	var render := func():
+		for child in rows.get_children(): rows.remove_child(child); child.queue_free()
+		var count := 0
+		var query := search.text.strip_edges().to_lower()
+		for g in groups:
+			if int(g["avg"])<elo.get_selected_id(): continue
+			if not query.is_empty() and not g["players"].any(func(p): return str(p["name"]).to_lower().contains(query)): continue
+			if role.selected>0 and not g["players"].any(func(p): return str(p.get("preferred_role",""))==role.get_item_text(role.selected)): continue
+			count+=1
+			if count>40: continue
+			var card := panel(rows,Color("#1c202e"))
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation",10)
+			card.add_child(line)
+			var leader := VBoxContainer.new()
+			leader.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			leader.size_flags_stretch_ratio=0.9
+			line.add_child(leader)
+			var first: Dictionary=g["players"][0]
+			profile(ui,leader,first,"%s · %d Elo"%[str(first.get("preferred_role","—")),int(first["elo"])])
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			info.size_flags_stretch_ratio=1.1
+			line.add_child(info)
+			label(info,loc(ui,"Пати FACEIT · %d/5","FACEIT party · %d/5")%g["ids"].size(),16,INK)
+			var names := PackedStringArray()
+			for p in g["players"].slice(1): names.append(str(p["name"]))
+			label(info,", ".join(names)+" · %d Elo"%g["avg"],12,MUTED)
+			var reason := str(g["reason"])
+			var ids: Array=g["ids"]
+			var join := button(ui,line,loc(ui,"Откликнуться","Request to join"),func():
+				if World.npc_party(ui.career,str(ids[0]))!=ids:
+					ui.social_notice=loc(ui,"Состав изменился. Обнови поиск.","Party changed. Refresh search.")
+					ui._set_social_tab("LFG")
+				else: ui._request_join_npc_party(str(ids[0])),RED,true)
+			join.name="LinkLFGJoin"
+			join.size_flags_horizontal=Control.SIZE_SHRINK_END
+			join.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			join.custom_minimum_size=Vector2(142,38)
+			join.alignment=HORIZONTAL_ALIGNMENT_CENTER
+			join.disabled=join.disabled or not reason.is_empty() or not ui.party_ids.is_empty() or ui.room_open
+			if not reason.is_empty(): label(card,ui._t(reason),12,MUTED)
+		status.text=loc(ui,"Групп: %d · показано: %d","Groups: %d · displayed: %d")%[count,mini(count,40)]
+		if count==0: label(rows,loc(ui,"Подходящих групп сейчас нет. Попробуй изменить фильтры.","No matching groups right now. Try changing filters."),15,MUTED)
+	search.text_changed.connect(func(value): ui.set_meta("LinkLFGQuery",value); render.call())
+	elo.item_selected.connect(func(index): ui.set_meta("LinkLFGElo",index); render.call())
+	role.item_selected.connect(func(index): ui.set_meta("LinkLFGRole",index); render.call())
+	render.call()

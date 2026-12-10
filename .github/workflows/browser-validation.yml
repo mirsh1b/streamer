@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/link_sections.gd'
+      - 'scripts/link_channel_store.gd'
+      - 'tests/link_channel_store_test.gd'
       - 'scripts/faceit_live_center.gd'
       - 'scripts/faceit_live_card.gd'
       - 'tests/faceit_live_center_test.gd'
@@ -57,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
+        test: [link_channel_store_test, browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

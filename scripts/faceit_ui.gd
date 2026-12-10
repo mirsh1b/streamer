@@ -242,7 +242,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary) -> void:
 	_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
 	_link_nav_item(ui,nav,"◈  Esports HQ","PARTNERS","LinkSection_HQ",cyan)
 	_link_nav_item(ui,nav,"◎  Соперники" if ru else "◎  Rivals","RIVALS","SocialTabRIVALS",purple)
-	var lfg := _link_button(ui,"⌕  Underground · LFG",Callable(ui,"_open_npc_parties"),false,Color("#ed748e"))
+	var lfg := _link_button(ui,"⌕  Underground · LFG",Callable(ui,"_set_social_tab").bind("LFG"),ui.social_tab=="LFG",Color("#ed748e"))
 	lfg.name = "LinkSection_LFG"
 	lfg.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	lfg.custom_minimum_size.y = 32
@@ -262,6 +262,8 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary) -> void:
 	var back := _link_button(ui,"FACEIT  ↗",Callable(ui,"_faceit_open_play"),false,Color("#ed985b"))
 	back.name = "FaceitSocialBack"
 	nav.add_child(back)
+
+const LinkSections = preload("res://scripts/link_sections.gd")
 
 static func _link_social(ui, state: Dictionary) -> void:
 	var ru: bool = ui.ui_language=="ru"
@@ -294,8 +296,9 @@ static func _link_social(ui, state: Dictionary) -> void:
 		"INVITES": _social_invites(ui,state,content)
 		"FILTERS": _social_filters(ui,state,content)
 		"RIVALS": _rival_list(ui,state,content)
-		"COMMUNITY": community(ui,content)
-		"PARTNERS": Sessions.build(ui,content)
+		"COMMUNITY": LinkSections.classic(ui,content,state)
+		"PARTNERS": LinkSections.hq(ui,content)
+		"LFG": LinkSections.lfg(ui,content)
 		_:
 			var contacts := _contacts(ui,state,Rules.live_owners(ui.career))
 			_social_workspace(ui,state,contacts,content)
