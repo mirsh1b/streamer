@@ -24,6 +24,7 @@ const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
 const AthleteLife = preload("res://scripts/athlete_life.gd")
+const ElitePotential = preload("res://scripts/elite_potential.gd")
 
 # Exactly 5 signature prodigies, 20 talents, 75 promising players and 900 ordinary players.
 # Account aliases never receive their own talent lottery.
@@ -410,6 +411,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		_talent_schema(existing, profile, identity)
 		_age_schema(existing, profile, identity)
 		_apply_reference_birth(existing,profile,identity)
+		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false)
 		if profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
@@ -437,6 +439,8 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 	_talent_schema(data, profile, identity)
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
+	ElitePotential.apply(data,id,keys,true)
+	_record_peak(data)
 	_migrate_signature_progress(profile,data,identity)
 	ProGame.ensure(profile,data,identity)
 	profile["skill"] = overall(data)
