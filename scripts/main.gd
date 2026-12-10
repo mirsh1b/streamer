@@ -1,4 +1,5 @@
 extends Control
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
@@ -1151,7 +1152,7 @@ func _build_roster() -> void:
 		var name_column := VBoxContainer.new()
 		name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_column.add_child(_profile_button(str(player["id"]), str(player["name"]), 26))
-		name_column.add_child(_label(str(player["role"]), 9, MUTED, true))
+		name_column.add_child(_label(AgeUI.append_caption(str(player["role"]),FaceitWorld.profile(career,str(player["id"])),int(career.get("day",1)),ui_language), 11, MUTED, true))
 		player_row.add_child(name_column)
 		player_row.add_child(_badge("%d SKILL" % int(player["rating"]), ACCENT_DARK if bool(player["you"]) else PANEL_ALT, ACCENT if bool(player["you"]) else MUTED))
 		squad.add_child(player_row)
@@ -1290,7 +1291,7 @@ func _build_pro_scene() -> void:
 			var contract: Dictionary = ContractData.state(career)["contract"]
 			var own_club: bool = str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
 			for member in ProCareer.lineup(career,team,own_club):
-				roster_flow.add_child(_profile_button(str(member["id"]),str(member["name"]),24,0))
+				roster_flow.add_child(_profile_button(str(member["id"]),AgeUI.append_caption(str(member["name"]),FaceitWorld.profile(career,str(member["id"])),int(career.get("day",1)),ui_language),24,0))
 			_add_rule(tier_card)
 
 	var life := LivingWorld.ensure(career)
@@ -1313,7 +1314,7 @@ func _build_pro_scene() -> void:
 		group.add_child(flow)
 		for member in mix["roster"]:
 			var p := FaceitWorld.profile(career, str(member))
-			flow.add_child(_profile_button(str(member), str(p["name"]), 24, 0))
+			flow.add_child(_profile_button(str(member), AgeUI.append_caption(str(p["name"]),p,int(career.get("day",1)),ui_language), 24, 0))
 	if life["mixes"].is_empty():
 		_career_line(mixes, "No amateur teams yet. NPCs form lineups during weekly reviews.")
 	_finish_sections("T3")
@@ -2520,7 +2521,7 @@ func _preview_profile(id: String) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
 	dialog.title = str(person.get("name",id))
-	dialog.dialog_text = ("%s\n%d ELO · %.1f OVR\n%s: %s\n%s: %s\n%s: %s" % [str(person.get("name",id)),int(person.get("elo",0)),float(person.get("skill",0.0)),("Роль" if ui_language=="ru" else "Role"),_t(str(person.get("preferred_role","RIFLER"))),("Матчей" if ui_language=="ru" else "Matches"),str(person.get("matches",0)),"K/D (20)",("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"])
+	dialog.dialog_text = ("%s\n%d ELO · %.1f OVR\n%s: %s\n%s: %s\n%s: %s" % [AgeUI.append_caption(str(person.get("name",id)),person,int(career.get("day",1)),ui_language),int(person.get("elo",0)),float(person.get("skill",0.0)),("Роль" if ui_language=="ru" else "Role"),_t(str(person.get("preferred_role","RIFLER"))),("Матчей" if ui_language=="ru" else "Matches"),str(person.get("matches",0)),"K/D (20)",("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"])
 	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2965,7 +2966,10 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.tooltip_text = _t("Open profile: ") + title
 	button.set_meta("profile_id",identity)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.disabled = identity.is_empty() or FaceitWorld.profile(career,identity).is_empty()
+	var person := FaceitWorld.profile(career,identity) if not identity.is_empty() else {}
+	button.disabled = person.is_empty()
+	var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
+	if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
 	return button
 
 
@@ -3307,7 +3311,7 @@ func _build_career() -> void:
 		var lineup_flow := HFlowContainer.new()
 		details.add_child(lineup_flow)
 		for p in ProCareer.lineup(career, team, int(s["bench_since"]) == 0):
-			lineup_flow.add_child(_profile_button(str(p["id"]), str(p["name"]), 32, 0))
+			lineup_flow.add_child(_profile_button(str(p["id"]), AgeUI.append_caption(str(p["name"]),FaceitWorld.profile(career,str(p["id"])),int(career.get("day",1)),ui_language), 32, 0))
 		if int(s["bench_since"]) > 0:
 			_career_line(details, "BENCHED — regain 55 trust through training or strong FACEIT results. Release after 14 days without recovery.")
 			details.add_child(_button("GO TO TRAINING", Callable(self, "_show_page").bind("TRAINING"), false))
