@@ -129,7 +129,7 @@ static func build(ui,parent: Control) -> void:
 	masthead.add_child(identity)
 	identity.add_child(ui._label(loc(ui,"CAREER CORRESPONDENCE","КАРЬЕРНАЯ ПЕРЕПИСКА"),11,Color("#a994f5"),true))
 	identity.add_child(ui._label(loc(ui,"Mailbox","Почта"),29,ui.TEXT,true))
-	var count_line := ui._label(loc(ui,"%d unread · %d offers · %d connections","Новых: %d · Предложений: %d · Связей: %d")%[unread,pending_offers,pending_network],13,ui.MUTED,false)
+	var count_line: Label = ui._label(loc(ui,"%d unread · %d offers · %d connections","Новых: %d · Предложений: %d · Связей: %d")%[unread,pending_offers,pending_network],13,ui.MUTED,false)
 	count_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(count_line)
 	var emblem := TextureRect.new()
