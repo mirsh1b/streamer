@@ -2086,27 +2086,30 @@ func _resolve_live_incident() -> void:
 		if not resolved.is_empty():
 			var settled: Dictionary=resolved.back()
 			if int(settled.get("round",-1))==int(incident_event.get("round",-2)):
-				_apply_incident_social(incident_event,str(settled.get("action",incident_answer)))
+				var challenge := _apply_incident_social(incident_event,str(settled.get("action",incident_answer)))
+				if not challenge.is_empty(): settled["duel_challenge"]=challenge
 	incident_event = {}
 
-func _apply_incident_social(event: Dictionary,action: String) -> void:
+func _apply_incident_social(event: Dictionary,action: String) -> Dictionary:
 	var target := str(event.get("target",""))
 	var speaker := str(event.get("speaker",""))
 	var other := speaker if target=="you" else target
-	if other=="you" or not [target,speaker].has("you"): return
+	if other=="you" or not [target,speaker].has("you"): return {}
 	var social := FaceitRules.social(career)
 	var effect := MatchIncidents.effect(action)
 	SocialDialogue.adjust(social,other,int(effect["trust"]),0,int(effect["tension"]))
+	var challenge: Dictionary={}
 	if action=="DUEL":
 		var day := int(career.get("day",1))
 		var chance := clampf(0.25+MatchIncidents.toxicity(other)*0.45,0.25,0.70)
 		var roll := float(posmod(("%s/%d/%d"%[other,day,int(event["round"])]).hash(),10000))/10000.0
-		if roll<chance and not FaceitRules.is_blocked(career,other) and not other in social["muted"] and not Moderation.banned(career,other,day) and not social["duel_offers"].has(other) and social["duel_offers"].size()<2:
-			social["duel_offers"][other]={"day":day,"expires":day+2,"mode":"RIFLE","kills":0,"rating":0.0,"source":"MATCH_CONFLICT"}
+		challenge=FaceitRules.conflict_duel(career,other,int(event["round"]),roll<chance)
+		challenge["name"]=str(event.get("speaker_name",other)) if target=="you" else str(event.get("target_name",other))
 	var journal: Array = career.get("match_conflict_history",[])
 	journal.append({"day":int(career.get("day",1)),"npc":other,"action":action,"round":int(event["round"])})
 	while journal.size()>80: journal.pop_front()
 	career["match_conflict_history"] = journal
+	return challenge
 
 func _choose_incident(action: String) -> void:
 	if not incident_waiting or not action in MatchIncidents.ACTIONS: return
@@ -2186,14 +2189,14 @@ func _show_incident_dialog() -> void:
 	var descriptors := {
 		"FOCUS":["Собраться","Временный бонус к форме"],
 		"RUDE":["Ответить грубо","Падает сыгранность и доверие"],
-		"DUEL":["Вызвать на 1×1","Обостряет отношения"],
+		"DUEL":["Вызвать на 1×1","Ответ и запуск дуэли — после матча"],
 		"GRIEF":["Руинить","Серьёзный штраф к эффективности"],
 		"CALM":["Успокоить","Снижает напряжение"]
 	}
 	var english := {
 		"FOCUS":["Focus","Temporary form improvement"],
 		"RUDE":["Respond rudely","Less cohesion and trust"],
-		"DUEL":["Challenge to 1v1","Raises tension"],
+		"DUEL":["Challenge to 1v1","Answer and duel launch after the match"],
 		"GRIEF":["Stop cooperating","Major performance penalty"],
 		"CALM":["Defuse","Reduces tension"]
 	}
@@ -5267,6 +5270,8 @@ func _respond_duel_offer(id: String,accept: bool) -> void:
 		return
 	if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,id).is_empty() or not Calendar.reason(career,"AIM_DUEL").is_empty():
 		return
+	aim_notice=""
+	room_open=false
 	faceit_workspace=false
 	aim_tab="DUELS"
 	aim_opponent=""
@@ -5296,6 +5301,8 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 	aim_opponent = ""
 	if result.is_empty():
 		Calendar.cancel_aim_start(career)
+		if not challenge_id.is_empty():
+			aim_notice = "Не удалось начать дуэль. Вызов сохранён, попробуй позже." if ui_language=="ru" else "Could not start the duel. Challenge kept; try later."
 		_show_page("AIM")
 		return
 	aim_busy_ids = [str(result["b"])]
