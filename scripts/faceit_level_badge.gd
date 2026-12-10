@@ -2,28 +2,8 @@ extends RefCounted
 const Rules = preload("res://scripts/faceit_rules.gd")
 # Official FACEIT CS2 boundaries stay in Rules. Extended ranks are display-only.
 const EXTENDED_MAX := [2150,2385,2620,2855,3000,3235,3470,3705,3940,4175]
-const ICONS := [
-	preload("res://assets/faceit/levels/1.svg"),
-	preload("res://assets/faceit/levels/2.svg"),
-	preload("res://assets/faceit/levels/3.svg"),
-	preload("res://assets/faceit/levels/4.svg"),
-	preload("res://assets/faceit/levels/5.svg"),
-	preload("res://assets/faceit/levels/6.svg"),
-	preload("res://assets/faceit/levels/7.svg"),
-	preload("res://assets/faceit/levels/8.svg"),
-	preload("res://assets/faceit/levels/9.svg"),
-	preload("res://assets/faceit/levels/10.svg"),
-	preload("res://assets/faceit/levels/11.svg"),
-	preload("res://assets/faceit/levels/12.svg"),
-	preload("res://assets/faceit/levels/13.svg"),
-	preload("res://assets/faceit/levels/14.svg"),
-	preload("res://assets/faceit/levels/15.svg"),
-	preload("res://assets/faceit/levels/16.svg"),
-	preload("res://assets/faceit/levels/17.svg"),
-	preload("res://assets/faceit/levels/18.svg"),
-	preload("res://assets/faceit/levels/19.svg"),
-	preload("res://assets/faceit/levels/20.svg")
-]
+static var _icons: Dictionary = {}
+const DIGITS := ["abcdef","bc","abged","abgcd","fgbc","afgcd","afgecd","abc","abcdefg","abfgcd"]
 
 static func level(elo: int) -> int:
 	if elo<=2000: return Rules.level(elo)
@@ -32,7 +12,42 @@ static func level(elo: int) -> int:
 	return 20
 
 static func texture(elo: int) -> Texture2D:
-	return ICONS[level(elo)-1]
+	var n := level(elo)
+	if _icons.has(n):
+		return _icons[n] as Texture2D
+	var path := "res://assets/faceit/levels/%d.svg" % n
+	var icon: Texture2D
+	if ResourceLoader.exists(path,"Texture2D"):
+		icon = ResourceLoader.load(path,"Texture2D") as Texture2D
+	if icon==null and FileAccess.file_exists(path):
+		var raw := Image.new()
+		if raw.load_svg_from_string(FileAccess.get_file_as_string(path))==OK and not raw.is_empty():
+			icon=ImageTexture.create_from_image(raw)
+	if icon==null:
+		icon=_fallback(n)
+	_icons[n]=icon
+	return icon
+
+static func _fallback(n: int) -> Texture2D:
+	# Keep a legible numeric level even if optional artwork is missing.
+	var image := Image.create_empty(32,32,false,Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var ink := Color("#ff4655") if n>=10 else Color("#f0ba52") if n>=4 else Color("#69d788")
+	for y in range(32):
+		for x in range(32):
+			var distance := Vector2(x-15.5,y-15.5).length()
+			if distance<=15.0:
+				image.set_pixel(x,y,ink if distance>=13.0 else Color("#202126"))
+	var segments := {"a":Rect2i(1,0,6,2),"b":Rect2i(6,1,2,6),"c":Rect2i(6,7,2,6),"d":Rect2i(1,12,6,2),"e":Rect2i(0,7,2,6),"f":Rect2i(0,1,2,6),"g":Rect2i(1,6,6,2)}
+	var digits := str(n)
+	var offset := 12 if digits.length()==1 else 7
+	for i in range(digits.length()):
+		var mask: String = DIGITS[int(digits.substr(i,1))]
+		for segment in mask:
+			var rect: Rect2i = segments[segment]
+			rect.position+=Vector2i(offset+i*10,9)
+			image.fill_rect(rect,ink)
+	return ImageTexture.create_from_image(image)
 
 static func description(elo: int,ru: bool,rank: int=0) -> String:
 	var n := level(elo)

@@ -826,7 +826,12 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			if id=="you":
 				continue
 			var entrant := World.profile(c,str(id))
-			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,int(c.get("day",1))) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or (Special.is_identity(str(id)) and (str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),int(c.get("day",1)),int(c.get("calendar",{}).get("minute",480)))):
+			var special_busy := false
+			if Special.is_identity(str(id)):
+				var day := int(c.get("day",1))
+				var minute := int(c.get("calendar",{}).get("minute",480))
+				special_busy = str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),day,minute)
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,int(c.get("day",1))) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or special_busy:
 				_refund_entry(c,reg,str(id))
 				roster.erase(id)
 		if roster.size()<capacity:

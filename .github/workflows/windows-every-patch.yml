@@ -73,8 +73,8 @@ jobs:
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
           # Compile every production script before expensive world generation.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/check_release_scripts.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
-          grep -F 'PASS: production script graph' "$RUNNER_TEMP/nr-logs/script-check.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
+          grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
           XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/world-bake.log"
           grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-logs/world-bake.log"
