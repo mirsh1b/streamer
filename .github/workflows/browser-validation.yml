@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/browser_shell.gd'
+      - 'scripts/darknet_ui.gd'
+      - 'scripts/darknet_executor_directory.gd'
+      - 'tests/darknet_executor_directory_test.gd'
       - 'scripts/team_chemistry_ui.gd'
       - 'tests/team_chemistry_ui_test.gd'
       - 'scripts/cs_updates_ui.gd'
@@ -44,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, save_exit_regression, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, save_exit_regression, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

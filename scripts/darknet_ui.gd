@@ -137,20 +137,27 @@ func _view(key: String) -> void:
 
 func _render() -> void:
 	_clear(self)
-	var header := _box(self,Color("#241015"))
-	var bar := _flow(header)
-	var brand := VBoxContainer.new()
-	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	bar.add_child(brand)
-	_label(brand,"DARKNET //",30,RED)
-	_label(brand,trn("ТЕНЕВОЙ РЫНОК КИБЕРСПОРТА","SHADOW ESPORTS MARKET"),12,MUTED)
-	var balance := _box(bar, BG,170)
-	_label(balance,trn("ИГРОВОЙ БАЛАНС","GAME BALANCE"),11,MUTED)
-	_label(balance,"$ %d"%int(Market.funds(c,"you")["balance"]),23,TEXT)
-	_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
-	var warning := _box(self,Color("#271116"))
-	_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
-	_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст и дебуст: временный аккаунт, выплата за цель.","In-game market · 5% fee. Buying transfers account ownership. Boost and deboost: temporary account, payment on target."),12,TEXT)
+	if section=="boosters":
+		var compact := _box(self,Color("#241015"))
+		var top := _flow(compact)
+		_label(top,"DARKNET //",26,RED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_label(top,trn("День %d · Баланс $%d","Day %d · Balance $%d")%[int(c.get("day",1)),int(Market.funds(c,"you")["balance"])],16,TEXT).autowrap_mode=TextServer.AUTOWRAP_OFF
+		_label(compact,trn("Теневой рынок · риск блокировки FACEIT · комиссия 5%","Shadow market · FACEIT suspension risk · 5% fee"),12,MUTED)
+	else:
+		var header := _box(self,Color("#241015"))
+		var bar := _flow(header)
+		var brand := VBoxContainer.new()
+		brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		bar.add_child(brand)
+		_label(brand,"DARKNET //",30,RED)
+		_label(brand,trn("ТЕНЕВОЙ РЫНОК КИБЕРСПОРТА","SHADOW ESPORTS MARKET"),12,MUTED)
+		var balance := _box(bar, BG,170)
+		_label(balance,trn("ИГРОВОЙ БАЛАНС","GAME BALANCE"),11,MUTED)
+		_label(balance,"$ %d"%int(Market.funds(c,"you")["balance"]),23,TEXT)
+		_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
+		var warning := _box(self,Color("#271116"))
+		_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
+		_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст и дебуст: временный аккаунт, выплата за цель.","In-game market · 5% fee. Buying transfers account ownership. Boost and deboost: temporary account, payment on target."),12,TEXT)
 	var wide := size.x>=1000.0 or (size.x<=1.0 and host.get_viewport_rect().size.x>=1200.0)
 	var layout: Container = HBoxContainer.new() if wide else VBoxContainer.new()
 	layout.add_theme_constant_override("separation",12)
@@ -489,22 +496,10 @@ func _boost() -> void:
 		btn.disabled=not can_accept
 
 func _boosters() -> void:
-	var box := _box(root_body)
-	_label(box,trn("Моя репутация исполнителя","My executor record"),24)
-	var s := Service.state(c)
-	_label(box,trn("Выполнено: %d · Отменено: %d · Заработано: $%d","Completed: %d · Cancelled: %d · Earned: $%d")%[s["completed"],s["cancelled"],s["earned"]],16)
-	_label(box,trn("Репутация: %d/100","Reputation: %d/100")%Service.rating(s,"you"),14,GREEN)
-	var rivals := _box(root_body)
-	_label(rivals,trn("Активные исполнители NPC","NPC executor directory"),18)
-	var ids: Array=s["reputation"].keys()
-	ids.erase("you")
-	ids.sort_custom(func(a,b):return Service.rating(s,str(a))>Service.rating(s,str(b)))
-	for id in ids.slice(0,12):
-		var r: Dictionary=s["reputation"][id]
-		_label(rivals,"%s · %d/100 · %d / %d · $%d"%[Data.alias(str(id)),Service.rating(s,str(id)),r["done"],r["failed"],r["earned"]],13)
-	if ids.is_empty(): _label(rivals,trn("Пока нет завершённых NPC-заказов.","No settled NPC jobs yet."),13,MUTED)
-	for row in s["history"].slice(0,20):
-		_label(box,"%s · %d → %d ELO · %s · $%d"%[row["kind"],row["start"],row["final_elo"],row["status"],row["paid"]],13)
+	var directory = load("res://scripts/darknet_executor_directory.gd").new()
+	directory.name = "DarknetExecutorDirectory"
+	root_body.add_child(directory)
+	directory.setup(self)
 
 func _deals() -> void:
 	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
