@@ -150,9 +150,11 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		var link: Button=ui._profile_button("you" if choice.get("mine",false) else str(choice["id"]),loc(ui,"Профиль партнёра ↗","Partner profile ↗"),22,0)
 		link.name="ChemistrySelectedProfile"
 		link.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-		info.add_child(link)
+		link.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		top.add_child(link)
 	var scorebox:=VBoxContainer.new()
 	scorebox.add_theme_constant_override("separation",2)
+	scorebox.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	top.add_child(scorebox)
 	var value:=label(scorebox,"%.1f / 100"%score,26,color)
 	value.name="ChemistryScore"
@@ -179,14 +181,16 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			cards.add_theme_constant_override("v_separation",7)
 			showcase.add_child(cards)
 			for item in leaders.slice(0,3):
-				var duo:=panel(cards,tint(float(item["score"])),6)
+				var duo:=panel(cards,tint(float(item["score"])),4)
+				duo.add_theme_constant_override("separation",3)
 				var link: Button=ui._profile_button("you" if item.get("mine",false) else str(item["id"]),str(item["name"]),26,0)
 				(duo.get_parent() as Control).custom_minimum_size.x=160
 				duo.add_child(link)
 				var rec: Array=item["record"]
-				label(duo,"%.1f / 100"%float(item["score"]),20,tint(float(item["score"])))
+				var score_line:=row(duo,6)
+				label(score_line,"%.1f / 100"%float(item["score"]),18,tint(float(item["score"]))).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				label(score_line,loc(ui,"%d карт · %.0f%% побед","%d maps · %.0f%% wins")%[int(rec[0]),100.0*float(rec[1])/maxi(1,int(rec[0]))],11,MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 				Finish.percent_meter(duo,float(item["score"]),tint(float(item["score"])))
-				label(duo,loc(ui,"%d карт · %.0f%% побед","%d maps · %.0f%% wins")%[int(rec[0]),100.0*float(rec[1])/maxi(1,int(rec[0]))],11,MUTED)
 	var columns:=row(parent,9)
 	var left:=panel(columns)
 	(left.get_parent() as Control).size_flags_stretch_ratio=1.35
