@@ -85,16 +85,37 @@ static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dicti
 		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
 			Cards.refresh_score(card,g,ui.live_world.match_result(g),ui.ui_language=="ru")
 	if details.get_meta("live_round_revision",[])!=Cards.revision(selected):
-		var y: int=ui.page_scroll.scroll_vertical
-		for child in details.get_children():
-			details.remove_child(child)
-			child.queue_free()
-		if not selected.is_empty(): detail(ui,details,selected)
-		details.set_meta("live_round_revision",Cards.revision(selected))
-		UI.stabilize_layout(details)
-		ui.page_scroll.set_deferred("scroll_vertical",y)
+		redraw_details(ui,details,selected)
 	root.set_meta("revision",snapshot["revision"])
 	return true
+
+
+static func redraw_details(ui,details: Control,selected: Dictionary) -> void:
+	var y: int=ui.page_scroll.scroll_vertical
+	for child in details.get_children():
+		details.remove_child(child)
+		child.queue_free()
+	if not selected.is_empty(): detail(ui,details,selected)
+	details.set_meta("live_round_revision",Cards.revision(selected))
+	UI.stabilize_layout(details)
+	ui.page_scroll.set_deferred("scroll_vertical",y)
+
+
+static func inspected_round(ui,game: Dictionary,rounds: Array) -> Dictionary:
+	if rounds.is_empty(): return {}
+	var requested := 0
+	if str(ui.get_meta("live_inspected_match",""))==str(game["id"]):
+		requested=int(ui.get_meta("live_inspected_round",0))
+	if requested>0:
+		for r in rounds:
+			if int(r.get("number",0))==requested: return r
+	return rounds.back()
+
+
+static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> void:
+	ui.set_meta("live_inspected_match",str(game["id"]))
+	ui.set_meta("live_inspected_round",number)
+	redraw_details(ui,details,game)
 
 
 static func build(ui) -> void:
@@ -222,6 +243,8 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var lobby: Dictionary=g["lobby"]
 	var result: Dictionary=ui.live_world.match_result(g)
 	var rounds: Array=result["rounds"]
+	var inspected := inspected_round(ui,g,rounds)
+	var pinned := str(ui.get_meta("live_inspected_match",""))==str(g["id"]) and int(ui.get_meta("live_inspected_round",0))>0
 	var main := Portal.panel(ui,root)
 	main.name="CyberSpectatorScore"
 	var final := bool(g.get("finished",false))
@@ -253,20 +276,28 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var elo_label := text(ui,team,loc(ui,"Средний ELO: %.0f","Average ELO: %.0f")%float(lobby["our_avg" if side==0 else "enemy_avg"]),12,MUTED)
 		elo_label.horizontal_alignment=name_label.horizontal_alignment
 	ui._add_match_friend_notice(main)
+	var timeline_header := row(main,6)
+	text(ui,timeline_header,loc(ui,"ИСТОРИЯ РАУНДОВ · нажми для просмотра","ROUND HISTORY · select a round"),11,MUTED,true)
+	var latest := action(ui,timeline_header,loc(ui,"К последнему","Latest round"),inspect_round.bind(ui,root,g,0),not pinned)
+	latest.name="LiveInspectLatest"
+	latest.disabled=not pinned
 	var timeline := flow(main)
 	timeline.name="LiveRoundTimeline"
 	for r in rounds:
 		var a_won := str(r.get("winner",""))=="YOU"
-		var tile := Label.new()
+		var tile := Button.new()
+		tile.name="LiveInspectRound_%d"%int(r["number"])
 		tile.text=str(r["number"])
-		tile.custom_minimum_size=Vector2(22,22)
-		tile.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		tile.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		tile.custom_minimum_size=Vector2(24,24)
 		tile.add_theme_font_size_override("font_size",11)
 		tile.add_theme_color_override("font_color",WHITE)
-		tile.add_theme_stylebox_override("normal",UI.surface(Color("#603719") if a_won else Color("#164354"),ORANGE if a_won else BLUE,3))
+		var border := WHITE if int(r["number"])==int(inspected.get("number",0)) else (ORANGE if a_won else BLUE)
+		var fill := Color("#603719") if a_won else Color("#164354")
+		tile.add_theme_stylebox_override("normal",UI.surface(fill,border,3))
+		tile.add_theme_stylebox_override("hover",UI.surface(fill.lightened(0.2),WHITE,3))
+		tile.add_theme_stylebox_override("pressed",UI.surface(fill.lightened(0.15),WHITE,3))
 		tile.tooltip_text="%d:%d · %s"%[int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)]
-		tile.mouse_filter=Control.MOUSE_FILTER_PASS
+		tile.pressed.connect(inspect_round.bind(ui,root,g,int(r["number"])))
 		timeline.add_child(tile)
 	if rounds.is_empty(): text(ui,timeline,loc(ui,"Первый раунд ещё не сыгран","First round has not finished"),12,MUTED).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var wide: bool=ui.get_viewport_rect().size.x>=1480.0
@@ -285,20 +316,31 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	side_panel.add_child(image)
 	text(ui,side_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
-	if not rounds.is_empty():
-		var last: Dictionary=rounds.back()
-		text(ui,side_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
+	if not inspected.is_empty():
+		var last := inspected
+		var round_title := text(ui,side_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
+		round_title.name="LiveInspectedRoundTitle"
+		text(ui,side_panel,loc(ui,"Счёт после раунда: %d : %d","Score after round: %d : %d")%[int(last["our_score"]),int(last["enemy_score"])],13,WHITE,true)
+		var side := str(last.get("side",""))
+		var site := str(last.get("site",""))
+		if side in ["CT","T"]:
+			text(ui,side_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[side,"T" if side=="CT" else "CT"],12,MUTED)
+		if site in ["A","B"]:
+			text(ui,side_panel,loc(ui,"Цель атаки: %s","Attack target: %s")%site,12,MUTED)
+		var alive: Array=last.get("alive_counts",[])
+		if alive.size()==2:
+			text(ui,side_panel,loc(ui,"Выжили: %d / %d","Survivors: %d / %d")%[int(alive[0]),int(alive[1])],12,MUTED)
 		var budgets: Array=last.get("team_budgets",[])
 		if budgets.size()==2:
-			text(ui,side_panel,loc(ui,"Бюджет раунда: $%d / $%d","Round budget: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
+			text(ui,side_panel,loc(ui,"Деньги до закупки: $%d / $%d","Cash before buy: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
 		for i in range(rounds.size()-1,maxi(-1,rounds.size()-5),-1):
 			var r: Dictionary=rounds[i]
 			text(ui,side_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
 	else: text(ui,side_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
-	var events := Portal.panel(ui,left,loc(ui,"СОБЫТИЯ ПОСЛЕДНЕГО РАУНДА","LATEST ROUND EVENTS"))
-	if not rounds.is_empty():
-		var log: Array=rounds.back().get("events",[])
-		for e in log.slice(maxi(0,log.size()-5)):
+	var events := Portal.panel(ui,left,loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
+	if not inspected.is_empty():
+		var log: Array=inspected.get("events",[])
+		for e in log.slice(maxi(0,log.size()-8)):
 			text(ui,events,UI.event_text(str(e.get("text","")),ui.ui_language),12,MUTED)
 	else: text(ui,events,loc(ui,"Ожидание первого раунда","Waiting for first round"),12,MUTED)
 
