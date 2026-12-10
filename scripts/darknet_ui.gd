@@ -425,7 +425,10 @@ func _customer_order() -> void:
 		var executor:=str(row.get("executor",""))
 		_label(box,trn("Ожидает исполнителя","Waiting for executor") if executor.is_empty() else trn("Выполняется","In progress"),16,RED)
 		_label(box,"%d → %d ELO · $%d"%[int(row["start"]),int(row["target"]),int(row["escrow"])],20)
-		_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
+		if executor.is_empty():
+			_label(box,trn("Поиск до дня %d · работа %d дн. с назначения","Search until day %d · work %d days from assignment")%[int(row.get("search_deadline",row["deadline"])),int(row.get("term",21))],13)
+		else:
+			_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
 			var a:=Trade.find(c,executor,str(row["uid"]))
 			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
@@ -445,6 +448,7 @@ func _customer_order() -> void:
 					var item:=_box(box,RAISED)
 					_label(item,"%s · %d ELO · $%d"%[Data.alias(str(bid["id"])),int(bid["claimed"]),int(bid["quote"])],16)
 					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(bid["due"])],12,MUTED)
+					_label(item,trn("Оценка: %d матчей · доступный лимит до %d (не гарантия)","Estimate: %d maps · capacity up to %d (not guaranteed)")%[int(bid["estimated_maps"]),int(bid["scheduled_maps"])],12,MUTED)
 					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
 					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
@@ -536,6 +540,8 @@ func _boost() -> void:
 		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
 		var regular:=Service.player_offer(c,row)
 		var flexible:=Service.player_offer(c,row,true)
+		if not regular.is_empty():
+			_label(box,trn("По плану: %d матчей · ориентир %d · лимит не гарантирует результат","Planned: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
 		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
@@ -610,6 +616,10 @@ func _deals() -> void:
 			_button(line,trn("Удалить","Delete"),_save.bind(kind,str(id),0,true))
 
 # Contract inbox is derived from actual state, not generated dialogue.
+func _failure_text(row: Dictionary) -> String:
+	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time")}
+	return str(reasons.get(str(row.get("failure_reason","")),""))
+
 func _messages() -> void:
 	_label(root_body,trn("Сообщения по заказам","Order messages"),26)
 	var s:=Service.state(c)
@@ -637,6 +647,8 @@ func _messages() -> void:
 		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible")}
 		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],16)
 		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
+		var why:=_failure_text(row)
+		if not why.is_empty(): _label(box,why,12,RED)
 	if current.is_empty() and own.is_empty() and closed.is_empty(): _label(root_body,trn("Уведомлений пока нет.","No order messages yet."),14,MUTED)
 
 func _risks() -> void:

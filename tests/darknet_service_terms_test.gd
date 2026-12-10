@@ -32,6 +32,17 @@ func _initialize()->void:
 	assert(Terms.extend(extension,700,12))
 	assert(extension["deadline"]==21 and extension["escrow"]==10 and extension["target"]==750)
 	assert(not Terms.extend(extension,700,19))
+	var failed: Dictionary={"start":650,"target":750,"status":"EXPIRED","maps":0,"final_elo":650,"net_match_delta":0}
+	assert(Terms.failure_reason(failed)=="NO_MATCHES")
+	failed["maps"]=2
+	assert(Terms.failure_reason(failed)=="MINIMUM_MAPS")
+	failed["maps"]=3
+	assert(Terms.failure_reason(failed)=="NO_NET_ELO")
+	failed["final_elo"]=700
+	failed["net_match_delta"]=50
+	assert(Terms.failure_reason(failed)=="TARGET_NOT_REACHED")
+	failed["status"]="BANNED"
+	assert(Terms.failure_reason(failed)=="BANNED")
 	# Every possible partial progress preserves escrow exactly.
 	for cost in range(1,201):
 		for n in range(101):

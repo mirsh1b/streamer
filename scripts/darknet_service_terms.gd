@@ -44,6 +44,18 @@ static func extend(contract: Dictionary,elo: int,day: int) -> bool:
 	contract["extension_day"]=day
 	return true
 
+# Classify observed outcomes, not guessed causes such as fatigue or work.
+static func failure_reason(row: Dictionary) -> String:
+	var status:=str(row.get("status",""))
+	if status=="COMPLETED": return ""
+	if status!="EXPIRED": return status
+	var maps:=int(row.get("maps",0))
+	if maps==0: return "NO_MATCHES"
+	if maps<3: return "MINIMUM_MAPS"
+	var progress:=achieved(row,int(row.get("final_elo",row.get("start",0))),maps)
+	if progress<=0: return "NO_NET_ELO"
+	return "TARGET_NOT_REACHED"
+
 static func settlement(contract: Dictionary,progress: int,completed: bool,banned: bool=false) -> Dictionary:
 	var escrow:=maxi(0,int(contract.get("escrow",0)))
 	var total:=distance(contract)

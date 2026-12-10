@@ -175,7 +175,7 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"worker_elo_bands":worker_bands,"low_elo_workers":weak_workers,"inflated_claims":inflated_claims,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"diagnostics":state.get("outcome_diagnostics",{}),"worker_elo_bands":worker_bands,"low_elo_workers":weak_workers,"inflated_claims":inflated_claims,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")

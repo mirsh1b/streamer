@@ -41,15 +41,18 @@ func _initialize()->void:
 				for day in range(10,11+term):
 					var regular:=P.contract_terms(base,percent,job,day)
 					assert(regular["quote"]==P.quote(base,percent))
-					assert(regular["due"]<=job["deadline"])
+					assert(regular["due"]==day+term)
 					var flex:=P.contract_terms(base,percent,job,day,true)
 					if not flex.is_empty():
 						assert(flex["quote"]<regular["quote"] and flex["quote"]>=1)
-						assert(flex["due"]>regular["due"] and flex["due"]<=38)
+						assert(flex["due"]>regular["due"] and flex["due"]<=day+28)
 						assert(flex["extra_days"]<=7 and flex["tariff"]>=60)
 					checked+=1
 				assert(P.contract_terms(base,percent,job,11+term,true).is_empty())
 				assert(P.contract_terms(base,percent,job,9).is_empty())
+	assert(P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},1300)>P.estimated_maps({"start":1000,"target":1200,"kind":"BOOST"},3000))
+	assert(P.schedule_penalty(20,5)>P.schedule_penalty(20,15) and P.schedule_penalty(20,20)==0)
+	assert(P.contract_terms(100,100,{"created":10,"search_deadline":24,"deadline":24,"term":14},24)["due"]==38)
 	print("PASS: ",checked," negotiated offer combinations")
 	print("PASS weekly eligibility: ",counts," fake claims: ",fake," premium/unchanged/discount: ",premium,"/",unchanged,"/",discount,"; 35500 price checks")
 	quit()

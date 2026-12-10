@@ -28,16 +28,29 @@ static func contract_terms(base: int, percent: int, job: Dictionary, day: int, f
 	if base<=0 or percent<60 or percent>130: return {}
 	var term:=clampi(int(job.get("term",21)),7,28)
 	var created:=int(job.get("created",day))
-	var expiry:=int(job.get("deadline",created+term))
+	var expiry:=int(job.get("search_deadline",job.get("deadline",created+term)))
 	if day<created or day>expiry: return {}
-	var due:=mini(day+term,expiry)
+	var due:=day+term
 	var rate:=percent
 	if flexible:
 		rate=maxi(60,percent-10)
-		var longer:=mini(day+term+7,mini(expiry+7,created+28))
+		var longer:=day+mini(term+7,28)
 		if longer<=due or quote(base,rate)>=quote(base,percent): return {}
 		due=longer
-	return {"tariff":rate,"quote":quote(base,rate),"due":due,"extra_days":due-mini(day+term,expiry),"flexible":flexible}
+	return {"tariff":rate,"quote":quote(base,rate),"due":due,"extra_days":due-(day+term),"flexible":flexible}
+
+# Forecast only: estimates net gain from a public rating gap, not actual skill
+# or a promised win rate. Even a strong worker can lose every match.
+static func estimated_maps(job: Dictionary,claimed: int) -> int:
+	var distance:=absi(int(job["target"])-int(job["start"]))
+	var margin:=claimed-int(job["target"])
+	var probability:=clampf(0.5+float(margin)/4000.0,0.52,0.80) if str(job["kind"])=="BOOST" else 0.65
+	var gain:=25.0*(2.0*probability-1.0)
+	return maxi(3,ceili(float(distance)/gain))
+
+static func schedule_penalty(required: int,capacity: int) -> float:
+	if required<=0 or capacity<0: return 0.0
+	return 100.0*clampf(1.0-float(capacity)/float(required),0.0,1.0)
 
 # Public selection: no hidden skill, own rating or fraud flag may enter this score.
 static func bid(claimed: int, rating: int, percent: int, tier: String, fatigue: float, budget: int, base: int, target: int, kind: String, token: String, id: String) -> float:

@@ -13,6 +13,7 @@ const Wallet = preload("res://scripts/faceit_registration.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Anti = preload("res://scripts/faceit_anticheat.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 const TERM := 21
 const NPC_CAP := 12
 const MIN_MAPS := 3
@@ -111,7 +112,7 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=base or int(Market.funds(c,client)["available"])<cost: return false
 	if not kind in ["BOOST","DEBOOST"] or (kind=="BOOST" and target<=start) or (kind=="DEBOOST" and target>=start) or absi(target-start)>1000: return false
 	var row:=offer.duplicate(true)
-	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"deadline":day+clampi(int(offer.get("term",TERM)),7,28)},true)
+	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"search_deadline":day+clampi(int(offer.get("term",TERM)),7,28),"deadline":day+clampi(int(offer.get("term",TERM)),7,28)},true)
 	if not Ledger.reserve(s,wallet,row): return false
 	s["posted_initialized"]=true
 	return true
@@ -122,9 +123,29 @@ static func _consume(c: Dictionary,offer: Dictionary) -> void:
 
 static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
 	var client:=str(row["client"])
-	if day>int(row["deadline"]) or not Trade.eligible(c,client,day): return false
+	if day>int(row.get("search_deadline",row["deadline"])) or not Trade.eligible(c,client,day): return false
 	var a:=Trade.find(c,client,str(row["uid"]))
 	return not a.is_empty() and not bool(a["locked"]) and int(a["data"]["elo"])==int(row["start"]) and not Trade.state(c)["listings"].has(row["uid"])
+
+# Lifetime counters survive bounded history and save/load, with no retroactive guesses.
+static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
+	var all: Dictionary=s.get("outcome_diagnostics",{})
+	var bucket:= "unassigned" if worker.is_empty() else ("player" if worker=="you" else "npc")
+	var data: Dictionary=all.get(bucket,{"closed":0,"maps":0,"completed":0,"reasons":{},"forecast_orders":0,"forecast_maps":0})
+	var reason:=Terms.failure_reason(row)
+	row["failure_reason"]=reason
+	data["closed"]=int(data["closed"])+1
+	data["maps"]=int(data["maps"])+int(row.get("maps",0))
+	if reason.is_empty():
+		data["completed"]=int(data["completed"])+1
+	else:
+		var reasons: Dictionary=data["reasons"]
+		reasons[reason]=int(reasons.get(reason,0))+1
+	if row.has("estimated_maps"):
+		data["forecast_orders"]=int(data["forecast_orders"])+1
+		data["forecast_maps"]=int(data["forecast_maps"])+int(row["estimated_maps"])
+	all[bucket]=data
+	s["outcome_diagnostics"]=all
 
 static func refund_post(c: Dictionary,id: String,day: int) -> bool:
 	var s:=state(c)
@@ -136,6 +157,7 @@ static func refund_post(c: Dictionary,id: String,day: int) -> bool:
 	if Ledger.refund(s,wallet,id).is_empty(): return false
 	var history:=row.duplicate(true)
 	history.merge({"closed":day,"status":"UNASSIGNED","paid":0,"fee":0,"refund":cost,"final_elo":row["start"],"maps":0},true)
+	track_outcome(s,history,"")
 	s["npc_history"].push_front(history)
 	if s["npc_history"].size()>200: s["npc_history"].pop_back()
 	return true
@@ -205,6 +227,42 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 	c.merge(staged)
 	return true
 
+# Forecast the existing physical-person calendar, not a separate worker quota.
+# This is an upper bound: future fatigue, fixtures, queue delays and opponents
+# can reduce it. Current day is included only through its remaining allowance.
+static func npc_capacity(p: Dictionary,day: int,days: int=28) -> Array:
+	var result: Array=[0]
+	var weekly:=Activity.weekly_limit(p)
+	var used: Dictionary={}
+	for offset in range(days+1):
+		var at:=day+offset
+		var wk:=Activity.week(at)
+		var taken:=int(used.get(wk,Activity.week_count(p,at) if wk==Activity.week(day) else 0))
+		var daily:=0
+		if not Activity.personal_day_off(p,at):
+			var window:=Activity.schedule(p,at)
+			var minutes:=posmod(window.y-window.x,1440)
+			daily=mini(Activity.daily_limit(p,at),floori(float(minutes)/90.0))
+		if offset==0: daily=maxi(0,daily-Activity.count(p,at))
+		var count:=mini(daily,maxi(0,weekly-taken))
+		used[wk]=taken+count
+		result.append(int(result[-1])+count)
+	return result
+
+static func player_capacity(c: Dictionary,day: int,days: int=28) -> Array:
+	var planner=load("res://scripts/career_planner.gd")
+	var result: Array=[0]
+	for offset in range(days+1):
+		var plan: Dictionary=planner.plan(c,day+offset)
+		var count:=int(plan.get("matches",0))
+		if offset==0: count=maxi(0,count-int(c.get("calendar",{}).get("matches",0)))
+		result.append(int(result[-1])+count)
+	return result
+
+static func bid_capacity(curve: Array,day: int,due: int) -> int:
+	if curve.is_empty(): return -1
+	return int(curve[clampi(due-day+1,0,curve.size()-1)])
+
 # The NPC market and the player use exactly the same available worker pool.
 static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Dictionary:
 	var s:=state(c)
@@ -221,7 +279,7 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
 		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{})})
+		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(p,day)})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
@@ -238,7 +296,11 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			row.merge(terms,true)
 			var score:=_bid(row,job)
 			if score<0: continue
-			row["score"]=score-2.0*float(row["extra_days"])
+			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
+			var capacity:=bid_capacity(worker.get("capacity_curve",[]),today,int(row["due"]))
+			row["estimated_maps"]=needed
+			row["scheduled_maps"]=capacity
+			row["score"]=score-2.0*float(row["extra_days"])-Policy.schedule_penalty(needed,capacity)
 			var link: Dictionary=worker.get("customers",{}).get(str(job["client"]),{})
 			row["previous_successes"]=int(link.get("done",0))
 			row["previous_failures"]=int(link.get("failed",0))
@@ -386,9 +448,11 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 		debit["darknet_service_spent"] = int(debit.get("darknet_service_spent",0))+int(offer["price"])
 	var active := offer.duplicate(true)
 	if agreed_price!=-1: active["price"]=agreed_price
-	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
+	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":day+clampi(int(offer.get("term",TERM)),7,28),"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
 	if agreed_due!=-1: active["deadline"]=agreed_due
 	active["flexible"]=flexible
+	active["estimated_maps"]=Policy.estimated_maps(offer,int(Accounts.primary(c,"elo",650)))
+	active["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(active["deadline"]))
 	s["active"]=active
 	return true
 
@@ -400,7 +464,12 @@ static func player_tariff(c: Dictionary) -> int:
 	return Work.tariff(Policy.tariff("you",elo,int(s["completed"]),int(s["cancelled"])),"you",Work.profile(s,"you"))
 
 static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false) -> Dictionary:
-	return Policy.contract_terms(price(int(job["start"]),int(job["target"])),player_tariff(c),job,int(c.get("day",1)),flexible)
+	var day:=int(c.get("day",1))
+	var result:=Policy.contract_terms(price(int(job["start"]),int(job["target"])),player_tariff(c),job,day,flexible)
+	if result.is_empty(): return result
+	result["estimated_maps"]=Policy.estimated_maps(job,int(Accounts.primary(c,"elo",650)))
+	result["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(result["due"]))
+	return result
 
 static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 	for job in offers(c):
@@ -409,7 +478,7 @@ static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 		var day:=int(c.get("day",1))
 		var elo:=int(Accounts.primary(c,"elo",650))
 		var s:=state(c)
-		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible}
+		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible,"capacity_curve":player_capacity(c,day)}
 		if me["tier"]=="T1" or float(me["fatigue"])>=55.0: return false
 		var workers: Array=_market_pool(c,day,{})["workers"]
 		workers.append(me)
@@ -503,6 +572,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	s[counter]=int(s[counter])+1
 	var record := active.duplicate(true)
 	record.merge({"closed":int(c.get("day",1)),"final_elo":p["elo"],"maps":p["maps"],"paid":earned,"helper_paid":share,"fee":fee,"refund":returned,"status":"COMPLETED" if completed else (str(p.get("status")) if p.get("status") in ["BANNED","EXPIRED","INELIGIBLE"] else "CANCELLED")})
+	track_outcome(s,record,"you")
 	s["history"].push_front(record)
 	if s["history"].size()>100: s["history"].pop_back()
 	_reputation(s,"you",completed,earned,client)
@@ -736,6 +806,8 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["flexible"]=flexible
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["deadline"]=terms["due"]
+	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
+	active["scheduled_maps"]=bid_capacity(npc_capacity(person,day),day,int(terms["due"]))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	s["npc_active"][executor]=active
@@ -817,6 +889,7 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var row := active.duplicate(true)
 	row.erase("return_meta")
 	row.merge({"closed":day,"status":"COMPLETED" if success else status,"paid":paid,"executor_paid":paid-share,"helper_paid":share,"fee":fee,"refund":returned,"final_elo":a["data"]["elo"],"maps":maps})
+	track_outcome(s,row,executor)
 	s["npc_history"].push_front(row)
 	if s["npc_history"].size()>200: s["npc_history"].pop_back()
 	_reputation(s,executor,success,paid-share,client)

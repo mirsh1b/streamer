@@ -1,0 +1,44 @@
+name: DARKNET full live calendar audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/darknet-live-year.yml'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Full calendar days (360 for year audit)
+        default: '360'
+        type: choice
+        options: ['30', '360']
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import exact source
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --headless --path . --editor --import --quit 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Run real calendar and shared matchmaking
+        env:
+          DAYS: ${{ inputs.days || '360' }}
+        run: |
+          set -euo pipefail
+          timeout 20700s godot --headless --path . --script res://tests/darknet_live_year_audit.gd -- "$DAYS" 2>&1 | tee test-output/darknet-live.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/darknet-live.log; then exit 1; fi
+          grep -F "PASS: DARKNET LIVE COMPLETE days=$DAYS" test-output/darknet-live.log
+          test "$(grep -c 'DARKNET LIVE CHECKPOINT ' test-output/darknet-live.log)" -eq "$((DAYS/30))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: darknet-full-live-audit
+          path: test-output/
