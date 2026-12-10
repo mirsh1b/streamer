@@ -58,7 +58,13 @@ class Recovery(unittest.TestCase):
             dispatch.assert_called_once_with(r.LAUNCHER)
 
     def test_stable_recovery_and_no_rebuild(self):
-        with patch.object(r,"runs",side_effect=[[run(conclusion="success")],[]]), patch.object(r,"release",return_value={}), patch.object(r,"ancestor",return_value=True), patch.object(r,"local_commit",return_value=False), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch:
+        with patch.object(r,"runs",side_effect=[[run(conclusion="success")],[run(conclusion="success")],[]]), patch.object(r,"release",return_value={}), patch.object(r,"ancestor",return_value=True), patch.object(r,"local_commit",return_value=False), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch:
+            r.stable()
+            dispatch.assert_called_once_with(r.STABLE)
+
+    def test_success_hidden_by_cancelled_pushes(self):
+        cancelled = [run(number=i, conclusion="cancelled") for i in range(2, 102)]
+        with patch.object(r,"runs",side_effect=[cancelled,[run(conclusion="success")],[]]), patch.object(r,"release",return_value={}), patch.object(r,"ancestor",return_value=True), patch.object(r,"local_commit",return_value=False), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"retry"), patch.object(r,"dispatch") as dispatch:
             r.stable()
             dispatch.assert_called_once_with(r.STABLE)
 
