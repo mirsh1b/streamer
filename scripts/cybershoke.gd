@@ -252,8 +252,11 @@ static func power(p: Dictionary, weapon: String, style: String) -> float:
 	return _effective_power(p,weapon,mechanical_strength(p,weapon,style))
 
 static func _effective_power(p: Dictionary,weapon: String,mechanics: float) -> float:
+	return _power_from_form(weapon,mechanics,Form.ensure(p),specialist_bonus(p))
+
+static func _power_from_form(weapon: String,mechanics: float,form: Dictionary,bonus: float) -> float:
 	# No overall rating, ELO, role label or subscription multiplier.
-	return clampf(mechanics+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(Form.ensure(p))+specialist_bonus(p),1.0,100.0)
+	return clampf(mechanics+float(WEAPON_POWER.get(weapon,0.0))+Form.modifier(form)+bonus,1.0,100.0)
 
 # A rare fictional NPC can specialize in this mode without receiving any
 # FACEIT/official attribute bonus. Never assign this trait to a public identity.
@@ -270,13 +273,16 @@ static func specialist_bonus(p: Dictionary) -> float:
 
 static func headshot_rate(p: Dictionary,weapon: String,style: String) -> float:
 	var a: Dictionary = Attributes.ensure(p)["attributes"]
+	return _headshot_from_attributes(a,weapon,style,0.0 if weapon=="AWP" else float(Form.ensure(p)["fatigue"]))
+
+static func _headshot_from_attributes(a: Dictionary,weapon: String,style: String,fatigue: float) -> float:
 	var precision := float(a["aim"])*0.45+float(a["crosshair"])*0.35+float(a["reaction"])*0.20
 	if weapon=="AWP":
 		return clampf(0.06+precision*0.0012,0.05,0.22)
 	var base := 0.16+precision*0.005
 	var weapon_bonus := 0.10 if weapon_mode(weapon)=="PISTOL" else 0.0
 	var style_bonus := 0.10 if style=="TAP" else (-0.04 if style=="SPRAY" else 0.0)
-	return clampf(base+weapon_bonus+style_bonus-float(Form.ensure(p)["fatigue"])*0.001,0.12,0.85)
+	return clampf(base+weapon_bonus+style_bonus-fatigue*0.001,0.12,0.85)
 
 static func consistency(p: Dictionary) -> float:
 	return clampf(float(Attributes.ensure(p).get("consistency",60.0)),0.0,100.0)
@@ -294,6 +300,9 @@ static func _personal_choice(p: Dictionary,salt: String,count: int) -> int:
 static func tempo(p: Dictionary,weapon: String) -> float:
 	var data: Dictionary = p.get("development",{})
 	var style := MatchPerf.playing_style(data,str(p.get("preferred_role","RIFLER")))
+	return _tempo_from_style(style,weapon)
+
+static func _tempo_from_style(style: String,weapon: String) -> float:
 	return clampf(float(CAREER_TEMPO.get(style,1.0))*float(WEAPON_TEMPO.get(weapon,1.0)),0.70,1.40)
 
 static func _window_variation(id: String,stability: float,end: int) -> float:
@@ -382,22 +391,34 @@ static func _row_profile(c: Dictionary,r: Dictionary) -> Dictionary:
 	return World.profile(c,str(r["id"]))
 
 static func _refresh_power(p: Dictionary,r: Dictionary) -> void:
-	var mechanics := mechanical_strength(p,str(r["weapon"]),str(r["style"]))
-	r["power"] = _effective_power(p,str(r["weapon"]),mechanics)
+	# All values belong to the same synchronous combat slice. Normalize once,
+	# reuse the live attributes only until this function returns (never cache
+	# across combat, practice, recovery or a career-day boundary).
+	var weapon := str(r["weapon"])
+	var style := str(r["style"])
+	var data := Attributes.ensure(p)
+	var attrs: Dictionary = data["attributes"]
+	var mechanics := _mechanics_from_attributes(attrs,weapon,style)
+	var form := Form.ensure(p)
+	var bonus := specialist_bonus(p)
+	var playing_style := MatchPerf.playing_style(data,str(p.get("preferred_role","RIFLER")))
+	r["power"] = _power_from_form(weapon,mechanics,form,bonus)
 	r["mechanics"] = mechanics
 	r["club"] = TrainingPlan.club(p) if str(r["id"])!="you" else ""
-	r["hs_rate"] = headshot_rate(p,str(r["weapon"]),str(r["style"]))
-	r["consistency"] = consistency(p)
-	r["tempo"] = tempo(p,str(r["weapon"]))
-	r["playing_style"] = MatchPerf.playing_style(Attributes.ensure(p),str(p.get("preferred_role","RIFLER")))
-	r["specialist"] = specialist_bonus(p)>0.0
+	r["hs_rate"] = _headshot_from_attributes(attrs,weapon,style,float(form["fatigue"]))
+	r["consistency"] = clampf(float(data.get("consistency",60.0)),0.0,100.0)
+	r["tempo"] = _tempo_from_style(playing_style,weapon)
+	r["playing_style"] = playing_style
+	r["specialist"] = bonus>0.0
 	r["elo"] = int(p.get("elo",r["elo"]))
 	r["slot"] = int(p.get("population_slot",-1))
 	if str(r["id"])!="you":
 		r["pro"] = Activity.category(p) in Activity.PRO_KINDS
 
 static func mechanical_strength(p: Dictionary,weapon: String,style: String) -> float:
-	var attrs: Dictionary = Attributes.ensure(p)["attributes"]
+	return _mechanics_from_attributes(Attributes.ensure(p)["attributes"],weapon,style)
+
+static func _mechanics_from_attributes(attrs: Dictionary,weapon: String,style: String) -> float:
 	var weights := skill_weights(weapon,style)
 	var total := 0.0
 	for key in weights: total += float(attrs[key])*float(weights[key])

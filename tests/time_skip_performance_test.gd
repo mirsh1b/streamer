@@ -8,6 +8,9 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const MatchPerf = preload("res://scripts/match_performance.gd")
+const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 
 
 func _initialize() -> void:
@@ -111,6 +114,47 @@ func _test_deathmatch_gate() -> void:
 		var actual := DM.wants(actual_career,actual_players[i],day,minute,bucket,actual_busy,profile)
 		assert(actual==expected,"Intent-first DM gate changed NPC decision for %s" % str(actual_players[i].get("id","")))
 	assert(int(profile.get("availability_checks",0))<actual_players.size(),"DM gate must avoid expensive availability checks for NPCs without a warm-up intent")
+
+
+	_test_dm_refresh_values(base.get("faceit_players",[]))
+
+
+# Compare the one-slice normalized data path against every legacy read.
+func _test_dm_refresh_values(players: Array) -> void:
+	var fixtures: Array = [{"id":"you","skill":42.0,"elo":650},{"id":"npc_0000","skill":40.0,"elo":1500},{"id":"npc_900130","skill":90.0,"elo":650}]
+	for i in range(0,players.size(),37):
+		fixtures.append(players[i])
+	for i in range(fixtures.size()):
+		var slow: Dictionary = fixtures[i].duplicate(true)
+		var fast: Dictionary = slow.duplicate(true)
+		var old_row := {"id":slow["id"],"weapon":DM.WEAPONS[i%DM.WEAPONS.size()],"style":DM.STYLES[i%DM.STYLES.size()],"elo":650}
+		var new_row := old_row.duplicate(true)
+		_legacy_refresh_power(slow,old_row)
+		DM._refresh_power(fast,new_row)
+		assert(old_row==new_row and slow==fast,"DM snapshot changed player data or combat values for %s"%slow["id"])
+		# A subsequent slice must read the new fatigue/attributes, not a stale cache.
+		for p in [slow,fast]:
+			p["condition"]["fatigue"] = 71.0
+			p["development"]["attributes"]["aim"] = 53.0
+		_legacy_refresh_power(slow,old_row)
+		DM._refresh_power(fast,new_row)
+		assert(old_row==new_row and slow==fast,"DM must refresh every slice after a real change")
+
+
+func _legacy_refresh_power(p: Dictionary,r: Dictionary) -> void:
+	var mechanics := DM.mechanical_strength(p,str(r["weapon"]),str(r["style"]))
+	r["power"] = DM._effective_power(p,str(r["weapon"]),mechanics)
+	r["mechanics"] = mechanics
+	r["club"] = TrainingPlan.club(p) if str(r["id"])!="you" else ""
+	r["hs_rate"] = DM.headshot_rate(p,str(r["weapon"]),str(r["style"]))
+	r["consistency"] = DM.consistency(p)
+	r["tempo"] = DM.tempo(p,str(r["weapon"]))
+	r["playing_style"] = MatchPerf.playing_style(Attributes.ensure(p),str(p.get("preferred_role","RIFLER")))
+	r["specialist"] = DM.specialist_bonus(p)>0.0
+	r["elo"] = int(p.get("elo",r["elo"]))
+	r["slot"] = int(p.get("population_slot",-1))
+	if str(r["id"])!="you":
+		r["pro"] = Activity.category(p) in Activity.PRO_KINDS
 
 
 func _legacy_dm_wants(c: Dictionary,p: Dictionary,day: int,minute: int,bucket: int,busy_index: Variant) -> bool:
