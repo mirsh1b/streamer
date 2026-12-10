@@ -1,4 +1,5 @@
 extends Control
+const LiveCenter = preload("res://scripts/faceit_live_center.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
@@ -578,8 +579,13 @@ func _show_page(page_id: String) -> void:
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	# LIVE is an internal FACEIT route even when restored from a legacy career link.
+	if page_id == "LIVE":
+		if match_busy or activity_busy or role_selecting:
+			return
+		faceit_workspace = true
 	# Account chooser is an entry gate, not a way to advance the game clock.
-	if faceit_workspace and faceit_login_required and page_id in FACEIT_PAGES:
+	if faceit_workspace and (faceit_login_required or (page_id=="LIVE" and not FaceitAccounts.signed_in(career))) and page_id in FACEIT_PAGES:
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
 	# Career routes cannot silently dismiss the site; only the exit action does.
@@ -1027,7 +1033,7 @@ func _build_overview() -> void:
 	if dashboard != null:
 		dashboard.overview(self)
 	var complete := true
-	for panel_name in ["CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberLiveList","CyberFriends"]:
+	for panel_name in ["CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
 		if page_container.find_child(panel_name,true,false) == null:
 			complete = false
 			break
@@ -1040,7 +1046,7 @@ func _build_overview() -> void:
 		var summary := _card(page_container,"PLAYER STATUS",ContractData.status(career),0)
 		summary.add_child(_label(str(career.get("player_name","ROOKIE")),24,TEXT,true))
 		summary.add_child(_label("%d ELO · %s %d" % [int(career.get("elo",650)),_t("DAY"),int(career.get("day",1))],16,ACCENT,true))
-		for target in ["FACEIT","CAREER","CALENDAR","TRAINING","SOCIAL","LIVE"]:
+		for target in ["FACEIT","CAREER","CALENDAR","TRAINING","SOCIAL"]:
 			summary.add_child(_button(target,Callable(self,"_show_page").bind(target),false))
 	overview_complete = page_container.get_child_count()>0
 
@@ -3782,7 +3788,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 			clock_refresh_due = true
 			clock_refresh_not_before = maxi(clock_refresh_not_before,last_live_refresh+250)
 		elif _can_refresh_page():
-			_show_page("LIVE")
+			LiveCenter.refresh(self)
 
 
 # Cooperative planner-only advancement. Do not yield halfway through the
@@ -4033,6 +4039,8 @@ func _process(delta: float) -> void:
 		if clock_refresh_due and Time.get_ticks_msec()>=clock_refresh_not_before and _can_refresh_page():
 			clock_refresh_due = false
 			last_live_refresh = Time.get_ticks_msec()
+			if active_page=="LIVE" and LiveCenter.refresh(self):
+				return
 			var dashboard = _cyber_dashboard() if active_page=="OVERVIEW" else null
 			if dashboard!=null and dashboard.refresh_clock_page(self):
 				return
@@ -4526,16 +4534,23 @@ func _build_calendar() -> void:
 
 
 func _open_live_list() -> void:
-	live_watch = ""
+	if match_busy or activity_busy or planner_running:
+		return
+	if active_page=="LIVE" and faceit_workspace:
+		return
 	_show_page("LIVE")
 
 
 func _set_live_filter(value: String) -> void:
 	if not value in ["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"]:
 		return
+	if live_filter==value or active_page!="LIVE":
+		return
 	live_filter = value
 	live_watch = ""
-	_show_page("LIVE")
+	set_meta("live_list_page",0)
+	LiveCenter.refresh(self,true)
+	browser_shell.observe()
 
 
 func _toggle_live_follow(id: String) -> void:
@@ -4544,14 +4559,27 @@ func _toggle_live_follow(id: String) -> void:
 	live_world.toggle_follow(career,id)
 	if not SaveManager.stage_career(career):
 		social_notice = "SAVE FAILED — progress is only in memory."
-	_show_page(active_page)
+	if active_page=="LIVE":
+		if live_filter=="FOLLOWING" and not live_world.find_game(career,live_watch) in LiveCenter.filter_games(self):
+			live_watch=""
+		LiveCenter.refresh(self,true)
+	else:
+		_show_page(active_page)
 
 
 func _watch_live(id: String) -> void:
+	if match_busy or activity_busy or planner_running or live_world.find_game(career,id).is_empty():
+		return
+	if live_watch==id and active_page=="LIVE" and faceit_workspace:
+		return
 	if live_watch != id:
 		match_friend_notice = ""
 	live_watch = id
-	_show_page("LIVE")
+	if active_page=="LIVE" and faceit_workspace:
+		LiveCenter.refresh(self,true)
+		browser_shell.observe()
+	else:
+		_show_page("LIVE")
 
 
 func _toggle_live_clock() -> void:
@@ -4559,110 +4587,7 @@ func _toggle_live_clock() -> void:
 
 
 func _build_live_matches() -> void:
-	_add_page_header("FACEIT / LIVE" if faceit_workspace else "From faceit to legend / LIVE", "LIVE MATCHES", "Watch ongoing NPC matches. The feed follows game time and player availability.")
-	var controls := HFlowContainer.new()
-	page_container.add_child(controls)
-	if not faceit_workspace:
-		_build_clock_controls(controls)
-		controls.add_child(_button("CALENDAR", Callable(self, "_open_career_page").bind("CALENDAR"), false))
-	controls.add_child(_button("FRIENDS", Callable(self, "_set_social_tab").bind("FRIENDS"), false))
-	var reserved := party_ids.duplicate()
-	for side in ["ours", "theirs"]:
-		for p in pending_lobby.get(side, []):
-			reserved.append(str(p["id"]))
-	# Opening the spectator view never starts new matches.
-	var day := int(career["day"])
-	var live_counts := live_world.daily_counts(career,day)
-	var background: Dictionary = career.get("background_simulation",{})
-	var daily_background := int(background.get("last_maps",0)) if int(background.get("last_day",-1))==day else 0
-	var daily_live := int(live_counts.get("maps",0))
-	var daily_summary := "NPC сегодня: %d матчей · Live %d · фоновые %d" if ui_language=="ru" else "NPC today: %d maps · Live %d · background %d"
-	page_container.add_child(_label(daily_summary % [daily_live+daily_background,daily_live,daily_background],13,MUTED,true))
-	if not live_watch.is_empty():
-		var game := live_world.find_game(career, live_watch)
-		controls.add_child(_button("BACK TO LIVE MATCHES", Callable(self, "_open_live_list"), false))
-		if game.is_empty():
-			page_container.add_child(_label("This match has left the recent feed.", 15, MUTED, true))
-			return
-		var result: Dictionary = live_world.match_result(game)
-		var lobby: Dictionary = game["lobby"]
-		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
-		var scorecard := _card(page_container,str(lobby["map"]),status,0) if faceit_workspace else CyberDesign.accent_card(self,page_container,str(lobby["map"]),status,CyberDesign.PINK)
-		scorecard.name = "CyberSpectatorScore"
-		_add_match_friend_notice(scorecard)
-		var spectator_score_row := CyberDesign.row(scorecard,true)
-		spectator_score_row.add_child(VisualAssets.view(VisualAssets.map_art(str(lobby["map"])),Vector2(96,54)))
-		if faceit_workspace:
-			for item in [[str(lobby["ours"][0]["name"]),str(int(result["our_score"]))],[str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"]))],["ROUNDS",str(result["rounds"].size())]]:
-				var metric := FaceitPortal.panel(self,spectator_score_row)
-				FaceitPortal.line(self,metric,str(item[0]),12,FaceitPortal.MUTED)
-				FaceitPortal.line(self,metric,str(item[1]),22,FaceitPortal.ORANGE,true)
-		else:
-			CyberDesign.metric(self,spectator_score_row,str(lobby["ours"][0]["name"]),str(int(result["our_score"])),CyberDesign.CYAN)
-			CyberDesign.metric(self,spectator_score_row,str(lobby["theirs"][0]["name"]),str(int(result["enemy_score"])),CyberDesign.PINK)
-			CyberDesign.metric(self,spectator_score_row,"ROUNDS",str(result["rounds"].size()),CyberDesign.WHITE)
-		var teams := CyberDesign.row(page_container,CyberDesign.width(self)>=1000.0)
-		for side in range(2):
-			var title := _t("TEAM %s  ·  %.0f AVG ELO") % ["A" if side==0 else "B",float(lobby["our_avg" if side==0 else "enemy_avg"])]
-			var team_card := _card(teams,title,"K / D / A · RATING",0) if faceit_workspace else CyberDesign.accent_card(self,teams,title,"K / D / A · RATING",CyberDesign.CYAN if side==0 else CyberDesign.PINK)
-			for player in result["scoreboard"]:
-				if int(player["team"]) != side:
-					continue
-				var player_row := HFlowContainer.new()
-				team_card.add_child(player_row)
-				var name_button := _profile_button(str(player["id"]),NPCParties.label(lobby,str(player["id"]))+str(player["name"]),24)
-				name_button.add_theme_color_override("font_color",NPCParties.tint(lobby,str(player["id"]),TEXT))
-				name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				player_row.add_child(name_button)
-				_add_prospect_badge(player_row,Attributes.match_prospect(lobby,str(player["id"])))
-				player_row.add_child(_label("%s · %d/%d/%d · %.2f" % [player["role"],int(player["kills"]),int(player["deaths"]),int(player["assists"]),float(player["rating"])],12,TEXT,false))
-				_add_match_friend_action(player_row,str(player["id"]))
-		var log := _card(page_container,"ROUND LOG","LATEST ROUNDS",0) if faceit_workspace else CyberDesign.accent_card(self,page_container,"ROUND LOG","LATEST ROUNDS")
-		var rounds: Array = result["rounds"]
-		for i in range(rounds.size()-1,maxi(-1,rounds.size()-9),-1):
-			var r: Dictionary = rounds[i]
-			log.add_child(_label("R%02d · %d:%d · %s" % [int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),str(r["note"])],13,TEXT,false))
-		return
-	var filters := HFlowContainer.new()
-	filters.name = "LiveFilters"
-	page_container.add_child(filters)
-	for key in ["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"]:
-		var tab := _button(key,Callable(self,"_set_live_filter").bind(key),live_filter==key)
-		tab.name = "LiveFilter"+key.replace(" ","")
-		filters.add_child(tab)
-	var games: Array = live_world.feed(career,live_filter)
-	var active_count: int = live_world.state(career)["active"].size()
-	page_container.add_child(_label("%s: %d · %s: %d" % [_t("LIVE MATCHES"),active_count,_t("RECENT"),live_world.state(career)["recent"].size()],12,MUTED,true))
-	if games.is_empty():
-		var empty := _label("No matching matches. Continue time or choose another filter.",14,MUTED,false)
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		page_container.add_child(empty)
-	var feed_grid := GridContainer.new()
-	feed_grid.columns = 2 if CyberDesign.width(self)>=850.0 else 1
-	feed_grid.add_theme_constant_override("h_separation",8)
-	feed_grid.add_theme_constant_override("v_separation",8)
-	page_container.add_child(feed_grid)
-	for game in games:
-		var lobby: Dictionary = game["lobby"]
-		var result: Dictionary = live_world.match_result(game)
-		var status := "FINAL" if bool(game.get("finished",false)) else "LIVE"
-		var subtitle := "%s · %.0f AVG ELO" % [_t(status),(float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0]
-		var card := _card(feed_grid,str(lobby["map"]),subtitle,0)
-		var score := _label("%s   %d : %d   %s" % [str(lobby["ours"][0]["name"]),int(result["our_score"]),int(result["enemy_score"]),str(lobby["theirs"][0]["name"])],20,TEXT,true)
-		score.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(score)
-		var names := PackedStringArray()
-		for participant in lobby["ours"]+lobby["theirs"]:
-			if not str(participant.get("career_life",{}).get("club","")).is_empty() or FaceitRules.is_friend(career,str(participant["id"])) or live_world.is_following(career,str(participant["id"])):
-				names.append(str(participant["name"]))
-		if not names.is_empty():
-			var highlights := _label(", ".join(names),12,ACCENT,false)
-			highlights.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			card.add_child(highlights)
-		var watch := FaceitPortal.orange_button(self,_t("WATCH"),Callable(self,"_watch_live").bind(str(game["id"]))) if faceit_workspace else _button("WATCH",Callable(self,"_watch_live").bind(str(game["id"])),true)
-		watch.name = "FaceitWatch_" + str(game["id"])
-		watch.disabled = match_busy or activity_busy
-		card.add_child(watch)
+	LiveCenter.build(self)
 
 
 func _choose_negotiation_style(index: int) -> void:
