@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Cards = preload("res://scripts/faceit_live_card.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -63,13 +64,38 @@ static func filter_games(ui) -> Array:
 		out.append(g)
 	return out
 
-static func signature(ui) -> int:
-	var s: Dictionary=ui.live_world.state(ui.career)
-	var values: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),s["following"]]
-	# Only the cheap room metadata changes here, not replayed scoreboards.
-	for g in s["active"]+s["recent"]:
-		values.append([g.get("id",""),g.get("rounds",0),g.get("finished",false)])
-	return hash(values)
+static func view_snapshot(ui, games: Array, selected: Dictionary) -> Dictionary:
+	var state: Dictionary=ui.live_world.state(ui.career)
+	var page := clampi(int(ui.get_meta("live_list_page",0)),0,maxi(0,ceili(float(games.size())/4.0)-1))
+	var visible := games.slice(page*4,page*4+4)
+	var ids: Array=[]
+	for g in visible: ids.append(str(g["id"]))
+	var context: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),state["following"],state["active"].size(),ui.ui_language,ids]
+	return {"structure":hash([context,games.size(),page,str(selected.get("id",""))]),"revision":Cards.visible_revision(games,page,selected,context),"visible":visible}
+
+
+# Reuse filters, the match strip and its clickable cards while rounds advance.
+# Only the selected match's detailed panel is rebuilt when its own score changes.
+static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dictionary) -> bool:
+	var details := root.find_child("LiveMatchDetail",true,false) as VBoxContainer
+	if details==null: return false
+	for g in snapshot["visible"]:
+		var card := root.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
+		if card==null: return false
+		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
+			Cards.refresh_score(card,g,ui.live_world.match_result(g),ui.ui_language=="ru")
+	if details.get_meta("live_round_revision",[])!=Cards.revision(selected):
+		var y: int=ui.page_scroll.scroll_vertical
+		for child in details.get_children():
+			details.remove_child(child)
+			child.queue_free()
+		if not selected.is_empty(): detail(ui,details,selected)
+		details.set_meta("live_round_revision",Cards.revision(selected))
+		UI.stabilize_layout(details)
+		ui.page_scroll.set_deferred("scroll_vertical",y)
+	root.set_meta("revision",snapshot["revision"])
+	return true
+
 
 static func build(ui) -> void:
 	var root := VBoxContainer.new()
@@ -83,10 +109,15 @@ static func refresh(ui,force: bool=false) -> bool:
 	var root := ui.page_container.find_child("FaceitLiveCenter",true,false) as VBoxContainer
 	if root==null: return false
 	if not force:
-		if int(root.get_meta("revision",-1))==signature(ui): return true
+		var games := filter_games(ui)
+		var selected: Dictionary=ui.live_world.find_game(ui.career,ui.live_watch) if not str(ui.live_watch).is_empty() else {}
+		var snapshot := view_snapshot(ui,games,selected)
+		if int(root.get_meta("revision",-1))==int(snapshot["revision"]): return true
 		# Do not destroy an open native filter popup during a clock refresh.
 		for node in root.find_children("Live*Filter","OptionButton",true,false):
 			if node.get_popup().visible: return true
+		if int(root.get_meta("structure",-1))==int(snapshot["structure"]) and refresh_rounds(ui,root,snapshot,selected):
+			return true
 	var sc := root.find_child("LiveMatchStrip",true,false) as ScrollContainer
 	var x := sc.scroll_horizontal if sc!=null else 0
 	var y: int=ui.page_scroll.scroll_vertical
@@ -118,7 +149,9 @@ static func populate(ui,root: Control) -> void:
 	var selected: Dictionary=ui.live_world.find_game(c,ui.live_watch) if not str(ui.live_watch).is_empty() else {}
 	if selected.is_empty() and not games.is_empty(): selected=games[0]
 	ui.live_watch=str(selected.get("id",""))
-	root.set_meta("revision",signature(ui))
+	var snapshot := view_snapshot(ui,games,selected)
+	root.set_meta("revision",snapshot["revision"])
+	root.set_meta("structure",snapshot["structure"])
 	var head := Portal.panel(ui,root)
 	var top := row(head,12)
 	var identity := row(top,3,false)
@@ -166,34 +199,24 @@ static func populate(ui,root: Control) -> void:
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	strip.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	strip.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	strip.custom_minimum_size.y=70
+	strip.custom_minimum_size.y=92
 	root.add_child(strip)
 	var cards := row(strip,6)
 	for g in games.slice(page*4,mini(games.size(),(page+1)*4)):
 		var l: Dictionary=g["lobby"]
 		var r: Dictionary=ui.live_world.match_result(g)
-		var title := "%s · %s · %.0f ELO\n%s  %d:%d  %s" % ["FINAL" if bool(g.get("finished",false)) else "LIVE",str(l["map"]),(float(l["our_avg"])+float(l["enemy_avg"]))*0.5,str(l["ours"][0]["name"]),int(r["our_score"]),int(r["enemy_score"]),str(l["theirs"][0]["name"])]
 		var card := action(ui,cards,"",Callable(ui,"_watch_live").bind(str(g["id"])),str(g["id"])==ui.live_watch)
 		card.name="FaceitWatch_"+str(g["id"])
-		card.text=title
-		card.tooltip_text=title+"\n"+loc(ui,"Завершён","Final") if bool(g.get("finished",false)) else title+"\nLIVE"
-		card.icon=Art.map_art(str(l["map"]))
-		card.expand_icon=true
-		card.add_theme_constant_override("icon_max_width",56)
-		card.custom_minimum_size=Vector2(244,60)
-		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var chosen: bool=str(g["id"])==ui.live_watch
-		card.add_theme_stylebox_override("normal",UI.surface(Color("#35271f") if chosen else Color("#202328"),ORANGE if chosen else Color("#373b42"),5))
-		card.add_theme_stylebox_override("hover",UI.surface(Color("#3d2c22") if chosen else Color("#2b2f36"),ORANGE,5))
-		card.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		card.clip_text=true
-		card.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		Cards.style(card,g,r,Art.map_art(str(l["map"])),str(g["id"])==ui.live_watch,ui.ui_language=="ru")
 	if games.is_empty():
 		strip.hide()
 		var empty := Portal.panel(ui,root)
 		text(ui,empty,loc(ui,"Нет матчей по выбранным фильтрам","No matches for these filters"),18,WHITE,true)
 		text(ui,empty,loc(ui,"Продолжи игровое время или выбери другие фильтры. Просмотр не запускает новые матчи.","Continue game time or change filters. Viewing never creates matches."),13,MUTED)
-	if not selected.is_empty(): detail(ui,root,selected)
+	var details := row(root,8,false) as VBoxContainer
+	details.name="LiveMatchDetail"
+	details.set_meta("live_round_revision",Cards.revision(selected))
+	if not selected.is_empty(): detail(ui,details,selected)
 
 static func detail(ui,root: Control,g: Dictionary) -> void:
 	var lobby: Dictionary=g["lobby"]
@@ -214,15 +237,15 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var side_key := "ours" if side==0 else "theirs"
 		var lead: Dictionary=lobby[side_key][0]
 		if side==1:
-			var score_text := text(ui,score,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],37,WHITE,true)
+			var score_text := text(ui,score,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],42,WHITE,true)
 			score_text.name="LiveScoreValue"
 			score_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			score_text.autowrap_mode=TextServer.AUTOWRAP_OFF
 			score_text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var team_group := row(score,8)
-		if side==0: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(40,40)))
+		if side==0: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
 		var team := row(team_group,4,false)
-		if side==1: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(40,40)))
+		if side==1: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
 		var name_label := text(ui,team,"team_"+str(lead["name"]),20,ORANGE if side==0 else BLUE,true)
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
