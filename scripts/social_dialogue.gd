@@ -192,7 +192,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		if style(id)=="IMPULSIVE":
 			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
 	elif allowed:
-		for attempt in range(6):
+		for attempt in range(16):
 			var candidate := Chat.reply(id,value,status,detail,relation,authority,friend,count,serial+attempt)
 			if not action.is_empty():
 				candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)

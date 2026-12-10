@@ -156,19 +156,43 @@ static func classify(raw: String) -> String:
 static func _pick(values: Array, seed: int) -> String:
 	return str(values[posmod(seed,values.size())])
 
+# Direct messages answer the topic first; personality is expressed through
+# substance and brevity, not a mandatory greeting or presence announcement.
+const PERSONAL_TOPICS := {
+	"GOALS": {
+		"CALM": [["хочу прибавлять понемногу и стабильно играть","сначала закрепиться на своём уровне, дальше посмотрим"],["I want steady improvement and consistent games","First get established at my level, then see"]],
+		"COMPETITIVE": [["хочу выигрывать у игроков сильнее меня","хочу поднять планку результатов, а не просто набить матчи"],["I want to beat stronger players","I want better results, not just more matches"]],
+		"WARM": [["хочется найти хороших тиммейтов и вместе расти","хочу получать удовольствие от игры и при этом прогрессировать"],["I want good teammates to grow with","I want to enjoy playing while improving"]],
+		"RESERVED": [["стабильность, потом следующий уровень","пока просто хочу играть лучше"],["Consistency, then the next level","For now, just play better"]],
+		"ANALYTICAL": [["хочу видеть прогресс по конкретным навыкам, а не только по эло","цель — меньше повторять одни и те же ошибки"],["I want progress in specific skills, not only Elo","The goal is to repeat fewer mistakes"]],
+		"IMPULSIVE": [["хочу наконец перестать качаться между хорошими и плохими играми","хочется пробиться выше, но надо держать эмоции"],["I want to stop swinging between good and bad games","Want to climb, but need to manage my emotions"]],
+		"LOYAL": [["хочу найти состав, с которым можно долго развиваться","важно вырасти как командный игрок, а не только по цифрам"],["I want a roster I can develop with long-term","I want to grow as a teammate, not just on the scoreboard"]],
+		"AMBITIOUS": [["хочу выйти на следующий уровень и там закрепиться","мне важно двигаться к профессиональной сцене шаг за шагом"],["I want to reach the next level and stay there","I want to progress toward the pro scene step by step"]]
+	},
+	"TRAIN": {
+		"CALM": [["лучше спокойно отработать один навык, чем торопиться с пятью","предпочитаю короткие занятия с перерывами, так легче держать концентрацию"],["Work on one skill properly rather than rushing through five","I prefer short sessions with breaks to stay focused"]],
+		"COMPETITIVE": [["выбирай слабое место и ставь себе конкретную цель на тренировку","сравнивай результат с прошлой неделей, а не с удачной попыткой"],["Pick a weakness and set a concrete practice goal","Compare with last week, not your best attempt"]],
+		"WARM": [["начни с комфортной разминки, не нужно себя загонять","лучше заниматься регулярно, а после тяжёлой сессии дать себе отдых"],["Start with a comfortable warmup; no need to exhaust yourself","Practice regularly and rest after a hard session"]],
+		"RESERVED": [["разминка, механика, потом разбор","один навык за раз, без марафонов"],["Warmup, mechanics, then review","One skill at a time, no marathons"]],
+		"ANALYTICAL": [["раздели тренировку на конкретные задачи и проверяй результат каждой","сначала найди повторяющуюся ошибку в демке, потом под неё упражнение"],["Split practice into specific tasks and measure each one","Find a recurring demo mistake, then pick an exercise for it"]],
+		"IMPULSIVE": [["если начинаешь психовать, лучше сделать паузу, а не добивать ещё час","не надо упарываться в стрельбу до усталости, толку будет меньше"],["If you're getting tilted, take a break instead of forcing another hour","Don't grind aim until exhausted; it becomes less useful"]],
+		"LOYAL": [["помимо стрельбы отрабатывай размены и инфу, это полезно составу","согласуй тренировку с тиммейтами, чтобы не мешать общему плану"],["Practice trades and communication alongside aim; it helps the roster","Coordinate practice with teammates so it fits the team plan"]],
+		"AMBITIOUS": [["поставь измеримую цель на неделю и постепенно усложняй задачи","работай над слабым навыком регулярно, пока прогресс не станет устойчивым"],["Set a measurable weekly goal and gradually increase difficulty","Work on a weak skill regularly until progress becomes consistent"]]
+	}
+}
+
 static func compose(key: String,status: String,detail: String,tone: String,seed: int,warmth: float,friend: bool) -> Dictionary:
 	var row: Dictionary = TOPICS.get(key,TOPICS["OTHER"])
-	var context: Array = CONTEXTS.get(status,CONTEXTS["OFFLINE"])
-	var voice: Array = TONES.get(tone,TONES["CALM"])
-	var ru := str(context[0])
-	var en := str(context[1])
-	if not detail.is_empty() and status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","ON BREAK"]:
-		ru += " ("+detail+")"
-		en += " ("+detail+")"
 	var variant := posmod(seed,ANSWER_VARIANTS)
 	var ar := _pick(row["answer_ru"],variant)
 	var ae := _pick(row["answer_en"],variant)
-	if key=="PLAY" and status not in ["ONLINE","PARTY"]:
+	var personal: Dictionary = PERSONAL_TOPICS.get(key,{})
+	if personal.has(tone) and variant<4:
+		var pair: Array = personal[tone]
+		ar = _pick(pair[0],variant)
+		ae = _pick(pair[1],variant)
+	var available := status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]
+	if key=="PLAY" and not available:
 		ar = _pick(["катку сейчас не потяну, напиши когда буду доступен","сейчас не выйдет сыграть, проверь статус позже","в поиск сейчас не могу, сначала закончу дела","не буду обещать катку, пока не освободился","сейчас пати не соберу, напиши в другое время","на данный момент игру не планирую, потом обсудим"],variant)
 		ae = _pick(["I can't queue now; message when I'm available","Can't play now, check my status later","I can't queue before finishing my responsibilities","I won't promise a match while busy","I can't form a party now; message another time","Not planning a game right now; we can discuss later"],variant)
 	elif key=="PLAY" and warmth<34.0:
@@ -183,24 +207,15 @@ static func compose(key: String,status: String,detail: String,tone: String,seed:
 	elif key=="HELLO" and not friend and warmth<34.0:
 		ar = "привет, что хотел обсудить?"
 		ae = "Hi, what did you want to discuss?"
-	# All topics stay meaningful when busy: a short topical response, then
-	# no promises of availability or an automatic invitation.
-	var tail_ru := ""
-	var tail_en := ""
-	if warmth>=80.0 and friend:
-		tail_ru = " Рад, что написал."
-		tail_en = " Glad you wrote."
-	elif warmth<22.0 and key not in ["APOLOGY","HELLO"]:
-		tail_ru = " Только без лишних сообщений."
-		tail_en = " Please don't flood the chat."
-	if variant>=6:
-		# The second half uses a genuine conversational continuation rather
-		# than changing the voice prefix or punctuation only.
-		var follow_ru := " А у тебя как с этим?" if status in ["ONLINE","PARTY"] else " Если хочешь продолжить разговор, напиши позже."
-		var follow_en := " How about you?" if status in ["ONLINE","PARTY"] else " Message later if you want to continue."
-		tail_ru += follow_ru
-		tail_en += follow_en
-	return {"ru":str(voice[0])+" "+ru+". "+ar+tail_ru,"en":str(voice[1])+" "+en+". "+ae+tail_en}
+	var ru := ar
+	var en := ae
+	# Only availability-related questions warrant a presence explanation.
+	if not available and key in ["PLAY","SCHEDULE"]:
+		var context: Array = CONTEXTS.get(status,CONTEXTS["OFFLINE"])
+		var suffix := " ("+detail+")" if not detail.is_empty() and status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","ON BREAK"] else ""
+		ru += ". "+str(context[0])+suffix
+		en = en.trim_suffix(".")+". "+str(context[1])+suffix
+	return {"ru":ru,"en":en,"core_ru":ar,"core_en":ae}
 
 static func _choose(pool: Array, used: Array, recent_topics: Array, seed: int) -> String:
 	for offset in range(pool.size()):

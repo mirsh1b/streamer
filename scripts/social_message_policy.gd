@@ -65,17 +65,29 @@ static func allow_reply(id: String, status: String, now: int, history: Array, re
 		chance *= float([1.0,1.0,1.3,1.8,2.4][level])
 	return rng.randf()<chance
 
+static func _normalize(value: String) -> String:
+	var text := value.to_lower().strip_edges()
+	for ch in [".",",","!","?",":",";","—","-","(",")","…"]: text=text.replace(ch," ")
+	return " ".join(text.split(" ",false))
+
 static func recently_replied(history: Array, answer: Dictionary) -> bool:
 	var checked := 0
 	for entry in history:
 		if entry.get("source","")!="DIRECT" or not entry.has("reply"):
 			continue
 		var previous: Dictionary = entry["reply"]
-		if str(previous.get("ru",""))==str(answer.get("ru","")) or str(previous.get("en",""))==str(answer.get("en","")):
-			return true
+		for lang in ["ru","en"]:
+			var old := _normalize(str(previous.get(lang,"")))
+			var fresh := _normalize(str(answer.get(lang,"")))
+			if fresh.is_empty() or old.is_empty(): continue
+			if old==fresh: return true
+			var core := _normalize(str(answer.get("core_"+lang,answer.get(lang,""))))
+			var old_core := _normalize(str(previous.get("core_"+lang,"")))
+			# Also detect a repeated substantive answer in legacy replies that
+			# had a fixed voice/status prefix or a generic follow-up appended.
+			if not core.is_empty() and (core==old_core or (core.length()>=16 and (" "+old+" ").contains(" "+core+" "))): return true
 		checked += 1
-		if checked>=3:
-			break
+		if checked>=3: break
 	return false
 
 # Three messages in fifteen minutes are free. Further flooding erodes the

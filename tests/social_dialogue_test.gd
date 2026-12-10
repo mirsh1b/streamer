@@ -29,9 +29,11 @@ func _initialize() -> void:
 				for variant in range(Situations.ANSWER_VARIANTS):
 					var answer := Situations.compose(key,status,"",tone,variant,50.0,true)
 					assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
-					assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
-					assert(str(answer["ru"]).contains(str(Situations.TONES[tone][0])))
-					assert(not unique_ru.has(answer["ru"]) and not unique_en.has(answer["en"]),"Duplicate composed answer: "+str(key))
+					assert(not str(answer["ru"]).begins_with(str(Situations.TONES[tone][0])+" "+str(Situations.CONTEXTS[status][0])))
+					if key not in ["PLAY","SCHEDULE"] or status in ["ONLINE","PARTY"]:
+						assert(not str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
+					else:
+						assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
 					unique_ru[answer["ru"]]=true
 					unique_en[answer["en"]]=true
 					situations += 1
@@ -50,7 +52,17 @@ func _initialize() -> void:
 					if status!="ONLINE":
 						assert(choice["topic"]!="PLAY")
 					topics[choice["topic"]]=true
-	print("PASS: ",situations," distinct composed answers per language and contextual three-choice suggestions")
+	print("PASS: ",situations," context combinations; ",unique_ru.size()," distinct RU and ",unique_en.size()," EN direct texts; contextual suggestions")
+	# Reproduce the reported two-question conversation, for every archetype.
+	for tone in Situations.TONES:
+		var goals := Situations.compose("GOALS","ONLINE","",tone,0,50.0,true)
+		var train := Situations.compose("TRAIN","ONLINE","",tone,0,50.0,true)
+		assert(goals["ru"]!=train["ru"] and goals["en"]!=train["en"])
+		assert(not str(goals["ru"]).contains("сейчас свободен") and not str(train["ru"]).contains("сейчас свободен"))
+		assert(not Policy.recently_replied([{"source":"DIRECT","reply":goals}],train))
+		var legacy := {"ru":"спокойно, сейчас свободен. "+str(train["ru"])+" А у тебя как с этим?","en":"No rush, I'm free now. "+str(train["en"])}
+		assert(Policy.recently_replied([{"source":"DIRECT","reply":legacy}],train))
+	print("PASS: direct replies omit stock prefixes, preserve relevant busy reasons and detect repeated cores")
 	assert(Situations.party_intent("Го фейсит?"))
 	assert(Situations.party_intent("сыграем одну катку?"))
 	assert(not Situations.party_intent("не го фейсит"))
