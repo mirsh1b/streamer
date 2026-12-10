@@ -89,6 +89,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.save_path))
 	save.free()
 	await _check_frame_budget()
+	await _check_midnight_sleep()
 	print("PASS: elapsed minutes, activity limits, NPC daily rollover, scheduled cups and save round trip.")
 	quit()
 
@@ -109,3 +110,38 @@ func _check_frame_budget() -> void:
 	assert(int(counters["minutes"])==180 and int(counters["segments"])==12)
 	assert(int(c["day"])==1 and int(Clock.state(c)["minute"])==660)
 	print("PASS: cumulative frame budget preserves all twelve LIVE segments.")
+
+
+# The sleep-debt calculation used to normalize 1440 to 1439, losing midnight.
+func _check_midnight_sleep() -> void:
+	var c := Data.fresh_career()
+	c["day"] = 3
+	World.ensure_world(c)
+	c["living_world"]["last_day"] = 3
+	Cups.state(c)["last_day"] = 3
+	var s := Clock.state(c)
+	s["minute"] = 1439
+	s["energy"] = 35
+	s["training"] = 2
+	s["matches"] = 1
+	var cursor := {"next": 2*1440+1439}
+	var simulate := func(start: int, minutes: int, _excluded: Array) -> void:
+		assert(start == int(cursor["next"]), "LIVE time repeated or skipped at midnight")
+		cursor["next"] += minutes
+	var duration := Clock.minutes_to_morning(c)
+	var remaining := duration
+	while remaining > 0:
+		var step := mini(60, remaining)
+		var before := int(c["day"])*1440+int(Clock.state(c)["minute"])
+		await Clock.advance(c,step,true,[],self,simulate)
+		var after := int(c["day"])*1440+int(Clock.state(c)["minute"])
+		assert(after-before == step, "Sleep must advance actual calendar time")
+		if remaining == duration:
+			assert(c["day"] == 4 and s["training"] == 0 and s["matches"] == 0)
+		remaining -= step
+	assert(c["day"] == 4 and s["minute"] == Clock.MORNING)
+	assert(int(c["living_world"]["last_day"]) == 4)
+	assert(int(s["energy"]) == 35, "Midnight alone must not restore energy")
+	Clock.complete_sleep(c,duration)
+	assert(s["energy"] == 100 and s["last_sleep_minutes"] == duration and s["awake_minutes"] == 0)
+	print("PASS: midnight, uninterrupted LIVE timeline, full sleep to 08:00, daily counters and recovery.")
