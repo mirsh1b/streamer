@@ -30,6 +30,18 @@ const EVENTS := {
 	"TACTICS": ["хочу обсудить размены|есть мысль по коммуникации|стоит заранее проговорить роли|можно улучшить взаимодействие", "Want to discuss trading|A thought about communication|Discuss roles beforehand|We can improve coordination", "лучше начать с простого плана|важно не перегружать коллы|надо учитывать позиции всех|стоит проверить это в игре", "Start with a simple plan|Don't overload calls|Consider everyone's positions|Test it in game"],
 	"CHECKIN": ["как у тебя дела с игрой|как в последнее время идёт карьера|как настроение после каток|что нового в тренировках", "How is your game going|How's your career lately|How are you feeling after games|Anything new in practice", "интересно как у тебя получается|можешь ответить когда будет время|хочется узнать как идёт прогресс|не обязательно отвечать прямо сейчас", "Interested in how it's going|Reply when you have time|Curious about your progress|No need to reply immediately"]
 }
+# Hand-written short match reactions: the scoreboard already supplies the fact,
+# so quiet and busy people need not repeat it or start with a stock preamble.
+const MATCH_ANGLE := {
+	"CALM": ["хороший результат, без эйфории|спокойно, дальше по плану", "Good result, no euphoria|Stay calm and follow the plan", "неприятно, но одна карта не решает сезон|выдохнуть и спокойно разобрать", "Unpleasant, but one map doesn't decide a season|Breathe and review calmly"],
+	"COMPETITIVE": ["результат есть, теперь держать планку|забрали, но расслабляться рано", "Result is there, now maintain the standard|Took it, too early to relax", "такой счёт меня не устраивает|надо возвращать уровень, а не искать оправдания", "That score isn't good enough for me|Get the level back, not excuses"],
+	"WARM": ["приятно, когда получается. всем хороших каток|кайф, теперь можно выдохнуть", "Nice when it works out. Good games everyone|Feels good, can breathe now", "обидно, конечно. но без негатива к своим|бывает, не вешаем нос", "Hurts, sure. No negativity toward teammates|It happens, keep your head up"],
+	"RESERVED": ["забрали|норм карта", "Took it|Decent map", "не дожали|не наш матч", "Couldn't close it|Not our match"],
+	"ANALYTICAL": ["по счёту хорошо, но важнее какие решения сработали|победу тоже надо разобрать, не только ошибки после луза", "Good score, but which decisions worked matters more|Review wins too, not just mistakes after losses", "счёт сам по себе не объясняет ошибки. нужен разбор|посмотрю где можно было принять решение лучше", "Score alone doesn't explain mistakes. Need a review|I'll look for better decisions"],
+	"IMPULSIVE": ["ух, вот это приятно|блин, наконец хороший результат", "Whew, that feels good|Damn, finally a good result", "блин, неприятно такое отдавать|капец, надо остыть перед следующей", "Damn, hurts to lose that|Jeez, need to cool down before the next one"],
+	"LOYAL": ["респект своим. дальше вместе|приятно брать карты с командой", "Respect to the team. Keep going together|Nice to take maps with the team", "не будем валить всё на одного человека|разберём вместе, своих не бросаем", "Don't pin everything on one person|Review together, don't abandon teammates"],
+	"AMBITIOUS": ["ещё один шаг. хочу закрепить этот уровень|не остановлюсь на одном хорошем матче", "Another step. Want to make this level stick|Won't stop at one good match", "надо расти, такой результат не финал|пора понять что мешает выйти на следующий уровень", "Need to grow, this result isn't the end|Time to identify what's holding me back"]
+}
 const VARIANTS_PER_PAIR := 1024
 
 static func part(row: Array, column: int, index: int) -> String:
@@ -45,9 +57,9 @@ static func render(event: String, tone: String, variant: int, language: String, 
 	var c := part(topic,lang+2,(n>>5)%4)
 	var d := part(voice,lang+2,(n>>7)%8)
 	var first := a+", "+b+("?" if event=="CHECKIN" else ".")
-	if length==1: return first
-	if length==2: return first+" "+c+"."
-	if length==3: return first+" "+d+"."
+	if length==1: return b+("?" if event=="CHECKIN" else ".") if tone=="RESERVED" else first
+	if length==2: return b+("? " if event=="CHECKIN" else ". ")+(c if tone=="ANALYTICAL" else d)+"."
+	if length==3: return b+("? " if event=="CHECKIN" else ". ")+c+". "+d+"."
 	return first+" "+c+". "+d+"."
 
 static func compose(id: String,event: String,seed_key: String,trust: int=40,tension: int=0) -> Dictionary:
@@ -60,7 +72,7 @@ static func compose(id: String,event: String,seed_key: String,trust: int=40,tens
 	if tone=="RESERVED": detail=mini(detail,30)
 	var length := 4 if roll<(detail>>2) else (2 if roll<detail else 1)
 	if length==2 and posmod(variant,3)==0: length=3
-	return {"ru":render(event,tone,variant,"ru",length),"en":render(event,tone,variant,"en",length),"style":tone,"event":event}
+	return {"ru":render(event,tone,variant,"ru",length),"en":render(event,tone,variant,"en",length),"style":tone,"event":event,"length":length}
 
 static func match_message(id: String,match_id: String,row: Dictionary,result: Dictionary) -> Dictionary:
 	var a := int(row["team"])==0
@@ -70,6 +82,11 @@ static func match_message(id: String,match_id: String,row: Dictionary,result: Di
 	var margin := absi(own-enemy)
 	var event := ("CLOSE_" if margin<=2 else "BIG_" if margin>=7 else "")+("WIN" if won else "LOSS")
 	var line := compose(id,event,match_id)
+	if int(line["length"])<=2:
+		var angle: Array=MATCH_ANGLE[str(line["style"])]
+		var choice := posmod((id+match_id+"/angle").hash(),2)
+		line["ru"]=part(angle,0 if won else 2,choice)+"."
+		line["en"]=part(angle,1 if won else 3,choice)+"."
 	var score := "%s %d:%d · "%[str(result.get("map","")),own,enemy]
 	line["ru"]=score+line["ru"]
 	line["en"]=score+line["en"]

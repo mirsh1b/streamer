@@ -140,10 +140,11 @@ static func can_write(s: Dictionary,id: String) -> bool:
 static func message_text(msg: Dictionary, language: String) -> String:
 	if msg.has("text"):
 		return str(msg["text"])
-	if msg.has("voice"):
-		return str(msg["voice"].get(language,msg["voice"].get("en","")))
+	# Authored action/opponent replies must override any generic voice.
 	if msg.has("reply"):
 		return str(msg["reply"].get(language,msg["reply"].get("en","")))
+	if msg.has("voice"):
+		return str(msg["voice"].get(language,msg["voice"].get("en","")))
 	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),language)
 
 # Direct conversations retain their own last 60 messages. The global

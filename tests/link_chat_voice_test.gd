@@ -21,6 +21,14 @@ func _run() -> void:
 					seen[line]=true
 		assert(seen.size()==114688)
 		print("PASS unique "+lang+" messages: "+str(seen.size()))
+	var short_reactions := {}
+	for tone in V.VOICES:
+		for idx in range(4):
+			for text in str(V.MATCH_ANGLE[tone][idx]).split("|"):
+				assert(not short_reactions.has(text))
+				short_reactions[text]=true
+	assert(short_reactions.size()==64)
+	assert(D.message_text({"voice":{"ru":"generic"},"reply":{"ru":"specific"}},"ru")=="specific")
 	var c := {}
 	for i in range(16):
 		var room := "elo:%d"%i
