@@ -164,6 +164,13 @@ jobs:
           timeout 120s godot --headless --path . --script res://tests/career_balance_test.gd 2>&1 | tee test-output/career-balance.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/career-balance.log; then exit 1; fi
           grep -F 'PASS: calibrated ratings, diminishing match learning, persistent overload, save and recovery' test-output/career-balance.log
+      - name: Validate next-morning speed and NPC simulation decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --path . --script res://tests/time_skip_performance_test.gd 2>&1 | tee test-output/time-skip.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/time-skip.log; then exit 1; fi
+          grep -F 'PASS: next-morning speed and NPC eligibility equivalence' test-output/time-skip.log
       - name: Validate long-term age and OVR progression
         run: timeout 90s godot --headless --path . --script res://tests/age_progression_test.gd
       - name: Validate expanded roster and old-save migration

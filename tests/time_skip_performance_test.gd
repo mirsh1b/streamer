@@ -1,0 +1,114 @@
+extends SceneTree
+
+const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
+const DM = preload("res://scripts/cybershoke.gd")
+const MainScript = preload("res://scripts/main.gd")
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_test_morning_speed()
+	_test_ranked_queue_gate()
+	_test_deathmatch_gate()
+	print("PASS: next-morning speed and NPC eligibility equivalence")
+	quit()
+
+
+func _test_morning_speed() -> void:
+	var main = MainScript.new()
+	main.set("match_pacing_scale",1.0)
+	var x1 := float(main.call("_morning_wait_seconds",1.0,0))
+	var x2 := float(main.call("_morning_wait_seconds",2.0,0))
+	var x3 := float(main.call("_morning_wait_seconds",3.0,0))
+	assert(x1>0.0 and is_equal_approx(x2,x1/2.0) and is_equal_approx(x3,x1/3.0),"×1/×2/×3 must change only the pacing delay")
+	assert(is_equal_approx(float(main.call("_morning_wait_seconds",3.0,100000)),0.0),"Completed simulation work must not receive an extra wait")
+	main.free()
+
+
+func _test_ranked_queue_gate() -> void:
+	var base: Dictionary = Data.fresh_career()
+	World.ensure_world(base)
+	var expected_career: Dictionary = base.duplicate(true)
+	var actual_career: Dictionary = base.duplicate(true)
+	var day := 1
+	var minute := 19*60
+	var busy_ids: Array = ["npc_0000"]
+	var excluded: Array = ["npc_0001"]
+	var busy := {}
+	for raw in busy_ids+excluded+Queue.reserved(expected_career):
+		busy[Accounts.owner_id(str(raw))] = true
+	var expected: Array[String] = []
+	for person in expected_career.get("faceit_players",[]):
+		var id := str(person.get("id",""))
+		if id.is_empty() or busy.has(id):
+			continue
+		if Moderation.banned(expected_career,id,day) or not Activity.can_play(expected_career,person,day,minute):
+			continue
+		if Activity.wants_ranked(person,day,minute):
+			expected.append(id)
+	expected.sort()
+	var profile := {"population_checks":0,"intent_checks":0,"availability_checks":0}
+	Queue.refresh(actual_career,day,minute,busy_ids,excluded,null,profile)
+	var actual: Array = Queue.entries_of(actual_career).keys()
+	actual.sort()
+	assert(actual==expected,"Intent-first queue gate must preserve the exact FACEIT candidate set")
+	assert(int(profile.get("availability_checks",0))<int(profile.get("population_checks",0)),"Queue gate must avoid expensive availability checks for non-intending NPCs")
+
+
+func _test_deathmatch_gate() -> void:
+	var base: Dictionary = Data.fresh_career()
+	World.ensure_world(base)
+	var day := 1
+	var minute := 19*60
+	var bucket := floori(float((day-1)*1440+minute)/15.0)
+	var expected_career: Dictionary = base.duplicate(true)
+	var actual_career: Dictionary = base.duplicate(true)
+	var expected_busy: Dictionary = Activity.faceit_busy_index(expected_career)
+	var actual_busy: Dictionary = Activity.faceit_busy_index(actual_career)
+	var profile := {"intent_checks":0,"availability_checks":0}
+	var expected_players: Array = expected_career.get("faceit_players",[])
+	var actual_players: Array = actual_career.get("faceit_players",[])
+	for i in range(mini(expected_players.size(),actual_players.size())):
+		var expected := _legacy_dm_wants(expected_career,expected_players[i],day,minute,bucket,expected_busy)
+		var actual := DM.wants(actual_career,actual_players[i],day,minute,bucket,actual_busy,profile)
+		assert(actual==expected,"Intent-first DM gate changed NPC decision for %s" % str(actual_players[i].get("id","")))
+	assert(int(profile.get("availability_checks",0))<actual_players.size(),"DM gate must avoid expensive availability checks for NPCs without a warm-up intent")
+
+
+func _legacy_dm_wants(c: Dictionary,p: Dictionary,day: int,minute: int,bucket: int,busy_index: Variant) -> bool:
+	if bucket<int(p.get("dm_rest_until",-1)) or DM.NPC_DM_LIMIT-DM.npc_minutes(p,day)<15 or not DM.dm_available(c,p,day,minute,busy_index):
+		return false
+	var category := Activity.category(p)
+	if DM.camp_target(c,p,day,minute)>=0 and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+		return true
+	if not DM.daily_dm_intent(p,day,category):
+		return false
+	var baseline := int({"T1":35,"T2":40,"T3":44,"GRINDER":46,"TALENT":48,"STUDENT":30,"CASUAL":25,"STREAMER":37,"VETERAN":20,"SEMI_PRO":40}.get(category,28))
+	var affinity := DM._personal_choice(p,"dm-affinity-v3",41)-20
+	if DM.specialist_bonus(p)>0.0:
+		affinity += 25
+	var hour := float(minute)/60.0
+	var evening := exp(-pow((hour-19.5)/5.0,2.0))
+	var daytime := exp(-pow((hour-13.0)/6.0,2.0))
+	var chance := float(baseline+affinity)*(0.52+0.54*daytime+0.68*evening)
+	if category not in Activity.PRO_KINDS:
+		var window := Activity.schedule(p,day)
+		var duration := posmod(window.y-window.x,1440)
+		var preferred := posmod(window.x+roundi(float(duration)*(0.16+0.80*float(DM._personal_choice(p,"dm-preferred-time/%d"%day,101))/100.0)),1440)
+		var distance := absf(float(posmod(minute-preferred+720,1440)-720))
+		chance *= 0.38+1.35*exp(-pow(distance/145.0,2.0))
+	if Activity.chronotype(p)=="NIGHT" and (hour>=23.0 or hour<6.0):
+		chance *= 1.30
+	chance *= lerpf(1.0,0.43,float(DM.npc_minutes(p,day))/DM.NPC_DM_LIMIT)
+	chance *= Activity.daily_mode_interest(p,day,"DM")*DM.TrainingPlan.motivation(p,day)*DM.Habits.interest(DM.npc_habit(p,day))
+	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
+		chance *= 1.12
+	return DM._personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)

@@ -3748,6 +3748,43 @@ func _refresh_clock() -> void:
 			aim_progress.value = float(activity_progress)
 
 
+func _refresh_sleep_progress_ui() -> void:
+	if career.is_empty():
+		return
+	var s := Calendar.state(career)
+	if is_instance_valid(calendar_status_label):
+		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+	if is_instance_valid(calendar_progress_label):
+		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+	if is_instance_valid(calendar_energy_bar):
+		calendar_energy_bar.value = float(s["energy"])
+	if is_instance_valid(calendar_condition_label):
+		var condition := Form.ensure(career)
+		calendar_condition_label.text = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		if is_instance_valid(calendar_fatigue_bar):
+			calendar_fatigue_bar.value = float(condition["fatigue"])
+	if is_instance_valid(calendar_recovery_label):
+		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+	if is_instance_valid(calendar_counts_label):
+		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
+	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
+		set_meta("cs_updates_day",int(career.get("day",1)))
+		_refresh_cs_updates.call_deferred()
+	if active_page=="OVERVIEW" and is_instance_valid(page_container):
+		var dashboard = _cyber_dashboard()
+		if dashboard!=null:
+			dashboard.refresh_clock(self)
+	if is_instance_valid(browser_shell):
+		browser_shell.refresh_status()
+	if active_page=="AIM" and is_instance_valid(page_container):
+		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
+		if is_instance_valid(aim_energy):
+			aim_energy.text = ("Энергия %d/100" if ui_language=="ru" else "Energy %d/100") % int(s["energy"])
+		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
+		if is_instance_valid(aim_progress):
+			aim_progress.value = float(activity_progress)
+
+
 func _prune_guest_party() -> void:
 	PartySessions.tick(career,party_ids)
 	for member in party_ids.duplicate():
@@ -3788,7 +3825,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		_prune_guest_party()
 	if refresh_clock:
 		_refresh_clock()
-	if active_page=="CYBERSHOKE":
+	if active_page=="CYBERSHOKE" and activity_name!="END DAY / SLEEP":
 		DMUI.refresh(self)
 	if not activity_busy and not match_busy and active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
 		var signature := FaceitUI.presence_signature(self)
@@ -4217,6 +4254,12 @@ func _calendar_rest_for(minutes: int) -> void:
 	_finish_activity()
 
 
+func _morning_wait_seconds(speed: float, elapsed_usec: int) -> float:
+	var safe_speed := speed if speed in MORNING_SPEEDS else 1.0
+	var interval := MORNING_STEP_INTERVAL * maxf(0.05, match_pacing_scale) / safe_speed
+	return maxf(0.0, interval - float(maxi(0,elapsed_usec)) / 1000000.0)
+
+
 func _calendar_sleep() -> void:
 	if not startup_complete or match_busy or activity_busy or planner_running:
 		return
@@ -4243,7 +4286,8 @@ func _calendar_sleep() -> void:
 		if not sleeping:
 			step = mini(step, Calendar.NIGHT - minute)
 		var before := int(career["day"]) * 1440 + minute
-		# Preserve all simulation boundaries; refresh once after progress is updated.
+		# Keep every NPC, match, training and event tick; only avoid rebuilding
+		# unrelated UI panels while the player is waiting for the next morning.
 		await _advance_clock(step,sleeping,[],true,false)
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
 		var elapsed := maxi(1, after - before)
@@ -4251,12 +4295,11 @@ func _calendar_sleep() -> void:
 			slept_minutes += elapsed
 		remaining -= elapsed
 		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
-		_refresh_clock()
+		_refresh_sleep_progress_ui()
 		if remaining > 0:
 			# Simulation work counts toward pacing instead of paying a fixed
 			# delay on top of it. Never skip or enlarge a simulation step.
-			var interval := MORNING_STEP_INTERVAL * maxf(0.05, match_pacing_scale) / morning_speed
-			var wait_seconds := interval - float(Time.get_ticks_usec() - step_started) / 1000000.0
+			var wait_seconds := _morning_wait_seconds(morning_speed,Time.get_ticks_usec()-step_started)
 			if wait_seconds > 0.0:
 				await get_tree().create_timer(wait_seconds).timeout
 			else:

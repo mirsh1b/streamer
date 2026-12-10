@@ -75,7 +75,7 @@ static func _leave_owner(s: Dictionary, owner: String, now: int, cooldown: int =
 	if cooldown>0:
 		s["cooldown"][owner] = now+cooldown
 
-static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = [], tree: SceneTree = null) -> void:
+static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = [], tree: SceneTree = null, profile: Dictionary = {}) -> void:
 	var published := state(c)
 	# Keep readers on the last complete queue during a cooperative refresh.
 	# The smooth caller owns the simulation; a conflicting queue mutation
@@ -88,6 +88,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	var s := published.duplicate(true) if tree != null else published
 	var entries: Dictionary = s["entries"]
 	var cooldown: Dictionary = s["cooldown"]
+	var profile_enabled := not profile.is_empty()
 	var busy := {}
 	for raw in busy_ids+excluded+reserved(c):
 		busy[Accounts.owner_id(str(raw))] = true
@@ -120,12 +121,31 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		var id := str(person.get("id",""))
 		if id.is_empty() or busy.has(id): continue
 		seen[id] = true
+		if profile_enabled:
+			profile["population_checks"] = int(profile.get("population_checks",0))+1
 		var existing := entries.has(id)
-		if Moderation.banned(c,id,day) or not Activity.can_play(c,person,day,minute):
-			if existing: _leave_owner(s,id,now)
+		var banned := Moderation.banned(c,id,day)
+		# Existing queue members and cooldowns still receive the full availability
+		# check. New candidates first pass the deterministic, cheaper intent gate.
+		if existing or cooldown.has(id):
+			if banned:
+				if existing: _leave_owner(s,id,now)
+			elif not Activity.can_play(c,person,day,minute):
+				if existing: _leave_owner(s,id,now)
+			else:
+				if profile_enabled:
+					profile["availability_checks"] = int(profile.get("availability_checks",0))+1
 			continue
-		if existing or cooldown.has(id): continue
-		if not Activity.wants_ranked(person,day,minute): continue
+		if banned or bool(person.get("faceit_no_account",false)):
+			continue
+		if profile_enabled:
+			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
+		if not Activity.wants_ranked(person,day,minute):
+			continue
+		if profile_enabled:
+			profile["availability_checks"] = int(profile.get("availability_checks",0))+1
+		if not Activity.can_play(c,person,day,minute):
+			continue
 		var patience := 18+posmod(("%s/%d/patience" % [id,tick]).hash(),43)
 		entries[id] = {"since":now,"until":now+patience}
 		s["joined"] = int(s["joined"])+1
@@ -135,7 +155,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		var latest := state(c)
 		if latest != original:
 			# A user action may have changed reservations while yielding.
-			refresh(c,day,minute,busy_ids,excluded)
+			refresh(c,day,minute,busy_ids,excluded,null,profile)
 		else:
 			latest.assign(s)
 

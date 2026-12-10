@@ -499,14 +499,30 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 		chance = mini(98,chance+13)
 	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
-static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null) -> bool:
-	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15 or not dm_available(c,p,day,minute,busy_index):
+static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}) -> bool:
+	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15:
 		return false
+	var profile_enabled := not profile.is_empty()
 	var category := Activity.category(p)
-	if camp_target(c,p,day,minute)>=0 and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
-		return true
-	if not daily_dm_intent(p,day,category):
+	var camp := camp_target(c,p,day,minute)>=0
+	# Most NPCs do not intend to warm up in this 15-minute window. Check that
+	# deterministic intent before the more expensive availability/routine scan.
+	if not camp:
+		if profile_enabled:
+			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
+		if not daily_dm_intent(p,day,category):
+			return false
+	if profile_enabled:
+		profile["availability_checks"] = int(profile.get("availability_checks",0))+1
+	if not dm_available(c,p,day,minute,busy_index):
 		return false
+	if camp and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+		return true
+	if camp:
+		if profile_enabled:
+			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
+		if not daily_dm_intent(p,day,category):
+			return false
 	var baseline := int({"T1":35,"T2":40,"T3":44,"GRINDER":46,"TALENT":48,"STUDENT":30,"CASUAL":25,"STREAMER":37,"VETERAN":20,"SEMI_PRO":40}.get(category,28))
 	var affinity := _personal_choice(p,"dm-affinity-v3",41)-20
 	if specialist_bonus(p)>0.0:
