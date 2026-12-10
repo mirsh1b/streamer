@@ -6,6 +6,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Registration = preload("res://scripts/faceit_registration.gd")
 
 func _initialize() -> void:
 	# Pure calibration checks do not require a generated world.
@@ -85,7 +86,10 @@ func _initialize() -> void:
 	var elite_before_reset := 0
 	for npc in career["faceit_players"]:
 		elite_before_reset += int(int(npc["elo"]) >= 3000)
+	# Fund this fixture explicitly; registration is now a paid action.
+	career["pro_career"]["balance"] = Registration.FEE
 	assert(Accounts.create(career, "season_alt_test"))
+	assert(int(career["pro_career"]["balance"]) == 0)
 	Rules.sync_season(career)
 	career["elo"] = 2500
 	career["day"] = 183
@@ -182,6 +186,12 @@ func _initialize() -> void:
 	assert(int(s["shared_matches"][teammate]["wins"]) == 1)
 	assert(Rules.rate_teammate(career, teammate, true))
 	assert(not Rules.rate_teammate(career, teammate, false))
+	# A muted contact cannot retain a pending invitation.
+	s["invites"].append(teammate)
+	s["invite_expiry"][teammate] = int(career["day"]) + 3
+	assert(not Rules.consume_invite(career, teammate, true, false))
+	assert(not teammate in s["invites"])
+	Rules.set_restriction(career, teammate, "muted", false)
 	s["invites"].append(teammate)
 	s["invite_expiry"][teammate] = int(career["day"]) + 3
 	assert(not Rules.consume_invite(career, teammate, true, false))
