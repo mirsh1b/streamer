@@ -1,4 +1,5 @@
 extends RefCounted
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 
@@ -212,8 +213,25 @@ static func build_ladder(ui) -> void:
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
 		player_button.custom_minimum_size = Vector2(120, 26)
 		player_button.clip_text = true
-		player_button.tooltip_text = "%s  ·  %s %d" % [str(entry["name"]), ui._t("AGE"), int(entry.get("age", 0))]
+		var person := World.profile(career,str(entry["id"]))
+		var age := AgeUI.caption(person,int(career.get("day",1)),ui.ui_language)
+		player_button.tooltip_text = AgeUI.append_caption(str(entry["name"]),person,int(career.get("day",1)),ui.ui_language)
 		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
+		# Age is a visible metadata line inside the existing player cell, not a new column.
+		if not age.is_empty():
+			var cell := table.get_child(table.get_child_count()-1) as Control
+			var wrapper := VBoxContainer.new()
+			wrapper.name="LadderPlayerIdentity"
+			wrapper.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			wrapper.add_theme_constant_override("separation",1)
+			table.remove_child(cell)
+			table.add_child(wrapper)
+			wrapper.add_child(cell)
+			var age_label: Label=ui._label(age,11,MUTED,false)
+			age_label.name="LadderPlayerAge"
+			age_label.tooltip_text=AgeUI.hint(person,int(career.get("day",1)),ui.ui_language)
+			age_label.mouse_filter=Control.MOUSE_FILTER_PASS
+			wrapper.add_child(age_label)
 		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", ("%.2f" % float(entry["kd"])) if bool(entry.get("kd_available",false)) else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 		var kd_cell := table.get_child(table.get_child_count()-4) as Label
 		if kd_cell!=null:
