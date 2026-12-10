@@ -94,6 +94,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 	v.name="MonthlyLadderPodium"
 	label(ui,v,w(ui,"PODIUM  /  THE FRONT RUNNERS","ПЬЕДЕСТАЛ  /  ЛИДЕРЫ ГОНКИ"),15,GOLD,true)
 	var h:=row(v,6)
+	h.alignment=BoxContainer.ALIGNMENT_CENTER
 	var leader_elo:=int(rows[0].get("elo",0)) if not rows.is_empty() else 0
 	for i in [1,0,2]:
 		var tint: Color=MEDALS[i]
@@ -101,6 +102,11 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 		var slot:=panel(h,Color("#161e28").lerp(tint,0.16 if i==0 else 0.08),tint.darkened(0.28 if i==0 else 0.45),5)
 		slot.add_theme_constant_override("separation",3)
 		slot.name="MonthlyPodium%d"%(i+1)
+		var podium_frame := slot.get_parent().get_parent() as PanelContainer
+		if podium_frame!=null:
+			podium_frame.size_flags_vertical=Control.SIZE_SHRINK_END
+			podium_frame.size_flags_stretch_ratio=1.35 if i==0 else 1.0
+			podium_frame.custom_minimum_size.y=148 if i==0 else 119 if i==1 else 105
 		var rank_label:=label(ui,slot,[w(ui,"01  /  GOLD","01  /  ЗОЛОТО"),w(ui,"02  /  SILVER","02  /  СЕРЕБРО"),w(ui,"03  /  BRONZE","03  /  БРОНЗА")][i],11,tint,true)
 		rank_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if entry.is_empty() or entry.get("id","")=="you":
@@ -116,7 +122,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 		var rating:=row(slot,3)
 		rating.alignment=BoxContainer.ALIGNMENT_CENTER
 		if not entry.is_empty(): rating.add_child(LevelBadge.make(int(entry.get("elo",650)),ui.ui_language=="ru",32))
-		var elo_label:=label(ui,rating,"—" if entry.is_empty() else str(entry.get("elo","—"))+" ELO",17,tint,true)
+		var elo_label:=label(ui,rating,"—" if entry.is_empty() else str(entry.get("elo","—"))+" ELO",23 if i==0 else 17,tint,true)
 		elo_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var amount:=label(ui,slot,"—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.PRIZES[i])),13,tint,true)
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
