@@ -421,7 +421,7 @@ func delete_slot(slot: int) -> bool:
 				return false
 			file.store_string("1")
 			file.close()
-	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".bak", ".tmp", ""]:
+	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false
