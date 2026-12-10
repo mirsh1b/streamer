@@ -7,7 +7,7 @@ const Queue = preload("res://scripts/shared_faceit_queue.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const DM = preload("res://scripts/cybershoke.gd")
-const MainScript = preload("res://scripts/main.gd")
+const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 
 
 func _initialize() -> void:
@@ -23,14 +23,12 @@ func _run() -> void:
 
 
 func _test_morning_speed() -> void:
-	var main = MainScript.new()
-	main.set("match_pacing_scale",1.0)
-	var x1 := float(main.call("_morning_wait_seconds",1.0,0))
-	var x2 := float(main.call("_morning_wait_seconds",2.0,0))
-	var x3 := float(main.call("_morning_wait_seconds",3.0,0))
+	assert(MorningSkipSpeed.SPEEDS==[1.0,2.0,3.0],"Next-morning speed options must remain ×1/×2/×3")
+	var x1 := MorningSkipSpeed.wait_seconds(1.0,1.0,0)
+	var x2 := MorningSkipSpeed.wait_seconds(2.0,1.0,0)
+	var x3 := MorningSkipSpeed.wait_seconds(3.0,1.0,0)
 	assert(x1>0.0 and is_equal_approx(x2,x1/2.0) and is_equal_approx(x3,x1/3.0),"×1/×2/×3 must change only the pacing delay")
-	assert(is_equal_approx(float(main.call("_morning_wait_seconds",3.0,100000)),0.0),"Completed simulation work must not receive an extra wait")
-	main.free()
+	assert(is_equal_approx(MorningSkipSpeed.wait_seconds(3.0,1.0,100000),0.0),"Completed simulation work must not receive an extra wait")
 
 
 func _test_ranked_queue_gate() -> void:

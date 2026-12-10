@@ -1,4 +1,5 @@
 extends Control
+const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const LiveCenter = preload("res://scripts/faceit_live_center.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
@@ -147,8 +148,8 @@ var activity_name := ""
 var activity_progress := 0
 var activity_return_page := ""
 const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
-const MORNING_SPEEDS := [1.0, 2.0, 3.0]
-const MORNING_STEP_INTERVAL := 0.05
+const MORNING_SPEEDS := MorningSkipSpeed.SPEEDS
+const MORNING_STEP_INTERVAL := MorningSkipSpeed.STEP_INTERVAL
 var morning_speed := 1.0
 const ROOM_CLOCK_SPEEDS := [0.5, 1.0, 2.0, 4.0, 8.0]
 const CLOCK_MINUTES_PER_SECOND := 5.0
@@ -4255,9 +4256,7 @@ func _calendar_rest_for(minutes: int) -> void:
 
 
 func _morning_wait_seconds(speed: float, elapsed_usec: int) -> float:
-	var safe_speed := speed if speed in MORNING_SPEEDS else 1.0
-	var interval := MORNING_STEP_INTERVAL * maxf(0.05, match_pacing_scale) / safe_speed
-	return maxf(0.0, interval - float(maxi(0,elapsed_usec)) / 1000000.0)
+	return MorningSkipSpeed.wait_seconds(speed,match_pacing_scale,elapsed_usec)
 
 
 func _calendar_sleep() -> void:
