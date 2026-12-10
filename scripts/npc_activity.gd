@@ -234,32 +234,61 @@ static func club_day(c: Dictionary, p: Dictionary, day: int) -> bool:
 	return not tournament(c,p,day).is_empty()
 
 static func amateur_day(p: Dictionary, day: int) -> bool:
-	return day%7==0 and not str(p.get("career_life",{}).get("mix","")).is_empty() and str(p.get("career_life",{}).get("club","")).is_empty()
+	return weekend(day) and not str(p.get("career_life",{}).get("mix","")).is_empty() and str(p.get("career_life",{}).get("club","")).is_empty()
 
-# Two regular fixture windows a week, plus one Sunday every three weeks, outside the global four-day cup.
-# This is a career club fixture, not an extra tournament or prize event.
-static func regular_fixture(c: Dictionary,day: int) -> Dictionary:
-	var weekday := posmod(day-1,7)
-	var extra := weekday==6 and posmod(floori(float(day-1)/7.0),3)==2
-	if weekday not in [0,3] and not extra: return {}
-	var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
-	var tag := str(deal.get("tag",""))
-	if tag.is_empty() or day<int(deal.get("start",1)) or day>=int(deal.get("end",0)): return {}
+# Every division uses the same deterministic rotating schedule, whether or
+# not the human has a contract. Wednesday is the midweek round; weekends
+# have two rounds. Existing cup days remain protected from double-booking.
+static func cup_start_on_or_after(day: int) -> int:
+	return day+posmod(3-weekday(day),7)
+
+static func regular_matchday(c: Dictionary,day: int) -> bool:
+	if weekday(day) not in [2,5,6]: return false
 	var cups: Dictionary=c.get("tournaments",{})
 	for e in cups.get("events",[]):
 		var stage := day-int(e.get("start",day+1))
-		if stage>=0 and stage<CUP_DAYS: return {}
-	var next := int(cups.get("next_start",int(c.get("day",1))+2))
-	if day>=next and posmod(day-next,CUP_INTERVAL)<CUP_DAYS: return {}
+		if stage>=0 and stage<CUP_DAYS: return false
+	for e in cups.get("archive",[]):
+		var stage := day-int(e.get("start",day+1))
+		if stage>=0 and stage<CUP_DAYS: return false
+	var next := int(cups.get("next_start",cup_start_on_or_after(int(c.get("day",1))+2)))
+	return day<next or posmod(day-next,CUP_INTERVAL)>=CUP_DAYS
+
+# Circle rotation: each club has exactly one symmetric opponent per round;
+# an odd division has a rotating bye instead of a duplicated participant.
+static func regular_opponent(tag: String,day: int) -> String:
 	_load_clubs()
-	var tier := str(tiers.get(tag,""))
-	var pool: Array=division_tags.get(tier,[])
-	if pool.size()<2: return {}
-	var idx := posmod(week(day)*2+(2 if extra else int(weekday==3))+pool.find(tag)+1,pool.size())
-	for i in range(pool.size()):
-		var opponent := str(pool[(idx+i)%pool.size()])
-		if opponent!=tag: return {"tag":tag,"opponent":opponent,"tier":tier}
-	return {}
+	var pool: Array=division_tags.get(str(tiers.get(tag,"")),[])
+	var index := pool.find(tag)
+	if index<0 or pool.size()<2: return ""
+	var size := pool.size()+posmod(pool.size(),2)
+	var rotation := week(day)*3+([2,5,6].find(weekday(day)))
+	var slot := 0 if index==0 else 1+posmod(index-1-rotation,size-1)
+	var other_slot := size-1-slot
+	var other := 0 if other_slot==0 else 1+posmod(other_slot-1+rotation,size-1)
+	return str(pool[other]) if other<pool.size() else ""
+
+static func regular_fixture(c: Dictionary,day: int,club: String = "") -> Dictionary:
+	var tag := club
+	if tag.is_empty():
+		var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
+		tag=str(deal.get("tag",""))
+		if tag.is_empty() or day<int(deal.get("start",1)) or day>=int(deal.get("end",0)): return {}
+	if not regular_matchday(c,day): return {}
+	var opponent := regular_opponent(tag,day)
+	if opponent.is_empty(): return {}
+	return {"tag":tag,"opponent":opponent,"tier":str(tiers.get(tag,""))}
+
+static func regular_fixtures(c: Dictionary,day: int) -> Array:
+	var fixtures: Array = []
+	if not regular_matchday(c,day): return fixtures
+	_load_clubs()
+	for tier in ["T1","T2","T3"]:
+		for tag in division_tags.get(tier,[]):
+			var other := regular_opponent(str(tag),day)
+			if not other.is_empty() and str(tag)<other:
+				fixtures.append({"tag":str(tag),"opponent":other,"tier":tier})
+	return fixtures
 
 static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false) -> String:
 	if Injuries.blocked(p,day):
@@ -268,13 +297,15 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 		return "IN TOURNAMENT"
 	var club := str(p.get("career_life",{}).get("club",""))
 	if not club.is_empty():
-		var fixture := regular_fixture(c,day)
-		if not fixture.is_empty() and club in [fixture["tag"],fixture["opponent"]]: return "TEAM MATCH DAY"
+		var fixture := regular_fixture(c,day,club)
+		if not fixture.is_empty(): return "TEAM MATCH DAY"
 	if amateur_day(p,day):
 		return "TEAM MATCH DAY"
 	if not background and minute>=21*60:
 		if club_day(c,p,day+1):
 			return "PREPARING FOR TOURNAMENT"
+		if not club.is_empty() and not regular_fixture(c,day+1,club).is_empty():
+			return "TEAM MATCH DAY"
 		if amateur_day(p,day+1):
 			return "TEAM MATCH DAY"
 	return ""
@@ -341,11 +372,11 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 	# night sessions. No automatic recovery or removal of fatigue limits.
 	match mode:
 		"PRO":
-			return Vector2i(clampi(17*60+drift-free_time,12*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
+			return Vector2i(clampi(17*60+drift-free_time,12*60 if weekend(day) else 15*60,19*60),clampi(22*60+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 		"NIGHT":
-			return Vector2i(clampi((19+shift)*60+drift-free_time,15*60,23*60),clampi((4+shift)*60+roundi(float(drift)/2.0),3*60,7*60))
+			return Vector2i(clampi((19+shift)*60+drift-free_time,15*60 if weekend(day) else 17*60,23*60),clampi((4+shift)*60+roundi(float(drift)/2.0),3*60,7*60))
 		"MORNING":
-			return Vector2i(clampi((5+shift)*60+drift,4*60,8*60),clampi((15+shift)*60+roundi(float(drift)/2.0)+free_time,13*60,21*60))
+			return Vector2i(clampi((5+shift)*60+drift,4*60,8*60),clampi((15+shift)*60+roundi(float(drift)/2.0)+free_time,13*60,21*60 if weekend(day) else 18*60))
 		_:
 			return Vector2i(clampi((10+personal_roll(p,"day-start",7))*60+drift-free_time,8*60,18*60),clampi((22*60 if kind in ["CASUAL","VETERAN"] else 1350)+roundi(float(offset)/2.0)+roundi(float(variation)/2.0),20*60,23*60+30))
 
@@ -397,7 +428,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
 			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
-			if not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)):
+			if (weekend(day) and late_finish) or (not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8))):
 				return "SLEEPING"
 			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and training_today(c,p,day):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"

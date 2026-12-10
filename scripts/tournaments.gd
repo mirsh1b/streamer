@@ -26,7 +26,7 @@ const PAIRS := [[0, 1], [1, 2], [0, 2]]
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("tournaments", {}) if c.get("tournaments", {}) is Dictionary else {}
 	var today := int(c.get("day", 1))
-	var defaults := {"next_start": today + 2, "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
+	var defaults := {"next_start": Activity.cup_start_on_or_after(today+2), "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
 	for key in defaults:
 		var old = s.get(key)
 		var fallback = defaults[key]
@@ -73,7 +73,7 @@ static func _entrants(teams: Array, edition: int) -> Array:
 
 static func _start(s: Dictionary, day: int) -> void:
 	s["edition"] = int(s["edition"]) + 1
-	s["next_start"] = day + INTERVAL
+	s["next_start"] = Activity.cup_start_on_or_after(day+INTERVAL)
 	s["events"] = []
 	var divisions := Data.scene_rosters()
 	for i in range(divisions.size()):
@@ -248,7 +248,7 @@ static func _pay_npc_prizes(c: Dictionary,e: Dictionary,tag: String,amount: int)
 		if Chronicle.prize(p,int(e["start"])+3,event_id,share): paid += share
 	if paid>0: Market.post(c,tag,"bonuses",-paid,int(e["start"])+3)
 
-static func advance(c: Dictionary, allow_player: bool = true) -> void:
+static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var today := int(c["day"])
 	for day in range(int(s["last_day"]) + 1, today + 1):
@@ -267,8 +267,14 @@ static func advance(c: Dictionary, allow_player: bool = true) -> void:
 				var result := _series(c, event, ordered[0], ordered[1], day, true, allow_player)
 				_record(s, event, result)
 				_finish(c, s, event, result)
-		var fixture := Activity.regular_fixture(c,day)
-		if not fixture.is_empty() and not _already_played_regular(c,day,str(fixture["tag"])):
+		var slice_started := Time.get_ticks_usec()
+		var human_fixture := Activity.regular_fixture(c,day)
+		for fixture in Activity.regular_fixtures(c,day):
+			# A manually completed human fixture must never be replayed.
+			if not human_fixture.is_empty() and human_fixture["tag"] in [fixture["tag"],fixture["opponent"]] and _already_played_regular(c,day,str(human_fixture["tag"])): continue
+			if tree!=null and Time.get_ticks_usec()-slice_started>=8000:
+				await tree.process_frame
+				slice_started=Time.get_ticks_usec()
 			var regular := {"name":"Regular club fixture","tier":fixture["tier"],"regular":true}
 			_series(c,regular,str(fixture["tag"]),str(fixture["opponent"]),day,false,allow_player)
 		s["last_day"] = day

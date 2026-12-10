@@ -257,7 +257,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var reserve := Cups.player_reserve(c, int(c["day"]))
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
 			var allowed := not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
-			Cups.advance(c, allowed)
+			if tree!=null:
+				await Cups.advance(c,allowed,tree)
+			else:
+				Cups.advance(c, allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before)
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)
@@ -284,7 +287,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if next_minute >= 1440:
 			var midnight_started := Time.get_ticks_usec()
 			# Recover a missed legacy fixture before advancing the date.
-			Cups.advance(c, false)
+			if tree!=null:
+				await Cups.advance(c,false,tree)
+			else:
+				Cups.advance(c, false)
 			s["minute"] = next_minute - 1440
 			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])

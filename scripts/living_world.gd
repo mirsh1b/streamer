@@ -499,8 +499,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		SkinFinance.bootstrap(c,day)
 		by_id = index(c)
 		Schema.prune_npc_contacts(by_id)
-	if day % 7 == 0:
+	if Activity.weekday(day)==6:
 		_review_mixes(s, by_id, day, rng, c)
+	if Activity.weekend(day):
 		if tree!=null:
 			await _mix_fixtures(s,by_id,day,rng,c,tree)
 		else:
