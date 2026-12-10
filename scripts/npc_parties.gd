@@ -67,26 +67,28 @@ static func bond(a: Dictionary,b: Dictionary) -> Dictionary:
 	var teammate := not club.is_empty() and club==str(other.get("club","")) and score>=0
 	return {"trust":clampi(40+score*5+(15 if teammate else 0),0,100),"tension":maxi(0,-score*7),"games":0,"wins":0,"conflicts":0,"last_day":0,"cooldown":0,"since":0,"status":"FRIEND" if score>=2 or teammate else "CONTACT"}
 
-static func friends(a: Dictionary,b: Dictionary) -> bool:
+# Internal matchmaking callers may reuse the bond they just read. It is never
+# cached across calls or mutations; all legacy hostility checks remain intact.
+static func friends(a: Dictionary,b: Dictionary,known_bond: Dictionary = {}) -> bool:
 	if str(a.get("id",""))==str(b.get("id","")):
 		return false
 	var life: Dictionary = a.get("career_life",{})
 	var other: Dictionary = b.get("career_life",{})
 	# A saved bond is authoritative; legacy scores are the migration fallback.
 	if life.get("social_bonds",{}) is Dictionary and life.get("social_bonds",{}).has(str(b.get("id",""))):
-		return str(bond(a,b)["status"])=="FRIEND"
+		return str((bond(a,b) if known_bond.is_empty() else known_bond)["status"])=="FRIEND"
 	if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
 		return false
-	return str(bond(a,b)["status"])=="FRIEND"
+	return str((bond(a,b) if known_bond.is_empty() else known_bond)["status"])=="FRIEND"
 
 # Preserve explicit feuds, including old saves without a detailed bond.
-static func compatible(a: Dictionary,b: Dictionary) -> bool:
+static func compatible(a: Dictionary,b: Dictionary,known_bond: Dictionary = {}) -> bool:
 	var life: Dictionary = a.get("career_life",{})
 	if not life.get("social_bonds",{}).has(str(b.get("id",""))):
 		var other: Dictionary = b.get("career_life",{})
 		if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
 			return false
-	var row := bond(a,b)
+	var row := bond(a,b) if known_bond.is_empty() else known_bond
 	return int(row["tension"])<55 and str(row["status"])!="FORMER"
 
 static func _can_store(a: Dictionary,b: Dictionary) -> bool:
@@ -157,10 +159,10 @@ static func review(a: Dictionary,b: Dictionary,day: int) -> String:
 	_store(b,a,row)
 	return event
 
-static func can_group(a: Dictionary,b: Dictionary,day: int) -> bool:
-	if not friends(a,b):
+static func can_group(a: Dictionary,b: Dictionary,day: int,known_bond: Dictionary = {}) -> bool:
+	if not friends(a,b,known_bond):
 		return false
-	var row := bond(a,b)
+	var row := bond(a,b) if known_bond.is_empty() else known_bond
 	return int(row["tension"])<55 and day>=int(row["cooldown"])
 
 # Stable daily friend preference, rotating session windows and mutual compatibility.
@@ -217,8 +219,8 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var row := bond(host,person)
 			var chemistry := Chemistry.row(c,id,member)
 			var affinity := Chemistry.score(chemistry,day)
-			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person) and int(row["cooldown"])<=day
-			if gap>1200.0 or (not can_group(host,person,day) and not familiar): continue
+			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person,row) and int(row["cooldown"])<=day
+			if gap>1200.0 or (not can_group(host,person,day,row) and not familiar): continue
 			if not Chemistry.willing(c,id,member,day,session): continue
 			if not reputation_willing(host,person,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
@@ -234,7 +236,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var allowed := true
 			for existing in group:
 				var row := bond(existing,person)
-				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
+				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person,row) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
 					allowed=false
 					break
 			if not allowed:

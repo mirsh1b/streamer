@@ -80,10 +80,12 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# Keep readers on the last complete queue during a cooperative refresh.
 	# The smooth caller owns the simulation; a conflicting queue mutation
 	# invalidates the staged refresh rather than overwriting invitations.
-	var original := published.duplicate(true) if tree != null else {}
-	var s := original.duplicate(true) if tree != null else published
 	var now := stamp(day,minute)
 	var tick := floori(float(now)/STEP)
+	# Same-tick cleanup never yields: no conflict snapshot is needed. Keep
+	# the staged publication and all exclusion/expiry checks exactly as before.
+	var original := published.duplicate(true) if tree != null and int(published["tick"])!=tick else {}
+	var s := published.duplicate(true) if tree != null else published
 	var entries: Dictionary = s["entries"]
 	var cooldown: Dictionary = s["cooldown"]
 	var busy := {}

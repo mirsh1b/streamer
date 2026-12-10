@@ -48,14 +48,18 @@ static func state(p: Dictionary, day: int) -> Dictionary:
 	return h
 
 static func team(p: Dictionary, day: int, tag: String) -> void:
-	var h := state(p,day)
+	_team(state(p,day),day,tag)
+
+static func _team(h: Dictionary, day: int, tag: String) -> void:
 	var rows: Array = h["teams"]
 	if not rows.is_empty() and rows[-1] is Array and rows[-1].size()==2:
 		if int(rows[-1][0])>day or str(rows[-1][1])==tag: return
 	rows.append([day,tag])
 
 static func sample(p: Dictionary, day: int, force: bool = false) -> void:
-	var h := state(p,day)
+	_sample(state(p,day),p,day,force)
+
+static func _sample(h: Dictionary, p: Dictionary, day: int, force: bool) -> void:
 	var rows: PackedInt32Array = h["samples"]
 	var elo := int(p.get("elo",650))
 	var skill := roundi(float(p.get("skill",0.0))*10.0)
@@ -76,8 +80,11 @@ static func observe(p: Dictionary, day: int, force: bool = false) -> void:
 	var tag := str(life.get("club",""))
 	if tag.is_empty() and not str(life.get("mix","")).is_empty():
 		tag = "MIX:"+str(life["mix"])
-	team(p,day,tag)
-	sample(p,day,force)
+	# Both operations use the same normalized identity-local ledger. No
+	# samples or historical records are removed or approximated.
+	var h := state(p,day)
+	_team(h,day,tag)
+	_sample(h,p,day,force)
 
 static func salary(p: Dictionary, day: int, amount: int) -> void:
 	var h := state(p,day)

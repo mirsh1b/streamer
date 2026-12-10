@@ -37,6 +37,10 @@ static func row(c: Dictionary,a: String,b: String) -> Array:
 
 static func score(v: Array,day: int) -> float:
 	if not valid_record(v): return NEUTRAL
+	return _score_valid(v,day)
+
+# Internal callers already checked the complete record. Same formula/order.
+static func _score_valid(v: Array,day: int) -> float:
 	var games := float(v[0])
 	var quality := float(v[6])
 	var evidence := (quality-50.0)*1.10
@@ -48,7 +52,8 @@ static func score(v: Array,day: int) -> float:
 	return snappedf(clampf(NEUTRAL+(experience+evidence)*confidence*retention,25.0,85.0),0.1)
 
 static func pair_score(c: Dictionary,a: String,b: String,day: int) -> float:
-	return score(row(c,a,b),day)
+	var v := row(c,a,b)
+	return NEUTRAL if v.is_empty() else _score_valid(v,day)
 
 # Freeze ten identities and a tiny matrix, never the social graph.
 static func freeze(c: Dictionary,lobby: Dictionary,day: int = -1) -> void:
@@ -135,11 +140,11 @@ static func willing(c: Dictionary,a: String,b: String,day: int,session: int) -> 
 	var v := row(c,a,b)
 	if Special.is_identity(a) or Special.is_identity(b):
 		# No cold auto-stacks; sustained positive chemistry can earn a rare party.
-		if v.is_empty() or int(v[0])<12 or score(v,day)<70.0: return false
+		if v.is_empty() or int(v[0])<12 or _score_valid(v,day)<70.0: return false
 		var pair := [a,b]
 		pair.sort()
 		if posmod(("%s/%s/%d/%d/solo"%[pair[0],pair[1],day,session]).hash(),100)>=12: return false
-	if v.is_empty() or int(v[0])<8 or score(v,day)>=43.0: return true
+	if v.is_empty() or int(v[0])<8 or _score_valid(v,day)>=43.0: return true
 	var ids := [a,b]
 	ids.sort()
 	return posmod(("%s/%s/%d/%d/chemistry-retry"%[ids[0],ids[1],day,session]).hash(),100)<25
@@ -232,7 +237,7 @@ static func partners(c: Dictionary,id: String,day: int) -> Array:
 	var links := _dict(_dict(c.get(FIELD)).get(id))
 	for other in links:
 		var v: Variant=links[other]
-		if valid_record(v): out.append({"id":str(other),"score":score(v,day),"record":v})
+		if valid_record(v): out.append({"id":str(other),"score":_score_valid(v,day),"record":v})
 	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if a["score"]!=b["score"]: return a["score"]>b["score"]
 		if a["record"][0]!=b["record"][0]: return a["record"][0]>b["record"][0]
