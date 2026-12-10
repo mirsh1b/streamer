@@ -58,14 +58,44 @@ func _run() -> void:
 	assert(is_instance_valid(history_tabs) and history_tabs.get_tab_count()>2)
 	history_tabs.current_tab=2
 	for frame in range(4): await process_frame
-	var match_buttons := game.find_children("ProfileMatchRow*","Button",true,false)
+	# The overview preview and the full history are distinct lists. Navigate
+	# the actual analysis pager instead of clicking a hidden overview row.
+	var analysis := history_tabs.get_tab_control(2).find_child("ProfileAnalysisList",true,false) as Control
+	assert(is_instance_valid(analysis) and analysis.is_visible_in_tree())
+	var recent := analysis.find_child("ProfileRecentMatches",true,false) as Control
+	assert(is_instance_valid(recent))
+	var forward := analysis.get_node_or_null("PageNavigation/ListNext") as Button
+	for step in range(32):
+		if recent.is_visible_in_tree(): break
+		assert(is_instance_valid(forward) and forward.is_visible_in_tree() and not forward.disabled,"Recent matches unreachable in analysis pages")
+		forward.pressed.emit()
+		for frame in range(4): await process_frame
+	assert(recent.is_visible_in_tree())
+	var match_buttons := recent.find_children("ProfileMatchRow*","Button",true,false)
 	assert(not match_buttons.is_empty(),"Recent NPC matches must be interactive")
-	var button: Button = null
-	for candidate in match_buttons:
-		if candidate.is_visible_in_tree() and not candidate.disabled:
-			button=candidate
-			break
-	assert(is_instance_valid(button),"At least one match must be visible on the current page")
+	var next_match := recent.get_node_or_null("PageNavigation/ListNext") as Button
+	var prev_match := recent.get_node_or_null("PageNavigation/ListPrevious") as Button
+	var seen := {}
+	for step in range(32):
+		var count := 0
+		for row in match_buttons:
+			if row.is_visible_in_tree():
+				seen[row.name]=true
+				count+=1
+		assert(count>0,"Match history page must not be empty")
+		if not is_instance_valid(next_match) or next_match.disabled: break
+		assert(next_match.is_visible_in_tree())
+		next_match.pressed.emit()
+		for frame in range(4): await process_frame
+	assert(seen.size()==match_buttons.size(),"Every retained match must be reachable")
+	print("PASS reachable historical matches: ",seen.size())
+	for step in range(32):
+		if not is_instance_valid(prev_match) or prev_match.disabled: break
+		assert(prev_match.is_visible_in_tree())
+		prev_match.pressed.emit()
+		for frame in range(4): await process_frame
+	var button := match_buttons[0] as Button
+	assert(button.is_visible_in_tree() and not button.disabled)
 	button.pressed.emit()
 	for frame in range(3): await process_frame
 	var detail := game.get_node_or_null("ProfileMatchDetails") as Window
