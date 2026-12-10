@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BaseUI = preload("res://scripts/interface_ui.gd")
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
 const BG := Color("#141c26")
 const PANEL := Color("#202b38")
@@ -57,7 +58,7 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	style.content_margin_right = 0
 	style.content_margin_top = 0
 	style.content_margin_bottom = 0
-	return style
+	return SurfacePolish.card(style,color,strong)
 
 static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
 	var style := BaseUI.surface(Color("#263a4d") if selected else (Color("#202e3c") if hover else Color.TRANSPARENT), Color("#8cb3d7") if selected else Color.TRANSPARENT, 4)
@@ -156,7 +157,7 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 	tile.set_border_width_all(0)
 	tile.border_width_left = 3
 	tile.border_width_bottom = 1
-	frame.add_theme_stylebox_override("panel", tile)
+	frame.add_theme_stylebox_override("panel", SurfacePolish.metric(tile,color if color!=WHITE else CYAN))
 	parent.add_child(frame)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)

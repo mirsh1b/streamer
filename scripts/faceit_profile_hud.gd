@@ -8,6 +8,7 @@ const CYAN := Color("#55d8e8")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const Insights = preload("res://scripts/faceit_profile_insights.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
@@ -61,7 +62,7 @@ static func shell(ui,body: VBoxContainer,accent: Color=Color("#343b45"),fill: Co
 	var margin:=body.get_parent() as MarginContainer
 	var box:=margin.get_parent() as PanelContainer
 	var surface: StyleBoxFlat=ui._make_style(fill,accent,9)
-	box.add_theme_stylebox_override("panel",surface)
+	box.add_theme_stylebox_override("panel",SurfacePolish.card(surface,accent))
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,padding)
 	body.add_theme_constant_override("separation",6)
 
@@ -101,8 +102,7 @@ static func metric(ui,parent: Control,title: String,value: String,tint: Color=WH
 	style.border_width_left=2
 	style.border_color=Color("#36818b") if tint==CYAN else Color("#39434e")
 	style.bg_color=Color("#15252c") if tint==CYAN else Color("#1b222a")
-	surface.add_theme_stylebox_override("panel",style)
-	label(ui,tile,title,11,MUTED,true)
+	surface.add_theme_stylebox_override("panel",SurfacePolish.metric(style,tint if tint!=WHITE else CYAN)),title,11,MUTED,true)
 	var number:=label(ui,tile,value,28,tint,true)
 	number.name="ProfileHudMetricValue"
 	Finish.percent_meter(tile,percentage,tint if tint!=WHITE else CYAN)

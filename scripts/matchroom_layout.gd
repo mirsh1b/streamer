@@ -3,6 +3,7 @@ const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const UI = preload("res://scripts/interface_ui.gd")
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const BG := Color("#171717")
 const EDGE := Color("#333333")
 const ORANGE := Color("#ff5500")
@@ -58,7 +59,7 @@ static func horizontal(parent: Control,gap: int=7) -> HBoxContainer:
 static func panel(parent: Control,fill: Color=BG) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel",UI.surface(fill,EDGE,3))
+	p.add_theme_stylebox_override("panel",SurfacePolish.card(UI.surface(fill,EDGE,3),ORANGE))
 	parent.add_child(p)
 	var v := column(p)
 	v.add_theme_constant_override("separation",4)
@@ -83,6 +84,8 @@ static func action(parent: Control,caption: String,callback: Callable,primary: b
 static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String) -> Dictionary:
 	var box := panel(parent)
 	box.name="MatchroomHeader"
+	var frame := box.get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",SurfacePolish.card(UI.surface(Color("#202027"),Color("#41414a"),5),ORANGE,true))
 	var row := horizontal(box,10)
 	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
 	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
@@ -91,7 +94,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	left.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	left.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(avatar(ui,first,Vector2(42,42)))
-	var sa := label(row,str(a),34)
+	var sa := label(row,str(a),38)
 	sa.custom_minimum_size.x=54
 	sa.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var mid := column(row,false)
@@ -100,7 +103,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 		var l := label(mid,text,13 if mid.get_child_count()==1 else 11,WHITE if mid.get_child_count()==1 else MUTED)
 		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var sb := label(row,str(b),34)
+	var sb := label(row,str(b),38)
 	sb.custom_minimum_size.x=54
 	sb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(avatar(ui,second,Vector2(42,42)))

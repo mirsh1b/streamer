@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
+const SurfacePolish=preload("res://scripts/ui_surface_polish.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
@@ -66,7 +67,7 @@ static func profile_tab_skin(active: bool, hover: bool=false) -> StyleBoxFlat:
 	skin.content_margin_right=12
 	skin.content_margin_top=5
 	skin.content_margin_bottom=5
-	return skin
+	return SurfacePolish.tab(skin,CYAN,active,hover)
 
 static func style_profile_nav(button: Button, active: bool) -> void:
 	button.add_theme_stylebox_override("normal",profile_tab_skin(active))

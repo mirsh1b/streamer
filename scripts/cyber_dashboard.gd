@@ -73,7 +73,7 @@ static func career_hero(ui, root: Control) -> void:
 	var frame := PanelContainer.new()
 	frame.name = "CareerHero"
 	frame.clip_contents = true
-	frame.add_theme_stylebox_override("panel", Design.panel(Design.CYAN))
+	frame.add_theme_stylebox_override("panel", Design.panel(Design.CYAN,true))
 	root.add_child(frame)
 	var art := TextureRect.new()
 	art.name = "CareerHeroArtwork"
@@ -161,7 +161,7 @@ static func career_hero(ui, root: Control) -> void:
 static func hub_metric(ui, parent: Control, heading: String, value: String, tint: Color) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Design.ALT,Design.LINE,1))
+	frame.add_theme_stylebox_override("panel", Design.SurfacePolish.metric(Design.BaseUI.surface(Design.ALT,Design.LINE,1),tint))
 	parent.add_child(frame)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
