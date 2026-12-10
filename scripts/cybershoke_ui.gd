@@ -774,7 +774,7 @@ static func _group_name(ui,key: String) -> String:
 static func _build_duel_analytics(ui,root: Control) -> void:
 	var totals := DM.opponent_analysis(ui.career)
 	var layout := studio_layout(ui,root)
-	var box := studio_side(layout,345)
+	var box := studio_side(layout,440)
 	studio_kicker(box,"DEATHMATCH / MATCHUPS")
 	box.add_child(label(localize(ui,"Эффективность","Matchup performance"),24,WHITE,true))
 	box.name="DMOpponentAnalysis"
@@ -794,7 +794,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		var pair: Array = totals.get(key,[0,0])
 		var n := int(pair[0])+int(pair[1])
 		var line := row(box,8)
-		var title := label(_group_name(ui,key),13)
+		var title := label(_group_name(ui,key),14)
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(title)
 		var tint := MUTED if n<60 else (GREEN if int(pair[0])>=int(pair[1]) else Color("#e8a579"))
@@ -841,20 +841,26 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
 	var duel_card := studio_panel(rival_box,Color("#121823"),EDGE,10)
-	var matchup := row(duel_card,10)
-	studio_portrait(matchup,ui.career,"you",52)
+	var matchup := row(duel_card,16)
+	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
+	var own_avatar := studio_portrait(matchup,ui.career,"you",68)
 	var center := stack(matchup,4)
+	center.size_flags_horizontal=Control.SIZE_FILL
+	center.custom_minimum_size.x=245
 	var title := label("",18,PURPLE,true)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(title)
-	var score := label("",30,WHITE,true)
+	var score := label("",34,WHITE,true)
 	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(score)
+	var kd_label := label("",15,GREEN)
+	kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(kd_label)
 	var enemy := TextureRect.new()
 	enemy.name="DMRivalAvatar"
 	enemy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	enemy.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	enemy.custom_minimum_size=Vector2(52,52)
+	enemy.custom_minimum_size=Vector2(68,68)
 	matchup.add_child(enemy)
 	var trend := label("",14,MUTED,true)
 	trend.name="DMRivalTrend"
@@ -868,6 +874,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	share.step=0.0
 	share.show_percentage=false
 	share.custom_minimum_size.y=8
+	share.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
 	duel_card.add_child(share)
 	studio_kicker(rival_box,localize(ui,"ПОСЛЕДНИЕ ВСТРЕЧИ","RECENT MEETINGS"),PURPLE)
 	var recent_table := _table(rival_box,[localize(ui,"Дата","Date"),"K","D","K/D"],"DMRivalRecent",164)
@@ -880,12 +887,15 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
 		var r: Dictionary = rivals[id]
+		own_avatar.show()
+		enemy.show()
 		enemy.texture=Art.account_avatar(ui.career,id)
 		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
-		score.text="%d : %d  ·  %s K/D"%[int(r["k"]),int(r["d"]),DuelStats.kd([r["k"],r["d"]])]
+		score.text="%d : %d"%[int(r["k"]),int(r["d"])]
+		kd_label.text=DuelStats.kd([r["k"],r["d"]])+" K/D"
 		var encounters := int(r["k"])+int(r["d"])
 		share.value=100.0*float(r["k"])/maxi(1,encounters)
-		trend.text=localize(ui,"Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: день %d","Meetings: %d · Duels: %d · Won: %.1f%% · Last: day %d")%[int(r["meetings"]),encounters,share.value,int(r.get("last_day",0))]
+		trend.text=localize(ui,"Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: %s","Meetings: %d · Duels: %d · Won: %.1f%% · Last: %s")%[int(r["meetings"]),encounters,share.value,Calendar.date_text(int(r.get("last_day",1)))]
 		profile_button.disabled=Rules.contact_profile(ui.career,id).is_empty()
 		recent_table.clear()
 		var recent_root := recent_table.create_item()
@@ -922,7 +932,10 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		else:
 			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet") if ids.is_empty() else localize(ui,"Соперник не найден","No matching opponent")
 			score.text="—"
+			kd_label.text=""
 			enemy.texture=null
+			own_avatar.hide()
+			enemy.hide()
 			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.") if ids.is_empty() else localize(ui,"Попробуйте другой никнейм.","Try another nickname.")
 			detail.text=""
 			share.value=0

@@ -65,20 +65,31 @@ static func cohort(ui,e: Dictionary) -> String:
 	return localize(ui,"Матчей %d · Победы %.1f%% · Рейтинг %.2f\nK/D %s · Первые дуэли %s\nУсталость %.1f · Бонус +%.2f","Matches %d · Wins %.1f%% · Rating %.2f\nK/D %s · Opening duels %s\nFatigue %.1f · Bonus +%.2f")%[n,100.0*float(e["wins"])/n,float(e["rating"])/n,Duels.kd([e["k"],e["d"]]),opening,float(e["fatigue"])/n,float(e["bonus"])/n]
 
 static func build(ui,root: Control,s: Dictionary) -> void:
-	var box := card(root,localize(ui,"Динамика тренировок","Training progress"))
+	var box := card(root,"")
 	box.name="DMProgressCard"
 	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation",8)
 	box.add_child(filters)
+	var title := VBoxContainer.new()
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.add_theme_constant_override("separation",1)
+	filters.add_child(title)
+	text(title,"DEATHMATCH / PERFORMANCE",12,ACCENT)
+	text(title,localize(ui,"Динамика тренировок","Training progress"),22)
 	var items := []
 	for days in [7,30,90]: items.append([localize(ui,"%d дней","%d days")%days,days])
 	var periods := picker(filters,"DMProgressPeriod",items,int(ui.get_meta("dm_progress_period",30)))
 	var metrics := picker(filters,"DMProgressMetric",[[localize(ui,"Минуты DM","DM minutes"),0],["K/min",1],["HS%",2],[localize(ui,"Прирост навыков","Skill gains"),3]],int(ui.get_meta("dm_progress_metric",0)))
+	for filter in [periods,metrics]:
+		filter.size_flags_horizontal=Control.SIZE_FILL
+		filter.custom_minimum_size.x=140
+		filter.clip_text=true
 	var kpis := HBoxContainer.new()
 	box.add_child(kpis)
 	var values: Array[Label]=[]
-	for title in [localize(ui,"Тренировки","Sessions"),localize(ui,"Время","Time"),"K/D","HS%","K/min"]:
+	for metric_title in [localize(ui,"Тренировки","Sessions"),localize(ui,"Время","Time"),"K/D","HS%","K/min"]:
 		var item := card(kpis,"")
-		text(item,title,12,MUTED)
+		text(item,metric_title,12,MUTED)
 		values.append(text(item,"—",24,ACCENT))
 	var chart := Chart.new()
 	chart.name="DMProgressChart"
@@ -112,12 +123,12 @@ static func build(ui,root: Control,s: Dictionary) -> void:
 		var texts := [str(total["sessions"]),localize(ui,"%d мин","%d min")%mins,Duels.kd([kills,total["d"]]),"%.1f%%"%(100.0*float(total["hs"])/kills) if kills>0 else "—","%.2f"%(float(kills)/mins) if mins>0 else "—"]
 		for i in range(values.size()): values[i].text=texts[i]
 		var points: Array=data["points"]
-		for point in points: point["label"]=Dates.date(int(point["day"]))
 		for point in points:
-			var date: Dictionary=point["label"]
+			var date := Dates.date(int(point["day"]))
 			point["label"]="%02d.%02d"%[int(date["day"]),int(date["month"])]
 		chart.configure(points,kind,["","","%",""][kind])
-		coverage.text=localize(ui,"Дни %d–%d · Сессии относятся к дню начала. Наведи курсор на график.","Days %d–%d · Sessions belong to their start day. Hover over the chart.")%[data["start"],day]
+		chart.empty_message=localize(ui,"Пока нет данных за этот период","No data for this period")
+		coverage.text=localize(ui,"%s — %s · По дню начала сессии · Наведите на график для деталей","%s — %s · By session start day · Hover for details")%[str(points.front().get("label","—")),str(points.back().get("label","—"))] if not points.is_empty() else "—"
 		if bool(data["partial"]): coverage.text+="\n"+localize(ui,"Старый сейв: полная история доступна с дня %d; ранние данные могут быть неполными.","Legacy save: full history starts on day %d; earlier data may be incomplete.")%data["since"]
 		var comparison := Progress.faceit_period(s,day,length)
 		warm_value.text=cohort(ui,comparison["warm"])

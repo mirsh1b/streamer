@@ -280,6 +280,15 @@ func _run() -> void:
 	metrics=body.find_child("DMProgressMetric",true,false) as OptionButton
 	metrics.select(0)
 	metrics.item_selected.emit(0)
+	var chart := body.find_child("DMProgressChart",true,false) as Control
+	var area: Rect2=chart.call("_plot")
+	var motion := InputEventMouseMotion.new()
+	motion.position=area.get_center()
+	chart.call("_gui_input",motion)
+	assert(int(chart.get("hover_index"))>=0)
+	assert(str(chart.call("_get_tooltip",motion.position)).contains("."))
+	chart.mouse_exited.emit()
+	assert(int(chart.get("hover_index"))==-1)
 	await _snap("dm-personal-populated")
 	game.call("_dm_tab","SERVERS")
 	await process_frame
