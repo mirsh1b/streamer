@@ -48,6 +48,8 @@ static func action(ui,parent: Control,caption: String,callback: Callable,selecte
 	var b := Portal.orange_button(ui,caption,callback,selected)
 	b.custom_minimum_size=Vector2(28,27)
 	parent.add_child(b)
+	# HBox buttons also need natural text width, not just flow buttons.
+	UI.fit_flow_button(b)
 	return b
 
 static func filter_games(ui) -> Array:
@@ -118,6 +120,12 @@ static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> v
 	redraw_details(ui,details,game)
 
 
+static func compact_panel(panel: VBoxContainer) -> void:
+	var margin := panel.get_parent() as MarginContainer
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,9)
+	panel.add_theme_constant_override("separation",5)
+
+
 static func build(ui) -> void:
 	var root := VBoxContainer.new()
 	root.name="FaceitLiveCenter"
@@ -141,6 +149,7 @@ static func refresh(ui,force: bool=false) -> bool:
 			return true
 	var sc := root.find_child("LiveMatchStrip",true,false) as ScrollContainer
 	var x := sc.scroll_horizontal if sc!=null else 0
+	var old_scope: Variant=root.get_meta("list_scope",[])
 	var y: int=ui.page_scroll.scroll_vertical
 	for child in root.get_children():
 		root.remove_child(child)
@@ -148,20 +157,37 @@ static func refresh(ui,force: bool=false) -> bool:
 	populate(ui,root)
 	UI.stabilize_layout(root)
 	sc=root.find_child("LiveMatchStrip",true,false) as ScrollContainer
-	if sc!=null: sc.set_deferred("scroll_horizontal",x)
+	if sc!=null: sc.set_deferred("scroll_horizontal",x if root.get_meta("list_scope",[])==old_scope else 0)
 	ui.page_scroll.set_deferred("scroll_vertical",y)
 	return true
 
 static func set_filter(ui,key: String,value: Variant) -> void:
+	if ui.has_meta(key) and ui.get_meta(key)==value: return
 	ui.set_meta(key,value)
 	ui.live_watch=""
 	ui.set_meta("live_list_page",0)
 	refresh(ui,true)
+	reset_strip_scroll(ui)
+	ui.browser_shell.observe()
+
+static func reset_strip_scroll(ui) -> void:
+	var strip := ui.page_container.find_child("LiveMatchStrip",true,false) as ScrollContainer
+	if strip!=null: strip.set_deferred("scroll_horizontal",0)
+
+static func reset_filters(ui) -> void:
+	ui.live_filter="ALL"
+	ui.live_watch=""
+	ui.set_meta("live_map_filter","ALL")
+	ui.set_meta("live_elo_filter",0)
+	ui.set_meta("live_list_page",0)
+	refresh(ui,true)
+	reset_strip_scroll(ui)
 	ui.browser_shell.observe()
 
 static func set_page(ui,page: int) -> void:
 	ui.set_meta("live_list_page",page)
 	refresh(ui,true)
+	reset_strip_scroll(ui)
 
 static func populate(ui,root: Control) -> void:
 	var c: Dictionary=ui.career
@@ -174,6 +200,7 @@ static func populate(ui,root: Control) -> void:
 	root.set_meta("revision",snapshot["revision"])
 	root.set_meta("structure",snapshot["structure"])
 	var head := Portal.panel(ui,root)
+	compact_panel(head)
 	var top := row(head,12)
 	var identity := row(top,3,false)
 	text(ui,identity,loc(ui,"●  LIVE  /  МАТЧ-ЦЕНТР","●  LIVE  /  MATCH CENTER"),21,ORANGE,true)
@@ -201,6 +228,9 @@ static func populate(ui,root: Control) -> void:
 	elo_filter.select(maxi(0,ranges.find(int(ui.get_meta("live_elo_filter",0)))))
 	elo_filter.item_selected.connect(func(i: int): set_filter(ui,"live_elo_filter",ranges[i]))
 	filters.add_child(elo_filter)
+	var reset := action(ui,filters,loc(ui,"Сбросить","Reset"),reset_filters.bind(ui))
+	reset.name="LiveResetFilters"
+	reset.disabled=ui.live_filter=="ALL" and str(ui.get_meta("live_map_filter","ALL"))=="ALL" and int(ui.get_meta("live_elo_filter",0))==0
 	var pagination := row(root,5)
 	var results_count := text(ui,pagination,loc(ui,"МАТЧИ · %d найдено","MATCHES · %d found")%games.size(),12,MUTED,true)
 	results_count.name="LiveResultsCount"
@@ -208,6 +238,7 @@ static func populate(ui,root: Control) -> void:
 	var page_count := maxi(1,ceili(float(games.size())/4.0))
 	var page := clampi(int(ui.get_meta("live_list_page",0)),0,page_count-1)
 	ui.set_meta("live_list_page",page)
+	root.set_meta("list_scope",[ui.live_filter,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),page])
 	var prev := action(ui,pagination,"‹",func(): set_page(ui,page-1))
 	prev.name="LivePrevPage"
 	prev.disabled=page==0
@@ -246,6 +277,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var inspected := inspected_round(ui,g,rounds)
 	var pinned := str(ui.get_meta("live_inspected_match",""))==str(g["id"]) and int(ui.get_meta("live_inspected_round",0))>0
 	var main := Portal.panel(ui,root)
+	compact_panel(main)
 	main.name="CyberSpectatorScore"
 	var final := bool(g.get("finished",false))
 	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
@@ -277,8 +309,14 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		elo_label.horizontal_alignment=name_label.horizontal_alignment
 	ui._add_match_friend_notice(main)
 	var timeline_header := row(main,6)
-	text(ui,timeline_header,loc(ui,"ИСТОРИЯ РАУНДОВ · нажми для просмотра","ROUND HISTORY · select a round"),11,MUTED,true)
-	var latest := action(ui,timeline_header,loc(ui,"К последнему","Latest round"),inspect_round.bind(ui,root,g,0),not pinned)
+	var timeline_caption := text(ui,timeline_header,loc(ui,"ИСТОРИЯ РАУНДОВ","ROUND HISTORY"),12,MUTED,true)
+	timeline_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	timeline_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var mode := text(ui,timeline_header,loc(ui,"Раунд %d · %d:%d · архив","Round %d · %d:%d · history")%[int(inspected.get("number",0)),int(inspected.get("our_score",0)),int(inspected.get("enemy_score",0))] if pinned else loc(ui,"Автообновление","Auto-follow"),11,ORANGE if pinned else GREEN,true)
+	mode.name="LiveRoundMode"
+	mode.autowrap_mode=TextServer.AUTOWRAP_OFF
+	mode.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var latest := action(ui,timeline_header,loc(ui,"К последнему","Latest round"),inspect_round.bind(ui,root,g,0),pinned)
 	latest.name="LiveInspectLatest"
 	latest.disabled=not pinned
 	var timeline := flow(main)
@@ -337,7 +375,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 			var r: Dictionary=rounds[i]
 			text(ui,side_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
 	else: text(ui,side_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
-	var events := Portal.panel(ui,left,loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
+	var events := Portal.panel(ui,left,loc(ui,"СОБЫТИЯ РАУНДА %d","ROUND %d EVENTS")%int(inspected.get("number",0)) if not inspected.is_empty() else loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
 	if not inspected.is_empty():
 		var log: Array=inspected.get("events",[])
 		for e in log.slice(maxi(0,log.size()-8)):
@@ -351,12 +389,17 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var open_contacts := action(ui,contacts,loc(ui,"Действия с игроками ▾","Player actions ▾"),func():
 		contact_list.visible=not contact_list.visible
 		ui.set_meta("live_contacts_open",contact_list.visible))
+	open_contacts.name="LivePlayerActionsToggle"
 	contacts.move_child(open_contacts,0)
 	for p in result["scoreboard"]:
 		var player := row(contact_list,1,false)
-		player.custom_minimum_size.x=125
-		text(ui,player,str(p["name"]),12,MUTED)
+		player.custom_minimum_size.x=180
+		var player_name := text(ui,player,str(p["name"]),12,MUTED)
+		player_name.autowrap_mode=TextServer.AUTOWRAP_OFF
+		player_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		ui._add_match_friend_action(player,str(p["id"]))
+		var friend_button := player.find_child("MatchFriend_*",false,false) as Button
+		if friend_button!=null: UI.fit_flow_button(friend_button)
 
 static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side: int) -> void:
 	var card := Portal.panel(ui,parent)
@@ -364,7 +407,9 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 	var tint := ORANGE if side==0 else BLUE
 	text(ui,card,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),15,tint,true)
 	var headings := row(card,4)
-	text(ui,headings,loc(ui,"ИГРОК / ELO","PLAYER / ELO"),11,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var player_heading := text(ui,headings,loc(ui,"ИГРОК / ELO","PLAYER / ELO"),11,MUTED)
+	player_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	player_heading.autowrap_mode=TextServer.AUTOWRAP_OFF
 	fixed(ui,headings,"K/D/A",56,10,MUTED)
 	fixed(ui,headings,"ADR",36,10,MUTED)
 	fixed(ui,headings,"RTG",37,10,MUTED)
@@ -390,12 +435,13 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		fixed(ui,entry,"%d/%d/%d"%[int(p["kills"]),int(p["deaths"]),int(p["assists"])],56,12)
-		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/maxf(1.0,float(p.get("rounds",0)))),36,12)
+		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/float(p["rounds"])) if int(p.get("rounds",0))>0 else "—",36,12)
 		var rating := float(p["rating"])
 		fixed(ui,entry,"%.2f"%rating if int(p.get("rounds",0))>0 else "—",37,12,GREEN if rating>=1.0 else RED)
 		var followed: bool=ui.live_world.is_following(ui.career,id)
 		var follow := action(ui,entry,"★" if followed else "☆",Callable(ui,"_toggle_live_follow").bind(id),false)
 		follow.name="LiveFollow_"+id
 		follow.custom_minimum_size=Vector2(26,26)
+		follow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		follow.tooltip_text=loc(ui,"Перестать следить","Unfollow") if followed else loc(ui,"Следить за игроком","Follow player")
 		follow.disabled=person.is_empty() or person.has("retired_day")
