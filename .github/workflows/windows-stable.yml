@@ -83,11 +83,12 @@ jobs:
         if: steps.candidate.outputs.already_current != 'true'
         env:
           SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          SOURCE_RUN: ${{ steps.candidate.outputs.run }}
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib, json, os, pathlib, shutil, struct, subprocess
+          import datetime, hashlib, json, os, pathlib, shutil, struct, subprocess
 
           dest = pathlib.Path(os.environ["RUNNER_TEMP"]) / "nr-publish"
           exe = dest / "NextRound.exe"
@@ -123,6 +124,29 @@ jobs:
           notes = subprocess.check_output(["git", "log", "-8", "--format=%s", sha], text=True).strip()
           manifest = {"commit": sha, "notes": notes, "channel": "windows-smoke-tested",
                       "files": {name: info(dest / name) for name in ("NextRound.exe", "NextRound.pck")}}
+          # Keep the actual EXE run number, not this publication run number.
+          number = original.get("build_number", original.get("run"))
+          if type(number) is int and number > 0:
+              manifest["build_number"] = number
+          manifest["build_run_id"] = int(os.environ["SOURCE_RUN"])
+          manifest["stable_number"] = int(os.environ["GITHUB_RUN_NUMBER"])
+          timestamp = original.get("built_at", "")
+          def valid_timestamp(value):
+              try:
+                  return isinstance(value, str) and datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") == value
+              except ValueError:
+                  return False
+          if not valid_timestamp(timestamp):
+              # Older exports did not record UTC. Recover the exact completed
+              # export step from GitHub rather than using publication time.
+              try:
+                  raw = subprocess.check_output(["gh", "api", f"repos/{os.environ['GH_REPO']}/actions/runs/{os.environ['SOURCE_RUN']}/jobs?per_page=100"], text=True)
+                  jobs = json.loads(raw)["jobs"]
+                  timestamp = next((step.get("completed_at", "") for job in jobs if job.get("name") == "export" and job.get("conclusion") == "success" for step in job.get("steps", []) if step.get("name") == "Import and export Windows x64 EXE" and step.get("conclusion") == "success"), "")
+              except (OSError, ValueError, KeyError, subprocess.CalledProcessError):
+                  timestamp = ""
+          if valid_timestamp(timestamp):
+              manifest["built_at"] = timestamp
           (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
           print("PASS: verified exact Windows-tested EXE and extracted matching PCK", sha)
           PY

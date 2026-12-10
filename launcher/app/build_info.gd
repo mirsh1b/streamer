@@ -1,0 +1,50 @@
+extends RefCounted
+# Build identity is display-only. Downloads and activation still use full SHA-256
+# and commit identity; older manifests remain supported.
+# Verified historical export-step completion timestamps for the two published
+# releases predating metadata support (Actions runs 48345650201, 48477853870).
+const LEGACY := {
+	"f1065afa00d45fb6c677eecfdefa6715b4fd5278":{"build_number":259,"built_at":"2026-12-09T16:12:48Z","build_run_id":48345650201},
+	"46666e3dcff13fa392283dc1191de84beb2dd796":{"build_number":434,"built_at":"2026-12-10T05:20:02Z","build_run_id":48477853870}
+}
+
+static func number(value: Variant) -> int:
+	if not (value is int or value is float): return 0
+	if not is_finite(float(value)) or float(value)<1 or float(value)>9007199254740991.0 or floor(float(value))!=float(value): return 0
+	return int(value)
+
+static func metadata(m: Dictionary) -> Dictionary:
+	var old: Dictionary=LEGACY.get(str(m.get("commit","")),{})
+	var n:=number(m.get("build_number",m.get("run",0)))
+	var timestamp: String=str(m.get("built_at",""))
+	# Legacy lookup is keyed by exact full source SHA, not a prefix or newest run.
+	if n==0: n=number(old.get("build_number",0))
+	if timestamp.is_empty() and n==number(old.get("build_number",0)): timestamp=str(old.get("built_at",""))
+	return {"build_number":n,"stable_number":number(m.get("stable_number",0)),"built_at":timestamp}
+
+static func date_text(value: String) -> String:
+	if value.length()!=20 or value.substr(4,1)!="-" or value.substr(7,1)!="-" or value.substr(10,1)!="T" or value.substr(13,1)!=":" or value.substr(16,1)!=":" or not value.ends_with("Z"): return "Время сборки неизвестно"
+	for i in [0,1,2,3,5,6,8,9,11,12,14,15,17,18]:
+		if not value.substr(i,1) in "0123456789": return "Время сборки неизвестно"
+	var year:=int(value.substr(0,4))
+	var month:=int(value.substr(5,2))
+	var day:=int(value.substr(8,2))
+	var hour:=int(value.substr(11,2))
+	var minute:=int(value.substr(14,2))
+	var second:=int(value.substr(17,2))
+	if year<2000 or month<1 or month>12 or day<1 or day>31 or hour>23 or minute>59 or second>59: return "Время сборки неизвестно"
+	return "%02d.%02d.%04d %02d:%02d:%02d UTC"%[day,month,year,hour,minute,second]
+
+static func title(m: Dictionary) -> String:
+	var info:=metadata(m)
+	var n:=int(info["build_number"])
+	var stable:=int(info["stable_number"])
+	var result:="EXE №%d"%n if n>0 else "EXE: номер неизвестен"
+	if stable>0: result+=" · Stable №%d"%stable
+	return result
+
+static func caption(m: Dictionary) -> String:
+	return title(m)+"\n"+date_text(str(metadata(m)["built_at"]))
+
+static func tooltip(m: Dictionary) -> String:
+	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nВремя завершения экспорта (UTC). Stable — номер публикации, EXE — номер сборки игры."

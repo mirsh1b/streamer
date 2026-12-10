@@ -1,4 +1,5 @@
 extends Control
+const BuildInfo = preload("res://build_info.gd")
 const U = preload("res://updater.gd")
 const SelfUpdate = preload("res://self_update.gd")
 const Build = preload("res://build_version.gd")
@@ -338,10 +339,15 @@ func build() -> void:
 	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4)).name = "Settings"
 	button("▤  История патчей",Rect2(902,483,188,49),show_tab.bind(1)).name = "PatchHistory"
 	panel(Rect2(40,562,1065,124),"121216")
-	label("Установленная версия",Rect2(64,575,215,30),17,MUTED)
-	installed_label = label("Не установлена",Rect2(286,575,190,30),19,WHITE,true)
-	label("Доступная сборка",Rect2(64,611,215,30),17,MUTED)
-	available_label = label("—",Rect2(286,611,190,30),19,ORANGE,true)
+	label("Установлена",Rect2(64,570,143,36),17,MUTED)
+	installed_label = label("Не установлена",Rect2(217,568,300,38),14,WHITE,true)
+	installed_label.name = "InstalledGameBuild"
+	label("Доступна",Rect2(64,608,143,36),17,MUTED)
+	available_label = label("—",Rect2(217,606,300,38),14,ORANGE,true)
+	available_label.name = "AvailableGameBuild"
+	for build_label in [installed_label,available_label]:
+		build_label.clip_text=true
+		build_label.add_theme_constant_override("line_spacing",0)
 	check_button = button("Проверить обновления",Rect2(64,646,220,30),check_remote)
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
@@ -418,7 +424,7 @@ func show_tab(tab: int) -> void:
 	tab_status = label("",Rect2(35,700,1450,35),17,MUTED,false,overlay)
 	match tab:
 		1:
-			label("Последняя известная сборка · " + str(remote.get("commit",local.get("commit","нет данных"))).left(12),Rect2(35,110,1460,40),24,ORANGE,true,overlay)
+			label("Последняя известная сборка · " + (BuildInfo.title(remote if U.valid(remote) else local) if U.valid(remote) or U.valid(local) else "нет данных"),Rect2(35,110,1460,40),24,ORANGE,true,overlay)
 			var note := RichTextLabel.new()
 			note.position = Vector2(35,175)
 			note.size = Vector2(1480,450)
@@ -497,16 +503,16 @@ func update_available() -> bool:
 	return online and U.valid(remote) and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 
 func refresh() -> void:
-	# Short IDs are presentation only; equality still uses the complete SHA.
+	# Build numbers are presentation only; equality still uses the complete SHA.
 	var installed_ok := U.valid(local)
 	var remote_ok := online and U.valid(remote)
 	var same_build: bool = installed_ok and remote_ok and local["commit"] == remote["commit"]
-	installed_label.text = str(local["commit"]).left(12) if installed_ok else "Не установлена"
-	available_label.text = str(remote["commit"]).left(12) if remote_ok else "—"
+	installed_label.text = BuildInfo.caption(local) if installed_ok else "Не установлена"
+	available_label.text = BuildInfo.caption(remote) if remote_ok else "—"
 	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	available_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	installed_label.tooltip_text = str(local["commit"]) if installed_ok else ""
-	available_label.tooltip_text = (("Актуальная версия · " if same_build else "Доступная сборка · ") + str(remote["commit"])) if remote_ok else "Проверка релиза недоступна"
+	installed_label.tooltip_text = BuildInfo.tooltip(local) if installed_ok else ""
+	available_label.tooltip_text = BuildInfo.tooltip(remote) if remote_ok else "Проверка релиза недоступна"
 	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
@@ -529,7 +535,7 @@ func refresh() -> void:
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	if not remote.is_empty():
-		news_title.text = "Сборка " + str(remote["commit"]).left(12)
+		news_title.text = BuildInfo.title(remote)
 		news_body.text = str(remote.get("notes","Проверенная сборка Windows.")).left(100)
 	else:
 		news_title.text = "Последняя сборка"

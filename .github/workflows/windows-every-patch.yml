@@ -99,6 +99,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/nr-logs/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/nr-patch/NextRound.exe"
           test ! -e "$RUNNER_TEMP/nr-patch/NextRound.pck"
+          export NR_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           python - <<'PY'
           import hashlib, json, os, pathlib, struct
           dest = pathlib.Path(os.environ["RUNNER_TEMP"])/"nr-patch"
@@ -112,7 +113,7 @@ jobs:
               assert struct.unpack("<H", f.read(2))[0] == 0x8664, "Not Windows x64"
               f.seek(0)
               digest = hashlib.file_digest(f, "sha256").hexdigest()
-          manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
+          manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "build_number": int(os.environ["GITHUB_RUN_NUMBER"]), "build_run_id": int(os.environ["GITHUB_RUN_ID"]), "built_at": os.environ["NR_BUILT_AT"], "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
           PY
       - name: Verify match balance and saved profile archive for requested release

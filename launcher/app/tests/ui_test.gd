@@ -105,6 +105,7 @@ func run() -> void:
 	await click("ServicesCheck")
 	await idle()
 	assert(app.selected_tab==0 and app.online and app.remote["commit"]=="a".repeat(40))
+	assert(app.available_label.text=="EXE №259 · Stable №520\n10.12.2026 05:20:02 UTC")
 	assert(app.find_child("Play",true,false).disabled)
 	await click("UpdateGame")
 	await idle()
@@ -197,6 +198,7 @@ func run() -> void:
 	await click("UpdateGame")
 	await idle()
 	assert(app.local["commit"]=="b".repeat(40) and U.verify(app.local) and app.launched.size()==before_launches+1)
+	assert(app.installed_label.text=="EXE №260 · Stable №521\n10.12.2026 05:20:02 UTC")
 	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
 	if OS.has_environment("NR_TEST_RANGES"):
 		assert(app.range_successes==1,"Parallel range transfer was not used")
