@@ -111,6 +111,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	var headings := ["ELO","K","D","A","RTG"]
 	for i in range(headings.size()): _label(headers,headings[i],WIDTHS[i],Design.MUTED,11)
 	_label(headers,"",12,Design.MUTED,11)
+	var index := 0
 	for p in board:
 		if int(p["team"])!=side: continue
 		var id := str(p["id"])
@@ -118,7 +119,8 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		var tint := Design.CYAN if selected else Design.WHITE
 		var elo := rating(ui.career,p)
 		var b := Button.new()
-		b.name="NewsMatchPlayer"
+		b.name="NewsMatchPlayer%d_%d"%[side,index]
+		index+=1
 		b.set_meta("profile_id",id)
 		b.set_meta("elo",elo["elo"])
 		b.set_meta("elo_current",elo["current"])

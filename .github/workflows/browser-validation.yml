@@ -10,6 +10,8 @@ on:
       - 'scripts/cs_meta.gd'
       - 'tests/cs_updates_ui_test.gd'
       - 'scripts/personal_news.gd'
+      - 'scripts/news_match_scoreboard.gd'
+      - 'scripts/faceit_level_badge.gd'
       - 'scripts/personal_news_data.gd'
       - 'scripts/news_event_snapshot.gd'
       - 'scripts/faceit_world.gd'

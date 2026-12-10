@@ -237,6 +237,10 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.canceled.connect(close)
 	dialog.close_requested.connect(close)
 	ui.add_child(dialog)
+	if match_event:
+		# Fit the complete table rather than forcing a fixed-height scrollbar.
+		# On small screens only the outer dialog can scroll.
+		scroll.custom_minimum_size.y=minf(content.get_combined_minimum_size().y+8.0,maxf(200.0,viewport.y-120.0))
 	dialog.popup_centered()
 	ui._show_page("NEWS")
 

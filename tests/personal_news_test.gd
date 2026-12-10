@@ -1,6 +1,8 @@
 extends SceneTree
 const News = preload("res://scripts/personal_news.gd")
 const Journal = preload("res://scripts/personal_news_data.gd")
+const MatchBoard = preload("res://scripts/news_match_scoreboard.gd")
+const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -149,7 +151,17 @@ func _run() -> void:
 		if i<8: entry["elo_before"]=1250+i*300
 		if i==9: entry["id"]="qa_archived_missing"
 		board.append(entry)
-	var snapshot := {"map":"MIRAGE","our_score":16,"enemy_score":12,"scoreboard":board}
+	var snapshot := Snapshot.match_card({"map":"MIRAGE","our_score":16,"enemy_score":12,"scoreboard":board})
+	assert(snapshot["scoreboard"][0]["elo_before"]==1250)
+	# Exercise the small-screen layout directly, independent of OS window
+	# scaling or desktop minimum size. Both teams still have five rows.
+	var narrow := VBoxContainer.new()
+	var probe_dialog := Window.new()
+	probe_dialog.add_child(narrow)
+	MatchBoard.build(game,probe_dialog,narrow,snapshot,str(board[0]["id"]),680.0)
+	assert(narrow.find_child("NewsMatchTeams",true,false) is VBoxContainer)
+	assert(narrow.find_children("NewsMatchPlayer*","Button",true,false).size()==10)
+	probe_dialog.free()
 	var story := {"key":"qa-specific-match","source":"NPC_MATCH","category":"SCENE","day":day,"id":board[0]["id"],"person":"UniqueQAPlayer","priority":5,"data":{"kills":44,"map":"MIRAGE","score":"16:12","news_match":snapshot}}
 	assert(Journal.toggle_saved(career,story))
 	game.set_meta("news_filter","SAVED")
