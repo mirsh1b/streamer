@@ -6,6 +6,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const Progress = preload("res://scripts/dm_progress.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
@@ -51,6 +52,11 @@ func _run() -> void:
 			DM.recover(loaded)
 			assert(int(DM.personal(loaded)["sessions"])==day)
 			assert(int(DM.personal(loaded)["minutes"])==day*60)
+			assert(DM.state(loaded)["progress_days"].size()==mini(day,90))
+			for length in [7,30,90]:
+				var period := Progress.period(DM.state(loaded),day,length)
+				assert(int(period["total"]["minutes"])==mini(day,length)*60)
+				assert(int(period["total"]["sessions"])==mini(day,length))
 			assert(dm_state["record_days"].size()<=30 and dm_state["history"].size()<=20)
 			assert(dm_state["record_scopes"].size()<=8000 and dm_state["comparison_samples"].size()<=1700)
 			print("DM_CHECKPOINT ",JSON.stringify({"day":day,"aim":Attr.ensure(c)["attributes"]["aim"],"spray":Attr.ensure(c)["attributes"]["spray"],"dm_bytes":JSON.stringify(dm_state).to_utf8_buffer().size(),"records":dm_state["record_scopes"].size(),"ms":Time.get_ticks_msec()-run_start}))

@@ -8,6 +8,7 @@ on:
       - 'scripts/dm_progress*.gd'
       - 'scripts/career_progress.gd'
       - 'tests/cybershoke_progress_test.gd'
+      - 'tests/cybershoke_endurance_test.gd'
       - 'scripts/skin_market_ui.gd'
       - 'tests/cybershoke_test.gd'
       - 'tests/cybershoke_session_test.gd'
@@ -68,6 +69,13 @@ jobs:
           timeout 150s godot --headless --path . --script res://tests/cybershoke_progress_test.gd 2>&1 | tee test-output/dm-progress.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-progress.log; then exit 1; fi
           grep -F 'PASS: 90-day rolling DM progress' test-output/dm-progress.log
+      - name: Validate full-year training persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s godot --headless --path . --script res://tests/cybershoke_endurance_test.gd 2>&1 | tee test-output/dm-endurance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-endurance.log; then exit 1; fi
+          grep -F 'PASS: 365-day DM practice' test-output/dm-endurance.log
       - name: Graphical CYBERSHOKE playtest
         shell: bash
         run: |

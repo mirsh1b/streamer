@@ -244,10 +244,39 @@ func _run() -> void:
 	if not is_equal_approx(before,after):
 		assert(delta.get_theme_color("font_color")== (Color("#77dc9c") if after>before else Color("#e8a579")))
 	await _snap("dm-rivalry-populated")
+	(game.get("page_scroll") as ScrollContainer).ensure_control_visible(rival_recent)
+	await _snap("dm-rivalry-detail")
 	rival_search.text_changed.emit("no_such_opponent_735_")
 	assert(rival_picker.disabled and delta.text.is_empty())
 	rival_search.text_changed.emit("")
 	assert(not rival_picker.disabled)
+	game.call("_dm_tab","PERSONAL")
+	await process_frame
+	periods=body.find_child("DMProgressPeriod",true,false) as OptionButton
+	periods.select(periods.get_item_index(30))
+	periods.item_selected.emit(periods.selected)
+	metrics=body.find_child("DMProgressMetric",true,false) as OptionButton
+	metrics.select(0)
+	metrics.item_selected.emit(0)
+	await _snap("dm-personal-populated")
+	game.call("_dm_tab","SERVERS")
+	await process_frame
+	Calendar.state(c)["energy"]=100
+	Form.ensure(c)["fatigue"]=0.0
+	game.set_meta("dm_target_minutes",60)
+	game.call("_dm_enter",false)
+	deadline=Time.get_ticks_msec()+90000
+	while int(DM.state(c)["session"].get("minutes",0))<6 and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(int(DM.state(c)["session"].get("minutes",0))>=6)
+	game.call("_dm_leave")
+	deadline=Time.get_ticks_msec()+90000
+	while bool(game.get("activity_busy")) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(not bool(game.get("activity_busy")))
+	assert(int(DM.state(c)["last_session"]["minutes"])<60)
+	assert(DM.state(c)["session"].is_empty())
+	print("PASS: manual early exit with active time target")
 	print("RIVAL_UI ",JSON.stringify(rival))
 	print("PASS: populated rival selection after 12 measured repeat sessions")
 	print("PASS: actual CYBERSHOKE tabs, filters and training session")
