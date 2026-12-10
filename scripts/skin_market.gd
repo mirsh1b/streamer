@@ -414,8 +414,7 @@ static func finance(c: Dictionary,p: Dictionary) -> Dictionary:
 
 static func inventory(c: Dictionary,p: Dictionary, public_view: bool = true) -> Array:
 	if str(p.get("id","you"))=="you":
-		if public_view and str(c.get("faceit_accounts",{}).get("active","main"))!="main": return []
-		return clean(c.get("skin_market",{}).get("own",[]))
+		return clean(Cases.account_inventory(c))
 	var record := finance(c,p)
 	var ids: Variant = record.get("ids",[])
 	return ids.duplicate() if ids is Array else []
