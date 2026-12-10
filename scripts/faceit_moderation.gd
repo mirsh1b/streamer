@@ -323,6 +323,7 @@ static func review(c: Dictionary, day: int) -> void:
 		if cheating and not confirmed and day<int(item["opened"])+7:
 			item["due"]=day+1
 			continue
+		if cheating and AntiCheat.protected_account(c,target): confirmed=false
 		var sanction := confirmed and not banned(c, target, day) and (cheating or rng.randf() < BAN_CHANCE)
 		item["status"] = "BANNED" if sanction else ("CONFIRMED" if confirmed else "INSUFFICIENT")
 		item["closed"] = day
