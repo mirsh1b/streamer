@@ -323,8 +323,8 @@ func _confirm_buy(lot: String,price: int,nickname: String) -> void:
 func _trade(kind: String,uid: String,price: int,confirmed: bool=false) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver:=host.get_node_or_null("/root/SaveManager")
-	var ok:=saver!=null and Trade.action(c,kind,uid,price,Callable(saver,"save_career"),confirmed)
-	notice=trn("Операция сохранена.","Operation saved.") if ok else trn("Операция отклонена: проверь деньги, слот, статус объявления и сохранение.","Operation rejected: check funds, slot, listing status and save.")
+	var ok:=saver!=null and Trade.action(c,kind,uid,price,Callable(saver,"stage_career"),confirmed)
+	notice=trn("Операция выполнена.","Operation completed.") if ok else trn("Операция отклонена: проверь деньги, слот, статус объявления и сохранение.","Operation rejected: check funds, slot, listing status and save.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
@@ -347,8 +347,8 @@ func _own_picker(parent: Control, owned: Array) -> Dictionary:
 func _save(kind: String,id: String,amount: int,remove: bool = false) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver := host.get_node_or_null("/root/SaveManager")
-	var ok := saver!=null and Data.change_draft(c,kind,id,amount,Callable(saver,"save_career"),remove)
-	notice=trn("Черновик сохранён. Деньги и аккаунты не изменены.","Draft saved. Money and accounts are unchanged.") if ok else trn("Не удалось сохранить черновик.","Could not save draft.")
+	var ok := saver!=null and Data.change_draft(c,kind,id,amount,Callable(saver,"stage_career"),remove)
+	notice=trn("Черновик обновлён. Деньги и аккаунты не изменены.","Draft updated. Money and accounts are unchanged.") if ok else trn("Не удалось сохранить черновик.","Could not save draft.")
 	_render()
 
 func _sell() -> void:
@@ -390,8 +390,8 @@ func _sell() -> void:
 func _service_action(kind: String, token: String = "") -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver := host.get_node_or_null("/root/SaveManager")
-	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"save_career"))
-	notice=trn("Договор сохранён.","Contract saved.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
+	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
+	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
