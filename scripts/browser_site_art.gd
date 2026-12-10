@@ -1,34 +1,40 @@
 extends RefCounted
 
-# Hand-drawn local site badges; one small cached texture per site.
+# Compact, original site marks for the 18 px tab and 24 px menu slots.
+# Retain the public accent palette and one cached texture per known site.
 static var _cache: Dictionary = {}
 const COLORS := {"home":"#64d9e3","faceit":"#ff782f","aim":"#ffab69","cybershoke":"#b69aff","cs-updates":"#ffb16d","messages":"#a994f5","mail":"#64d9e3","team":"#ffd073","market":"#51d9a5","skins":"#b9f447","darknet":"#f08db6","scene":"#ffd073","settings":"#a5b8ce"}
 const SHAPES := {
-	"home":"<path d='M4 13 12 5l8 8v7h-5v-6H9v6H4z'/>",
-	"faceit":"<path d='m5 5 15 7-15 7 4-7z' fill='currentColor' stroke='none'/>",
-	"aim":"<circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/><path d='M12 2v5m0 10v5M2 12h5m10 0h5'/>",
-	"cybershoke":"<path d='m13 3-9 11h7l-1 7 10-12h-7z'/>",
-	"cs-updates":"<path d='M5 4h11l3 3v13H5zM15 4v5h4M8 12h8m-8 4h8'/>",
-	"messages":"<path d='M4 5h16v12h-7l-5 4v-4H4zM8 11h8'/>",
-	"mail":"<rect x='3' y='6' width='18' height='13' rx='2'/><path d='m4 8 8 6 8-6'/>",
-	"team":"<circle cx='12' cy='7' r='3'/><path d='M6 20v-3q0-5 6-5t6 5v3M5 7a2 2 0 0 0 0 4m14-4a2 2 0 0 1 0 4M2 19v-3q0-3 3-3m17 6v-3q0-3-3-3'/>",
-	"market":"<path d='M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4'/>",
-	"skins":"<path d='m12 3 8 4v10l-8 4-8-4V7zM4 7l8 5 8-5m-8 5v9'/>",
-	"darknet":"<path d='M12 3 20 7v7l-8 7-8-7V7zM8 10h8m-5 0v5h3'/>",
-	"scene":"<path d='M8 4h8v8q0 4-4 4t-4-4zM8 6H4v3q0 4 4 4m8-7h4v3q0 4-4 4m-4 3v4m-4 0h8'/>",
-	"settings":"<circle cx='12' cy='12' r='3'/><path d='M10 3h4l1 3 3 1 2-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 2h-4l-1-2-2-1-3 1-2-4 2-2v-2l-2-2 2-4 2 1 3-1z'/>"}
+	"home":"<path d='M4.6 11.2 12 4.8l7.4 6.4v7.5h-5V13h-4.8v5.7h-5z' fill='currentColor' stroke='none'/><path d='M3.3 12.3 12 4.5l8.7 7.8' stroke-width='1.5'/>",
+	"faceit":"<path d='M5 5.2 19.8 12 5 18.8l4.8-6.8z' fill='currentColor' stroke='none'/><path d='M4.6 20h8.2' stroke-width='1.3' opacity='.55'/>",
+	"aim":"<circle cx='12' cy='12' r='6.3'/><path d='M12 3.2v4.1m0 9.4v4.1M3.2 12h4.1m9.4 0h4.1'/><circle cx='12' cy='12' r='1.8' fill='currentColor' stroke='none'/>",
+	"cybershoke":"<path d='m13.4 3.8-8.2 9.1h6.3l-1 7.3 8.3-10.4h-6.1z' fill='currentColor' stroke='none'/><path d='M4.3 6.3h3.4m8.6 11.4h3.4' stroke-width='1.2' opacity='.55'/>",
+	"cs-updates":"<path d='M5.2 4.5h9.6l4 4.1v10.9H5.2z' fill='currentColor' fill-opacity='.16'/><path d='M14.8 4.5v4.1h4M8 11.7h7.8M8 15.4h5.5'/><circle cx='18.2' cy='5.3' r='1.7' fill='currentColor' stroke='none'/>",
+	"messages":"<path d='M4.4 5.3h15.2v10.5h-7.3l-4.4 4.1v-4.1H4.4z' fill='currentColor' fill-opacity='.16'/><circle cx='8' cy='10.6' r='1.15' fill='currentColor' stroke='none'/><circle cx='12' cy='10.6' r='1.15' fill='currentColor' stroke='none'/><circle cx='16' cy='10.6' r='1.15' fill='currentColor' stroke='none'/>",
+	"mail":"<rect x='4' y='6' width='16' height='12' rx='2' fill='currentColor' fill-opacity='.16'/><path d='m5 7.6 7 5.2 7-5.2M5.5 16.4l3.9-3.1m9.1 3.1-3.9-3.1' stroke-width='1.4'/>",
+	"team":"<circle cx='12' cy='7.7' r='3.1' fill='currentColor' stroke='none'/><circle cx='5.5' cy='9.5' r='2.2' fill='currentColor' stroke='none' opacity='.62'/><circle cx='18.5' cy='9.5' r='2.2' fill='currentColor' stroke='none' opacity='.62'/><path d='M7 19v-2.6a5 5 0 0 1 10 0V19z' fill='currentColor' stroke='none'/><path d='M3.4 17.9v-2.1a3 3 0 0 1 3-3m14.2 5.1v-2.1a3 3 0 0 0-3-3' opacity='.75'/>",
+	"market":"<path d='M4.8 8h13.8l-3.7-3.4M19.2 16H5.4l3.7 3.4' stroke-width='2.2'/><path d='m14.9 11.4 3.7-3.4M9.1 12.6 5.4 16' stroke-width='1.5'/>",
+	"skins":"<path d='m12 4 7.2 4v8L12 20l-7.2-4V8z' fill='currentColor' fill-opacity='.14'/><path d='m4.8 8 7.2 4 7.2-4M12 12v8'/><path d='m8 6.3 7.3 4.1' opacity='.7'/>",
+	"darknet":"<path d='M12 3.8 19.3 7v7.1L12 20.2l-7.3-6.1V7z' fill='currentColor' fill-opacity='.12'/><path d='M8.2 9.1h7.6v3.2H8.2z' fill='currentColor' stroke='none'/><path d='M9.8 15.6h4.4' stroke-width='1.5'/><path d='M12 4v2.5' opacity='.7'/>",
+	"scene":"<path d='M8 4.6h8v6.2c0 3-1.6 4.8-4 4.8s-4-1.8-4-4.8z' fill='currentColor' fill-opacity='.22'/><path d='M8 6.5H4.5v2.6c0 2.3 1.6 3.7 3.8 3.7M16 6.5h3.5v2.6c0 2.3-1.6 3.7-3.8 3.7M12 15.6V19M8.6 19.4h6.8'/>",
+	"settings":"<path d='M10.1 4.2h3.8l.7 2.4 2.2 1.3 2.4-.5 1.8 3.2-1.7 1.8v2.3l1.7 1.8-1.8 3.2-2.4-.5-2.2 1.3-.7 2.1h-3.8l-.7-2.1-2.2-1.3-2.4.5L3 16.5l1.7-1.8v-2.3L3 10.6l1.8-3.2 2.4.5 2.2-1.3z' transform='translate(0 -1.5)' fill='currentColor' fill-opacity='.14' stroke-width='1.3'/><circle cx='12' cy='12' r='3'/>"}
 
 static func accent(site: String) -> Color:
 	return Color(str(COLORS.get(site,"#64d9e3")))
 
+static func badge_svg(site: String) -> String:
+	if not SHAPES.has(site): site="home"
+	var hex := accent(site).to_html(false)
+	var shape: String = SHAPES[site].replace("currentColor","#"+hex)
+	# Render at 2x then downsample: the texture still occupies exactly 24 px.
+	return "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'><rect x='.5' y='.5' width='23' height='23' rx='5.2' fill='#172330' stroke='#%s' stroke-opacity='.38'/><rect x='1.1' y='1.1' width='21.8' height='21.8' rx='4.6' fill='#%s' fill-opacity='.10'/><path d='M5 2.2h14' stroke='#%s' stroke-opacity='.31' stroke-width='.7' stroke-linecap='round'/><g stroke='#%s' stroke-width='1.75' fill='none' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,hex,hex,shape]
+
 static func icon(site: String) -> Texture2D:
 	if not SHAPES.has(site): site="home"
 	if _cache.has(site): return _cache[site]
-	var hex := accent(site).to_html(false)
-	var shape: String = SHAPES[site].replace("currentColor","#"+hex)
-	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><rect x='0' y='0' width='24' height='24' rx='6' fill='#%s' fill-opacity='.10'/><g stroke='#%s' stroke-width='1.5' fill='none' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,shape]
 	var image := Image.new()
-	if image.load_svg_from_string(svg)!=OK: return null
+	if image.load_svg_from_string(badge_svg(site))!=OK: return null
+	image.resize(24,24,Image.INTERPOLATE_LANCZOS)
 	var texture := ImageTexture.create_from_image(image)
 	_cache[site]=texture
 	return texture

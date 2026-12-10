@@ -113,7 +113,10 @@ static func build(grid: GridContainer, row: Dictionary, today: int, selected: in
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	status.clip_text=true
 	status.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	# The full localized label must fit its measured font, including Cyrillic.
 	status_col.add_child(status)
+	var status_width := status.get_theme_font("font").get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,status.get_theme_font_size("font_size")).x
+	status_col.custom_minimum_size.x=maxf(status_col.custom_minimum_size.x,ceilf(status_width)+2.0)
 	if draft or more>0:
 		var marker := label(("* " if draft else "")+("+%d"%more if more>0 else ""),9 if compact else 10,GOLD if draft else MUTED)
 		marker.name="CalendarDayOverflow%d"%day

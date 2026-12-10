@@ -45,6 +45,10 @@ func _run() -> void:
 	assert((busy.find_child("CalendarDayStatus5",true,false) as Label).text=="Today")
 	await process_frame
 	assert(current.size.y>=73.0 and weekend.size.y>=88.0)
+	for tile in [current,busy]:
+		var status := tile.find_child("CalendarDayStatus5",true,false) as Label
+		var measured := status.get_theme_font("font").get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,status.get_theme_font_size("font_size")).x
+		assert(status.size.x>=measured)
 	current.grab_focus()
 	assert(current.has_focus())
 	current.pressed.emit()
