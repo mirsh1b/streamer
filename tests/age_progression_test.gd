@@ -22,13 +22,20 @@ func _paired_age() -> void:
 					npc["age_exact"]=years
 					var expected: float = float(potential)*lerpf(0.70,1.0,clampf((years-16.0)/float(peak-16),0.0,1.0))
 					if signature: expected=maxf(expected,potential-0.8)
-					expected=maxf(15.0,expected-maxf(0.0,years-peak-4.0)*1.2)
+					var progress := clampf((years-peak-4.0)/(36.0-peak),0.0,1.0)
+					expected=maxf(15.0,expected-float(potential)/99.0*(24.0*pow(progress,1.15)+maxf(0.0,years-40.0)*2.4))
 					assert(is_equal_approx(A.age_ceiling(human),expected))
 					assert(A.age_ceiling(human)==A.age_ceiling(npc))
 					A.AgeModel.decay(human,previous,years,["aim"],["utility"])
 					A.AgeModel.decay(npc,previous,years,["aim"],["utility"])
 					assert(human["attributes"]==npc["attributes"])
 					checkpoints+=1
+				human["age_exact"]=40.0
+				assert(is_equal_approx(A.age_ceiling(human),float(potential)*75.0/99.0))
+				human["attributes"]={"aim":99.0,"utility":99.0}
+				A.AgeModel.enforce_ceiling(human,["aim","utility"])
+				assert(A.average(human["attributes"],["aim","utility"])<=A.age_ceiling(human)+0.00001)
+				assert(A.AgeModel.growth_budget(human,["aim","utility"])<0.0003)
 	print("PASS: ",checkpoints," paired age checkpoints")
 
 func _career_pair() -> void:
@@ -76,9 +83,10 @@ func _career_pair() -> void:
 	assert(not prime_attributes.is_empty())
 	var aim_loss := float(prime_attributes["aim"])-float(data["attributes"]["aim"])
 	var utility_loss := float(prime_attributes["utility"])-float(data["attributes"]["utility"])
-	assert(aim_loss>14.0 and utility_loss>4.0 and aim_loss>utility_loss)
-	assert(absf(aim_loss-1.8*maxf(0.0,float(data["age_exact"])-27.0))<0.25)
-	assert(absf(utility_loss-0.55*maxf(0.0,float(data["age_exact"])-27.0))<0.25)
+	var loss := A.AgeModel.decline_loss(data,float(data["age_exact"]))
+	assert(aim_loss>utility_loss and utility_loss>0.0)
+	assert(absf(aim_loss-1.5*loss)<0.25)
+	assert(absf(utility_loss-0.5*loss)<0.25)
 	assert(float(human["role_skills"]["AWP"])<50.0)
 	assert(float(data["peak_ovr"])>=A.overall(data))
 	# Existing saves keep their earned skills and dates when adopting the new rule.
@@ -86,7 +94,7 @@ func _career_pair() -> void:
 	old["development"].erase("age_model_version")
 	var before: Dictionary=old["development"].duplicate(true)
 	A.ensure(old)
-	assert(old["development"]["age_model_version"]==2)
+	assert(old["development"]["age_model_version"]==3)
 	for key in ["attributes","birth_day","peak_age","peak_ovr","training_units"]:
 		assert(old["development"][key]==before[key])
 	# Explicit non-decaying date repair cannot consume the interval through ensure.
@@ -97,14 +105,34 @@ func _career_pair() -> void:
 	assert(repair["development"]["attributes"]==attrs)
 	print("PASS: 20-year matched career, role aging, same-day idempotency, save migration")
 
+func _veteran_training_cap() -> void:
+	var human := Data.fresh_career()
+	var d := A.ensure(human)
+	d["peak_age"]=24
+	d["potential"]=99.0
+	var day := int(d["birth_day"])+roundi(40.0*A.YEAR_DAYS)+1
+	human["day"]=day
+	A.sync_age(human,day,false)
+	for key in A.MECHANICS+A.MENTAL:
+		d["attributes"][key]=90.0 if key in A.MENTAL else 60.0
+	A.AgeModel.enforce_ceiling(d,A.MECHANICS+A.MENTAL)
+	var before := A.overall(d)
+	assert(before<=75.0)
+	for i in range(10):
+		A.train(human,"AIM",1.0)
+		A.practice(human,"MIRAGE","RIFLER",1.0,false,"FACEIT",24)
+		assert(A.overall(d)<=75.0)
+	assert(A.overall(d)==before)
+
 func _initialize() -> void:
 	_paired_age()
+	_veteran_training_cap()
 	_career_pair()
 	var fresh := Data.fresh_career()
 	var d := A.ensure(fresh)
 	assert(d["age"] == 16 and A.is_birthday(d, 1))
 	assert(int(d["peak_age"])>=22 and int(d["peak_age"])<=25)
-	assert(d["age_model_version"]==2)
+	assert(d["age_model_version"]==3)
 	for n in range(500):
 		A.train(fresh, ["AIM","UTILITY","GAME SENSE","MOVEMENT"][n%4])
 	assert(A.overall(d)<=A.age_ceiling(d))

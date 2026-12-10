@@ -188,7 +188,10 @@ static func _recover_prospect_rust(profile: Dictionary,data: Dictionary,quality:
 		if held<=0.0001: continue
 		var old := float(data["attributes"][key])
 		var recovery := minf(held,minf(rate,maxf(0.0,attribute_limit(data,key)-old)))
+		var budget := AgeModel.growth_budget(data,MECHANICS+MENTAL)
 		var next := snappedf(old+recovery,0.001)
+		if next-old>budget:
+			next=old+floorf(budget*1000.0)/1000.0
 		data["attributes"][key]=next
 		rust[key]=maxf(0.0,held-maxf(0.0,next-old))
 
@@ -468,13 +471,17 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 	var a: Dictionary = data["attributes"]
 	var potential := age_ceiling(data)
+	var budget := AgeModel.growth_budget(data,MECHANICS+MENTAL)
 	for key in keys:
 		var old := float(a[key])
 		# Individual ceilings may sit above overall potential, but age still matters.
 		var ceiling := maxf(1.0,attribute_limit(data,str(key)) - maxf(0.0,float(data["potential"])-potential))
 		var gain := amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)
 		gain *= clampf((ceiling-old)/18.0,0.0,1.0)
-		a[key] = snappedf(minf(maxf(old,ceiling),old+gain),0.001)
+		var next := snappedf(minf(maxf(old,ceiling),old+gain),0.001)
+		if next-old>budget: next=old+floorf(budget*1000.0)/1000.0
+		a[key]=next
+		budget=maxf(0.0,budget-maxf(0.0,next-old))
 	_record_peak(data)
 
 # Shared physical-player learning ledger. Alternate accounts use their owner's ledger.
@@ -566,6 +573,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 		data["training_sessions"] = int(data["training_sessions"]) + 1
 	var quality := practice_quality(profile) * clampf(intensity, 0.65, 1.15)
 	var cap := age_ceiling(data)
+	var age_budget := AgeModel.growth_budget(data,MECHANICS+MENTAL)
 	var attrs: Dictionary = data["attributes"]
 	var gains := {}
 	var total := 0.0
@@ -596,6 +604,18 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 			if value > old:
 				gains[key] = value - old
 				total += value - old
+	# Limit actual total skill gain, not only individual training ceilings.
+	# Shared postprocessing covers both native and GDScript growth.
+	if total>age_budget:
+		var ratio := age_budget/total
+		total=0.0
+		for key in gains.keys():
+			var gain := float(gains[key])
+			var allowed := floorf(gain*ratio*1000.0)/1000.0
+			attrs[key]=float(attrs[key])-gain+allowed
+			if allowed>0.0: gains[key]=allowed
+			else: gains.erase(key)
+			total+=allowed
 	ledger["last"] = {"source":source,"units":credit,"gain":total / 10.0,"quality":quality,"attributes":gains}
 	_record_peak(data)
 	profile["skill"] = overall(data)
