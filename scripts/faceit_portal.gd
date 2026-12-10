@@ -643,13 +643,13 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
 			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
-		var result_label := var result_chip:=PanelContainer.new()
+		var result_chip := PanelContainer.new()
 		result_chip.custom_minimum_size.x=74
 		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#173623") if won else Color("#401c20"),Color("#24482d") if won else Color("#642b31"),4))
 		row.add_child(result_chip)
 		var outcome:=line(ui,result_chip,words(ui,"WIN","ПОБЕДА") if won else words(ui,"LOSS","ПОРАЖЕНИЕ"),11,Color("#79cf98") if won else Color("#eb7878"),true)
 		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if hud: ProfileFinish.result_badge(result_label,won)
+		if hud: ProfileFinish.result_badge(outcome,won)
 		var desc := line(ui,row,("%s  %s" % [map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if hud:
@@ -668,10 +668,10 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 				l.autowrap_mode=TextServer.AUTOWRAP_OFF
 				l.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		if str(profile["id"])=="you":
-			var delta_label:=var change:=line(ui,row,delta+" ELO" if delta!="—" else delta,13,Color("#79cf98") if delta.begins_with("+") else Color("#eb7878") if delta.begins_with("-") else MUTED,true)
+			var change := line(ui,row,delta+" ELO" if delta!="—" else delta,13,Color("#79cf98") if delta.begins_with("+") else Color("#eb7878") if delta.begins_with("-") else MUTED,true)
 			change.custom_minimum_size.x=64
 			change.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-			if hud: delta_label.custom_minimum_size.x=48
+			if hud: change.custom_minimum_size.x=48
 		detail["map"] = map_name
 		detail["score"] = score
 		MatchDetails.wrap(ui,card,row,profile,detail,i)
