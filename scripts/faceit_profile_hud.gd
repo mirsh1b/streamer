@@ -10,6 +10,7 @@ const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
 const Insights = preload("res://scripts/faceit_profile_insights.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const BanCalendar = preload("res://scripts/career_calendar.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 var crest: Texture2D
@@ -171,7 +172,15 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var banned:=Moderation.banned(ui.career,str(p["id"]))
 	label(ui,account,words(ui,"● Matchmaking suspended","● Матчмейкинг заблокирован") if banned else words(ui,"● No active restriction","● Нет активной блокировки"),13,RED if banned else GREEN,true)
-	if banned: label(ui,account,words(ui,"Until day %d","До дня %d")%Moderation.ban_until(ui.career,str(p["id"])),12,MUTED)
+	if banned:
+		var info := Moderation.ban_details(ui.career,str(p["id"]))
+		var expiry := int(info["until"])
+		var remaining := maxi(0,expiry-int(ui.career["day"]))
+		var reason := str(info.get("reason",""))
+		var labels := {"CHEATING":words(ui,"Cheating","Использование читов"),"SMURFING":words(ui,"Smurfing","Смурфинг"),"ACCOUNT BUYING":words(ui,"Account buying","Покупка аккаунта")}
+		label(ui,account,words(ui,"Reason: ","Причина: ")+str(labels.get(reason,words(ui,"Not available in history","Нет данных в истории"))),12,MUTED)
+		label(ui,account,words(ui,"Unban: %s · 00:00","Разблокировка: %s · 00:00")%BanCalendar.date_text(expiry),13,RED,true)
+		label(ui,account,words(ui,"Days remaining: %d","Осталось дней: %d")%remaining,12,MUTED)
 
 static func tabs(ui,t: TabContainer) -> void:
 	for spec in [["tab_selected",Color("#30231d"),ORANGE],["tab_hovered",Color("#252c35"),Color("#685443")],["tab_unselected",Color("#1b2027"),Color("#343b45")]]:
