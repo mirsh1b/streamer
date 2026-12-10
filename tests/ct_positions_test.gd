@@ -34,7 +34,13 @@ func _initialize() -> void:
 		for i in range(5):
 			var id := "you" if side=="ours" and i==0 else "%s_%d"%[side,i]
 			lobby[side].append({"id":id,"name":id,"skill":55.0,"elo":1200,"preferred_role":Roles.ROLES[i]})
+	# Controller-neutral position allocation does not guarantee a contested
+	# request to the human. Make the power probe's requests unique, so it
+	# tests actual position power, not who wins the separate role dispute.
+	var requested_positions := ["WINDOW","A ANCHOR","CONNECTOR","SHORT","B ANCHOR"]
+	for i in range(5): lobby["ours"][i]["requested_ct"]=requested_positions[i]
 	Roles.prepare(lobby,"AWP",true,"WINDOW","MIRAGE")
+	assert(lobby["role_plan_ours"]["ct"]["you"]=="WINDOW")
 	var s := Sim.new()
 	s.start_match(c,"MIRAGE",91,lobby)
 	assert(s.result["position_model"]==Position.VERSION and s.players[0]["ct_type"]=="LONG")

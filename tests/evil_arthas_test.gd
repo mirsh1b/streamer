@@ -101,7 +101,18 @@ func _run() -> void:
 		rng.seed=day*7919
 		var queue:=Aim._cup_candidates(c,rng,8,[],200,0,true)
 		chosen+=int(Special.ID in queue)
+		# Current AIM ranks are earned from zero. Give this isolated fixture
+		# an explicitly above-cap earned rating, then restore its real state.
+		var aim_state := Aim.state(c)
+		var ratings: Dictionary = aim_state["npc_delta"]
+		var had_rating := ratings.has(Special.ID)
+		var prior_rating: Variant = ratings.get(Special.ID)
+		if int(aim_state["rating_version"])>=Aim.RATING_VERSION:
+			ratings[Special.ID]=1500
+		assert(Aim.cup_rating(c,p)>1250)
 		assert(not Special.ID in Aim._cup_candidates(c,rng,8,[],200,1250,true))
+		if had_rating: ratings[Special.ID]=prior_rating
+		else: ratings.erase(Special.ID)
 		assert(not Special.ID in Aim._cup_candidates(c,rng,8,[Special.ID],200,0,true))
 	assert(chosen>0 and chosen<=preferred_days)
 	c["day"]=1

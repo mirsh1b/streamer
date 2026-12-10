@@ -185,15 +185,18 @@ static func _weighted(a: Dictionary, mode: String) -> float:
 	return value
 
 static func rating(c: Dictionary, p: Dictionary) -> int:
+	return _rating_from_state(state(c),p)
+
+# The caller owns a normalized AIM state for a synchronous operation.
+static func _rating_from_state(s: Dictionary,p: Dictionary) -> int:
 	if p.get("id", "you") == "you":
-		return int(state(c)["elo"])
-	var s := state(c)
+		return int(s["elo"])
 	# In v2 the offset is the entire rating measured from zero, not a skill estimate.
 	if int(s["rating_version"])>=RATING_VERSION:
 		return clampi(int(s["npc_delta"].get(str(p["id"]),0)),0,4000)
 	var a := Attributes.ensure(p)
 	var average := (_weighted(a["attributes"], "RIFLE") + _weighted(a["attributes"], "PISTOL") + _weighted(a["attributes"], "AWP")) / 3.0
-	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(state(c)["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
+	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(s["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
 
 # Participation is driven by the current contract, not celebrity names or raw aim.
 static func activity_group(c: Dictionary, p: Dictionary) -> String:
@@ -252,12 +255,15 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 
 # Weighted sampling without replacement; a low-weight pro can still enter.
 static func cup_rating(c: Dictionary,p: Dictionary) -> int:
-	if int(state(c)["rating_version"])>=RATING_VERSION: return rating(c,p)
+	return _cup_rating_from_state(state(c),p)
+
+static func _cup_rating_from_state(s: Dictionary,p: Dictionary) -> int:
+	if int(s["rating_version"])>=RATING_VERSION: return _rating_from_state(s,p)
 	# A low earned AIM rating cannot disguise elite mechanics.
 	var a := Attributes.ensure(p)
 	var average := (_weighted(a["attributes"],"RIFLE")+_weighted(a["attributes"],"PISTOL")+_weighted(a["attributes"],"AWP"))/3.0
 	var baseline := roundi(1000.0+(average-35.0)*24.0)
-	return maxi(baseline,rating(c,p))
+	return maxi(baseline,_rating_from_state(s,p))
 
 static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false) -> Array:
 	var candidates: Array = []
@@ -267,13 +273,18 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 	var day := int(c.get("day",1))
 	var minute := int(c.get("calendar",{}).get("minute",480))
 	var busy_index := Activity.faceit_busy_index(c)
+	# Normalize the rating/cup ledger only when an eligible candidate needs
+	# the cap. No state changes for uncapped or empty candidate selections.
+	var aim_state: Dictionary = {}
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day) or Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute):
 			continue
 		var weight := activity_weight(c,p,true,day,first_prize)
-		if weight<=0.0 or (max_elo>0 and cup_rating(c,p)>max_elo):
-			continue
+		if weight<=0.0: continue
+		if max_elo>0:
+			if aim_state.is_empty(): aim_state=state(c)
+			if _cup_rating_from_state(aim_state,p)>max_elo: continue
 		var priority := -log(maxf(0.0000001,rng.randf()))/weight
 		if prefer_special and Special.is_identity(id) and Special.wants_cup(day):
 			if not id in World.live_ids(c) and not Activity.dm_busy(c,id,day,minute):

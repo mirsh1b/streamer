@@ -314,6 +314,14 @@ jobs:
         run: timeout 90s godot --headless --path . --script res://tests/player_form_test.gd
       - name: Validate role assignments and simulation impact
         run: timeout 90s godot --headless --path . --script res://tests/role_system_test.gd
+      - name: Verify exact role and AIM candidate cache parity
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/role_cache_parity_test.gd 2>&1 | tee test-output/role-cache-parity.log
+          grep -F 'PASS: 96 exact role allocations' test-output/role-cache-parity.log
+          timeout 90s godot --headless --path . --script res://tests/aim_candidate_parity_test.gd 2>&1 | tee test-output/aim-candidate-parity.log
+          grep -F 'PASS: 36 exact AIM candidate selections' test-output/aim-candidate-parity.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/{role-cache,aim-candidate}-parity.log; then exit 1; fi
       - name: Validate global player respect
         run: timeout 60s godot --headless --path . --script res://tests/player_respect_test.gd
       - name: Validate friend requests and ranked party safeguards
