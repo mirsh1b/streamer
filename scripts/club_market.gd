@@ -400,6 +400,10 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var pool := free_agents(c)
+	# A player may change employer only once in this market pass.
+	# The roster mutates while clubs are visited; without this guard a newly
+	# signed reserve can be bought repeatedly by subsequent clubs on the same day.
+	var moved_today := {}
 	var slice_started := Time.get_ticks_usec()
 	for tag in s["clubs"]:
 		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
@@ -425,15 +429,16 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			if role_count > 1 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
 				roster.remove_at(i)
 				if not p.is_empty():
-					pool.append(p)
+					moved_today[str(p["id"])] = true
 				_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
 			elif not candidate.is_empty():
 				var next := _new_deal(candidate,tier,str(d["role"]),day,0,maxi(0,int(b["cash"])))
 				if affordable(c,tag,maxi(0,int(next["daily"])-int(d["daily"]))):
 					roster[i] = next
 					pool.erase(candidate)
+					moved_today[str(candidate["id"])] = true
 					if not p.is_empty():
-						pool.append(p)
+						moved_today[str(p["id"])] = true
 					_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
 					_event(s,day,"SIGN",str(candidate["id"]),"FREE",tag)
 				else:
@@ -454,6 +459,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if affordable(c,tag,int(deal["daily"])):
 					roster.append(deal)
 					pool.erase(p)
+					moved_today[str(p["id"])] = true
 					_event(s,day,"SIGN",str(p["id"]),"FREE",tag)
 		# Richer clubs may buy an upgrade from another club, but only a spare for that role.
 		if roster.size() >= ROSTER_LIMIT:
@@ -478,7 +484,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if p.is_empty():
+				if p.is_empty() or moved_today.has(str(d["id"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
@@ -497,6 +503,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			var bought := best_deal.duplicate(true)
 			bought["end"] = day+CONTRACT_DAYS[tier]
 			roster.append(bought)
+			moved_today[str(bought["id"])] = true
 			transfer(c,best_origin,tag,fee)
 			_event(s,day,"TRANSFER",str(bought["id"]),best_origin,tag,fee)
 
