@@ -3,6 +3,7 @@ extends RefCounted
 # existing NPC cash; ordinary ranked matches are the only source of progress.
 const Trade = preload("res://scripts/darknet_trade.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
+const Policy = preload("res://scripts/darknet_worker_policy.gd")
 const Ledger = preload("res://scripts/darknet_order_ledger.gd")
 const Duo = preload("res://scripts/darknet_duo.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -101,12 +102,15 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var start:=int(offer.get("start",0))
 	var target:=int(offer.get("target",0))
 	var kind:=str(offer.get("kind",""))
-	var cost:=price(start,target)
+	var base:=price(start,target)
+	var percent:=int(offer.get("budget_percent",100))
+	if percent<60 or percent>130: return false
+	var cost:=Policy.quote(base,percent)
 	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or wallet.is_empty(): return false
-	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=cost or int(Market.funds(c,client)["available"])<cost: return false
+	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=base or int(Market.funds(c,client)["available"])<cost: return false
 	if not kind in ["BOOST","DEBOOST"] or (kind=="BOOST" and target<=start) or (kind=="DEBOOST" and target>=start) or absi(target-start)>1000: return false
 	var row:=offer.duplicate(true)
-	row.merge({"escrow":cost,"reserved":true,"created":day,"deadline":day+clampi(int(offer.get("term",TERM)),7,28)},true)
+	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"deadline":day+clampi(int(offer.get("term",TERM)),7,28)},true)
 	if not Ledger.reserve(s,wallet,row): return false
 	s["posted_initialized"]=true
 	return true
@@ -162,24 +166,24 @@ static func customer_order(c: Dictionary) -> Dictionary:
 	if not executor.is_empty(): return s["npc_active"].get(executor,{})
 	return s["posted"].get(str(s["posted_clients"].get("you","")),{})
 
-static func post_customer(c: Dictionary,uid: String,target: int,day: int) -> bool:
+static func post_customer(c: Dictionary,uid: String,target: int,day: int,budget_percent: int=100) -> bool:
 	var a:=Trade.find(c,"you",uid)
 	if a.is_empty() or not customer_order(c).is_empty(): return false
 	var start:=int(a["data"]["elo"])
 	var serial:=int(state(c).get("order_serial",0))+1
 	var id:="customer_"+str(serial)
-	var offer:={"id":id,"client":"you","uid":uid,"start":start,"target":target,"price":price(start,target),"term":14 if target-start<=75 else (21 if target-start<=200 else 28),"kind":"BOOST","reason":"PLAYER"}
+	var offer:={"id":id,"client":"you","uid":uid,"start":start,"target":target,"price":price(start,target),"term":14 if target-start<=75 else (21 if target-start<=200 else 28),"kind":"BOOST","reason":"PLAYER","budget_percent":budget_percent}
 	if not post(c,offer,day): return false
 	state(c)["order_serial"]=serial
 	return true
 
-static func customer_action(c: Dictionary,kind: String,uid: String,target: int,persist: Callable) -> bool:
+static func customer_action(c: Dictionary,kind: String,uid: String,target: int,persist: Callable,budget_percent: int=100) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged:=c.duplicate(true)
 	var day:=int(c.get("day",1))
 	var ok:=false
 	if kind=="post":
-		ok=post_customer(staged,uid,target,day)
+		ok=post_customer(staged,uid,target,day,budget_percent)
 	elif kind=="cancel":
 		var s:=state(staged)
 		var executor:=str(s["npc_clients"].get("you",""))
@@ -384,9 +388,15 @@ static func worker_allowed(c: Dictionary,p: Dictionary,day: int) -> bool:
 	var roll := posmod(hash(id+"/darknet-work/"+str(floori(float(day-1)/7.0))),1000)
 	# Fictional contracted players are exceptional; well-paid ones never bother.
 	var available := int(Market.funds(c,id)["available"])
-	if tier=="T2": return available<100 and roll<2
-	if tier=="T3": return available<200 and roll<12
-	return roll < (260 if available<250 else 90)
+	var limit := Policy.threshold(int(p.get("elo",650)),available)
+	if tier=="T2": return available<100 and roll<mini(2,limit)
+	if tier=="T3": return available<200 and roll<mini(12,limit)
+	return roll < limit
+
+static func public_worker(c: Dictionary,p: Dictionary,elo: int) -> Dictionary:
+	var id := str(p.get("id",""))
+	var r: Dictionary=c.get("darknet_service",{}).get("reputation",{}).get(id,{})
+	return {"claimed":Policy.advertised(id,elo),"tariff":Policy.tariff(id,elo,int(r.get("done",0)),int(r.get("failed",0)))}
 
 static func _reputation(s: Dictionary,id: String,success: bool,paid: int) -> void:
 	var row: Dictionary=s["reputation"].get(id,{"done":0,"failed":0,"earned":0})
@@ -434,6 +444,8 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var p:=Trade.person(c,helper)
 	var lead:=Trade.person(c,executor)
 	if p.is_empty() or lead.is_empty() or not Trade.eligible(c,helper,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
+	# Low-rated acquaintances may help only on exceptional weeks as well.
+	if int(p.get("elo",650))<1500 and not worker_allowed(c,p,day): return false
 	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or absi(int(p["elo"])-int(offer["start"]))>Duo.MAX_GAP: return false
 	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
@@ -484,7 +496,13 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var credit := Wallet.wallet(c,executor)
 	var cost := int(offer["price"])
 	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or debit.is_empty() or credit.is_empty() or cost<=0 or (not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<cost): return false
-	if int(a["data"]["elo"])!=int(offer["start"]) or cost!=price(int(offer["start"]),int(offer["target"])): return false
+	var base:=price(int(offer["start"]),int(offer["target"]))
+	if int(a["data"]["elo"])!=int(offer["start"]) or base<=0 or cost!=Policy.quote(base,int(offer.get("budget_percent",100))): return false
+	var advertised:=public_worker(c,person,int(person.get("elo",650)))
+	var negotiated:=Policy.quote(base,int(advertised["tariff"]))
+	if negotiated>cost: return false
+	if not helper.is_empty() and negotiated-Trade.fee(negotiated)<2: return false
+	var refund:=cost-negotiated
 	var return_meta: Dictionary={}
 	if client=="you":
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
@@ -498,10 +516,16 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	record["darknet_contract"]=true
 	if bool(offer.get("reserved",false)):
 		_consume(c,offer)
+		debit["balance"]=int(debit["balance"])+refund
+		debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))-refund
 	else:
-		debit["balance"]=int(debit["balance"])-cost
-		debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))+cost
+		debit["balance"]=int(debit["balance"])-negotiated
+		debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))+negotiated
+	cost=negotiated
 	var active := offer.duplicate(true)
+	active["price"]=cost
+	active["advertised_elo"]=advertised["claimed"]
+	active["tariff_percent"]=advertised["tariff"]
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["helper"]=helper
 	s["npc_active"][executor]=active
@@ -650,6 +674,11 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for proposal in proposals(c,MAX_OFFERS,day):
 		if posted_today>=3: break
 		if occupied.has(proposal["client"]): continue
+		var client_id:=str(proposal["client"])
+		var available:=int(Market.funds(c,client_id)["available"])
+		var choice:=posmod(hash(str(proposal["id"])+"/budget"),100)
+		var percent:=80 if choice<20 else 130 if choice>=65 and available>=int(proposal["price"])*3 else 100
+		proposal["budget_percent"]=percent if Policy.quote(int(proposal["price"]),percent)<=available else 100
 		if post(c,proposal,day): posted_today+=1
 	if s["npc_active"].size()>=NPC_CAP: return
 	var jobs := offers(c,MAX_OFFERS,day)
@@ -664,7 +693,8 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		# on known teammates. A helper does not need a free rental slot.
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id})
 		if not worker_allowed(c,p,day) or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
-		workers.append({"id":id,"ability":Balance.skill_elo(float(p.get("skill",34.0))),"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
+		var profile := public_worker(c,p,int(p.get("elo",650)))
+		workers.append({"id":id,"ability":Balance.skill_elo(float(p.get("skill",34.0))),"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
 	# At most two assignments per day. Competition consumes the same offers
 	# that the human could accept; capacity and price never depend on the UI.
 	var assigned := 0
@@ -692,7 +722,4 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				break
 
 static func _bid(worker: Dictionary,job: Dictionary) -> float:
-	var margin := int(worker["ability"])-int(job["target"])
-	if job["kind"]=="BOOST" and margin<100: return -1.0
-	if job["kind"]=="DEBOOST": margin=400-absi(margin)
-	return maxf(0.0,100.0+float(margin)*0.1+float(worker["rating"])*2.0-(0.0 if worker["tier"]=="" else 150.0)-float(worker.get("fatigue",0))*1.5+minf(20.0,float(job["price"])*2.0)+(20.0 if int(worker.get("available",1000))<250 else 0.0))
+	return Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),price(int(job["start"]),int(job["target"])),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))

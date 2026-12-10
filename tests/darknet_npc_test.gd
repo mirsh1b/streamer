@@ -9,7 +9,7 @@ func _initialize()->void:
 	var c: Dictionary={"day":1,"player_name":"QA","elo":650,"matches":0,"skill":34.0,"pro_career":{"balance":0,"contract":{}},"faceit_players":[],"skin_market":{"npc":{}},"living_world":{"clubs":{"TEST1":{"tier":"T1"},"TEST2":{"tier":"T2"},"TEST3":{"tier":"T3"}}}}
 	for i in range(1200,1300):
 		var id:="npc_%04d"%i
-		c["faceit_players"].append({"id":id,"name":"fictional_%d"%i,"elo":650+i%100,"matches":10,"history":[],"skill":50.0,"career_life":{"club":""}})
+		c["faceit_players"].append({"id":id,"name":"fictional_%d"%i,"elo":3000+i%100 if i<1250 else 650+i%100,"matches":10,"history":[],"skill":50.0,"career_life":{"club":""}})
 		c["skin_market"]["npc"][id]={"balance":500,"reserve":100}
 	Accounts.state(c)
 	var worker: Dictionary=c["faceit_players"][0]
@@ -30,7 +30,7 @@ func _initialize()->void:
 	var job: Dictionary=jobs[0]
 	var client: String=job["client"]
 	for p in c["faceit_players"]:
-		if p["id"]!=client and Service.worker_allowed(c,p,1): worker=p; break
+		if p["id"]!=client and int(p["elo"])>=2500 and Service.worker_allowed(c,p,1): worker=p; break
 	worker_id=worker["id"]
 	assert(Service.worker_allowed(c,worker,1))
 	c["pro_career"]["contract"]={"tier":"T1"}
@@ -47,7 +47,8 @@ func _initialize()->void:
 	var uid: String=active["uid"]
 	assert(Trade.inventory(c,client).is_empty() and not Trade.eligible(c,client,1))
 	assert(Trade.find(c,worker_id,uid)["locked"] and not Trade.publish(c,worker_id,uid,100,1))
-	assert(c["skin_market"]["npc"][client]["balance"]==before-int(job["price"]))
+	assert(c["skin_market"]["npc"][client]["balance"]==before-int(active["escrow"]))
+	assert(int(active["escrow"])<=int(job["price"]))
 	assert(not Service.accept(c,job["id"]))
 	assert(Accounts.background_profile(c,worker,1,Accounts.aliases_by_owner(c))["id"]==slot)
 	# Actual engine input retains the loan flag across the batch snapshot.
@@ -77,7 +78,7 @@ func _initialize()->void:
 	assert(Service.close_npc(c,worker_id,1))
 	assert(not Service.close_npc(c,worker_id,1))
 	assert(Trade.find(c,client,uid)["data"]["elo"]==job["target"])
-	assert(c["skin_market"]["npc"][worker_id]["balance"]==worker_before+int(job["price"])-Trade.fee(int(job["price"])))
+	assert(c["skin_market"]["npc"][worker_id]["balance"]==worker_before+int(active["escrow"])-Trade.fee(int(active["escrow"])))
 	assert(Service.state(c)["npc_completed"]==1 and Service.rating(Service.state(c),worker_id)>50)
 	# New contract then promote executor: no borrowed map after T1 promotion, refund.
 	jobs=Service.offers(c)

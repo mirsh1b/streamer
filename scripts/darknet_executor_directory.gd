@@ -23,7 +23,7 @@ var sort_mode := 0
 var status_mode := 0
 var page := 0
 
-# Read only the performer's own account, never the temporary client's rating.
+# Public directory: anonymous claims, not verified FACEIT profile statistics.
 static func roster(c: Dictionary) -> Array[Dictionary]:
 	var s: Dictionary = c.get("darknet_service", {})
 	var rep: Dictionary = s.get("reputation", {})
@@ -55,7 +55,8 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif Service.worker_tier(c, p) == "T1": status = "ineligible"
 		elif not a.is_empty(): status = "busy"
 		elif own.is_empty(): status = "no_account"
-		result.append({"alias":Data.alias(str(id)), "elo":int(own.get("elo", -1)), "matches":int(own.get("matches", -1)), "peak":int(own.get("peak_elo", -1)), "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "days_left":maxi(0, int(a.get("deadline", day))-day)})
+		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
+		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "days_left":maxi(0, int(a.get("deadline", day))-day)})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -73,7 +74,7 @@ func setup(parent_site: Control) -> void:
 	status_mode = clampi(int(memory.get("status", 0)), 0, 2)
 	page = maxi(0, int(memory.get("page", 0)))
 	site._label(self, _t("Исполнители DARKNET", "DARKNET executors"), 28)
-	site._label(self, _t("Анонимные профили · рейтинг собственного аккаунта FACEIT · реальные результаты заказов", "Anonymous profiles · own FACEIT account rating · actual order results"), 13, DIM)
+	site._label(self, _t("Анонимные профили · ELO со слов исполнителя · реальные результаты заказов", "Anonymous profiles · self-reported Elo · actual order results"), 13, DIM)
 	var totals := site._box(self, CARD) as VBoxContainer
 	var stats := site._flow(totals) as HFlowContainer
 	_metric(stats, _t("В каталоге", "Directory"), str(rows.size()), INK)
@@ -172,7 +173,7 @@ func _card(r: Dictionary) -> void:
 	identity.add_theme_constant_override("separation", 3)
 	head.add_child(identity)
 	site._label(identity, str(r["alias"]), 19, INK)
-	site._label(identity, _t("Уровень %d · %d ELO", "Level %d · %d ELO") % [Badge.level(elo), elo] if elo >= 0 else _t("Нет данных об ELO", "No Elo data"), 15, AMBER)
+	site._label(identity, _t("Уровень %d · %d ELO (заявлено)", "Level %d · %d Elo (claimed)") % [Badge.level(elo), elo] if elo >= 0 else _t("Нет данных об ELO", "No Elo data"), 15, AMBER)
 	var status := str(r["status"])
 	var statuses := {"idle":_t("Без заказа", "No active order"),"busy":_t("В работе", "On contract"),"banned":_t("Блокировка", "Suspended"),"archived":_t("Архив", "Archived"),"ineligible":_t("Недоступен", "Ineligible"),"no_account":_t("Нет аккаунта", "No account")}
 	var status_color := AMBER if status == "busy" else RED if status == "banned" else DIM
@@ -195,7 +196,8 @@ func _card(r: Dictionary) -> void:
 	_metric(metrics, _t("Выполнено", "Completed"), str(r["done"]), GREEN)
 	_metric(metrics, _t("Сорвано", "Failed"), str(r["failed"]), RED)
 	_metric(metrics, _t("Заработано", "Earned"), "$%d" % int(r["earned"]), INK)
-	_metric(metrics, _t("Матчей FACEIT", "FACEIT maps"), str(r["matches"]) if int(r["matches"]) >= 0 else "—", INK)
+	_metric(metrics, _t("Тариф от базового", "Base rate multiplier"), "%d%%" % int(r["tariff"]), INK, _t("Цена зависит от диапазона ELO", "Price depends on the Elo range"))
+	site._label(body, _t("Пример: 2000 → 2100 ELO · $%d", "Example: 2000 → 2100 Elo · $%d") % Service.Policy.quote(Service.price(2000,2100),int(r["tariff"])), 12, DIM)
 	var total := int(r["done"])+int(r["failed"])
 	var detail := _t("Успешность: %d%%", "Completion rate: %d%%") % roundi(100.0*int(r["done"])/maxi(1,total)) if total > 0 else _t("Первый заказ / нет истории", "First order / no history")
 	var a: Dictionary = r["order"]

@@ -8,7 +8,7 @@ func fixture()->Dictionary:
 	var c: Dictionary={"day":1,"player_name":"QA_customer","elo":650,"matches":0,"skill":35.0,"pro_career":{"balance":200,"contract":{}},"faceit_players":[],"skin_market":{"npc":{}}}
 	for i in range(1300,1400):
 		var id:="npc_%04d"%i
-		c["faceit_players"].append({"id":id,"name":"fictional_%d"%i,"elo":700,"skill":85.0,"matches":0,"history":[],"career_life":{"club":""}})
+		c["faceit_players"].append({"id":id,"name":"fictional_%d"%i,"elo":700 if i==1300 else 3000,"skill":85.0,"matches":0,"history":[],"career_life":{"club":""}})
 		c["skin_market"]["npc"][id]={"balance":100,"reserve":0,"style":"GRINDER"}
 	Accounts.state(c)
 	Service.state(c)
@@ -27,7 +27,7 @@ func _initialize()->void:
 	var offer:=Service.customer_order(c)
 	var executor:=""
 	for p in c["faceit_players"]:
-		if Service.worker_allowed(c,p,1):
+		if int(p["elo"])>=2500 and Service.worker_allowed(c,p,1):
 			executor=str(p["id"])
 			break
 	assert(not executor.is_empty())
@@ -47,8 +47,8 @@ func _initialize()->void:
 	c=JSON.parse_string(JSON.stringify(c))
 	assert(Service.close_npc(c,executor,1))
 	assert(Trade.slot_uid(c,"you","main")==uid and c["elo"]==750 and c["matches"]==4)
-	assert(c["skill"]==35.0 and Trade.person(c,executor)["elo"]==700)
-	assert(c["skin_market"]["npc"][executor]["balance"]==102)
+	assert(c["skill"]==35.0 and Trade.person(c,executor)["elo"]==3000)
+	assert(c["skin_market"]["npc"][executor]["balance"]==100+int(active["escrow"])-Trade.fee(int(active["escrow"])))
 	assert(c["pro_career"]["balance"]==197 and Service.state(c)["npc_fees"]==1)
 	assert(not Service.close_npc(c,executor,1))
 	assert(Service.customer_order(c).is_empty())
@@ -71,5 +71,31 @@ func _initialize()->void:
 	assert(Service.customer_action(c,"cancel","",0,_persist))
 	assert(c["pro_career"]["balance"]==200)
 	assert(Service.customer_order(c).is_empty())
-	print("PASS: hero orders, escrow rollback, NPC acceptance, account return to original slot, real settlement hook, no double debit, pending refund")
+	# Premium worker is excluded by a standard budget, accepted by a higher
+	# explicit ceiling; the surplus is immediately released and cannot be billed twice.
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	var premium:=""
+	for p in c["faceit_players"]:
+		var id:=str(p["id"])
+		if int(p["elo"])<2500 or not Service.worker_allowed(c,p,1): continue
+		Service.state(c)["reputation"][id]={"done":10,"failed":1,"earned":40}
+		if int(Service.public_worker(c,p,int(p["elo"]))["tariff"])>=120:
+			premium=id
+			break
+	assert(not premium.is_empty())
+	var base:=Service.price(650,1650)
+	assert(Service.post_customer(c,uid,1650,1))
+	assert(not Service.accept_npc(c,Service.customer_order(c),premium,1))
+	assert(Service.customer_action(c,"cancel","",0,_persist))
+	assert(c["pro_career"]["balance"]==200)
+	assert(Service.post_customer(c,uid,1650,1,130))
+	var reserve:=int(Service.customer_order(c)["escrow"])
+	assert(reserve>=base and c["pro_career"]["balance"]==200-reserve)
+	assert(Service.accept_npc(c,Service.customer_order(c),premium,1))
+	var charged:=int(Service.customer_order(c)["escrow"])
+	assert(charged>base and charged<=reserve and c["pro_career"]["balance"]==200-charged)
+	assert(Service.close_npc(c,premium,1,true))
+	assert(c["pro_career"]["balance"]==200)
+	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund")
 	quit()

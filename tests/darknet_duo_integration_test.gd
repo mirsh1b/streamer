@@ -28,7 +28,7 @@ func _run()->void:
 			client=p
 			continue
 		p["skill"]=85.0
-		p["elo"]=750
+		p["elo"]=2200
 		p["condition"]["fatigue"]=0.0
 		p.erase("npc_activity")
 		workers.append(p)
@@ -56,12 +56,12 @@ func _run()->void:
 	var lead:=str(a["id"])
 	var helper:=str(h["id"])
 	Wallet.wallet(c,owner)["balance"]=10000
-	client["elo"]=700
+	client["elo"]=2150
 	client["condition"]["fatigue"]=0.0
 	a["career_life"]["social_bonds"]={helper:{"status":"FRIEND","trust":95,"tension":0}}
 	h["career_life"]["social_bonds"]={lead:{"status":"FRIEND","trust":95,"tension":0}}
 	var uid:=Trade.slot_uid(c,owner,owner)
-	var offer: Dictionary={"id":"","client":owner,"uid":uid,"start":700,"target":900,"price":Service.price(700,900),"term":21,"kind":"BOOST"}
+	var offer: Dictionary={"id":"","client":owner,"uid":uid,"start":2150,"target":2350,"price":Service.price(2150,2350),"term":21,"kind":"BOOST"}
 	var found:=false
 	for n in range(1000):
 		offer["id"]="duo_qa_"+str(n)
@@ -81,7 +81,7 @@ func _run()->void:
 	assert(not Trade.eligible(c,helper,day))
 	assert(Trade.find(c,owner,uid).is_empty())
 	assert(Trade.find(c,lead,uid)["locked"])
-	assert(int(Wallet.wallet(c,owner)["balance"])==old_cash-int(offer["price"]))
+	assert(int(Wallet.wallet(c,owner)["balance"])==old_cash-int(contract["escrow"]))
 	assert(not Service.accept_npc(c,offer,lead,day,helper))
 	assert(Accounts.background_profile(c,h,day,Accounts.aliases_by_owner(c))["id"]==helper)
 	var record:=Accounts.alias_record(c,slot)
@@ -122,7 +122,7 @@ func _run()->void:
 	assert(World.settle_live(c,result,day,minute+60))
 	assert(int(contract["completed_maps"])==1)
 	assert(int(record["matches"])==int(contract["start_matches"])+1)
-	assert(int(a["elo"])==750,"Lead's personal account is untouched")
+	assert(int(a["elo"])==2200,"Lead's personal account is untouched")
 	var helper_elo:=int(h["elo"])
 	var before_close_elo:=int(record["elo"])
 	# Skip only the random moderation draw in this deterministic regression.
@@ -136,7 +136,7 @@ func _run()->void:
 	assert(Service.state(c)["npc_helpers"].is_empty())
 	assert(not Service.close_npc(c,lead,day,true))
 	var history: Dictionary=Service.state(c)["npc_history"][0]
-	assert(int(history["executor_paid"])+int(history["helper_paid"])+int(history["fee"])+int(history["refund"])==int(offer["price"]))
+	assert(int(history["executor_paid"])+int(history["helper_paid"])+int(history["fee"])+int(history["refund"])==int(contract["escrow"]))
 	assert(int(Wallet.wallet(c,owner)["balance"])+int(Wallet.wallet(c,lead)["balance"])+int(Wallet.wallet(c,helper)["balance"])+int(history["fee"])==old_cash+lead_cash+helper_cash)
 	print("PASS: autonomous NPC partner, escrow, actual LIVE party and match engine, account isolation, reload/return and conserved settlement")
 	quit()

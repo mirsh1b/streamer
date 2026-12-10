@@ -402,10 +402,10 @@ func _service_action(kind: String, token: String = "") -> void:
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
-func _customer_action(kind: String,uid: String="",target: int=0) -> void:
+func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver:=host.get_node_or_null("/root/SaveManager")
-	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"))
+	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent)
 	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
@@ -422,6 +422,7 @@ func _customer_order() -> void:
 		if not executor.is_empty():
 			var a:=Trade.find(c,executor,str(row["uid"]))
 			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
+			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
 			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
 			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
@@ -447,13 +448,22 @@ func _customer_order() -> void:
 	target.value=mini(5000,start+100)
 	target.suffix=" ELO"
 	box.add_child(target)
-	var cost:=_label(box,"$ %d"%Service.price(start,int(target.value)),22,RED)
-	target.value_changed.connect(func(v):cost.text="$ %d"%Service.price(start,int(v)))
+	var budget:=OptionButton.new()
+	budget.name="DarknetOrderBudget"
+	budget.add_item(trn("Эконом · до 80% тарифа","Economy · up to 80%"),80)
+	budget.add_item(trn("Стандарт · до 100% тарифа","Standard · up to 100%"),100)
+	budget.add_item(trn("Расширенный · до 130% тарифа","Extended · up to 130%"),130)
+	budget.select(1)
+	box.add_child(budget)
+	var cost:=_label(box,trn("Резерв $%d","Reserve $%d")%Service.price(start,int(target.value)),22,RED)
+	var refresh_price:=func():cost.text=trn("Резерв $%d","Reserve $%d")%Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
+	target.value_changed.connect(func(_v):refresh_price.call())
+	budget.item_selected.connect(func(_i):refresh_price.call())
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
-	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value)),true)
+	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value),budget.get_selected_id()),true)
 	btn.name="DarknetPlaceOrder"
 	btn.disabled=bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid)
-	_label(box,trn("Оплата резервируется сразу. После принятия аккаунт недоступен до возврата. Исполнитель играет обычные матчи, успех не гарантирован.","Payment is reserved immediately. After assignment the account is unavailable until return. The executor plays ordinary matches; success is not guaranteed."),12,MUTED)
+	_label(box,trn("Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.","Selected budget is a maximum. Unused funds are returned on assignment. Executor Elo is self-reported; success is not guaranteed."),12,MUTED)
 
 func _boost() -> void:
 	_label(root_body,trn("Буст и дебуст · работа","Boost and deboost · jobs"),26)

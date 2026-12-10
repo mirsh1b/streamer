@@ -2,6 +2,7 @@ extends SceneTree
 const Directory = preload("res://scripts/darknet_executor_directory.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
+const Policy = preload("res://scripts/darknet_worker_policy.gd")
 
 func _initialize() -> void:
 	var c := {"day":20,"faceit_players":[
@@ -28,14 +29,14 @@ func _initialize() -> void:
 	for row in rows: by_alias[row["alias"]]=row
 	var busy: Dictionary = by_alias[Data.alias("npc_1200")]
 	assert(busy["status"]=="busy" and busy["elo"]==1557 and busy["loan_elo"]==730 and busy["days_left"]==6)
-	assert(busy["matches"]==23 and busy["peak"]==1670 and busy["done"]==0 and Badge.level(busy["elo"])==8)
+	assert(busy["matches"]==-1 and busy["peak"]==-1 and busy["done"]==0 and Badge.level(busy["elo"])==8)
 	var settled: Dictionary = by_alias[Data.alias("npc_1201")]
 	assert(settled["elo"]==2300 and settled["done"]==1 and settled["failed"]==2 and settled["earned"]==7)
 	assert(by_alias[Data.alias("npc_1202")]["elo"]==-1 and by_alias[Data.alias("npc_1202")]["status"]=="no_account")
-	assert(by_alias[Data.alias("npc_1203")]["elo"]==987)
+	assert(by_alias[Data.alias("npc_1203")]["elo"]==Policy.advertised("npc_1203",987))
 	assert(by_alias[Data.alias("npc_1204")]["status"]=="archived" and by_alias[Data.alias("npc_1204")]["elo"]==-1)
 	assert(Directory.roster({}).is_empty())
 	c["darknet_service"].erase("reputation")
 	assert(Directory.roster(c).size()==1)
-	print("PASS: own ELO and level, loan ELO, new executor, reputation, missing/retired account, no mutation and legacy state")
+	print("PASS: public ELO and level, loan ELO, new executor, reputation, missing/retired account, no mutation and legacy state")
 	quit()
