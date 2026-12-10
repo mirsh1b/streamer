@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--godot", type=Path, required=True)
 parser.add_argument("--cxx", default="g++")
 parser.add_argument("--solver", type=Path, default=here.parents[1] / "scripts" / "npc_parties.gd")
+parser.add_argument("--output", type=Path, help="New directory for the verified Linux library and descriptor")
 args = parser.parse_args()
 if platform.system() != "Linux" or platform.machine() != "x86_64":
     parser.error("Only Linux x86_64 has been verified.")
@@ -41,3 +42,8 @@ with tempfile.TemporaryDirectory(prefix="nr-native-core-") as temp:
     print(result.stderr, end="")
     if result.returncode or "PASS invalid inputs; native core complete" not in result.stdout or "ERROR:" in result.stderr or "SCRIPT ERROR" in result.stdout:
         raise SystemExit("Native regression failed")
+    if args.output is not None:
+        args.output.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(project / "libnative_core.so", args.output / "libnative_core.so")
+        shutil.copyfile(project / "native.gdextension", args.output / "native_core.gdextension")
+        print("Verified experiment exported to", args.output)
