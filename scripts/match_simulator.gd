@@ -42,6 +42,9 @@ var finished := false
 var power_cache_enabled := true
 # Match-owned, immutable inputs only. Per-round morale, form and gear stay live.
 var match_constants_enabled := true
+# Independent switch for deterministic comparison with the previous engine.
+var round_terms_enabled := true
+var _round_power_terms: Array[Dictionary] = []
 const WEAPON_POWER := {"PISTOL":0.0,"SMG":9.0,"RIFLE":19.0,"AWP":23.0}
 const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
@@ -319,11 +322,13 @@ func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 
 # Refresh on every start_match, including reuse of an engine and save replay.
 func _reset_match_constants() -> void:
+	_round_power_terms.clear()
 	_power_prefixes.clear()
 	_leader_bonuses = [0.0,0.0]
 	_ct_familiarity.clear()
 	for i in range(10):
 		_power_prefixes.append({})
+		_round_power_terms.append({})
 		var row: Dictionary = result["scoreboard"][i]
 		var role := str(row["role"])
 		var ct_pos := str(row.get("ct_position",""))
@@ -390,6 +395,78 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	# Professional opposition punishes a lack of stage adaptation. Mechanical
 	# superiority can compensate; FACEIT and amateur matches retain factor 1.
 	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.bonus(str(p.get("ac_mode",""))))
+
+# Cache only match-owned immutable inputs. Preserve the original sequence of
+# floating point additions; equipment, utility, form, morale and cohesion
+# continue to be read from the live round for every power evaluation.
+func _round_terms(i: int, step: int, ct: bool, weapon: String, phase: int) -> Array[float]:
+	var code := int(WEAPON_KEYS.get(weapon,-1))
+	var key := code*6+phase*2+int(ct)
+	var cache: Dictionary = _round_power_terms[i]
+	if code>=0 and cache.has(key): return cache[key]
+	var p: Dictionary = players[i]
+	var row: Dictionary = result["scoreboard"][i]
+	var role: String = row["role"]
+	var data: Dictionary = p["development"]
+	var a: Dictionary = data["attributes"]
+	var mastery := float(p["role_skill"])
+	var map_name := str(result["map"]).to_upper()
+	var ct_pos := str(row.get("ct_position",""))
+	var weapon_power: float = WEAPON_POWER.get(weapon,0.0)
+	weapon_power += CSMeta.offset(meta_snapshot,"weapon",weapon)
+	var terms: Array[float] = [
+		_power_prefix(i,step,ct,weapon), weapon_power,
+		MatchPerformanceModel.style_power(str(p["playing_style"]),step,weapon),
+		(mastery-float(p["skill"]))*0.30,
+		(2.0+mastery*0.04+(float(a["reaction"])+float(a["movement"]))*0.05) if role=="ENTRY" and step<3 else 0.0,
+		(2.0+mastery*0.04+(float(a["reaction"])+float(a["positioning"]))*0.05) if role=="AWP" and weapon=="AWP" else 0.0,
+		(mastery*0.035+float(a["spray"])*0.05) if role=="RIFLER" and weapon=="RIFLE" else 0.0,
+		(mastery*0.02+float(a["utility"])*0.05) if role=="SUPPORT" else 0.0,
+		_leader_bonuses[int(i>=5)],
+		_ct_familiarity[i] if ct and not ct_pos.is_empty() else 0.0,
+		CTPositions.power(str(p["ct_type"]),step,weapon,true) if ct and not ct_pos.is_empty() else 0.0,
+		float(MAP_BONUS.get(map_name,0.0)) if ct else 0.0,
+		CSMeta.offset(meta_snapshot,"map_ct",map_name) if ct else 0.0,
+		CSMeta.offset(meta_snapshot,"tactic","BALANCED"),
+		CSMeta.offset(meta_snapshot,"tactic","FAST"),
+		CSMeta.offset(meta_snapshot,"tactic","DEFAULT"),
+		float(p.get("pro_game_factor",1.0)), AntiCheat.bonus(str(p.get("ac_mode","")))
+	]
+	if code>=0: cache[key] = terms
+	return terms
+
+func _round_power(i: int, step: int, ct: bool, tactic: String) -> float:
+	if not match_constants_enabled or not round_terms_enabled:
+		return _power(i,step,ct,tactic)
+	var p: Dictionary = players[i]
+	var phase := 0 if step<3 else (1 if step<4 else 2)
+	var t := _round_terms(i,step,ct,str(p["weapon"]),phase)
+	var side_index := int(i>=5)
+	var value: float = t[0] + float(p["form"]) + float(p["match_variation"]) + float(p["condition_power"]) + t[1] + morale[side_index] + cohesion[side_index]*5.0
+	value += t[2]
+	value += 5.0 if p["armor"] else 0.0
+	var utility := int(p["utility"])
+	value += float(p["utility"])*2.0
+	value += t[3]
+	value += t[4]
+	value += t[5]
+	value += t[6]
+	value += t[7] if utility>0 else 0.0
+	value += t[8]
+	if ct:
+		value += t[9]
+		value += t[10]
+	value += t[11]
+	if int(meta_snapshot.get("serial",0))>0:
+		if ct: value += t[12]
+		if tactic=="BALANCED": value += t[13]
+		elif tactic=="FAST" and step<3: value += t[14]
+		elif tactic=="DEFAULT" and step>=3: value += t[15]
+	if tactic=="FAST":
+		value += 5.0 if step<3 else -4.0
+	elif tactic=="DEFAULT":
+		value += -2.0 if step<3 else 4.0
+	return maxf(8.0,value*t[16]+t[17])
 
 # Keep gear, aim, utility, team numbers and roles relevant, while reducing
 # the double amplification of a single opening kill and round momentum.
@@ -565,7 +642,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 				var key := phase * 8 + int(players[i]["utility"])
 				if not power_cache_enabled or power_keys[i] != key:
 					power_keys[i] = key
-					cached_powers[i] = _power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
+					cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
 					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
 				var power := cached_powers[i]
 				if alive[side].size() == 1:
