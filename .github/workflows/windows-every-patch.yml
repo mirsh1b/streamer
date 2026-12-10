@@ -234,7 +234,8 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'nr-patch'
           $logs = Join-Path $env:RUNNER_TEMP 'nr-logs'
           New-Item -ItemType Directory -Force $dest, $logs | Out-Null
-          $godot = (Get-Command godot -ErrorAction Stop).Source
+          $godot = Join-Path $env:USERPROFILE 'godot/Godot_v4.7.2-stable_win64_console.exe'
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw 'Godot console executable was not installed' }
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
