@@ -35,7 +35,6 @@ var notice := ""
 var form_account := ""
 var root_body: VBoxContainer
 var boost_mode := "customer"
-var job_kind := 0
 var job_page := 0
 var market_sort := 0
 
@@ -74,12 +73,11 @@ func setup(ui: Control) -> void:
 	market_sort=clampi(int(memory.get("market_sort",1 if ascending else 0)),0,3)
 	boost_mode=str(memory.get("boost_mode","customer"))
 	if not boost_mode in ["customer","work"]: boost_mode="customer"
-	job_kind=clampi(int(memory.get("job_kind",0)),0,2)
 	job_page=maxi(0,int(memory.get("job_page",0)))
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_kind":job_kind,"job_page":job_page})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_page":job_page})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -561,7 +559,7 @@ func _customer_order() -> void:
 	_label(box,trn("Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.","Selected budget is a maximum. Unused funds are returned on assignment. Executor Elo is self-reported; success is not guaranteed."),12,MUTED)
 
 func _boost() -> void:
-	_section(root_body,trn("Буст и дебуст","Boost and deboost"),trn("Оформляй заказ или конкурируй за работу исполнителем.","Post an order or compete for work as an executor."))
+	_section(root_body,trn("Буст","Boost"),trn("Оформляй заказ или конкурируй за работу исполнителем.","Post an order or compete for work as an executor."))
 	var tabs:=_flow(root_body)
 	var buy:=_button(tabs,trn("Заказать буст","Order boost"),_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
@@ -632,13 +630,6 @@ func _work() -> void:
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
 	_label(box,trn("Биржа заказов","Job board"),20)
 	var controls:=_flow(box)
-	var kind_filter:=OptionButton.new()
-	kind_filter.name="DarknetJobKind"
-	for title in [trn("Все заказы","All jobs"),trn("Только буст","Boost only"),trn("Только дебуст","Deboost only")]: kind_filter.add_item(title)
-	kind_filter.select(job_kind)
-	controls.add_child(kind_filter)
-	kind_filter.item_selected.connect(func(i):job_kind=i;job_page=0;_render())
-	rows=rows.filter(func(row):return job_kind==0 or (job_kind==1 and row["kind"]=="BOOST") or (job_kind==2 and row["kind"]=="DEBOOST"))
 	var pages:=maxi(1,ceili(float(rows.size())/JOB_PAGE_SIZE))
 	job_page=clampi(job_page,0,pages-1)
 	_label(controls,trn("Найдено: %d · %d/%d","Found: %d · %d/%d")%[rows.size(),job_page+1,pages],13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -654,8 +645,8 @@ func _work() -> void:
 	for row in rows.slice(job_page*JOB_PAGE_SIZE,(job_page+1)*JOB_PAGE_SIZE):
 		var card:=_box(box,RAISED)
 		var line:=_flow(card)
-		var kind_label:=trn("БУСТ","BOOST") if row["kind"]=="BOOST" else trn("ДЕБУСТ","DEBOOST")
-		_label(line,kind_label,12,GREEN if row["kind"]=="BOOST" else AMBER)
+		var kind_label:=trn("БУСТ","BOOST")
+		_label(line,kind_label,12,GREEN)
 		_label(line,Data.alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var overview:=_flow(card)
 		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
