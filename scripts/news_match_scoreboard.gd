@@ -1,0 +1,183 @@
+extends RefCounted
+
+const World = preload("res://scripts/faceit_world.gd")
+const Badge = preload("res://scripts/faceit_level_badge.gd")
+const Design = preload("res://scripts/cyber_design.gd")
+const WIDTHS := [52,30,30,30,43]
+const ROW_HEIGHT := 30
+
+static func loc(ui,ru: String,en: String) -> String:
+	return ru if ui.ui_language=="ru" else en
+
+# Recorded match Elo takes precedence. Old saves may only have a live
+# account rating; never substitute the account owner's hidden identity.
+static func _valid_elo(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=100 and float(value)<=1000000.0
+
+static func rating(c: Dictionary,p: Dictionary) -> Dictionary:
+	for key in ["elo_before","elo","elo_after"]:
+		var value: Variant=p.get(key)
+		if _valid_elo(value): return {"elo":int(value),"current":false}
+	var id := str(p.get("id",""))
+	# "you" can refer to an older or sold account. Don't borrow active Elo.
+	if id!="you" and not id.is_empty():
+		var profile := World.profile(c,id)
+		if _valid_elo(profile.get("elo")): return {"elo":int(profile["elo"]),"current":true}
+	return {"elo":0,"current":false}
+
+static func _metric(p: Dictionary,key: String) -> String:
+	var v: Variant=p.get(key)
+	if v is String and v.is_valid_float(): v=float(v)
+	if not (v is int or v is float) or not is_finite(float(v)): return "—"
+	return "%.2f"%float(v) if key=="rating" else str(int(v))
+
+static func _label(parent: Control,caption: String,width: float,ink: Color,size: int=13) -> Label:
+	var label := Label.new()
+	label.text=caption
+	label.custom_minimum_size.x=width
+	label.add_theme_font_size_override("font_size",size)
+	label.add_theme_color_override("font_color",ink)
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	return label
+
+static func _row(parent: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",4)
+	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	return row
+
+static func _style(background: Color,border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color=background
+	s.border_color=border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(4)
+	return s
+
+static func _archive_player(ui,p: Dictionary,elo: Dictionary) -> void:
+	var archive := AcceptDialog.new()
+	archive.name="NewsArchivedPlayer"
+	archive.title=str(p.get("name",p.get("id","")))
+	archive.theme=Design.page_theme()
+	archive.ok_button_text=loc(ui,"Закрыть","Close")
+	var rating_text := str(elo["elo"]) if int(elo["elo"])>0 else "—"
+	archive.dialog_text=loc(ui,"Профиль больше недоступен. Сохранённая статистика матча:","Profile unavailable. Recorded match statistics:")+"\nELO "+rating_text+" · K/D/A "+_metric(p,"kills")+"/"+_metric(p,"deaths")+"/"+_metric(p,"assists")+" · RTG "+_metric(p,"rating")
+	archive.confirmed.connect(archive.queue_free)
+	archive.canceled.connect(archive.queue_free)
+	archive.close_requested.connect(archive.queue_free)
+	ui.add_child(archive)
+	archive.popup_centered(Vector2i(440,150))
+
+static func _open_player(ui,dialog: Window,p: Dictionary) -> void:
+	if not is_instance_valid(dialog) or not dialog.visible: return
+	var id := str(p.get("id",""))
+	var exists := not World.profile(ui.career,id).is_empty()
+	var elo := rating(ui.career,p)
+	dialog.hide()
+	dialog.queue_free()
+	if exists:
+		ui._open_profile(id,"FACEIT")
+	else:
+		_archive_player(ui,p,elo)
+
+static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool) -> void:
+	var panel := PanelContainer.new()
+	panel.name="NewsMatchTeam%d"%side
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel",Design.panel(Design.CYAN if featured else Design.MUTED))
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,7)
+	panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",3)
+	margin.add_child(column)
+	var title := _row(column)
+	var heading := _label(title,loc(ui,"Команда героя","Featured team") if featured else loc(ui,"Соперники","Opponents"),0,Design.WHITE,14)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var outcome := loc(ui,"Победа","Win") if score>other else (loc(ui,"Поражение","Loss") if score<other else loc(ui,"Ничья","Draw"))
+	var ink := Design.GREEN if score>other else (Design.RED if score<other else Design.MUTED)
+	_label(title,outcome+"  "+str(score),0,ink,14)
+	var headers := _row(column)
+	var player := _label(headers,loc(ui,"Игрок","Player"),110,Design.MUTED,11)
+	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	player.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var headings := ["ELO","K","D","A","RTG"]
+	for i in range(headings.size()): _label(headers,headings[i],WIDTHS[i],Design.MUTED,11)
+	_label(headers,"",12,Design.MUTED,11)
+	for p in board:
+		if int(p["team"])!=side: continue
+		var id := str(p["id"])
+		var selected := id==focus
+		var tint := Design.CYAN if selected else Design.WHITE
+		var elo := rating(ui.career,p)
+		var b := Button.new()
+		b.name="NewsMatchPlayer"
+		b.set_meta("profile_id",id)
+		b.set_meta("elo",elo["elo"])
+		b.set_meta("elo_current",elo["current"])
+		b.custom_minimum_size=Vector2(0,ROW_HEIGHT)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		b.add_theme_stylebox_override("normal",_style(Color("#12323d") if selected else Design.BG,Design.CYAN.darkened(0.35) if selected else Design.LINE))
+		b.add_theme_stylebox_override("hover",_style(Design.ALT,Design.CYAN))
+		b.add_theme_stylebox_override("pressed",_style(Design.ALT,Design.CYAN))
+		b.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,Design.VIOLET))
+		var shown_name := str(p.get("name",id))
+		b.tooltip_text=shown_name+" · "+loc(ui,"Открыть профиль","Open profile")
+		if int(elo["elo"])>0:
+			b.tooltip_text+="\n"+Badge.description(int(elo["elo"]),ui.ui_language=="ru")+" · "+(loc(ui,"Текущий ELO","Current Elo") if bool(elo["current"]) else loc(ui,"ELO из записи матча","Recorded match Elo"))
+		b.pressed.connect(_open_player.bind(ui,dialog,p))
+		column.add_child(b)
+		var pad := MarginContainer.new()
+		b.add_child(pad)
+		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pad.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		pad.add_theme_constant_override("margin_left",0)
+		pad.add_theme_constant_override("margin_right",0)
+		var row := _row(pad)
+		if int(elo["elo"])>0:
+			var icon := Badge.make(int(elo["elo"]),ui.ui_language=="ru",20)
+			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			row.add_child(icon)
+		else:
+			_label(row,"—",20,Design.MUTED,11)
+		var name := _label(row,("★ " if selected else "")+shown_name,86,tint,13)
+		name.name="NewsMatchNickname"
+		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var elo_text := str(elo["elo"])+("*" if bool(elo["current"]) else "") if int(elo["elo"])>0 else "—"
+		var elo_label := _label(row,elo_text,WIDTHS[0],tint,12)
+		elo_label.name="NewsMatchElo"
+		for i in range(4):
+			var key: String=["kills","deaths","assists","rating"][i]
+			var metric := _label(row,_metric(p,key),WIDTHS[i+1],tint,13)
+			metric.name="NewsMatch"+key.capitalize()
+		_label(row,"›",12,Design.CYAN,15)
+
+static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: String,available_width: float) -> void:
+	var side := 0
+	for p in card["scoreboard"]:
+		if str(p["id"])==focus: side=int(p["team"])
+	var own := int(card["our_score"] if side==0 else card["enemy_score"])
+	var other := int(card["enemy_score"] if side==0 else card["our_score"])
+	var summary := _label(parent,"%s  ·  %d : %d"%[card["map"],own,other],0,Design.CYAN,23)
+	summary.name="NewsMatchScore"
+	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var teams: BoxContainer=HBoxContainer.new() if available_width>=800.0 else VBoxContainer.new()
+	teams.name="NewsMatchTeams"
+	teams.add_theme_constant_override("separation",8)
+	teams.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(teams)
+	_team(ui,dialog,teams,card["scoreboard"],side,focus,own,other,true)
+	_team(ui,dialog,teams,card["scoreboard"],1-side,focus,other,own,false)
+	var note := _label(parent,loc(ui,"ELO — из записи матча; * — текущий рейтинг, если старый матч его не сохранил. Нажми на игрока, чтобы открыть профиль.","Elo is recorded at the match; * is current Elo when the archive has none. Click any player to view their profile."),0,Design.MUTED,11)
+	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

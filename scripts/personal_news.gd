@@ -3,6 +3,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Event = preload("res://scripts/news_event_snapshot.gd")
+const MatchBoard = preload("res://scripts/news_match_scoreboard.gd")
 const LIMIT := 60
 const ORANGE := Color("#ff954c")
 const GREEN := Color("#98dd91")
@@ -164,8 +165,12 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.title=_t(ui,"Событие карьеры","Career event")
 	dialog.theme=Design.page_theme()
 	dialog.ok_button_text=_t(ui,"Назад к новостям","Back to news")
+	var match_event := str(row["source"]) in ["MATCH","NPC_MATCH","RIVAL"]
+	var viewport: Vector2=ui.get_viewport_rect().size
+	var content_width := maxf(280.0,minf(1120.0 if match_event else 680.0,viewport.x-96.0))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(minf(680,ui.get_viewport_rect().size.x-90),minf(490,ui.get_viewport_rect().size.y-150))
+	scroll.name="NewsEventScroll"
+	scroll.custom_minimum_size=Vector2(content_width,minf(410.0 if match_event and content_width>=800.0 else (560.0 if match_event else 490.0),maxf(220.0,viewport.y-120.0)))
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	dialog.add_child(scroll)
 	var content := VBoxContainer.new()
@@ -183,17 +188,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if card.is_empty() and source=="NPC_MATCH": card=Event.legacy_match(ui.career,row)
 		if not card.is_empty():
 			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
-			var side := 0
-			for p in card["scoreboard"]:
-				if str(p["id"])==focus: side=int(p["team"])
-			_event_line(ui,content,"%s  ·  %d : %d"%[card["map"],card["our_score"] if side==0 else card["enemy_score"],card["enemy_score"] if side==0 else card["our_score"]],20)
-			for team in [side,1-side]:
-				_event_line(ui,content,_t(ui,"Команда героя новости","Featured player's team") if team==side else _t(ui,"Соперники","Opponents"),16)
-				var stats: Array=[]
-				for p in card["scoreboard"]:
-					if int(p["team"])!=team: continue
-					stats.append([("★ " if str(p["id"])==focus else "")+str(p["name"]),p.get("kills","—"),p.get("deaths","—"),p.get("assists","—"),"%.2f"%float(p["rating"]) if p.has("rating") else "—"])
-				_event_table(content,[_t(ui,"Игрок","Player"),"K","D","A","RTG"],stats,155)
+			MatchBoard.build(ui,dialog,content,card,focus,content_width)
 			_event_line(ui,content,_t(ui,"Сохранённая таблица завершённого матча. Журнал раундов доступен только для последнего собственного матча.","Recorded final scoreboard. Round log is available only for the latest personal match."),12)
 		else:
 			var stats := []

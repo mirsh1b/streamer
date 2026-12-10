@@ -144,9 +144,13 @@ func _run() -> void:
 	# Open the specific archived NPC event via its own news action.
 	var board := []
 	for i in range(10):
-		board.append({"id":"qa_news_%d"%i,"name":"Match participant %d"%i,"team":0 if i<5 else 1,"kills":44 if i==0 else 10,"deaths":14,"assists":4})
+		var profile: Dictionary=career["faceit_players"][i]
+		var entry := {"id":str(profile["id"]),"name":"Match participant %d"%i,"team":0 if i<5 else 1,"kills":44 if i==0 else 10,"deaths":14,"assists":4}
+		if i<8: entry["elo_before"]=1250+i*300
+		if i==9: entry["id"]="qa_archived_missing"
+		board.append(entry)
 	var snapshot := {"map":"MIRAGE","our_score":16,"enemy_score":12,"scoreboard":board}
-	var story := {"key":"qa-specific-match","source":"NPC_MATCH","category":"SCENE","day":day,"id":"qa_news_0","person":"UniqueQAPlayer","priority":5,"data":{"kills":44,"map":"MIRAGE","score":"16:12","news_match":snapshot}}
+	var story := {"key":"qa-specific-match","source":"NPC_MATCH","category":"SCENE","day":day,"id":board[0]["id"],"person":"UniqueQAPlayer","priority":5,"data":{"kills":44,"map":"MIRAGE","score":"16:12","news_match":snapshot}}
 	assert(Journal.toggle_saved(career,story))
 	game.set_meta("news_filter","SAVED")
 	game.set_meta("news_query","UniqueQAPlayer")
@@ -159,13 +163,50 @@ func _run() -> void:
 	await process_frame
 	var event := game.find_child("NewsEventDialog",true,false) as AcceptDialog
 	assert(event!=null and event.visible)
-	var tables := event.find_children("NewsEventTable","Tree",true,false)
-	assert(tables.size()==2)
-	assert((tables[0] as Tree).get_root().get_child_count()==5 and (tables[1] as Tree).get_root().get_child_count()==5)
-	assert((tables[0] as Tree).get_root().get_first_child().get_text(1)=="44")
+	for frame in range(3): await process_frame
+	var teams := event.find_child("NewsMatchTeams",true,false)
+	assert(teams is HBoxContainer)
+	var buttons := event.find_children("NewsMatchPlayer*","Button",true,false)
+	assert(buttons.size()==10)
+	assert(event.find_children("NewsEventTable","Tree",true,false).is_empty())
+	var scroll := event.find_child("NewsEventScroll",true,false) as ScrollContainer
+	assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible,"1280x720 scoreboard must fit")
+	for i in range(buttons.size()):
+		var b := buttons[i] as Button
+		assert(b.is_visible_in_tree() and not b.disabled)
+		assert(b.get_meta("profile_id")==board[i]["id"])
+		assert(b.get_global_rect().end.y<=scroll.get_global_rect().end.y+1)
+		var badge := b.find_child("FaceitLevelBadge",true,false)
+		var elo_label := b.find_child("NewsMatchElo",true,false) as Label
+		if i<8:
+			assert(b.get_meta("elo")==1250+i*300 and not b.get_meta("elo_current"))
+			assert(badge!=null and int(badge.get_meta("elo"))==1250+i*300)
+			assert(elo_label.text==str(1250+i*300))
+		elif i==8:
+			assert(badge!=null and b.get_meta("elo_current") and elo_label.text.ends_with("*"))
+		else:
+			assert(badge==null and elo_label.text=="—")
+	assert((buttons[0].find_child("NewsMatchKills",true,false) as Label).text=="44")
 	assert(Journal.read(career,"qa-specific-match"))
-	event.hide()
-	event.queue_free()
+	buttons[9].pressed.emit()
+	await process_frame
+	var archived := game.get_node_or_null("NewsArchivedPlayer") as AcceptDialog
+	assert(is_instance_valid(archived) and archived.visible)
+	archived.hide()
+	archived.queue_free()
+	await process_frame
+	News._read_story(game,story)
+	await process_frame
+	event=game.get_node_or_null("NewsEventDialog") as AcceptDialog
+	buttons=event.find_children("NewsMatchPlayer*","Button",true,false)
+	buttons[5].pressed.emit()
+	await process_frame
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==board[5]["id"])
+	assert(game.get_node_or_null("NewsEventDialog")==null)
+	game.call("_back_from_profile")
+	await process_frame
+	assert(game.get("active_page")=="NEWS")
+	print("PASS: all ten rows visible, historical/current Elo, level icons, archived fallback and exact profile navigation")
 	assert(int(career["day"])==day and int(career["elo"])==elo and float(career["calendar"]["energy"])==energy)
 	print("PASS: direct news match navigation with exact ten-player scoreboard")
 	game.queue_free()

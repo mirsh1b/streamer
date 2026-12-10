@@ -157,6 +157,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var match_variation := clampf(MatchPerformanceModel.match_variation(rng,float(development["consistency"]))*MatchPerformanceModel.style_variation(style),-42.0,42.0)
 		var row := {"dm_warmup":warmup_bonus if human else 0.0,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		row["tilt_strength"]=tilt
+		# Snapshot public account Elo at match start, not team-average fallback.
+		if profile.has("elo"): row["elo_before"]=elo
+		elif human and career.has("elo"): row["elo_before"]=int(career["elo"])
 		var pro_factor := 1.0
 		if ProGame.TARGETS.has(pro_tier):
 			var pro_level := ProGame.level(development)
