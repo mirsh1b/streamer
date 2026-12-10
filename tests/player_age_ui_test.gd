@@ -1,0 +1,97 @@
+extends SceneTree
+const Age = preload("res://scripts/player_age_ui.gd")
+const Data = preload("res://scripts/game_data.gd")
+const Choice = preload("res://scripts/role_choice.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const World = preload("res://scripts/faceit_world.gd")
+var game: Control
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func settle() -> void:
+	for i in range(5): await process_frame
+
+func check_chip(parent: Control, profile: Dictionary, day: int, language: String) -> void:
+	var chip := parent.find_child("PlayerAgeChip",true,false) as Label
+	assert(chip!=null and chip.is_visible_in_tree())
+	assert(chip.text==Age.caption(profile,day,language) and chip.tooltip_text==Age.hint(profile,day,language))
+	assert(parent.get_global_rect().encloses(chip.get_global_rect()))
+
+func _run() -> void:
+	var fresh := Data.fresh_career()
+	assert(Choice.choose(fresh,"RIFLER"))
+	fresh["player_name"]="AgeQA"
+	Attributes.ensure(fresh)
+	var before := fresh.duplicate(true)
+	assert(Age.caption(fresh,365,"ru")=="16 лет")
+	assert(Age.caption(fresh,366,"ru")=="17 лет")
+	assert(Age.caption(fresh,366,"en")=="17 yrs")
+	assert(Age.caption(fresh,1+roundi(5*Attributes.YEAR_DAYS),"ru")=="21 год")
+	assert(Age.caption(fresh,1+roundi(6*Attributes.YEAR_DAYS),"ru")=="22 года")
+	assert(Age.birth_text(fresh,366)=="05.01.2010")
+	assert(fresh==before,"Rendering future ages must not mutate skills, data or age")
+	var alias := fresh.duplicate(true)
+	alias["id"]="npc_alt_qa"
+	assert(Age.caption(alias,366,"ru").is_empty() and Age.hint(alias,366,"ru").is_empty())
+	assert(Age.caption({"development":{"birth_day":"bad"}},366,"ru").is_empty())
+	var estimated := fresh.duplicate(true)
+	estimated["development"]["birth_reference_quality"]="ESTIMATED AGE"
+	assert(Age.caption(estimated,366,"ru")=="≈17 лет" and Age.birth_text(estimated,366).is_empty())
+	var saves := root.get_node("SaveManager")
+	var path := "user://age_ui_%d.json"%Time.get_ticks_usec()
+	saves.set("save_path",path)
+	assert(saves.call("save_career",fresh))
+	root.mode=Window.MODE_WINDOWED
+	root.content_scale_size=Vector2i.ZERO
+	root.size=Vector2i(1280,720)
+	game=(load("res://scenes/main.tscn") as PackedScene).instantiate()
+	game.set("preferences_path",path+".cfg")
+	root.add_child(game)
+	assert(game.get("startup_complete"))
+	game.call("_set_ui_preferences","ru",1.0,false,false)
+	game.set("clock_running",false)
+	await settle()
+	var c: Dictionary=game.get("career")
+	var npc: Dictionary=c["faceit_players"][0]
+	var person:=World.profile(c,str(npc["id"]))
+	var status:=game.find_child("BrowserCareerStatus",true,false) as Label
+	assert(status.text.contains("16 лет"))
+	check_chip(game.find_child("CyberIdentity",true,false),c,1,"ru")
+	game.call("_open_profile",str(npc["id"]))
+	await settle()
+	check_chip(game.find_child("ProfileIdentity",true,false),person,1,"ru")
+	var browser: Control=game.get("browser_shell")
+	browser.call("open_site","faceit")
+	await settle()
+	var login:=game.find_child("FaceitLogin_main",true,false) as Button
+	if login!=null and not login.disabled: login.pressed.emit()
+	await settle()
+	assert(not game.get("faceit_login_required"))
+	for resolution in [Vector2i(1280,720),Vector2i(1600,900)]:
+		root.size=resolution
+		game.call("_open_profile",str(npc["id"]),"FACEIT")
+		await settle()
+		check_chip(game.find_child("FaceitProfileBanner",true,false),person,1,"ru")
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+		game.call("_show_page","LADDER")
+		await settle()
+		assert(not game.find_children("LadderPlayerAge*","Label",true,false).is_empty())
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	browser.call("open_site","home")
+	game.call("_show_page","OVERVIEW")
+	c["day"]=366
+	game.call("_refresh_clock")
+	assert((game.find_child("BrowserCareerStatus",true,false) as Label).text.contains("17 лет"))
+	game.call("_show_page","OVERVIEW")
+	await settle()
+	check_chip(game.find_child("CyberIdentity",true,false),c,366,"ru")
+	game.call("_set_ui_preferences","en",1.0,false,false)
+	await settle()
+	assert((game.find_child("BrowserCareerStatus",true,false) as Label).text.contains("17 yrs"))
+	check_chip(game.find_child("CyberIdentity",true,false),c,366,"en")
+	print("PASS: age captions, birthday, no mutation, hidden alias, estimates, career and FACEIT profile, ladder, responsive sizes, RU/EN")
+	game.queue_free()
+	await process_frame
+	root.get_node("Soundtrack").call("shutdown")
+	quit()
