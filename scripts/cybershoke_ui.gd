@@ -708,9 +708,10 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			detail.text=localize(ui,"Динамика появится после 10 встреч.","Trend unlocks after ten meetings.")
 	var fill := func(query: String):
 		picker.clear()
+		var needle := query.to_lower().strip_edges()
 		for id in ids:
 			var r: Dictionary = rivals[id]
-			if not str(r["name"]).to_lower().contains(query.to_lower().strip_edges()): continue
+			if not needle.is_empty() and not str(r["name"]).to_lower().contains(needle): continue
 			picker.add_item("%s · %d"%[r["name"],r["meetings"]])
 			picker.set_item_metadata(picker.item_count-1,id)
 			if picker.item_count>=60: break
