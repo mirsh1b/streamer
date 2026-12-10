@@ -20,7 +20,7 @@ func _paired_age() -> void:
 					var years := 16.0+float(month)/12.0
 					human["age_exact"]=years
 					npc["age_exact"]=years
-					var expected := potential*lerpf(0.70,1.0,clampf((years-16.0)/float(peak-16),0.0,1.0))
+					var expected: float = float(potential)*lerpf(0.70,1.0,clampf((years-16.0)/float(peak-16),0.0,1.0))
 					if signature: expected=maxf(expected,potential-0.8)
 					expected=maxf(15.0,expected-maxf(0.0,years-peak-4.0)*1.2)
 					assert(is_equal_approx(A.age_ceiling(human),expected))
@@ -48,6 +48,7 @@ func _career_pair() -> void:
 			p["development"]["attributes"][key]=35.0
 			p["development"]["attribute_caps"][key]=83.0
 		for role in Roles.ROLES: p["role_skills"][role]=50.0
+	var prime_attributes: Dictionary={}
 	for day in range(1,20*366+1):
 		human["day"]=day
 		npc["day"]=day
@@ -64,13 +65,20 @@ func _career_pair() -> void:
 		assert(human["role_skills"]==npc["role_skills"])
 		assert(data["peak_age"]==23 and nd["peak_age"]==23)
 		assert(A.age_ceiling(data)==A.age_ceiling(nd))
+		if day==8*366:
+			prime_attributes=data["attributes"].duplicate(true)
 		if day==365*15:
 			var saved: Dictionary=JSON.parse_string(JSON.stringify(human))
 			assert(A.ensure(saved)["attributes"]==data["attributes"])
-			var before: Dictionary=saved["role_skills"].duplicate(true)
+			var role_before: Dictionary=saved["role_skills"].duplicate(true)
 			Roles.age_roles(saved,day)
-			assert(saved["role_skills"]==before)
-	assert(float(data["attributes"]["aim"])<float(data["peak_ovr"])+20.0)
+			assert(saved["role_skills"]==role_before)
+	assert(not prime_attributes.is_empty())
+	var aim_loss := float(prime_attributes["aim"])-float(data["attributes"]["aim"])
+	var utility_loss := float(prime_attributes["utility"])-float(data["attributes"]["utility"])
+	assert(aim_loss>14.0 and utility_loss>4.0 and aim_loss>utility_loss)
+	assert(absf(aim_loss-1.8*maxf(0.0,float(data["age_exact"])-27.0))<0.25)
+	assert(absf(utility_loss-0.55*maxf(0.0,float(data["age_exact"])-27.0))<0.25)
 	assert(float(human["role_skills"]["AWP"])<50.0)
 	assert(float(data["peak_ovr"])>=A.overall(data))
 	# Existing saves keep their earned skills and dates when adopting the new rule.

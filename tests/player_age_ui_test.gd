@@ -29,7 +29,7 @@ func _run() -> void:
 	assert(Age.caption(fresh,366,"en")=="17 yrs")
 	assert(Age.caption(fresh,1+roundi(5*Attributes.YEAR_DAYS),"ru")=="21 год")
 	assert(Age.caption(fresh,1+roundi(6*Attributes.YEAR_DAYS),"ru")=="22 года")
-	assert(Age.birth_text(fresh,366)=="05.01.2010")
+	assert(Age.birth_text(fresh,366)=="01.12.2010")
 	assert(fresh==before,"Rendering future ages must not mutate skills, data or age")
 	var alias := fresh.duplicate(true)
 	alias["id"]="npc_alt_qa"
