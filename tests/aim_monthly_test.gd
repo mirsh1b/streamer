@@ -111,6 +111,30 @@ static func verify() -> void:
 	assert(Monthly.standings(ties).map(func(row): return row["id"])==["d","c","b","a"])
 	print("PASS: monthly Elo, ranked only, complete rounds, calendar/leap month, top-five wallets, total $600, save/load, old saves, lifetime unchanged")
 	verify_permanent_archive()
+	verify_archive_chart()
+
+static func verify_archive_chart() -> void:
+	var ui_skin: Script = load("res://scripts/aim_monthly_ui.gd")
+	var chart: Control = ui_skin.HistoryChart.new()
+	chart.size=Vector2(310,104)
+	var second := Dates.month_bounds(1).y+1
+	var third := Dates.month_bounds(second).y+1
+	chart.set("entries",[{"start":1,"rank":25,"elo":40,"played":5,"wins":3,"losses":2},{"start":second,"rank":0,"elo":0,"played":0,"wins":0,"losses":0},{"start":third,"rank":10,"elo":75,"played":8,"wins":6,"losses":2}])
+	var before := JSON.stringify(chart.get("entries"))
+	var area: Rect2 = chart.call("_plot")
+	for i in range(3):
+		var point := Vector2(area.position.x+area.size.x/3.0*(float(i)+0.5),area.get_center().y)
+		var entry: Dictionary = chart.call("_entry_at",point)
+		assert(int(entry["start"])==[1,second,third][i])
+		chart.set("locale","ru")
+		var tip: String = chart.call("_get_tooltip",point)
+		assert(tip.contains(Dates.month_title(int(entry["start"]),"ru")))
+		if i==1: assert(tip.contains("Без рейтинга"))
+		else: assert(tip.contains("#%d"%int(entry["rank"])))
+	assert(chart.call("_entry_at",Vector2(0,20)).is_empty())
+	assert(JSON.stringify(chart.get("entries"))==before)
+	chart.free()
+	print("PASS: archive chart month mapping, localized exact values, inactive gaps and read-only hover")
 
 static func verify_permanent_archive() -> void:
 	var c := Data.fresh_career()
