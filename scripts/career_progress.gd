@@ -8,6 +8,7 @@ const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const DMProgress = preload("res://scripts/dm_progress.gd")
 
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
@@ -40,6 +41,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	var previous_elo := int(career.get("elo", 650))
 	career["elo"] = maxi(400, previous_elo + int(result["elo_delta"]))
 	result["elo_delta"] = int(career["elo"]) - previous_elo
+	DMProgress.record_faceit(career,result)
 	Attributes.practice(career, str(result["map"]), str(personal["role"]), float(result["player_rating"]), false, "FACEIT", result["rounds"].size())
 	Form.update(career,"MATCH",int(career["day"]),float(result["player_rating"]),bool(result["won"]),result["rounds"].size())
 

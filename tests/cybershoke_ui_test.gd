@@ -2,6 +2,7 @@ extends SceneTree
 const DM = preload("res://scripts/cybershoke.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Progress = preload("res://scripts/dm_progress.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -100,6 +101,10 @@ func _run() -> void:
 	game.call("_dm_tab","PERSONAL")
 	await process_frame
 	assert(body.find_child("DMHistory",true,false)!=null)
+	var periods := body.find_child("DMProgressPeriod",true,false) as OptionButton
+	assert(periods!=null and periods.item_count==3)
+	assert(body.find_child("DMProgressChart",true,false)!=null)
+	assert(body.find_child("DMFaceitEvidence",true,false)!=null)
 	await _snap("dm-personal-empty")
 	game.call("_dm_tab","SUBSCRIPTIONS")
 	await process_frame
@@ -127,6 +132,10 @@ func _run() -> void:
 	game.set("activity_busy",false)
 	game.set("activity_name","")
 	game.set("match_pacing_scale",0.05)
+	var duration := body.find_child("DMDuration",true,false) as OptionButton
+	assert(duration!=null and duration.item_count==6 and duration.get_selected_id()==0)
+	duration.select(duration.get_item_index(30))
+	duration.item_selected.emit(duration.selected)
 	game.call("_dm_enter",false)
 	deadline = Time.get_ticks_msec()+90000
 	while int(DM.state(c)["session"].get("minutes",0))<15 and Time.get_ticks_msec()<deadline:
@@ -138,19 +147,33 @@ func _run() -> void:
 	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==7)
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
+	assert((body.find_child("DMDuration",true,false) as OptionButton).disabled)
+	assert(int(DM.state(c)["session"]["target_minutes"])==30)
 	await _snap("dm-connected")
-	game.call("_dm_leave")
 	deadline = Time.get_ticks_msec()+90000
 	while bool(game.get("activity_busy")) and Time.get_ticks_msec()<deadline:
 		await process_frame
 	assert(not bool(game.get("activity_busy")))
 	game.call("_refresh_time_controls")
 	assert(not time_status.text.contains("ДЕЗМАТЧ") and not time_status.text.contains("В очереди"))
-	assert(DM.personal(c)["sessions"]>=1)
+	assert(DM.personal(c)["sessions"]==1)
+	assert(int(DM.state(c)["last_session"]["minutes"])==30)
+	assert(Progress.period(DM.state(c),int(c["day"]),7)["total"]["minutes"]==30)
 	game.call("_dm_tab","PERSONAL")
 	await process_frame
 	assert(body.find_child("DMHistory",true,false)!=null)
 	assert(body.find_child("DMRhythmHistory",true,false) is Tree)
+	periods=body.find_child("DMProgressPeriod",true,false) as OptionButton
+	for length in [7,30,90]:
+		periods.select(periods.get_item_index(length))
+		periods.item_selected.emit(periods.selected)
+		assert(int(game.get_meta("dm_progress_period"))==length)
+		assert((body.find_child("DMProgressChart",true,false).get("points") as Array).size()==mini(length,int(c["day"])))
+	var metrics := body.find_child("DMProgressMetric",true,false) as OptionButton
+	for metric in range(4):
+		metrics.select(metric)
+		metrics.item_selected.emit(metric)
+		assert(int(body.find_child("DMProgressChart",true,false).get("metric"))==metric)
 	await _snap("dm-personal")
 	game.call("_dm_tab","ANALYTICS")
 	await process_frame
@@ -208,6 +231,11 @@ func _run() -> void:
 	rival_picker.item_selected.emit(found)
 	var delta := body.find_child("DMRivalDelta",true,false) as Label
 	assert(delta.text.contains("→"))
+	var rival_recent := body.find_child("DMRivalRecent",true,false) as Tree
+	assert(rival_recent!=null and rival_recent.get_root().get_child_count()==5)
+	var share := body.find_child("DMRivalWinShare",true,false) as ProgressBar
+	assert(is_equal_approx(share.value,100.0*float(rival["k"])/maxi(1,int(rival["k"])+int(rival["d"]))))
+	assert(body.find_child("DMRivalProfile",true,false) is Button)
 	var stats := preload("res://scripts/dm_duel_stats.gd")
 	var first := stats.sample_sum(rival["early"])
 	var recent := stats.sample_sum(rival["recent"])

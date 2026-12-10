@@ -6,6 +6,7 @@ const UISizes = preload("res://scripts/interface_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const DuelStats = preload("res://scripts/dm_duel_stats.gd")
+const ProgressUI = preload("res://scripts/dm_progress_ui.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -280,6 +281,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	selectors.add_child(style_picker)
 	weapon.disabled = ui.dm_waiting
 	style_picker.disabled = ui.dm_waiting
+	ProgressUI.duration(ui,control,connected)
 	var energy := label("",15,WHITE)
 	energy.name = "DMEnergy"
 	control.add_child(energy)
@@ -595,6 +597,8 @@ static func refresh(ui) -> void:
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
 	stat.text = localize(ui,"Новая сессия","New session") if summary.is_empty() else (localize(ui,"Сессия","Session") if connected else localize(ui,"Последняя сессия","Last session"))+"  ·  %d min\n%d K  /  %d D  ·  %.2f K/D"%[int(summary["minutes"]),int(summary["k"]),int(summary["d"]),float(summary["k"])/maxf(1.0,float(summary["d"]))]
+	if connected and int(active.get("target_minutes",0))>0:
+		stat.text += "\n"+localize(ui,"Осталось %d мин","%d min remaining")%maxi(0,int(active["target_minutes"])-int(active["minutes"]))
 	var rhythm_label := root.find_child("DMRhythm",true,false) as Label
 	if is_instance_valid(rhythm_label):
 		var rhythm: Dictionary = summary.get("rhythm",{}) if summary.get("rhythm",{}) is Dictionary else {}
@@ -688,13 +692,35 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var detail := label("",14,MUTED,true)
 	detail.name="DMRivalDelta"
 	rival_box.add_child(detail)
+	var share := ProgressBar.new()
+	share.name="DMRivalWinShare"
+	share.max_value=100
+	share.step=0.0
+	share.show_percentage=false
+	share.custom_minimum_size.y=8
+	rival_box.add_child(share)
+	var recent_table := _table(rival_box,[localize(ui,"День","Day"),"K","D","K/D"],"DMRivalRecent",132)
+	var open_profile := func():
+		if picker.selected>=0: ui.call_deferred("_open_profile",str(picker.get_item_metadata(picker.selected)))
+	var profile_button := action(rival_box,localize(ui,"Профиль соперника","Opponent profile"),open_profile,"DMRivalProfile")
 	var render := func(i: int):
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
 		var r: Dictionary = rivals[id]
 		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
 		score.text="%d : %d  ·  %s K/D"%[int(r["k"]),int(r["d"]),DuelStats.kd([r["k"],r["d"]])]
-		trend.text=localize(ui,"Совместных тренировок: %d","Shared sessions: %d")%int(r["meetings"])
+		var encounters := int(r["k"])+int(r["d"])
+		share.value=100.0*float(r["k"])/maxi(1,encounters)
+		trend.text=localize(ui,"Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: день %d","Meetings: %d · Duels: %d · Won: %.1f%% · Last: day %d")%[int(r["meetings"]),encounters,share.value,int(r.get("last_day",0))]
+		profile_button.disabled=Rules.contact_profile(ui.career,id).is_empty()
+		recent_table.clear()
+		var recent_root := recent_table.create_item()
+		var recent_rows: Array=r.get("recent",[])
+		for j in range(recent_rows.size()-1,-1,-1):
+			var sample: Array=recent_rows[j]
+			var item := recent_table.create_item(recent_root)
+			var cells := [str(int(sample[2])),str(int(sample[0])),str(int(sample[1])),DuelStats.kd(sample)]
+			for col in range(cells.size()): _cell(item,col,cells[col])
 		detail.add_theme_color_override("font_color",MUTED)
 		if int(r["meetings"])>=10:
 			var first := DuelStats.sample_sum(r["early"])
@@ -724,6 +750,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			score.text="—"
 			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.") if ids.is_empty() else localize(ui,"Попробуйте другой никнейм.","Try another nickname.")
 			detail.text=""
+			share.value=0
+			recent_table.clear()
+			profile_button.disabled=true
 	search.text_changed.connect(fill)
 	picker.item_selected.connect(render)
 	fill.call("")
@@ -778,10 +807,11 @@ static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
 	box.add_child(label(localize(ui,"Убийств в минуту · последние 12 отрезков","Kills/min · last 12 intervals"),11,MUTED,true))
 
 static func _build_personal(ui,root: Control,s: Dictionary) -> void:
-	var box := panel(root,localize(ui,"Моя статистика Deathmatch","My Deathmatch stats"))
+	ProgressUI.build(ui,root,s)
+	var box := panel(root,localize(ui,"Вся карьера · Deathmatch","Lifetime · Deathmatch"))
 	var total := DM.personal(ui.career)
 	var metrics := row(box)
-	for value in [[localize(ui,"Сессии","Sessions"),str(total["sessions"])],[localize(ui,"Время, мин","Minutes"),str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D","%.2f"%(float(total["k"])/maxf(1.0,float(total["d"])))],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
+	for value in [[localize(ui,"Сессии","Sessions"),str(total["sessions"])],[localize(ui,"Время, мин","Minutes"),str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D",DuelStats.kd([total["k"],total["d"]])],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
 		var metric := panel(metrics)
 		metric.add_child(label(str(value[0]),12,MUTED))
 		metric.add_child(label(str(value[1]),21,PURPLE))
@@ -791,26 +821,6 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		gain_line.append("%s +%.3f"%[skill_name(ui,key),float(gains.get(key,0.0))])
 	box.add_child(label(localize(ui,"Развитие: ","Skill gains: ")+" · ".join(gain_line),13,GREEN,true))
 	box.add_child(label(localize(ui,"Учитываются сохранённые сессии. Последние 20 тренировок — ниже.","Totals cover recorded sessions. Last 20 sessions below."),12,MUTED,true))
-	if not s["history"].is_empty():
-		var trend := panel(box,localize(ui,"Убийств в минуту · последние 10 сессий","Kills per minute · last 10 sessions"))
-		var bars := row(trend,5)
-		var count := mini(10,s["history"].size())
-		var peak := 1.0
-		for i in range(count):
-			var entry: Dictionary = s["history"][i]
-			peak = maxf(peak,float(entry.get("k",0))/maxf(1.0,float(entry.get("minutes",0))))
-		for i in range(count-1,-1,-1):
-			var entry: Dictionary = s["history"][i]
-			var rate := float(entry.get("k",0))/maxf(1.0,float(entry.get("minutes",0)))
-			var col := stack(bars,2)
-			col.add_child(label("%.1f"%rate,12,PURPLE))
-			var bar := ProgressBar.new()
-			bar.max_value = peak
-			bar.value = rate
-			bar.show_percentage = false
-			bar.custom_minimum_size.y = 7
-			col.add_child(bar)
-			col.add_child(label("#%d"%(int(total["sessions"])-i),11,MUTED))
 	var history := _table(box,[localize(ui,"День","Day"),localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),localize(ui,"Мин.","Min"),"K","D","K/D","HS%"],"DMHistory",220)
 	var head := history.create_item()
 	for session in s["history"]:

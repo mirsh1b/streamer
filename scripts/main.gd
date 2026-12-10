@@ -1,4 +1,5 @@
 extends Control
+const DMProgress = preload("res://scripts/dm_progress.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const LiveCenter = preload("res://scripts/faceit_live_center.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
@@ -1485,6 +1486,7 @@ func _open_analysis_dm(report: Dictionary) -> void:
 		return
 	_pause_clock(false)
 	dm_tab = "SERVERS"
+	set_meta("dm_target_minutes",0)
 	dm_weapon = "AK-47"
 	dm_style = "TAP"
 	if not SaveManager.stage_career(career):
@@ -5403,9 +5405,12 @@ func _dm_enter(pro: bool = false) -> void:
 	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:
+		var active: Dictionary = DM.state(career)["session"]
+		var target := int(get_meta("dm_target_minutes",0))
+		active["target_minutes"] = target if target in DMProgress.DURATIONS else 0
 		dm_notice = ""
 		_show_page("CYBERSHOKE")
-		while not dm_stop and DM.reason(career).is_empty():
+		while not dm_stop and DM.reason(career).is_empty() and not DMProgress.target_reached(active):
 			await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
 			if dm_stop or not DM.train_step(career):
 				break
@@ -5414,8 +5419,9 @@ func _dm_enter(pro: bool = false) -> void:
 			_periodic_checkpoint()
 			DMUI.refresh(self)
 		var why := DM.reason(career)
+		var reached := DMProgress.target_reached(active)
 		DM.finish(career)
-		dm_notice = DMUI._why(self,why) if not why.is_empty() else ("Сессия завершена" if ui_language=="ru" else "Session complete")
+		dm_notice = DMUI._why(self,why) if not why.is_empty() else (("Лимит времени достигнут" if ui_language=="ru" else "Time target reached") if reached else ("Сессия завершена" if ui_language=="ru" else "Session complete"))
 	else:
 		dm_notice = "Подключение отменено или нет места" if ui_language=="ru" else "Connection cancelled or no available slot"
 	dm_stop = false

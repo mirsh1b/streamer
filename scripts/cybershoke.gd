@@ -5,6 +5,7 @@ const Activity = preload("res://scripts/npc_activity.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const Habits = preload("res://scripts/dm_habits.gd")
 const DuelStats = preload("res://scripts/dm_duel_stats.gd")
+const Progress = preload("res://scripts/dm_progress.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -1272,6 +1273,7 @@ static func finish(c: Dictionary) -> Dictionary:
 				rows.remove_at(i)
 	if int(active.get("minutes",0))>0:
 		active["map"] = str(MAPS[index]) if index>=0 and index<MAPS.size() else ""
+		Progress.record_session(s,active,int(c.get("day",1)))
 		_update_personal(s,active)
 		DuelStats.finish(s,active)
 		# Aggregate analytics are persisted once, not copied into every history row.

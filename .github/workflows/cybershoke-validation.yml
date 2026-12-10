@@ -5,6 +5,9 @@ on:
     paths:
       - 'scripts/cybershoke.gd'
       - 'scripts/cybershoke_ui.gd'
+      - 'scripts/dm_progress*.gd'
+      - 'scripts/career_progress.gd'
+      - 'tests/cybershoke_progress_test.gd'
       - 'scripts/skin_market_ui.gd'
       - 'tests/cybershoke_test.gd'
       - 'tests/cybershoke_session_test.gd'
@@ -58,6 +61,13 @@ jobs:
           timeout 150s godot --headless --path . --script res://tests/cybershoke_pro_rarity_test.gd 2>&1 | tee test-output/dm-pro-rarity.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-pro-rarity.log; then exit 1; fi
           grep -F 'PASS: rare professional public DM' test-output/dm-pro-rarity.log
+      - name: Validate rolling progress and FACEIT cohorts
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 150s godot --headless --path . --script res://tests/cybershoke_progress_test.gd 2>&1 | tee test-output/dm-progress.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-progress.log; then exit 1; fi
+          grep -F 'PASS: 90-day rolling DM progress' test-output/dm-progress.log
       - name: Graphical CYBERSHOKE playtest
         shell: bash
         run: |
