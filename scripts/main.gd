@@ -5361,6 +5361,12 @@ func _dm_open_platform_profile(id: String) -> void:
 	set_meta("dm_platform_profile",id)
 	_dm_tab("PROFILES")
 
+func _dm_refresh_coach() -> void:
+	if active_page!="CYBERSHOKE" or dm_tab!="COACH" or activity_busy or match_busy or planner_running: return
+	var coach := preload("res://scripts/dm_career.gd")
+	if bool(page_container.get_meta("dm_coach_rendered",false))!=coach.active(ContractData.state(career),DM.stamp(career)):
+		_show_page("CYBERSHOKE")
+
 func _dm_coach_buy() -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")

@@ -546,6 +546,10 @@ static func refresh(ui) -> void:
 		plan.text = "CYBERSHOKE  "+member+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
 		plan.add_theme_color_override("font_color",membership_color(member))
 		plan.add_theme_stylebox_override("normal",style(membership_fill(member),membership_color(member),5))
+	if ui.dm_tab=="COACH":
+		var enabled := CareerDM.active(Contracts.state(c),DM.stamp(c))
+		if bool(root.get_meta("dm_coach_rendered",false))!=enabled and not ui.activity_busy and not ui.match_busy and not ui.planner_running:
+			ui.call_deferred("_dm_refresh_coach")
 	if ui.dm_tab!="SERVERS":
 		return
 	for i in range(DM.MAPS.size()):
@@ -1239,6 +1243,7 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	var wallet := Contracts.state(c)
 	var now := DM.stamp(c)
 	var enabled := CareerDM.active(wallet,now)
+	root.set_meta("dm_coach_rendered",enabled)
 	var card := panel(root,"",Color("#72e4cf"))
 	card.add_child(label("CYBERSHOKE  /  COACH",26,Color("#72e4cf")))
 	card.add_child(label(localize(ui,"Персональный аналитик · самостоятельный продукт","Personal analyst · standalone product"),16,WHITE))

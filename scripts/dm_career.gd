@@ -124,7 +124,9 @@ static func buy(f: Dictionary,at: int,reserve: int = 0) -> bool:
 static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	if not entry.has("rating") or not entry.has("won"): return
 	var diary: Array=p.get("dm_coach_matches",[])
-	diary.append({"day":day,"rating":float(entry["rating"]),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
+	var match_id := str(entry.get("profile_match_id",""))
+	if not match_id.is_empty() and match_id!="0" and diary.any(func(r): return str(r.get("id",""))==match_id): return
+	diary.append({"id":match_id,"day":day,"rating":float(entry["rating"]),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
 	while diary.size()>20: diary.pop_front()
 	p["dm_coach_matches"]=diary
 

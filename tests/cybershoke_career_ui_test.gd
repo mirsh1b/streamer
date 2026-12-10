@@ -98,5 +98,11 @@ func _run() -> void:
 	await process_frame
 	assert(game.get("dm_tab")=="SERVERS" and game.get("dm_weapon")=="AK-47" and game.get("dm_style")=="TAP")
 	assert(int(game.get_meta("dm_target_minutes"))==30)
+	game.call("_dm_tab","COACH")
+	Contracts.state(c)["dm_coach_until"]=DM.stamp(c)
+	preload("res://scripts/cybershoke_ui.gd").refresh(game)
+	await process_frame
+	await process_frame
+	assert(body.find_child("DMCoachPrepare",true,false)==null and body.find_child("DMCoachBuy",true,false)!=null)
 	print("PASS: actual DM profile, seasonal leaderboard, coach purchase and training preparation")
 	quit()

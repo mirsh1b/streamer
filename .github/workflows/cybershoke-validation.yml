@@ -7,6 +7,7 @@ on:
       - 'scripts/dm_career.gd'
       - 'tests/cybershoke_career_test.gd'
       - 'tests/cybershoke_career_ui_test.gd'
+      - 'tests/cybershoke_coach_economy_test.gd'
       - 'scripts/npc_training_plan.gd'
       - 'scripts/dm_membership.gd'
       - 'scripts/cybershoke_drops.gd'
@@ -62,6 +63,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/cybershoke_career_test.gd 2>&1 | tee test-output/dm-career.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-career.log; then exit 1; fi
           grep -F 'PASS: DM career profiles' test-output/dm-career.log
+      - name: Verify NPC coach wallet accounting
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_coach_economy_test.gd 2>&1 | tee test-output/dm-coach-economy.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-coach-economy.log; then exit 1; fi
+          grep -F 'PASS: NPC coach purchases' test-output/dm-coach-economy.log
       - name: Validate DM mechanics
         shell: bash
         run: |
