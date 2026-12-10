@@ -14,9 +14,9 @@ func _run():
 	var c: Dictionary=saves.call("prepare_new_slot",1,"World14QA","ENTRY")
 	assert(not c.is_empty())
 	var task:=Task.new()
-	assert(Task.DAY_OPTIONS == [7,14,30,90,360])
+	assert(Task.DAY_OPTIONS == [1,7,14,30,90,360])
 	assert(task.start(World,c,8)==ERR_INVALID_PARAMETER)
-	var days := 14
+	var days := Task.TEST_DAYS
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty(): days = int(args[0])
 	assert(Task.DAY_OPTIONS.has(days))
