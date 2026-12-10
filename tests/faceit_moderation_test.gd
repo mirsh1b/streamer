@@ -69,6 +69,20 @@ func _initialize() -> void:
 	Mod.review(forced, 4)
 	assert(Mod.banned(forced, id, 4))
 	assert(Mod.state(forced)["total_bans"] == 1)
+	forced["day"]=4
+	var details := Mod.ban_details(forced,id)
+	assert(details["reason"]=="SMURFING" and int(details["started"])==4)
+	assert(int(details["until"])==Mod.ban_until(forced,owner))
+	var copy: Dictionary = JSON.parse_string(JSON.stringify(forced))
+	assert(Mod.ban_details(copy,id)==details)
+	copy["faceit_moderation"].erase("ban_details")
+	assert(Mod.ban_details(copy,id)["reason"]=="SMURFING")
+	copy["day"]=int(details["until"])
+	assert(Mod.ban_details(copy,id).is_empty())
+	assert(Calendar.date_text(78)=="16.02.2027")
+	# Low Elo and ordinary stats alone cannot substantiate a cheating case.
+	assert(not Mod._verified(forced,"npc_0000","CHEATING"))
+
 	Mod.review(forced, 4)
 	assert(Mod.state(forced)["total_bans"] == 1)
 	Mod.state(c)["bans"][owner] = day + 10
