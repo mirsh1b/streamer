@@ -102,6 +102,8 @@ func _run():
 		assert(absf(belt.position.x+winner.position.x+winner.size.x*0.5-lane.size.x*0.5)<1.0)
 	panel._open()
 	assert(Market.wallet(host.career)==triple_cash)
+	assert(not FileAccess.file_exists(path),"Opening cases must not save the career")
+	assert(root.get_node("SaveManager").call("save_career",host.career))
 	var saved := FileAccess.open(path,FileAccess.READ)
 	assert(saved!=null)
 	var data: Dictionary=JSON.parse_string(saved.get_as_text())
