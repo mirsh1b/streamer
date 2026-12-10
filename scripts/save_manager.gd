@@ -113,6 +113,10 @@ func load_career() -> Dictionary:
 			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total):
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
+	# Preserve raw v5 identity evidence before normalization overwrites invalid
+	# fields or drops damaged records. No UID migration is performed here.
+	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed):
+		return {}
 	var restored := _with_defaults(parsed)
 	var services=load("res://scripts/darknet_service.gd")
 	if services!=null and services.has_legacy_loan_profiles(restored):
@@ -127,6 +131,16 @@ func load_career() -> Dictionary:
 		services.retire_removed_services(restored,int(restored.get("day",1)))
 	_prepare_prehistory(restored)
 	return restored
+
+
+func _protect_identity_before_normalization(parsed: Dictionary) -> bool:
+	var identity_guard := _dependency("res://scripts/identity_save_guard.gd")
+	if identity_guard==null: return false
+	var suffix := str(identity_guard.get_script_constant_map()["BACKUP_SUFFIX"])
+	if not bool(identity_guard.call("protect",parsed,Callable(self,"_backup_before_migration").bind(save_path,suffix))):
+		push_error("Cannot protect original career before identity normalization: "+save_path)
+		return false
+	return true
 
 
 func _backup_before_faceit_v5(path: String) -> bool:
@@ -562,7 +576,7 @@ func delete_slot(slot: int) -> bool:
 		for name in directory.get_files():
 			if name.begins_with(prefix) and (name.ends_with(".bak") or name.ends_with(".bak.tmp")):
 				if directory.remove(name)!=OK: return false
-	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".pre_compression.bak.tmp", ".pre_compression.bak", ".bak", ".tmp", ""]:
+	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".pre_identity_uid_v1.bak.tmp", ".pre_identity_uid_v1.bak", ".pre_compression.bak.tmp", ".pre_compression.bak", ".bak", ".tmp", ""]:
 		var target := ProjectSettings.globalize_path(path + str(suffix))
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
 			return false

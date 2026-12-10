@@ -75,6 +75,13 @@ jobs:
           timeout 45s godot --headless --path . --script res://tests/identity_uid_audit_test.gd 2>&1 | tee test-output/identity-uid-audit.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-uid-audit.log; then exit 1; fi
           grep -F 'IDENTITY UID AUDIT: 41 checks; 0 failures' test-output/identity-uid-audit.log
+      - name: Validate raw identity save protection
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/identity_save_guard_test.gd 2>&1 | tee test-output/identity-save-guard.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-save-guard.log; then exit 1; fi
+          grep -F 'IDENTITY SAVE GUARD: 28 checks; 0 failures' test-output/identity-save-guard.log
       - name: Validate month calendar boundaries, controls and responsive layout
         shell: bash
         run: |
