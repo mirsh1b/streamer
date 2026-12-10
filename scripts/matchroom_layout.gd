@@ -4,6 +4,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
+const Odds = preload("res://scripts/ui_match_odds.gd")
 const BG := Color("#171717")
 const EDGE := Color("#333333")
 const ORANGE := Color("#ff5500")
@@ -119,15 +120,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	for p in teams[0]: total_a+=float(p.get("elo",p.get("elo_before",0)))
 	for p in teams[1]: total_b+=float(p.get("elo",p.get("elo_before",0)))
 	if valid:
-		var balance := ProgressBar.new()
-		balance.show_percentage=false
-		balance.custom_minimum_size=Vector2(124,9)
-		balance.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-		balance.value=100.0/(1.0+pow(10.0,(total_b-total_a)/2000.0))
-		balance.add_theme_stylebox_override("background",UI.surface(Color("#30231b"),Color("#4a2d1d"),2))
-		balance.add_theme_stylebox_override("fill",UI.surface(ORANGE,ORANGE,2))
-		balance.tooltip_text=loc(ui,"Оценка шанса победы по ELO до матча","Pre-match Elo win estimate")
-		box.add_child(balance)
+		Odds.add(box,total_a,total_b,ui.ui_language=="ru")
 	var combined := label(box,"%d : %d"%[a,b])
 	combined.hide()
 	combined.set_meta("left",sa)
@@ -156,7 +149,7 @@ static func stat(parent: Control,value: String,caption: String) -> void:
 		parent.add_child(divider)
 	var cell := column(parent)
 	cell.add_theme_constant_override("separation",1)
-	var amount := label(cell,value,12,WHITE)
+	var amount := label(cell,value,14,WHITE if value!="—" else MUTED)
 	amount.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var heading := label(cell,caption,10,MUTED)
 	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS

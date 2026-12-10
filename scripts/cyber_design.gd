@@ -149,6 +149,27 @@ static func meter(ui, parent: Control, title: String, value: float, color: Color
 	number.custom_minimum_size.x = 35
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_child(number)
+	line.set_meta("meter_kind",title)
+	line.set_meta("meter_tint",color)
+	refresh_meter(line,value)
+
+# Live readings retain the same color semantics as their initial render.
+static func refresh_meter(line: HBoxContainer,value: float) -> void:
+	var bar := line.get_child(1) as ProgressBar
+	var number := line.get_child(2) as Label
+	bar.value=clampf(value,0.0,100.0)
+	number.text="%d%%"%roundi(value)
+	var kind := str(line.get_meta("meter_kind",""))
+	var tint: Color=line.get_meta("meter_tint",CYAN)
+	if kind=="FATIGUE": tint=RED if value>=75.0 else (GOLD if value>=45.0 else GREEN)
+	elif kind=="ENERGY": tint=RED if value<=25.0 else (GOLD if value<=50.0 else GREEN)
+	var current := bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if current!=null and current.bg_color!=tint:
+		var skin := current.duplicate() as StyleBoxFlat
+		skin.bg_color=tint
+		skin.border_color=tint
+		bar.add_theme_stylebox_override("fill",skin)
+	number.add_theme_color_override("font_color",tint if kind in ["ENERGY","FATIGUE"] else WHITE)
 
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()

@@ -1436,13 +1436,17 @@ func _build_training() -> void:
 	var status_text := training_reason
 	if status_text.is_empty() and (match_busy or activity_busy):
 		status_text = "Текущая активность ещё не завершена." if ui_language=="ru" else "Current activity is not complete."
-	if status_text.is_empty():
+	var exhausted := float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT-0.00001
+	if status_text.is_empty() and exhausted:
+		status_text = _t("Daily learning budget exhausted.")
+	var ready := status_text.is_empty()
+	if ready:
 		status_text = "Тренировка доступна" if ui_language=="ru" else "Training available"
-	var available_label := _label(status_text,12,ACCENT if training_reason.is_empty() and not match_busy and not activity_busy else RED,true)
+	var available_label := _label(status_text,12,CyberDesign.GREEN if ready else RED,true)
 	available_label.name = "TrainingAvailabilityReason"
 	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_child(available_label)
-	var load_bar := _progress(clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0,0.0,100.0),CyberDesign.CYAN)
+	var load_bar := _progress(clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0,0.0,100.0),CyberDesign.RED if exhausted else (CyberDesign.GOLD if float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT*0.75 else CyberDesign.CYAN))
 	load_bar.custom_minimum_size.y = 5
 	status.add_child(load_bar)
 	var training_factor := DynamicCareer.training_factor(career)
@@ -1518,8 +1522,9 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	estimates.size_flags_stretch_ratio=1.0
 	estimates.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	line.add_child(estimates)
-	VisualKit.metric(self,estimates,"≈ OVR","+%.3f"%float(forecast.get("gain",0.0)),drill_tint)
-	VisualKit.metric(self,estimates,"≈ XP","%.2f"%float(forecast.get("units",0.0)),CyberDesign.WHITE)
+	var unavailable := button.disabled
+	VisualKit.metric(self,estimates,"≈ OVR","—" if unavailable else "+%.3f"%float(forecast.get("gain",0.0)),CyberDesign.MUTED if unavailable else drill_tint)
+	VisualKit.metric(self,estimates,"≈ XP","—" if unavailable else "%.2f"%float(forecast.get("units",0.0)),CyberDesign.MUTED if unavailable else CyberDesign.WHITE)
 	line.add_child(button)
 
 
@@ -3378,7 +3383,14 @@ func _build_career() -> void:
 	var authority := Respect.breakdown(career)
 	_career_line(summary,("УВАЖЕНИЕ %.0f / 100 · %s" if ui_language=="ru" else "RESPECT %.0f / 100 · %s") % [authority["score"],Respect.tier(float(authority["score"]),ui_language)],true)
 	_career_line(summary,_t("REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d") % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
-	_career_line(summary, _t("BALANCE  $%d    |    LIFETIME SALARY  $%d    |    OFFICIAL MAPS  %d    |    WINS  %d") % [int(s["balance"]), int(s["earned"]), int(s["matches"]), int(s["wins"])], true)
+	var career_metrics := GridContainer.new()
+	career_metrics.name="CareerFinancialReadouts"
+	career_metrics.columns=4 if CyberDesign.width(self)>=740.0 else 2
+	career_metrics.add_theme_constant_override("h_separation",6)
+	career_metrics.add_theme_constant_override("v_separation",5)
+	summary.add_child(career_metrics)
+	for item in [[ "Баланс" if ui_language=="ru" else "Balance","$%d"%int(s["balance"]),CyberDesign.GREEN],["Заработано" if ui_language=="ru" else "Lifetime salary","$%d"%int(s["earned"]),CyberDesign.GOLD],["Про-карты" if ui_language=="ru" else "Official maps",str(int(s["matches"])),CyberDesign.CYAN],["Победы" if ui_language=="ru" else "Wins",str(int(s["wins"])),CyberDesign.WHITE]]:
+		CyberDesign.metric(self,career_metrics,str(item[0]),str(item[1]),item[2])
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
 	_career_line(summary,_t("BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d") % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])

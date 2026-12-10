@@ -83,7 +83,8 @@ static func career_hero(ui, root: Control) -> void:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(art)
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(0.133,0.173,0.220,0.985), Color(0.133,0.173,0.220,0.97)])
+	gradient.colors = PackedColorArray([Color(0.055,0.085,0.13,0.98), Color(0.075,0.12,0.18,0.92), Color(0.075,0.12,0.18,0.84)])
+	gradient.offsets = PackedFloat32Array([0.0,0.58,1.0])
 	var wash := GradientTexture2D.new()
 	wash.gradient = gradient
 	wash.width = 128
@@ -102,6 +103,7 @@ static func career_hero(ui, root: Control) -> void:
 	var identity_box := Design.column(strip, 1.65)
 	identity_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	identity_box.name = "CyberIdentity"
+	var compact_identity := Design.width(ui)<900.0
 	var line := Design.row(identity_box,true,8)
 	var avatar: Control = Portraits.avatar_button(ui,Vector2(66,66),Art.account_avatar(c,"you"))
 	line.add_child(avatar)
@@ -117,10 +119,11 @@ static func career_hero(ui, root: Control) -> void:
 	var status: Label = ui._label(ui._t(Ledger.status(c)),12,Design.CYAN,true)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(status)
-	hub_metric(ui,line,"ELO",str(int(c.get("elo",650))),Design.CYAN)
-	hub_metric(ui,line,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
+	var readouts: Control = Design.row(identity_box,true,6) if compact_identity else line
+	hub_metric(ui,readouts,"ELO",str(int(c.get("elo",650))),Design.CYAN)
+	hub_metric(ui,readouts,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
 	var totals := Stats.safe_stats(c.get("stats_totals",{}))
-	var small := Design.column(line,0.9)
+	var small := Design.column(readouts,0.9)
 	small.add_theme_constant_override("separation", 3)
 	for spec in [["K/D",Stats.ratio(float(totals["kills"]),float(totals["deaths"]))],["RATING",Stats.ratio(float(totals["rating_sum"]),float(totals["matches"]))],["HS%",Stats.percent(float(totals["headshots"]),float(totals["kills"]))]]:
 		small.add_child(ui._label("%s  %s" % [ui._t(spec[0]),spec[1]],12,Design.WHITE,false))
@@ -176,7 +179,7 @@ static func hub_metric(ui, parent: Control, heading: String, value: String, tint
 static func hub_card(ui, parent: Control, heading: String) -> VBoxContainer:
 	var body: VBoxContainer = ui._card(parent, heading, "", 0)
 	var frame := body.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Design.PANEL, Design.LINE, 2))
+	frame.add_theme_stylebox_override("panel", Design.panel())
 	body.add_theme_constant_override("separation", 5)
 	var padding := body.get_parent() as MarginContainer
 	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_" + edge, 8)
@@ -430,8 +433,7 @@ static func _meter_value(root: Control, key: String, value: float) -> void:
 	if row == null: return
 	var bar := row.get_child(1) as ProgressBar
 	var label := row.get_child(2) as Label
-	bar.value = value
-	label.text = "%d%%" % roundi(value)
+	Design.refresh_meter(row,value)
 
 static func refresh_clock(ui) -> void:
 	var card := ui.page_container.find_child("CyberToday",true,false) as Control
