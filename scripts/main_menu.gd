@@ -38,6 +38,7 @@ var name_input: LineEdit
 var creation_role := "ENTRY"
 var creation_portrait := 0
 var creation_role_picker: OptionButton
+var creation_world_days: int = WorldTask.DAYS
 var selected_slot := 0
 var transitioning := false
 var generation_task: WorldTask
@@ -406,7 +407,19 @@ func _build_home() -> void:
 		copy.add_child(resume)
 	elif vacant > 0:
 		copy.add_child(_label("No career yet. Choose a slot to get started.", 15, MUTED, true))
-		var start := _button("START CAREER   →", _start_create.bind(vacant), true)
+		form.add_child(_label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY",15,LIME))
+	var history_picker := OptionButton.new()
+	history_picker.name = "MenuWorldDays"
+	history_picker.custom_minimum_size.y = 42
+	history_picker.add_theme_font_size_override("font_size", 16)
+	for days in WorldTask.DAY_OPTIONS:
+		history_picker.add_item(("%d дн." if ru else "%d days") % days, days)
+	history_picker.select(WorldTask.DAY_OPTIONS.find(creation_world_days))
+	form.add_child(history_picker)
+	form.add_child(_label("Все дни симулируются реально. Длинная история требует больше времени и места на диске." if ru else "Every day is simulated. Longer histories require more time and disk space.",14,MUTED,true))
+	history_picker.item_selected.connect(func(index: int):
+		creation_world_days = history_picker.get_item_id(index))
+	var start := _button("START CAREER   →", _start_create.bind(vacant), true)
 		start.name = "PrimaryCareerAction"
 		copy.add_child(start)
 	else:
@@ -512,6 +525,7 @@ func _start_create(slot: int) -> void:
 		return
 	selected_slot = slot
 	creation_role = "ENTRY"
+	creation_world_days = WorldTask.DAYS
 	creation_portrait = 0
 	status = ""
 	_show_view("CREATE")
@@ -625,7 +639,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	panel.add_child(loading_elapsed)
 	if new_world:
 		var step_panel := _panel(column)
-		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Жизнь мира · 14 игровых дней", "02  Living world · 14 game days"), _loading_text("03  Архив завершённых матчей", "03  Completed match archive"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
+		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Жизнь мира · %d игровых дней", "02  Living world · %d game days") % creation_world_days, _loading_text("03  Архив завершённых матчей", "03  Completed match archive"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
 			var step := _label(line, 15, MUTED, true)
 			step_panel.add_child(step)
 			loading_steps.append(step)
@@ -736,7 +750,7 @@ func _create_from_input() -> void:
 		_load_failed("World script could not be loaded." + _career_compile_diagnostic())
 		return
 	generation_task = WorldTask.new()
-	if generation_task.start(world, fresh) != OK:
+	if generation_task.start(world, fresh, creation_world_days) != OK:
 		generation_task = null
 		_load_failed("Unable to start world generation.")
 		return
