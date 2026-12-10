@@ -23,6 +23,12 @@ func _initialize() -> void:
 	assert(source.corner_radius_top_left==3 and source.border_width_top==1)
 	assert(hero.border_width_top==2 and stat.border_width_left==3)
 	assert(tab.border_color==orange and tab.border_width_bottom==2)
+	var implicit := StyleBoxFlat.new()
+	implicit.set_border_width_all(1)
+	implicit.border_width_left=4
+	var polished := Finish.card(implicit,cyan,true)
+	assert(polished.get_minimum_size()==implicit.get_minimum_size())
+	assert(polished.border_width_left==4)
 	var button := Button.new()
 	button.add_theme_stylebox_override("normal",source)
 	button.add_theme_stylebox_override("disabled",source)

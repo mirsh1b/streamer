@@ -19,6 +19,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Charts = preload("res://scripts/profile_charts.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const ORANGE := Color("#ff641d")
 const WHITE := Color("#ececee")
 const MUTED := Color("#a5a5a9")
@@ -39,7 +40,7 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	box.custom_minimum_size.x = minimum
 	var surface: StyleBoxFlat = ui._make_style(Color("#202124"),Color("#393a3f"),7)
 	if not heading.is_empty(): surface.border_width_left=2
-	box.add_theme_stylebox_override("panel",surface)
+	box.add_theme_stylebox_override("panel",SurfacePolish.card(surface,ORANGE,not heading.is_empty()))
 	parent.add_child(box)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
@@ -79,6 +80,8 @@ static func header(ui) -> void:
 	var profile := World.player_profile(c)
 	var banner := panel(ui,ui.page_container)
 	banner.name = "FaceitPortalBanner"
+	var frame := banner.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",SurfacePolish.card(ui._make_style(Color("#232027"),Color("#46362e"),6),ORANGE,true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	banner.add_child(row)

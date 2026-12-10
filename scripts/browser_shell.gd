@@ -43,6 +43,7 @@ const SITE_GROUPS := [
 	["Обновления","Updates",["cs-updates"]],
 	["Система","System",["settings"]]
 ]
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const BG := Color("#111923")
 const PANEL := Color("#202c39")
 const BORDER := Color("#344456")
@@ -296,7 +297,7 @@ static func tab_skin(active: bool, accent: Color, hover: bool=false) -> StyleBox
 	skin.set_border_width_all(0)
 	skin.border_width_bottom=3 if active else 1
 	skin.border_color=accent if active else Color("#293848")
-	return skin
+	return SurfacePolish.tab(skin,accent,active,hover)
 
 func _button(value: String, tip: String, action: Callable, selected: bool = false, button: Button = null) -> Button:
 	if button==null:

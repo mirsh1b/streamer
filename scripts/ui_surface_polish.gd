@@ -6,8 +6,10 @@ static func card(source: StyleBoxFlat, accent: Color, featured: bool = false) ->
 	skin.set_corner_radius_all(7)
 	skin.bg_color = source.bg_color.lerp(accent,0.035 if featured else 0.015)
 	skin.border_color = source.border_color.lerp(accent,0.43 if featured else 0.13)
-	skin.set_border_width_all(1)
-	skin.border_width_top = 2 if featured else 1
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		skin.set_content_margin(side,source.get_margin(side))
+		skin.set_border_width(side,maxi(1,source.get_border_width(side)))
+	skin.border_width_top = maxi(skin.border_width_top,2 if featured else 1)
 	skin.shadow_color = Color(0.0,0.0,0.0,0.20)
 	skin.shadow_size = 2
 	skin.shadow_offset = Vector2(0,1)
@@ -25,6 +27,8 @@ static func metric(source: StyleBoxFlat, accent: Color) -> StyleBoxFlat:
 static func tab(source: StyleBoxFlat, accent: Color, active: bool, hover: bool = false) -> StyleBoxFlat:
 	var skin := source.duplicate() as StyleBoxFlat
 	skin.set_corner_radius_all(5)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		skin.set_content_margin(side,source.get_margin(side))
 	skin.set_border_width_all(0)
 	skin.border_width_bottom = 2 if active else 1
 	if active:
@@ -45,5 +49,7 @@ static func button(control: Button) -> void:
 		if original==null: continue
 		var skin := original.duplicate() as StyleBoxFlat
 		skin.set_corner_radius_all(6)
+		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+			skin.set_content_margin(side,original.get_margin(side))
 		skin.border_width_bottom = maxi(skin.border_width_bottom,2 if state in ["normal","hover"] else 1)
 		control.add_theme_stylebox_override(state,skin)

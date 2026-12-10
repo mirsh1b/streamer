@@ -1,4 +1,5 @@
 extends RefCounted
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 
 # Original vector artwork, rendered once per category. No gameplay or external assets.
 static var _textures: Dictionary = {}
@@ -81,7 +82,7 @@ static func metric(ui, parent: Control, heading: String, value: String, accent: 
 	style.content_margin_right = 8
 	style.content_margin_top = 3
 	style.content_margin_bottom = 3
-	frame.add_theme_stylebox_override("panel",style)
+	frame.add_theme_stylebox_override("panel",SurfacePolish.metric(style,accent))
 	parent.add_child(frame)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",2)

@@ -1469,7 +1469,8 @@ func _build_training() -> void:
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
-	var card := CyberDesign.accent_card(self,parent,"","",CyberDesign.LINE)
+	var drill_tint := VisualKit.tint(category)
+	var card := CyberDesign.accent_card(self,parent,"","",drill_tint)
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
 	margin.add_theme_constant_override("margin_top",4)
@@ -1510,14 +1511,14 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	InterfaceUI.set_button_hint(button,blocked_reason,button.text+"\n"+_t(description))
 	button.custom_minimum_size = Vector2(102 if wide else 0,32)
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	CyberDesign.action(button,true)
+	CyberDesign.action(button,true,drill_tint)
 	var estimates := HBoxContainer.new()
 	estimates.add_theme_constant_override("separation",5)
 	estimates.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	estimates.size_flags_stretch_ratio=1.0
 	estimates.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	line.add_child(estimates)
-	VisualKit.metric(self,estimates,"≈ OVR","+%.3f"%float(forecast.get("gain",0.0)),CyberDesign.CYAN)
+	VisualKit.metric(self,estimates,"≈ OVR","+%.3f"%float(forecast.get("gain",0.0)),drill_tint)
 	VisualKit.metric(self,estimates,"≈ XP","%.2f"%float(forecast.get("units",0.0)),CyberDesign.WHITE)
 	line.add_child(button)
 

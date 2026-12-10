@@ -9,6 +9,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Assets = preload("res://scripts/visual_assets.gd")
+const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const BG := Color("#0d1018")
 const PANEL := Color("#171c27")
 const ALT := Color("#202634")
@@ -118,7 +119,7 @@ static func panel(parent: Control, title: String = "", edge: Color = LINE, fill:
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card := surface(fill, edge.lerp(VIOLET,0.18) if not title.is_empty() else edge, pad)
 	if not title.is_empty(): card.border_width_left=2
-	p.add_theme_stylebox_override("panel", card)
+	p.add_theme_stylebox_override("panel", SurfacePolish.card(card,ORANGE if edge==ORANGE else VIOLET,edge==ORANGE))
 	parent.add_child(p)
 	var c := column(p, 8)
 	if not title.is_empty():
@@ -177,7 +178,7 @@ static func metric(parent: Control, caption: String, value: String, tint: Color 
 	var ink := VIOLET if tint==WHITE else tint
 	var skin := surface(Color("#1c2230").lerp(ink,0.045),ink.darkened(0.65),8)
 	skin.border_width_top = 2
-	frame.add_theme_stylebox_override("panel",skin)
+	frame.add_theme_stylebox_override("panel",SurfacePolish.metric(skin,ink))
 	parent.add_child(frame)
 	var c := column(frame,2)
 	var title := label(caption,12,MUTED,true)
