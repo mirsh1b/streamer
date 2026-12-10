@@ -7,6 +7,7 @@ const Sessions = preload("res://scripts/party_sessions.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
+const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
@@ -149,7 +150,7 @@ static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
 	portrait_style.content_margin_bottom=2
 	portrait.add_theme_stylebox_override("panel",portrait_style)
 	row.add_child(portrait)
-	portrait.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(44,44)))
+	portrait.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),44))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(info)
@@ -265,7 +266,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 		if id!="you" and (id in s["blocked"] or id in s["muted"]): continue
 		var row := HBoxContainer.new()
 		history.add_child(row)
-		row.add_child(Art.view(Art.avatar("link_player" if id=="you" else id),Vector2(38,38)))
+		row.add_child(LinkVisuals.avatar(Art.avatar("link_player" if id=="you" else id),38))
 		var bubble := panel(row,Color("#193039") if id=="you" else Color("#202636"))
 		var at := int(msg.get("at",0))
 		label(bubble,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],14,CYAN if id=="you" else PURPLE)
@@ -291,6 +292,9 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 		if Channels.post(ui.career,group,input.text): ui._save_faceit_social()
 	var send := button(ui,composer,"➤",submit,PURPLE,true)
 	send.name="LinkPublicSend"
+	send.text=""
+	send.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	LinkVisuals.decorate(send,"SEND",Color("#e0cfff"),24)
 	send.size_flags_horizontal=Control.SIZE_SHRINK_END
 	send.custom_minimum_size=Vector2(52,42)
 	send.disabled=not input.editable or input.text.strip_edges().is_empty()
@@ -302,7 +306,7 @@ static func identity(ui, parent: Control) -> void:
 	card.name="LinkIdentityPanel"
 	var s := Channels.state(ui.career)
 	label(card,loc(ui,"ПРОФИЛЬ LINK","LINK PROFILE"),24,PURPLE)
-	card.add_child(Art.view(Art.avatar("link_player"),Vector2(80,80)))
+	card.add_child(LinkVisuals.avatar(Art.avatar("link_player"),80))
 	label(card,loc(ui,"Отдельная публичная личность","Independent public identity"),19)
 	label(card,loc(ui,"Имя и публичные сообщества LINK хранятся отдельно от аккаунтов FACEIT. Личные диалоги и приглашения пока используют текущий FACEIT-профиль.","LINK name and public communities are stored separately from FACEIT accounts. Private messages and party invitations still use the current FACEIT profile."),14,MUTED)
 	var edit := LineEdit.new()
