@@ -5,6 +5,7 @@ const Portraits = preload("res://scripts/player_portraits.gd")
 signal save_finished(path: String, success: bool)
 const RETRY_DELAY_MS := 3000
 const Codec = preload("res://scripts/career_save_codec.gd")
+const SlotArtifacts = preload("res://scripts/save_slot_artifacts.gd")
 var _failed_saves: Dictionary = {}
 
 # No gameplay preloads: the save browser must survive failed career compilation.
@@ -575,20 +576,10 @@ func delete_slot(slot: int) -> bool:
 				return false
 			file.store_string("1")
 			file.close()
-	# Explicit slot deletion also removes that slot's catalog migration snapshots;
-	# never reuse a previous occupant's backup when the slot is recreated.
+	# Explicit deletion must never leave a previous occupant's migration backup.
 	var absolute := ProjectSettings.globalize_path(path)
-	var directory := DirAccess.open(absolute.get_base_dir())
-	if directory!=null:
-		var prefix := absolute.get_file()+".pre_roster_"
-		for name in directory.get_files():
-			if name.begins_with(prefix) and (name.ends_with(".bak") or name.ends_with(".bak.tmp")):
-				if directory.remove(name)!=OK: return false
-	for suffix in [".browser.json.tmp", ".browser.json", ".pre_faceit_v5.bak.tmp", ".pre_faceit_v5.bak", ".pre_roles_v3.bak.tmp", ".pre_roles_v3.bak", ".pre_identity_uid_v1.bak.tmp", ".pre_identity_uid_v1.bak", ".pre_compression.bak.tmp", ".pre_compression.bak", ".bak", ".tmp", ""]:
-		var target := ProjectSettings.globalize_path(path + str(suffix))
-		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
-			return false
-	return true
+	_verified_primary_digests.erase(absolute)
+	return SlotArtifacts.remove(absolute)
 
 
 func leave_slot() -> void:

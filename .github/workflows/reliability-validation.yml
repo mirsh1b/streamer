@@ -47,6 +47,9 @@ jobs:
           mkdir -p test-output
           godot --headless --path . --editor --import --quit 2>&1 | tee test-output/reliability-import.log
           timeout 45s godot --headless --path . --script res://tests/reliability_patch_test.gd 2>&1 | tee test-output/reliability-save.log
+          timeout 45s godot --headless --path . --script res://tests/save_slot_artifacts_test.gd 2>&1 | tee test-output/reliability-slot-cleanup.log
+          grep -F 'PASS: explicit slot cleanup' test-output/reliability-slot-cleanup.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/reliability-slot-cleanup.log; then exit 1; fi
           timeout 45s godot --headless --path . --script res://tests/paged_list_test.gd 2>&1 | tee test-output/reliability-pagination.log
           timeout 90s godot --headless --path . --script res://tests/late_career_storage_test.gd 2>&1 | tee test-output/reliability-ten-year.log
           grep -F 'PASS pagination' test-output/reliability-pagination.log
