@@ -1,4 +1,6 @@
 extends RefCounted
+
+const UISizes = preload("res://scripts/interface_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
@@ -37,7 +39,7 @@ static func platform_theme() -> Theme:
 	if cached_theme!=null:
 		return cached_theme
 	var t := Theme.new()
-	t.default_font_size = 14
+	t.default_font_size = UISizes.FONT_BODY
 	SharedSkin.apply_control_skin(t,BG,ALT,EDGE,PURPLE,WHITE,MUTED)
 	for kind in ["Button","OptionButton"]:
 		t.set_stylebox("normal",kind,style(ALT))
@@ -94,7 +96,7 @@ static func action(parent: Control, title: String, callback: Callable, key: Stri
 	var b := Button.new()
 	b.name = key if not key.is_empty() else "Action"
 	b.text = title
-	b.custom_minimum_size.y = 34
+	b.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	b.clip_text = true
 	b.tooltip_text = title
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -279,7 +281,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	control.add_child(readiness)
 	var gains := label("",13,GREEN,true)
 	gains.name = "DMGains"
-	gains.custom_minimum_size.y = 36
+	gains.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	control.add_child(gains)
 	var notice := label(str(ui.dm_notice),12,MUTED,true)
 	notice.name = "DMNotice"
