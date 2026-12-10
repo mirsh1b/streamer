@@ -2,6 +2,8 @@ extends RefCounted
 const Rules = preload("res://scripts/faceit_rules.gd")
 # Official FACEIT CS2 boundaries stay in Rules. Extended ranks are display-only.
 const EXTENDED_MAX := [2150,2385,2620,2855,3000,3235,3470,3705,3940,4175]
+const MIN_DISPLAY_SIZE := 26.0
+const ASSET_SIZE := 96
 static var _icons: Dictionary = {}
 const DIGITS := ["abcdef","bc","abged","abgcd","fgbc","afgcd","afgecd","abc","abcdefg","abfgcd"]
 
@@ -25,6 +27,15 @@ static func texture(elo: int) -> Texture2D:
 			icon=ImageTexture.create_from_image(raw)
 	if icon==null:
 		icon=_fallback(n)
+	# Cache a single high-resolution texture per rank with mipmaps for small UI sizes.
+	var pixels := icon.get_image()
+	if pixels!=null and not pixels.is_empty():
+		if pixels.is_compressed(): pixels.decompress()
+		if not pixels.is_compressed():
+			if pixels.get_width()!=ASSET_SIZE or pixels.get_height()!=ASSET_SIZE:
+				pixels.resize(ASSET_SIZE,ASSET_SIZE,Image.INTERPOLATE_LANCZOS)
+			if not pixels.has_mipmaps(): pixels.generate_mipmaps()
+			icon = ImageTexture.create_from_image(pixels)
 	_icons[n]=icon
 	return icon
 
@@ -67,9 +78,11 @@ static func make(elo: int,ru: bool,size: float=20.0,rank: int=0) -> TextureRect:
 	var badge := TextureRect.new()
 	badge.name="FaceitLevelBadge"
 	badge.texture=texture(elo)
+	badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	badge.custom_minimum_size=Vector2(size,size)
+	var display_size := maxf(size,MIN_DISPLAY_SIZE)
+	badge.custom_minimum_size=Vector2(display_size,display_size)
 	badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	badge.mouse_filter=Control.MOUSE_FILTER_PASS
 	badge.tooltip_text=description(elo,ru,rank)
@@ -89,6 +102,6 @@ static func attach(parent: Control,child: Control,elo: int,ru: bool,width: float
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(row)
 	row.add_child(make(elo,ru,size,rank))
-	child.custom_minimum_size.x=maxf(0.0,width-size-3.0)
+	child.custom_minimum_size.x=maxf(0.0,width-maxf(size,MIN_DISPLAY_SIZE)-3.0)
 	child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(child)

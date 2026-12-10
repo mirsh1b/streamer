@@ -4,7 +4,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const WIDTHS := [52,30,30,30,43]
-const ROW_HEIGHT := 30
+const ROW_HEIGHT := 32
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -145,11 +145,11 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		pad.add_theme_constant_override("margin_right",0)
 		var row := _row(pad)
 		if int(elo["elo"])>0:
-			var icon := Badge.make(int(elo["elo"]),ui.ui_language=="ru",20)
+			var icon := Badge.make(int(elo["elo"]),ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE)
 			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			row.add_child(icon)
 		else:
-			_label(row,"—",20,Design.MUTED,11)
+			_label(row,"—",Badge.MIN_DISPLAY_SIZE,Design.MUTED,11)
 		var name := _label(row,("★ " if selected else "")+shown_name,86,tint,13)
 		name.name="NewsMatchNickname"
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
