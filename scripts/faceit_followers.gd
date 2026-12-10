@@ -53,11 +53,16 @@ static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
 	if wanted.is_empty(): return {}
 	var entries := _rank_entries(c)
 	var targets := {}
-	for entry in entries:
+	# Pack Elo while locating the requested identities; no repeated dictionary
+	# scan for strictly higher Elo. Keep the existing duplicate-ID fallback.
+	var elos := PackedInt64Array()
+	if wanted.size()>1: elos.resize(entries.size())
+	for i in range(entries.size()):
+		var entry: Dictionary = entries[i]
 		var id := str(entry["id"])
+		if not elos.is_empty(): elos[i]=int(entry["elo"])
 		if not wanted.has(id): continue
 		if targets.has(id):
-			# Malformed legacy duplicates retain the exact full-sort semantics.
 			var all := ranks(c)
 			var fallback := {}
 			for key in wanted:
@@ -65,13 +70,29 @@ static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
 			return fallback
 		targets[id]=int(entry["elo"])
 	var out := {}
+	if targets.is_empty(): return out
+	# The original early exit is faster for a lone below-cutoff candidate.
+	if targets.size()==1:
+		for id in targets:
+			var elo := int(targets[id])
+			var rank := 1
+			for entry in entries:
+				var other := int(entry["elo"])
+				if other>elo or (other==elo and str(entry["id"])<str(id)):
+					rank+=1
+					if rank>TOP_LIMIT: break
+			if rank<=TOP_LIMIT: out[id]=rank
+		return out
+	elos.sort()
 	for id in targets:
 		var elo := int(targets[id])
-		var rank := 1
-		for entry in entries:
-			var other := int(entry["elo"])
-			if other>elo or (other==elo and str(entry["id"])<str(id)):
-				rank+=1
+		var upper := elos.bsearch(elo,false)
+		var rank := 1+elos.size()-upper
+		if rank>TOP_LIMIT: continue
+		# Only a visible tie requires the original lexicographic ID comparison.
+		if upper-elos.bsearch(elo,true)>1:
+			for entry in entries:
+				if int(entry["elo"])==elo and str(entry["id"])<str(id): rank+=1
 				if rank>TOP_LIMIT: break
 		if rank<=TOP_LIMIT: out[id]=rank
 	return out

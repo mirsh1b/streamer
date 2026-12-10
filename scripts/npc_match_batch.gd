@@ -51,7 +51,9 @@ func _execute(index: int) -> void:
 		_peak_workers = maxi(_peak_workers,_active_workers)
 		_thread_ids[OS.get_thread_caller_id()] = true
 		_lock.unlock()
-	var item: Dictionary = _jobs[index].duplicate(true)
+	# job() already freezes combat inputs. start_match() takes the one owned
+	# deep lobby snapshot before any mutation; do not copy it a second time.
+	var item: Dictionary = _jobs[index]
 	var sim = _engine.new()
 	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
 	if not _valid_result(result):
@@ -60,7 +62,7 @@ func _execute(index: int) -> void:
 			_active_workers -= 1
 			_lock.unlock()
 		return
-	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{}),"party_groups":item["lobby"].get("party_groups",[])}}
+	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{}),"party_groups":result.get("lobby",{}).get("party_groups",[])}}
 	output["overtime_rules_version"] = int(result["overtime_rules_version"])
 	if result.has("cs_meta_version"): output["cs_meta_version"]=int(result["cs_meta_version"])
 	if not _detailed: output["round_order"]=Snapshot.round_order(result)

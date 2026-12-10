@@ -20,6 +20,9 @@ on:
       - 'scripts/player_form.gd'
       - 'tests/npc_activity_test.gd'
       - 'tests/live_faceit_test.gd'
+      - 'scripts/npc_match_batch.gd'
+      - 'scripts/faceit_followers.gd'
+      - 'tests/parallel_settlement_exact_test.gd'
       - 'tests/faceit_rules_test.gd'
       - 'tests/friendship_test.gd'
       - 'scripts/career_network.gd'
@@ -48,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [npc_activity_test, live_faceit_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, friendship_history_test, career_network_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test, qa_alias_selection, match_balance_archive_test]
+        test: [npc_activity_test, live_faceit_test, parallel_settlement_exact_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, friendship_history_test, career_network_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test, qa_alias_selection, match_balance_archive_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2

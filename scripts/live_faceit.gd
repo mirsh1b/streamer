@@ -21,12 +21,25 @@ const RoundBatch = preload("res://scripts/npc_match_batch.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
 var parallel_rounds := true
+var round_worker_limit := 0
 var simulators: Dictionary = {}
 
 # Only independent, already initialized engines enter the worker pool. No
 # scene, career, shared queue or persisted room is touched by these tasks.
 # Join synchronously before publishing/settling, so UI cannot read live engines
 # while they are being mutated. Settlement always keeps original room order.
+# Retain the proven group size/threshold. A malformed restored snapshot may
+# contain duplicate room IDs, which alias a Simulator. Fall back to the exact
+# serial path rather than advancing one engine on two workers.
+static func _round_group_size(games: Array, workers: int) -> int:
+	if workers<=1 or games.size()<MIN_PARALLEL_ROOMS: return 1
+	var seen := {}
+	for game in games:
+		var id := str(game["id"])
+		if seen.has(id): return 1
+		seen[id]=true
+	return ROUND_GROUP_SIZE
+
 func _play_round_group(engines: Array, workers: int) -> void:
 	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS:
 		var play := func(i: int):
@@ -335,19 +348,22 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var active: Array = s["active"]
 		var recent: Array = s["recent"]
 		var round_games := active.duplicate()
-		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1))) if parallel_rounds and OS.get_thread_caller_id()==OS.get_main_thread_id() else 1
-		var group_size := ROUND_GROUP_SIZE if workers>1 and round_games.size()>=MIN_PARALLEL_ROOMS else 1
+		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and OS.get_thread_caller_id()==OS.get_main_thread_id() else 1
+		var group_size := _round_group_size(round_games,workers)
 		for offset in range(0,round_games.size(),group_size):
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
-			var group := round_games.slice(offset,offset+group_size)
+			var last := mini(offset+group_size,round_games.size())
 			var engines: Array = []
-			for game in group: engines.append(engine(game))
-			_play_round_group(engines,workers)
-			for index in range(group.size()):
-				var game: Dictionary = group[index]
-				var match_engine: Simulator = engines[index]
+			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
+				for i in range(offset,last): engines.append(engine(round_games[i]))
+				_play_round_group(engines,workers)
+			# No room slice or populated engine array is needed on the serial path.
+			for index in range(offset,last):
+				var game: Dictionary = round_games[index]
+				var match_engine: Simulator = engine(game) if engines.is_empty() else engines[index-offset]
+				if engines.is_empty() and not match_engine.finished: match_engine.play_round()
 				game["rounds"] = match_engine.result["rounds"].size()
 				if match_engine.finished:
 					var ended := start+elapsed
