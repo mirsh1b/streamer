@@ -29,7 +29,7 @@ func _run() -> void:
 		assert(texture.get_image().has_mipmaps())
 		assert(Badge.texture(elo)==texture,"One cached texture per level")
 		var sample := Badge.make(elo,true,20.0)
-		assert(sample.custom_minimum_size==Vector2(39,39))
+		assert(sample.custom_minimum_size==Vector2(31,31))
 		assert(sample.texture_filter==CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 		sample.free()
 	assert(Badge.level(99999)==20 and Rules.level(99999)==10)
@@ -72,7 +72,7 @@ func _run() -> void:
 		var badge:=rows[i].find_child("FaceitLevelBadge",true,false) as TextureRect
 		assert(badge!=null and int(badge.get_meta("elo"))==values[i])
 		assert(int(badge.get_meta("level"))==Badge.level(values[i]))
-		assert(badge.size.x>=39 and badge.size.y>=39)
+		assert(badge.size.x>=31 and badge.size.y>=31)
 		assert(str(cells[i][0].text).contains(str(values[i])))
 		assert(rows[i].is_ancestor_of(cells[i][0]))
 		assert(not badge.get_global_rect().intersects(cells[i][0].get_global_rect()))

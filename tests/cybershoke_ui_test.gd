@@ -68,7 +68,7 @@ func _run() -> void:
 	var last := board.get_root().get_child(19)
 	assert(last.get_text(1)=="1000")
 	assert(last.get_icon(0).get_size()==Vector2(144,144))
-	assert(last.get_icon_max_width(0)==30)
+	assert(last.get_icon_max_width(0)==24)
 	board.scroll_to_item(last,true)
 	await process_frame
 	await process_frame

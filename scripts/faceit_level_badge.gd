@@ -2,11 +2,11 @@ extends RefCounted
 const Rules = preload("res://scripts/faceit_rules.gd")
 # Official FACEIT CS2 boundaries stay in Rules. Extended ranks are display-only.
 const EXTENDED_MAX := [2150,2385,2620,2855,3000,3235,3470,3705,3940,4175]
-const MIN_DISPLAY_SIZE := 39.0
+const MIN_DISPLAY_SIZE := 31.0
 const ASSET_SIZE := 144
-const PROFILE_SIZE := 45.0
-const MARKET_SIZE := 48.0
-const DM_SIZE := 30
+const PROFILE_SIZE := 36.0
+const MARKET_SIZE := 38.0
+const DM_SIZE := 24
 static var _icons: Dictionary = {}
 const DIGITS := ["abcdef","bc","abged","abgcd","fgbc","afgcd","afgecd","abc","abcdefg","abfgcd"]
 
