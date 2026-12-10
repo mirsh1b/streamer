@@ -644,13 +644,15 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		var title := label(_group_name(ui,key),14)
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(title)
-		var value := label("%d / %d · %s K/D"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)],14,GREEN if int(pair[0])>=int(pair[1]) and n>0 else PURPLE)
+		var tint := MUTED if n<60 else (GREEN if int(pair[0])>=int(pair[1]) else Color("#e8a579"))
+		var value := label("%d / %d · %s K/D"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)],14,tint)
 		value.custom_minimum_size.x=190
 		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(value)
 		var bar := ProgressBar.new()
 		bar.max_value=100
 		bar.value=100.0*float(pair[0])/maxi(1,n)
+		bar.tooltip_text=localize(ui,"Доля выигранных очных перестрелок: %.1f%%","Share of direct duels won: %.1f%%")%bar.value if n>0 else localize(ui,"Нет измерений","No samples")
 		bar.show_percentage=false
 		bar.custom_minimum_size.y=7
 		box.add_child(bar)
@@ -680,8 +682,12 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	rival_box.add_child(title)
 	var score := label("",25,WHITE,true)
 	rival_box.add_child(score)
-	var trend := label("",14,GREEN,true)
+	var trend := label("",14,MUTED,true)
+	trend.name="DMRivalTrend"
 	rival_box.add_child(trend)
+	var detail := label("",14,MUTED,true)
+	detail.name="DMRivalDelta"
+	rival_box.add_child(detail)
 	var render := func(i: int):
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
@@ -689,10 +695,17 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
 		score.text="%d : %d  ·  %s K/D"%[int(r["k"]),int(r["d"]),DuelStats.kd([r["k"],r["d"]])]
 		trend.text=localize(ui,"Совместных тренировок: %d","Shared sessions: %d")%int(r["meetings"])
+		detail.add_theme_color_override("font_color",MUTED)
 		if int(r["meetings"])>=10:
-			trend.text+="\n"+localize(ui,"Первые 5 / последние 5: ","First 5 / last 5: ")+DuelStats.kd(DuelStats.sample_sum(r["early"]))+" → "+DuelStats.kd(DuelStats.sample_sum(r["recent"]))
+			var first := DuelStats.sample_sum(r["early"])
+			var recent := DuelStats.sample_sum(r["recent"])
+			var before := float(first[0])/maxi(1,int(first[0])+int(first[1]))
+			var after := float(recent[0])/maxi(1,int(recent[0])+int(recent[1]))
+			detail.text=localize(ui,"Первые 5 / последние 5: ","First 5 / last 5: ")+DuelStats.kd(first)+" → "+DuelStats.kd(recent)
+			if not is_equal_approx(before,after):
+				detail.add_theme_color_override("font_color",GREEN if after>before else Color("#e8a579"))
 		else:
-			trend.text+="\n"+localize(ui,"Динамика появится после 10 встреч.","Trend unlocks after ten meetings.")
+			detail.text=localize(ui,"Динамика появится после 10 встреч.","Trend unlocks after ten meetings.")
 	var fill := func(query: String):
 		picker.clear()
 		for id in ids:
@@ -701,13 +714,15 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			picker.add_item("%s · %d"%[r["name"],r["meetings"]])
 			picker.set_item_metadata(picker.item_count-1,id)
 			if picker.item_count>=60: break
+		picker.disabled=picker.item_count==0
 		if picker.item_count>0:
 			picker.select(0)
 			render.call(0)
 		else:
-			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet")
+			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet") if ids.is_empty() else localize(ui,"Соперник не найден","No matching opponent")
 			score.text="—"
-			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.")
+			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.") if ids.is_empty() else localize(ui,"Попробуйте другой никнейм.","Try another nickname.")
+			detail.text=""
 	search.text_changed.connect(fill)
 	picker.item_selected.connect(render)
 	fill.call("")

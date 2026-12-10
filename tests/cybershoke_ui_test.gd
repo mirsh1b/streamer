@@ -142,6 +142,70 @@ func _run() -> void:
 	assert(body.find_child("DMRivalries",true,false)!=null)
 	assert(DM.opponent_analysis(c).get("ALL",[0,0])==[DM.personal(c)["k"],DM.personal(c)["d"]])
 	await _snap("dm-analytics")
+	# Controlled repeated roster; scores and all encounters are produced by
+	# the real engine, not injected into the analytics or UI.
+	var repeated_roster: Array = []
+	for person in c["faceit_players"]:
+		if not bool(person.get("retired",false)) and int(person.get("elo",0))>=1000 and int(person.get("elo",0))<=2200:
+			repeated_roster.append(person)
+		if repeated_roster.size()==6: break
+	assert(repeated_roster.size()==6)
+	var start_day := int(c["day"])
+	for session in range(12):
+		c["day"] = start_day+session+1
+		Calendar.state(c)["minute"] = 600
+		Calendar.state(c)["energy"] = 100
+		Form.ensure(c)["fatigue"] = 0.0
+		Form.ensure(c)["strain"] = 0.0
+		var repeated_rows := []
+		for person in repeated_roster:
+			Form.ensure(person)["fatigue"] = 0.0
+			repeated_rows.append(DM.row(person,"AWP"))
+		var state := DM.state(c)
+		state["servers"][0]["rows"] = repeated_rows
+		state["servers"][0]["last"] = DM.stamp(c)
+		assert(DM.join(c,0,"AK-47","TAP"))
+		for step in range(10):
+			assert(DM.train_step(c))
+			DM._simulate(c,0,3,DM.stamp(c)+3)
+			Calendar.state(c)["minute"] += 3
+		DM.finish(c)
+	var rival_id := ""
+	for id in DM.rivalries(c):
+		if int(DM.rivalries(c)[id].get("meetings",0))>=10:
+			rival_id=str(id)
+			break
+	assert(not rival_id.is_empty())
+	var rival: Dictionary=DM.rivalries(c)[rival_id]
+	game.call("_dm_tab","ANALYTICS")
+	await process_frame
+	var rival_search := body.find_child("DMRivalSearch",true,false) as LineEdit
+	var rival_picker := body.find_child("DMRivalPicker",true,false) as OptionButton
+	rival_search.text=str(rival["name"])
+	rival_search.text_changed.emit(rival_search.text)
+	assert(rival_picker.item_count>=1)
+	var found := -1
+	for i in range(rival_picker.item_count):
+		if str(rival_picker.get_item_metadata(i))==rival_id: found=i
+	assert(found>=0)
+	rival_picker.select(found)
+	rival_picker.item_selected.emit(found)
+	var delta := body.find_child("DMRivalDelta",true,false) as Label
+	assert(delta.text.contains("→"))
+	var stats := preload("res://scripts/dm_duel_stats.gd")
+	var first := stats.sample_sum(rival["early"])
+	var recent := stats.sample_sum(rival["recent"])
+	var before := float(first[0])/maxi(1,int(first[0])+int(first[1]))
+	var after := float(recent[0])/maxi(1,int(recent[0])+int(recent[1]))
+	if not is_equal_approx(before,after):
+		assert(delta.get_theme_color("font_color")== (Color("#77dc9c") if after>before else Color("#e8a579")))
+	await _snap("dm-rivalry-populated")
+	rival_search.text_changed.emit("no_such_opponent_735_")
+	assert(rival_picker.disabled and delta.text.is_empty())
+	rival_search.text_changed.emit("")
+	assert(not rival_picker.disabled)
+	print("RIVAL_UI ",JSON.stringify(rival))
+	print("PASS: populated rival selection after 12 measured repeat sessions")
 	print("PASS: actual CYBERSHOKE tabs, filters and training session")
 	game.queue_free()
 	await process_frame
