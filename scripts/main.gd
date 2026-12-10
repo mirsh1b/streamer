@@ -5015,7 +5015,7 @@ func _faceit_set_avatar(choice: int) -> void:
 		_show_page("PROFILE" if active_page=="PROFILE" else "FACEIT")
 
 
-func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
+func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	faceit_login_required = logged_out
 	SharedQueue.release_human(career)
 	clock_running = false
@@ -5043,11 +5043,16 @@ func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
 	ladder_page = 0
 	stats_page = 0
 	section_preferences["FACEIT_HOME"] = "QUEUE"
-	FaceitRules.social(career)
-	FaceitRules.sync_season(career)
+	if FaceitAccounts.has_account(career):
+		FaceitRules.social(career)
+		FaceitRules.sync_season(career)
 	match_status = ""
-	social_notice = notice
+	social_notice = ""
 	faceit_tab = "ACCOUNTS" if logged_out else "PLAY"
+
+func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
+	_reset_faceit_account_view(logged_out)
+	social_notice = notice
 	_show_page("FACEIT")
 
 

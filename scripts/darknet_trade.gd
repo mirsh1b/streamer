@@ -172,6 +172,7 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	p["faceit_account_created"]=a["created"]
 	p["faceit_avatar_seed"]=str(a.get("avatar_seed",a["uid"]))
 	p["faceit_avatar_choice"]=int(a.get("avatar_choice",-1))
+	p["faceit_avatar_portrait"]=int(a.get("avatar_portrait",-1))
 	p.erase("faceit_social")
 	p.erase("faceit_result_totals")
 	p.erase("faceit_detailed_stats")
@@ -193,6 +194,8 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		var account: Dictionary=s["own"][slot]
 		a["avatar_seed"]=str(account.get("avatar_seed","you:"+str(c.get("player_name","ROOKIE"))+":"+slot))
 		a["avatar_choice"]=int(account.get("avatar_choice",-1))
+		var portraits=load("res://scripts/player_portraits.gd")
+		a["avatar_portrait"]=int(account.get("avatar_portrait",portraits.choice(c) if not account.has("avatar_seed") and int(a["avatar_choice"])<0 else -1))
 		s["own"].erase(slot)
 		if s["active"]==slot:
 			s["active"]=""
@@ -213,17 +216,20 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		var account: Dictionary=s["npc"][slot]
 		a["avatar_seed"]=str(account.get("avatar_seed",slot))
 		a["avatar_choice"]=int(account.get("avatar_choice",-1))
+		a["avatar_portrait"]=int(account.get("avatar_portrait",-1))
 		s["npc"].erase(slot)
 		return
 	var p:=person(c,owner)
 	a["avatar_seed"]=str(p.get("faceit_avatar_seed",owner))
 	a["avatar_choice"]=int(p.get("faceit_avatar_choice",-1))
+	a["avatar_portrait"]=int(p.get("faceit_avatar_portrait",-1))
 	var others:=Accounts.aliases_for(c,owner)
 	if not others.is_empty():
 		var other: Dictionary=others[0]
 		var promoted:=find(c,owner,str(other.get("account_uid",other["id"])))
 		promoted["avatar_seed"]=str(other.get("avatar_seed",other["id"]))
 		promoted["avatar_choice"]=int(other.get("avatar_choice",-1))
+		promoted["avatar_portrait"]=int(other.get("avatar_portrait",-1))
 		followers.move_account(c,str(other["id"]),owner)
 		_install_primary(p,promoted)
 		s["npc"].erase(other["id"])
@@ -237,6 +243,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p.erase("faceit_social")
 		p.erase("faceit_avatar_seed")
 		p.erase("faceit_avatar_choice")
+		p.erase("faceit_avatar_portrait")
 		p["elo"]=650 # compatibility placeholder, never enters ranked play
 		p["matches"]=0
 		p["history"]=[]
@@ -253,7 +260,7 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 			slot="alt_%d"%serial
 		s["next_alt_serial"]=serial+1
 		var empty: bool=s["own"].is_empty()
-		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"data":a["data"].duplicate(true)}
+		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"avatar_portrait":int(a.get("avatar_portrait",-1)),"data":a["data"].duplicate(true)}
 		move_account_graph(c,a,"you:"+slot)
 		if empty:
 			var data:=Accounts._fresh()
@@ -277,7 +284,7 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 		id=prefix+str(serial)
 	serials[owner]=serial+1
 	var data: Dictionary=a["data"]
-	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true),"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1))}
+	s["npc"][id]={"id":id,"owner":owner,"account_uid":a["uid"],"name":a["name"],"created":a["created"],"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[]).duplicate(true),"peak_elo":int(data.get("peak_elo",650)),"faceit_account_payload":data.duplicate(true),"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"avatar_portrait":int(a.get("avatar_portrait",-1))}
 	move_account_graph(c,a,id)
 
 static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:

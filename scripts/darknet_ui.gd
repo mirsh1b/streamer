@@ -382,10 +382,15 @@ func _confirm_buy(lot: String,price: int,nickname: String) -> void:
 
 func _trade(kind: String,uid: String,price: int,confirmed: bool=false) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var old_slot:=Accounts.active_id(c)
+	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver:=host.get_node_or_null("/root/SaveManager")
 	var ok:=saver!=null and Trade.action(c,kind,uid,price,Callable(saver,"stage_career"),confirmed)
 	notice=trn("Операция выполнена.","Operation completed.") if ok else trn("Операция отклонена: проверь деньги, слот, статус объявления и сохранение.","Operation rejected: check funds, slot, listing status and save.")
-	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	if ok:
+		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
+			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
+		if host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
 func _own_picker(parent: Control, owned: Array) -> Dictionary:
@@ -459,22 +464,32 @@ func _sell() -> void:
 
 func _service_action(kind: String, token: String = "") -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var old_slot:=Accounts.active_id(c)
+	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
 	if kind in ["bid","bid_flexible"]: notice=trn("Заказ получен.","Contract awarded.") if ok else trn("Заявка не прошла: конкуренция, тариф или ограничения аккаунта.","Bid unsuccessful: competition, rate or account restrictions.")
 	if kind=="invite_duo":
 		notice=trn("Напарник согласился. Пригласи его в FACEIT перед матчем.","Partner accepted. Invite them in FACEIT before a match.") if ok else trn("Исполнитель не согласился или сейчас недоступен.","Executor declined or is unavailable.")
-	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	if ok:
+		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
+			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
+		if host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
 func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: int=100,manual: bool=true,expected: Dictionary={}) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var old_slot:=Accounts.active_id(c)
+	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver:=host.get_node_or_null("/root/SaveManager")
 	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,manual,expected)
 	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
 	if kind=="choose" and not ok: notice=trn("Условия или доступность исполнителя изменились. Проверь обновлённые предложения.","Terms or availability changed. Review the refreshed bids.")
-	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
+	if ok:
+		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
+			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
+		if host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
 func _confirm_contract_close(customer: bool) -> void:

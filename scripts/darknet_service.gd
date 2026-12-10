@@ -425,6 +425,7 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 	meta.erase("locked")
 	meta["avatar_seed"]=str(a.get("avatar_seed",meta.get("avatar_seed",a["uid"])))
 	meta["avatar_choice"]=int(a.get("avatar_choice",meta.get("avatar_choice",-1)))
+	meta["avatar_portrait"]=int(a.get("avatar_portrait",meta.get("avatar_portrait",-1)))
 	Trade.move_account_graph(c,a,"you:"+slot)
 	var empty: bool=ac["own"].is_empty()
 	ac["own"][slot]=meta

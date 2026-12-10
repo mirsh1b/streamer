@@ -111,6 +111,7 @@ static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	var p := contact_profile(c, id)
 	if id == "you" or p.is_empty():
 		return "PLAYER NOT FOUND"
+	if bool(Accounts.owner(c,id).get("faceit_no_account",false)): return "NO FACEIT ACCOUNT"
 	if _blocked(s, id) or id in s["muted"]:
 		return "COMMUNICATION RESTRICTED"
 	if id in s["friends"]:
@@ -479,6 +480,7 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 	var person := Accounts.owner(c,id)
 	if person.is_empty():
 		return "OFFLINE"
+	if bool(person.get("faceit_no_account",false)): return "OFFLINE"
 	if person.has("retired_day") or c.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(id)):
 		return "RETIRED"
 	if Moderation.banned(c,id,day):
@@ -522,7 +524,7 @@ static func availability_reason(c: Dictionary, id: String) -> String:
 	return "" if status in ["ONLINE",SharedQueue.STATUS] else status
 
 static func can_message(c: Dictionary,id: String) -> bool:
-	return Accounts.signed_in(c) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
+	return Accounts.signed_in(c) and not bool(Accounts.owner(c,id).get("faceit_no_account",false)) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
 
 static func message_suggestions(c: Dictionary,id: String,language: String,party: Array = []) -> Array:
 	if not can_message(c,id):

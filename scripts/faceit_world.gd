@@ -841,9 +841,13 @@ static func npc_party(career: Dictionary, id: String) -> Array:
 
 static func npc_friends(career: Dictionary, id: String) -> Array:
 	var by_id := Life.index(career)
+	if id.begins_with("npc_alt_"):
+		var account:=Accounts.alias_record(career,id)
+		return account.get("faceit_account_payload",{}).get("faceit_social",{}).get("friends",[]).duplicate()
 	if not by_id.has(id):
 		return []
 	var p: Dictionary = by_id[id]
+	if bool(p.get("faceit_no_account",false)): return []
 	var social: Dictionary=p.get("faceit_account_payload",{}).get("faceit_social",p.get("faceit_social",{}))
 	if bool(social.get("friendship_v2",false)): return social.get("friends",[]).duplicate()
 	var out: Array = []

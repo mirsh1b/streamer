@@ -210,14 +210,22 @@ static func account_avatar(c: Dictionary, id: String, account_id: String = "") -
 	if id!="you":
 		var accounts=load("res://scripts/faceit_accounts.gd")
 		var row: Dictionary=accounts.alias_record(c,id) if id.begins_with("npc_alt_") else accounts.owner(c,id)
-		return avatar(str(row.get("avatar_seed",row.get("faceit_avatar_seed",id))),int(row.get("avatar_choice",row.get("faceit_avatar_choice",-1))))
+		var selection:=int(row.get("avatar_choice",row.get("faceit_avatar_choice",-1)))
+		if selection<0:
+			var portrait:=Portraits.texture(int(row.get("avatar_portrait",row.get("faceit_avatar_portrait",-1))))
+			if portrait!=null: return portrait
+		return avatar(str(row.get("avatar_seed",row.get("faceit_avatar_seed",id))),selection)
 	var state_value: Variant = c.get("faceit_accounts",{})
 	var state: Dictionary = state_value if state_value is Dictionary else {}
 	var key := str(state.get("active","main")) if account_id.is_empty() else account_id
 	var own: Dictionary = state.get("own",{})
 	var record: Dictionary = own.get(key,{})
 	var choice := clampi(int(record.get("avatar_choice",-1)),-1,29)
-	if record.has("avatar_seed"): return avatar(str(record["avatar_seed"]),choice)
+	if record.has("avatar_seed"):
+		if choice<0:
+			var portrait:=Portraits.texture(int(record.get("avatar_portrait",-1)))
+			if portrait!=null: return portrait
+		return avatar(str(record["avatar_seed"]),choice)
 	if choice < 0:
 		var photo := Portraits.texture(Portraits.choice(c))
 		if photo != null: return photo

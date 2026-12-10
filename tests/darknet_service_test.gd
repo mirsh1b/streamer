@@ -4,6 +4,7 @@ const Trade=preload("res://scripts/darknet_trade.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
 const Clock=preload("res://scripts/career_calendar.gd")
 const Fans=preload("res://scripts/faceit_followers.gd")
+const Rules=preload("res://scripts/faceit_rules.gd")
 func _persist(_c: Dictionary)->bool: return true
 func _reject(_c: Dictionary)->bool: return false
 func _initialize()->void:
@@ -36,6 +37,8 @@ func _initialize()->void:
 		assert(Fans.count(c,Fans.key(c,"you"))==1 and Fans.follows(c,contact,Fans.key(c,"you")))
 		assert(Fans.count(c,client)==0)
 		assert(not Trade.register_npc(c,Trade.person(c,client),2))
+		assert(Rules.presence(c,client)=="OFFLINE")
+		assert(not Rules.can_message(c,client))
 		assert(Trade.find(c,"you",uid)["locked"])
 		assert(not Trade.publish(c,"you",uid,1,1,true))
 		assert(not Service.action(c,"claim","",_persist))
