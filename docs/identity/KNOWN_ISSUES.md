@@ -6,3 +6,6 @@
 - Stage 1A snapshot is internal, derived, not a fully validated registry or a replacement for save normalization. Incomplete/malformed input and legacy active-loan repairs need real integration tests. No active consumers until stage 1B/1C passes.
 - Full local checkout and PCK startup blocked by GitHub DNS failure. CI and full-game validation not yet confirmed.
 - Main is actively changing from parallel work; use current head and non-forced updates.
+
+- 1B.1 prevents reallocation of known historical serials after counter loss. Unknown history, already duplicated UIDs, invalid/missing UID semantics, save lifecycle and transaction boundary integration remain open. No automatic ownership inference or UID rewrite.
+- 1A workflow runs cancelled; 1B integration test is authored, not locally executed. Full source and current stable PCK unavailable in local environment.

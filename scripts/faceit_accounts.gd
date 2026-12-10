@@ -6,6 +6,7 @@ const DetailStats = preload("res://scripts/faceit_account_statistics.gd")
 const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
 const AccountMarket = preload("res://scripts/faceit_account_market.gd")
+const UIDMigration = preload("res://scripts/identity_uid_migration.gd")
 const REGISTRATION_FEE := Registration.FEE
 const LIMIT := 3
 const START_ELO := 650
@@ -71,7 +72,7 @@ static func state(c: Dictionary) -> Dictionary:
 			own[active] = {"name": str(c.get("player_name", "ROOKIE")) if active == "main" else active, "created": int(c.get("day", 1)), "data": {}}
 		else:
 			active = "main" if not current_schema and own.has("main") else ""
-	var next_serial := maxi(1, int(s.get("next_alt_serial", 1)))
+	var next_serial := UIDMigration._counter(s.get("next_alt_serial", 1))
 	for id in own.keys():
 		if not own[id] is Dictionary:
 			own.erase(id)
@@ -134,6 +135,8 @@ static func state(c: Dictionary) -> Dictionary:
 	s["account_schema_v4"] = true
 	s["account_schema_v5"] = true
 	Schema.fill(s, {"registration_income": 0, "paid_registrations": 0, "next_npc_serial": {}})
+	# Restore allocation high-water marks from transferred and historical UIDs.
+	UIDMigration.repair(c,s)
 	c["faceit_accounts"] = s
 	return s
 

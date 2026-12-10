@@ -58,6 +58,16 @@ jobs:
           timeout 45s godot --headless --path . --script res://tests/identity_foundation_test.gd 2>&1 | tee test-output/identity-foundation.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-foundation.log; then exit 1; fi
           grep -F 'IDENTITY FOUNDATION: 21 checks; 0 failures' test-output/identity-foundation.log
+      - name: Validate identity UID migration and allocation
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 45s godot --headless --path . --script res://tests/identity_uid_migration_test.gd 2>&1 | tee test-output/identity-uid-migration.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-uid-migration.log; then exit 1; fi
+          grep -F 'IDENTITY UID MIGRATION: 21 checks; 0 failures' test-output/identity-uid-migration.log
+          timeout 90s godot --headless --path . --script res://tests/identity_uid_integration_test.gd 2>&1 | tee test-output/identity-uid-integration.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/identity-uid-integration.log; then exit 1; fi
+          grep -F 'PASS: identity UID allocation through actual account normalization and paid human/NPC registration' test-output/identity-uid-integration.log
       - name: Validate month calendar boundaries, controls and responsive layout
         shell: bash
         run: |
