@@ -128,11 +128,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p test-output
+          timeout 45s godot --headless --path . --script res://tests/amateur_format_test.gd 2>&1 | tee test-output/amateur-format.log
+          grep -F 'PASS 365 calendar dates' test-output/amateur-format.log
           timeout 180s godot --headless --path . --script res://tests/amateur_roster_test.gd 2>&1 | tee test-output/amateur-roster.log
           grep -F 'PASS explicit consent' test-output/amateur-roster.log
           timeout 180s godot --headless --path . --script res://tests/amateur_circuit_test.gd 2>&1 | tee test-output/amateur-circuit.log
           grep -F 'PASS real teams' test-output/amateur-circuit.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/amateur-{roster,circuit}.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/amateur-{format,roster,circuit}.log; then exit 1; fi
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate exact fast roster lookup and profile ordering

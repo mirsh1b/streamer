@@ -266,6 +266,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				await Cups.advance(c,allowed,tree)
 			else:
 				Cups.advance(c, allowed)
+			var amateur_event := AmateurCircuit.current(c)
+			var amateur_occupied: Array = amateur_event.get("reserved",{}).keys() if int(amateur_event.get("day",-1))==int(c["day"]) else []
 			var amateur_played := AmateurCircuit.advance(c,allowed)
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before) + amateur_played
 			if played > 0:
@@ -277,9 +279,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
 				if live_progress.is_valid():
 					if tree != null:
-						await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
+						await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded+amateur_occupied)
 					else:
-						live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded)
+						live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded+amateur_occupied)
 				next_minute = int(s["minute"]) + 60 * played
 				s["minute"] = mini(next_minute, 1439)
 				record(c, "AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"), start, "%d maps" % played)
@@ -322,6 +324,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			else:
 				World.advance_world(c,excluded,-1,null,clock_driven)
 			Pro.tick(c)
+			AmateurCircuit.auto_schedule(c)
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):
 				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started

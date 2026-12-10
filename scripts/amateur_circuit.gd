@@ -12,6 +12,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Format = preload("res://scripts/amateur_format.gd")
 const MAPS := ["MIRAGE","INFERNO","ANCIENT","NUKE","ANUBIS"]
 const PRIZE := 150
 const TIME := 1080
@@ -95,8 +96,39 @@ static func candidates(c: Dictionary) -> Array:
 	return result
 
 static func next_saturday(day: int) -> int:
-	# Career epoch: Monday. The existing NPC mix league runs on Sunday.
-	return day+1+posmod(5-posmod(day,7),7)
+	return Format.next_saturday(day)
+
+static func create_event(teams: Array,day: int) -> Dictionary:
+	var event: Dictionary={"name":"Open Circuit Cup","start":day,"day":day,"round":0,"teams":teams,"results":[],"finalists":[],"reserved":{},"champion":-1,"final_bo":3}
+	reserve(event,[0,1,2,3])
+	return event
+
+# Registration is open to the human until the Friday NPC field is finalized.
+# The same bracket and match settlement run with or without the human.
+static func auto_schedule(c: Dictionary) -> bool:
+	var day:=int(c["day"])
+	if Activity.weekday(day)!=4: return false
+	var s:=state(c)
+	if not s["event"].is_empty() or day<int(s["next_registration"]): return false
+	var mixes: Dictionary=c.get("living_world",{}).get("mixes",{})
+	var keys: Array=mixes.keys()
+	keys.sort_custom(func(a,b):
+		var ha:=posmod((str(a)+"/cup/"+str(day)).hash(),2147483647)
+		var hb:=posmod((str(b)+"/cup/"+str(day)).hash(),2147483647)
+		return ha<hb if ha!=hb else str(a)<str(b))
+	var teams: Array=[]
+	var used := {}
+	for key in keys:
+		var mix: Dictionary=mixes[key]
+		var entry: Dictionary={"key":str(key),"name":str(mix.get("name",key)),"roster":mix.get("roster",[]).duplicate()}
+		if entry["roster"].any(func(id):return used.has(id)): continue
+		if lineup(c,entry,day+1,false).size()!=5: continue
+		for id in entry["roster"]: used[id]=true
+		teams.append(entry)
+		if teams.size()==4: break
+	if teams.size()!=4: return false
+	s["event"]=create_event(teams,next_saturday(day))
+	return true
 
 static func register(c: Dictionary) -> bool:
 	var s:=state(c)
@@ -107,10 +139,8 @@ static func register(c: Dictionary) -> bool:
 	var a: Dictionary=Data.state(c)["amateur"]
 	var own := {"key":"player","name":a["name"],"roster":["you"]+a["roster"]}
 	var day:=next_saturday(int(c["day"]))
-	var event: Dictionary={"name":"Open Circuit Cup","start":day,"day":day,"round":0,"teams":[own]+opponents,"results":[],"finalists":[],"reserved":{},"champion":-1}
-	s["event"]=event
+	s["event"]=create_event([own]+opponents,day)
 	a["recruitment_v1"]=true
-	reserve(event,[0,1,2,3])
 	return true
 
 static func reserve(e: Dictionary,teams: Array) -> void:
@@ -124,8 +154,8 @@ static func reserve(e: Dictionary,teams: Array) -> void:
 
 static func player_reserve(c: Dictionary,day: int) -> int:
 	var e:=current(c)
-	if e.is_empty() or int(e["day"])!=day or not R.active(c): return 0
-	return int(int(e["round"])==0 or 0 in e["finalists"])
+	if not R.active(c): return 0
+	return Format.player_reserve(e,day)
 
 static func _settle(c: Dictionary,e: Dictionary,ia: int,ib: int,ours: Array,theirs: Array,result: Dictionary,day: int,seed: int) -> void:
 	var won:=bool(result["won"])
@@ -142,7 +172,7 @@ static func _settle(c: Dictionary,e: Dictionary,ia: int,ib: int,ours: Array,thei
 			s["tournament_maps"]=int(s["tournament_maps"])+1
 			s["reputation"]=minf(100.0,float(s["reputation"])+1.0)
 			Memories.match_result(c,result,"AMATEUR")
-			Attr.practice(c,map_name,str(row["role"]),float(row["rating"]),false,"AMATEUR",rounds)
+			Attr.practice(c,map_name,str(row["role"]),float(row["rating"]),false,"AMATEUR",rounds,day)
 			Roles.experience(Roles.player_data(c),str(row["role"]),0.35)
 			Form.update(c,"MATCH",day,float(row["rating"]),victory,rounds)
 		else:
@@ -153,11 +183,11 @@ static func _settle(c: Dictionary,e: Dictionary,ia: int,ib: int,ours: Array,thei
 			var record: Dictionary=row.duplicate()
 			record["map"]=map_name
 			Chronicle.match_result(p,record,day,"AMATEUR")
-			Form.update(p,"MATCH",day,float(row["rating"]),victory,rounds,true)
-			Attr.practice(p,map_name,str(row["role"]),float(row["rating"]),true,"AMATEUR",rounds)
+			Attr.practice(p,map_name,str(row["role"]),float(row["rating"]),true,"AMATEUR",rounds,day)
 			Roles.experience(p,str(row["role"]),0.35)
+			Form.update(p,"MATCH",day,float(row["rating"]),victory,rounds,true)
 	for index in [ia,ib]:
-		if index==0: continue
+		if e["teams"][index]["key"]=="player": continue
 		var mix: Dictionary=c["living_world"]["mixes"][e["teams"][index]["key"]]
 		mix["maps"]=int(mix["maps"])+1
 		mix["wins"]=int(mix["wins"])+int(won==(index==ia))
@@ -168,20 +198,45 @@ static func _settle(c: Dictionary,e: Dictionary,ia: int,ib: int,ours: Array,thei
 
 static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: bool) -> int:
 	var day:=int(e["day"])
-	var ours: Array=lineup(c,e["teams"][ia],day) if ia>=0 and (ia!=0 or allow_player) else []
-	var theirs: Array=lineup(c,e["teams"][ib],day) if ib>=0 and (ib!=0 or allow_player) else []
-	var row: Dictionary={"day":day,"a":ia,"b":ib,"round":e["round"],"winner":-1,"kind":"FORFEIT","score":"","map":""}
+	var human:=Format.human_index(e)
+	var ours: Array=lineup(c,e["teams"][ia],day) if ia>=0 and (ia!=human or allow_player) else []
+	var theirs: Array=lineup(c,e["teams"][ib],day) if ib>=0 and (ib!=human or allow_player) else []
+	var bo:=Format.best_of(e)
+	var row: Dictionary={"day":day,"a":ia,"b":ib,"round":e["round"],"winner":-1,"kind":"FORFEIT","score":"","map":"","best_of":bo,"maps":[]}
 	if ours.size()==5 and theirs.size()==5:
 		var seed:=posmod(("%d/%d/%d/%d"%[int(e["start"]),int(e["round"]),ia,ib]).hash(),2147483647)
-		var map_name: String=MAPS[posmod(seed,MAPS.size())]
-		var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
-		var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c,map_name,seed,lobby)
-		_settle(c,e,ia,ib,ours,theirs,result,day,seed)
+		var order:=Format.map_order(MAPS,seed)
+		var wins_a:=0
+		var wins_b:=0
+		var world = load("res://scripts/faceit_world.gd")
+		for n in range(bo):
+			# Refresh the player's snapshot after each real map; NPC dictionaries
+			# already point to the settled profiles. No pre-rolled series winner.
+			if n>0 and human in [ia,ib]:
+				var side: Array=ours if ia==human else theirs
+				for i in range(side.size()):
+					if side[i]["id"]!="you": continue
+					var player: Dictionary=world.player_profile(c)
+					player["elo"]=int(A.primary(c,"elo",650))
+					player["account_id"]="main"
+					side[i]=player
+			var map_seed:=posmod(seed+n*104729,2147483647)
+			var map_name: String=order[n]
+			var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
+			Chemistry.freeze(c,lobby,day)
+			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c,map_name,map_seed,lobby)
+			_settle(c,e,ia,ib,ours,theirs,result,day,map_seed)
+			var won:=bool(result["won"])
+			wins_a+=int(won)
+			wins_b+=int(not won)
+			var score: String="%d:%d"%[int(result["our_score"]),int(result["enemy_score"])]
+			row["maps"].append({"map":map_name,"score":score,"winner":ia if won else ib,"scoreboard":result["scoreboard"].duplicate(true)})
+			row["participants"]=result["scoreboard"].map(func(p):return str(p["id"]))
+			if Format.series_done(wins_a,wins_b,bo): break
 		row["kind"]="PLAYED"
-		row["score"]="%d:%d"%[int(result["our_score"]),int(result["enemy_score"])]
-		row["map"]=map_name
-		row["winner"]=ia if bool(result["won"]) else ib
-		row["participants"]=result["scoreboard"].map(func(p):return str(p["id"]))
+		row["map"]=str(row["maps"][0]["map"]) if bo==1 else ""
+		row["score"]=str(row["maps"][0]["score"]) if bo==1 else "%d:%d"%[wins_a,wins_b]
+		row["winner"]=ia if wins_a>wins_b else ib
 	elif ours.size()==5: row["winner"]=ia
 	elif theirs.size()==5: row["winner"]=ib
 	e["results"].append(row)
@@ -211,7 +266,7 @@ static func finish(c: Dictionary,e: Dictionary,champion: int) -> void:
 			else:
 				var p:=A.owner(c,str(id))
 				if not p.is_empty(): Chronicle.prize(p,int(c["day"]),"amateur/%d/%s"%[int(e["start"]),team["key"]],PRIZE)
-		if champion!=0 and c.get("living_world",{}).get("mixes",{}).has(team["key"]):
+		if team["key"]!="player" and not participants.is_empty() and c.get("living_world",{}).get("mixes",{}).has(team["key"]):
 			var mix: Dictionary=c["living_world"]["mixes"][team["key"]]
 			mix["titles"]=int(mix.get("titles",0))+1
 	s["archive"].push_front(e.duplicate(true))
@@ -227,7 +282,7 @@ static func advance(c: Dictionary,allow_player: bool) -> int:
 	var before:=int(Data.state(c)["amateur"].get("matches",0))
 	if int(e["round"])==0:
 		var first:=_match(c,e,0,1,allow_player)
-		var second:=_match(c,e,2,3,false)
+		var second:=_match(c,e,2,3,allow_player)
 		e["finalists"]=[first,second]
 		e["round"]=1
 		e["day"]=int(e["day"])+7

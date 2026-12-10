@@ -22,9 +22,9 @@ func _initialize()->void:
 	for p in c["faceit_players"]:
 		if p["id"] in R.members(c) or not R.membership_reason(c,str(p["id"])).is_empty(): continue
 		roster.append(p)
-		if roster.size()==15: break
-	assert(roster.size()==15)
-	for i in range(3):
+		if roster.size()==20: break
+	assert(roster.size()==20)
+	for i in range(4):
 		var key: String="qa_mix_%d"%i
 		var ids: Array=[]
 		for p in roster.slice(i*5,i*5+5):
@@ -34,23 +34,23 @@ func _initialize()->void:
 	assert(C.register(c))
 	assert(not C.register(c))
 	var e:=C.current(c)
-	assert(e["day"]==6 and e["reserved"].size()==19)
-	c["day"]=6
+	assert(e["day"]==5 and e["reserved"].size()==19)
+	c["day"]=5
 	var own:=str(R.members(c)[0])
-	assert(Activity.commitment(c,A.owner(c,own),6,1080)=="TEAM MATCH DAY")
-	assert(C.player_reserve(c,6)==1)
-	assert(C.player_reserve(c,7)==0)
+	assert(Activity.commitment(c,A.owner(c,own),5,1080)=="TEAM MATCH DAY")
+	assert(C.player_reserve(c,5)==1)
+	assert(C.player_reserve(c,6)==0)
 	c["calendar"]={"minute":1050,"energy":100}
 	assert(not Calendar.reason(c,"FACEIT").is_empty())
 	var elo:=int(c["elo"])
 	var prior:=int(c["matches"])
 	var tournaments: Dictionary=load("res://scripts/tournaments.gd").state(c)
-	tournaments["last_day"]=5
+	tournaments["last_day"]=4
 	tournaments["next_start"]=100
 	Calendar.advance(c,30,false,[])
 	assert(int(Calendar.state(c)["energy"])==80 and int(Calendar.state(c)["minute"])==1140)
 	assert(int(Pro.state(c)["amateur"]["matches"])==1)
-	assert(e["results"].size()==2 and e["round"]==1 and e["day"]==13)
+	assert(e["results"].size()==2 and e["round"]==1 and e["day"]==12)
 	assert(e["results"][0]["kind"]=="PLAYED" and e["results"][1]["kind"]=="PLAYED")
 	assert(e["results"][0]["participants"].size()==10)
 	assert(int(A.owner(c,own)["career_life"]["amateur_maps"])==1)
@@ -58,12 +58,40 @@ func _initialize()->void:
 	assert(C.advance(c,true)==0,"duplicate settlement")
 	var saved: Dictionary=JSON.parse_string(JSON.stringify(e))
 	assert(saved["results"].size()==2 and saved["finalists"].size()==2)
-	c["day"]=13
+	c["day"]=12
 	# The remaining NPC final resolves even when the player does not attend.
 	C.advance(c,false)
 	assert(C.current(c).is_empty())
 	assert(C.state(c)["archive"][0]["results"].size()==3)
 	assert(C.advance(c,true)==0)
 	assert(C.state(c)["archive"].size()==1)
-	print("PASS real teams, calendar reservation, two actual semifinals, NPC progress, no Elo changes, missed final and archive")
+	var human_maps:=int(Pro.state(c)["amateur"]["matches"])
+	c["day"]=18
+	assert(C.auto_schedule(c))
+	assert(not C.auto_schedule(c))
+	e=C.current(c)
+	assert(e["day"]==19 and C.Format.human_index(e)==-1 and e["reserved"].size()==20)
+	assert(R.can_recruit(c),"NPC-only cups must not lock human recruitment")
+	assert(C.player_reserve(c,19)==0)
+	c["day"]=19
+	assert(C.advance(c,false)==0)
+	assert(e["results"].size()==2)
+	assert(e["results"][0]["kind"]=="PLAYED" and e["results"][1]["kind"]=="PLAYED","NPC index zero is not the human")
+	assert(e["day"]==26)
+	c["day"]=26
+	assert(C.advance(c,false)==0)
+	assert(C.current(c).is_empty())
+	var final: Dictionary=C.state(c)["archive"][0]["results"][2]
+	assert(final["best_of"]==3 and final["kind"]=="PLAYED")
+	assert(final["maps"].size() in [2,3])
+	var seen: Array=[]
+	var wins: Dictionary={}
+	for row in final["maps"]:
+		assert(not row["map"] in seen and row["scoreboard"].size()==10)
+		seen.append(row["map"])
+		wins[row["winner"]]=int(wins.get(row["winner"],0))+1
+	assert(wins[final["winner"]]==2)
+	assert(int(Pro.state(c)["amateur"]["matches"])==human_maps and int(c["elo"])==elo)
+	assert(C.state(c)["archive"].size()==2)
+	print("PASS real teams, calendar reservation, two actual semifinals, NPC progress, no Elo changes, missed final and archive; autonomous NPC cup and actual BO3")
 	quit()

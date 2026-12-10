@@ -7,6 +7,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Special = preload("res://scripts/special_npc.gd")
+const Format = preload("res://scripts/amateur_format.gd")
 const Cooldown := 7
 
 static func draft(c: Dictionary) -> Dictionary:
@@ -47,7 +48,7 @@ static func members(c: Dictionary) -> Array:
 
 static func can_recruit(c: Dictionary) -> bool:
 	var s := Data.state(c)
-	return s["contract"].is_empty() and s["trial"].is_empty() and s.get("amateur_circuit",{}).get("event",{}).is_empty() and int(Accounts.primary(c,"matches",0))>=10
+	return s["contract"].is_empty() and s["trial"].is_empty() and Format.human_index(s.get("amateur_circuit",{}).get("event",{}))<0 and int(Accounts.primary(c,"matches",0))>=10
 
 static func invite(c: Dictionary,id: String) -> String:
 	if not can_recruit(c): return "LOCKED"

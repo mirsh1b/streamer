@@ -366,7 +366,9 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		s["created"] = int(s["created"]) + 1
 
 static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}, tree: SceneTree = null) -> void:
-	var ids: Array = s["mixes"].keys()
+	var event: Dictionary=c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{})
+	var format = preload("res://scripts/amateur_format.gd")
+	var ids: Array = s["mixes"].keys().filter(func(key):return not format.reserved_mix(event,str(key),day))
 	var jobs: Array = []
 	var fixtures: Array = []
 	for i in range(0, ids.size() - 1, 2):
