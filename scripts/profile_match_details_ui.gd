@@ -98,7 +98,7 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 		var day := floori(float(stamp)/1440.0)+1
 		return loc(ui,"Завершён: %s · %s","Finished: %s · %s")%[Calendar.date_text(day),Calendar.clock_text(int(stamp)%1440)]
 	var day: Variant=entry.get("day",card.get("day"))
-	var caption := loc(ui,"Игровой день %d","Career day %d")%int(day) if day is int or day is float else loc(ui,"Дата не сохранена","Date unavailable")
+	var caption := Analysis._history_date({"day":day}) if Analysis.number(day) else loc(ui,"Дата не сохранена","Date unavailable")
 	return caption+" · "+loc(ui,"Время не сохранено","Time unavailable")
 
 static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
@@ -355,6 +355,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		var group := ButtonGroup.new()
 		var best := Analysis.best(card["scoreboard"])
 		var show_view := func(key: String):
+			for tab_button in group.get_buttons():
+				tab_button.set_pressed_no_signal(str(tab_button.name)=="ProfileMatchView_"+key)
 			Analysis.clear(view)
 			match key:
 				"TABLE":
@@ -373,6 +375,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 			button.add_theme_stylebox_override("normal",UI.surface(Color("#24272b"),Color("#35383d"),4))
 			button.add_theme_stylebox_override("hover",UI.surface(Color("#38271e"),ORANGE,4))
 			button.add_theme_stylebox_override("pressed",UI.surface(Color("#422818"),ORANGE,4))
+			button.add_theme_stylebox_override("hover_pressed",UI.surface(Color("#422818"),ORANGE,4))
 			button.add_theme_color_override("font_pressed_color",ORANGE)
 			button.pressed.connect(func(): show_view.call(key))
 			button.name="ProfileMatchView_"+key

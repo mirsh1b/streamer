@@ -3,6 +3,8 @@ extends RefCounted
 const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Board = preload("res://scripts/news_match_scoreboard.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
@@ -187,46 +189,187 @@ static func rounds_view(ui,parent: Control,card: Dictionary,side: int) -> void:
 		if i==0: btn.set_pressed_no_signal(true); detail.text=caption
 	parent.add_child(detail)
 
+class EloGraph extends Control:
+	var samples: Array=[]
+	var low: float=0
+	var high: float=1
+
+	func setup(recent: Array) -> void:
+		custom_minimum_size=Vector2(0,102)
+		size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		mouse_filter=Control.MOUSE_FILTER_STOP
+		for e in recent:
+			samples.append(e.get("elo_after"))
+		var known: Array=samples.filter(func(v): return (v is int or v is float) and is_finite(float(v)))
+		if not known.is_empty():
+			low=floorf(float(known.min())/25.0)*25.0-25.0
+			high=ceilf(float(known.max())/25.0)*25.0+25.0
+		queue_redraw()
+
+	func _ready() -> void:
+		resized.connect(queue_redraw)
+
+	func _point(i: int,v: float) -> Vector2:
+		return Vector2(48.0+(size.x-66.0)*float(i)/maxf(1.0,samples.size()-1),12.0+(size.y-36.0)*(high-v)/maxf(1.0,high-low))
+
+	func _get_tooltip(at_position: Vector2) -> String:
+		if samples.is_empty(): return ""
+		var i:=clampi(roundi((at_position.x-48.0)/maxf(1.0,size.x-66.0)*maxf(1.0,samples.size()-1)),0,samples.size()-1)
+		var v: Variant=samples[i]
+		return "#%d  ·  %d ELO"%[i+1,int(v)] if (v is int or v is float) and is_finite(float(v)) else ""
+
+	func _draw() -> void:
+		if size.x<80 or samples.is_empty(): return
+		var font:=ThemeDB.fallback_font
+		for i in range(3):
+			var value:=lerpf(high,low,float(i)/2.0)
+			var y:=_point(0,value).y
+			draw_line(Vector2(48,y),Vector2(size.x-18,y),Color("#30343b"),1.0)
+			draw_string(font,Vector2(4,y+4),str(roundi(value)),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
+		for i in range(samples.size()):
+			var v: Variant=samples[i]
+			if not ((v is int or v is float) and is_finite(float(v))): continue
+			var point:=_point(i,float(v))
+			if i>0:
+				var prev: Variant=samples[i-1]
+				if (prev is int or prev is float) and is_finite(float(prev)):
+					var last:=_point(i-1,float(prev))
+					var ink:=Color("#61d66c") if float(v)>=float(prev) else Color("#f27479")
+					draw_line(last,point,ink,2.4,true)
+			draw_circle(point,3.2,Color("#ff793c"),true,-1.0,true)
+		draw_string(font,Vector2(48,size.y-5),"#1",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
+		if samples.size()>1: draw_string(font,Vector2(size.x-40,size.y-5),"#%d"%samples.size(),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
+
+static func _elo_panel(parent: Control,fill: Color=Color("#191c21"),edge: Color=Color("#343942")) -> VBoxContainer:
+	var panel:=PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel",UI.surface(fill,edge,5))
+	parent.add_child(panel)
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",3)
+	panel.add_child(box)
+	return box
+
+static func _elo_tile(parent: Control,caption: String,value: String,tint: Color=WHITE,elo: int=0,ru: bool=true) -> void:
+	var box:=_elo_panel(parent)
+	label(box,caption,11,MUTED)
+	var row:=HBoxContainer.new()
+	box.add_child(row)
+	if elo>0: row.add_child(Badge.make(elo,ru,31.0))
+	var amount:=label(row,value,22,tint)
+	amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	amount.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+
+static func _history_date(e: Dictionary) -> String:
+	if not number(e.get("day")): return "—"
+	var date:=Time.get_datetime_dict_from_unix_time(Calendar.EPOCH+(int(e["day"])-1)*86400)
+	return "%02d.%02d.%04d"%[date["day"],date["month"],date["year"]]
+
+static func _history_cell(parent: Control,message: String,width: int,tint: Color=WHITE) -> Label:
+	var item:=label(parent,message,13,tint)
+	item.custom_minimum_size=Vector2(width,25)
+	item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT
+	if width==0: item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	item.tooltip_text=message
+	item.mouse_filter=Control.MOUSE_FILTER_STOP
+	return item
+
+static func _history_list(ui,parent: Control,recent: Array) -> void:
+	var box:=_elo_panel(parent)
+	var bar:=HBoxContainer.new()
+	box.add_child(bar)
+	var title:=label(bar,loc(ui,"ИСТОРИЯ МАТЧЕЙ","MATCH HISTORY"),13,WHITE)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var previous:=Button.new()
+	previous.text="‹"
+	previous.name="EloHistoryPrevious"
+	previous.custom_minimum_size.x=36
+	bar.add_child(previous)
+	var counter:=label(bar,"",12,MUTED)
+	counter.custom_minimum_size.x=72
+	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next:=Button.new()
+	next.text="›"
+	next.name="EloHistoryNext"
+	next.custom_minimum_size.x=36
+	bar.add_child(next)
+	var table:=VBoxContainer.new()
+	table.add_theme_constant_override("separation",2)
+	box.add_child(table)
+	var state:={"page":0}
+	var pages:=maxi(1,ceili(float(recent.size())/5.0))
+	var refresh:=func():
+		clear(table)
+		counter.text="%d / %d"%[int(state["page"])+1,pages]
+		previous.disabled=state["page"]==0
+		next.disabled=int(state["page"])+1>=pages
+		var head:=HBoxContainer.new()
+		table.add_child(head)
+		_history_cell(head,loc(ui,"ДАТА · КАРТА","DATE · MAP"),0,MUTED)
+		for pair in [[loc(ui,"СЧЁТ","SCORE"),82],[loc(ui,"ДО","BEFORE"),72],[loc(ui,"ПОСЛЕ","AFTER"),72],["Δ ELO",72]]: _history_cell(head,pair[0],pair[1],MUTED)
+		for i in range(recent.size()-1-int(state["page"])*5,maxi(-1,recent.size()-6-int(state["page"])*5),-1):
+			var e: Dictionary=recent[i]
+			var d: Variant=delta(e)
+			var panel:=PanelContainer.new()
+			panel.name="EloHistoryRow_%d"%i
+			panel.add_theme_stylebox_override("panel",UI.surface(Color("#23272d") if i%2==0 else Color("#1c2026"),Color("#30353d"),3))
+			table.add_child(panel)
+			var row:=HBoxContainer.new()
+			panel.add_child(row)
+			row.add_child(Art.view(Art.map_art(str(e.get("map",""))),Vector2(44,25)))
+			_history_cell(row,_history_date(e)+"  ·  "+str(e.get("map","—")),0)
+			_history_cell(row,str(e.get("score","—")),82,GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED)
+			for key in ["elo_before","elo_after"]: _history_cell(row,str(int(e[key])) if number(e.get(key)) else "—",72)
+			_history_cell(row,signed(d),72,delta_color(d))
+	previous.pressed.connect(func(): state["page"]=maxi(0,int(state["page"])-1); refresh.call())
+	next.pressed.connect(func(): state["page"]=mini(pages-1,int(state["page"])+1); refresh.call())
+	refresh.call()
+
 static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 	if board.is_empty(): return
-	var entries := VBoxContainer.new()
-	var update := func(who: String):
+	var entries:=VBoxContainer.new()
+	entries.add_theme_constant_override("separation",6)
+	var top:=HBoxContainer.new()
+	parent.add_child(top)
+	var title:=label(top,loc(ui,"ДИНАМИКА РЕЙТИНГА · ТЕКУЩАЯ ИСТОРИЯ","RATING HISTORY · CURRENT ACCOUNT HISTORY"),15,ORANGE)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var update:=func(who: String):
 		clear(entries)
-		var profile := World.profile(ui.career,who)
+		var profile:=World.profile(ui.career,who)
 		var h: Array=profile.get("history",[])
-		var recent := h.slice(maxi(0,h.size()-20))
-		label(entries,loc(ui,"Последние %d матчей аккаунта на текущий игровой день","Last %d account matches as of today")%recent.size(),14,MUTED)
-		if recent.is_empty(): label(entries,loc(ui,"История недоступна.","History unavailable."),14,MUTED)
-		var known := 0
-		var total := 0
+		var recent:=h.slice(maxi(0,h.size()-20))
+		if recent.is_empty():
+			label(entries,loc(ui,"История недоступна.","History unavailable."),14,MUTED)
+			return
+		var known:=0
+		var total:=0
+		var wins:=0
+		var losses:=0
+		var after_values: Array=[]
 		for e in recent:
 			var d: Variant=delta(e)
 			if number(d): known+=1; total+=int(d)
-		label(entries,loc(ui,"Известные изменения: %d/%d · %s ELO","Recorded changes: %d/%d · %s ELO")%[known,recent.size(),signed(total) if known>0 else "—"],16,delta_color(total) if known>0 else MUTED)
-		var table := GridContainer.new()
-		table.columns=4
-		table.add_theme_constant_override("h_separation",10)
-		table.add_theme_constant_override("v_separation",4)
-		entries.add_child(table)
-		for i in range(4):
-			var heading := label(table,[loc(ui,"День · Карта · Счёт","Day · Map · Score"),loc(ui,"До","Before"),loc(ui,"После","After"),"Δ ELO"][i],13,MUTED)
-			heading.custom_minimum_size.x=80 if i>0 else 240
-			heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL if i==0 else Control.SIZE_FILL
-			heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if i>0 else HORIZONTAL_ALIGNMENT_LEFT
-		for i in range(recent.size()-1,-1,-1):
-			var e: Dictionary=recent[i]
-			var d: Variant=delta(e)
-			var day := str(int(e["day"])) if number(e.get("day")) else "—"
-			var before := str(int(e["elo_before"])) if number(e.get("elo_before")) else "—"
-			var after := str(int(e["elo_after"])) if number(e.get("elo_after")) else "—"
-			var texts := ["%s   ·   %s   ·   %s"%[day,str(e.get("map","—")),str(e.get("score","—"))],before,after,signed(d)]
-			for j in range(4):
-				var cell := label(table,texts[j],14,delta_color(d) if j==3 else WHITE)
-				cell.custom_minimum_size=Vector2(80 if j>0 else 240,23)
-				cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL if j==0 else Control.SIZE_FILL
-				cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if j>0 else HORIZONTAL_ALIGNMENT_LEFT
-
-	var pick := selector(ui,parent,board,id,update)
+			if e.get("won")==true: wins+=1
+			elif e.get("won")==false: losses+=1
+			if number(e.get("elo_after")): after_values.append(int(e["elo_after"]))
+		var tiles:=HBoxContainer.new()
+		entries.add_child(tiles)
+		_elo_tile(tiles,loc(ui,"ПОСЛЕДНИЙ ELO","LAST ELO"),str(int(recent[-1]["elo_after"])) if number(recent[-1].get("elo_after")) else "—",ORANGE,int(recent[-1]["elo_after"]) if number(recent[-1].get("elo_after")) else 0,ui.ui_language=="ru")
+		_elo_tile(tiles,loc(ui,"ИЗМЕНЕНИЕ · %d/%d","CHANGE · %d/%d")%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
+		_elo_tile(tiles,loc(ui,"МАКС. ПОСЛЕ МАТЧА","POST-MATCH PEAK"),str(after_values.max()) if not after_values.is_empty() else "—")
+		_elo_tile(tiles,loc(ui,"ПОБЕДЫ / ПОРАЖЕНИЯ","WINS / LOSSES"),"%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)
+		var graph_box:=_elo_panel(entries)
+		label(graph_box,loc(ui,"ELO ПОСЛЕ МАТЧЕЙ  ·  %d ПОСЛЕДНИХ","ELO AFTER MATCHES  ·  LAST %d")%recent.size(),12,MUTED)
+		if after_values.is_empty(): label(graph_box,loc(ui,"Нет сохранённых значений ELO.","No recorded Elo values."),13,MUTED)
+		else:
+			var graph:=EloGraph.new()
+			graph.name="MatchEloGraph"
+			graph.setup(recent)
+			graph_box.add_child(graph)
+		_history_list(ui,entries,recent)
+	var pick:=selector(ui,top,board,id,update)
 	pick.name="MatchEloHistoryPlayer"
+	pick.custom_minimum_size=Vector2(220,32)
+	pick.size_flags_horizontal=Control.SIZE_FILL
 	parent.add_child(entries)
 	update.call(id)

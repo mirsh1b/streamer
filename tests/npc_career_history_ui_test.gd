@@ -138,6 +138,18 @@ func _run() -> void:
 	(detail.find_child("ProfileMatchView_ELO",true,false) as Button).pressed.emit()
 	for frame in range(4): await process_frame
 	assert(detail.find_child("MatchEloHistoryPlayer",true,false)!=null)
+	assert((detail.find_child("ProfileMatchView_ELO",true,false) as Button).button_pressed)
+	assert(not (detail.find_child("ProfileMatchView_TABLE",true,false) as Button).button_pressed)
+	assert(detail.find_child("MatchEloGraph",true,false)!=null)
+	var seen_elo_rows: Dictionary={}
+	for page in range(4):
+		for history_row in detail.find_children("EloHistoryRow_*","PanelContainer",true,false):
+			seen_elo_rows[str(history_row.name)]=true
+		if page<3:
+			(detail.find_child("EloHistoryNext",true,false) as Button).pressed.emit()
+			for frame in range(2): await process_frame
+	assert(seen_elo_rows.size()==20)
+	assert(preload("res://scripts/profile_match_analysis_ui.gd")._history_date({"day":0})=="04.01.2026")
 	(detail.find_child("ProfileMatchView_ROUNDS",true,false) as Button).pressed.emit()
 	for frame in range(4): await process_frame
 	(detail.find_child("ProfileMatchView_TABLE",true,false) as Button).pressed.emit()
