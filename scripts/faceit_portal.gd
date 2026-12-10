@@ -362,7 +362,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		["LADDER",words(ui,"Ranking","Рейтинг"),Callable(ui,"_show_page").bind("LADDER")],
 		["STATS",words(ui,"Track","Статистика"),Callable(ui,"_show_page").bind("STATS")],
 		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
-		["LIVE",words(ui,"Watch","Смотреть"),Callable(ui,"_open_live_list")],
+		["LIVE",words(ui,"LIVE matches","LIVE · Матчи"),Callable(ui,"_open_live_list")],
 		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")],
 		["REPORTS",words(ui,"Reports","Жалобы"),Callable(ui,"_set_faceit_tab").bind("REPORTS")]
 	]
@@ -398,6 +398,13 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	link.clip_text = false
 	link.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(link)
+	var live_link := orange_button(ui,"● LIVE",Callable(ui,"_open_live_list"),ui.active_page=="LIVE")
+	live_link.name="FaceitTopLive"
+	live_link.custom_minimum_size.x=70
+	live_link.clip_text=false
+	live_link.disabled=busy or not logged_in
+	live_link.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	top.add_child(live_link)
 	var search := LineEdit.new()
 	search.name = "FaceitSearch"
 	search.placeholder_text = words(ui,"Search FACEIT · Enter","Поиск в FACEIT · Enter")
