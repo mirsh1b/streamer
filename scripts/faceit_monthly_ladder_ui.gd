@@ -7,6 +7,37 @@ const TEXT := Color("#edf1f7")
 const MUTED := Color("#99a5b5")
 const BLUE := Color("#8bc9ec")
 const MEDALS := [Color("#f5ce83"),Color("#c7d7e8"),Color("#e9a47e")]
+static var banner_texture: Texture2D
+
+# Original scalable artwork; all text and controls remain native Godot nodes.
+static func banner(p: Control) -> void:
+	if banner_texture==null:
+		var image:=Image.new()
+		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="160" viewBox="0 0 1400 160"><defs><linearGradient id="b" x2="1" y2=".2"><stop stop-color="#302019"/><stop offset=".38" stop-color="#151b25"/><stop offset=".78" stop-color="#151d29"/><stop offset="1" stop-color="#39251d"/></linearGradient><linearGradient id="e"><stop stop-color="#ff9853"/><stop offset=".5" stop-color="#3a4b60"/><stop offset="1" stop-color="#ba6633"/></linearGradient></defs><rect x=".5" y=".5" width="1399" height="159" rx="8" fill="url(#b)" stroke="url(#e)"/><path d="M0 8H5V152H0Z" fill="#ff9251"/><path d="M1150 159 1260 1H1300L1190 159Z M1250 159 1360 1H1395L1285 159Z" fill="#f58c44" opacity=".075"/><path d="M1125 159 1235 1M1215 159 1325 1M1310 159 1399 32" stroke="#e98d47" stroke-opacity=".2"/><path d="M18 146H360M18 151H240" stroke="#ff9955" stroke-opacity=".14"/></svg>'
+		if image.load_svg_from_string(svg)==OK: banner_texture=ImageTexture.create_from_image(image)
+	if banner_texture!=null:
+		var skin:=StyleBoxTexture.new()
+		skin.texture=banner_texture
+		for edge in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: skin.set_content_margin(edge,0)
+		(p.get_parent().get_parent() as PanelContainer).add_theme_stylebox_override("panel",skin)
+
+static func meter(ui,p: Control,value: float,tint: Color=ORANGE) -> void:
+	var bar: ProgressBar=ui._progress(clampf(value,0.0,100.0),tint)
+	bar.custom_minimum_size.y=7
+	p.add_child(bar)
+
+static func month_name(ui,key: int) -> String:
+	var names: Array=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] if ui.ui_language=="ru" else ["January","February","March","April","May","June","July","August","September","October","November","December"]
+	return "%s %d"%[names[posmod(key,12)],floori(float(key)/12.0)]
+
+static func rank_chip(ui,p: Control,index: int,tint: Color) -> void:
+	var box:=PanelContainer.new()
+	box.custom_minimum_size=Vector2(36,26)
+	box.add_theme_stylebox_override("panel",style(Color("#171f29").lerp(tint,0.20 if index<3 else 0.04),tint.darkened(0.35) if index<3 else Color("#35404e"),5))
+	p.add_child(box)
+	var number:=label(ui,box,"%02d"%(index+1),15,tint,true)
+	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
 static func w(ui,en: String,ru: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -46,15 +77,22 @@ static func row(p: Control,gap: int=8) -> HBoxContainer:
 	return h
 
 static func metric(ui,p: Control,head: String,value: String,tint: Color=TEXT) -> void:
-	var v:=panel(p,Color("#202833"),Color("#384654"),9)
+	var v:=panel(p,Color("#19232f"),Color("#344354"),8)
+	v.add_theme_constant_override("separation",3)
+	var edge:=ColorRect.new()
+	edge.color=tint.darkened(0.20)
+	edge.custom_minimum_size.y=2
+	edge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	v.add_child(edge)
 	label(ui,v,head,11,MUTED,true)
-	label(ui,v,value,24,tint,true)
+	label(ui,v,value,26,tint,true)
 
 static func podium(ui,p: Control,rows: Array) -> void:
 	var v:=panel(p,Color("#171f2a"),Color("#4d4840"),10)
 	v.name="MonthlyLadderPodium"
 	label(ui,v,w(ui,"PODIUM  /  THE FRONT RUNNERS","ПЬЕДЕСТАЛ  /  ЛИДЕРЫ ГОНКИ"),15,GOLD,true)
 	var h:=row(v,6)
+	var leader_points:=maxi(1,L.points(rows[0]) if not rows.is_empty() else 0)
 	for i in [1,0,2]:
 		var tint: Color=MEDALS[i]
 		var entry: Dictionary=rows[i] if i<rows.size() else {}
@@ -76,6 +114,7 @@ static func podium(ui,p: Control,rows: Array) -> void:
 		points_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var amount:=label(ui,slot,"$%d"%int(L.PRIZES[i]),13,tint,true)
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		meter(ui,slot,100.0*L.points(entry)/leader_points,tint)
 
 static func crest(p: Control) -> void:
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="224" height="144" viewBox="0 0 224 144"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c4"/><stop offset=".4" stop-color="#ffb34e"/><stop offset="1" stop-color="#a44320"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#526174"/><stop offset="1" stop-color="#121821"/></linearGradient></defs><path d="M0 113 68 8H100L15 137H0Z M173 0H224V13L152 144H130Z" fill="#da7438" opacity=".1"/><path d="M16 121 97 0M150 144 224 18M31 144 119 11" stroke="#d47b40" stroke-opacity=".25"/><path d="M112 6 169 34 169 94 112 131 55 94 55 34Z" fill="#131a24" stroke="#875330"/><path d="M112 13 162 38 162 91 112 123 62 91 62 38Z" fill="#20232b" stroke="#d88b48" stroke-opacity=".6"/><path d="M69 35 94 50 112 19 131 50 155 35 142 84 82 84Z" fill="url(#g)" stroke="#ffd68a" stroke-width="1.5"/><path d="M69 35 112 65 82 84Z" fill="#b65a2e"/><path d="M112 19 131 50 112 65 94 50Z" fill="#ffe3a2"/><path d="M155 35 142 84 112 65Z" fill="#8e3f24"/><path d="M112 65 142 84H82Z" fill="#f2a14b"/><path d="M89 89H135L142 100H82Z" fill="url(#b)" stroke="#b7864d"/><path d="M78 104H146L151 115H73Z" fill="url(#b)" stroke="#bb7e47"/><path d="M98 109H126" stroke="#e9b86c" stroke-width="2"/><path d="M44 57H29L35 51M180 57H195L189 51M39 80H20M185 80H204" fill="none" stroke="#dd9b5b" stroke-opacity=".7"/><circle cx="112" cy="6" r="2" fill="#ffe2a3"/></svg>'
@@ -94,17 +133,26 @@ static func cell(ui,p: Control,t: String,width: int,n: int=13,c: Color=TEXT) -> 
 	l.custom_minimum_size.x=width
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-static func board(ui,p: Control,rows: Array,eligible: int) -> void:
+static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,wide: bool) -> void:
 	var v:=panel(p)
 	v.name="MonthlyLadderBoard"
 	v.add_theme_constant_override("separation",3)
-	label(ui,v,"TOP 10  /  "+w(ui,"LEADERBOARD","ЛИДЕРЫ"),20,TEXT,true)
-	label(ui,v,w(ui,"%d qualified players","%d участников в зачёте")%eligible,12,MUTED)
+	var title_row:=row(v)
+	var heading:=VBoxContainer.new()
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_theme_constant_override("separation",2)
+	title_row.add_child(heading)
+	label(ui,heading,"TOP 10  /  "+w(ui,"LEADERBOARD","ЛИДЕРЫ"),20,TEXT,true)
+	label(ui,heading,w(ui,"%d qualified players","%d участников в зачёте")%eligible,12,MUTED)
+	picker.custom_minimum_size.x=125
+	title_row.add_child(picker)
 	var h:=row(v)
-	cell(ui,h,"#",30,11,MUTED)
+	cell(ui,h,"#",36,11,MUTED)
 	var title:=label(ui,h,w(ui,"PLAYER","ИГРОК"),11,MUTED,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if wide: cell(ui,h,"ELO",58,11,MUTED)
 	cell(ui,h,w(ui,"W / M","П / М"),58,11,MUTED)
+	if wide: cell(ui,h,"WR%",48,11,MUTED)
 	cell(ui,h,w(ui,"PTS","ОЧКИ"),55,11,MUTED)
 	cell(ui,h,w(ui,"PRIZE","ПРИЗ"),62,11,MUTED)
 	for i in range(L.PRIZES.size()):
@@ -117,7 +165,7 @@ static func board(ui,p: Control,rows: Array,eligible: int) -> void:
 		card.name="MonthlyRank%d"%(i+1)
 		h=row(card)
 		h.custom_minimum_size.y=27
-		cell(ui,h,"%02d"%(i+1),30,16,tint)
+		rank_chip(ui,h,i,tint)
 		if entry.is_empty() or own:
 			var name_label:=label(ui,h,w(ui,"Open position","Свободное место") if entry.is_empty() else str(entry["name"])+w(ui," · YOU"," · ТЫ"),13,MUTED if entry.is_empty() else ORANGE,true)
 			name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -128,7 +176,9 @@ static func board(ui,p: Control,rows: Array,eligible: int) -> void:
 			b.name="MonthlyProfile"+str(i+1)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			h.add_child(b)
+		if wide: cell(ui,h,"—" if entry.is_empty() else str(entry.get("elo","—")),58,12,MUTED)
 		cell(ui,h,"—" if entry.is_empty() else "%d / %d"%[int(entry["wins"]),int(entry["played"])],58)
+		if wide: cell(ui,h,"—" if entry.is_empty() else "%d%%"%roundi(100.0*int(entry["wins"])/maxi(1,int(entry["played"]))),48,12,BLUE)
 		cell(ui,h,"—" if entry.is_empty() else str(L.points(entry)),55,15,ORANGE)
 		cell(ui,h,"$%d"%int(L.PRIZES[i]),62,15,tint if i<3 else TEXT)
 	label(ui,v,w(ui,"Ties: wins, then earlier achievement. Empty places are unpaid.","При равенстве: победы, затем время достижения. Свободные места не оплачиваются."),11,MUTED)
@@ -150,13 +200,17 @@ static func build(ui) -> void:
 	var width: float=ui.page_scroll.size.x
 	if width<100: width=ui.get_viewport_rect().size.x-280
 	var hero:=panel(ui.page_container,Color("#211d21"),Color("#a35b36"),12)
+	banner(hero)
 	var head:=row(hero,14)
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
-	label(ui,intro,"FACEIT   /   MONTHLY RACE  /  "+L.month_text(key),11,ORANGE,true)
+	label(ui,intro,"FACEIT   /   MONTHLY RACE",11,ORANGE,true)
 	label(ui,intro,w(ui,"Monthly ladder","Ладдер месяца"),30,TEXT,true)
-	label(ui,intro,w(ui,"Every match counts. Race for ten paid places.","Каждый матч имеет значение. Борись за десять призовых мест."),13,MUTED)
+	label(ui,intro,month_name(ui,key)+"  ·  "+(w(ui,"ACTIVE SEASON","ГОНКА ИДЁТ") if live else w(ui,"FINAL RESULTS","ИТОГИ")),13,BLUE,true)
+	if live:
+		var bounds:=Dates.month_bounds(day)
+		meter(ui,intro,100.0*(day-bounds.x+1)/maxi(1,bounds.y-bounds.x+1))
 	var tiles:=GridContainer.new()
 	tiles.columns=3 if width>=650 else 1
 	tiles.add_theme_constant_override("h_separation",8)
@@ -192,14 +246,13 @@ static func build(ui) -> void:
 	choices.reverse()
 	var picker:=OptionButton.new()
 	picker.name="MonthlyLadderMonth"
-	for k in choices: picker.add_item(L.month_text(int(k))+(w(ui," · LIVE"," · АКТИВНЫЙ") if int(k)==current else ""))
+	for k in choices: picker.add_item(month_name(ui,int(k))+(w(ui," · LIVE"," · АКТИВНЫЙ") if int(k)==current else ""))
 	picker.select(choices.find(key))
 	picker.custom_minimum_size.y=34
 	picker.item_selected.connect(func(i: int):
 		ui.set_meta("monthly_ladder_month",choices[i])
 		ui._show_page("FACEIT_MONTHLY"))
-	left.add_child(picker)
-	board(ui,left,rows,rows.size() if live else int(snapshot.get("eligible",0)))
+	board(ui,left,rows,rows.size() if live else int(snapshot.get("eligible",0)),picker,width>=1200)
 	var personal:=panel(right)
 	personal.name="MonthlyLadderProgress"
 	label(ui,personal,w(ui,"YOUR RACE","ТВОЙ ПРОГРЕСС"),20,TEXT,true)
@@ -214,6 +267,13 @@ static func build(ui) -> void:
 	metric(ui,stats,w(ui,"WINS","ПОБЕДЫ"),str(own.get("wins",0)))
 	metric(ui,stats,w(ui,"MATCHES","МАТЧИ"),str(played))
 	metric(ui,stats,w(ui,"POINTS","ОЧКИ"),str(L.points(own)),ORANGE)
+	var wins:=int(own.get("wins",0))
+	if played>0:
+		var form:=row(personal)
+		var summary:=label(ui,form,w(ui,"WIN RATE  %d%%  ·  %d losses","ВИНРЕЙТ  %d%%  ·  %d поражений")%[roundi(100.0*wins/played),maxi(0,played-wins)],12,BLUE,true)
+		summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		label(ui,form,w(ui,"%.1f pts / match","%.1f очк. / матч")%(float(L.points(own))/played),12,MUTED,true)
+		meter(ui,personal,100.0*wins/played,BLUE)
 	if live and not L.human_eligible(c):
 		label(ui,personal,w(ui,"Main account and no professional contract required.","Нужен основной аккаунт без профессионального контракта."),12,GOLD)
 	elif live and L.Accounts.active_id(c)!="main":
@@ -227,6 +287,10 @@ static func build(ui) -> void:
 		personal.add_child(ui._progress(clampf(100.0*L.points(own)/maxi(1,target),0,100),ORANGE))
 	elif live and rank>0:
 		label(ui,personal,w(ui,"In the prize zone. Keep your position!","Ты в призовой зоне. Удержи позицию!"),13,GOLD,true)
+		if rank>1:
+			label(ui,personal,w(ui,"%d points to exceed the next position","До превышения очков следующего места: %d")%maxi(1,L.points(rows[rank-2])+1-L.points(own)),12,MUTED)
+	elif live:
+		label(ui,personal,w(ui,"Not currently eligible for the standings.","Сейчас игрок не допущен к зачёту."),12,GOLD)
 	var prize:=panel(personal,Color("#30251e"),Color("#a76c3d"),10)
 	label(ui,prize,w(ui,"CURRENT PROJECTED PRIZE","ТЕКУЩИЙ ПРОГНОЗ ПРИЗА") if live else w(ui,"FINAL PRIZE","ИТОГОВЫЙ ПРИЗ"),11,GOLD,true)
 	label(ui,prize,"$%d"%int(own.get("prize",0)),28,GOLD,true)
@@ -235,10 +299,13 @@ static func build(ui) -> void:
 	elif live and rank>0 and rank<=10:
 		label(ui,prize,w(ui,"Based on the current standings, not a guaranteed payout.","По текущему рейтингу, не гарантированная выплата."),11,MUTED)
 	podium(ui,right,rows)
-	var rules:=panel(right)
+	var foot: BoxContainer=HBoxContainer.new() if width>=1250 else VBoxContainer.new()
+	foot.add_theme_constant_override("separation",8)
+	right.add_child(foot)
+	var rules:=panel(foot)
 	label(ui,rules,w(ui,"RULES","ПРАВИЛА"),17,TEXT,true)
 	for item in [w(ui,"WIN  +3 points","ПОБЕДА  +3 очка"),w(ui,"LOSS  +1 point","ПОРАЖЕНИЕ  +1 очко"),w(ui,"10 ranked matches to qualify","10 матчей для зачёта"),w(ui,"Main accounts · no pros","Основные аккаунты · без профи"),w(ui,"Reset on the first of each month","Сброс первого числа каждого месяца")]: label(ui,rules,item,12,MUTED)
-	var history:=panel(right)
+	var history:=panel(foot)
 	label(ui,history,w(ui,"MONTHLY ARCHIVE","АРХИВ МЕСЯЦЕВ"),17,TEXT,true)
 	var previous: Dictionary=s["archive"].get(str(current-1),{})
 	var last: Dictionary=previous.get("own",{})
