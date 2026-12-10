@@ -66,6 +66,13 @@ func _run() -> void:
 	weapon_picker.select(first_weapon)
 	weapon_picker.item_selected.emit(first_weapon)
 	assert(weapon_preview.texture==first_art)
+	assert(body.find_child("DMFatigueBar",true,false) is ProgressBar)
+	assert(body.find_child("DMSkillValue0",true,false) is Label)
+	Form.ensure(c)["fatigue"]=42.0
+	preload("res://scripts/cybershoke_ui.gd").refresh(game)
+	assert(is_equal_approx((body.find_child("DMFatigueBar",true,false) as ProgressBar).value,42.0))
+	Form.ensure(c)["fatigue"]=0.0
+	preload("res://scripts/cybershoke_ui.gd").refresh(game)
 	await _snap("dm-servers")
 	# A completely full server is the worst-case layout; restore the real
 	# simulation roster after exercising the visual fixture.

@@ -344,7 +344,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	preview.texture=LoadoutArt.texture(ui.dm_weapon)
 	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	preview.custom_minimum_size=Vector2(122,57)
+	preview.custom_minimum_size=Vector2(166,72)
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	loadout.add_child(preview)
 	var selectors := stack(loadout,3)
@@ -374,23 +374,31 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	weapon.disabled = ui.dm_waiting
 	style_picker.disabled = ui.dm_waiting
 	ProgressUI.duration(ui,control,connected)
-	var condition_row := row(control,8)
+	var condition_row := row(control,10)
+	var energy_column := stack(condition_row,3)
+	var fatigue_column := stack(condition_row,3)
 	var energy := label("",13,WHITE)
 	energy.name = "DMEnergy"
 	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	condition_row.add_child(energy)
+	energy_column.add_child(energy)
 	var fatigue := label("",13,MUTED)
 	fatigue.name="DMFatigue"
-	fatigue.custom_minimum_size.x=96
-	fatigue.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	condition_row.add_child(fatigue)
+	fatigue_column.add_child(fatigue)
 	var bar := ProgressBar.new()
 	bar.name = "DMEnergyBar"
 	bar.max_value = 100
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 6
 	bar.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
-	control.add_child(bar)
+	energy_column.add_child(bar)
+	var fatigue_bar := ProgressBar.new()
+	fatigue_bar.name="DMFatigueBar"
+	fatigue_bar.max_value=100
+	fatigue_bar.step=0.0
+	fatigue_bar.show_percentage=false
+	fatigue_bar.custom_minimum_size.y=6
+	fatigue_bar.add_theme_stylebox_override("fill",style(Color("#e9ad83"),Color("#e9ad83"),0))
+	fatigue_column.add_child(fatigue_bar)
 	var session_box := studio_panel(control,BG,EDGE,7)
 	var stats := label("",13,MUTED,true)
 	stats.name = "DMSessionStats"
@@ -408,9 +416,24 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var readiness := label("",12,GREEN,true)
 	readiness.name = "DMWarmup"
 	control.add_child(readiness)
-	var gains := label("",12,GREEN,true)
+	var skill_row := row(control,5)
+	for i in range(3):
+		var cell := PanelContainer.new()
+		cell.name="DMSkillCell%d"%i
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var skin := style(BG,EDGE,5)
+		skin.set_border_width_all(0)
+		cell.add_theme_stylebox_override("panel",skin)
+		skill_row.add_child(cell)
+		var inner := stack(cell,1)
+		var skill := label("",11,MUTED)
+		skill.name="DMSkillTitle%d"%i
+		inner.add_child(skill)
+		var value := label("",17,GREEN)
+		value.name="DMSkillValue%d"%i
+		inner.add_child(value)
+	var gains := label("",12,MUTED,true)
 	gains.name = "DMGains"
-	gains.custom_minimum_size.y = 26
 	control.add_child(gains)
 	var notice := label(str(ui.dm_notice),12,MUTED,true)
 	notice.name = "DMNotice"
@@ -779,7 +802,9 @@ static func refresh(ui) -> void:
 	var fatigue_label := root.find_child("DMFatigue",true,false) as Label
 	if is_instance_valid(fatigue_label):
 		var fatigue_value := float(Form.ensure(c)["fatigue"])
-		fatigue_label.text=localize(ui,"Усталость %.0f","Fatigue %.0f")%fatigue_value
+		fatigue_label.text=localize(ui,"Усталость %.0f/100","Fatigue %.0f/100")%fatigue_value
+		var fatigue_bar := root.find_child("DMFatigueBar",true,false) as ProgressBar
+		if is_instance_valid(fatigue_bar): fatigue_bar.value=fatigue_value
 		fatigue_label.add_theme_color_override("font_color",Color("#f0ad87") if fatigue_value>=35.0 else MUTED)
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
@@ -808,7 +833,20 @@ static func refresh(ui) -> void:
 	for key in keys:
 		var value := float(active.get("gain",{}).get(key,0.0)) if connected else 0.0
 		lines.append(skill_name(ui,str(key))+(" +%.3f"%value if connected else ""))
-	gains.text = localize(ui,"Развиваем: ","Training: ")+" · ".join(lines)+"\n"+localize(ui,"Лимит обучения: %.2f ед. осталось","Learning budget: %.2f left")%Attributes.remaining_practice(c)
+	gains.text = localize(ui,"Лимит обучения: %.2f ед. осталось","Learning budget: %.2f left")%Attributes.remaining_practice(c)
+	gains.tooltip_text=localize(ui,"Развиваем: ","Training: ")+" · ".join(lines)
+	var attributes: Dictionary=Attributes.ensure(c)["attributes"]
+	for i in range(3):
+		var cell := root.find_child("DMSkillCell%d"%i,true,false) as PanelContainer
+		if not is_instance_valid(cell): continue
+		cell.visible=i<keys.size()
+		if i>=keys.size(): continue
+		var key := str(keys[i])
+		var skill := cell.find_child("DMSkillTitle%d"%i,true,false) as Label
+		var value := cell.find_child("DMSkillValue%d"%i,true,false) as Label
+		skill.text=skill_name(ui,key)
+		value.text="+%.3f"%float(active.get("gain",{}).get(key,0.0)) if connected else "%.1f"%float(attributes.get(key,0.0))
+		cell.tooltip_text=localize(ui,"Прирост за текущую сессию","Gain in this session") if connected else localize(ui,"Текущий уровень навыка","Current skill value")
 	var notice := root.find_child("DMNotice",true,false) as Label
 	notice.text = str(ui.dm_notice) if not str(ui.dm_notice).is_empty() else (_why(ui,DM.reason(c)) if not DM.reason(c).is_empty() else localize(ui,"−1 энергия / 3 мин. Чем меньше игроков, тем ниже отдача.","−1 energy / 3 min. Sparse servers yield less practice."))
 	var join := root.find_child("DMJoin",true,false) as Button
