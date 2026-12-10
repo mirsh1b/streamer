@@ -66,8 +66,9 @@ static func reserved(c: Dictionary) -> Array:
 	return ids if ids is Array else []
 
 static func leave(c: Dictionary, id: String, now: int, cooldown: int = 0) -> void:
-	var s := state(c)
-	var owner := Accounts.owner_id(id)
+	_leave_owner(state(c),Accounts.owner_id(id),now,cooldown)
+
+static func _leave_owner(s: Dictionary, owner: String, now: int, cooldown: int = 0) -> void:
 	if s["entries"].has(owner):
 		s["entries"].erase(owner)
 		s["withdrawn"] = int(s["withdrawn"])+1
@@ -93,7 +94,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	for id in entries.keys():
 		var row = entries[id]
 		if not row is Dictionary or now<int(row.get("since",now+1)) or now>=int(row.get("until",0)):
-			leave(c,str(id),now,STEP)
+			_leave_owner(s,str(id),now,STEP)
 	if int(s["tick"])==tick:
 		return
 	if int(s["tick"])>tick:
@@ -109,7 +110,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		seen[id] = true
 		var existing := entries.has(id)
 		if Moderation.banned(c,id,day) or not Activity.can_play(c,person,day,minute):
-			if existing: leave(c,id,now)
+			if existing: _leave_owner(s,id,now)
 			continue
 		if existing or cooldown.has(id): continue
 		if not Activity.wants_ranked(person,day,minute): continue
@@ -138,13 +139,13 @@ static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, requ
 			rejected.append(id)
 			continue
 		# Rare declined invitations, slightly more likely near the end of patience.
-		var age := waiting(c,id,now)
+		var age := maxi(0,now-int(row.get("since",now)))
 		var fatigue := float(person.get("condition",{}).get("fatigue",0.0))
 		var chance := 5+mini(12,floori(float(age)/5.0))+mini(5,maxi(0,floori((fatigue-40.0)/4.0)))
 		if posmod(("%s/%d/%d/accept" % [owner,now,int(s["serial"])]).hash(),1000)<chance:
 			rejected.append(id)
 	for id in rejected:
-		leave(c,str(id),now,DECLINE_COOLDOWN)
+		_leave_owner(s,Accounts.owner_id(str(id)),now,DECLINE_COOLDOWN)
 	s["declined"] = int(s["declined"])+rejected.size()
 	return rejected
 

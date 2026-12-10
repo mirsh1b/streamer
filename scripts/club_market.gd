@@ -397,7 +397,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 			best = p
 	return best
 
-static func _market_day(c: Dictionary, day: int) -> void:
+static func _market_day(c: Dictionary, day: int, index: Dictionary) -> void:
 	var s := state(c)
 	var pool := free_agents(c)
 	for tag in s["clubs"]:
@@ -408,7 +408,7 @@ static func _market_day(c: Dictionary, day: int) -> void:
 			var d: Dictionary = roster[i]
 			if day < int(d["end"]):
 				continue
-			var p := _profile(c,str(d["id"]))
+			var p: Dictionary = index.get(str(d["id"]),{})
 			var role_count := 0
 			for member in roster:
 				if member["role"] == d["role"]:
@@ -467,14 +467,14 @@ static func _market_day(c: Dictionary, day: int) -> void:
 						same_role += 1
 				if same_role < 2:
 					continue
-				var p := _profile(c,str(d["id"]))
+				var p: Dictionary = index.get(str(d["id"]),{})
 				if p.is_empty():
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
 				for local in roster:
 					if local["role"] == d["role"]:
-						var lp := _profile(c,str(local["id"]))
+						var lp: Dictionary = index.get(str(local["id"]),{})
 						if not lp.is_empty():
 							local_best = maxf(local_best,_npc_score(lp,local,c))
 				if value-local_best > maxf(5.0,best_value) and affordable(c,tag,int(d["daily"]),int(d["buyout"])):
@@ -547,18 +547,18 @@ static func advance(c: Dictionary, through_day: int = -1) -> void:
 			post(c,tag,"operations",-OPERATIONS[tier],day)
 			post(c,tag,"wages",-wages,day)
 		if day-int(s["last_market"]) >= 7:
-			_market_day(c,day)
-			_sync_life(c,s,day)
+			_market_day(c,day,index)
+			_sync_life(c,s,day,index)
 			s["last_market"] = day
 		s["last_day"] = day
 
 # Living World remains the source of player relationships and career history.
 # Market contracts are the sole authority for professional membership.
-static func _sync_life(c: Dictionary, s: Dictionary, day: int) -> void:
+static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
 		return
-	var index := _profile_index(c)
+	var index := _profile_index(c) if known_players.is_empty() else known_players
 	var assigned := {}
 	var moved := {}
 	for tag in s["clubs"]:

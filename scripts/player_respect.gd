@@ -68,16 +68,26 @@ static func _rank_key(c: Dictionary, id: String) -> Dictionary:
 
 # Record the best real leaderboard position, without counting every redraw
 # or repeated match as a new award. Once reached, recognition persists.
+# Only the first ten positions award persistent recognition. Keep the same
+# total Elo/ID order without sorting the entire population.
+static func _top_entry(entries: Array, p: Dictionary) -> void:
+	var i := entries.size()
+	while i>0:
+		var other: Dictionary = entries[i-1]
+		if int(p["elo"])<int(other["elo"]) or (int(p["elo"])==int(other["elo"]) and str(p["id"])>=str(other["id"])): break
+		i-=1
+	if i>=10: return
+	entries.insert(i,p)
+	if entries.size()>10: entries.pop_back()
+
 static func refresh_ladder(c: Dictionary) -> void:
 	var entries: Array = []
 	for p in c.get("faceit_players",[]):
 		if not p.has("retired_day"):
-			entries.append({"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
+			_top_entry(entries,{"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
 	for p in _dict(_dict(c.get("faceit_accounts",{})).get("npc",{})).values():
-		entries.append({"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
-	entries.append({"id":_public_key(c,c),"elo":int(c.get("elo",650)),"matches":int(c.get("matches",0))})
-	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		return int(a["elo"])>int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
+		_top_entry(entries,{"id":str(p["id"]),"elo":int(p["elo"]),"matches":int(p.get("matches",0))})
+	_top_entry(entries,{"id":_public_key(c,c),"elo":int(c.get("elo",650)),"matches":int(c.get("matches",0))})
 	var history := _dict(c.get("respect_ladder",{}))
 	for i in range(mini(10,entries.size())):
 		var p: Dictionary = entries[i]

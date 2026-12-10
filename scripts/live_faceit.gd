@@ -134,9 +134,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var chosen: Dictionary = candidates[anchor]
 		# Prefer long-waiting players from the same rating neighbourhood.
 		var anchor_elo := int(chosen["elo"])
+		var anchor_radius := Rules.base_search_radius(float(anchor_elo))
+		var chosen_wait := Queue.waiting(career,str(chosen["id"]),absolute)
 		for person in candidates:
-			if absi(int(person["elo"])-anchor_elo)<=Rules.base_search_radius(float(anchor_elo)) and Queue.waiting(career,str(person["id"]),absolute)>Queue.waiting(career,str(chosen["id"]),absolute):
+			if absi(int(person["elo"])-anchor_elo)>anchor_radius: continue
+			var wait := Queue.waiting(career,str(person["id"]),absolute)
+			if wait>chosen_wait:
 				chosen = person
+				chosen_wait = wait
 		if not urgent.is_empty() and rng.randf()<0.45:
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var center := float(chosen["elo"])
@@ -211,7 +216,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		for person in ours+theirs:
 			var owner := Accounts.owner_id(str(person["id"]))
 			owners[owner] = true
-			Activity.recover_break(Accounts.owner(career,owner),day,at)
+			Activity.recover_break(by_id[owner],day,at)
 		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))

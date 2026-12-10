@@ -663,13 +663,14 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var minute := int(career.get("calendar",{}).get("minute",hour*60))
 	if queued_only:
 		Queue.refresh(career,day,minute,live.keys(),party)
+	var queued_owners := Queue.entries_of(career) if queued_only else {}
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
 	for p in table:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if queued_only and not Queue.queued(career,id): continue
+		if queued_only and not queued_owners.has(owner): continue
 		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,by_id.get(owner,{}),day,minute).is_empty() and (search_range < 0 or Activity.can_play(career,by_id.get(owner,{}),day,minute)):
 			if bool(p.get("is_alias", false)):
 				var gap := absf(float(p["elo"]) - center)
