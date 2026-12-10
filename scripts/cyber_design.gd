@@ -59,8 +59,9 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	return style
 
 static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := BaseUI.surface(Color("#30475e") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 2)
-	style.border_width_left = 3 if selected else 1
+	var style := BaseUI.surface(Color("#263a4d") if selected else (Color("#202e3c") if hover else Color.TRANSPARENT), Color("#8cb3d7") if selected else Color.TRANSPARENT, 4)
+	style.set_border_width_all(0)
+	style.border_width_left = 3 if selected else 0
 	style.content_margin_left = 10
 	style.content_margin_right = 6
 	if selected:

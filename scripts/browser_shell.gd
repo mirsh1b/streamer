@@ -43,9 +43,9 @@ const SITE_GROUPS := [
 	["Обновления","Updates",["cs-updates"]],
 	["Система","System",["settings"]]
 ]
-const BG := Color("#111318")
-const PANEL := Color("#1c2028")
-const BORDER := Color("#343b47")
+const BG := Color("#111923")
+const PANEL := Color("#202c39")
+const BORDER := Color("#344456")
 const INK := Color("#e8ebf1")
 const MUTED := Color("#a4adbc")
 var game: Control
@@ -142,13 +142,16 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	theme = SharedUI.make_theme()
 	add_theme_constant_override("separation",0)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel",SharedUI.surface(BG,BORDER,0))
+	var frame_skin := chrome(BG,BORDER,0)
+	frame_skin.set_border_width_all(0)
+	frame_skin.border_width_bottom=1
+	frame.add_theme_stylebox_override("panel",frame_skin)
 	add_child(frame)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation",4)
+	stack.add_theme_constant_override("separation",3)
 	frame.add_child(stack)
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation",6)
+	top.add_theme_constant_override("separation",5)
 	stack.add_child(top)
 	tab_scroll = ScrollContainer.new()
 	tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -156,11 +159,13 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(tab_scroll)
 	tabs = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation",3)
+	tabs.add_theme_constant_override("separation",4)
 	tab_scroll.add_child(tabs)
 	overflow = MenuButton.new()
 	overflow.name = "BrowserOverflow"
-	overflow.custom_minimum_size = Vector2(70,34)
+	overflow.custom_minimum_size = Vector2(70,30)
+	overflow.add_theme_stylebox_override("normal",chrome(PANEL,BORDER))
+	overflow.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),BORDER))
 	overflow.tooltip_text = tr_ui("Остальные открытые вкладки","Other open tabs")
 	top.add_child(overflow)
 	overflow.get_popup().id_pressed.connect(func(i: int):
@@ -176,20 +181,20 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	add.name = "BrowserNewTab"
 	add.text = tr_ui("+ Сайты","+ Sites")
 	add.tooltip_text = tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs")
-	add.custom_minimum_size = Vector2(90,34)
+	add.custom_minimum_size = Vector2(84,30)
 	add.add_theme_font_size_override("font_size",14)
-	add.add_theme_color_override("font_color",Color("#65d9e3"))
-	add.add_theme_stylebox_override("normal",SharedUI.surface(Color("#20343d"),Color("#65d9e3"),6))
-	add.add_theme_stylebox_override("hover",SharedUI.surface(Color("#294b57"),Color("#65d9e3"),6))
+	add.add_theme_color_override("font_color",INK)
+	add.add_theme_stylebox_override("normal",chrome(Color("#26374a"),BORDER))
+	add.add_theme_stylebox_override("hover",chrome(Color("#324b61"),Color("#6489ad")))
 	top.add_child(add)
 	# Outside the scroll container, always first even when every tab is closed.
 	top.move_child(add,0)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
 	skin_shortcut = _button("SKIN MARKET",tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
-	skin_shortcut.custom_minimum_size = Vector2(124,34)
-	skin_shortcut.add_theme_color_override("font_color",Color("#b9f447"))
-	skin_shortcut.add_theme_stylebox_override("normal",SharedUI.surface(Color("#22301d"),Color("#779d36"),6))
+	skin_shortcut.custom_minimum_size = Vector2(124,30)
+	skin_shortcut.add_theme_color_override("font_color",Color("#b7d4a3"))
+	skin_shortcut.add_theme_stylebox_override("normal",chrome(Color("#26352b"),Color("#465e49")))
 	top.add_child(skin_shortcut)
 	var popup := add.get_popup()
 	var keys: Array = []
@@ -212,14 +217,25 @@ func setup(ui: Control, memory: Dictionary) -> void:
 			open_site(str(keys[i])))
 	add.about_to_popup.connect(func():
 		popup.set_item_disabled(popup.get_item_index(RESTORE_ALL_ID),state["tabs"].size()==SITES.size() or _busy()))
+	var tools_row := HFlowContainer.new()
+	tools_row.add_theme_constant_override("h_separation",10)
+	tools_row.add_theme_constant_override("v_separation",3)
+	stack.add_child(tools_row)
 	var row := HBoxContainer.new()
-	stack.add_child(row)
+	row.custom_minimum_size.x=350
+	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.size_flags_stretch_ratio=0.85
+	row.add_theme_constant_override("separation",3)
+	tools_row.add_child(row)
 	back = _button("←",tr_ui("Назад","Back"),go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
 	forward = _button("→",tr_ui("Вперёд","Forward"),go.bind(1)); forward.name = "BrowserForward"; row.add_child(forward)
 	reload = _button("↻",tr_ui("Обновить страницу","Reload page"),refresh); reload.name = "BrowserReload"; row.add_child(reload)
 	address = LineEdit.new()
 	address.name = "BrowserAddress"
-	address.custom_minimum_size.y = 34
+	address.custom_minimum_size.y = 29
+	address.add_theme_font_size_override("font_size",13)
+	address.add_theme_stylebox_override("normal",chrome(Color("#0d151e"),BORDER))
+	address.add_theme_stylebox_override("focus",chrome(Color.TRANSPARENT,Color("#7799b8")))
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	address.placeholder_text = "next-round.local/faceit"
 	address.text_submitted.connect(_address_entered)
@@ -230,21 +246,30 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	address.text_changed.connect(func(_value: String): _hint_error=false; hint.hide())
 	var status_row := HFlowContainer.new()
 	status_row.add_theme_constant_override("h_separation",8)
-	stack.add_child(status_row)
+	status_row.add_theme_constant_override("v_separation",3)
+	status_row.custom_minimum_size.x=500
+	status_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status_row.size_flags_stretch_ratio=1.5
+	tools_row.add_child(status_row)
 	career_status = Label.new()
 	career_status.name = "BrowserCareerStatus"
 	career_status.add_theme_font_size_override("font_size",13)
-	career_status.add_theme_color_override("font_color",INK)
+	career_status.add_theme_color_override("font_color",Color("#b7c5d3"))
+	career_status.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_row.add_child(career_status)
 	notification_button = _button(tr_ui("Почта","Mail"),tr_ui("Входящие письма","Inbox"),open_inbox)
 	notification_button.name = "BrowserNotifications"
-	notification_button.custom_minimum_size.y = 25
+	notification_button.custom_minimum_size.y = 29
+	notification_button.icon=SiteArt.icon("mail")
+	notification_button.add_theme_constant_override("icon_max_width",16)
 	status_row.add_child(notification_button)
 	social_notification_button = _button(tr_ui("Приглашения","Invitations"),tr_ui("Заявки и приглашения FACEIT","FACEIT requests and invitations"),open_social_invites)
 	social_notification_button.name = "BrowserSocialNotifications"
-	social_notification_button.custom_minimum_size.y = 25
+	social_notification_button.custom_minimum_size.y = 29
+	social_notification_button.icon=SiteArt.icon("messages")
+	social_notification_button.add_theme_constant_override("icon_max_width",16)
 	status_row.add_child(social_notification_button)
 	social_notification_button.hide()
 	hint = Label.new()
@@ -254,15 +279,35 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	stack.add_child(hint)
 	_update(true)
 
+# Browser chrome only. Route memory and gameplay are intentionally unchanged.
+static func chrome(fill: Color, outline: Color, radius: int = 4) -> StyleBoxFlat:
+	var skin := SharedUI.surface(fill,outline,radius)
+	skin.content_margin_left=8
+	skin.content_margin_right=8
+	skin.content_margin_top=3
+	skin.content_margin_bottom=3
+	return skin
+
+static func tab_skin(active: bool, accent: Color, hover: bool=false) -> StyleBoxFlat:
+	var skin := chrome(Color("#243447") if active else (Color("#202c39") if hover else Color.TRANSPARENT),Color("#364757"),4)
+	skin.set_border_width_all(0)
+	skin.border_width_bottom=2 if active else 1
+	skin.border_color=accent if active else Color("#293848")
+	return skin
+
 func _button(value: String, tip: String, action: Callable, selected: bool = false, button: Button = null) -> Button:
 	if button==null:
 		button = Button.new()
 	button.text = value
 	button.tooltip_text = tip
-	button.custom_minimum_size = Vector2(34,30)
+	button.custom_minimum_size = Vector2(30,29)
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size",14)
-	button.add_theme_stylebox_override("normal",SharedUI.surface(PANEL if selected else BG,BORDER,2))
-	button.add_theme_stylebox_override("hover",SharedUI.surface(PANEL.lightened(0.10),BORDER,2))
+	button.add_theme_stylebox_override("normal",chrome(PANEL if selected else Color("#17222e"),BORDER))
+	button.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),Color("#57738d")))
+	button.add_theme_stylebox_override("pressed",chrome(Color("#243447"),Color("#7799b8")))
+	button.add_theme_stylebox_override("disabled",chrome(BG,Color("#273542")))
+	button.add_theme_color_override("font_disabled_color",Color("#667789"))
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",INK)
 	button.pressed.connect(action)
@@ -763,25 +808,26 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(174,34)
-			button.clip_text = true
-			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			button.custom_minimum_size = Vector2(74,30)
+			button.clip_text=false
+			button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
-			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 20)
+			button.add_theme_constant_override("icon_max_width",26 if id=="home" else 18)
+			button.add_theme_constant_override("h_separation",6)
 			if id=="messages": LinkVisuals.decorate(button,"LINK",Color("#ba96ff"),19)
-			if site==id:
-				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke","messages"] else Color("#8cb3d7")))
-				var selected_style := SharedUI.surface(Color("#2b2340") if id=="messages" else PANEL,BORDER,2)
-				selected_style.border_color = accent
-				selected_style.set_border_width_all(0)
-				selected_style.border_width_bottom = 2
-				button.add_theme_stylebox_override("normal",selected_style)
-				button.add_theme_color_override("font_color",accent)
+			var accent := SiteArt.accent(str(id))
+			button.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
+			button.add_theme_stylebox_override("hover",tab_skin(site==id,accent,true))
+			button.add_theme_stylebox_override("pressed",tab_skin(true,accent))
+			button.add_theme_color_override("font_color",INK if site==id else MUTED)
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
+			if site==id: _reveal_active_tab.call_deferred()
 			if id!="home":
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
-				close.custom_minimum_size = Vector2(24,34)
+				close.custom_minimum_size = Vector2(24,30)
+				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
+				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
 				close.name = "BrowserClose_"+str(id)
 				tab_row.add_child(close)
 	if not address.has_focus() and not _hint_error:
@@ -792,6 +838,11 @@ func _update(force: bool = false) -> void:
 		hint.hide()
 	refresh_status()
 	_set_enabled()
+
+func _reveal_active_tab() -> void:
+	if not is_instance_valid(tab_scroll) or not is_instance_valid(tabs): return
+	var active := tabs.find_child("BrowserTab_"+str(state.get("active","home")),true,false) as Control
+	if is_instance_valid(active) and active.is_inside_tree(): tab_scroll.ensure_control_visible(active.get_parent() as Control)
 
 func _set_enabled() -> void:
 	var busy := _busy()

@@ -399,7 +399,7 @@ func _build_shell() -> void:
 	var sidebar := PanelContainer.new()
 	shell_sidebar = sidebar
 	sidebar.custom_minimum_size = Vector2(184, 0)
-	sidebar.add_theme_stylebox_override("panel", _make_style(CyberDesign.PANEL, CyberDesign.LINE, 0))
+	sidebar.add_theme_stylebox_override("panel", _make_style(Color("#151f2b"), Color("#303e4d"), 0))
 	shell.add_child(sidebar)
 
 	var side_margin := MarginContainer.new()
@@ -420,12 +420,12 @@ func _build_shell() -> void:
 	side_column.add_theme_constant_override("separation", 4)
 	side_margin.add_child(side_column)
 
-	var brand := GameBrand.view(Vector2(0,78),false,"CareerBrand")
+	var brand := GameBrand.view(Vector2(0,64),false,"CareerBrand")
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_column.add_child(brand)
 
 	var brand_rule := HSeparator.new()
-	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#294660"), Color("#294660"), 0))
+	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#303e4d"), Color("#303e4d"), 0))
 	side_column.add_child(brand_rule)
 
 	var nav_items := InterfaceUI.NAV_ITEMS
@@ -452,12 +452,12 @@ func _build_shell() -> void:
 		nav_button.text = caption
 		nav_button.tooltip_text = nav_button.text
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nav_button.custom_minimum_size = Vector2(0, 30)
+		nav_button.custom_minimum_size = Vector2(0, 35)
 		nav_button.clip_text = true
 		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nav_button.add_theme_font_size_override("font_size", 12)
+		nav_button.add_theme_font_size_override("font_size", 13)
 		nav_button.add_theme_constant_override("h_separation", 7)
-		nav_button.add_theme_constant_override("icon_max_width", 16)
+		nav_button.add_theme_constant_override("icon_max_width", 18)
 		nav_buttons[page_id] = nav_button
 		side_column.add_child(nav_button)
 		nav_button.visible = page_id in BrowserShell.local_pages(active_page)
@@ -494,7 +494,7 @@ func _build_shell() -> void:
 	var topbar := PanelContainer.new()
 	shell_topbar = topbar
 	topbar.custom_minimum_size = Vector2(0, 34)
-	topbar.add_theme_stylebox_override("panel", _make_style(CyberDesign.PANEL, CyberDesign.CYAN.darkened(0.55), 0))
+	topbar.add_theme_stylebox_override("panel", _make_style(Color("#182431"), Color("#303e4d"), 0))
 	main_column.add_child(topbar)
 
 	var top_margin := MarginContainer.new()
@@ -510,7 +510,7 @@ func _build_shell() -> void:
 	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
 
-	top_title = _label("CAREER HUB", 16, TEXT, true)
+	top_title = _label("CAREER HUB", 17, TEXT, true)
 	top_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(top_title)
 
@@ -524,7 +524,7 @@ func _build_shell() -> void:
 	# One persistent clock, outside both workspace headers and page contents.
 	var time_panel := PanelContainer.new()
 	time_panel.name = "GlobalTimeControls"
-	time_panel.add_theme_stylebox_override("panel", _make_style(Color("#14191f"), Color("#354553"), 0))
+	time_panel.add_theme_stylebox_override("panel", _make_style(Color("#101923"), Color("#303e4d"), 0))
 	workspace.add_child(time_panel)
 	workspace.move_child(time_panel, 1)
 	var time_margin := MarginContainer.new()
@@ -537,7 +537,7 @@ func _build_shell() -> void:
 	time_row.add_theme_constant_override("h_separation", 6)
 	time_row.add_theme_constant_override("v_separation", 4)
 	time_margin.add_child(time_row)
-	global_clock_status = _label("", 13, TEXT, true)
+	global_clock_status = _label("", 13, Color("#c7d7e5"), true)
 	global_clock_status.name = "GlobalTimeStatus"
 	global_clock_status.custom_minimum_size.x = 150
 	time_row.add_child(global_clock_status)
@@ -840,7 +840,7 @@ func _sync_faceit_shell() -> void:
 	var time_panel := find_child("GlobalTimeControls",true,false) as PanelContainer
 	if is_instance_valid(time_panel):
 		time_panel.theme = FaceitPortal.platform_theme() if faceit_workspace else CyberDesign.page_theme()
-		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#14191f"),Color("#354553"),0))
+		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#101923"),Color("#303e4d"),0))
 		for node in time_panel.find_children("*","Button",true,false):
 			var control := node as Button
 			if faceit_workspace:
@@ -849,8 +849,8 @@ func _sync_faceit_shell() -> void:
 				CyberDesign.action(control,control.name=="GlobalTimeToggle")
 	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
 	shell_background.color = Color("#101012") if faceit_workspace else CyberDesign.BG
-	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.LINE,0))
-	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(CyberDesign.PANEL,CyberDesign.CYAN.darkened(0.55),0))
+	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
+	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
 
 
 func _open_career_page(page_id: String) -> void:
@@ -3934,7 +3934,8 @@ func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: Scen
 func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	var toggle := _button("CONTINUE TIME", Callable(self, "_toggle_clock"), true)
 	toggle.name = "GlobalTimeToggle" if global else "LocalTimeToggle"
-	toggle.custom_minimum_size = Vector2(92, 28)
+	toggle.custom_minimum_size = Vector2(92, 30)
+	if global: CyberDesign.action(toggle,true,Color("#8cb3d7"))
 	toggle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	toggle.clip_text = false
 	clock_toggle_buttons.append(toggle)
@@ -3943,7 +3944,8 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		var button := _button("%dx" % int(speed), Callable(self, "_set_clock_speed").bind(float(speed)), false)
 		button.name = ("GlobalTimeSpeed" if global else "LocalTimeSpeed") + str(int(speed))
 		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(38, 28)
+		button.custom_minimum_size = Vector2(38, 30)
+		if global: CyberDesign.action(button,false,Color("#8cb3d7"))
 		button.tooltip_text = _t("TIME SPEED") + " %dx" % int(speed)
 		button.set_meta("clock_speed", speed)
 		clock_speed_buttons.append(button)
@@ -3956,7 +3958,8 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		parent.add_child(morning_controls)
 		var sleep := _button("NEXT MORNING", Callable(self, "_calendar_sleep"), false)
 		sleep.name = "GlobalNextMorning"
-		sleep.custom_minimum_size = Vector2(110, 28)
+		sleep.custom_minimum_size = Vector2(110, 30)
+		CyberDesign.action(sleep,false,Color("#8cb3d7"))
 		sleep.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		sleep.clip_text = false
 		clock_sleep_buttons.append(sleep)
