@@ -1,4 +1,7 @@
 extends RefCounted
+const HUD = preload("res://scripts/faceit_profile_hud.gd")
+const Finish = preload("res://scripts/faceit_profile_finish.gd")
+const Art = preload("res://scripts/visual_assets.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Graph = preload("res://scripts/npc_career_history_chart.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
@@ -31,17 +34,19 @@ static func _metric(ui, parent: Control, heading: String, value: String, hint: S
 
 static func build(ui,parent: Control,p: Dictionary) -> void:
 	var report := Chronicle.report(ui.career,p)
-	var root: VBoxContainer = ui._card(parent,words(ui,"CAREER CHRONICLE","ХРОНИКА КАРЬЕРЫ"),"",0)
+	var root := HUD.panel(ui,parent,words(ui,"CAREER CHRONICLE / PLAYER DOSSIER","ХРОНИКА КАРЬЕРЫ / ДОСЬЕ ИГРОКА"),Color("#a34c25"))
 	root.name = "NPCCareerChronicle"
 	root.add_theme_constant_override("separation",6)
 	var summary := HFlowContainer.new()
 	summary.add_theme_constant_override("h_separation",12)
 	summary.add_theme_constant_override("v_separation",4)
 	root.add_child(summary)
-	_metric(ui,summary,"ELO",str(int(p.get("elo",0))))
-	_metric(ui,summary,"OVR","%.1f" % float(p.get("skill",0.0)))
-	_metric(ui,summary,words(ui,"SALARY","ЗАРПЛАТА"),"$%d" % int(report["wages"]),words(ui,"All recorded club wages","Все учтённые начисления зарплаты"))
-	_metric(ui,summary,words(ui,"PRIZES","ПРИЗОВЫЕ"),"$%d" % int(report["prizes"]),words(ui,"All recorded prize payouts","Все учтённые призовые выплаты"))
+	var peak:=int(p.get("elo",0))
+	for sample in report["samples"]: peak=maxi(peak,int(sample[1]))
+	HUD.metric(ui,summary,words(ui,"RECORDED PEAK ELO","ПИК ELO В АРХИВЕ"),str(peak),HUD.ORANGE)
+	HUD.metric(ui,summary,words(ui,"CAREER MATCHES","МАТЧИ ЗА КАРЬЕРУ"),str(int(p.get("matches",0))))
+	HUD.metric(ui,summary,words(ui,"RECORDED WAGES","УЧТЁННАЯ ЗАРПЛАТА"),"$%d"%int(report["wages"]),HUD.GREEN)
+	HUD.metric(ui,summary,words(ui,"RECORDED PRIZES","УЧТЁННЫЕ ПРИЗОВЫЕ"),"$%d"%int(report["prizes"]),HUD.CYAN)
 	var note := line(ui,root,words(ui,"Tracking since day %d · earlier unknown values omitted","Учёт с дня %d · неизвестные старые данные не включены") % int(report["since"]),MUTED,11)
 	note.tooltip_text=words(ui,"Earlier missing OVR, wages and teams are not estimated.","Недостающие старые OVR, зарплаты и команды не выдумываются.")
 	note.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -62,13 +67,17 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		button.name="ChronicleTab"+section
 		button.toggle_mode=true
 		button.custom_minimum_size.y=28
+		HUD.button(ui,button,section=="OVERVIEW")
 		tabs.add_child(button)
 	_render(ui,body,report,id,"OVERVIEW",0)
 
 static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int) -> void:
 	var tabs: Node=body.get_parent().get_child(body.get_index()-1)
 	for tab in tabs.get_children():
-		if tab is Button: tab.set_pressed_no_signal(tab.name=="ChronicleTab"+section)
+		if tab is Button:
+			var active: bool=tab.name=="ChronicleTab"+section
+			tab.set_pressed_no_signal(active)
+			HUD.button(ui,tab,active)
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
@@ -90,11 +99,8 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 	charts.add_theme_constant_override("v_separation",6)
 	body.add_child(charts)
 	for column in [1,2]:
-		var chart_box := VBoxContainer.new()
-		chart_box.custom_minimum_size.x=238
-		chart_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		chart_box.add_theme_constant_override("separation",2)
-		charts.add_child(chart_box)
+		var chart_box := HUD.panel(ui,charts)
+		(chart_box.get_parent().get_parent() as Control).custom_minimum_size.x=238
 		line(ui,chart_box,"ELO" if column==1 else "OVR",INK,14,true)
 		var graph := Graph.new()
 		graph.name="CareerEloGraph" if column==1 else "CareerOvrGraph"
@@ -136,11 +142,12 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 	var finish := mini(rows.size(),start+PAGE_SIZE)
 	for i in range(start,finish):
 		var row = rows[i]
+		var entry := HUD.panel(ui,body)
 		var item: Label
 		if section=="MATCHES":
 			if not row is Dictionary: continue
 			var date := words(ui,"Unknown date","Дата неизвестна") if int(row["day"])==-999999 else words(ui,"Day","День")+" "+str(int(row["day"]))
-			item=line(ui,body,"%02d  ·  %s  ·  %s %s %s  ·  %d/%d/%d  ·  %.2f" % [i+1,date,str(row["source"]),str(row["map"]),str(row["score"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],INK)
+			item=line(ui,entry,"%02d  ·  %s  ·  %s %s %s  ·  %d/%d/%d  ·  %.2f" % [i+1,date,str(row["source"]),str(row["map"]),str(row["score"]),int(row["kills"]),int(row["deaths"]),int(row["assists"]),float(row["rating"])],INK)
 		else:
 			if not row is Array or row.size()!=2: continue
 			var until := int(rows[i-1][0]) if i>0 else int(report["day"])
@@ -152,7 +159,15 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			else:
 				title=words(ui,"Slump","Кризис мотивации") if value=="SETBACK" else (words(ui,"Focused","Подъём") if value=="FOCUSED" else words(ui,"Stable","Стабильный период"))
 				color=RED if value=="SETBACK" else (GREEN if value=="FOCUSED" else MUTED)
-			item=line(ui,body,"%s %d–%d  ·  %s" % [words(ui,"Days","Дни"),int(row[0]),until,title],color)
+			var timeline:=HBoxContainer.new()
+			entry.add_child(timeline)
+			if section=="TEAMS" and not value.is_empty() and not value.begins_with("MIX:"):
+				timeline.add_child(Art.view(Art.logo(value),Vector2(34,34)))
+			var content:=VBoxContainer.new()
+			content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			timeline.add_child(content)
+			item=line(ui,content,title,color,15,true)
+			line(ui,content,"%s %d–%d"%[words(ui,"Days","Дни"),int(row[0]),until],MUTED,11)
 		item.name="ChronicleRecord"+str(i)
 		item.custom_minimum_size.y=22
 	if pages>1:
