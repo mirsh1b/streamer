@@ -307,8 +307,9 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size",14)
 	button.add_theme_stylebox_override("normal",chrome(PANEL if selected else Color("#17222e"),BORDER))
-	button.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),Color("#57738d")))
-	var pressed := chrome(Color("#243447"),Color("#7799b8"))
+	button.add_theme_stylebox_override("hover",chrome(Color("#304357"),Color("#7693ad"),6))
+	var pressed := chrome(Color("#2d4359"),Color("#92b0cd"),6)
+	pressed.border_width_bottom=2
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
 	button.add_theme_stylebox_override("disabled",chrome(BG,Color("#273542")))

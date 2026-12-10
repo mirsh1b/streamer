@@ -51,6 +51,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Validate shared visual finish without changing layout metrics
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --script res://tests/ui_finish_v2_test.gd 2>&1 | tee test-output/ui-finish-v2.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/ui-finish-v2.log; then exit 1; fi
+          grep -F 'PASS: five workspace palettes' test-output/ui-finish-v2.log
       - name: Verify controller-neutral activity and refund accounting
         shell: bash
         run: |

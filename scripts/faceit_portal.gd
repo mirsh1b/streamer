@@ -37,7 +37,9 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size.x = minimum
-	box.add_theme_stylebox_override("panel",ui._make_style(Color("#1c1c1f"),Color("#343438"),5))
+	var surface: StyleBoxFlat = ui._make_style(Color("#202124"),Color("#393a3f"),7)
+	if not heading.is_empty(): surface.border_width_left=2
+	box.add_theme_stylebox_override("panel",surface)
 	parent.add_child(box)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
@@ -51,10 +53,10 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	return content
 
 static func decorate_button(ui, button: Button, selected: bool) -> void:
-	var normal: StyleBoxFlat = ui._make_style(ORANGE if selected else Color("#252525"),ORANGE if selected else Color("#3a3a3a"),5)
+	var normal: StyleBoxFlat = ui._make_style(ORANGE if selected else Color("#292a2e"),ORANGE if selected else Color("#414248"),6)
 	if selected: normal.border_width_bottom = 2
 	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#343434"),ORANGE,5))
+	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#3b3532"),ORANGE,6))
 	var pressed: StyleBoxFlat = ui._make_style(Color("#ed5518") if selected else Color("#3a2a23"),ORANGE,5)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
@@ -63,7 +65,8 @@ static func decorate_button(ui, button: Button, selected: bool) -> void:
 		button.add_theme_color_override(state,ink)
 	button.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#242426"),Color("#303032"),4))
-	button.add_theme_color_override("font_disabled_color",Color("#98989d"))
+	button.add_theme_color_override("font_disabled_color",Color("#b0b0b5"))
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
 static func orange_button(ui, title: String, action: Callable, selected: bool = true) -> Button:
 	var button: Button = ui._button(title,action,false)

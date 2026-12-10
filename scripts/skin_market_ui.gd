@@ -918,7 +918,9 @@ func _label(value: String,font_size: int,color: Color) -> Label:
 
 func _metric(parent: Container,title: String,color: Color) -> Label:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",_surface(PANEL,EDGE,8,9))
+	var metric_style := _surface(PANEL.lerp(color,0.035),EDGE.lerp(color,0.40),8,9)
+	metric_style.border_width_left=3
+	panel.add_theme_stylebox_override("panel",metric_style)
 	panel.custom_minimum_size.x=112
 	parent.add_child(panel)
 	var col := VBoxContainer.new()

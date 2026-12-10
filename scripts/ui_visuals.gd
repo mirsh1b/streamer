@@ -71,12 +71,12 @@ static func metric(ui, parent: Control, heading: String, value: String, accent: 
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#2a3746")
-	style.border_color = Color("#3b4858")
+	style.bg_color = Color("#263646")
+	style.border_color = Color("#35495c").lerp(accent,0.35)
 	style.set_border_width_all(0)
 	style.border_width_bottom = 1
-	style.border_width_left = 1
-	style.set_corner_radius_all(1)
+	style.border_width_left = 3
+	style.set_corner_radius_all(6)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
 	style.content_margin_top = 3

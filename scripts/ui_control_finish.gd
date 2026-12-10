@@ -1,5 +1,6 @@
 extends RefCounted
 const NativeIcons = preload("res://scripts/ui_native_icons.gd")
+const Finish = preload("res://scripts/ui_finish_v2.gd")
 
 # Paint the native controls without changing their layout metrics. A theme can
 # be rebuilt for another workspace, so never mutate the inherited StyleBoxes.
@@ -102,4 +103,7 @@ static func polish(theme: Theme, bg: Color, raised: Color, edge: Color, accent: 
 	popup.shadow_size=5
 	popup.shadow_offset=Vector2(0,3)
 	paint(theme,"PopupMenu","hover",raised.lerp(accent,0.16),edge.lerp(accent,0.45),4)
+	# Preserve the workspace's tactile button, popup and progress styles above.
+	# Extend the finish to the remaining native controls and list selections.
+	Finish.extras(theme,bg,raised,edge,accent,text,muted)
 	NativeIcons.apply(theme,bg,raised,edge,accent,text,muted)

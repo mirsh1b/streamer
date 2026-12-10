@@ -7,7 +7,7 @@ const FAINT := Color("#b9a3a6")
 const HOT := Color("#ff514b")
 
 func _skin_box(fill: Color, outline: Color, width: int = 1) -> StyleBoxFlat:
-	var s := _style(fill, outline, 5)
+	var s := _style(fill, outline, 7)
 	s.set_border_width_all(width)
 	s.content_margin_left = 12
 	s.content_margin_right = 12
@@ -58,7 +58,9 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_color_override("font_color",BRAND_WHITE)
 	button.add_theme_color_override("font_hover_color",BRAND_WHITE)
 	button.add_theme_color_override("font_pressed_color",BRAND_WHITE)
-	button.add_theme_stylebox_override("normal",_skin_box(Color("#bc1924") if primary else Color("#21151a"),HOT if primary else EDGE))
+	var normal := _skin_box(Color("#bc1924") if primary else Color("#251a20"),HOT if primary else EDGE)
+	if primary: normal.border_width_bottom=2
+	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",_skin_box(Color("#c51d2b") if primary else Color("#42202a"),HOT))
 	button.add_theme_stylebox_override("pressed",_skin_box(Color("#8b1420"),HOT))
 	return button
@@ -67,7 +69,8 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 	var column := super._panel(parent,min_height)
 	var panel := column.get_parent().get_parent() as PanelContainer
 	var surface := _skin_box(SURFACE,EDGE)
-	surface.border_width_top = 2
+	surface.border_width_left = 3
+	surface.border_color = EDGE.lerp(HOT,0.25)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		surface.set_content_margin(side,2)
 	panel.add_theme_stylebox_override("panel",surface)

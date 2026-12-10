@@ -94,7 +94,9 @@ static func row(parent: Control, gap: int = 8) -> HBoxContainer:
 static func panel(parent: Control, title: String = "", edge: Color = EDGE) -> VBoxContainer:
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_stylebox_override("panel",style(PANEL,edge,10))
+	var card := style(PANEL,edge.lerp(PURPLE,0.22) if not title.is_empty() else edge,10)
+	if not title.is_empty(): card.border_width_left=3
+	box.add_theme_stylebox_override("panel",card)
 	parent.add_child(box)
 	var v := stack(box)
 	if not title.is_empty():
@@ -108,6 +110,7 @@ static func action(parent: Control, title: String, callback: Callable, key: Stri
 	b.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	b.clip_text = true
 	b.tooltip_text = title
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if primary:
 		b.add_theme_stylebox_override("normal",style(Color("#6544b0"),PURPLE))

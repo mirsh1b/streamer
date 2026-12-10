@@ -116,7 +116,9 @@ static func row(parent: Control, gap: int = 8) -> HBoxContainer:
 static func panel(parent: Control, title: String = "", edge: Color = LINE, fill: Color = PANEL, pad: int = 10) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", surface(fill, edge, pad))
+	var card := surface(fill, edge.lerp(VIOLET,0.18) if not title.is_empty() else edge, pad)
+	if not title.is_empty(): card.border_width_left=2
+	p.add_theme_stylebox_override("panel", card)
 	parent.add_child(p)
 	var c := column(p, 8)
 	if not title.is_empty():
@@ -137,6 +139,7 @@ static func action(parent: Control, title: String, callback: Callable, primary: 
 	b.clip_text = true
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.tooltip_text = title
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.custom_minimum_size.y = height
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var normal := surface(ORANGE if primary else (Color("#39291e") if selected else ALT),ORANGE if primary or selected else LINE,5)

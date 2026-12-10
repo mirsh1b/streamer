@@ -3130,7 +3130,7 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	panel.add_theme_stylebox_override("panel", _make_style(Color("#1a1a1c"),Color("#303032"),5) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style()))
+	panel.add_theme_stylebox_override("panel", _make_style(Color("#202124"),Color("#393a3f"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style()))
 	parent.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -3174,6 +3174,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	button.custom_minimum_size = Vector2(0, 34)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 13)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_disabled_color", MUTED)

@@ -95,7 +95,9 @@ static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
 	focus.content_margin_right = 0
 	focus.content_margin_top = 0
 	focus.content_margin_bottom = 0
+	focus.draw_center = false
 	button.add_theme_stylebox_override("focus",focus)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 static func width(ui) -> float:
 	var viewport_width: float = ui.get_viewport_rect().size.x
@@ -170,29 +172,44 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 	BaseUI.readable_label(caption)
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
+	var page := str(ui.active_page)
+	var accent := VisualKit.tint(page)
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size.y = 55
-	var skin := BaseUI.surface(PANEL, LINE.lerp(CYAN,0.25), 8)
+	var skin := BaseUI.surface(PANEL, LINE.lerp(accent,0.45), 7)
 	skin.border_width_left = 3
-	skin.border_width_bottom = 1
 	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
 		margin.add_theme_constant_override("margin_" + edge, 6 if edge in ["top","bottom"] else 12)
 	frame.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	margin.add_child(row)
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 2)
-	margin.add_child(box)
-	var section: Label = ui._label(kicker, 11, MUTED, false)
+	row.add_child(box)
+	var section: Label = ui._label(kicker, 11, accent, true)
 	box.add_child(section)
-	var title_label: Label = ui._label(str(ui._t(title)), 24, WHITE, true)
+	var title_label: Label = ui._label(str(ui._t(title)), 26, WHITE, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_label)
 	if not description.is_empty():
 		var detail: Label = ui._label(description, 12, MUTED, false)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(detail)
+	# Artwork is decorative, never a mouse target or a compact-layout minimum.
+	if width(ui)>=1050.0:
+		var art := TextureRect.new()
+		art.texture = VisualKit.texture(page)
+		art.custom_minimum_size = Vector2(132,48)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(art)
 
 
 static var _editorial_theme: Theme
