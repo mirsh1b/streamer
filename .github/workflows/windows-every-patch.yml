@@ -310,13 +310,17 @@ jobs:
           & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath "$logs/import.log"
           $importExit = $LASTEXITCODE
           $ErrorActionPreference = 'Stop'
-          if ($importExit -ne 0 -or (Select-String -Quiet -Path "$logs/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Windows project import failed' }
+          $importFailed = ($importExit -ne 0 -or (Select-String -Quiet -Path "$logs/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script'))
+          # Editor import often reports only a derived script. Always collect the
+          # actual compiler diagnostics before failing; neither gate is relaxed.
+          if ($importFailed) { Write-Warning 'Import failed; collecting full script diagnostics before rejecting the build.' }
 
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | Tee-Object -FilePath "$logs/compile.log"
           $compileExit = $LASTEXITCODE
           $ErrorActionPreference = 'Stop'
-          if ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$logs/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$logs/compile.log" -Pattern 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed') -or (Select-String -Quiet -Path "$logs/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed')) { throw 'Windows script compilation failed. See compile.log.' }
+          $compileFailed = ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$logs/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$logs/compile.log" -Pattern 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed') -or (Select-String -Quiet -Path "$logs/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed'))
+          if ($importFailed -or $compileFailed) { throw "Windows preflight failed (import=$importFailed, compile=$compileFailed). See import.log and compile.log." }
 
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object -FilePath "$logs/export.log"
