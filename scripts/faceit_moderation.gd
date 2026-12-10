@@ -15,7 +15,7 @@ const MAX_LOG := 120
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("faceit_moderation", {}) if c.get("faceit_moderation", {}) is Dictionary else {}
-	var defaults := {"cases": {}, "bans": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0, "loss_ledger": {}, "total_refunded_elo": 0, "personal_log": []}
+	var defaults := {"cases": {}, "bans": {}, "ban_details": {}, "log": [], "serial": 0, "last_day": 0, "total_reports": 0, "total_bans": 0, "loss_ledger": {}, "total_refunded_elo": 0, "personal_log": []}
 	for key in defaults:
 		if not s.has(key) or not Schema.compatible(s[key], defaults[key]):
 			s[key] = defaults[key]
@@ -37,6 +37,21 @@ static func ban_until(c: Dictionary, id: String, day: int = -1) -> int:
 
 static func banned(c: Dictionary, id: String, day: int = -1) -> bool:
 	return ban_until(c, id, day) > 0
+
+# Public sanction metadata, never expose hidden cheat evidence or alias links.
+static func ban_details(c: Dictionary, id: String) -> Dictionary:
+	var expiry := ban_until(c,id)
+	if expiry<=0: return {}
+	var s: Dictionary = c.get("faceit_moderation",{})
+	var key := identity(id)
+	var details: Dictionary = s.get("ban_details",{}).get(key,{})
+	if int(details.get("until",0))==expiry: return details.duplicate()
+	# Recover older saves from the bounded case history when available.
+	var items: Array = s.get("log",[]) + s.get("personal_log",[]) + s.get("cases",{}).values()
+	for item in items:
+		if item.get("status","")=="BANNED" and identity(str(item.get("target","")))==key and int(item.get("closed",0))+int(item.get("ban_days",0))==expiry:
+			return {"until":expiry,"reason":str(item.get("reason","")),"started":int(item.get("closed",0))}
+	return {"until":expiry,"reason":"","started":0}
 
 static func _case_key(target: String, reason: String) -> String:
 	return target + "|" + reason
@@ -327,6 +342,7 @@ static func review(c: Dictionary, day: int) -> void:
 					var market: Script=load("res://scripts/club_market.gd")
 					market.replace_retiree(c,str(person["id"]),day,"ANTICHEAT BAN")
 			s["bans"][identity(target)] = day + duration
+			s["ban_details"][identity(target)] = {"until":day+duration,"reason":reason,"started":day}
 			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
 		var involved: bool = not item.get("refunds",{}).is_empty() or str(item["target"]).begins_with("you:") or item["reports"].any(func(report): return str(report.get("reporter","")).begins_with("you:"))
@@ -343,6 +359,7 @@ static func review(c: Dictionary, day: int) -> void:
 	for id in s["bans"].keys():
 		if int(s["bans"][id]) <= day:
 			s["bans"].erase(id)
+			s["ban_details"].erase(id)
 
 static func personal_cases(c: Dictionary) -> Array:
 	var s := state(c)
