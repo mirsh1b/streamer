@@ -45,6 +45,10 @@ on:
       - 'scripts/profile_layout.gd'
       - 'scripts/faceit_portal.gd'
       - 'scripts/faceit_profile_hud.gd'
+      - 'scripts/profile_scout_hud.gd'
+      - 'tests/profile_scout_hud_test.gd'
+      - 'scripts/npc_career_history_ui.gd'
+      - 'scripts/team_chemistry_ui.gd'
       - 'scripts/faceit_profile_insights.gd'
       - 'tests/profile_insights_test.gd'
       - 'scripts/faceit_profile_finish.gd'
@@ -69,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [link_group_store_test, link_group_ui_test, link_channel_store_test, browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, profile_finish_test, profile_insights_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
+        test: [link_group_store_test, link_group_ui_test, link_channel_store_test, browser_shell_test, browser_persistence_test, browser_live_test, faceit_live_center_test, faceit_live_card_test, input_responsiveness_test, save_exit_regression, player_age_ui_test, profile_finish_test, profile_insights_test, profile_scout_hud_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test, darknet_executor_directory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
