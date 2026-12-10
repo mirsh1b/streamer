@@ -85,6 +85,11 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 # Each CT request has the same value and is settled by actual role proficiency.
 # The default positions are unique; manual requests cannot seize a slot.
 static func assign_positions(team: Array, roles: Dictionary, defaults: Dictionary, wanted: Dictionary, positions: Array, permutations: Array, seed_value: int, ranked: bool = true) -> Dictionary:
+	# If nobody claims the same position, assigning every request is the
+	# exact optimum. Avoid the second 120-permutation search on ordinary maps.
+	var occupied := {}
+	for pos in wanted.values(): occupied[pos]=true
+	if occupied.size()==5: return wanted.duplicate()
 	var scores: Array[Dictionary] = []
 	for p in team:
 		var id := str(p["id"])

@@ -25,6 +25,16 @@ static func run(c: Dictionary) -> void:
 			assert(plan["roles"]["you"]==automatic["roles"]["qa_role_0"] and plan["ct"]["you"]==automatic["ct"]["qa_role_0"])
 			assert(plan["roles"]["qa_role_1"]=="AWP" and plan["ct"]["qa_role_1"]=="WINDOW")
 			assert(plan["reactions"].size()==5)
+	# Background simulation passes its legacy default ENTRY request. It must
+	# not silently replace any NPC's personal request on a NPC-only roster.
+	var npc_lobby := {"ours":team.duplicate(true),"theirs":team.duplicate(true),"auto_role_seed":152}
+	Roles.prepare(npc_lobby,"ENTRY",true,"WINDOW","MIRAGE")
+	for member in npc_lobby["ours"]:
+		assert(npc_lobby["role_plan_ours"]["role_requests"][member["id"]]==member["preferred_role"])
+	var manual: Array=team.duplicate(true)
+	manual[0]["id"]="you"
+	var changed := Roles.assign(manual,"RIFLER",true,"","MIRAGE")
+	assert(changed["role_requests"]["you"]=="RIFLER")
 	# Ties are seed-driven instead of the first participant or a controller ID.
 	team[0]["role_skills"]["AWP"]=95.0
 	var wins := 0

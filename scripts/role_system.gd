@@ -189,7 +189,9 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 	warm_cache()
 	for p in team: init_profile(p)
 	var evaluation_context := context.duplicate() if not context.is_empty() else auto_context(team,0)
-	var actor := str(evaluation_context.get("actor_id","you"))
+	# A caller's explicit request defaults to the human adapter only. An
+	# automatic NPC context must never redirect that request to a random NPC.
+	var actor := str(context.get("actor_id","you")) if not requested.is_empty() or not ct_choice.is_empty() else str(evaluation_context.get("actor_id","you"))
 	var seed_value := int(evaluation_context.get("seed",0))
 	var ranked := model_version>=RankedModel.VERSION
 	var wanted := Allocation.requests(team,requested,actor)
@@ -233,12 +235,16 @@ static func prepare(lobby: Dictionary, requested: String = "", insist: bool = fa
 	var ours_context := context if not context.is_empty() else auto_context(lobby["ours"],seed_value)
 	# Explicit UI requests belong to the controller; automatic requests can
 	# belong to any member, including an NPC on either side.
-	if not requested.is_empty() and lobby["ours"].any(func(p): return str(p.get("id",""))=="you"):
+	var has_human: bool = lobby["ours"].any(func(p): return str(p.get("id",""))=="you")
+	var explicit_npc: bool = not context.is_empty() and context.has("actor_id")
+	var request_for_ours := requested if has_human or explicit_npc else ""
+	var ct_for_ours := ct_choice if has_human or explicit_npc else ""
+	if has_human and not explicit_npc:
 		ours_context=ours_context.duplicate()
 		ours_context["actor_id"]="you"
 	var theirs_context := auto_context(lobby["theirs"],seed_value ^ 0x7f4a7c15)
 	var model_version := clampi(int(lobby.get("round_balance_model",RankedModel.VERSION)),1,RankedModel.VERSION)
-	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,ours_context,model_version)
+	lobby["role_plan_ours"] = assign(lobby["ours"],request_for_ours,insist if has_human or explicit_npc else false,ct_for_ours,map_name,ours_context,model_version)
 	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name,theirs_context,model_version)
 	for side in ["ours","theirs"]:
 		var plan: Dictionary = lobby["role_plan_"+side]
