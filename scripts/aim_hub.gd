@@ -333,13 +333,14 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 	var candidates: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var target := int(state(c)["elo"])
+	var aim_state := state(c)
+	var target := int(aim_state["elo"])
 	var own_power := power(c, mode)
 	for p in pool:
 		var id := str(p["id"])
 		# Stable availability for the current hour prevents endless search rerolls
 		# from forcing an elite professional into the queue.
-		candidates.append({"id": id, "distance": absf(float(rating(c, p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
+		candidates.append({"id": id, "distance": absf(float(_rating_from_state(aim_state,p) - target)) + absf(power(p, mode) - own_power) * 3.0 + rng.randf_range(0.0, 180.0)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
 	var ids: Array = []
 	for row in candidates:
@@ -377,7 +378,7 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 	var s := state(c)
 	var id := str(p["id"])
 	var offsets: Dictionary = s["npc_delta"]
-	var old := rating(c,p)
+	var old := _rating_from_state(s,p)
 	var stats: Dictionary = s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
 	Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":old})
 	if int(s["rating_version"])>=RATING_VERSION:
@@ -389,8 +390,9 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 	stats["played"] = int(stats["played"])+1
 	stats["wins"] = int(stats["wins"])+int(won)
 	stats["losses"] = int(stats["losses"])+int(not won)
-	stats["peak"] = maxi(int(stats["peak"]),rating(c,p))
-	DailyProfile.duel(s,id,int(duel.get("day",c.get("day",1))),str(duel.get("mode","")),won,maxi(old,rating(c,p)))
+	var new_rating := _rating_from_state(s,p)
+	stats["peak"] = maxi(int(stats["peak"]),new_rating)
+	DailyProfile.duel(s,id,int(duel.get("day",c.get("day",1))),str(duel.get("mode","")),won,maxi(old,new_rating))
 	if not duel.is_empty():
 		var modes: Dictionary = stats.get("mode_stats",{}) if stats.get("mode_stats",{}) is Dictionary else {}
 		var mode := str(duel.get("mode",""))
@@ -402,7 +404,7 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 		var recent: Array = stats.get("recent",[]) if stats.get("recent",[]) is Array else []
 		var opponent := str(duel.get("b","")) if side_a else str(duel.get("a",""))
 		var opponent_name := str(duel.get("name",opponent)) if side_a else str(duel.get("a_name",opponent))
-		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":bool(duel.get("ranked",not bool(duel.get("friendly_challenge",false)))),"delta":rating(c,p)-old})
+		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":bool(duel.get("ranked",not bool(duel.get("friendly_challenge",false)))),"delta":new_rating-old})
 		while recent.size()>12: recent.pop_back()
 		stats["recent"] = recent
 	s["npc_stats"][id] = stats
@@ -1183,7 +1185,7 @@ static func ladder(c: Dictionary) -> Array:
 	var rows: Array = [{"id":"you","name":str(c["player_name"]),"elo":int(s["elo"]),"ranked":legacy or int(s["ranked_played"])>0}]
 	for p in c.get("faceit_players", []):
 		var stats: Dictionary = s["npc_stats"].get(p["id"],{})
-		rows.append({"id":p["id"],"name":p["name"],"elo":rating(c,p),"ranked":legacy or int(stats.get("ranked_played",0))>0})
+		rows.append({"id":p["id"],"name":p["name"],"elo":_rating_from_state(s,p),"ranked":legacy or int(stats.get("ranked_played",0))>0})
 	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if bool(a["ranked"])!=bool(b["ranked"]): return bool(a["ranked"])
 		return int(a["elo"])>int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
