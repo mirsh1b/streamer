@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
@@ -231,14 +232,21 @@ static func avatars(ui) -> void:
 static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String = "", club_name: String = "") -> void:
 	var card := panel(ui,ui.page_container)
 	card.name = "FaceitProfileBanner"
+	ProfileHUD.shell(ui,card,Color("#a34c25"),Color("#14171c"),12)
+	var backdrop := ProfileHUD.new()
+	backdrop.crest=Art.logo(club_tag) if not club_tag.is_empty() else LevelBadge.texture(int(profile["elo"]))
+	var surface := card.get_parent().get_parent() as PanelContainer
+	surface.clip_contents=true
+	surface.add_child(backdrop)
+	surface.move_child(backdrop,0)
 	var compact: bool = ui.get_viewport_rect().size.y<820.0
 	var margin := card.get_parent() as MarginContainer
 	margin.add_theme_constant_override("margin_top",7 if compact else 10)
 	margin.add_theme_constant_override("margin_bottom",7 if compact else 10)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",9)
+	row.add_theme_constant_override("separation",14)
 	card.add_child(row)
-	var portrait_size := 80.0 if compact else float(UISizes.PROFILE_AVATAR)
+	var portrait_size := 88.0 if compact else 112.0
 	var portrait := Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size))
 	if Special.is_identity(str(profile["id"])): portrait.name="EvilArthasAvatar"
 	row.add_child(portrait)
@@ -246,12 +254,12 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	text.add_theme_constant_override("separation",3)
-	if not compact: line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
-	ProfileName.add(ui,text,profile,str(profile["name"]),26 if compact else 30,WHITE,240.0)
+	line(ui,text,words(ui,"FACEIT  /  PLAYER PROFILE","FACEIT  /  ПРОФИЛЬ ИГРОКА"),11,ProfileHUD.ORANGE,true)
+	ProfileName.add(ui,text,profile,str(profile["name"]),28 if compact else 34,WHITE,280.0)
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",8)
 	text.add_child(identity_meta)
-	var rank_line := line(ui,identity_meta,"%d ELO · %s · EU %s" % [int(profile["elo"]),"LVL %d"%LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
+	var rank_line := line(ui,identity_meta,"LVL %d · EU %s" % [LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	rank_line.autowrap_mode=TextServer.AUTOWRAP_OFF
 	rank_line.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
@@ -260,6 +268,8 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 		signature.name="EvilArthasStatus"
 		signature.tooltip_text=words(ui,"Fictional character signature, not a real-world statement.","Шуточный статус игрового персонажа, не цитата реального человека.")
 	var buttons := HFlowContainer.new()
+	buttons.name="ProfileHudPrimaryActions"
+	buttons.add_theme_constant_override("h_separation",6)
 	text.add_child(buttons)
 	if str(profile["id"])=="you" and Accounts.signed_in(ui.career):
 		var edit := orange_button(ui,words(ui,"CHANGE AVATAR","СМЕНИТЬ АВАТАРКУ"),Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
@@ -284,13 +294,31 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	if not club_tag.is_empty() and not club_name.is_empty():
 		var team_link: Button = orange_button(ui,club_name+"  ↗",Callable(ui,"_open_club_page").bind(club_tag),false)
 		team_link.name = "FaceitProfileTeamLink"
+		team_link.icon=Art.logo(club_tag)
+		team_link.add_theme_constant_override("icon_max_width",22)
+		team_link.expand_icon=true
+		team_link.custom_minimum_size.x=clampf(team_link.get_theme_font("font").get_string_size(team_link.text,HORIZONTAL_ALIGNMENT_LEFT,-1,team_link.get_theme_font_size("font_size")).x+38.0,124.0,260.0)
 		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
 		team_link.tooltip_text = words(ui,"Open club profile","Открыть страницу команды")
 		buttons.add_child(team_link)
 	for control in buttons.get_children():
-		if control is Button: control.custom_minimum_size.y = 28 if compact else 32
-	if ui.get_viewport_rect().size.x>=1000.0:
-		row.add_child(_mockup_art("res://assets/faceit/profile.webp",Vector2(122,58) if compact else Vector2(180,80)))
+		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
+	var elo_box := VBoxContainer.new()
+	elo_box.custom_minimum_size.x=105 if compact else 144
+	elo_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	row.add_child(elo_box)
+	var elo_caption := ProfileHUD.label(ui,elo_box,"FACEIT ELO",11,ProfileHUD.MUTED,true)
+	elo_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var elo_value := ProfileHUD.label(ui,elo_box,str(int(profile["elo"])),34 if compact else 46,ProfileHUD.ORANGE,true)
+	elo_value.name="ProfileHudElo"
+	elo_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var gain := Rules.season_gain(ui.career,profile)
+	var season := ProfileHUD.label(ui,elo_box,words(ui,"Season %+d","Сезон %+d")%gain,12,ProfileHUD.GREEN if gain>0 else ProfileHUD.RED if gain<0 else ProfileHUD.MUTED,true)
+	season.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var social := VBoxContainer.new()
+	social.name="ProfileHudSocialSlot"
+	social.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_child(social)
 
 static func _room_extras(ui,box: Control,p: Dictionary) -> void:
 	var id := str(p.get("id",""))
@@ -540,8 +568,22 @@ static func _friends(ui, parent: Control) -> void:
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
-static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
+static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=false) -> void:
 	var card := panel(ui,parent,words(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ"))
+	if hud:
+		card.name="ProfileHudMatches"
+		ProfileHUD.shell(ui,card)
+		var heading:=HBoxContainer.new()
+		card.add_child(heading)
+		ProfileHUD.label(ui,heading,words(ui,"MAP / SCORE","КАРТА / СЧЁТ"),11,ProfileHUD.MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var kd_head := ProfileHUD.label(ui,heading,"K/D",11,ProfileHUD.MUTED)
+		kd_head.custom_minimum_size.x=60
+		kd_head.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var rt_head := ProfileHUD.label(ui,heading,"RTG",11,ProfileHUD.MUTED)
+		rt_head.custom_minimum_size.x=48
+		rt_head.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if str(profile["id"])=="you": ProfileHUD.label(ui,heading,"Δ ELO",11,ProfileHUD.MUTED).custom_minimum_size.x=48
+		ProfileHUD.label(ui,heading," ",11,ProfileHUD.MUTED).custom_minimum_size.x=14
 	var history: Array = profile.get("history",[])
 	if history.is_empty():
 		line(ui,card,words(ui,"Play a match to see your results.","Сыграй матч, чтобы увидеть результаты."),12,MUTED)
@@ -568,17 +610,30 @@ static func _history_list(ui, parent: Control, profile: Dictionary) -> void:
 				if archived.has("delta"):
 					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
-			row.add_child(Art.view(Art.map_art(map_name),Vector2(46,27)))
+			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
 		line(ui,row,"W" if won else "L",12,Color("#61d66c") if won else Color("#f27479"),true)
 		var desc := line(ui,row,("%s  %s" % [map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
-		line(ui,row,"%.2f" % float(item["rating"]) if item.has("rating") else "—",12,WHITE,true)
+		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
+		var rt_label := line(ui,row,"%.2f" % float(item["rating"]) if item.has("rating") else "—",13,ProfileHUD.GREEN if float(item.get("rating",-1))>=1.0 else ProfileHUD.RED if item.has("rating") else MUTED,true)
+		if hud:
+			kd_label.custom_minimum_size.x=60
+			kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			rt_label.custom_minimum_size.x=48
+			rt_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			for l in [kd_label,rt_label]:
+				l.autowrap_mode=TextServer.AUTOWRAP_OFF
+				l.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		if str(profile["id"])=="you":
-			line(ui,row,delta,12,Color("#61d66c") if delta.begins_with("+") else MUTED)
+			var delta_label:=line(ui,row,delta,12,Color("#61d66c") if delta.begins_with("+") else MUTED)
+			if hud: delta_label.custom_minimum_size.x=48
 		detail["map"] = map_name
 		detail["score"] = score
 		MatchDetails.wrap(ui,card,row,profile,detail,i)
+		if hud:
+			var hit:=card.get_child(card.get_child_count()-1) as Button
+			hit.custom_minimum_size.y=40
+			ProfileHUD.button(ui,hit)
 	if str(profile["id"])=="you":
 		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),Callable(ui,"_show_page").bind("STATS"),false)
 		more.disabled = ui.match_busy or ui.activity_busy
