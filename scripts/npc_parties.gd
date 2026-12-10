@@ -290,33 +290,74 @@ static func tint(lobby: Dictionary,id: String,fallback: Color) -> Color:
 
 # Pin the group to a team and minimize average Elo difference.
 static func balance(players: Array,members: Array) -> Array:
+	# This solver only accepts complete 5v5 lobbies, as before.
+	if players.size()!=10: return []
 	var a: Array = []
 	var rest: Array = []
+	var ratings := PackedFloat64Array()
+	var total := 0.0
+	var fixed_sum := 0.0
 	for p in players:
+		var elo := float(p["elo"])
+		total += elo
 		if str(p["id"]) in members:
 			a.append(p)
+			fixed_sum += elo
 		else:
 			rest.append(p)
-	var best: Array = []
+			ratings.append(elo)
+	if a.size()>5: return []
+	# Optional native kernel: the normal game does not require the extension.
+	# Use the same input order and validate all returned slots before applying.
+	if ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"compute"):
+		var packed := PackedFloat64Array()
+		packed.resize(20)
+		for i in range(10):
+			packed[i] = float(players[i]["elo"])
+			packed[10+i] = float(str(players[i]["id"]) in members)
+		var result = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",0,packed)
+		if result is PackedFloat64Array and result.size()==10:
+			var ours: Array = []
+			var theirs: Array = []
+			var used := 0
+			for i in range(10):
+				var value: float = result[i]
+				if not is_finite(value) or value<0.0 or value>=10.0 or value!=floorf(value): break
+				var idx := int(value)
+				if used & (1<<idx): break
+				if i>=5 and packed[10+idx]==1.0: break
+				used |= 1<<idx
+				if i<5: ours.append(players[idx])
+				else: theirs.append(players[idx])
+			if used==1023: return [ours,theirs]
+	# Enumerate only masks of the required cardinality, in the same ascending
+	# numeric order as the exhaustive original. Sum in the same Float64 order.
+	# Keep the first equal-gap solution. Build arrays only for the final winner.
+	var need := 5-a.size()
+	var mask := (1<<need)-1
+	var best_mask := -1
 	var best_gap := INF
-	var total := 0.0
-	for p in players:
-		total += float(p["elo"])
-	for mask in range(1 << rest.size()):
-		var ours := a.duplicate()
-		var theirs: Array = []
+	while mask<(1<<rest.size()):
+		var sum := fixed_sum
 		for i in range(rest.size()):
-			if mask & (1 << i):
-				ours.append(rest[i])
-			else:
-				theirs.append(rest[i])
-		if ours.size()!=5 or theirs.size()!=5:
-			continue
-		var sum := 0.0
-		for p in ours:
-			sum += float(p["elo"])
+			if mask & (1<<i): sum += ratings[i]
 		var gap := absf(2.0*sum-total)
-		if gap < best_gap:
-			best_gap = gap
-			best = [ours,theirs]
-	return best
+		if gap<best_gap:
+			best_gap=gap
+			best_mask=mask
+		if mask==0: break
+		# Gosper's next combination, without division or floating-point math.
+		var low := mask & -mask
+		var ripple := mask+low
+		var shift := 2
+		while low>1:
+			low >>= 1
+			shift += 1
+		mask = ripple | ((ripple ^ mask)>>shift)
+	if best_mask<0: return []
+	var ours := a.duplicate()
+	var theirs: Array = []
+	for i in range(rest.size()):
+		if best_mask & (1<<i): ours.append(rest[i])
+		else: theirs.append(rest[i])
+	return [ours,theirs]
