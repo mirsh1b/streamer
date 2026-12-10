@@ -4616,8 +4616,18 @@ func _faceit_account_busy() -> bool:
 func _faceit_transition(action: String, value: String = "", pin: String = "") -> void:
 	if _faceit_account_busy():
 		return
+	var deleting_active := action == "delete" and FaceitAccounts.active_id(career) == value
 	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "save_career"))
 	if status == "OK":
+		if action == "delete":
+			var notice := FaceitPortal.words(self,"Account permanently deleted.","Аккаунт удалён.")
+			if deleting_active:
+				_faceit_account_changed(notice, true)
+			else:
+				social_notice = notice
+				faceit_tab = "ACCOUNTS"
+				_show_page("FACEIT")
+			return
 		_faceit_account_changed(FaceitPortal.words(self,"Account updated.","Аккаунт обновлён.") if action!="logout" else "", action=="logout")
 		return
 	if status == "SAVE_FAILED":
@@ -4632,6 +4642,47 @@ func _faceit_transition(action: String, value: String = "", pin: String = "") ->
 
 func _faceit_sign_in_input(id: String, pin: LineEdit) -> void:
 	_faceit_transition("switch", id, pin.text if is_instance_valid(pin) else "")
+
+
+func _faceit_delete_input(id: String) -> void:
+	if _faceit_account_busy():
+		return
+	var account: Dictionary = FaceitAccounts.state(career)["own"].get(id, {})
+	if account.is_empty():
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FaceitDeleteConfirm"
+	dialog.title = FaceitPortal.words(self,"Delete FACEIT account?","Удалить FACEIT-аккаунт?")
+	dialog.ok_button_text = FaceitPortal.words(self,"Delete permanently","Удалить навсегда")
+	dialog.cancel_button_text = FaceitPortal.words(self,"Cancel","Отмена")
+	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = 390
+	var warning := Label.new()
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warning.text = FaceitPortal.words(self,"Delete %s? Elo, matches and contacts of this account will be lost. Your character, skills and money will remain. No refund.","Удалить %s? Рейтинг, матчи и контакты этого аккаунта будут потеряны. Персонаж, навыки и деньги останутся. Возврата денег нет.") % str(account["name"])
+	body.add_child(warning)
+	if FaceitAccounts.state(career)["own"].size() == 1:
+		var last := Label.new()
+		last.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		last.text = FaceitPortal.words(self,"This is your last account. Ranked play requires a new or purchased account.","Это последний аккаунт. Для рейтинговых матчей потребуется новый или купленный аккаунт.")
+		body.add_child(last)
+	var pin := LineEdit.new()
+	pin.secret = true
+	pin.max_length = 8
+	pin.placeholder_text = FaceitPortal.words(self,"Account PIN","PIN аккаунта")
+	pin.visible = not str(account.get("pin_digest", "")).is_empty()
+	body.add_child(pin)
+	dialog.add_child(body)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		_faceit_transition("delete", id, pin.text)
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.get_ok_button().add_theme_stylebox_override("normal",_make_style(Color("#a92d35"),Color("#c33b44"),4))
+	dialog.get_ok_button().add_theme_stylebox_override("hover",_make_style(Color("#cf4049"),Color("#ef646c"),4))
+	dialog.get_ok_button().add_theme_stylebox_override("pressed",_make_style(Color("#822029"),Color("#a92d35"),4))
+	dialog.popup_centered()
 
 
 func _faceit_create_input(entry: LineEdit) -> void:

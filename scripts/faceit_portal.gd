@@ -144,6 +144,15 @@ static func accounts(ui) -> void:
 		login.name = "FaceitLogin_" + key
 		login.disabled = active or busy
 		actions.add_child(login)
+		var remove := orange_button(ui,words(ui,"DELETE","УДАЛИТЬ"),Callable(ui,"_faceit_delete_input").bind(key),false)
+		remove.name = "FaceitDelete_" + key
+		remove.add_theme_stylebox_override("normal",ui._make_style(Color("#a92d35"),Color("#c33b44"),4))
+		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
+		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
+		remove.disabled = busy or bool(account.get("locked", false))
+		if bool(account.get("locked", false)):
+			remove.tooltip_text = words(ui,"Borrowed account must be returned to its owner.","Временный аккаунт нужно вернуть владельцу.")
+		actions.add_child(remove)
 		if active:
 			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
 	for slot in range(state["own"].size(),Accounts.LIMIT):

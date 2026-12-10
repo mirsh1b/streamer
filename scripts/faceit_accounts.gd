@@ -263,6 +263,36 @@ static func sign_in(c: Dictionary, id: String, pin: String = "") -> bool:
 	s["signed_in"] = true
 	return true
 
+# Permanently remove a local account, never the character or wallet.
+static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
+	var s := state(c)
+	if session_busy(c) or not s["own"].has(id):
+		return false
+	var account: Dictionary = s["own"][id]
+	if bool(account.get("locked", false)):
+		return false
+	var digest := str(account.get("pin_digest", ""))
+	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt", "")), pin) != digest:
+		return false
+	var uid := str(account.get("account_uid", "faceit_you_" + id))
+	var listings: Dictionary = c.get("darknet_market", {}).get("listings", {})
+	if listings.has(uid) and str(listings[uid].get("seller", "")) == "you":
+		listings.erase(uid)
+	s["own"].erase(id)
+	if str(s["active"]) == id:
+		s["active"] = ""
+		s["signed_in"] = false
+		var data := _fresh()
+		if not s["own"].is_empty():
+			var next := str(s["own"].keys()[0])
+			data.merge(s["own"][next]["data"], true)
+			s["own"][next]["data"] = {}
+			s["active"] = next
+		for key in ACCOUNT_KEYS:
+			c[key] = data[key]
+	return true
+
+
 # Transaction boundary for UI entry points. Only account-local state and the
 # wallet are copied, not the NPC world. The disk writer receives the proposed
 # career; failed writes or rejected credentials leave the live session intact.
@@ -278,6 +308,10 @@ static func transition(c: Dictionary, action: String, value: String, pin: String
 	staged["faceit_accounts"] = accounts
 	if action == "create":
 		staged["pro_career"] = c.get("pro_career", {}).duplicate()
+	if action == "delete" and c.get("darknet_market") is Dictionary:
+		var market: Dictionary = c["darknet_market"].duplicate()
+		market["listings"] = market.get("listings", {}).duplicate()
+		staged["darknet_market"] = market
 	var accepted := false
 	match action:
 		"create":
@@ -286,6 +320,8 @@ static func transition(c: Dictionary, action: String, value: String, pin: String
 			accepted = sign_in(staged, value, pin)
 		"rename":
 			accepted = signed_in(staged) and rename_first(staged, value)
+		"delete":
+			accepted = delete_owned(staged, value, pin)
 		"logout":
 			sign_out(staged)
 			accepted = true
@@ -296,6 +332,8 @@ static func transition(c: Dictionary, action: String, value: String, pin: String
 	c["faceit_accounts"] = staged["faceit_accounts"]
 	if action == "create":
 		c["pro_career"] = staged["pro_career"]
+	if action == "delete" and staged.has("darknet_market"):
+		c["darknet_market"] = staged["darknet_market"]
 	for key in ACCOUNT_KEYS:
 		if staged.has(key):
 			c[key] = staged[key]
