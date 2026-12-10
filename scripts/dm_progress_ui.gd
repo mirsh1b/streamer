@@ -3,8 +3,8 @@ const Progress = preload("res://scripts/dm_progress.gd")
 const Chart = preload("res://scripts/dm_progress_chart.gd")
 const Duels = preload("res://scripts/dm_duel_stats.gd")
 const Form = preload("res://scripts/player_form.gd")
-const ACCENT := Color("#a17af8")
-const MUTED := Color("#a4a0b0")
+const ACCENT := Color("#b39aff")
+const MUTED := Color("#a0abc1")
 
 static func localize(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -22,10 +22,10 @@ static func card(parent: Control,title: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color=Color("#191920")
-	style.border_color=Color("#413653")
+	style.bg_color=Color("#171c27")
+	style.border_color=Color("#30384a")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
+	style.set_corner_radius_all(9)
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: style.set_content_margin(side,10)
 	panel.add_theme_stylebox_override("panel",style)
 	parent.add_child(panel)
@@ -78,7 +78,7 @@ static func build(ui,root: Control,s: Dictionary) -> void:
 	for title in [localize(ui,"Тренировки","Sessions"),localize(ui,"Время","Time"),"K/D","HS%","K/min"]:
 		var item := card(kpis,"")
 		text(item,title,11,MUTED)
-		values.append(text(item,"—",20,ACCENT))
+		values.append(text(item,"—",24,ACCENT))
 	var chart := Chart.new()
 	chart.name="DMProgressChart"
 	box.add_child(chart)
