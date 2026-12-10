@@ -325,7 +325,7 @@ static func scheduled_at(p: Dictionary, day: int, minute: int) -> bool:
 		var previous := schedule(p,day-1)
 		if previous.x>previous.y and at<previous.y: return true
 	if window.x>window.y:
-		return at>=window.x
+		return at>=window.x or (day==1 and at<window.y)
 	return at>=window.x and at<window.y
 
 static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> String:
