@@ -470,9 +470,9 @@ static func _build_subscriptions(ui,root: Control) -> void:
 		var selected: bool = current==plan
 		var card := panel(plans,"",membership_color(plan) if selected else EDGE)
 		membership_badge(card,plan)
-		card.add_child(label(DM.price_label(plan)+localize(ui," / 30 дней"," / 30 days"),23,membership_color(plan)))
+		card.add_child(label(localize(ui,"Бесплатно · бессрочно","Free · no expiry") if plan=="FREE" else DM.price_label(plan)+localize(ui," / 30 дней"," / 30 days"),23,membership_color(plan)))
 		if selected:
-			card.add_child(label(localize(ui,"●  АКТИВЕН","●  ACTIVE"),12,GREEN))
+			card.add_child(label(localize(ui,"●  БАЗОВЫЙ ТАРИФ","●  BASE PLAN") if DM.player_pro(ui.career) else localize(ui,"●  АКТИВЕН","●  ACTIVE"),12,GREEN))
 		if plan=="FREE":
 			card.add_child(label(localize(ui,"Обычные слоты, стандартная очередь, базовая статистика.","Public slots, standard queue, basic stats."),14,WHITE,true))
 		else:

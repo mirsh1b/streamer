@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/cybershoke.gd'
       - 'scripts/dm_membership.gd'
+      - 'scripts/cybershoke_drops.gd'
+      - 'tests/cybershoke_drop_test.gd'
       - 'scripts/skin_market.gd'
       - 'tests/cybershoke_membership_test.gd'
       - 'scripts/cybershoke_ui.gd'
