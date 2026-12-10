@@ -1,5 +1,7 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
+const World = preload("res://scripts/faceit_world.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -547,7 +549,9 @@ static func refresh(ui) -> void:
 		var own: bool = p["id"]=="you"
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
 		var tag := " · PRO" if bool(p.get("pro",false)) else (" · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else ""))
-		var data := [str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag),str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
+		var person: Dictionary = c if own else World.profile(c,str(p["id"]))
+		var nickname := str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag)
+		var data := [AgeUI.append_caption(nickname,person,int(c.get("day",1)),ui.ui_language),str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
 		for j in range(data.size()):
@@ -557,6 +561,8 @@ static func refresh(ui) -> void:
 		item.set_metadata(0,str(p["id"]))
 		item.set_selectable(0,true)
 		var hint := localize(ui,"Открыть профиль","Open profile")
+		var age_hint := AgeUI.hint(person,int(c.get("day",1)),ui.ui_language)
+		if not age_hint.is_empty(): hint+="\n"+age_hint
 		if connected and not own and p.has("joined_at"):
 			hint+="\n"+localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
 		if connected and not own and p.get("rhythm") is Dictionary:
