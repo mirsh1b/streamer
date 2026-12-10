@@ -9,6 +9,15 @@ on:
     paths:
       - '.github/workflows/windows-every-patch.yml'
   workflow_dispatch:
+    inputs:
+      export_runner:
+        description: 'Windows export machine (cloud works even when local runner is offline)'
+        type: choice
+        required: true
+        default: cloud
+        options:
+          - cloud
+          - local
   schedule:
     - cron: '5,20,35,50 * * * *'
 
@@ -133,7 +142,9 @@ jobs:
 
   export:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
-    runs-on: streamer-windows-export
+    # Automatic snapshots always use GitHub-hosted Windows. A separate
+    # manual run can use the local runner without blocking cloud releases.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.export_runner == 'local' && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
