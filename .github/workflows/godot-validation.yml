@@ -51,6 +51,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
           grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+      - name: Validate month calendar boundaries, controls and responsive layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/calendar_regression.gd 2>&1 | tee test-output/calendar-regression.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL ' test-output/calendar-regression.log; then exit 1; fi
+          grep -F 'UI CASES 50 CHECKS 15666 FAILURES 0' test-output/calendar-regression.log
       - name: Validate bundled CS2 map photos
         shell: bash
         run: |
