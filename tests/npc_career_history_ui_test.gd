@@ -60,8 +60,12 @@ func _run() -> void:
 	for frame in range(4): await process_frame
 	var match_buttons := game.find_children("ProfileMatchRow*","Button",true,false)
 	assert(not match_buttons.is_empty(),"Recent NPC matches must be interactive")
-	var button := match_buttons[0] as Button
-	assert(button.is_visible_in_tree())
+	var button: Button = null
+	for candidate in match_buttons:
+		if candidate.is_visible_in_tree() and not candidate.disabled:
+			button=candidate
+			break
+	assert(is_instance_valid(button),"At least one match must be visible on the current page")
 	button.pressed.emit()
 	for frame in range(3): await process_frame
 	var detail := game.get_node_or_null("ProfileMatchDetails") as Window

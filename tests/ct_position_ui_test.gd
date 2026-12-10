@@ -86,6 +86,7 @@ func _run() -> void:
 	game.set("room_round",0)
 	game.set("room_stage","WARMUP")
 	game.call("_show_page","FACEIT")
+	game.call("_select_page_section","BOARD")
 	await frames()
 	var seen := {}
 	var checked_rounds := 0

@@ -106,6 +106,37 @@ func _run() -> void:
 	await process_frame
 	game.set("activity_busy",false)
 	DM.finish(c)
+	game.set("clock_running",false)
+	# Exercise the real team route from a professional player's profile.
+	var club_player: Dictionary = {}
+	for person in c["faceit_players"]:
+		if not str(person.get("career_life",{}).get("club","")).is_empty() and c.get("club_market",{}).get("clubs",{}).has(str(person["career_life"]["club"])):
+			club_player=person
+			break
+	assert(not club_player.is_empty(),"Fixture must contain a contracted NPC")
+	var club_tag := str(club_player["career_life"]["club"])
+	var day_before := int(c["day"])
+	game.call("_open_career_page","OVERVIEW")
+	game.call("_open_profile",str(club_player["id"]))
+	await process_frame
+	await process_frame
+	var team_link := body.find_child("ProfileTeamLink",true,false) as Button
+	assert(is_instance_valid(team_link) and team_link.is_visible_in_tree() and not team_link.disabled)
+	team_link.pressed.emit()
+	assert(game.get("active_page")=="CLUBS" and game.get_meta("club_focus_tag")==club_tag)
+	for tab in range(5):
+		var button := body.find_child("ClubHubTab%d"%tab,true,false) as Button
+		assert(is_instance_valid(button) and button.is_visible_in_tree())
+		button.pressed.emit()
+		for frame in range(5): await process_frame
+		assert(int(game.get_meta("ClubHubView"))==tab)
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+	var picker := body.find_child("ClubHubPicker",true,false) as OptionButton
+	assert(is_instance_valid(picker) and picker.item_count>1)
+	picker.item_selected.emit((picker.selected+1)%picker.item_count)
+	assert(game.get_meta("club_focus_tag")!=club_tag and int(game.get_meta("ClubHubView"))==0)
+	assert(int(c["day"])==day_before)
+	print("PASS: real profile-to-club navigation, five club tabs, switching and no horizontal overflow")
 	print("PASS: AIM bracket profile, return to selected cup, unknown slot disabled, DM nickname click and live-session player card")
 	game.queue_free()
 	await process_frame

@@ -5,6 +5,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
 const Progress = preload("res://scripts/career_progress.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Registration = preload("res://scripts/faceit_registration.gd")
 var game: Control
 
 func _initialize() -> void:
@@ -86,7 +87,12 @@ func _run() -> void:
 	assert(int(record["played"])==3 and int(record["wins"])==wins)
 	assert(int(record["kills"])==total_kills and int(record["deaths"])==total_deaths and int(record["tracked"])==3)
 	assert(is_equal_approx(float(M.museum(c)["best"]["rating"]),max_rating))
+	# The paid registration policy is part of production gameplay. Fund only
+	# this QA fixture, and verify the actual debit instead of bypassing it.
+	var wallet := Registration.wallet(c)
+	wallet["balance"]=Registration.FEE
 	assert(Accounts.create(c,"RivalQAAlt"))
+	assert(int(wallet["balance"])==0)
 	assert(Rules.social(c)["rivals"].is_empty(),"Rival records leaked into alternate account")
 	assert(Accounts.switch(c,"main"))
 	assert(int(Rules.social(c)["rivals"][rival]["played"])==3)
