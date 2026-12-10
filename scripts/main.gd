@@ -69,6 +69,7 @@ const CareerProgress = preload("res://scripts/career_progress.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Planner = preload("res://scripts/career_planner.gd")
 const PlannerUI = preload("res://scripts/career_planner_ui.gd")
+const MonthUI = preload("res://scripts/calendar_month_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -4633,21 +4634,10 @@ func _build_calendar() -> void:
 	calendar_faceit.name = "CalendarOpenFaceit"
 	calendar_faceit.disabled = match_busy or activity_busy
 	controls.add_child(calendar_faceit)
-	var week := _card(week_page, "КАЛЕНДАРЬ МЕСЯЦА" if ui_language=="ru" else "MONTHLY CALENDAR", "", 0)
-	var nav := HFlowContainer.new()
-	week.add_child(nav)
-	var month_bounds := Calendar.Dates.month_bounds(int(career["day"]))
-	var current_month := _label(Calendar.Dates.month_title(int(career["day"]),ui_language),20,ACCENT,true)
-	nav.add_child(current_month)
-	var today_button := _button("TODAY", Callable(self,"_select_planner_day").bind(int(career["day"])), false)
-	today_button.name = "CalendarMonthToday"
-	today_button.disabled = activity_busy or match_busy or planner_running
-	nav.add_child(today_button)
-	var grid := GridContainer.new()
-	grid.name = "CalendarMonthGrid"
-	grid.columns = 7 if CyberDesign.width(self)>=1040.0 else (4 if CyberDesign.width(self)>=740.0 else 2)
-	grid.add_theme_constant_override("h_separation", 6)
-	week.add_child(grid)
+	var today := int(career["day"])
+	var month_bounds := Calendar.Dates.month_bounds(today)
+	var development := Attributes.ensure(career)
+	var rows: Array = []
 	var ps := ContractData.state(career)
 	var cups := Tournaments.state(career)
 	var activity_counts := {}
@@ -4655,30 +4645,24 @@ func _build_calendar() -> void:
 		if entry is Dictionary:
 			var key := int(entry.get("day",0))
 			activity_counts[key] = int(activity_counts.get(key,0))+1
-	if grid.columns==7:
-		for blank in range(Calendar.Dates.weekday(month_bounds.x)):
-			grid.add_child(Control.new())
 	for day in range(month_bounds.x,month_bounds.y+1):
-		var tile := _card(grid, Calendar.weekday_text(day,ui_language), "", 82)
-		var day_button := _button(Calendar.display_date(day,ui_language),Callable(self,"_select_planner_day").bind(day),day==maxi(int(career["day"]),planner_day))
-		day_button.name = "CalendarMonthDay%d"%day
-		day_button.disabled = match_busy or activity_busy or planner_running or day<int(career["day"])
-		if Calendar.Dates.weekday(day)>=5 and not day_button.disabled:
-			day_button.add_theme_color_override("font_color",Color("#83dcd1"))
-		tile.add_child(day_button)
 		var events := PackedStringArray()
-		if day>=int(career["day"]):
-			var scheduled := Planner.plan(career,day)
-			events.append("%s %d · FACEIT %d" % [_t("TRAINING"),scheduled["training"].size(),int(scheduled["matches"])])
-		if day == int(career["day"]):
-			events.append(_t("TODAY"))
-		if day > 1 and Attributes.is_birthday(Attributes.ensure(career), day):
+		var scheduled: Dictionary = {}
+		if day>=today:
+			scheduled = Planner.plan(career,day)
+			var training_count: int = scheduled["training"].size()
+			var match_count := int(scheduled["matches"])
+			if training_count>0 or match_count>0:
+				events.append(("%s %d · FACEIT %d") % ["Трен." if ui_language=="ru" else "Train",training_count,match_count])
+			if int(scheduled.get("dm_minutes",0))>0 or int(scheduled.get("aim_duels",0))>0:
+				events.append("DM %dm · AIM %d"%[int(scheduled.get("dm_minutes",0)),int(scheduled.get("aim_duels",0))])
+		if day > 1 and Attributes.is_birthday(development, day):
 			events.append(_t("BIRTHDAY"))
 		var next_cup := int(cups["next_start"])
 		if (day >= next_cup and (day - next_cup) % Tournaments.INTERVAL < 4) or (not cups["events"].is_empty() and day >= int(cups["events"][0]["start"]) and day <= int(cups["events"][0]["start"]) + 3):
-			events.append("18:00 " + _t("CUP"))
+			events.insert(0,"18:00 " + _t("CUP"))
 		if day>=int(career["day"]) and not Tournaments.Activity.regular_fixture(career,day).is_empty():
-			events.append("18:00 "+("МАТЧ КЛУБА" if ui_language=="ru" else "CLUB MATCH"))
+			events.insert(0,"18:00 "+("Матч клуба" if ui_language=="ru" else "Club match"))
 		if not ps["contract"].is_empty() and day == int(ps["contract"]["end"]):
 			events.append(_t("CONTRACT END"))
 		if not ps["trial"].is_empty() and day == int(ps["trial"]["expires"]):
@@ -4693,10 +4677,9 @@ func _build_calendar() -> void:
 		if count > 0:
 			events.append("%d %s" % [count, _t("ACTIVITIES")])
 		if events.is_empty():
-			events.append("—")
-		var details := _label("\n".join(events), 11, MUTED, false)
-		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tile.add_child(details)
+			events.append(("Свободно" if ui_language=="ru" else "Free day") if day>=today else "—")
+		rows.append({"day":day,"number":int(Calendar.Dates.date(day)["day"]),"weekday":Calendar.Dates.weekday(day),"short":Calendar.weekday_text(day,ui_language),"date":Calendar.display_date(day,ui_language),"events":events,"matches":int(scheduled.get("matches",0)),"training":scheduled.get("training",[]).size()})
+	MonthUI.build(week_page,Calendar.Dates.month_title(today,ui_language),ui_language=="ru",today,planner_day,rows,match_busy or activity_busy or planner_running,CyberDesign.width(self),Callable(self,"_select_planner_day"))
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
