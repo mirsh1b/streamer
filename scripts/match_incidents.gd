@@ -80,6 +80,7 @@ static func candidate(board: Array,score: Array,round_no: int,seed: int,history:
 		var severity := clampf(float(gap)/20.0+float(deaths-kills)/25.0,0.0,1.0)
 		var behind := int(score[1-side])>int(score[side])
 		var chance := 0.025+heat*0.065+severity*0.05+(0.025 if behind else 0.0)
+		chance *= 1.5 if float(speaker.get("tilt_strength",0.0))>0.0 else 1.0
 		if _roll(seed,round_no,sid+tid)%10000>=int(chance*10000): continue
 		var variant := _roll(seed,round_no,"accusation/"+sid+tid)%ACCUSATION_COUNT
 		return {"round":round_no,"side":side,"speaker":sid,"target":tid,"speaker_index":speaker_index,"target_index":target_index,"speaker_kd":_line(speaker),"target_kd":_line(target),"variant":variant,"heat":heat,"severity":severity}
