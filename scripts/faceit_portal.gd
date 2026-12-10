@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
@@ -81,6 +82,7 @@ static func header(ui) -> void:
 		text.add_child(name_row)
 		name_row.add_child(LevelBadge.make(int(profile["elo"]),ui.ui_language=="ru",LevelBadge.PROFILE_SIZE))
 		line(ui,name_row,Accounts.nickname(c),25,WHITE,true)
+		AgeUI.chip(name_row,profile,int(c.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	else:
 		line(ui,text,words(ui,"SIGN IN","ВОЙТИ В АККАУНТ"),25,WHITE,true)
 	if (Accounts.signed_in(c) and not ui.faceit_login_required):
@@ -243,7 +245,13 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	text.add_theme_constant_override("separation",3)
 	if not compact: line(ui,text,"FACEIT  ·  CS2",12,ORANGE,true)
 	ProfileName.add(ui,text,profile,str(profile["name"]),26 if compact else 30,WHITE,240.0)
-	line(ui,text,"%d ELO · %s · EU %s" % [int(profile["elo"]),"LVL %d"%LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
+	var identity_meta := HFlowContainer.new()
+	identity_meta.add_theme_constant_override("h_separation",8)
+	text.add_child(identity_meta)
+	var rank_line := line(ui,identity_meta,"%d ELO · %s · EU %s" % [int(profile["elo"]),"LVL %d"%LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
+	rank_line.autowrap_mode=TextServer.AUTOWRAP_OFF
+	rank_line.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
 	var buttons := HFlowContainer.new()
 	text.add_child(buttons)
 	if str(profile["id"])=="you" and Accounts.signed_in(ui.career):
@@ -485,7 +493,8 @@ static func _friends(ui, parent: Control) -> void:
 		card.add_child(row)
 		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(UISizes.LIST_AVATAR,UISizes.LIST_AVATAR)))
 		var info := _column(row,85)
-		line(ui,info,str(player["name"]),13,WHITE,true)
+		var friend_name := line(ui,info,AgeUI.append_caption(str(player["name"]),player,int(c.get("day",1)),ui.ui_language),13,WHITE,true)
+		friend_name.tooltip_text=AgeUI.hint(player,int(c.get("day",1)),ui.ui_language)
 		var status := Rules.presence(c,str(id),ui.party_ids,live)
 		var detail := Rules.presence_detail(c,str(id),status)
 		var tint := Color("#61d66c") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else (Color("#ffb35a") if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","STREAMING"] else MUTED)
