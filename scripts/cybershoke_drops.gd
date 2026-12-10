@@ -14,8 +14,8 @@ const MEDIUM_MAX := 1500
 const RARE_MIN := 3000
 const RARE_MAX := 8000
 
-static func _state(s: Dictionary,key: String,seed_value: String) -> Dictionary:
-	var d: Dictionary = s.get(key,{}) if s.get(key,{}) is Dictionary else {}
+static func _state(s: Dictionary,storage_key: String,seed_value: String) -> Dictionary:
+	var d: Dictionary = s.get(storage_key,{}) if s.get(storage_key,{}) is Dictionary else {}
 	if not d.get("seed") is String or str(d.get("seed","")).is_empty():
 		d["seed"] = seed_value
 	for key in ["attempts","awards","day","today","carry","last_until","cooldown_until"]:
@@ -23,7 +23,7 @@ static func _state(s: Dictionary,key: String,seed_value: String) -> Dictionary:
 		d[key] = maxi(0,int(value)) if value is int or value is float else 0
 	d["carry"] = clampi(int(d["carry"]),0,MINUTES_PER_ATTEMPT-1)
 	d["today"] = clampi(int(d["today"]),0,DAILY_MINUTES)
-	s[key] = d
+	s[storage_key] = d
 	return d
 
 static func state(c: Dictionary,s: Dictionary) -> Dictionary:
