@@ -167,7 +167,7 @@ static func build(ui) -> void:
 	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
 		var b := _nav_button(ui,tabs,info)
 		b.disabled = ui.activity_busy
-	var career_tabs := tabs
+	var career_tabs := tabs if ui.get_viewport_rect().size.x>=1150 else row(root,4)
 	for info in [["PROFILES",localize(ui,"Профили DM","DM profiles")],["SEASON",localize(ui,"Рейтинг","Ranking")],["COACH","COACH"]]:
 		var b := _nav_button(ui,career_tabs,info)
 		b.disabled=ui.activity_busy
@@ -773,21 +773,33 @@ static func _group_name(ui,key: String) -> String:
 
 static func _build_duel_analytics(ui,root: Control) -> void:
 	var totals := DM.opponent_analysis(ui.career)
-	var box := panel(root,localize(ui,"Профиль эффективности","Opponent effectiveness"),PURPLE)
+	var layout := studio_layout(ui,root)
+	var box := studio_side(layout,345)
+	studio_kicker(box,"DEATHMATCH / MATCHUPS")
+	box.add_child(label(localize(ui,"Эффективность","Matchup performance"),24,WHITE,true))
 	box.name="DMOpponentAnalysis"
 	var all: Array = totals.get("ALL",[0,0])
-	box.add_child(label(localize(ui,"Измеренные перестрелки: %d · с игрового дня %s","Measured duels: %d · since career day %s")%[int(all[0])+int(all[1]),str(totals.get("since","—"))],12,MUTED,true))
-	box.add_child(label(localize(ui,"Группы пересекаются. Тип соперника и ELO фиксируются в момент перестрелки.","Categories overlap. Opponent style and Elo are captured at the time of each duel."),12,MUTED,true))
+	var summary := row(box,8)
+	var duels := stack(summary,2)
+	duels.add_child(label(localize(ui,"Дуэлей","Duels"),12,MUTED))
+	duels.add_child(label(str(int(all[0])+int(all[1])),27,WHITE))
+	var ratio := stack(summary,2)
+	ratio.add_child(label("K/D",12,MUTED))
+	ratio.add_child(label(DuelStats.kd(all) if int(all[0])+int(all[1])>0 else "—",27,GREEN))
+	studio_rule(box)
+	var note := label(localize(ui,"Группы пересекаются · ELO на момент дуэли","Overlapping groups · Elo at time of duel"),12,MUTED,true)
+	note.tooltip_text=localize(ui,"С игрового дня %s. Тип соперника фиксируется в момент перестрелки.","Since career day %s. Opponent style captured at the time of each duel.")%str(totals.get("since","—"))
+	box.add_child(note)
 	for key in DuelStats.GROUPS:
 		var pair: Array = totals.get(key,[0,0])
 		var n := int(pair[0])+int(pair[1])
 		var line := row(box,8)
-		var title := label(_group_name(ui,key),14)
+		var title := label(_group_name(ui,key),13)
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(title)
 		var tint := MUTED if n<60 else (GREEN if int(pair[0])>=int(pair[1]) else Color("#e8a579"))
-		var value := label("%d / %d · %s K/D"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)],14,tint)
-		value.custom_minimum_size.x=190
+		var value := label("%d / %d · %s"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)] if n>0 else "—",13,tint)
+		value.custom_minimum_size.x=132
 		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(value)
 		var bar := ProgressBar.new()
@@ -795,9 +807,13 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		bar.value=100.0*float(pair[0])/maxi(1,n)
 		bar.tooltip_text=localize(ui,"Доля выигранных очных перестрелок: %.1f%%","Share of direct duels won: %.1f%%")%bar.value if n>0 else localize(ui,"Нет измерений","No samples")
 		bar.show_percentage=false
-		bar.custom_minimum_size.y=7
+		bar.custom_minimum_size.y=5
+		bar.step=0.0
+		bar.add_theme_stylebox_override("fill",style(tint,tint,0))
 		box.add_child(bar)
-		if n<60: box.add_child(label(localize(ui,"Мало данных (%d/60)","Small sample (%d/60)")%n,11,MUTED))
+		if n<60: title.tooltip_text=localize(ui,"Мало данных (%d/60)","Small sample (%d/60)")%n
+		if n<60: title.text+=" *"
+	box.add_child(label(localize(ui,"* Менее 60 дуэлей — малая выборка","* Under 60 duels — small sample"),11,MUTED,true))
 	var rec := DuelStats.recommendation(totals)
 	if rec.is_empty():
 		box.add_child(label(localize(ui,"Пока нет устойчиво слабой группы с достаточной выборкой.","No consistently weak group with enough data yet."),13,MUTED,true))
@@ -805,7 +821,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		var advice := localize(ui,"Проверь реакцию и постановку прицела против AWP.","Practice reaction and crosshair placement against AWP.") if rec=="SNIPER" else localize(ui,"Попробуй точность первого выстрела и движение; сравни следующие сессии.","Try first-shot precision and movement; compare future sessions.")
 		box.add_child(label(localize(ui,"Цель для проверки: ","Target to investigate: ")+_group_name(ui,rec)+" · "+advice,13,GREEN,true))
 	var rivals := DM.rivalries(ui.career)
-	var rival_box := panel(root,localize(ui,"Личные противостояния","Head-to-head rivalries"),PURPLE)
+	var rival_box := studio_panel(layout)
+	studio_kicker(rival_box,"DEATHMATCH / RIVALRIES",PURPLE)
+	rival_box.add_child(label(localize(ui,"Личные противостояния","Head-to-head rivalries"),24,WHITE,true))
 	rival_box.name="DMRivalries"
 	rival_box.add_child(label(localize(ui,"Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.","Only direct duels. A meeting is a session with ≥8 duels. Ten meetings are needed for non-overlapping trend samples."),12,MUTED,true))
 	var ids: Array = rivals.keys()
@@ -814,15 +832,30 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var search := LineEdit.new()
 	search.name="DMRivalSearch"
 	search.placeholder_text=localize(ui,"Никнейм соперника","Opponent nickname")
-	rival_box.add_child(search)
+	var filters := row(rival_box,6)
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filters.add_child(search)
 	var picker := OptionButton.new()
 	picker.name="DMRivalPicker"
 	picker.clip_text=true
-	rival_box.add_child(picker)
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filters.add_child(picker)
+	var duel_card := studio_panel(rival_box,Color("#121823"),EDGE,10)
+	var matchup := row(duel_card,10)
+	studio_portrait(matchup,ui.career,"you",52)
+	var center := stack(matchup,4)
 	var title := label("",18,PURPLE,true)
-	rival_box.add_child(title)
-	var score := label("",25,WHITE,true)
-	rival_box.add_child(score)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(title)
+	var score := label("",30,WHITE,true)
+	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(score)
+	var enemy := TextureRect.new()
+	enemy.name="DMRivalAvatar"
+	enemy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	enemy.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	enemy.custom_minimum_size=Vector2(52,52)
+	matchup.add_child(enemy)
 	var trend := label("",14,MUTED,true)
 	trend.name="DMRivalTrend"
 	rival_box.add_child(trend)
@@ -835,15 +868,19 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	share.step=0.0
 	share.show_percentage=false
 	share.custom_minimum_size.y=8
-	rival_box.add_child(share)
-	var recent_table := _table(rival_box,[localize(ui,"День","Day"),"K","D","K/D"],"DMRivalRecent",132)
+	duel_card.add_child(share)
+	studio_kicker(rival_box,localize(ui,"ПОСЛЕДНИЕ ВСТРЕЧИ","RECENT MEETINGS"),PURPLE)
+	var recent_table := _table(rival_box,[localize(ui,"Дата","Date"),"K","D","K/D"],"DMRivalRecent",164)
+	studio_tree(recent_table)
+	recent_table.add_theme_constant_override("v_separation",1)
 	var open_profile := func():
-		if picker.selected>=0: ui.call_deferred("_open_profile",str(picker.get_item_metadata(picker.selected)))
-	var profile_button := action(rival_box,localize(ui,"Профиль соперника","Opponent profile"),open_profile,"DMRivalProfile")
+		if picker.selected>=0: ui.call_deferred("_dm_open_platform_profile",str(picker.get_item_metadata(picker.selected)))
+	var profile_button := studio_button(rival_box,localize(ui,"Профиль соперника  ›","Opponent profile  ›"),open_profile,"DMRivalProfile")
 	var render := func(i: int):
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
 		var r: Dictionary = rivals[id]
+		enemy.texture=Art.account_avatar(ui.career,id)
 		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
 		score.text="%d : %d  ·  %s K/D"%[int(r["k"]),int(r["d"]),DuelStats.kd([r["k"],r["d"]])]
 		var encounters := int(r["k"])+int(r["d"])
@@ -856,7 +893,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		for j in range(recent_rows.size()-1,-1,-1):
 			var sample: Array=recent_rows[j]
 			var item := recent_table.create_item(recent_root)
-			var cells := [str(int(sample[2])),str(int(sample[0])),str(int(sample[1])),DuelStats.kd(sample)]
+			var cells := [Calendar.date_text(int(sample[2])),str(int(sample[0])),str(int(sample[1])),DuelStats.kd(sample)]
 			for col in range(cells.size()): _cell(item,col,cells[col])
 		detail.add_theme_color_override("font_color",MUTED)
 		if int(r["meetings"])>=10:
@@ -885,6 +922,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		else:
 			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet") if ids.is_empty() else localize(ui,"Соперник не найден","No matching opponent")
 			score.text="—"
+			enemy.texture=null
 			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.") if ids.is_empty() else localize(ui,"Попробуйте другой никнейм.","Try another nickname.")
 			detail.text=""
 			share.value=0
@@ -945,13 +983,19 @@ static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
 
 static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 	ProgressUI.build(ui,root,s)
-	var box := panel(root,localize(ui,"Вся карьера · Deathmatch","Lifetime · Deathmatch"))
+	var box := studio_panel(root)
+	var header := row(box,8)
+	var heading := label(localize(ui,"ВСЯ КАРЬЕРА / DEATHMATCH","LIFETIME / DEATHMATCH"),15,PURPLE)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
+	var profile_link := studio_button(header,localize(ui,"Мой профиль DM  ›","My DM profile  ›"),Callable(ui,"_dm_open_platform_profile").bind("you"),"DMOwnProfileLink")
+	profile_link.size_flags_horizontal=Control.SIZE_FILL
 	var total := DM.personal(ui.career)
 	var metrics := row(box)
 	for value in [[localize(ui,"Сессии","Sessions"),str(total["sessions"])],[localize(ui,"Время, мин","Minutes"),str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D",DuelStats.kd([total["k"],total["d"]])],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
-		var metric := panel(metrics)
+		var metric := studio_panel(metrics,BG,EDGE,8)
 		metric.add_child(label(str(value[0]),12,MUTED))
-		metric.add_child(label(str(value[1]),21,PURPLE))
+		metric.add_child(label(str(value[1]),25,PURPLE))
 	var gains: Dictionary = total["gain"]
 	var gain_line: Array[String] = []
 	for key in Attributes.MECHANICS:
@@ -959,6 +1003,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 	box.add_child(label(localize(ui,"Развитие: ","Skill gains: ")+" · ".join(gain_line),13,GREEN,true))
 	box.add_child(label(localize(ui,"Учитываются сохранённые сессии. Последние 20 тренировок — ниже.","Totals cover recorded sessions. Last 20 sessions below."),12,MUTED,true))
 	var history := _table(box,[localize(ui,"День","Day"),localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),localize(ui,"Мин.","Min"),"K","D","K/D","HS%"],"DMHistory",220)
+	studio_tree(history)
 	var head := history.create_item()
 	for session in s["history"]:
 		if not session is Dictionary:
@@ -966,9 +1011,9 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		var index := int(session.get("server",-1))
 		var map_name := str(session.get("map",DM.MAPS[index] if index>=0 and index<DM.MAPS.size() else "—"))
 		var item := history.create_item(head)
-		var data := [str(session.get("day","—")),map_name,str(session.get("weapon","—")),str(session.get("minutes",0)),str(session.get("k",0)),str(session.get("d",0)),"%.2f"%(float(session.get("k",0))/maxf(1.0,float(session.get("d",0)))),"%d%%"%roundi(100.0*float(session.get("hs",0))/maxf(1.0,float(session.get("k",0))))]
+		var data := [Calendar.date_text(int(session["day"])) if int(session.get("day",0))>0 else "—",map_name,str(session.get("weapon","—")),str(session.get("minutes",0)),str(session.get("k",0)),str(session.get("d",0)),"%.2f"%(float(session.get("k",0))/maxf(1.0,float(session.get("d",0)))),"%d%%"%roundi(100.0*float(session.get("hs",0))/maxf(1.0,float(session.get("k",0))))]
 		for j in range(data.size()):
-			_cell(item,j,str(data[j]))
+			_cell(item,j,str(data[j]),GREEN if j==6 and int(session.get("k",0))>int(session.get("d",0)) else WHITE)
 	if s["history"].is_empty():
 		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
 	_session_rhythm(ui,root,s)

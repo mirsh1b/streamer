@@ -3,6 +3,7 @@ const Progress = preload("res://scripts/dm_progress.gd")
 const Chart = preload("res://scripts/dm_progress_chart.gd")
 const Duels = preload("res://scripts/dm_duel_stats.gd")
 const Form = preload("res://scripts/player_form.gd")
+const Dates = preload("res://scripts/career_dates.gd")
 const ACCENT := Color("#b39aff")
 const MUTED := Color("#a0abc1")
 
@@ -77,16 +78,17 @@ static func build(ui,root: Control,s: Dictionary) -> void:
 	var values: Array[Label]=[]
 	for title in [localize(ui,"Тренировки","Sessions"),localize(ui,"Время","Time"),"K/D","HS%","K/min"]:
 		var item := card(kpis,"")
-		text(item,title,11,MUTED)
+		text(item,title,12,MUTED)
 		values.append(text(item,"—",24,ACCENT))
 	var chart := Chart.new()
 	chart.name="DMProgressChart"
+	chart.studio_mode=true
 	box.add_child(chart)
 	var coverage := text(box,"",12,MUTED,true)
 	coverage.name="DMProgressCoverage"
 	var faceit := card(root,localize(ui,"DM → FACEIT · эффективность разминки","DM → FACEIT · warm-up effectiveness"))
 	faceit.name="DMFaceitEffect"
-	var readiness := text(faceit,"",13,Color("#77dc9c"),true)
+	var readiness := text(faceit,"",13,Color("#74e3cf"),true)
 	var cohorts := HBoxContainer.new()
 	faceit.add_child(cohorts)
 	var warm := card(cohorts,localize(ui,"С бонусом DM","With DM bonus"))
@@ -109,7 +111,12 @@ static func build(ui,root: Control,s: Dictionary) -> void:
 		var mins := int(total["minutes"])
 		var texts := [str(total["sessions"]),localize(ui,"%d мин","%d min")%mins,Duels.kd([kills,total["d"]]),"%.1f%%"%(100.0*float(total["hs"])/kills) if kills>0 else "—","%.2f"%(float(kills)/mins) if mins>0 else "—"]
 		for i in range(values.size()): values[i].text=texts[i]
-		chart.configure(data["points"],kind,["","","%",""][kind])
+		var points: Array=data["points"]
+		for point in points: point["label"]=Dates.date(int(point["day"]))
+		for point in points:
+			var date: Dictionary=point["label"]
+			point["label"]="%02d.%02d"%[int(date["day"]),int(date["month"])]
+		chart.configure(points,kind,["","","%",""][kind])
 		coverage.text=localize(ui,"Дни %d–%d · Сессии относятся к дню начала. Наведи курсор на график.","Days %d–%d · Sessions belong to their start day. Hover over the chart.")%[data["start"],day]
 		if bool(data["partial"]): coverage.text+="\n"+localize(ui,"Старый сейв: полная история доступна с дня %d; ранние данные могут быть неполными.","Legacy save: full history starts on day %d; earlier data may be incomplete.")%data["since"]
 		var comparison := Progress.faceit_period(s,day,length)

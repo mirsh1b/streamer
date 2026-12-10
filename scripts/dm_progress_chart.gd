@@ -4,11 +4,26 @@ var points: Array=[]
 var metric := 0
 var unit := ""
 var studio_mode := false
-const INK := Color("#a4a0b0")
-const ACCENT := Color("#a17af8")
+const INK := Color("#a0abc1")
+const ACCENT := Color("#b39aff")
+var hover_index := -1
+
+func _ready() -> void:
+	mouse_exited.connect(func():
+		hover_index=-1
+		queue_redraw())
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var area := _plot()
+		var next := clampi(floori((event.position.x-area.position.x)/area.size.x*points.size()),0,points.size()-1) if not points.is_empty() and area.has_point(event.position) else -1
+		if next!=hover_index:
+			hover_index=next
+			queue_redraw()
 
 func configure(data: Array,kind: int,suffix: String) -> void:
 	points=data
+	hover_index=-1
 	metric=kind
 	unit=suffix
 	custom_minimum_size.y=148
@@ -44,10 +59,13 @@ func _draw() -> void:
 	for p in points: peak=maxf(peak,_value(p))
 	for i in range(3):
 		var y := area.end.y-area.size.y*float(i)/2.0
-		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),Color("#34313e"))
+		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),Color("#30384a"))
 		draw_string(font,Vector2(0,y+4),_format(peak*float(i)/2.0),HORIZONTAL_ALIGNMENT_LEFT,46,axis_size,INK)
 	if points.is_empty(): return
 	var step := area.size.x/maxi(1,points.size())
+	if hover_index>=0 and hover_index<points.size():
+		var hover_x := area.position.x+step*(float(hover_index)+0.5)
+		draw_line(Vector2(hover_x,area.position.y),Vector2(hover_x,area.end.y),Color("#59718d"),1.0,true)
 	var prev := Vector2.ZERO
 	var has_prev := false
 	for i in range(points.size()):
@@ -63,7 +81,9 @@ func _draw() -> void:
 			if has_prev:
 				if studio_mode: draw_colored_polygon(PackedVector2Array([prev,Vector2(x,y),Vector2(x,area.end.y),Vector2(prev.x,area.end.y)]),Color(0.55,0.42,0.9,0.16))
 				draw_line(prev,Vector2(x,y),accent,3.0 if studio_mode else 2.0,true)
-			draw_circle(Vector2(x,y),3.7 if studio_mode else 2.6,accent)
+			draw_circle(Vector2(x,y),minf(3.7,maxf(1.5,step*0.28)) if studio_mode else 2.6,accent)
+		if i==hover_index:
+			draw_circle(Vector2(x,y),4.0,Color("#f1f3fa"))
 		prev=Vector2(x,y)
 		has_prev=true
 	var first := str(points.front().get("label",points.front()["day"]))

@@ -248,16 +248,26 @@ func _run() -> void:
 	var share := body.find_child("DMRivalWinShare",true,false) as ProgressBar
 	assert(is_equal_approx(share.value,100.0*float(rival["k"])/maxi(1,int(rival["k"])+int(rival["d"]))))
 	assert(body.find_child("DMRivalProfile",true,false) is Button)
+	assert((body.find_child("DMRivalAvatar",true,false) as TextureRect).texture!=null)
 	var stats := preload("res://scripts/dm_duel_stats.gd")
 	var first := stats.sample_sum(rival["early"])
 	var recent := stats.sample_sum(rival["recent"])
 	var before := float(first[0])/maxi(1,int(first[0])+int(first[1]))
 	var after := float(recent[0])/maxi(1,int(recent[0])+int(recent[1]))
 	if not is_equal_approx(before,after):
-		assert(delta.get_theme_color("font_color")== (Color("#77dc9c") if after>before else Color("#e8a579")))
+		assert(delta.get_theme_color("font_color")== (Color("#74e3cf") if after>before else Color("#e8a579")))
 	await _snap("dm-rivalry-populated")
 	(game.get("page_scroll") as ScrollContainer).ensure_control_visible(rival_recent)
 	await _snap("dm-rivalry-detail")
+	(body.find_child("DMRivalProfile",true,false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("dm_tab")=="PROFILES" and str(game.get_meta("dm_platform_profile"))==rival_id)
+	game.call("_dm_tab","ANALYTICS")
+	await process_frame
+	rival_search=body.find_child("DMRivalSearch",true,false) as LineEdit
+	rival_picker=body.find_child("DMRivalPicker",true,false) as OptionButton
+	delta=body.find_child("DMRivalDelta",true,false) as Label
 	rival_search.text_changed.emit("no_such_opponent_735_")
 	assert(rival_picker.disabled and delta.text.is_empty())
 	rival_search.text_changed.emit("")
