@@ -1,4 +1,6 @@
 extends RefCounted
+
+const UISizes = preload("res://scripts/interface_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
@@ -50,7 +52,7 @@ static func decorate_button(ui, button: Button, selected: bool) -> void:
 	button.add_theme_color_override("font_color",WHITE)
 	button.add_theme_color_override("font_hover_color",WHITE)
 	button.add_theme_color_override("font_pressed_color",WHITE)
-	button.custom_minimum_size.y = 36
+	button.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#242426"),Color("#303032"),4))
 	button.add_theme_color_override("font_disabled_color",Color("#77777c"))
 
@@ -223,7 +225,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",9)
 	card.add_child(row)
-	var portrait_size := 64.0 if compact else 80.0
+	var portrait_size := 80.0 if compact else float(UISizes.PROFILE_AVATAR)
 	row.add_child(Art.view(Art.account_avatar(ui.career,str(profile["id"])),Vector2(portrait_size,portrait_size)))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -489,7 +491,7 @@ static func _friends(ui, parent: Control) -> void:
 			continue
 		var row := HBoxContainer.new()
 		card.add_child(row)
-		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(32,32)))
+		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(UISizes.LIST_AVATAR,UISizes.LIST_AVATAR)))
 		var info := _column(row,85)
 		line(ui,info,str(player["name"]),13,WHITE,true)
 		var status := Rules.presence(c,str(id),ui.party_ids,live)
@@ -727,7 +729,7 @@ static func platform_theme() -> Theme:
 	if is_instance_valid(_platform_theme):
 		return _platform_theme
 	var skin := Theme.new()
-	skin.default_font_size = 14
+	skin.default_font_size = UISizes.FONT_BODY
 	for type in ["Button","LineEdit","OptionButton","CheckButton","Label","TextEdit","ItemList"]:
 		skin.set_color("font_color",type,WHITE)
 		skin.set_color("font_hover_color",type,ORANGE)
