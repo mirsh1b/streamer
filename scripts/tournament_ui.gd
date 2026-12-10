@@ -3,6 +3,7 @@ extends RefCounted
 const ContractData = preload("res://scripts/career_contract_data.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const Hub = preload("res://scripts/club_hub_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const UIStrings = preload("res://scripts/interface_ui.gd")
@@ -84,6 +85,9 @@ static func build(ui) -> void:
 		_line(ui, history, "No completed events yet.", ui.MUTED)
 
 static func clubs(ui) -> void:
+	Hub.build(ui)
+
+static func legacy_rankings(ui) -> void:
 	ui._add_page_header("PRO SCENE / EU CLUBS", "Club rankings", "One combined club table. Cup placements award points; higher-tier events are worth more.")
 	var grid := GridContainer.new()
 	grid.columns = 2 if Design.width(ui)>=1000.0 else 1

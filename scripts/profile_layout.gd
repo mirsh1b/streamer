@@ -120,7 +120,14 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var affiliation := HBoxContainer.new()
 		details.add_child(affiliation)
 		affiliation.add_child(Art.view(Art.logo(tag),Vector2(25,25)))
-		label(ui,affiliation,club_name(tag),13,WHITE,true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var team_link: Button = ui._button(club_name(tag)+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
+		team_link.name = "ProfileTeamLink"
+		team_link.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		team_link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		team_link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open
+		team_link.tooltip_text = localized_text(ui,"Open club profile","Открыть страницу команды")
+		affiliation.add_child(team_link)
 	else:
 		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
 	var ovr := Attributes.overall(development)

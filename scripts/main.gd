@@ -1305,6 +1305,7 @@ func _build_pro_scene() -> void:
 			var own_club: bool = str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
 			for member in ProCareer.lineup(career,team,own_club):
 				roster_flow.add_child(_profile_button(str(member["id"]),AgeUI.append_caption(str(member["name"]),FaceitWorld.profile(career,str(member["id"])),int(career.get("day",1)),ui_language),24,0))
+			tier_card.add_child(_button("Открыть команду" if ui_language=="ru" else "Open team",Callable(self,"_open_club_page").bind(str(team["tag"])),false))
 			_add_rule(tier_card)
 
 	var life := LivingWorld.ensure(career)
@@ -2492,6 +2493,18 @@ func _back_from_profile() -> void:
 	if active_page==destination and is_instance_valid(page_scroll):
 		page_scroll.set_deferred("scroll_vertical",scroll)
 
+func _open_club_page(tag: String) -> void:
+	if match_busy or activity_busy or planner_running or role_selecting or room_open or dm_waiting:
+		return
+	if tag.is_empty() or ProCareer.team(tag,career).is_empty():
+		return
+	faceit_workspace = false
+	set_meta("club_focus_tag",tag)
+	set_meta("ClubHubView",0)
+	_show_page("CLUBS")
+	if is_instance_valid(page_scroll):
+		page_scroll.set_deferred("scroll_vertical",0)
+
 # Compact, keyboard-accessible link for tables which already have an avatar.
 # Empty slots remain plain non-interactive text.
 func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Color = TEXT) -> Button:
@@ -3310,6 +3323,7 @@ func _build_career() -> void:
 	else:
 		var team := ProCareer.team(str(deal["tag"]), career)
 		CyberCareer.contract(self,club,deal,s,day)
+		club.add_child(_button("Открыть команду" if ui_language=="ru" else "Open team",Callable(self,"_open_club_page").bind(str(deal["tag"])),false))
 		var details := VBoxContainer.new()
 		details.visible = false
 		var toggle_details := _button(CyberCareer.loc(self,"CONTRACT DETAILS","ПОДРОБНОСТИ КОНТРАКТА"),func(): details.visible = not details.visible,false)
