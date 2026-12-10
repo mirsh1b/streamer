@@ -108,6 +108,21 @@ func _run() -> void:
 	assert(game.get("active_page")=="FACEIT")
 	game.call("_faceit_transition","switch","main")
 	assert(not game.get("faceit_login_required"))
+	# LINK uses the existing messages site key for backwards compatibility.
+	browser.call("_address_entered","next-round.local/link")
+	assert(game.get("active_page")=="SOCIAL" and mem["active"]=="messages")
+	assert(not game.get("faceit_workspace"))
+	assert((browser.get("address") as LineEdit).text=="next-round.local/link")
+	assert(game.find_child("LinkNavigation",true,false)!=null)
+	var link_dm := game.find_child("LinkSection_SOCIAL",true,false) as Button
+	assert(link_dm!=null and not link_dm.disabled)
+	link_dm.pressed.emit()
+	assert(game.get("social_tab")=="MESSAGES")
+	assert(game.find_child("SocialContactList",true,false)!=null)
+	assert(game.find_child("LinkSection_LFG",true,false)!=null)
+	browser.call("open_site","faceit")
+	game.call("_faceit_transition","switch","main")
+	assert(not game.get("faceit_login_required"))
 	_assert_single_header(game)
 	if is_instance_valid(game.find_child("FaceitTopElo",true,false)):
 		assert(not str(browser.get("career_status").text).contains(" ELO"),"FACEIT account Elo is already visible")

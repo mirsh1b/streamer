@@ -153,8 +153,57 @@ static func season_summary(ui, card: Control) -> void:
 
 # Social hub: render only the selected section. Search and contact selection
 # update locally instead of rebuilding the entire page.
+static func _link_style(bg: Color, edge: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 7
+	style.content_margin_bottom = 7
+	return style
+
+static func _link_button(ui, label_text: String, action: Callable, selected: bool, accent: Color) -> Button:
+	var button: Button = ui._button(label_text,action,false)
+	button.add_theme_stylebox_override("normal",_link_style(Color("#2d2450") if selected else Color("#171d29"),accent if selected else Color("#303847")))
+	button.add_theme_stylebox_override("hover",_link_style(Color("#2d3348"),accent))
+	button.add_theme_stylebox_override("pressed",_link_style(Color("#382e58"),accent))
+	button.add_theme_color_override("font_color",Color("#eeeaff") if selected else Color("#c4cbdc"))
+	button.add_theme_color_override("font_hover_color",Color.WHITE)
+	button.add_theme_color_override("font_pressed_color",Color.WHITE)
+	button.disabled = ui.match_busy or ui.activity_busy
+	return button
+
+static func _link_navigation(ui) -> void:
+	var ru: bool = ui.ui_language=="ru"
+	var nav := HFlowContainer.new()
+	nav.name = "LinkNavigation"
+	nav.add_theme_constant_override("h_separation",8)
+	ui.fixed_page_bar.add_child(nav)
+	nav.add_child(ui._label("◈  LINK",23,Color("#b397ff"),true))
+	var entries := [
+		["CLASSIC","Сообщества" if ru else "Communities","COMMUNITY",Color("#a890ff")],
+		["HQ","Штаб · напарники" if ru else "HQ · partners","PARTNERS",Color("#56dce2")],
+		["SOCIAL","Диалоги" if ru else "Direct messages","MESSAGES",Color("#a890ff")]
+	]
+	for entry in entries:
+		var tab: Button = _link_button(ui,str(entry[1]),Callable(ui,"_set_social_tab").bind(str(entry[2])),ui.social_tab==entry[2],entry[3])
+		tab.name = "LinkSection_"+str(entry[0])
+		nav.add_child(tab)
+	var lfg := _link_button(ui,"Underground · LFG",Callable(ui,"_open_npc_parties"),false,Color("#ed748e"))
+	lfg.name = "LinkSection_LFG"
+	lfg.disabled = lfg.disabled or ui.room_open
+	nav.add_child(lfg)
+	if is_instance_valid(ui.browser_shell):
+		nav.add_child(_link_button(ui,"Команда" if ru else "Team",Callable(ui.browser_shell,"open_site").bind("team"),false,Color("#56dce2")))
+		nav.add_child(_link_button(ui,"DARKNET",Callable(ui.browser_shell,"open_site").bind("darknet"),false,Color("#ed748e")))
+
 static func social(ui) -> void:
 	var state := Rules.social(ui.career)
+	if not ui.faceit_workspace:
+		_link_navigation(ui)
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
@@ -172,7 +221,7 @@ static func social(ui) -> void:
 				open += int(request.get("status","") in ["PENDING","INCOMING"])
 			if open>0:
 				title += " (%d)" % open
-		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
+		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key) if ui.faceit_workspace else _link_button(ui,title,Callable(ui,"_set_social_tab").bind(key),ui.social_tab==key,Color("#a890ff"))
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
 	if ui.social_tab=="PARTNERS":
@@ -326,8 +375,13 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	var left: VBoxContainer = ui._card(workspace, "CONTACTS", "", 0)
 	var right: VBoxContainer = ui._card(workspace, "", "", 0)
 	right.name = "SocialContactDetails"
-	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.85
-	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.15
+	var link: bool = not ui.faceit_workspace
+	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.64 if link else 0.85
+	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.36 if link else 1.15
+	if link:
+		for column in [left,right]:
+			var frame: PanelContainer = column.get_parent().get_parent() as PanelContainer
+			frame.add_theme_stylebox_override("panel",_link_style(Color("#121722"),Color("#303647")))
 	var search := LineEdit.new()
 	search.name = "SocialSearch"
 	search.placeholder_text = ("Поиск собеседников" if ui.ui_language=="ru" else "Search conversations") if ui.social_tab=="MESSAGES" else ui._t("SEARCH FRIENDS")
@@ -345,9 +399,9 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array) -> void:
 	left.add_child(results)
 	var list := ItemList.new()
 	list.name = "SocialContactList"
-	list.custom_minimum_size = Vector2(0, 210)
+	list.custom_minimum_size = Vector2(0, 300 if link else 210)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.fixed_icon_size = Vector2i(26,26)
+	list.fixed_icon_size = Vector2i(36,36) if link else Vector2i(26,26)
 	list.max_columns = 1
 	list.allow_reselect = true
 	list.auto_height = false
@@ -450,8 +504,32 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if p.is_empty():
 		return
 	var busy: bool = ui.match_busy or ui.activity_busy
+	var link: bool = not ui.faceit_workspace
+	var chat: Control = panel
+	var details: Control = panel
+	if link and ui.page_scroll.size.x>=1180.0:
+		var columns := HBoxContainer.new()
+		columns.name = "LinkDialogColumns"
+		columns.add_theme_constant_override("separation",10)
+		panel.add_child(columns)
+		chat = VBoxContainer.new()
+		chat.name = "LinkConversation"
+		chat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chat.size_flags_stretch_ratio = 1.75
+		columns.add_child(chat)
+		var frame := PanelContainer.new()
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		frame.size_flags_stretch_ratio = 1.0
+		frame.add_theme_stylebox_override("panel",_link_style(Color("#191e2b"),Color("#343c50")))
+		columns.add_child(frame)
+		details = VBoxContainer.new()
+		details.name = "LinkProfile"
+		frame.add_child(details)
+		var chat_title: Label = ui._label("#  "+str(p["name"]),19,Color("#c4b5fd"),true)
+		chat_title.clip_text = true
+		chat.add_child(chat_title)
 	var header := HBoxContainer.new()
-	panel.add_child(header)
+	details.add_child(header)
 	header.add_child(Art.view(Art.avatar(id),Vector2(48,48)))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -472,7 +550,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var category := Activity.category(person)
 		identity.add_child(ui._label("%s · FACEIT %d/%d · %s %d/%d" % [ui._t(category),Activity.count(person,day),Activity.daily_limit(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day),int(Activity.CAPS[category][1])],11,MUTED,false))
 	var actions := HFlowContainer.new()
-	panel.add_child(actions)
+	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
 	var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 	invite.name = "SocialPartyAction"
@@ -481,7 +559,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():
-		panel.add_child(ui._label(ui._t(reason),11,MUTED,false))
+		details.add_child(ui._label(ui._t(reason),11,MUTED,false))
 	actions.add_child(ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
 	var join_party: Button = ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
 	join_party.name = "AskJoinNpcParty"
@@ -504,7 +582,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		menu.add_item(ui._t("UNFRIEND"),3)
 	menu.id_pressed.connect(_social_menu_action.bind(ui,panel,s,contacts,id,str(p["name"])))
 	var relation := HFlowContainer.new()
-	panel.add_child(relation)
+	details.add_child(relation)
 	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
 	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
 		relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
@@ -514,12 +592,15 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		detail.name = "PartyReciprocity"
 		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
 		relation.add_child(detail)
-	panel.add_child(HSeparator.new())
+	details.add_child(HSeparator.new())
 	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	panel.add_child(chat_heading)
+	chat.add_child(chat_heading)
+	if link:
+		var link_log := RuntimeUI.bounded_list(chat,260,"SocialChatHistory",true)
+		_social_messages(ui,link_log,s,id,60)
 	var compose := HBoxContainer.new()
-	panel.add_child(compose)
+	chat.add_child(compose)
 	var message := LineEdit.new()
 	message.name = "SocialMessageInput"
 	message.placeholder_text = "Напиши сообщение..." if ui.ui_language=="ru" else "Write a message..."
@@ -539,7 +620,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var quick := VBoxContainer.new()
 	quick.name = "SocialSuggestedReplies"
 	quick.add_theme_constant_override("separation",4)
-	panel.add_child(quick)
+	chat.add_child(quick)
 	var suggested := GridContainer.new()
 	suggested.columns=3
 	suggested.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -557,11 +638,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		suggestion.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		suggestion.custom_minimum_size.x=0
 		suggested.add_child(suggestion)
-	panel.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
-	var chat_log := RuntimeUI.bounded_list(panel,130,"SocialChatHistory",true)
-	_social_messages(ui,chat_log,s,id,60)
+	chat.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
+	if not link:
+		var original_log := RuntimeUI.bounded_list(chat,130,"SocialChatHistory",true)
+		_social_messages(ui,original_log,s,id,60)
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
-		account_inquiry(ui,panel,id,true)
+		account_inquiry(ui,details,id,true)
 	RuntimeUI.stabilize_layout(panel)
 
 # A named signal handler avoids GDScript's multiline lambda/match parser ambiguity.
@@ -622,7 +704,15 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			continue
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation",2)
-		parent.add_child(row)
+		if not ui.faceit_workspace and not id.is_empty():
+			var bubble := PanelContainer.new()
+			bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var own: bool = msg.get("source","")=="PLAYER"
+			bubble.add_theme_stylebox_override("panel",_link_style(Color("#17333d") if own else Color("#202636"),Color("#315563") if own else Color("#30394e")))
+			parent.add_child(bubble)
+			bubble.add_child(row)
+		else:
+			parent.add_child(row)
 		var heading := "%s · D%d %02d:%02d" % [("Ты" if ui.ui_language=="ru" else "You") if msg.get("source","")=="PLAYER" else p["name"],floori(float(msg["minute"])/1440.0)+1,floori(float(int(msg["minute"])%1440)/60.0),int(msg["minute"])%60]
 		if id.is_empty():
 			var status := Rules.presence(ui.career,sender,ui.party_ids)

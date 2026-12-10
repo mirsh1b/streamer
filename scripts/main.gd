@@ -699,13 +699,13 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "LIVE MATCHES"
 			_build_live_matches()
 		"SOCIAL":
-			top_title.text = "FRIENDS"
+			top_title.text = "FRIENDS" if faceit_workspace else "LINK"
 			if FaceitAccounts.signed_in(career):
 				FaceitUI.social(self)
 				# Friends remains a dedicated two-pane workspace. Live previews belong to the career hub.
 			else:
-				_add_page_header("From faceit to legend / SOCIAL","FRIENDS","")
-				var login := _card(page_container,"FRIENDS","",0)
+				_add_page_header("From faceit to legend / SOCIAL","FRIENDS" if faceit_workspace else "LINK","")
+				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
 				login.add_child(_label("Sign in to FACEIT to use friends and messages." if ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
 				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))
 		"LADDER":
