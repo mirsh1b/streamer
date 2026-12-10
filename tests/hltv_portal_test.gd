@@ -1,5 +1,6 @@
 extends SceneTree
 const Stats = preload("res://scripts/pro_stats.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const UIStrings = preload("res://scripts/interface_ui.gd")
 var game: Control
 var body: Control
@@ -115,6 +116,73 @@ func _run() -> void:
 	await process_frame
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	await screenshot("hltv-rosters-1280")
+	# Character navigation uses stable IDs and never mixes FACEIT with official maps.
+	assert(Accounts.has_account(c))
+	Accounts.state(c)["signed_in"] = true
+	var npc_id := ""
+	for candidate in c.get("faceit_players",[]):
+		if not bool(candidate.get("faceit_no_account",false)):
+			npc_id = str(candidate["id"])
+			break
+	assert(not npc_id.is_empty())
+	game.call("_open_profile","you")
+	await process_frame
+	await process_frame
+	var page: Control = game.get("page_container")
+	var empty_metrics := page.find_child("CharacterProMetrics",true,false)
+	assert(is_instance_valid(empty_metrics) and empty_metrics.get_meta("pro_maps")==0)
+	# Opposite sides of two official maps, two different clubs; test fixture only.
+	var sample_a: Dictionary = maps[0].duplicate(true)
+	var sample_b: Dictionary = maps[1].duplicate(true)
+	sample_a["a"]="POL"
+	sample_a["b"]="NAVI"
+	sample_b["a"]="POL"
+	sample_b["b"]="NAVI"
+	sample_a["rows"][0][Stats.ID]="you"
+	sample_a["rows"][5][Stats.ID]=npc_id
+	sample_b["rows"][0][Stats.ID]=npc_id
+	sample_b["rows"][5][Stats.ID]="you"
+	c["pro_stats"]={"maps":[sample_a,sample_b],"serial":45,"discarded":0}
+	game.call("_show_page","PROFILE")
+	await process_frame
+	await process_frame
+	var team_filter := page.find_child("CharacterProTeamFilter",true,false) as OptionButton
+	var pro_metrics := page.find_child("CharacterProMetrics",true,false)
+	assert(is_instance_valid(team_filter) and team_filter.item_count==3)
+	assert(pro_metrics.get_meta("pro_maps")==2)
+	for index in range(1,team_filter.item_count):
+		team_filter.select(index)
+		team_filter.item_selected.emit(index)
+		assert(pro_metrics.get_meta("pro_maps")==1)
+	team_filter.select(0)
+	team_filter.item_selected.emit(0)
+	assert(pro_metrics.get_meta("pro_maps")==2)
+	await screenshot("hltv-character-pro-1280")
+	game.call("_open_profile",npc_id)
+	await process_frame
+	await process_frame
+	var open_faceit := page.find_child("CharacterOpenFaceit",true,false) as Button
+	assert(is_instance_valid(open_faceit) and not open_faceit.disabled)
+	var day_before := int(c["day"])
+	open_faceit.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("faceit_workspace") and game.get("profile_tab")=="FACEIT" and game.get("profile_id")==npc_id)
+	assert(is_instance_valid(page.find_child("FaceitProfileBanner",true,false)))
+	assert(page.find_child("CharacterProStats",true,false)==null and int(c["day"])==day_before)
+	await screenshot("hltv-character-faceit-1280")
+	game.call("_back_from_profile")
+	assert(game.get("active_page")=="LADDER")
+	game.get("browser_shell").call("open_site","home")
+	await process_frame
+	assert(not game.get("faceit_workspace") and game.get("profile_id")==npc_id)
+	game.call("_open_profile","you")
+	await process_frame
+	open_faceit=page.find_child("CharacterOpenFaceit",true,false) as Button
+	assert(is_instance_valid(open_faceit))
+	open_faceit.pressed.emit()
+	assert(game.get("faceit_workspace") and game.get("profile_id")=="you" and game.get("profile_tab")=="FACEIT")
+	print("PASS: character profile FACEIT deep link and separate official team statistics")
 	game.queue_free()
 	await process_frame
 	saves.call("leave_slot")

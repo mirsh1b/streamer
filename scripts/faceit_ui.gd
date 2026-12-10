@@ -983,6 +983,8 @@ static func profile(ui) -> void:
 		role_change.name = "CharacterChangeRole"
 		role_change.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
 		role_panel.add_child(role_change)
+	if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","CAREER"]:
+		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p))
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
 	ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)

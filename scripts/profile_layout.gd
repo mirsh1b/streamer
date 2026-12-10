@@ -3,6 +3,7 @@ extends RefCounted
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
+const CharacterLinks = preload("res://scripts/character_profile_links.gd")
 const Special = preload("res://scripts/special_npc.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -160,6 +161,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
 		gauges.add_child(gauge)
 	label(ui,performance,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
+	CharacterLinks.faceit_button(ui,performance,p)
 
 # The biography is a separate, compact, responsive card. Keep live stats and
 # the lifetime chronicle independent of this static background information.
