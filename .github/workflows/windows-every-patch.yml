@@ -76,17 +76,15 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s godot --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/world-bake.log"
-          grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/nr-logs/world-bake.log"
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/nr-logs/world-bake.log"; then exit 1; fi
-          # Verify the whole roster, cache isolation, future non-ten populations
+          # Verify the whole roster, independent careers, future non-ten populations
           # and old-save upgrades before any distributable artifact is uploaded.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-roster-test" timeout 240s godot --headless --path . --script res://tests/roster_expansion_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/roster-expansion.log"
           grep -F 'PASS: expanded roster ' "$RUNNER_TEMP/nr-logs/roster-expansion.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/roster-expansion.log"; then exit 1; fi
           XDG_DATA_HOME="$RUNNER_TEMP/nr-prehistory-test" timeout 240s godot --headless --path . --script res://tests/world_prehistory_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
+          grep -F 'PASS: unique careers' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           grep -F 'PASS: arbitrary roster sizes and rotating prehistory byes' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
-          grep -F 'authentic lifetime counts, shared identities, Elo ledger, cache isolation.' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
+          grep -F 'authentic lifetime counts, shared identities, Elo ledger, independent careers.' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/prehistory-regression.log"; then exit 1; fi
           # Verify the save migration before distributing a new executable.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-role-audit" timeout 300s godot --headless --path . --script res://tests/role_system_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/role-audit.log"

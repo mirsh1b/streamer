@@ -1,6 +1,5 @@
 extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
-const Streamers = preload("res://scripts/russian_streamers.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
@@ -12,9 +11,6 @@ const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAIN_WAVES := 20
 const ALIAS_WAVES := 10
 const VERSION := 1
-const BUNDLED_TEMPLATE := "res://generated/world_template.bin"
-static var _cached_key := ""
-static var _cached: Dictionary = {}
 
 static func _total(records: Dictionary) -> int:
 	var total := 0
@@ -104,74 +100,6 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		archive["rounds"] = int(archive["rounds"]) + rounds
 	return true
 
-static func _input_key(players: Array, aliases: Dictionary) -> String:
-	return ("%d:%s:%s:%s" % [VERSION,str(Engine.get_version_info().get("hex",0)),JSON.stringify(players),JSON.stringify(aliases)]).sha256_text()
-
-static func _cache_key(players: Array, aliases: Dictionary) -> String:
-	var source := _input_key(players,aliases)
-	for path in ["match_simulator", "cs_meta", "match_performance", "match_rating", "role_system", "role_negotiation", "npc_match_batch", "elo_balance", "player_form", "player_attributes", "living_world", "faceit_accounts", "world_prehistory"]:
-		for extension in ["gd","gdc","gd.remap"]:
-			var file := "res://scripts/%s.%s" % [path,extension]
-			if FileAccess.file_exists(file): source += FileAccess.get_sha256(file)
-	return source.sha256_text()
-
-static func _valid_payload(data: Variant, key: String = "") -> Dictionary:
-	if not data is Dictionary or (not key.is_empty() and str(data.get("key", "")) != key):
-		return {}
-	var players: Variant = data.get("players")
-	var aliases: Variant = data.get("aliases")
-	var archive: Variant = data.get("archive")
-	if not players is Array or not aliases is Dictionary or not archive is Dictionary:
-		return {}
-	# Cached history stores only participating catalog identities.
-	var expected_ids := {}
-	for slot in range(Streamers.TOTAL):
-		var id := Streamers.seed_identity(slot)
-		if not Special.is_identity(id): expected_ids[id]=true
-	if players.size()!=expected_ids.size(): return {}
-	for p in players:
-		if not p is Dictionary or not expected_ids.erase(str(p.get("id",""))): return {}
-	if not expected_ids.is_empty(): return {}
-	var version: Variant = archive.get("version")
-	var maps: Variant = archive.get("maps")
-	if not (version is int or version is float) or version != VERSION or not maps is Array:
-		return {}
-	if not complete(archive, players, aliases):
-		return {}
-	return data
-
-static func _read_cache(key: String) -> Dictionary:
-	if key == _cached_key and not _cached.is_empty():
-		return _valid_payload(_cached,key).duplicate(true)
-	return _read_payload("user://world_prehistory_%s.bin" % key,key)
-
-static func _read_payload(path: String, key: String = "") -> Dictionary:
-	if not FileAccess.file_exists(path): return {}
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null: return {}
-	var data = file.get_var(false)
-	file.close()
-	return _valid_payload(data,key)
-
-static func _read_bundled(input_key: String, source_key: String) -> Dictionary:
-	# The packaged asset belongs to this exact export; a source checkout
-	# additionally verifies its script fingerprint to reject a stale bake.
-	var key := source_key if FileAccess.file_exists("res://scripts/world_prehistory.gd") else ""
-	var data := _read_payload(BUNDLED_TEMPLATE,key)
-	if str(data.get("input_key","")) != input_key: return {}
-	return data
-
-static func write_bundled_template() -> bool:
-	if _valid_payload(_cached,_cached_key).is_empty() or str(_cached.get("input_key","")).is_empty(): return false
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BUNDLED_TEMPLATE.get_base_dir()))!=OK: return false
-	var file := FileAccess.open_compressed(BUNDLED_TEMPLATE,FileAccess.WRITE,FileAccess.COMPRESSION_ZSTD)
-	if file==null: return false
-	file.store_var(_cached,false)
-	file.flush()
-	var ok := file.get_error()==OK
-	file.close()
-	return ok and not _read_bundled(str(_cached["input_key"]),_cached_key).is_empty()
-
 static func expected_match_count(players: Array, aliases: Dictionary) -> int:
 	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
 	return MAIN_WAVES*floori(float(eligible.size())/10.0)+ALIAS_WAVES*aliases.size()
@@ -194,7 +122,7 @@ static func _main_groups(players: Array,wave: int) -> Array:
 		groups.append(remaining.slice(i,i+10))
 	return groups
 
-# Reject incomplete generation and invalid cached templates before saving a slot.
+# Reject incomplete generation before saving a slot.
 static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
 	var count: Variant = archive.get("match_count")
 	var maps: Variant = archive.get("maps")
@@ -230,48 +158,14 @@ static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -
 			return false
 	return true
 
-static func _write_cache(key: String, data: Dictionary) -> void:
-	_cached_key = key
-	_cached = data.duplicate(true)
-	var path := "user://world_prehistory_%s.bin" % key
-	var file := FileAccess.open_compressed(path + ".tmp", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
-		return
-	file.store_var(data, false)
-	file.close()
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
-
 static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	if not c.get("world_prehistory", {}).is_empty():
 		return
-	var late: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return Special.is_identity(str(p["id"])))
 	var players: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return not Special.is_identity(str(p["id"])))
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
 	var total := expected_match_count(players,aliases)
-	if progress.is_valid():
-		progress.call("cache", 0, total, 0)
 	var started := Time.get_ticks_msec()
-	var input_key := _input_key(players,aliases)
-	var key := _cache_key(players, aliases)
-	var cached := _read_bundled(input_key,key)
-	if not cached.is_empty():
-		print("WORLD PREHISTORY TEMPLATE: ",cached["archive"]["match_count"]," maps in ",Time.get_ticks_msec()-started," ms.")
-	else:
-		cached = _read_cache(key)
-	if not cached.is_empty():
-		# Restore by ID in original slot order, not cached order plus late debut.
-		var by_id := {}
-		for p in cached["players"]: by_id[str(p["id"])]=p
-		for p in late: by_id[str(p["id"])]=p
-		var restored: Array=[]
-		for original in c["faceit_players"]: restored.append(by_id[str(original["id"])])
-		c["faceit_players"] = restored
-		state["npc"] = cached["aliases"]
-		c["world_prehistory"] = cached["archive"]
-		if progress.is_valid():
-			progress.call("cached", int(cached["archive"]["match_count"]), total, int(cached["archive"]["rounds"]))
-		return
 	var people := {}
 	var records := {}
 	var seed_ratings := {}
@@ -284,7 +178,10 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 		seed_ratings[id] = int(records[id]["elo"])
 	var archive := {"version": VERSION, "maps": [], "rounds": 0, "seed_ratings": seed_ratings, "initial_total_elo": _total(records), "seed_bands": Balance.snapshot(players)["bands"]}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 871293
+	# Every new career simulates a distinct history; never load another slot or a bundled template.
+	rng.randomize()
+	# Store as text so JSON saves preserve all 64 bits of the seed.
+	archive["generation_seed"] = str(rng.seed)
 	if progress.is_valid():
 		progress.call("main_matches", 0, total, 0)
 	for wave in range(MAIN_WAVES):
@@ -331,10 +228,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	archive["final_bands"] = Balance.snapshot(players)["bands"]
 	archive["match_count"] = archive["maps"].size()
 	if not complete(archive, players, aliases):
-		push_error("Initial world simulation did not finish; refusing to cache partial history.")
+		push_error("Initial world simulation did not finish; refusing to save partial history.")
 		return
 	c["world_prehistory"] = archive
-	if progress.is_valid():
-		progress.call("cache_write", archive["maps"].size(), total, int(archive["rounds"]))
-	_write_cache(key, {"key": key, "input_key": input_key, "players": players, "aliases": aliases, "archive": archive})
 	print("WORLD PREHISTORY: ", archive["match_count"], " real maps / ", archive["rounds"], " rounds in ", Time.get_ticks_msec() - started, " ms.")

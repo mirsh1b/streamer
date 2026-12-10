@@ -6,10 +6,12 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Prehistory = preload("res://scripts/world_prehistory.gd")
 
 func _initialize() -> void:
-	_check_invalid_cache()
+	var first_start := Time.get_ticks_msec()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
+	var first_ms := Time.get_ticks_msec()-first_start
+	assert(not str(archive.get("generation_seed","")).is_empty())
 	assert(World.roster_complete(c["faceit_players"],c))
 	assert(int(archive["match_count"])==Prehistory.expected_match_count(c["faceit_players"],Accounts.state(c)["npc"]))
 	_check_rotating_byes()
@@ -60,11 +62,23 @@ func _initialize() -> void:
 	assert(int(c["day"]) == 1 and int(c["matches"]) == 0 and int(c["elo"]) == 650)
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	World.ensure_world(restored)
+	assert(restored["world_prehistory"]["generation_seed"]==archive["generation_seed"])
+	assert(JSON.stringify(restored["world_prehistory"]["maps"])==JSON.stringify(archive["maps"]))
 	assert(int(restored["world_prehistory"]["match_count"]) == int(archive["match_count"]))
 	assert(int(restored["faceit_players"][0]["matches"]) == int(c["faceit_players"][0]["matches"]))
 	var independent := Data.fresh_career()
+	var second_start := Time.get_ticks_msec()
 	World.ensure_world(independent)
-	assert(independent["world_prehistory"]["match_count"] == archive["match_count"])
+	var other: Dictionary = independent["world_prehistory"]
+	assert(other["match_count"] == archive["match_count"])
+	assert(Prehistory.complete(other,independent["faceit_players"],Accounts.state(independent)["npc"]))
+	assert(other["generation_seed"] != archive["generation_seed"],"New careers reused a generation seed")
+	assert(other["maps"] != archive["maps"],"New careers reused match history")
+	var changed_elos := 0
+	for i in range(World.POPULATION):
+		if int(c["faceit_players"][i]["elo"])!=int(independent["faceit_players"][i]["elo"]): changed_elos+=1
+	assert(changed_elos>0,"New careers reused NPC Elo")
+	print("PASS: unique careers, seeds ",archive["generation_seed"]," / ",other["generation_seed"],"; changed NPC Elo=",changed_elos,"; first_ms=",first_ms," second_ms=",Time.get_ticks_msec()-second_start,"; rounds=",archive["rounds"]," / ",other["rounds"])
 	c["faceit_players"][0]["elo"] = 9999
 	assert(int(independent["faceit_players"][0]["elo"]) != 9999)
 	World.ensure_world(c)
@@ -84,7 +98,7 @@ func _initialize() -> void:
 		assert(legacy["faceit_players"][i]["history"].is_empty())
 	World.ensure_world(legacy)
 	assert(legacy["faceit_players"].size()==World.POPULATION)
-	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, cache isolation.")
+	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, independent careers.")
 	quit()
 
 
@@ -109,24 +123,3 @@ func _check_rotating_byes() -> void:
 		var low := Prehistory.MAIN_WAVES-ceili(float(Prehistory.MAIN_WAVES*(n%10))/float(n))
 		for count in played.values(): assert(count>=low and count<=Prehistory.MAIN_WAVES)
 	print("PASS: arbitrary roster sizes and rotating prehistory byes")
-
-func _check_invalid_cache() -> void:
-	var key := "regression_%d" % Time.get_ticks_usec()
-	var path := "user://world_prehistory_%s.bin" % key
-	var players: Array = []
-	players.resize(World.POPULATION)
-	var fixtures := [
-		{"key":key},
-		{"key":key,"players":players,"archive":{}},
-		{"key":key,"players":players,"aliases":{},"archive":{"version":Prehistory.VERSION}},
-		{"key":key,"players":players,"aliases":{},"archive":{"version":Prehistory.VERSION,"maps":null}}
-	]
-	for payload in fixtures:
-		var file := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-		assert(file != null)
-		file.store_var(payload, false)
-		file.close()
-		var result := Prehistory._read_cache(key)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-		assert(result.is_empty(), "Malformed cache accepted")
-	print("PASS: incomplete cache payloads rejected without loading invalid fields.")

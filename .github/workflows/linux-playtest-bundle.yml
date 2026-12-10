@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/linux-playtest-bundle.yml'
+      - 'scripts/world_prehistory.gd'
+      - 'export_presets.cfg'
       - 'scripts/personal_news.gd'
       - 'scripts/personal_news_data.gd'
       - 'scripts/skin_*.gd'
@@ -53,9 +55,6 @@ jobs:
           engine="$dest/Godot_v4.7.2-stable_linux.x86_64"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           "$engine" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-world-bake" timeout 300s "$engine" --headless --path . --script res://tests/bake_world_template.gd 2>&1 | tee "$RUNNER_TEMP/world-bake.log"
-          grep -F 'PASS: bundled real world template' "$RUNNER_TEMP/world-bake.log"
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "$RUNNER_TEMP/world-bake.log"; then exit 1; fi
           "$engine" --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/export.log"; then exit 1; fi
           test -s "$dest/NextRound.pck"

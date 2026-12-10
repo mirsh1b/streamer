@@ -652,25 +652,14 @@ func _update_loading(data: Dictionary) -> void:
 		"accounts":
 			progress = 5
 			text = _loading_text("Создание команд и аккаунтов", "Creating teams and accounts")
-		"cache":
-			progress = 8
-			text = _loading_text("Проверка кэша готового мира", "Checking world template cache")
 		"main_matches", "aliases":
 			progress = 10 + floori(78.0 * fraction)
 			active = 1 if stage == "main_matches" else 2
 			text = _loading_text("Симуляция основных матчей FACEIT", "Simulating main FACEIT matches") if active == 1 else _loading_text("Симуляция дополнительных аккаунтов", "Simulating alternate accounts")
-		"cached":
-			progress = 90
-			active = 3
-			text = _loading_text("Готовая история загружена из кэша", "Simulated history loaded from cache")
 		"validate":
 			progress = 90
 			active = 3
 			text = _loading_text("Проверка Elo и истории матчей", "Verifying Elo and match history")
-		"cache_write":
-			progress = 93
-			active = 3
-			text = _loading_text("Сохранение шаблона мира", "Caching the generated world")
 		"save":
 			progress = 96
 			active = 3
