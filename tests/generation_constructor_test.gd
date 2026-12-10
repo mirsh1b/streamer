@@ -3,11 +3,13 @@ const Gen=preload("res://scripts/npc_generations.gd")
 const A=preload("res://scripts/player_attributes.gd")
 const Data=preload("res://scripts/game_data.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
+const Activity=preload("res://scripts/npc_activity.gd")
 func _initialize() -> void:
 	var c:=Data.fresh_career()
 	c["world_prehistory"]={"generation_seed":"career-alpha"}
 	var roles:={}
 	var names:={}
+	var directions:={}
 	var ids:={}
 	for i in range(1000):
 		var p:=Gen.newcomer(c,i,1)
@@ -23,6 +25,12 @@ func _initialize() -> void:
 		assert(absf(mean-float(p["generation_v2"]["target"]))<0.015)
 		assert(absf(A.peak_capacity(d)-mean)<0.051)
 		roles[p["preferred_role"]]=int(roles.get(p["preferred_role"],0))+1
+		var direction: String=p["generation_v2"]["direction"]
+		directions[direction]=int(directions.get(direction,0))+1
+		var adult: Dictionary=p.duplicate(true)
+		adult["development"]["age"]=23
+		if direction=="COMPETITIVE": assert(Activity.category(adult) in ["GRINDER","TALENT"])
+		if direction=="CASUAL": assert(Activity.category(adult)=="CASUAL")
 		var name:=str(p["name"]).to_lower()
 		assert(not names.has(name) and not ids.has(p["id"]))
 		names[name]=true
@@ -35,6 +43,7 @@ func _initialize() -> void:
 	var a:=Gen.newcomer(c,0,500)
 	var b:=Gen.newcomer(restored,0,500)
 	assert(a["generation_v2"]==b["generation_v2"] and a["id"]==b["id"] and a["name"]==b["name"])
-	assert(roles.size()==5)
+	assert(roles.size()==5 and directions.size()==3)
+	print("CAREER DIRECTIONS ",directions)
 	print("PASS: 1000 actual newcomer profiles, unique names, exact ceilings, equal starting Elo, save continuation; roles=",roles)
 	quit()

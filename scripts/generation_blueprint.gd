@@ -68,7 +68,19 @@ static func make(seed: String, serial: int) -> Dictionary:
 		1: name=root+"_"+ending
 		2: name=root+str(rng.randi_range(10,99))
 		3: name=root+str(ROOTS[rng.randi_range(0,ROOTS.size()-1)])
-	return {"version":2,"serial":serial,"seed":str(rng.seed),"kind":kind,"target":snappedf(peak,0.01),"start":snappedf(start,0.01),"role":role,"age":age,"birthday_offset":birthday_offset,"peak_age":peak_age,"name":name}
+	var spec := {"version":2,"serial":serial,"seed":str(rng.seed),"kind":kind,"target":snappedf(peak,0.01),"start":snappedf(start,0.01),"role":role,"age":age,"birthday_offset":birthday_offset,"peak_age":peak_age,"name":name}
+	spec["direction"]=career_direction(spec)
+	return spec
+
+# Career ambition is independent of skill/cap draws. Saved early-v2 rookies
+# can derive the same value without rerolling their existing identity.
+static func career_direction(spec: Dictionary) -> String:
+	var saved := str(spec.get("direction",""))
+	if saved in ["COMPETITIVE","BALANCED","CASUAL"]: return saved
+	var kind := str(spec.get("kind","ORDINARY"))
+	var limits: Array = {"PRODIGY":[82,96],"TALENT":[65,90],"PROMISING":[35,80],"ORDINARY":[12,50]}.get(kind,[12,50])
+	var roll := rng_for(str(spec.get("seed","")),"career-direction").randi_range(0,99)
+	return "COMPETITIVE" if roll<int(limits[0]) else ("BALANCED" if roll<int(limits[1]) else "CASUAL")
 
 # Install ceilings only. No stat, role experience, match, rating or money grant.
 # Rank the role's strongest attributes last, then scale offsets near 99.

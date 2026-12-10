@@ -253,6 +253,17 @@ static func category(p: Dictionary) -> String:
 		return "SEMI_PRO"
 	if age >= 32:
 		return "VETERAN"
+	# Adult entrants do not all lose their competitive ambition at 21.
+	# School-age behavior, established club/mix schedules, actual fatigue,
+	# injury, daily/weekly budgets and free-time gates remain authoritative.
+	var spec: Dictionary=p.get("generation_v2",{}) if p.get("generation_v2",{}) is Dictionary else {}
+	if not spec.is_empty() and age>=21:
+		var direction := Attributes.GenerationBlueprint.career_direction(spec)
+		if direction=="CASUAL": return "CASUAL"
+		if direction=="COMPETITIVE" and age<29:
+			if str(p.get("development",{}).get("talent_class","")) in ["PRODIGY","TALENT"] and float(p.get("skill",0.0))>=45.0:
+				return "TALENT"
+			return "GRINDER"
 	if age <= 20 and float(p.get("skill", 0.0)) >= 60.0:
 		return "TALENT"
 	if str(p.get("npc_category",""))=="GRINDER" or absi(str(p.get("id","")).hash()) % 100 < 18:

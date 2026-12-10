@@ -326,6 +326,10 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if p.has("debut_day") and not bool(p.get("is_alias",false)):
 		var debut := Attributes.Dates.date(int(p["debut_day"]))
 		label(ui,details,"%s %02d.%02d.%04d"%[localized_text(ui,"DEBUT","ДЕБЮТ"),int(debut["day"]),int(debut["month"]),int(debut["year"])],12,MUTED)
+		if p.has("generation_v2"):
+			var direction := Attributes.GenerationBlueprint.career_direction(p["generation_v2"])
+			var ambition := localized_text(ui,"PRO CAREER","ПРО-КАРЬЕРА") if direction=="COMPETITIVE" else (localized_text(ui,"HOBBY","ХОББИ") if direction=="CASUAL" else localized_text(ui,"BALANCED","БАЛАНС"))
+			label(ui,details,localized_text(ui,"GOAL","ЦЕЛЬ")+": "+ambition,12,MUTED)
 	var style := PerformanceModel.playing_style(development,str(p["preferred_role"]))
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)
 	style_text.name = "ProfilePlayingStyle"
