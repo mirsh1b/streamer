@@ -1049,6 +1049,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		job["lobby"]["simulation_day"]=day
 		job["lobby"]["cs_meta"]=meta_snapshot
 		Chemistry.freeze(career,job["lobby"],day)
 		jobs.append(job)
