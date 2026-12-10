@@ -85,6 +85,11 @@ static func party_factor(trust: float, tension: float) -> float:
 static func profile_status(p: Dictionary,day: int,language: String) -> String:
 	var ru := language=="ru"
 	if p.has("retired_day"): return "Трон на пенсии" if ru else "Retired throne"
+	var elapsed:=arc_elapsed(p,day)
+	if elapsed>=ARC_DAYS: return "Играю для себя" if ru else "Playing for fun"
+	if elapsed>=CRASH_DAY: return "Трон пошатнулся" if ru else "Throne shaken"
+	if elapsed>=FALL_DAY: return "Катки достали" if ru else "Tired of the grind"
+	if elapsed>=PEAK_DAY: return "Величайший в прайме" if ru else "The greatest in his prime"
 	if int(p.get("matches",0))==0: return "Калибровка трона" if ru else "Throne calibration"
 	var history: Array=p.get("history",[])
 	if not history.is_empty() and history.back() is Dictionary:
@@ -97,7 +102,7 @@ static func profile_status(p: Dictionary,day: int,language: String) -> String:
 
 static func arc_elapsed(p: Dictionary,day: int) -> int:
 	var life: Dictionary=p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
-	var origin := maxi(1,int(p.get("special_npc_joined_day",life.get("joined",1))))
+	var origin := maxi(1,int(p.get("special_npc_joined_day",life.get("joined",p.get("day",1)))))
 	return maxi(0,day-origin)
 
 # Three-year authored progression changes real attributes, not displayed OVR.

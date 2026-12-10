@@ -2,7 +2,7 @@ name: EvilArthas character validation
 on:
   push:
     branches: [main]
-    paths: ['tests/evil_arthas_test.gd','tests/evil_arthas_ui_test.gd','.github/workflows/evil-arthas-validation.yml','scripts/special_npc.gd','scripts/npc_chat_personality.gd','scripts/aim_hub.gd','scripts/cybershoke.gd','scripts/faceit_rules.gd']
+    paths: ['tests/evil_arthas_test.gd','tests/evil_arthas_ui_test.gd','.github/workflows/evil-arthas-validation.yml','scripts/special_npc.gd','scripts/player_attributes.gd','scripts/living_world.gd','scripts/personal_news_data.gd','scripts/personal_news.gd','scripts/npc_chat_personality.gd','scripts/aim_hub.gd','scripts/cybershoke.gd','scripts/faceit_rules.gd']
   workflow_dispatch:
 permissions:
   contents: read

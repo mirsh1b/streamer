@@ -399,13 +399,14 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		Attributes._refresh_age(development,day,false,true)
 	Roles.init_profile(p)
 	Form.ensure(p)
+	# Establish the arc origin before the first age sync, including late imports.
+	if Special.is_identity(id): p["special_npc_joined_day"]=day
 	Life._init_player(p,day)
 	if Special.is_identity(id):
 		# Fresh account, never an administrative Elo boost.
 		p["elo"]=Special.START_ELO
 		p["elo_calibrated_v2"]=true
 		p["career_life"]["peak_elo"]=Special.START_ELO
-		p["special_npc_joined_day"]=day
 	else:
 		Balance.seed_profile(p)
 	if Rules.season_period(day)>1 and not Special.is_identity(id):

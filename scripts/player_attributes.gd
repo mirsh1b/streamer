@@ -239,11 +239,15 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		var first := not bool(data.get("evil_arthas_v1",false))
 		var special_keys: Array=MECHANICS+MENTAL
 		var special_caps := {}
-		var caps: Array=Special.arc_attributes(int(data["arthas_arc_elapsed"])) if data.has("arthas_arc_elapsed") else Special.CAPS
+		# The daily tick owns the phase caps. UI/match snapshots only read them.
+		var old_caps: Dictionary=data.get("attribute_caps",{}) if data.get("attribute_caps",{}) is Dictionary else {}
+		var fallback: Array=Special.arc_attributes(int(data.get("arthas_arc_elapsed",0))) if old_caps.size()!=special_keys.size() else []
 		for i in range(special_keys.size()):
 			var key: String=special_keys[i]
-			special_caps[key]=caps[i]
-			data["attributes"][key]=Special.START[i] if first else minf(float(data["attributes"][key]),float(caps[i]))
+			var cap: float=float(old_caps.get(key,Special.CAPS[i])) if data.has("arthas_arc_elapsed") and fallback.is_empty() else (float(fallback[i]) if data.has("arthas_arc_elapsed") else float(Special.CAPS[i]))
+			if first: cap=float(Special.START[i])
+			special_caps[key]=cap
+			data["attributes"][key]=Special.START[i] if first else minf(float(data["attributes"][key]),cap)
 		data["potential"]=Special.POTENTIAL
 		data["talent_class"]="PRODIGY"
 		data["attribute_caps"]=special_caps
@@ -252,7 +256,6 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		data["evil_arthas_v1"]=true
 		if first:
 			data["arthas_arc_elapsed"]=0
-			for i in range(special_keys.size()): special_caps[special_keys[i]]=Special.START[i]
 			data["consistency"]=87.0
 			profile["preferred_role"]="RIFLER"
 			profile["role_skills"]={"RIFLER":94.0,"ENTRY":91.0,"SUPPORT":74.0,"AWP":88.0,"IGL":68.0}

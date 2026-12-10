@@ -191,6 +191,21 @@ func _run() -> void:
 	assert(News.collect(probe,"SAVED")[0]["data"]["text_en"]==peak["data"]["text_en"])
 	probe["faceit_social"]={"muted":[Special.ID]}
 	assert(News.collect(probe,"ALL",func(row):return row["source"]=="NPC_POST").is_empty())
+	# A legacy career which gets the character on day 1000 starts at debut,
+	# not at the collapse. Match reactions are based on recorded results.
+	var late: Dictionary=before.duplicate(true)
+	late["special_npc_joined_day"]=1000
+	late["development"].erase("arthas_arc_elapsed")
+	late["development"].erase("attribute_caps")
+	A.sync_age(late,1000)
+	assert(float(late["skill"])==89.0 and Special.arc_elapsed(late,1000)==0)
+	Special.daily_post(late,1000)
+	late["history"]=[{"day":1035,"won":false},{"day":1035,"won":false},{"day":1035,"won":true}]
+	Special.daily_post(late,1035)
+	assert(late["arthas_feed"]["posts"].size()==2 and late["arthas_feed"]["posts"].back()["kind"]=="MATCH_REACTION")
+	Special.daily_post(late,1036)
+	assert(late["arthas_feed"]["posts"].size()==2)
+	assert(Special.profile_status(saved,1096,"ru")=="Играю для себя")
 	var old_elo:=int(saved["elo"])
 	A.sync_age(saved,1097)
 	assert(float(saved["skill"])<=68.0 and int(saved["elo"])==old_elo)
