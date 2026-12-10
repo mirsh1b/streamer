@@ -342,15 +342,22 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var showcase := PanelContainer.new()
 	showcase.name="DMWeaponShowcase"
 	showcase.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var showcase_skin := style(Color("#273444"),Color("#425166"),6)
+	var showcase_skin := style(Color("#141e2c"),Color("#36475a"),6)
 	showcase_skin.set_border_width_all(0)
 	showcase_skin.set_corner_radius_all(8)
 	showcase_skin.border_width_bottom=2
 	showcase.add_theme_stylebox_override("panel",showcase_skin)
 	loadout.add_child(showcase)
-	var exhibit := row(showcase,8)
+	var lighting := TextureRect.new()
+	lighting.name="DMWeaponGlow"
+	lighting.texture=LoadoutArt.glow(ui.dm_weapon)
+	lighting.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	lighting.stretch_mode=TextureRect.STRETCH_SCALE
+	lighting.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	showcase.add_child(lighting)
+	var exhibit := row(showcase,6)
 	var identity := VBoxContainer.new()
-	identity.custom_minimum_size.x=96
+	identity.custom_minimum_size.x=92
 	identity.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	identity.add_theme_constant_override("separation",2)
 	exhibit.add_child(identity)
@@ -358,7 +365,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var category := label("",12,GREEN)
 	category.name="DMWeaponCategory"
 	identity.add_child(category)
-	var display_name := label(ui.dm_weapon,19,WHITE,true)
+	var display_name := label(ui.dm_weapon,22,WHITE,true)
 	display_name.name="DMWeaponName"
 	identity.add_child(display_name)
 	var preview := TextureRect.new()
@@ -366,7 +373,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	preview.texture=LoadoutArt.texture(ui.dm_weapon)
 	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	preview.custom_minimum_size=Vector2(0,90)
+	preview.custom_minimum_size=Vector2(0,118)
 	preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	exhibit.add_child(preview)
@@ -822,11 +829,14 @@ static func refresh(ui) -> void:
 	status.text = localize(ui,"● В ИГРЕ","● CONNECTED") if connected else (localize(ui,"● ОЖИДАНИЕ СЛОТА","● WAITING FOR SLOT") if ui.dm_waiting else localize(ui,"Без ограничений ELO · FFA","Any ELO · FFA"))
 	var preview := root.find_child("DMWeaponPreview",true,false) as TextureRect
 	if is_instance_valid(preview): preview.texture=LoadoutArt.texture(ui.dm_weapon)
+	var lighting := root.find_child("DMWeaponGlow",true,false) as TextureRect
+	if is_instance_valid(lighting): lighting.texture=LoadoutArt.glow(ui.dm_weapon)
 	var weapon_name := root.find_child("DMWeaponName",true,false) as Label
 	if is_instance_valid(weapon_name): weapon_name.text=ui.dm_weapon
 	var category := root.find_child("DMWeaponCategory",true,false) as Label
 	if is_instance_valid(category):
 		var kind := LoadoutArt.category(ui.dm_weapon)
+		category.add_theme_color_override("font_color",LoadoutArt.tint(ui.dm_weapon))
 		category.text=localize(ui,"ВИНТОВКА","RIFLE") if kind=="RIFLE" else (localize(ui,"СНАЙПЕР","SNIPER") if kind=="SNIPER" else localize(ui,"ПИСТОЛЕТ","PISTOL"))
 	var energy := root.find_child("DMEnergy",true,false) as Label
 	energy.text = localize(ui,"Энергия %d/100","Energy %d/100")%int(Calendar.state(c)["energy"])
