@@ -96,6 +96,9 @@ static func standings(c: Dictionary,key: int,day: int) -> Array:
 static func close_before(c: Dictionary,day: int) -> void:
 	var s:=state(c)
 	var current:=month(day)
+	var previous:=current-1
+	if day>1 and month(day-1)!=current and previous>int(s["closed_through"]) and not s["months"].has(str(previous)) and not s["archive"].has(str(previous)):
+		s["months"][str(previous)]={}
 	var keys: Array=s["months"].keys()
 	keys.sort_custom(func(a,b):return int(a)<int(b))
 	for k in keys:
@@ -106,7 +109,12 @@ static func close_before(c: Dictionary,day: int) -> void:
 			continue
 		var ranked:=standings(c,key,day-1)
 		var top:=ranked.slice(0,PRIZES.size())
-		var personal: Dictionary={}
+		var personal: Dictionary=s["months"][k].get("you",{}).duplicate(true)
+		if not personal.is_empty():
+			personal["rank"]=0
+			personal["prize"]=0
+			if key==current-1 and day>=int(c.get("day",day)):
+				personal["elo"]=int(Accounts.primary(c,"elo",personal.get("elo",650)))
 		for row in ranked:
 			if row["id"]=="you": personal=row.duplicate(true); break
 		var paid:=0

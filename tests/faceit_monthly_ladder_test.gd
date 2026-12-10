@@ -59,5 +59,23 @@ func _initialize() -> void:
 	assert(not L.record(copy,copy["faceit_players"][0],"npc_0000",true,31,"9999"))
 	assert(L.record(copy,copy["faceit_players"][0],"npc_0000",true,32,"9999"))
 	assert(L.state(copy)["months"][str(key+1)]["npc_0000"]["played"]==1)
+	# A player below the minimum keeps the actual month history without a prize.
+	copy["elo"]=1225
+	assert(L.record(copy,copy,"you",true,32,"10000"))
+	copy["day"]=63
+	L.close_before(copy,63)
+	var unqualified: Dictionary=L.state(copy)["archive"][str(key+1)]["own"]
+	assert(unqualified["played"]==1 and unqualified["wins"]==1 and unqualified["rank"]==0 and unqualified["prize"]==0)
+	assert(unqualified["elo"]==1225)
+	assert(int(copy["pro_career"]["balance"])==before+250)
+	# A completely inactive month still closes and remains selectable.
+	var next_month:=L.month(63)
+	var boundary:=L.Dates.month_bounds(63).y+1
+	copy["day"]=boundary
+	L.close_before(copy,boundary)
+	assert(L.state(copy)["archive"][str(next_month)]["top"].is_empty())
+	assert(L.state(copy)["archive"][str(next_month)]["paid"]==0)
+	L.close_before(copy,boundary)
+	assert(int(copy["pro_career"]["balance"])==before+250)
 	print("PASS monthly boundary, real result scoring, eligibility, no duplicate awards, $900 prize fund and save roundtrip")
 	quit()
