@@ -1003,7 +1003,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		if reason=="ACCOUNT_CHANGED" and reprice_post(c,str(id),day): continue
 		if not reason.is_empty(): refund_post(c,str(id),day,reason)
 	s["posted_initialized"]=true
-	var pending_npc:=s["posted"].size()-int(s["posted_clients"].has("you"))
+	var pending_npc: int=int(s["posted"].size())-int(s["posted_clients"].has("you"))
 	var allow_auto_post:=Policy.can_auto_post(day,int(s.get("last_auto_post",-1000)),s["npc_active"].size(),pending_npc,NPC_CAP)
 	var new_proposals:=proposals(c,MAX_OFFERS,day) if allow_auto_post else []
 	for proposal in new_proposals:
