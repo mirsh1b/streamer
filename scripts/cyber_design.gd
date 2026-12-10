@@ -46,9 +46,9 @@ static func surface_color(color: Color) -> Color:
 	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
-	var style := BaseUI.surface(PANEL, LINE, 2)
-	style.border_width_top = 3 if strong else 1
-	if strong: style.border_color = LINE.lerp(color,0.28)
+	var style := BaseUI.surface(PANEL, LINE, 5)
+	style.border_width_top = 2 if strong else 1
+	if strong: style.border_color = LINE.lerp(color,0.42)
 	style.shadow_color = Color(0, 0, 0, 0.18)
 	style.shadow_size = 0
 	style.shadow_offset = Vector2.ZERO
@@ -70,8 +70,9 @@ static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
 	return style
 
 static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
-	var normal := BaseUI.surface(color.darkened(0.56) if primary else ALT, color.darkened(0.28) if primary else LINE, 2)
-	var hover := BaseUI.surface(color.darkened(0.42) if primary else Color("#34475b"), color, 2)
+	var normal := BaseUI.surface(color.darkened(0.56) if primary else ALT, color.darkened(0.28) if primary else LINE, 5)
+	if primary: normal.border_width_bottom = 2
+	var hover := BaseUI.surface(color.darkened(0.42) if primary else Color("#34475b"), color, 5)
 	hover.shadow_color = Color.TRANSPARENT
 	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
@@ -82,11 +83,11 @@ static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
 	pressed.border_width_bottom = 2
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 2))
+	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.25), 5))
 	button.add_theme_color_override("font_color", WHITE)
 	button.add_theme_color_override("font_hover_color", WHITE)
 	button.add_theme_color_override("font_pressed_color", WHITE)
-	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
+	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.16))
 	var focus := BaseUI.surface(Color.TRANSPARENT,color.lightened(0.25),2)
 	focus.set_border_width_all(2)
 	focus.content_margin_left = 0
@@ -119,7 +120,7 @@ static func column(parent: Control, ratio: float = 1.0) -> VBoxContainer:
 static func accent_card(ui, parent: Control, heading: String, subtitle: String = "", color: Color = CYAN) -> VBoxContainer:
 	var body: VBoxContainer = ui._card(parent, heading, subtitle, 0)
 	var frame := body.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel", panel(color))
+	frame.add_theme_stylebox_override("panel", panel(color,true))
 	return body
 
 static func separator(parent: Control) -> void:
@@ -147,9 +148,9 @@ static func meter(ui, parent: Control, title: String, value: float, color: Color
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tile := BaseUI.surface(ALT, LINE, 1)
+	var tile := BaseUI.surface(ALT, LINE.lerp(color,0.32), 4)
 	tile.set_border_width_all(0)
-	tile.border_width_left = 1
+	tile.border_width_left = 2
 	tile.border_width_bottom = 1
 	frame.add_theme_stylebox_override("panel", tile)
 	parent.add_child(frame)
@@ -170,7 +171,7 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size.y = 55
-	var skin := BaseUI.surface(PANEL, LINE, 1)
+	var skin := BaseUI.surface(PANEL, LINE.lerp(CYAN,0.25), 5)
 	skin.border_width_bottom = 2
 	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)

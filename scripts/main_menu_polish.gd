@@ -59,7 +59,7 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_color_override("font_hover_color",BRAND_WHITE)
 	button.add_theme_color_override("font_pressed_color",BRAND_WHITE)
 	button.add_theme_stylebox_override("normal",_skin_box(Color("#bc1924") if primary else Color("#21151a"),HOT if primary else EDGE))
-	button.add_theme_stylebox_override("hover",_skin_box(Color("#e12931") if primary else Color("#42202a"),HOT))
+	button.add_theme_stylebox_override("hover",_skin_box(Color("#c51d2b") if primary else Color("#42202a"),HOT))
 	button.add_theme_stylebox_override("pressed",_skin_box(Color("#8b1420"),HOT))
 	return button
 

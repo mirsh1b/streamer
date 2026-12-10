@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_button_hints()
+	_test_native_control_finish()
 	var saves := root.get_node("SaveManager")
 	var folder := "user://menu_test_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory", folder)
@@ -212,6 +213,25 @@ func _test_button_hints() -> void:
 	for key in ["TRAIN ROLE","WINS","OFFICIAL MAPS","Finish the current activity first.","No free account slots."]:
 		assert(UI.translate(key,"ru")!=key,"Missing Russian translation: "+key)
 		assert(UI.translate(key,"en")==key,"English translation changed: "+key)
+
+func _test_native_control_finish() -> void:
+	var source := ThemeDB.get_default_theme()
+	var original := source.get_stylebox("title_button_normal","Tree")
+	var margin := original.get_minimum_size()
+	for accent in [Color("#8cb3d7"),Color("#ff641d"),Color("#ff922f"),Color("#b39aff"),Color("#ff514b")]:
+		var theme := Theme.new()
+		UI.apply_control_skin(theme,Color("#171e27"),Color("#2a3746"),Color("#3b4858"),accent,Color("#e9edf2"),Color("#a4b1bf"))
+		var header := theme.get_stylebox("title_button_normal","Tree") as StyleBoxFlat
+		assert(header!=null and header.get_minimum_size()==margin)
+		assert(header.border_width_bottom==2)
+		assert(theme.get_color("font_readonly_color","TextEdit")==Color("#a4b1bf"))
+		assert((theme.get_stylebox("grabber_area_highlight","HSlider") as StyleBoxFlat).bg_color==accent)
+		assert(source.get_stylebox("title_button_normal","Tree")==original)
+		assert(original.get_minimum_size()==margin)
+		UI.apply_control_skin(theme,Color("#171e27"),Color("#2a3746"),Color("#3b4858"),accent,Color("#e9edf2"),Color("#a4b1bf"))
+		assert(theme.get_stylebox("title_button_normal","Tree")!=header)
+		assert(theme.get_stylebox("title_button_normal","Tree").get_minimum_size()==margin)
+	print("PASS: native control finish preserves header metrics and workspace accents")
 
 func _press_named(parent: Node, name: String) -> void:
 	var button := parent.find_child(name,true,false) as Button
