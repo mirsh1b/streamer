@@ -1163,16 +1163,22 @@ static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	var rows := RuntimeUI.bounded_list(log,185,"ProfileRecentMatches")
-	for i in range(history.size()-1,maxi(-1,history.size()-21),-1):
+	var displayed := 0
+	for i in range(history.size()-1,-1,-1):
+		if displayed>=20: break
+		if not history[i] is Dictionary: continue
 		var entry: Dictionary = history[i]
-		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths"):
-			continue
-		var button: Button = ui._button("%s · %s %s · %d K / %d D  ›"%["W" if entry["won"] else "L",entry.get("map",""),entry.get("score",""),entry["kills"],entry["deaths"]],Callable(MatchDetails.open).bind(ui,p,entry),false)
+		# Older history can lack headshots or the final result.
+		# Keep it reviewable without inventing unavailable stats.
+		if not entry.has("map") or not (entry.has("kills") or entry.has("score") or entry.has("profile_match_id") or entry.has("prehistory_id")): continue
+		var result := ("W" if bool(entry["won"]) else "L") if entry.has("won") else "—"
+		var button: Button = ui._button("%s · %s %s · %s K / %s D  ›"%[result,entry.get("map",""),entry.get("score",""),str(entry.get("kills","—")),str(entry.get("deaths","—"))],Callable(MatchDetails.open).bind(ui,p,entry),false)
 		button.name = "ProfileMatchRow%d"%i
-		button.add_theme_color_override("font_color",GREEN if entry["won"] else RED)
+		button.add_theme_color_override("font_color",MUTED if not entry.has("won") else (GREEN if bool(entry["won"]) else RED))
+		button.tooltip_text = "Открыть статистику матча" if ui.ui_language=="ru" else "Open match statistics"
 		rows.add_child(button)
-
-	if history.is_empty():
+		displayed += 1
+	if displayed==0:
 		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))
 
 

@@ -33,7 +33,7 @@ func _run() -> void:
 	saves.set("save_path",path)
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	assert(file!=null)
-	file.store_string(JSON.stringify({"player_name":"NewsQA","elo":1550,"day":12}))
+	file.store_string(JSON.stringify({"player_name":"NewsQA","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
 	file.close()
 	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(1280,720)
@@ -97,6 +97,10 @@ func _run() -> void:
 	details.pressed.emit()
 	await process_frame
 	assert(Journal.read(career,key))
+	var first_dialog := game.get_node_or_null("NewsEventDialog") as AcceptDialog
+	assert(is_instance_valid(first_dialog) and first_dialog.visible)
+	News._read_story(game,first)
+	assert(game.find_children("NewsEventDialog","AcceptDialog",false,false).size()==1)
 	for dialog in game.find_children("*","AcceptDialog",false,false):
 		dialog.hide()
 		dialog.queue_free()

@@ -150,6 +150,13 @@ static func _event_table(parent: Control,headers: Array,rows: Array,height: int)
 
 static func _read_story(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
+	if is_instance_valid(role_dialog) and role_dialog.visible: return
+	var existing := ui.get_node_or_null("NewsEventDialog") as Window
+	if is_instance_valid(existing):
+		if existing.visible or not existing.is_queued_for_deletion(): return
+		# Closed dialogs can remain children until the end of the frame.
+		ui.remove_child(existing)
 	Data.mark_read(ui.career,[row])
 	_persist(ui)
 	var dialog := AcceptDialog.new()
@@ -228,8 +235,12 @@ static func _read_story(ui,row: Dictionary) -> void:
 		actions.add_child(ui._button(_t(ui,"Открыть музей →","Open museum →"),func(): dialog.hide(); dialog.queue_free(); ui.set_meta("cyber_career_tab","MUSEUM"); ui._open_career_page("CAREER"),false))
 	if bool(row.get("profile",false)):
 		actions.add_child(ui._button(_t(ui,"Профиль →","Profile →"),func(): dialog.hide(); dialog.queue_free(); ui._open_profile(str(row["id"]),"RIVAL" if source=="RIVAL" else "CAREER"),false))
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.canceled.connect(dialog.queue_free)
+	var close := func():
+		dialog.hide()
+		dialog.queue_free()
+	dialog.confirmed.connect(close)
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
 	ui.add_child(dialog)
 	dialog.popup_centered()
 	ui._show_page("NEWS")

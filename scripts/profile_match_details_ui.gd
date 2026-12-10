@@ -72,6 +72,8 @@ static func _table(ui,parent: Control,board: Array,side: int,id: String,rounds: 
 		_label(ui,grid,"%.2f"%float(p["rating"]) if p.has("rating") else "—",13,tint,true)
 
 static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
+	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
+	if is_instance_valid(role_dialog) and role_dialog.visible: return
 	var old: Node = ui.get_node_or_null("ProfileMatchDetails")
 	if is_instance_valid(old): return
 	var id := str(profile["id"])
@@ -97,8 +99,18 @@ static func open(ui,profile: Dictionary,entry: Dictionary) -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",8)
 	margin.add_child(body)
+	var known_result := entry.has("won")
 	var won := bool(entry.get("won",false))
-	_label(ui,body,"%s · %s"%[str(entry.get("map",card.get("map","FACEIT"))),loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")],17,GREEN if won else RED,true)
+	if not known_result and not card.is_empty():
+		for member in card["scoreboard"]:
+			if str(member["id"])==id:
+				var own := int(card["our_score"]) if int(member["team"])==0 else int(card["enemy_score"])
+				var opponent := int(card["enemy_score"]) if int(member["team"])==0 else int(card["our_score"])
+				known_result = own!=opponent
+				won = own>opponent
+				break
+	var outcome := (loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")) if known_result else loc(ui,"РЕЗУЛЬТАТ","RESULT")
+	_label(ui,body,"%s · %s"%[str(entry.get("map",card.get("map","FACEIT"))),outcome],17,(GREEN if won else RED) if known_result else MUTED,true)
 	var score := str(entry.get("score",""))
 	if score.is_empty() and not card.is_empty():
 		for p in card["scoreboard"]:

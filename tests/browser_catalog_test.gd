@@ -59,7 +59,19 @@ func _run() -> void:
 	assert(memory["tabs"]["home"]==old_home)
 	assert(game.shown==0 and game.active_page=="NEWS" and game.career==old_career)
 	assert(not browser.restore_all_sites())
-	assert(browser.overflow.visible and browser.overflow.get_popup().item_count==Browser.SITES.size()-Browser.MAX_VISIBLE_TABS)
+	assert(browser.overflow.visible)
+	assert(browser.visible_sites().size()==Browser.MAX_VISIBLE_TABS)
+	var hidden_count := 0
+	var overflow_menu := browser.overflow.get_popup()
+	for item in range(overflow_menu.item_count):
+		if not overflow_menu.is_item_separator(item) and overflow_menu.get_item_id(item)!=Browser.MANAGE_TABS_ID:
+			hidden_count += 1
+	assert(hidden_count==Browser.SITES.size()-Browser.MAX_VISIBLE_TABS)
+	assert(overflow_menu.get_item_index(Browser.MANAGE_TABS_ID)>=0)
+	var last_site := str(memory["order"].back())
+	assert(browser.toggle_pin(last_site))
+	assert(last_site in browser.visible_sites() and browser.visible_sites().size()==Browser.MAX_VISIBLE_TABS)
+	assert(browser.toggle_pin(last_site))
 	browser.close_site("aim")
 	assert(not memory["tabs"].has("aim"))
 	browser.flush_memory()
