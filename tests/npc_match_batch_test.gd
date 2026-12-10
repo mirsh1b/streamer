@@ -31,6 +31,9 @@ func _run() -> void:
 		var a: Array = c["faceit_players"].slice(start, start + 5)
 		var b: Array = c["faceit_players"].slice(start + 5, start + 10)
 		jobs.append(Batch.job(a, b, "MIRAGE", 8000 + i))
+	jobs[0]["lobby"]["ours"][0]["ranked_psychology"]={"reaction":"CHASE","until":2,"losses":5}
+	var tilted_job := Batch.job(jobs[0]["lobby"]["ours"],jobs[0]["lobby"]["theirs"],"MIRAGE",8000)
+	assert(tilted_job["lobby"]["ours"][0]["ranked_psychology"]["losses"]==5)
 	var frozen := jobs.duplicate(true)
 	var started := Time.get_ticks_usec()
 	var serial: Array = Batch.new().run(jobs, false, true)
