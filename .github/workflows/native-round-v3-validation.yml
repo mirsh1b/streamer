@@ -1,0 +1,35 @@
+name: Experimental native round V3 validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/native_round_v3/**'
+      - '.github/workflows/native-round-v3-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-native-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Compile isolated native module and compare complete matches
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nr-native-round-v3"
+          python3 experiments/native_round_v3/run.py --godot "$(command -v godot)" --project "$GITHUB_WORKSPACE" --logs "$RUNNER_TEMP/nr-native-round-v3" 2>&1 | tee "$RUNNER_TEMP/nr-native-round-v3/runner.log"
+          grep -F 'PASS: isolated native match experiment; input checkout unchanged' "$RUNNER_TEMP/nr-native-round-v3/runner.log"
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-round-v3-regression-logs
+          path: ${{ runner.temp }}/nr-native-round-v3/*.log
+          if-no-files-found: ignore

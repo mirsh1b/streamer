@@ -1,0 +1,154 @@
+# Experimental full combat trace. Prepare dense numerical inputs, then cross
+# the native boundary once. The existing GDScript ledger remains authoritative.
+var native_round_enabled := true
+var native_settlement_enabled := true
+var _native_profiles: Array[Dictionary] = []
+var _native_pairs := PackedFloat64Array()
+
+func _native_round_input(ct_team: int,tactic: String,enemy_tactic: String,emergency: bool) -> PackedFloat64Array:
+	if _native_profiles.is_empty():
+		for i in range(10): _native_profiles.append({})
+	if _native_pairs.is_empty():
+		_native_pairs.resize(200)
+		for a in range(10):
+			for b in range(10):
+				var f := _pair_factor(a,b)
+				_native_pairs[a*10+b]=f
+				_native_pairs[100+a*10+b]=float(not is_equal_approx(f,1.0))
+	var input := PackedFloat64Array([ct_team,TACTICS.find(tactic),TACTICS.find(enemy_tactic),round_balance_model,int(emergency),decider_team,int(int(meta_snapshot.get("serial",0))>0),morale[0],morale[1],cohesion[0],cohesion[1],int(chemistry_active),loss_streak[0],loss_streak[1]])
+	for i in range(10):
+		var p: Dictionary = players[i]
+		var a: Dictionary = p["development"]["attributes"]
+		var role := str(result["scoreboard"][i]["role"])
+		var weapon := str(p["weapon"])
+		var style := str(p["playing_style"])
+		var side := int(i>=5)
+		var ct := side==ct_team
+		var plan := tactic if side==0 else enemy_tactic
+		var key := int(WEAPON_KEYS.get(weapon,-1))*6+int(ct)*3+TACTICS.find(plan)
+		var cache: Dictionary = _native_profiles[i]
+		if not cache.has(key):
+			var terms := PackedFloat64Array()
+			for phase in range(3):
+				var step: int = [0,3,4][phase]
+				terms.append_array(PackedFloat64Array(_round_terms(i,step,ct,weapon,phase)))
+				var contact := MatchPerformanceModel.contact_weight(role,step,ct,plan)*MatchPerformanceModel.match_contact_multiplier(float(p["match_variation"]))*MatchPerformanceModel.style_contacts(style,step,weapon)*CTPositions.contact(str(p["ct_type"]),step,ct)
+				if round_balance_model>=RankedModel.VERSION: contact*=RankedModel.initiative(a,weapon)
+				terms.append(contact)
+			cache[key]=terms
+		var support_bonus := 0.22+float(p["role_skill"])*0.002 if role=="SUPPORT" else 0.0
+		input.append_array(PackedFloat64Array([p["form"],p["match_variation"],p["condition_power"],int(p["armor"]),p["utility"],int(p["kit"]),WEAPON_KEYS.get(weapon,-1),int(role=="SUPPORT"),0.10+float(a["utility"])*0.005+support_bonus,MatchPerformanceModel.headshot_chance(a,weapon,float(p["condition_power"])),a["clutch"],a["communication"],MatchPerformanceModel.trade_exposure(style),p["money"],RankedModel.support_quality(a),RankedModel.utility_chance(a,role),RankedModel.flash_chance(a,role)]))
+		input.append_array(cache[key])
+	input.append_array(_native_pairs)
+	return input
+
+func _native_apply_trace(trace: PackedInt32Array, events: Array, deltas: Array[Dictionary], alive: Array, site: String) -> void:
+	var last_victim := -1
+	for offset in range(6,6+trace[5]*6,6):
+		var kind := trace[offset]
+		var actor := trace[offset+1]
+		match kind:
+			1:
+				_event(events,"plant",actor,-1,"%s planted · %s site" % [_name(actor),site])
+				if not native_settlement_enabled: players[actor]["money"] = mini(16000,int(players[actor]["money"])+300)
+			2:
+				_event(events,"defuse",actor,-1,"%s defused · %s site" % [_name(actor),site])
+			3:
+				_event(events,"explode",-1,-1,"Bomb exploded · %s site" % site)
+			4:
+				_event(events,"save",actor,-1,"%s saved %s" % [_name(actor),players[actor]["weapon"]])
+			5:
+				_event(events,"explode",-1,-1,"CT saved equipment · bomb exploded")
+			6:
+				_event(events,"time",-1,-1,"Round timer expired")
+			7:
+				var killer := actor
+				var victim := trace[offset+2]
+				var helper := trace[offset+3]
+				var flags := trace[offset+4]
+				var assist_damage := trace[offset+5]
+				var utility := bool(flags&1)
+				var flash := bool(flags&2)
+				var hs := bool(flags&4)
+				var trade := bool(flags&8)
+				if not native_settlement_enabled and trade and last_victim>=0:
+					deltas[last_victim]["traded"]=true
+					pair_trades[_pair_index(killer,last_victim)]+=1
+				if not native_settlement_enabled and utility: players[helper]["utility"]-=1
+				if helper>=0:
+					if not native_settlement_enabled:
+						pair_assists[_pair_index(killer,helper)]+=1
+						deltas[helper]["assists"]+=1
+						deltas[helper]["damage"]+=assist_damage
+					_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s" % [_name(helper),"flash assist" if flash else ("utility damage" if utility else "damage assist"),_name(victim)],{"damage":assist_damage})
+				var ac_mode := str(players[killer].get("ac_mode",""))
+				if not ac_mode.is_empty():
+					var account := str(result["scoreboard"][killer]["id"])
+					var signal_row: Dictionary = private_ac_events.get(account,{"mode":ac_mode,"assisted":0})
+					signal_row["assisted"]=int(signal_row["assisted"])+1
+					private_ac_events[account]=signal_row
+				if last_victim<0:
+					var opening_board: Array = result["scoreboard"]
+					opening_board[killer]["opening_win"]=int(opening_board[killer].get("opening_win",0))+1
+					opening_board[victim]["opening_loss"]=int(opening_board[victim].get("opening_loss",0))+1
+				if not native_settlement_enabled:
+					deltas[killer]["kills"]+=1
+					deltas[killer]["damage"]+=100-assist_damage
+					deltas[victim]["deaths"]+=1
+					deltas[killer]["headshots"]+=int(hs)
+				var defending := int(victim>=5)
+				if not native_settlement_enabled:
+					for mate in alive[defending]:
+						if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
+					players[killer]["money"]=mini(16000,int(players[killer]["money"])+(100 if players[killer]["weapon"]=="AWP" else (600 if players[killer]["weapon"]=="SMG" else 300)))
+				alive[defending].erase(victim)
+				_event(events,"kill",killer,victim,"%s > %s · %s%s%s" % [_name(killer),_name(victim),players[killer]["weapon"]," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":100-assist_damage,"headshot":hs,"trade":trade,"weapon":players[killer]["weapon"]})
+				last_victim=victim
+
+	if native_settlement_enabled:
+		var cursor := 6+trace[5]*6
+		for i in range(10):
+			for j in range(7): deltas[i][COUNTERS[j]]=trace[cursor+j]
+			deltas[i]["traded"]=bool(trace[cursor+7])
+			players[i]["money"]=trace[cursor+8]
+			players[i]["utility"]=trace[cursor+9]
+			cursor+=11
+		for ledger in [pair_opportunities,pair_trades,pair_assists]:
+			var count := trace[cursor]
+			cursor+=1
+			for j in range(count):
+				ledger[trace[cursor]]+=trace[cursor+1]
+				cursor+=2
+
+const NATIVE_WEAPONS := ["PISTOL","SMG","RIFLE","AWP"]
+func _native_buy_batch(plans: Array[String],pistol: bool,ct_team: int) -> Array:
+	var input := PackedInt32Array([int(pistol)])
+	for i in range(10):
+		var p: Dictionary=players[i]
+		var side:=int(i>=5)
+		var role: String=result["scoreboard"][i]["role"]
+		var role_code:=1 if role=="AWP" else (2 if role=="SUPPORT" else 0)
+		var plan_code:=0 if plans[side]=="SAVE" else (1 if plans[side]=="FORCE" else 2)
+		input.append_array(PackedInt32Array([int(p["money"]),int(WEAPON_KEYS.get(p["weapon"],-1)),int(p["armor"]),int(p["utility"]),int(p["kit"]),int(p["saved"]),role_code,plan_code,int(side==ct_team)]))
+	var output:=NativeMatchKernel.buy_batch(input)
+	if output.size()!=60: return []
+	var rows: Array=[]
+	for i in range(10):
+		var p: Dictionary=players[i]
+		var before:=int(p["money"])
+		var offset:=i*6
+		p["money"]=output[offset]
+		p["weapon"]=NATIVE_WEAPONS[output[offset+1]]
+		p["armor"]=bool(output[offset+2])
+		p["utility"]=output[offset+3]
+		p["kit"]=bool(output[offset+4])
+		rows.append({"player":i,"weapon":p["weapon"],"armor":p["armor"],"utility":p["utility"],"kit":p["kit"],"cash_before":before,"spent":output[offset+5],"cash_after_buy":p["money"]})
+	return rows
+
+func _native_settle_numbers(winner: int,index: int,deltas: Array[Dictionary],board: Array) -> PackedFloat64Array:
+	var input := PackedFloat64Array([round_balance_model,winner,index+1,morale[0],morale[1],loss_streak[0],loss_streak[1]])
+	for i in range(10):
+		var d: Dictionary=deltas[i]
+		var b: Dictionary=board[i]
+		input.append_array(PackedFloat64Array([players[i]["form"],int(b["kills"])+int(d["kills"]),int(b["deaths"])+int(d["deaths"]),int(b["assists"])+int(d["assists"]),int(b["kas"])+int(d["kas"]),d["kills"],d["deaths"]]))
+	return NativeMatchKernel.settle_numbers(input)
