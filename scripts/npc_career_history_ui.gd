@@ -49,8 +49,8 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	HUD.metric(ui,summary,words(ui,"CAREER MATCHES","МАТЧИ ЗА КАРЬЕРУ"),str(int(p.get("matches",0))))
 	HUD.metric(ui,summary,words(ui,"RECORDED WAGES","УЧТЁННАЯ ЗАРПЛАТА"),"$%d"%int(report["wages"]),HUD.GREEN)
 	HUD.metric(ui,summary,words(ui,"RECORDED PRIZES","УЧТЁННЫЕ ПРИЗОВЫЕ"),"$%d"%int(report["prizes"]),HUD.CYAN)
-	var note := line(ui,root,words(ui,"Tracking since day %d · earlier unknown values omitted","Учёт с дня %d · неизвестные старые данные не включены") % int(report["since"]),MUTED,11)
-	note.tooltip_text=words(ui,"Earlier missing OVR, wages and teams are not estimated.","Недостающие старые OVR, зарплаты и команды не выдумываются.")
+	var note := line(ui,root,words(ui,"Tracking since day %d · earlier unknown values omitted","Данные с игрового дня %d · более ранние сведения могут отсутствовать") % int(report["since"]),MUTED,11)
+	note.tooltip_text=words(ui,"Earlier missing OVR, wages and teams are not estimated.","Если в старом сохранении нет сведений об OVR, зарплатах или командах, они не отображаются.")
 	note.mouse_filter=Control.MOUSE_FILTER_PASS
 	root.add_child(HSeparator.new())
 	var tabs := HFlowContainer.new()
@@ -142,7 +142,7 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 		chart_box.add_child(graph)
 		var known: Array=points.filter(func(row): return float(row[column])>=0.0)
 		if known.size()<2:
-			line(ui,chart_box,words(ui,"Not enough recorded days","Мало сохранённых дней"),MUTED,11)
+			line(ui,chart_box,words(ui,"Not enough recorded days","Недостаточно данных"),MUTED,11)
 		else:
 			var divisor := 1.0 if column==1 else 10.0
 			var best := -INF
@@ -161,7 +161,7 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 	if not previous.is_empty() and int(previous[0])<int(current[0]):
 		var ovr_delta := (float(current[2])-float(previous[2]))/10.0
 		var elo_delta := int(current[1])-int(previous[1])
-		line(ui,body,words(ui,"Last %d recorded days: OVR %+.1f · ELO %+d","За %d записанных дней: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED,12)
+		line(ui,body,words(ui,"Change over %d days: OVR %+.1f · ELO %+d","Изменение за %d дн.: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED,12)
 	else:
 		line(ui,body,words(ui,"Recent trend: not enough recorded days.","Динамика за 28 дней: пока мало данных."),MUTED,12)
 
@@ -244,7 +244,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			# Transitions mark the first day of the next stage; duration is exclusive of that boundary.
 			var span:=maxi(0,until-start_day+(1 if i==0 else 0))
 			var dates:=archive_date(start_day)+" — "+archive_date(maxi(start_day,until-(0 if i==0 else 1)))
-			line(ui,content,dates+"  ·  "+words(ui,"%d recorded days","%d дн. в архиве")%span,MUTED,11)
+			line(ui,content,dates+"  ·  "+words(ui,"%d days","%d дн.")%span,MUTED,11)
 			if i==0:
 				var latest:=HUD.label(ui,timeline,words(ui,"LATEST RECORD","ПОСЛЕДНЯЯ ЗАПИСЬ"),10,HUD.CYAN,true)
 				latest.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

@@ -381,7 +381,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 	entries.add_theme_constant_override("separation",6)
 	var top:=HBoxContainer.new()
 	parent.add_child(top)
-	var title:=label(top,loc(ui,"ДИНАМИКА РЕЙТИНГА · ТЕКУЩАЯ ИСТОРИЯ","RATING HISTORY · CURRENT ACCOUNT HISTORY"),15,ORANGE)
+	var title:=label(top,loc(ui,"ДИНАМИКА ELO · ИСТОРИЯ АККАУНТА","RATING HISTORY · CURRENT ACCOUNT HISTORY"),15,ORANGE)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var update:=func(who: String):
 		clear(entries)
@@ -404,7 +404,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 			if number(e.get("elo_after")): after_values.append(int(e["elo_after"]))
 		var tiles:=HBoxContainer.new()
 		entries.add_child(tiles)
-		_elo_tile(tiles,loc(ui,"ПОСЛЕДНИЙ ELO","LAST ELO"),str(int(recent[-1]["elo_after"])) if number(recent[-1].get("elo_after")) else "—",ORANGE,int(recent[-1]["elo_after"]) if number(recent[-1].get("elo_after")) else 0,ui.ui_language=="ru")
+		_elo_tile(tiles,loc(ui,"ELO ПОСЛЕ МАТЧА","LAST ELO"),str(int(recent[-1]["elo_after"])) if number(recent[-1].get("elo_after")) else "—",ORANGE,int(recent[-1]["elo_after"]) if number(recent[-1].get("elo_after")) else 0,ui.ui_language=="ru")
 		_elo_tile(tiles,loc(ui,"ИЗМЕНЕНИЕ · %d/%d","CHANGE · %d/%d")%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
 		_elo_tile(tiles,loc(ui,"МАКС. ПОСЛЕ МАТЧА","POST-MATCH PEAK"),str(after_values.max()) if not after_values.is_empty() else "—")
 		_elo_tile(tiles,loc(ui,"ПОБЕДЫ / ПОРАЖЕНИЯ","WINS / LOSSES"),"%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)

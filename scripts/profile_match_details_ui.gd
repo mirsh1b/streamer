@@ -161,7 +161,7 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
 	value.custom_minimum_size.x=58
 	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	cell.tooltip_text=loc(ui,"Текущий ELO, исторический не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
+	cell.tooltip_text=loc(ui,"Текущий Elo: рейтинг на дату матча не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
 	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
 	_pass(row)
 
@@ -337,7 +337,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best_player.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 	if card.is_empty():
 		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
-		var note := _label(ui,legacy,loc(ui,"В старом сохранении сохранилась только индивидуальная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
+		var note := _label(ui,legacy,loc(ui,"В старом сохранении есть только личная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		var details := GridContainer.new()
 		details.columns=2

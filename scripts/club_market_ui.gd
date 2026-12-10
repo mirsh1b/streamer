@@ -39,7 +39,7 @@ static func build(ui) -> void:
 	var tags: Array=s["clubs"].keys()
 	tags.sort_custom(func(a,b): return int(s["clubs"][a]["tier"])>int(s["clubs"][b]["tier"]) if int(s["clubs"][a]["tier"])!=int(s["clubs"][b]["tier"]) else str(Pro.team(str(a)).get("name",a)).nocasecmp_to(str(Pro.team(str(b)).get("name",b)))<0)
 	if tags.is_empty():
-		finances.add_child(ui._label(_loc(ui,"No clubs available","Клубы недоступны"),14,Design.MUTED,false))
+		finances.add_child(ui._label(_loc(ui,"No clubs available","Нет доступных клубов"),14,Design.MUTED,false))
 		ui._finish_sections("FINANCE")
 		return
 	var tag := str(ui.get_meta("market_selected_club",str(tags[0])))
@@ -70,8 +70,8 @@ static func build(ui) -> void:
 	if int(b["cash"])<0:
 		ui._career_line(info,"FINANCIAL DEFICIT — new signings blocked.",true)
 	var projected: int=int(Market.SPONSOR[int(b["tier"])])-int(Market.OPERATIONS[int(b["tier"])])-Market.wage_bill(c,tag)
-	Design.metric(ui,metrics,_loc(ui,"7-DAY FORECAST","ПРОГНОЗ НА 7 ДНЕЙ"),"$%d"%(projected*7),Design.GREEN if projected>=0 else Design.RED)
-	var note: Label=ui._label(_loc(ui,"Operating forecast excludes transfers and prizes.","Прогноз не учитывает трансферы и призовые."),12,Design.MUTED,false)
+	Design.metric(ui,metrics,_loc(ui,"7-DAY NET FLOW","ЧИСТЫЙ ПОТОК / 7 ДН."),"$%d"%(projected*7),Design.GREEN if projected>=0 else Design.RED)
+	var note: Label=ui._label(_loc(ui,"Estimated sponsorship income minus operating costs and wages for seven days. Transfers, prizes and bonuses are excluded.","Прогноз изменения кассы: спонсорские выплаты минус расходы и зарплаты за 7 дней. Без трансферов, призовых и бонусов."),12,Design.MUTED,false)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(note)
 	var ledger := Design.accent_card(ui,finances,_loc(ui,"CLUB LEDGER","ФИНАНСЫ КЛУБА"),"",Design.CYAN)
@@ -82,7 +82,7 @@ static func build(ui) -> void:
 	Design.metric(ui,income,_loc(ui,"TRANSFER IN","ПРОДАЖИ"),"$%d"%int(b["transfer_in"]),Design.GREEN)
 	var expenses := Design.row(ledger,true,5)
 	Design.metric(ui,expenses,_loc(ui,"WAGES PAID","ЗАРПЛАТЫ"),"$%d"%int(b["wages"]),Design.GOLD)
-	Design.metric(ui,expenses,_loc(ui,"OPERATIONS","ОПЕРАЦИОННЫЕ"),"$%d"%int(b["operations"]),Design.GOLD)
+	Design.metric(ui,expenses,_loc(ui,"OPERATIONS","РАСХОДЫ КЛУБА"),"$%d"%int(b["operations"]),Design.GOLD)
 	Design.metric(ui,expenses,_loc(ui,"TRANSFER OUT","ПОКУПКИ"),"$%d"%int(b["transfer_out"]),Design.GOLD)
 	ui._career_line(ledger,ui._t("BONUSES $%d")%int(b["bonuses"]))
 	var roster := Design.accent_card(ui,squad,str(Pro.team(tag)["name"]),_loc(ui,"Players and contracts","Игроки и контракты"))

@@ -214,7 +214,7 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	if int(state["discarded"]) > 0:
 		body.add_child(ui._label(loc(ui,"Archive retains the latest 6000 official maps.","Архив хранит последние 6000 официальных карт."),11,MUTED,false))
 	if maps.is_empty() and not detail:
-		var empty: Label = ui._label(loc(ui,"No recorded official maps in this filter. Play or advance the career to the next tournament. Legacy maps without scoreboards are not reconstructed.","Нет записанных официальных карт. Сыграй матч или дождись турнира. Старые карты без протоколов не восстанавливаются."),14,WHITE,false)
+		var empty: Label = ui._label(loc(ui,"No recorded official maps in this filter. Play or advance the career to the next tournament. Legacy maps without scoreboards are not reconstructed.","Нет официальных карт по выбранным фильтрам. Измени фильтры или дождись новых матчей. Старые карты без протоколов недоступны."),14,WHITE,false)
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(empty)
 		return
@@ -491,7 +491,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	metrics.add_theme_constant_override("h_separation",4)
 	metrics.add_theme_constant_override("v_separation",4)
 	box.add_child(metrics)
-	for spec in [[loc(ui,"Maps","Карты"),str(p["maps"])],[loc(ui,"Win rate","Победы"),"%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
+	for spec in [[loc(ui,"Maps","Карты"),str(p["maps"])],[loc(ui,"Win rate","Победы, %"),"%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
 		var metric := HBoxContainer.new()
 		metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var tile := PanelContainer.new()

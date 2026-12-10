@@ -498,7 +498,7 @@ static func _column(parent: Control, minimum: float, ratio: float = 1.0) -> VBox
 static func _metric_row(ui, parent: Control, profile: Dictionary, stats: Dictionary) -> void:
 	var row := _flow(parent)
 	var rated := int(stats["count"])>0
-	for item in [["Rating","%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],["K/D","%.2f" % float(stats["kd"]) if rated else "—"],["ADR","%.1f" % float(stats["adr"]) if float(stats["adr"])>=0 else "—"],["HS%","%.0f%%" % float(stats["hs"]) if rated else "—"],[words(ui,"Wins","Победы"),"%.0f%%" % float(stats["winrate"]) if rated else "—"]]:
+	for item in [["Rating","%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],["K/D","%.2f" % float(stats["kd"]) if rated else "—"],["ADR","%.1f" % float(stats["adr"]) if float(stats["adr"])>=0 else "—"],["HS%","%.0f%%" % float(stats["hs"]) if rated else "—"],[words(ui,"Win rate","Победы, %"),"%.0f%%" % float(stats["winrate"]) if rated else "—"]]:
 		var frame := PanelContainer.new()
 		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		frame.custom_minimum_size.x=54
@@ -718,7 +718,7 @@ static func dashboard(ui) -> void:
 	monthly_link.name = "FaceitMonthlyLadder"
 	monthly_link.disabled = ui.match_busy or ui.activity_busy
 	season_card.add_child(monthly_link)
-	var rank_card := panel(ui,strip,words(ui,"SKILL LEVEL","УРОВЕНЬ НАВЫКА"))
+	var rank_card := panel(ui,strip,words(ui,"FACEIT LEVEL","УРОВЕНЬ FACEIT"))
 	var elo := int(c["elo"])
 	var rank_line:=HBoxContainer.new()
 	rank_card.add_child(rank_line)

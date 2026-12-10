@@ -168,7 +168,7 @@ func _update() -> void:
 	triple_button.text=loc("Открыть ×3 · $%d","Open ×3 · $%d")%(price*3)
 	var odds: Array=Cases.ODDS[choice]
 	odds_label.text=loc("Обычный %.2f%% · Запрещённый %.2f%% · Засекреченный %.2f%% · Тайный %.2f%% · Особый %.2f%%","Common %.2f%% · Restricted %.2f%% · Classified %.2f%% · Covert %.2f%% · Special %.2f%%")%[float(odds[0])/100.0,float(odds[1])/100.0,float(odds[2])/100.0,float(odds[3])/100.0,float(odds[4])/100.0]
-	odds_label.text+="\n"+loc("Средняя стоимость выпадения $%d · Вероятность получить предмет дешевле кейса %.1f%%","Average drop value $%d · Chance of drop worth less than case %.1f%%")%[roundi(Cases.expected_value(s,choice)),Cases.loss_probability(s,choice)*100.0]
+	odds_label.text+="\n"+loc("Средняя стоимость предмета: $%d · Шанс получить предмет дешевле кейса: %.1f%%","Average drop value $%d · Chance of drop worth less than case %.1f%%")%[roundi(Cases.expected_value(s,choice)),Cases.loss_probability(s,choice)*100.0]
 	for i in range(case_cards.size()):
 		case_prices[i].text="$%d"%Cases.price(s,i)
 		case_cards[i].disabled=busy
@@ -222,7 +222,7 @@ func _show_last() -> void:
 		spent+=int(result["cost"])
 		returned+=value
 		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
-	lines.append(loc("Затраты $%d · Стоимость полученного $%d · Оценочная разница %+d $","Spent $%d · Received value $%d · Estimated difference %+d $")%[spent,returned,returned-spent])
+	lines.append(loc("Потрачено: $%d · Получено деньгами и предметами: $%d · Разница: %+d $","Spent $%d · Cash and item value $%d · Estimated difference %+d $")%[spent,returned,returned-spent])
 	result_label.text="\n".join(lines)
 
 func _confirm(count: int = 1) -> void:

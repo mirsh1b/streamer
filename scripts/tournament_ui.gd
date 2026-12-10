@@ -23,13 +23,13 @@ static func build(ui) -> void:
 	var metrics := Design.row(overview, Design.width(ui)>=620.0, 5)
 	Design.metric(ui,metrics,"TITLES",str(s["player_titles"]),Design.GOLD)
 	Design.metric(ui,metrics,_loc(ui,"PERSONAL PRIZE","ЛИЧНЫЕ ПРИЗОВЫЕ"),"$%d" % int(s["player_prize"]),Design.GREEN)
-	Design.metric(ui,metrics,_loc(ui,"NEXT EVENT DAY","ДЕНЬ ТУРНИРА"),str(Cups.upcoming(c)),Design.CYAN)
+	Design.metric(ui,metrics,_loc(ui,"NEXT EVENT DAY","ДЕНЬ СЛЕД. ТУРНИРА"),str(Cups.upcoming(c)),Design.CYAN)
 	_line(ui, overview, _loc(ui,"Cups and regular club fixtures run at 18:00. Regular rounds are Wednesday, Saturday and Sunday outside cup days; new cups finish on Sunday.","Кубки и официальные встречи клуба проходят в 18:00. Регулярные туры — в среду, субботу и воскресенье вне кубковых дней; новые кубки завершаются в воскресенье."), Design.MUTED)
 	var day := int(c["day"])
 	for offset in range(15):
 		var fixture := Cups.Activity.regular_fixture(c,day+offset)
 		if not fixture.is_empty() and day+offset>int(s["last_day"]):
-			_line(ui,overview,_loc(ui,"Next regular fixture: day %d · %s vs %s","Ближайшая официальная карта: день %d · %s — %s")%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
+			_line(ui,overview,_loc(ui,"Next regular fixture: day %d · %s vs %s","Ближайший матч клуба: день %d · %s — %s")%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
 			break
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
@@ -64,7 +64,7 @@ static func build(ui) -> void:
 			var details := PackedStringArray()
 			for map in m["maps"]:
 				details.append("%s %d:%d" % [map["map"], map["a"], map["b"]])
-			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % [_loc(ui,"FINAL BO3","ФИНАЛ BO3") if m["final"] else _loc(ui,"GROUP BO1","ГРУППА BO1"), m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), _loc(ui," · YOU PLAYED"," · ВЫ ИГРАЛИ") if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
+			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % [_loc(ui,"FINAL BO3","ФИНАЛ BO3") if m["final"] else _loc(ui,"GROUP BO1","ГРУППА BO1"), m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), _loc(ui," · YOU PLAYED"," · ТЫ ИГРАЛ") if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
 		if bool(e["finished"]):
 			_line(ui, card, _loc(ui,"CHAMPION: ","ЧЕМПИОН: ") + str(Pro.team(e["champion"])["name"]), ui.ACCENT)
 			if e.has("mvp"):

@@ -144,7 +144,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	var pair_text:=str(p.get("name","You"))
 	if not choice.is_empty(): pair_text+="  ×  "+(loc(ui,"Ты","You") if choice.get("mine",false) else str(choice["name"]))
 	label(info,pair_text,20,WHITE,true)
-	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"БАФФ · Хорошая сыгранность","BUFF · Positive chemistry") if relative>0.025 else (loc(ui,"ДЕБАФФ · Слабая сыгранность","DEBUFF · Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
+	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"Хорошая сыгранность","Positive chemistry") if relative>0.025 else (loc(ui,"Слабая сыгранность","Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
 	label(info,state+" · "+loc(ui,"50 — нейтрально","50 is neutral"),12,color)
 	if not choice.is_empty():
 		var link: Button=ui._profile_button("you" if choice.get("mine",false) else str(choice["id"]),loc(ui,"Профиль партнёра ↗","Partner profile ↗"),22,0)
@@ -174,7 +174,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		leaders.sort_custom(func(a,b): return float(a["score"])>float(b["score"]))
 		if not leaders.is_empty():
 			var showcase:=panel(parent)
-			label(showcase,loc(ui,"ЛУЧШИЕ ЗАПИСАННЫЕ СВЯЗКИ","TOP RECORDED DUOS"),12,HUD.ORANGE)
+			label(showcase,loc(ui,"ЛУЧШИЕ СВЯЗКИ","TOP DUOS"),12,HUD.ORANGE)
 			showcase.name="ChemistryTopDuos"
 			var cards:=HFlowContainer.new()
 			cards.add_theme_constant_override("h_separation",7)
@@ -198,7 +198,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	effect(left,loc(ui,"Размены","Trades"),"%+.1f%%"%relative,loc(ui,"Вес пары при размене; шанс зависит от всех живых союзников.","Pair weight for trades; chance also depends on living teammates."),color,"ChemistryTradeEffect")
 	effect(left,loc(ui,"Помощь гранатами","Utility support"),"%+.1f%%"%relative,loc(ui,"Относительная поправка к шансу помощи этого партнёра.","Relative modifier to this partner's utility-assist chance."),color,"ChemistryUtilityEffect")
 	effect(left,loc(ui,"Координация команды","Team coordination"),"%+.2f п.п."%cohesion if ui.ui_language=="ru" else "%+.2f pp"%cohesion,loc(ui,"Вклад одной пары в начальную координацию 5×5 до ограничений.","One pair's initial 5v5 cohesion contribution before caps."),color,"ChemistryTeamEffect")
-	effect(left,loc(ui,"Выбор ассистента","Assist selection"),"%+.1f%%"%relative,loc(ui,"Вес партнёра при выборе обычного ассистента, не итоговая вероятность.","Partner weight when choosing a regular assist, not the final probability."),color,"ChemistryAssistEffect")
+	effect(left,loc(ui,"Выбор партнёра для ассиста","Assist selection"),"%+.1f%%"%relative,loc(ui,"Вес партнёра при выборе обычного ассистента, не итоговая вероятность.","Partner weight when choosing a regular assist, not the final probability."),color,"ChemistryAssistEffect")
 	label(left,loc(ui,"Не повышает напрямую AIM, урон или ELO.","Does not directly increase aim, damage or Elo."),11,MUTED,true)
 
 	var right:=panel(columns)
@@ -210,7 +210,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	stat(metrics,loc(ui,"Ассисты","Assists"),str(int(record[3])) if maps>0 else "0")
 	var summary:=loc(ui,"Нет записанных совместных матчей.","No shared matches recorded.")
 	if maps>0:
-		summary=loc(ui,"Победы %.0f%% · последняя карта: %d д. назад","Wins %.0f%% · last map %d days ago")%[100.0*float(record[1])/maps,maxi(0,int(c.get("day",1))-int(record[5]))]
+		summary=loc(ui,"Процент побед: %.0f%% · последняя карта: %d дн. назад","Win rate %.0f%% · last map %d days ago")%[100.0*float(record[1])/maps,maxi(0,int(c.get("day",1))-int(record[5]))]
 	label(right,summary,11,MUTED,true)
 	label(right,loc(ui,"ИГРОВЫЕ ПАРТНЁРЫ","TEAMMATES"),12,CYAN)
 	if candidates.is_empty():
@@ -259,4 +259,4 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			_ignore_mouse(content)
 			b.tooltip_text=AgeUI.append_caption("%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])],person,int(c.get("day",1)),ui.ui_language)
 
-	label(parent,loc(ui,"Химия зависит от эффективности разменов и помощи, а не только числа побед. Слабые пары реже собирают пати. После 30 дней без игры показатель возвращается к 50.","Chemistry depends on effective trades and support, not just wins. Weak pairs party less often. After 30 days apart it gradually returns to 50."),11,MUTED,true)
+	label(parent,loc(ui,"Сыгранность зависит от разменов, помощи и результатов. Пары с низкой сыгранностью реже играют вместе. После 30 дней без совместных игр показатель постепенно возвращается к 50.","Chemistry depends on effective trades and support, not just wins. Weak pairs party less often. After 30 days apart it gradually returns to 50."),11,MUTED,true)

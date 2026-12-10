@@ -164,9 +164,9 @@ static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: 
 	info.add_child(ui._label("%s · %s" % [str(deal["tier"]),loc(ui,"BENCHED","ЗАПАС") if int(s["bench_since"])>0 else loc(ui,"STARTER","ОСНОВА")],11,Design.MUTED,false))
 	referral(ui,parent,deal)
 	Design.separator(parent)
-	_value(ui,parent,loc(ui,"Contract expires","Контракт до"),loc(ui,"Day %d (%d left)","День %d (осталось %d)") % [int(deal["end"]),maxi(0,int(deal["end"])-day)])
+	_value(ui,parent,loc(ui,"Contract expires","Контракт до"),loc(ui,"Day %d (%d left)","День %d (осталось дн.: %d)") % [int(deal["end"]),maxi(0,int(deal["end"])-day)])
 	_value(ui,parent,loc(ui,"Weekly salary","Зарплата в неделю"),"$%d" % (int(deal["daily"])*7),Design.WHITE)
-	_value(ui,parent,loc(ui,"Win bonus / map","Бонус за победу / карта"),"$%d" % int(deal.get("win_bonus",0)),Design.GREEN)
+	_value(ui,parent,loc(ui,"Win bonus / map","Бонус за выигранную карту"),"$%d" % int(deal.get("win_bonus",0)),Design.GREEN)
 	_value(ui,parent,loc(ui,"Buyout","Выкуп"),"$%d" % int(deal["buyout"]),Design.GOLD)
 	if int(deal.get("agent_fee",0))>0:
 		_value(ui,parent,loc(ui,"Agent commission","Комиссия агента"),"%s · %d%%" % [str(deal.get("agent_name","")),int(deal["agent_fee"])],Design.GOLD)
@@ -287,7 +287,7 @@ static func _filter(ui,bar: Control,contracts: Control,trials: Control,key: Stri
 static func _museum(ui,parent: Control) -> void:
 	var m := Memories.museum(ui.career)
 	var entries: Dictionary = m["unlocked"]
-	var labels := {"FIRST_CONTRACT":loc(ui,"First pro contract","Первый профессиональный контракт"),"FIRST_TROPHY":loc(ui,"First team trophy","Первый командный трофей"),"FIRST_PRO_WIN":loc(ui,"First FACEIT win against a pro","Первая победа над про на FACEIT"),"WORLD_TOP20":loc(ui,"World Top 20 (annual awards)","Топ-20 мира (итоги года)"),"MILLION":loc(ui,"Career income $1,000,000","Заработан $1 000 000"),"MAJOR":loc(ui,"Played at a Major","Участие в Major")}
+	var labels := {"FIRST_CONTRACT":loc(ui,"First pro contract","Первый профессиональный контракт"),"FIRST_TROPHY":loc(ui,"First team trophy","Первый командный трофей"),"FIRST_PRO_WIN":loc(ui,"First FACEIT win against a pro","Первая победа над про на FACEIT"),"WORLD_TOP20":loc(ui,"World Top 20 (annual awards)","Топ-20 мира (итоги года)"),"MILLION":loc(ui,"Career income $1,000,000","Доход за карьеру: $1 000 000"),"MAJOR":loc(ui,"Played at a Major","Участие в Major")}
 	var unlocked := 0
 	for key in Memories.MILESTONES:
 		if not Memories.dictionary(entries.get(key)).is_empty(): unlocked+=1
@@ -456,7 +456,7 @@ static func _negotiation_dialog(ui,offer: Dictionary) -> void:
 	_dialog_note(ui,content,loc(ui,"Rounds remaining: %d. Rejection keeps the last offer.","Осталось раундов: %d. При отказе условия сохраняются.") % (3-int(offer.get("rounds",0))),true)
 	_dialog_note(ui,content,loc(ui,"Self-represented","Переговоры самостоятельно") if active.is_empty() else loc(ui,"Agent: %s · commission %d%%","Агент: %s · комиссия %d%%") % [active["name"],active["fee"]])
 	var daily := _number_row(ui,content,loc(ui,"Salary / day, $","Зарплата / день, $"),int(offer["daily"]),int(limits["daily_min"]),int(limits["daily_max"]))
-	var bonus := _number_row(ui,content,loc(ui,"Win bonus / map, $","Бонус за победу / карта, $"),int(offer.get("win_bonus",0)),0,int(limits["bonus_max"]))
+	var bonus := _number_row(ui,content,loc(ui,"Win bonus / map, $","Бонус за выигранную карту, $"),int(offer.get("win_bonus",0)),0,int(limits["bonus_max"]))
 	var duration := _number_row(ui,content,loc(ui,"Contract duration, days","Срок контракта, дни"),int(offer["duration"]),int(limits["duration_min"]),int(limits["duration_max"]))
 	var buyout := _number_row(ui,content,loc(ui,"Release clause, $","Сумма выкупа, $"),int(offer.get("buyout",0)),int(limits["buyout_min"]),int(limits["buyout_max"]))
 	_dialog_note(ui,content,loc(ui,"Higher salary, shorter term and lower buyout\nare harder for a club to accept.","Выше зарплата, короче срок, ниже выкуп —\nсложнее договориться с клубом."))
