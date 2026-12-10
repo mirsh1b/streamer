@@ -1,6 +1,7 @@
 extends RefCounted
 
 const G = preload("res://scripts/link_group_store.gd")
+const Living = preload("res://scripts/link_living_groups.gd")
 const S = preload("res://scripts/link_sections.gd")
 const C = preload("res://scripts/link_channel_store.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -33,7 +34,12 @@ static func room_button(ui, parent: Control, key: String, selected: String, tint
 	var b := S.button(ui,parent,title(ui,key),func(): select_room(ui,key),tint,key==selected)
 	b.name="LinkRoom_"+key.replace(":","_")
 	V.decorate(b,"TEAM" if key.begins_with("team:") else "FRIENDS" if key.begins_with("group:") else "COMMUNITY",tint if G.allowed(ui.career,key) else MUTED,18)
-	if not G.allowed(ui.career,key):
+	if G.pending(ui.career,key):
+		b.text += "  ·  "+S.loc(ui,"Инвайт","Invite")
+		b.tooltip_text=S.loc(ui,"NPC пригласил тебя в группу","An NPC invited you to a group")
+	elif G.unread(ui.career,key)>0:
+		b.text += "  (%d)"%G.unread(ui.career,key)
+	elif not G.allowed(ui.career,key):
 		b.text += "  ·  "+S.loc(ui,"Закрыт","Locked")
 		b.tooltip_text=S.loc(ui,"Для доступа необходимо выполнить условие канала","Channel access requires eligibility")
 
@@ -42,7 +48,10 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var data := G.state(ui.career)
 	var team := G.team_key(ui.career)
 	var selected := str(ui.get_meta("LinkGroupRoom","elo:2000"))
-	if not selected in G.ROOMS and selected!=team and not data["groups"].has(selected) and selected!="team:none": selected="elo:2000"
+	var visible := G.visible_keys(ui.career)
+	if not selected in G.ROOMS and selected!=team and not selected in visible and selected!="team:none": selected="elo:2000"
+	ui.set_meta("LinkGroupRoom",selected)
+	G.mark_read(ui.career,selected)
 	var layout := S.columns(ui,parent)
 	layout.name="LinkGroupsWorkspace"
 	var nav := S.panel(layout,Color("#111622"),0.85)
@@ -53,17 +62,17 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var make := S.button(ui,nav,S.loc(ui,"Создать чат","Create chat"),func(): create_dialog(ui,nav),TINT,true)
 	make.name="LinkCreateGroup"
 	V.decorate(make,"PLUS",TINT,18)
-	make.disabled=make.disabled or not G.registered(ui.career) or data["groups"].size()>=G.MAX_GROUPS
+	make.disabled=make.disabled or not G.registered(ui.career) or G.owned_count(ui.career)>=G.MAX_GROUPS
 	var list_scroll := ScrollContainer.new()
 	list_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	list_scroll.custom_minimum_size.y=88
-	list_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	list_scroll.custom_minimum_size.y=clampf(float(visible.size())*43.0,54.0,160.0)
+	list_scroll.size_flags_vertical=Control.SIZE_FILL
 	nav.add_child(list_scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_scroll.add_child(list)
-	for key in data["groups"]: room_button(ui,list,str(key),selected,TINT)
-	if data["groups"].is_empty(): S.label(list,S.loc(ui,"Создай первую группу для друзей.","Create your first group for friends."),13,MUTED)
+	for key in visible: room_button(ui,list,str(key),selected,TEAL if Living.npc_group(data["groups"][key]) else TINT)
+	if visible.is_empty(): S.label(list,S.loc(ui,"Создай первую группу для друзей.","Create your first group for friends."),13,MUTED)
 	S.divider(nav)
 	S.label(nav,S.loc(ui,"РЕЙТИНГОВЫЕ КАНАЛЫ","RANKED CHANNELS"),11,MUTED)
 	for key in G.ROOMS.slice(0,2): room_button(ui,nav,key,selected,TEAL)
@@ -86,6 +95,21 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	var open := G.allowed(ui.career,selected)
 	S.label(side,S.loc(ui,"О канале","About channel"),19)
 	S.chip(side,S.loc(ui,"Доступ открыт","Access granted") if open else S.loc(ui,"Закрытый канал","Locked channel"),TEAL if open else GOLD)
+	if G.pending(ui.career,selected):
+		var invitation := S.panel(body,Color("#1b2b35"))
+		var group: Dictionary=data["groups"][selected]
+		var p := World.profile(ui.career,str(group["inviter"]))
+		S.label(invitation,S.loc(ui,"Тебя пригласили в группу","You have a group invitation"),24,TEAL)
+		S.label(invitation,S.loc(ui,"Приглашение от ","Invitation from ")+str(p.get("name",group["inviter"])),16)
+		S.label(invitation,S.loc(ui,"Группа возникла после реальных совместных матчей NPC. История до вступления скрыта.","The group formed after actual NPC party matches. Pre-join history stays private."),14,MUTED)
+		var buttons := HBoxContainer.new()
+		invitation.add_child(buttons)
+		S.button(ui,buttons,S.loc(ui,"Вступить","Join"),func():
+			if not busy(ui) and G.accept(ui.career,selected): ui._save_faceit_social(),TEAL,true).name="LinkGroupAccept"
+		S.button(ui,buttons,S.loc(ui,"Отклонить","Decline"),func():
+			if not busy(ui) and G.decline(ui.career,selected): ui.set_meta("LinkGroupRoom","elo:2000"); ui._save_faceit_social(),GOLD).name="LinkGroupDecline"
+		S.label(side,S.loc(ui,"Действует до дня %d","Valid until day %d")%int(group["invite_until"]),14,MUTED)
+		return
 	if not open:
 		var lock := S.panel(body,Color("#1b2130"))
 		S.label(lock,S.loc(ui,"Доступ ограничен","Access restricted"),24,GOLD)
@@ -94,7 +118,22 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		if not G.registered(ui.career): S.button(ui,lock,S.loc(ui,"Создать профиль LINK","Create LINK profile"),Callable(ui,"_set_social_tab").bind("LINK_PROFILE"),TINT,true)
 		S.label(side,S.loc(ui,"История и состав недоступны до выполнения условия.","History and members are hidden until eligible."),14,MUTED)
 		return
-	S.label(body,S.loc(ui,"История сообщений · игровая сеть","Message history · in-game network"),12,MUTED)
+	var search := LineEdit.new()
+	search.name="LinkGroupHistorySearch"
+	search.placeholder_text=S.loc(ui,"Поиск по истории…","Search history…")
+	S.input_style(search)
+	body.add_child(search)
+	var rows_for_search: Array=[]
+	var quote_drafts: Dictionary=ui.get_meta("LinkGroupQuotes",{})
+	var reply_preview := HBoxContainer.new()
+	var preview := Label.new()
+	var clear_quote := Button.new()
+	var refresh_quote := func():
+		var quote := G.message_by_seq(ui.career,selected,int(quote_drafts.get(selected,0)))
+		reply_preview.visible=not quote.is_empty()
+		if quote.is_empty(): quote_drafts.erase(selected); ui.set_meta("LinkGroupQuotes",quote_drafts)
+		preview.text=S.loc(ui,"Ответ: ","Reply: ")+str(quote.get("name",""))+" · "+C.message(quote,ui.ui_language).left(80)
+
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkGroupHistory"
 	scroll.custom_minimum_size.y=280
@@ -113,12 +152,51 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		row.add_child(V.avatar(Art.avatar("link_player" if id=="you" else id),38))
 		var bubble := S.panel(row,Color("#18313b") if id=="you" else Color("#202636"))
 		var at := int(msg.get("at",0))
-		S.label(bubble,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],13,TEAL if id=="you" else TINT)
+		var heading := HBoxContainer.new()
+		bubble.add_child(heading)
+		S.label(heading,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],13,TEAL if id=="you" else TINT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var seq := int(msg.get("seq",0))
+		if seq>0:
+			var actions := MenuButton.new()
+			actions.name="LinkGroupMessageActions_%d"%seq
+			actions.text="···"
+			actions.tooltip_text=S.loc(ui,"Действия с сообщением","Message actions")
+			actions.disabled=busy(ui)
+			heading.add_child(actions)
+			actions.get_popup().add_item(S.loc(ui,"Ответить","Reply"),0)
+			actions.get_popup().add_item("+1",1)
+			actions.get_popup().add_item("GG",2)
+			actions.get_popup().id_pressed.connect(func(choice):
+				if busy(ui): return
+				if choice==0:
+					quote_drafts[selected]=seq
+					ui.set_meta("LinkGroupQuotes",quote_drafts)
+					refresh_quote.call()
+				elif G.toggle_reaction(ui.career,selected,seq,"+1" if choice==1 else "GG"): ui._save_faceit_social())
+		if msg.has("reply_to"):
+			var quote: Dictionary=msg["reply_to"]
+			var cited := S.panel(bubble,Color("#151a26"))
+			S.label(cited,"↳ "+str(quote.get("name","")),12,TINT)
+			S.label(cited,C.message(quote,ui.ui_language).left(160),12,MUTED)
 		S.label(bubble,C.message(msg,ui.ui_language),15)
+		if msg.has("reaction"): S.chip(bubble,str(msg["reaction"]),TEAL)
+		rows_for_search.append({"node":row,"text":(str(msg.get("name",""))+" "+C.message(msg,ui.ui_language)).to_lower()})
+	search.text_changed.connect(func(value):
+		var query := str(value).strip_edges().to_lower()
+		for item in rows_for_search: item["node"].visible=query.is_empty() or str(item["text"]).contains(query))
 	if history.get_child_count()==0:
 		S.label(history,S.loc(ui,"Начало переписки","Start of the conversation"),21,TINT)
 		S.label(history,S.loc(ui,"Напиши сообщение. NPC могут поделиться результатом реально сыгранного матча.","Send a message. NPCs may share results of actual matches."),14,MUTED)
 	scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
+	body.add_child(reply_preview)
+	preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	preview.clip_text=true
+	preview.add_theme_color_override("font_color",TINT)
+	reply_preview.add_child(preview)
+	clear_quote.text="×"
+	reply_preview.add_child(clear_quote)
+	clear_quote.pressed.connect(func(): quote_drafts.erase(selected); ui.set_meta("LinkGroupQuotes",quote_drafts); refresh_quote.call())
+	refresh_quote.call()
 	var drafts: Dictionary=ui.get_meta("LinkGroupDrafts",{})
 	var composer := HBoxContainer.new()
 	body.add_child(composer)
@@ -132,7 +210,9 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	S.input_style(input)
 	composer.add_child(input)
 	var submit := func():
-		if not busy(ui) and G.send(ui.career,selected,input.text):
+		if not busy(ui) and G.send(ui.career,selected,input.text,int(quote_drafts.get(selected,0))):
+			quote_drafts.erase(selected)
+			ui.set_meta("LinkGroupQuotes",quote_drafts)
 			drafts.erase(selected)
 			ui.set_meta("LinkGroupDrafts",drafts)
 			ui._save_faceit_social()
@@ -185,8 +265,21 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 	if key.begins_with("group:"):
 		var group: Dictionary=G.state(ui.career)["groups"][key]
 		var ids: Array=group["members"]
-		S.label(side,"%d / %d"%[ids.size()+1,G.MAX_MEMBERS],14,TEAL)
-		S.label(side,str(C.state(ui.career)["nickname"])+" · "+S.loc(ui,"Владелец","Owner"),14,TINT)
+		var npc_owned := Living.npc_group(group)
+		S.label(side,S.loc(ui,"Участников: %d","Members: %d")%(ids.size()+1) if npc_owned else "%d / %d"%[ids.size()+1,G.MAX_MEMBERS],14,TEAL)
+		var owner := World.profile(ui.career,str(group.get("owner","you"))) if npc_owned else {}
+		S.label(side,(str(owner.get("name",group.get("owner",""))) if npc_owned else str(C.state(ui.career)["nickname"]))+" · "+S.loc(ui,"Владелец","Owner"),14,TINT)
+		if npc_owned:
+			S.chip(side,S.loc(ui,"Создан NPC","Created by NPC"),TEAL)
+			var plan: Dictionary=group.get("plan",{})
+			var status := Living.plan_status(group,int(ui.career.get("day",1)),int(ui.career.get("calendar",{}).get("minute",0)))
+			if status!="NONE":
+				var event := S.panel(side,Color("#192a35"))
+				S.label(event,S.loc(ui,"Совместная игра","Party session"),16,TEAL)
+				S.label(event,S.loc(ui,"День %d · 18:00–22:00","Day %d · 18:00–22:00")%int(plan["day"]),13)
+				var description := S.loc(ui,"Ожидается · по доступности","Pending · subject to availability") if status=="PENDING" else S.loc(ui,"Матч сыгран","Match played") if status=="PLAYED" else S.loc(ui,"Не состоялась","Did not take place")
+				S.label(event,description,13,MUTED)
+			S.label(side,S.loc(ui,"Сыгранных договорённостей: %d","Completed sessions: %d")%int(group.get("played_sessions",0)),12,MUTED)
 		var member_scroll := ScrollContainer.new()
 		member_scroll.custom_minimum_size.y=120
 		member_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -195,12 +288,17 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 		var member_list := VBoxContainer.new()
 		member_list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		member_scroll.add_child(member_list)
+		var self_row := HBoxContainer.new()
+		member_list.add_child(self_row)
+		self_row.add_child(V.avatar(Art.avatar("link_player"),32))
+		S.label(self_row,str(C.state(ui.career)["nickname"])+" · "+S.loc(ui,"Ты","You"),14,TEAL).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		for id in ids:
 			var p := World.profile(ui.career,str(id))
 			var row := HBoxContainer.new()
 			member_list.add_child(row)
 			row.add_child(V.avatar(Art.avatar(str(id)),32))
 			S.label(row,str(p.get("name",id)),14).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			if npc_owned: continue
 			var remove := S.button(ui,row,"×",func():
 				if not busy(ui) and G.remove(ui.career,key,str(id)): ui._save_faceit_social(),MUTED)
 			remove.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -208,6 +306,10 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 			remove.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			remove.tooltip_text=S.loc(ui,"Удалить участника","Remove member")
 		S.divider(side)
+		if npc_owned:
+			S.button(ui,side,S.loc(ui,"Покинуть группу","Leave group"),func():
+				if not busy(ui) and G.leave(ui.career,key): ui.set_meta("LinkGroupRoom","elo:2000"); ui._save_faceit_social(),Color("#ee718b")).name="LinkGroupLeave"
+			return
 		S.label(side,S.loc(ui,"Пригласить друга","Invite a friend"),15)
 		var picker := OptionButton.new()
 		picker.name="LinkGroupInvitePicker"

@@ -1188,6 +1188,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		Followers.observe(career,result,follower_ranks,day)
 		Moderation.observe_anticheat(career,result,day,"background:%d:%s" % [day,result["seed"]])
 		Moderation.observe(career, group, report_rows, day, rng, false)
+		if day>0: LinkChannels.observe(career,str(match_id),result,persons,day,1080)
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
 			budget_start = Time.get_ticks_usec()

@@ -221,10 +221,12 @@ static func _link_nav_item(ui, nav: VBoxContainer, title: String, key: String, n
 	LinkVisuals.decorate(button,key,tint if ui.social_tab==key else Color("#a7afc3"))
 	button.name = node_name
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(0,31)
-	button.add_theme_font_size_override("font_size",15)
+	button.custom_minimum_size = Vector2(0,29)
+	button.add_theme_font_size_override("font_size",14)
 	var selected: bool=ui.social_tab==key
 	var nav_style := _link_style(tint.darkened(0.72) if selected else Color(0,0,0,0),tint.darkened(0.45) if selected else Color(0,0,0,0))
+	nav_style.content_margin_top=4
+	nav_style.content_margin_bottom=4
 	if selected:
 		nav_style.border_width_left=3
 		button.add_theme_font_override("font",LinkSections.heading_font())
@@ -234,7 +236,7 @@ static func _link_nav_item(ui, nav: VBoxContainer, title: String, key: String, n
 static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: bool = false) -> void:
 	var ru: bool = ui.ui_language=="ru"
 	nav.name = "LinkNavigation"
-	nav.add_theme_constant_override("separation",5)
+	nav.add_theme_constant_override("separation",3)
 	var brand := HBoxContainer.new()
 	nav.add_child(brand)
 	var mark := PanelContainer.new()
@@ -254,13 +256,13 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	if guest:
 		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
-		_link_nav_item(ui,nav,"Групповые чаты" if ru else "Group chats","GROUPS","LinkGroupsNav",purple)
+		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
 		nav.add_child(_link_label("FACEIT нужен для пати и личных диалогов." if ru else "FACEIT is required for parties and private messages.",13,Color("#9fa9c2")))
 		var login := _link_button(ui,"FACEIT  ↗",Callable(ui.browser_shell,"open_site").bind("faceit"),false,Color("#ed985b"))
 		nav.add_child(login)
 		return
 	_link_nav_item(ui,nav,"▣  Диалоги" if ru else "▣  Messages","MESSAGES","LinkSection_SOCIAL",purple)
-	_link_nav_item(ui,nav,"Групповые чаты" if ru else "Group chats","GROUPS","LinkGroupsNav",purple)
+	_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
 	_link_nav_item(ui,nav,"♧  Друзья" if ru else "♧  Friends","FRIENDS","SocialTabFRIENDS",purple)
 	var pending := 0
 	for request in Rules.request_rows(state,"IN"):
@@ -293,7 +295,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	nav.add_child(spacer)
 	var find := _link_button(ui,"Найти игрока" if ru else "Find a player",Callable(ui,"_show_page").bind("LADDER"),true,cyan)
 	LinkVisuals.decorate(find,"PLUS",cyan)
-	find.custom_minimum_size.y = 42
+	find.custom_minimum_size.y = 36
 	nav.add_child(find)
 	_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 	var back := _link_button(ui,"FACEIT  ↗",Callable(ui,"_faceit_open_play"),false,Color("#ed985b"))
@@ -672,7 +674,13 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 				text += "\n"+preview
 			var presence := presence_color(str(contact["status"]))
 			if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: presence=Color("#48d98b")
-			var card := LinkVisuals.contact_card(card_parent,Art.avatar(str(contact["id"])),str(contact["name"]),preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
+			var display_name := ("★ " if bool(contact["favorite"]) else "")+str(contact["name"])
+			var unread := Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
+			if unread>0 and str(contact["id"])!=ui.social_contact_id: display_name += "  (%d)"%unread
+			if not history.is_empty():
+				var at := int(history[0].get("minute",0))
+				display_name += "  ·  %02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
+			var card := LinkVisuals.contact_card(card_parent,Art.avatar(str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
 			card.name="LinkContact_%s"%str(contact["id"])
 			card.set_meta("contact_index",index)
 			card.tooltip_text=text
@@ -840,7 +848,23 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			var caption := _link_label(ui._t(item[0]),12,Color("#b5bdd0"))
 			caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			meter.add_child(caption)
-			meter.add_child(_link_label(str(int(bond[item[1]])),14,Color("#bca8ff")))
+			var tint := Color("#56dce2") if item[1]=="trust" else Color("#a890ff") if item[1]=="chemistry" else Color("#ee718b")
+			var gauge := ProgressBar.new()
+			gauge.custom_minimum_size=Vector2(64,6)
+			gauge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			gauge.show_percentage=false
+			gauge.max_value=100
+			gauge.value=clampi(int(bond[item[1]]),0,100)
+			var fill := StyleBoxFlat.new()
+			fill.bg_color=tint
+			fill.set_corner_radius_all(3)
+			gauge.add_theme_stylebox_override("fill",fill)
+			var track := StyleBoxFlat.new()
+			track.bg_color=Color("#303847")
+			track.set_corner_radius_all(3)
+			gauge.add_theme_stylebox_override("background",track)
+			meter.add_child(gauge)
+			meter.add_child(_link_label(str(int(bond[item[1]])),13,tint))
 		else:
 			relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
 	var initiative := Rules.Reciprocity.summary(s,id,int(ui.career["day"]))
@@ -850,7 +874,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
 		relation.add_child(detail)
 	details.add_child(_link_divider() if link else HSeparator.new())
-	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
+	if link: Dialogue.mark_read(s,id)
+	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES") if link else ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	chat.add_child(chat_heading)
 	if link:
@@ -865,6 +890,17 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		link_log.add_theme_constant_override("separation",12)
 		scroll.add_child(link_log)
 		_social_messages(ui,link_log,s,id,60)
+		var search := LineEdit.new()
+		search.name="LinkDMHistorySearch"
+		search.placeholder_text="Поиск по переписке…" if ui.ui_language=="ru" else "Search conversation…"
+		search.add_theme_font_size_override("font_size",13)
+		search.custom_minimum_size.y=30
+		chat.add_child(search)
+		chat.move_child(search,scroll.get_index())
+		search.text_changed.connect(func(value):
+			var query := str(value).strip_edges().to_lower()
+			for child in link_log.get_children():
+				child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
 		scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
@@ -991,6 +1027,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			var message_line := HBoxContainer.new()
 			message_line.add_theme_constant_override("separation",8)
 			parent.add_child(message_line)
+			message_line.set_meta("LinkSearchText",Dialogue.message_text(msg,ui.ui_language).to_lower())
 			var space := Control.new()
 			space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			space.size_flags_stretch_ratio=0.25

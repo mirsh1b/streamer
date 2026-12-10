@@ -1,5 +1,6 @@
 extends RefCounted
 const Chemistry = preload("res://scripts/team_chemistry.gd")
+const LinkPlans = preload("res://scripts/link_group_plans.gd")
 
 # Long-lived, symmetric relationship records. Legacy relations remain readable.
 const BOND_LIMIT := 32
@@ -180,6 +181,12 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			if not clubs.has(club):
 				clubs[club] = []
 			clubs[club].append(id)
+	var planned := LinkPlans.partners(c,day,minute,by_id)
+	if not planned.is_empty():
+		ordered.sort_custom(func(a,b):
+			var x := str(a["id"])
+			var y := str(b["id"])
+			return planned.has(x) if planned.has(x)!=planned.has(y) else x<y)
 	var taken := {}
 	var groups: Array = []
 	var session := floori(float(minute)/240.0)
@@ -191,8 +198,8 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 		var roll := posmod(key.hash(),100)
 		# A modest extra opportunity to initiate a club session, not a
 		# guaranteed party. The extra roll may only recruit clubmates.
-		var club_only := roll>=PARTY_INITIATIVE
-		if roll>=PARTY_INITIATIVE+CLUB_INITIATIVE_BONUS or (club_only and club_id(host).is_empty()):
+		var club_only := roll>=PARTY_INITIATIVE and not planned.has(id)
+		if not planned.has(id) and (roll>=PARTY_INITIATIVE+CLUB_INITIATIVE_BONUS or (club_only and club_id(host).is_empty())):
 			continue
 		var life: Dictionary = host.get("career_life",{})
 		var contacts: Array = life.get("relations",{}).keys()
@@ -226,10 +233,11 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			score+=(reputation(person)-50.0)*0.6
 			if teammate: score+=CLUB_PARTNER_PREFERENCE
+			if member in planned.get(id,[]): score+=1000.0
 			ranked.append({"id":member,"score":score})
 		ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 		var group: Array = [host]
-		var limit := 3 if posmod((key+"/size").hash(),100)<40 else 2
+		var limit := int(planned[id].size()) if planned.has(id) else (3 if posmod((key+"/size").hash(),100)<40 else 2)
 		for option in ranked:
 			var person: Dictionary = by_id[option["id"]]
 			# Friends of friends are welcome, but not rivals or people cooling off.

@@ -7,6 +7,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Voice = preload("res://scripts/link_chat_voice.gd")
 const Pacing = preload("res://scripts/link_chat_pacing.gd")
+const Living = preload("res://scripts/link_living_groups.gd")
 const ROOMS := ["elo:2000","elo:3000","tier:T3","tier:T2","tier:T1"]
 const MAX_GROUPS := 12
 const MAX_MEMBERS := 12
@@ -15,7 +16,7 @@ const MAX_POSTS := 120
 static func state(c: Dictionary) -> Dictionary:
 	if not c.get("link_groups") is Dictionary: c["link_groups"]={}
 	var s: Dictionary=c["link_groups"]
-	for key in ["groups","history","last_npc"]:
+	for key in ["groups","history","last_npc","read"]:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.get("next_id") is int and not s.get("next_id") is float: s["next_id"]=1
 	return s
@@ -60,7 +61,72 @@ static func allowed(c: Dictionary, key: String) -> bool:
 		if key.begins_with("elo:"): return int(Accounts.value(c,"main","elo",0))>=int(key.trim_prefix("elo:"))
 		return player_tier(c)==key.trim_prefix("tier:")
 	if key.begins_with("team:"): return key==team_key(c)
-	return key.begins_with("group:") and state(c)["groups"].has(key)
+	if not key.begins_with("group:"): return false
+	var group: Dictionary=state(c)["groups"].get(key,{})
+	return not group.is_empty() and (not Living.npc_group(group) or bool(group.get("player_member",false)))
+
+static func owned_count(c: Dictionary) -> int:
+	var count := 0
+	for group in state(c)["groups"].values():
+		if not Living.npc_group(group): count+=1
+	return count
+
+static func visible_keys(c: Dictionary) -> Array:
+	var keys: Array=[]
+	if not registered(c): return keys
+	var s := state(c)
+	for key in s["groups"]:
+		if Living.visible(c,s["groups"][key]): keys.append(key)
+	return keys
+
+static func invite_count(c: Dictionary) -> int:
+	var count := 0
+	if not registered(c): return count
+	for row in state(c)["groups"].values():
+		if Living.pending(c,row): count+=1
+	return count
+
+static func pending(c: Dictionary,key: String) -> bool:
+	return registered(c) and Living.pending(c,state(c)["groups"].get(key,{}))
+
+static func accept(c: Dictionary,key: String) -> bool:
+	if not pending(c,key): return false
+	var row: Dictionary=state(c)["groups"][key]
+	row["player_member"]=true
+	row["invite_until"]=0
+	# Private history before joining is not disclosed.
+	row["joined_at"]=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	row["joined_seq"]=int(state(c).get("message_seq",0))
+	mark_read(c,key)
+	return true
+
+static func decline(c: Dictionary,key: String) -> bool:
+	if not pending(c,key): return false
+	state(c)["groups"][key]["invite_until"]=0
+	return true
+
+static func leave(c: Dictionary,key: String) -> bool:
+	if not allowed(c,key) or not key.begins_with("group:"): return false
+	var row: Dictionary=state(c)["groups"][key]
+	if not Living.npc_group(row): return false
+	row["player_member"]=false
+	row["invite_until"]=0
+	row["invite_again"]=int(c.get("day",1))+30
+	state(c)["read"].erase(key)
+	return true
+
+static func unread(c: Dictionary,key: String) -> int:
+	var last := int(state(c)["read"].get(key,0))
+	var count := 0
+	for row in messages(c,key):
+		if row.get("id","")!="you" and int(row.get("seq",0))>last: count+=1
+	return count
+
+static func mark_read(c: Dictionary,key: String) -> void:
+	if not allowed(c,key): return
+	var rows := messages(c,key)
+	if not rows.is_empty(): state(c)["read"][key]=int(rows.back().get("seq",0))
+
 
 static func invite_reason(c: Dictionary, id: String) -> String:
 	if not registered(c) or id=="you" or id.begins_with("npc_alt_") or not Rules.is_friend(c,id): return "NOT FRIEND"
@@ -72,11 +138,11 @@ static func invite_reason(c: Dictionary, id: String) -> String:
 static func create(c: Dictionary, raw: String) -> String:
 	var name := raw.strip_edges()
 	var s := state(c)
-	if not registered(c) or name.length()<2 or name.length()>32 or s["groups"].size()>=MAX_GROUPS: return ""
+	if not registered(c) or name.length()<2 or name.length()>32 or owned_count(c)>=MAX_GROUPS: return ""
 	for i in range(name.length()):
 		if name.unicode_at(i)<32 or name.unicode_at(i) in [127,0x2028,0x2029,0x202d,0x202e]: return ""
 	for group in s["groups"].values():
-		if str(group.get("name","")).nocasecmp_to(name)==0: return ""
+		if not Living.npc_group(group) and str(group.get("name","")).nocasecmp_to(name)==0: return ""
 	var serial := maxi(1,int(s["next_id"]))
 	while s["groups"].has("group:%d"%serial): serial+=1
 	var key := "group:%d"%serial
@@ -85,59 +151,109 @@ static func create(c: Dictionary, raw: String) -> String:
 	return key
 
 static func invite(c: Dictionary, key: String, id: String) -> bool:
-	if not key.begins_with("group:") or not allowed(c,key) or not invite_reason(c,id).is_empty(): return false
+	if not key.begins_with("group:") or not allowed(c,key) or Living.npc_group(state(c)["groups"][key]) or not invite_reason(c,id).is_empty(): return false
 	var members: Array=state(c)["groups"][key]["members"]
 	if id in members or members.size()>=MAX_MEMBERS-1: return false
 	members.append(id)
 	return true
 
 static func remove(c: Dictionary, key: String, id: String) -> bool:
-	if not key.begins_with("group:") or not allowed(c,key): return false
+	if not key.begins_with("group:") or not allowed(c,key) or Living.npc_group(state(c)["groups"][key]): return false
 	var members: Array=state(c)["groups"][key]["members"]
 	if not id in members: return false
 	members.erase(id)
 	return true
 
 static func delete(c: Dictionary, key: String) -> bool:
-	if not key.begins_with("group:") or not allowed(c,key): return false
+	if not key.begins_with("group:") or not allowed(c,key) or Living.npc_group(state(c)["groups"][key]): return false
 	var s := state(c)
 	s["groups"].erase(key)
 	s["history"].erase(key)
 	s["last_npc"].erase(key)
+	s["read"].erase(key)
 	return true
 
 static func signature(c: Dictionary, key: String) -> String:
 	var s := state(c)
-	var history: Array=s["history"].get(key,[]) if allowed(c,key) else []
+	var history := messages(c,key)
 	var last: Dictionary=history.back() if not history.is_empty() else {}
-	return str([registered(c),key,allowed(c,key),team_key(c),player_tier(c),int(Accounts.value(c,"main","elo",0)),history.size(),last.get("at",0),last.get("match_id",""),last.get("text","")])
+	var current: Dictionary=s["groups"].get(key,{})
+	var visible := visible_keys(c)
+	var counts := {}
+	for room in visible+ROOMS: counts[room]=unread(c,str(room))
+	return str([registered(c),key,allowed(c,key),team_key(c),player_tier(c),int(Accounts.value(c,"main","elo",0)),history.size(),last.get("seq",0),last.get("at",0),visible,invite_count(c),counts,Living.plan_status(current,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0)))])
 
 static func messages(c: Dictionary, key: String) -> Array:
-	return state(c)["history"].get(key,[]) if allowed(c,key) else []
+	if not allowed(c,key): return []
+	var s := state(c)
+	var rows: Array=s["history"].get(key,[])
+	var group: Dictionary=s["groups"].get(key,{})
+	if Living.npc_group(group):
+		var result: Array=[]
+		for row in rows:
+			if int(row.get("seq",0))<=int(group.get("joined_seq",0)): continue
+			var copy: Dictionary=row.duplicate(true)
+			if int(copy.get("reply_to",{}).get("seq",0))<=int(group.get("joined_seq",0)): copy.erase("reply_to")
+			result.append(copy)
+		return result
+	return rows
 
 static func append(c: Dictionary, key: String, entry: Dictionary) -> void:
 	var s := state(c)
 	var rows: Array=s["history"].get(key,[])
+	s["message_seq"]=int(s.get("message_seq",0))+1
+	entry["seq"]=s["message_seq"]
 	rows.append(entry)
 	while rows.size()>MAX_POSTS: rows.pop_front()
 	s["history"][key]=rows
 
-static func send(c: Dictionary, key: String, raw: String) -> bool:
+static func message_by_seq(c: Dictionary,key: String,seq: int) -> Dictionary:
+	if seq<=0: return {}
+	for msg in messages(c,key):
+		if int(msg.get("seq",0))==seq: return msg
+	return {}
+
+static func toggle_reaction(c: Dictionary,key: String,seq: int,reaction: String) -> bool:
+	if reaction not in ["+1","GG"] or message_by_seq(c,key,seq).is_empty(): return false
+	for msg in state(c)["history"].get(key,[]):
+		if int(msg.get("seq",0))!=seq: continue
+		if msg.get("reaction","")==reaction: msg.erase("reaction")
+		else: msg["reaction"]=reaction
+		return true
+	return false
+
+static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0) -> bool:
 	var value := raw.strip_edges()
 	if not allowed(c,key) or value.is_empty() or value.length()>300: return false
 	var stamp := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	var rows := messages(c,key)
 	if not rows.is_empty() and rows.back().get("id","")=="you" and rows.back().get("text","")==value and int(rows.back().get("at",-1))==stamp: return false
-	append(c,key,{"id":"you","name":str(c["link_channels"]["nickname"]),"text":value,"at":stamp,"kind":"PLAYER"})
+	var entry := {"id":"you","name":str(c["link_channels"]["nickname"]),"text":value,"at":stamp,"kind":"PLAYER"}
+	if quote_seq>0:
+		var quote := message_by_seq(c,key,quote_seq)
+		if quote.is_empty(): return false
+		entry["reply_to"]={"seq":quote_seq,"name":str(quote.get("name","")),"ru":str(quote.get("text",quote.get("ru",""))).left(160),"en":str(quote.get("text",quote.get("en",""))).left(160)}
+	append(c,key,entry)
 	return true
 
 # Bounded, deterministic NPC activity from actual settled matches. Do not
 # consume simulation RNG, reveal alternate owners or invent real-person quotes.
 static func observe(c: Dictionary, match_id: String, result: Dictionary, people: Dictionary, day: int, minute: int) -> bool:
-	if match_id.is_empty() or Pacing.seen(c,match_id) or posmod((match_id+"/link-groups").hash(),100)>=8: return false
+	if match_id.is_empty() or Pacing.seen(c,match_id): return false
 	var s := state(c)
-	var team := team_key(c)
+	Living.observe(c,s,match_id,result,people,day,minute)
 	var stamp := (day-1)*1440+clampi(minute,0,1439)
+	# A real proposed session may be announced once; respect the same caps.
+	for key in s["groups"]:
+		var group: Dictionary=s["groups"][key]
+		var plan: Dictionary=group.get("plan",{})
+		var owner := str(group.get("owner",""))
+		if plan.get("created_match","")!=match_id or not people.has(owner) or not Pacing.allowed(c,key,owner,stamp): continue
+		append(c,key,{"id":owner,"name":str(people[owner]["name"]),"at":stamp,"kind":"NPC","match_id":match_id,"ru":"Если завтра у всех получится, соберёмся между 18 и 22. Посмотрим по расписанию.","en":"If everyone is free tomorrow, let's try between 18:00 and 22:00. Depends on our schedules.","event":"PLAN"})
+		Pacing.record(c,key,owner,match_id,stamp)
+		return true
+	if posmod((match_id+"/link-groups").hash(),100)>=8: return false
+	var team := team_key(c)
 	var candidates := {}
 	for row in result.get("scoreboard",[]):
 		if not row is Dictionary: continue
@@ -173,6 +289,21 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		var id := str(row["id"])
 		var line := Voice.match_message(id,match_id,row,result)
 		line.merge({"id":id,"name":str(row["name"]),"at":stamp,"kind":"NPC","match_id":match_id})
+		if Pacing.lane(str(key))=="private" and not history.is_empty():
+			var previous: Dictionary=history.back()
+			if previous.get("id","")!=id and previous.get("kind","")=="NPC" and stamp-int(previous.get("at",stamp))<=1440 and posmod((match_id+str(key)+"/reply").hash(),100)<60:
+				line["reply_to"]={"seq":int(previous.get("seq",0)),"name":str(previous.get("name","")),"ru":str(previous.get("ru","")),"en":str(previous.get("en",""))}
+				# Only refer to the real earlier message. The new text already
+				# contains the new result, so don't repeat a stock introduction.
+				if previous.get("event","")!="PLAN":
+					var won := str(line.get("event","")).ends_with("WIN")
+					var old_won := str(previous.get("event","")).ends_with("WIN")
+					var choice := posmod((match_id+id+"/context").hash(),3)
+					var ru: Array=["Неплохо, у меня тоже победа.","Хороший результат. Моя карта тоже удачная.","Похоже, у нас обоих сегодня удачная игра."] if old_won and won else ["У тебя получилось лучше, у меня луз.","Поздравляю, а мне в этот раз не повезло.","Круто, что забрал. У меня другой итог."] if old_won else ["У меня тоже поражение.","Понимаю, моя карта тоже не задалась.","Похожая история, тоже не взял карту."] if not won else ["Бывает. У меня карта получилась лучше.","Не самый приятный результат. Я свою карту забрал.","Сочувствую. У меня на этот раз победа."]
+					var en: Array=["Nice, I won too.","Good result. My map went well too.","Looks like both of us had a good game."] if old_won and won else ["You did better; I lost.","Congrats, mine didn't go so well.","Nice win. My result was different."] if old_won else ["I lost too.","I get it; my map didn't go well either.","Similar story, I didn't take the map either."] if not won else ["It happens. Mine went better.","Rough result. I took my map.","Sorry to hear it. I won this time."]
+					if str(previous.get("event","")).ends_with("WIN") or str(previous.get("event","")).ends_with("LOSS"):
+						line["ru"]=str(ru[choice])+" "+str(line["ru"])
+						line["en"]=str(en[choice])+" "+str(line["en"])
 		append(c,str(key),line)
 		s["last_npc"][key]=stamp
 		Pacing.record(c,str(key),id,match_id,stamp)

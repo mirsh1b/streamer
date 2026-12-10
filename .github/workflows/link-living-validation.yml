@@ -1,0 +1,36 @@
+name: LINK living world validation
+on:
+  push:
+    paths:
+      - 'scripts/link_*.gd'
+      - 'scripts/npc_parties.gd'
+      - 'scripts/faceit_world.gd'
+      - 'scripts/social_dialogue.gd'
+      - 'scripts/faceit_ui.gd'
+      - 'tests/link_living_*.gd'
+      - '.github/workflows/link-living-validation.yml'
+  workflow_dispatch:
+jobs:
+  living:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -o /tmp/godot.zip -d "$HOME/bin"
+          mv "$HOME/bin/Godot_v4.7.2-stable_linux.x86_64" "$HOME/bin/godot"
+          chmod +x "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Import project
+        run: timeout 120s godot --headless --path . --editor --import
+      - name: Core, UI and 30-day real background simulation
+        run: |
+          set -o pipefail
+          for test in link_living_world_test link_living_ui_test link_living_soak_test; do
+            timeout 240s godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
+            grep -F 'PASS LINK' "/tmp/$test.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "/tmp/$test.log"; then exit 1; fi
+          done

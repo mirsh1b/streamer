@@ -186,6 +186,18 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY","QUEUED FOR FACEIT"],int(context.get("friend_level",1)))
 	var answer := {}
 	var topic := Chat.topic(value)
+	var context_text := value
+	# Explicit follow-up questions inherit the last actual discussion topic,
+	# not an invented memory. Action requests are never inferred from context.
+	var normalized := value.to_lower().strip_edges().trim_suffix("?").trim_suffix(".")
+	if topic=="OTHER" and normalized in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]:
+		for msg in history:
+			if msg.get("source","")!="PLAYER": continue
+			var previous := str(msg.get("topic","OTHER"))
+			if previous in ["OTHER","PLAY","FRIEND","INSULT","APOLOGY"]: continue
+			topic=previous
+			context_text=str(msg.get("context_text",msg.get("text",value)))
+			break
 	if removed:
 		Policy.end_friendship(s,id,now,relation)
 		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
@@ -193,7 +205,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
 	elif allowed:
 		for attempt in range(16):
-			var candidate := Chat.reply(id,value,status,detail,relation,authority,friend,count,serial+attempt)
+			var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
 			if not action.is_empty():
 				candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)
 			if not Policy.recently_replied(history,candidate) or not action.is_empty():
@@ -201,6 +213,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 				break
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD"}
+	if context_text!=value: outgoing["context_text"]=context_text
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)
@@ -215,6 +228,13 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		s["dialogue_serial"] = serial+1
 	threads[id] = thread.slice(0,60)
 	s["dm_threads"] = threads
+	# Store at most one unanswered ordinary message per friend. No delayed
+	# matchmaking/friend actions, no second chance to reroll stranger attention.
+	if not s.get("delayed_dm") is Dictionary: s["delayed_dm"]={}
+	var delayed: Dictionary=s["delayed_dm"]
+	delayed.erase(id)
+	if friend and not removed and not allowed and count<3 and action.is_empty() and topic not in ["PLAY","FRIEND","INSULT"] and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT","RETIRED","BANNED"] and now>=int(relation.get("silence_until",-1)) and delayed.size()<32:
+		delayed[id]={"serial":serial,"due":now+30+posmod((id+str(serial)+"/delayed").hash(),91),"expires":now+2880,"authority":authority}
 	relation["last_contact"] = now
 	relation["messages"] = int(relation["messages"])+1
 	# No trust farming from repeated messages, or while the NPC is ignoring chat.
@@ -290,11 +310,74 @@ static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionar
 		s["last_match_message"]=now
 	return msg
 
+# Process one genuine delayed conversation per social tick. The original
+# player message is marked read in both ledgers; no relationship XP is minted.
+static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,now: int) -> bool:
+	if not status_for.is_valid(): return false
+	var pending: Dictionary=s.get("delayed_dm",{})
+	for id in pending.keys():
+		var entry: Dictionary=pending[id]
+		if now>=int(entry.get("expires",0)) or not id in s["friends"] or not can_write(s,id):
+			pending.erase(id)
+			continue
+		if now<int(entry.get("due",0)): continue
+		var status := str(status_for.call(str(id)))
+		if status in ["RETIRED","BANNED"]:
+			pending.erase(id)
+			continue
+		if status not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: continue
+		var history := thread_messages(s,str(id))
+		var outgoing: Dictionary={}
+		for msg in history:
+			if msg.get("source","")=="PLAYER":
+				if int(msg.get("serial",-1))==int(entry.get("serial",-2)) and msg.get("delivery","")=="UNREAD": outgoing=msg
+				break
+		if outgoing.is_empty():
+			pending.erase(id)
+			continue
+		var relation := bond(s,str(id))
+		if not Policy.allow_reply(str(id),status,now,history,relation,{"friend":true}): continue
+		var serial := int(s["dialogue_serial"])+1
+		var answer := {}
+		for attempt in range(16):
+			var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(entry.get("authority",0.0)),true,0,serial+attempt)
+			if not Policy.recently_replied(history,candidate):
+				answer=candidate
+				break
+		var thread: Array=s.get("dm_threads",{}).get(id,[])
+		for ledger in [thread,s["dialogue_feed"]]:
+			for msg in ledger:
+				if msg.get("source","")=="PLAYER" and msg.get("id","")==id and int(msg.get("serial",-1))==int(entry["serial"]): msg["delivery"]="READ"
+		pending.erase(id)
+		if not answer.is_empty():
+			var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"])}
+			thread.push_front(incoming)
+			s["dm_threads"][id]=thread.slice(0,60)
+			s["dialogue_feed"].push_front(incoming)
+			s["dialogue_feed"]=s["dialogue_feed"].slice(0,160)
+			s["dialogue_serial"]=serial
+		return true
+	return false
+
+static func unread(s: Dictionary,id: String) -> int:
+	var seen := int(s.get("link_seen",{}).get(id,0))
+	var count := 0
+	for msg in thread_messages(s,id):
+		if msg.get("source","")!="PLAYER" and int(msg.get("serial",0))>seen: count+=1
+	return count
+
+static func mark_read(s: Dictionary,id: String) -> void:
+	if id.is_empty(): return
+	if not s.get("link_seen") is Dictionary: s["link_seen"]={}
+	var history := thread_messages(s,id)
+	if not history.is_empty(): s["link_seen"][id]=int(history[0].get("serial",0))
+
 static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()) -> bool:
 	var now := minute(c)
 	if now - int(s["last_social_tick"]) < 60:
 		return false
 	s["last_social_tick"] = now
+	if _deliver_delayed(c,s,status_for,now): return true
 	if now - int(s["last_unsolicited"]) < 1440:
 		return false
 	# At most one spontaneous check-in per game day, only from an existing friend.
