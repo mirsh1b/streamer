@@ -1,4 +1,7 @@
 extends RefCounted
+const Planner = preload("res://scripts/career_planner.gd")
+const Mail = preload("res://scripts/player_mail.gd")
+const MailUI = preload("res://scripts/player_mail_ui.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
@@ -37,10 +40,7 @@ static func overview(ui) -> void:
 		tabs.set_tab_title(pages.size(), caption)
 		pages.append(page)
 	var wide := width >= 740.0
-	var pair := Design.row(pages[0], wide)
-	identity(ui, pair)
-	today(ui, pair)
-	career_snapshot(ui, pages[0], wide)
+	hub_overview(ui, pages[0], width)
 	var analytics := Design.row(pages[3], wide)
 	phase(ui, analytics)
 	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
@@ -68,13 +68,12 @@ static func overview(ui) -> void:
 	scroll.queue_sort.call_deferred()
 
 static func career_hero(ui, root: Control) -> void:
+	var c: Dictionary = ui.career
 	var frame := PanelContainer.new()
 	frame.name = "CareerHero"
-	frame.custom_minimum_size.y = 142 if ui.get_viewport_rect().size.y >= 820 else 86
-	frame.add_theme_stylebox_override("panel", Design.panel(Design.RED, true))
-	root.add_child(frame)
-	# The artwork and contrast wash share the full panel bounds; no split spacer.
 	frame.clip_contents = true
+	frame.add_theme_stylebox_override("panel", Design.panel(Design.CYAN))
+	root.add_child(frame)
 	var art := TextureRect.new()
 	art.name = "CareerHeroArtwork"
 	art.texture = Art.optional_webp("res://assets/career_room.webp", "MIRAGE")
@@ -82,36 +81,232 @@ static func career_hero(ui, root: Control) -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(art)
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.35, 0.70, 1.0])
-	fade.colors = PackedColorArray([Color(0.035, 0.055, 0.085, 0.55), Color(0.035, 0.055, 0.085, 0.36), Color(0.035, 0.055, 0.085, 0.04), Color(0.035, 0.055, 0.085, 0.0)])
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(0.035,0.065,0.10,0.97), Color(0.035,0.065,0.10,0.93)])
 	var wash := GradientTexture2D.new()
-	wash.gradient = fade
-	wash.width = 256
+	wash.gradient = gradient
+	wash.width = 128
 	wash.height = 2
-	wash.fill_from = Vector2.ZERO
-	wash.fill_to = Vector2.RIGHT
-	var shade := TextureRect.new()
-	shade.name = "CareerHeroShade"
-	shade.texture = wash
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(shade)
+	var overlay := TextureRect.new()
+	overlay.name = "CareerHeroShade"
+	overlay.texture = wash
+	overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	overlay.stretch_mode = TextureRect.STRETCH_SCALE
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(overlay)
 	var margin := MarginContainer.new()
-	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 10)
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_" + edge, 9)
 	frame.add_child(margin)
-	var text := VBoxContainer.new()
-	text.alignment = BoxContainer.ALIGNMENT_CENTER
-	text.add_theme_constant_override("separation", 5)
-	margin.add_child(text)
-	var ru: bool = ui.ui_language == "ru"
-	text.add_child(ui._label("FROM FACEIT TO LEGEND   /   %s %02d" % [ui._t("SEASON"), Rules.season_number(ui.career)], 12, Design.CYAN, true))
-	text.add_child(ui._label("Центр карьеры" if ru else "Career headquarters", 30, Design.WHITE, true))
-	var subtitle: Label = ui._label("Твой путь от новичка до легенды" if ru else "Your road from rookie to legend", 14, Design.MUTED, false)
-	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_child(subtitle)
+	var strip := Design.row(margin, Design.width(ui) >= 900.0, 10)
+	var identity_box := Design.column(strip, 1.65)
+	identity_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	identity_box.name = "CyberIdentity"
+	var line := Design.row(identity_box,true,8)
+	var avatar: Control = Art.view(Art.account_avatar(c,"you"),Vector2(58,58))
+	line.add_child(avatar)
+	var info := Design.column(line,1.3)
+	var nick: Label = ui._label(AccountModel.nickname(c) if AccountModel.signed_in(c) else str(c.get("player_name","ROOKIE")),24,Design.WHITE,true)
+	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(nick)
+	info.add_child(ui._label("%s %d · %s" % [ui._t("AGE"),int(Attributes.ensure(c)["age"]),str(c.get("preferred_role","RIFLER"))],12,Design.MUTED,false))
+	var status: Label = ui._label(ui._t(Ledger.status(c)),12,Design.CYAN,true)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(status)
+	hub_metric(ui,line,"ELO",str(int(c.get("elo",650))),Design.CYAN)
+	hub_metric(ui,line,"OVR","%.1f" % Attributes.overall(Attributes.ensure(c)),Design.GOLD)
+	var totals := Stats.safe_stats(c.get("stats_totals",{}))
+	var small := Design.column(line,0.9)
+	small.add_theme_constant_override("separation", 3)
+	for spec in [["K/D",Stats.ratio(float(totals["kills"]),float(totals["deaths"]))],["RATING",Stats.ratio(float(totals["rating_sum"]),float(totals["matches"]))],["HS%",Stats.percent(float(totals["headshots"]),float(totals["kills"]))]]:
+		small.add_child(ui._label("%s  %s" % [ui._t(spec[0]),spec[1]],12,Design.WHITE,false))
+	var medical := Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")
+	if not medical.is_empty():
+		var injury: Label = ui._label(medical,12,Design.RED,true)
+		injury.name = "DashboardInjuryStatus"
+		injury.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		identity_box.add_child(injury)
+	var card := Design.column(strip,1.0)
+	card.add_theme_constant_override("separation", 3)
+	card.name = "CyberToday"
+	var clock: Label = ui._label(Clock.stamp(c),11,Design.MUTED,false)
+	clock.name = "CyberTodayStamp"
+	card.add_child(clock)
+	var calendar := Clock.state(c)
+	Design.meter(ui,card,"ENERGY",float(calendar["energy"]),Design.CYAN)
+	card.get_child(-1).name = "CyberTodayEnergy"
+	Design.meter(ui,card,"FATIGUE",float(FormModel.ensure(c)["fatigue"]),Design.VIOLET)
+	card.get_child(-1).name = "CyberTodayFatigue"
+	var recovery: Label = ui._label("%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)),ui._t("MATCHES WITHOUT BREAK"),int(calendar["matches_since_break"]),Clock.MAX_STRAIGHT_MATCHES],11,Design.MUTED,false)
+	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	recovery.name = "CyberTodayRecovery"
+	card.add_child(recovery)
+	var buttons := HFlowContainer.new()
+	card.add_child(buttons)
+	var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),false)
+	rest.name = "CyberTodayRest"
+	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
+	rest.custom_minimum_size.y = 25
+	buttons.add_child(rest)
+	var sleep: Button = ui._button("END DAY / SLEEP",Callable(ui,"_calendar_sleep"),false)
+	sleep.name = "CyberTodaySleep"
+	sleep.disabled = ui.match_busy or ui.activity_busy
+	sleep.custom_minimum_size.y = 25
+	buttons.add_child(sleep)
+
+static func hub_metric(ui, parent: Control, heading: String, value: String, tint: Color) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Color("#102334"),Color("#25465d"),9))
+	parent.add_child(frame)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	frame.add_child(box)
+	var label: Label = ui._label(heading,12,Design.MUTED,false)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(label)
+	var number: Label = ui._label(value,30,tint,true)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(number)
+
+static func hub_card(ui, parent: Control, heading: String) -> VBoxContainer:
+	var body: VBoxContainer = ui._card(parent, heading, "", 0)
+	var frame := body.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel", Design.BaseUI.surface(Color("#0e1b29"), Color("#264660"), 12))
+	body.add_theme_constant_override("separation", 5)
+	var padding := body.get_parent() as MarginContainer
+	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_" + edge, 8)
+	if body.get_child_count()>0:
+		var heading_label := body.get_child(0) as Label
+		heading_label.add_theme_color_override("font_color", Color("#d9f4ff"))
+	return body
+
+static func hub_text(ui, en: String, ru: String) -> String:
+	return ru if ui.ui_language == "ru" else en
+
+static func hub_overview(ui, parent: Control, width: float) -> void:
+	var c: Dictionary = ui.career
+	var wide := width >= 980.0
+	var layout := Design.row(parent, wide, 10)
+	layout.name = "CareerHubColumns"
+	var left := Design.column(layout, 1.0)
+	var middle := Design.column(layout, 1.0)
+	var right := Design.column(layout, 1.18)
+	var events := hub_card(ui, left, hub_text(ui,"UPCOMING PLAN","БЛИЖАЙШИЙ ПЛАН"))
+	events.name = "CareerHubPlan"
+	var day := int(c.get("day", 1))
+	for offset in range(3):
+		var p := Planner.plan(c, day + offset)
+		var items: PackedStringArray = []
+		for focus in p["training"]:
+			items.append(ui._t(str(focus)))
+		if int(p["matches"]) > 0: items.append("FACEIT ×%d" % int(p["matches"]))
+		if int(p["dm_minutes"]) > 0: items.append("DM · %d min" % int(p["dm_minutes"]))
+		if int(p["aim_duels"]) > 0: items.append("AIM Hub ×%d" % int(p["aim_duels"]))
+		if items.is_empty(): items.append(hub_text(ui,"Free day","Свободный день"))
+		var title_text := Clock.date_text(day + offset) + "\n" + " · ".join(items)
+		var edit: Button = ui._button(title_text, Callable(ui,"_select_planner_day").bind(day + offset), false)
+		edit.name = "CareerHubPlanDay%d" % offset
+		edit.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		edit.custom_minimum_size.y = 60 if ui.get_viewport_rect().size.y >= 820 else 49
+		edit.tooltip_text = hub_text(ui,"Edit plan","Изменить план") + " · " + title_text
+		edit.add_theme_font_size_override("font_size",14)
+		events.add_child(edit)
+
+	var quick := hub_card(ui, left, hub_text(ui,"QUICK ACTIONS","БЫСТРЫЕ ДЕЙСТВИЯ"))
+	var actions := HFlowContainer.new()
+	quick.add_child(actions)
+	jump(ui, actions, "TRAINING", "TRAINING", true)
+	jump(ui, actions, "FACEIT", "FACEIT")
+	jump(ui, actions, "CYBERSHOKE", "CYBERSHOKE")
+	jump(ui, actions, "AIM HUB", "AIM")
+	for button in actions.get_children():
+		button.custom_minimum_size.y = 26
+	var month := hub_card(ui, middle, hub_text(ui,"CALENDAR","КАЛЕНДАРЬ"))
+	month.name = "CareerHubMonth"
+	var current := Time.get_datetime_dict_from_unix_time(Clock.EPOCH + (day - 1) * 86400)
+	var shift := clampi(int(ui.get_meta("career_hub_month_shift",0)), -120, 120)
+	var index := int(current["year"]) * 12 + int(current["month"]) - 1 + shift
+	var now := {"year":floori(float(index)/12.0),"month":posmod(index,12)+1}
+	var months := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] if ui.ui_language == "ru" else ["January","February","March","April","May","June","July","August","September","October","November","December"]
+	var month_header := Design.row(month,true,4)
+	var previous: Button = ui._button("‹", func(): hub_month_shift(ui, -1), false)
+	previous.custom_minimum_size = Vector2(30,26)
+	month_header.add_child(previous)
+	var title: Label = ui._label("%s %d" % [months[int(now["month"]) - 1],int(now["year"])], 18, Design.WHITE, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	month_header.add_child(title)
+	var next: Button = ui._button("›", func(): hub_month_shift(ui, 1), false)
+	next.custom_minimum_size = Vector2(30,26)
+	month_header.add_child(next)
+	var first := Time.get_unix_time_from_datetime_dict({"year":now["year"],"month":now["month"],"day":1,"hour":0,"minute":0,"second":0})
+	var start := int((first - Clock.EPOCH) / 86400) + 1
+	var offset := (int(Time.get_datetime_dict_from_unix_time(first)["weekday"]) + 6) % 7
+	var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language == "ru" else ["Mo","Tu","We","Th","Fr","Sa","Su"]
+	var names := Design.row(month, true, 3)
+	for name_text in weekdays:
+		var label: Label = ui._label(name_text, 11, Design.MUTED, false)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		names.add_child(label)
+	var weeks := 4
+	while int(Time.get_datetime_dict_from_unix_time(first + (weeks * 7 - offset) * 86400)["month"]) == int(now["month"]): weeks += 1
+	for week in range(weeks):
+		var row := Design.row(month, true, 3)
+		for weekday in range(7):
+			var cell_day := start + week * 7 + weekday - offset
+			var date := Time.get_datetime_dict_from_unix_time(Clock.EPOCH + (cell_day - 1) * 86400)
+			var in_month := int(date["month"]) == int(now["month"])
+			var b: Button = ui._button(str(date["day"]) if in_month else "", Callable(ui,"_select_planner_day").bind(cell_day), cell_day == day)
+			b.name = "CareerHubDate%d" % cell_day
+			b.custom_minimum_size = Vector2(24, 27 if ui.get_viewport_rect().size.y >= 820 else 24)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.disabled = not in_month or cell_day < day
+			if in_month and cell_day >= day:
+				var plan := Planner.plan(c,cell_day)
+				b.tooltip_text = Clock.date_text(cell_day) + " · FACEIT ×%d · %s ×%d" % [int(plan["matches"]),ui._t("TRAINING"),plan["training"].size()]
+				if cell_day != day and Planner.state(c)["dates"].has(str(cell_day)):
+					b.add_theme_color_override("font_color",Design.CYAN)
+			row.add_child(b)
+	var journal := hub_card(ui, middle, hub_text(ui,"TODAY'S ACTIVITY","СОБЫТИЯ ДНЯ"))
+	var count := 0
+	for entry in Clock.state(c)["history"]:
+		if not entry is Dictionary or int(entry.get("day",0)) != day: continue
+		var label: Label = ui._label("%s · %s" % [str(entry.get("start","")),ui._t(str(entry.get("activity","")))],12,Design.WHITE,false)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		journal.add_child(label)
+		count += 1
+		if count >= 3: break
+	if count == 0: journal.add_child(ui._label(hub_text(ui,"No completed activities","Пока нет завершённых действий"),12,Design.MUTED,false))
+	var form := hub_card(ui, right, hub_text(ui,"PLAYER FORM","ФОРМА ИГРОКА"))
+	var f := FormModel.ensure(c)
+	Design.meter(ui, form, "FORM", float(f["form"]), Design.CYAN)
+	Design.meter(ui, form, "CONFIDENCE", float(f["confidence"]), Design.VIOLET)
+	if ui.get_viewport_rect().size.y >= 820:
+		form.add_child(ui._label(hub_text(ui,"Elo trend","ДИНАМИКА ELO"),11,Design.MUTED,false))
+		var graph := Graph.new()
+		graph.language = str(ui.ui_language)
+		form.add_child(graph)
+		graph.custom_minimum_size.y = 90
+		graph.set_values(c.get("match_archive", []))
+	results(ui, right, 3 if ui.get_viewport_rect().size.y >= 820 else 2)
+	var mail := hub_card(ui, right, hub_text(ui,"NOTIFICATIONS","УВЕДОМЛЕНИЯ") + " · %d" % Mail.unread(c))
+	mail.name = "CareerHubMail"
+	var shown := 0
+	for message in Mail.state(c)["messages"]:
+		if not message is Dictionary or bool(message.get("archived",false)): continue
+		var line: Label = ui._label(("●  " if not bool(message.get("read",false)) else "○  ") + MailUI.subject(ui,message),12,Design.CYAN if not bool(message.get("read",false)) else Design.MUTED,false)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mail.add_child(line)
+		shown += 1
+		if shown >= 2: break
+	if shown == 0: mail.add_child(ui._label(hub_text(ui,"No notifications","Нет уведомлений"),12,Design.MUTED,false))
+	jump(ui, mail, "INBOX", "INBOX")
+
+static func hub_month_shift(ui, delta: int) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	ui.set_meta("career_hub_month_shift", clampi(int(ui.get_meta("career_hub_month_shift",0))+delta,-120,120))
+	ui._show_page("OVERVIEW")
 
 static func career_snapshot(ui, parent: Control, wide: bool) -> void:
 	var c: Dictionary = ui.career
@@ -223,7 +418,7 @@ static func today(ui, parent: Control) -> void:
 
 static func _clock_revision(ui) -> int:
 	var c: Dictionary = ui.career
-	return hash([c.get("day"),c.get("elo"),c.get("stats_totals",{}),c.get("match_archive",[]).size(),Ledger.state(c).get("matches",0),Ledger.status(c),DynamicCareer.state(c),Clock.state(c).get("history",[]),FormModel.ensure(c),Attributes.ensure(c),Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")])
+	return hash([c.get("day"),c.get("elo"),c.get("stats_totals",{}),c.get("match_archive",[]).size(),Ledger.state(c).get("matches",0),Ledger.status(c),Mail.state(c).get("serial",0),Mail.unread(c),Planner.state(c).get("dates",{}),DynamicCareer.state(c),Clock.state(c).get("history",[]),FormModel.ensure(c),Attributes.ensure(c),Injuries.describe(c,int(c.get("day",1)),ui.ui_language=="ru")])
 
 static func _meter_value(root: Control, key: String, value: float) -> void:
 	var row := root.find_child(key,true,false) as HBoxContainer
@@ -269,11 +464,11 @@ static func refresh_clock_page(ui) -> bool:
 	if tabs.current_tab==2: refresh_live(ui)
 	return true
 
-static func results(ui, parent: Control) -> void:
-	var card := Design.accent_card(ui,parent,"RECENT RESULTS","",Design.PINK)
+static func results(ui, parent: Control, limit: int = 5) -> void:
+	var card := hub_card(ui,parent,"RECENT RESULTS")
 	card.name = "CyberRecentResults"
 	var history: Array = ui.career.get("match_archive",[])
-	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
+	for i in range(history.size()-1,maxi(-1,history.size()-limit-1),-1):
 		if not history[i] is Dictionary:
 			continue
 		var m: Dictionary = history[i]
