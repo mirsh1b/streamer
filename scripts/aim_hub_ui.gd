@@ -209,8 +209,20 @@ static func line(parent: Control, left: String, right: String, tint: Color = WHI
 	r.add_child(b)
 
 static func heading(parent: Control, title: String, subtitle: String) -> void:
-	parent.add_child(strong_label(title,24,WHITE,true))
-	parent.add_child(label(subtitle, 13, MUTED, true))
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation",10)
+	parent.add_child(strip)
+	var rail := ColorRect.new()
+	rail.color=ORANGE
+	rail.custom_minimum_size.x=5
+	rail.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	strip.add_child(rail)
+	var copy := column(strip,2)
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.add_child(strong_label(title,28,WHITE,true))
+	copy.add_child(label(subtitle,13,MUTED,true))
+	var line := HSeparator.new()
+	parent.add_child(line)
 
 static func avatar(parent: Control, ui, id: String, size_value: int = UISizes.LIST_AVATAR) -> void:
 	parent.add_child(Assets.view(Assets.account_avatar(ui.career, id), Vector2(size_value, size_value)))
