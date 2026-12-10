@@ -494,7 +494,7 @@ func _boost() -> void:
 			var candidates:=Service.helper_candidates(c)
 			for helper in candidates:
 				if helper in host.party_ids: continue
-				_button(box,trn("Предложить договор: %s","Offer contract: %s")%Data.alias(str(helper)),_service_action.bind("invite_duo",str(helper)))
+				_button(box,trn("Предложить договор: %s","Offer contract: %s")%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("invite_duo",str(helper)))
 			if candidates.is_empty() and host.party_ids.is_empty():
 				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
 		var status := str(p.get("status",""))

@@ -218,11 +218,20 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				if map_name=="AUTO":
 					map_name = str(Attributes.MAPS[rng.randi_range(0,Attributes.MAPS.size()-1)])
 				var lobby: Dictionary = {}
+				var party: Array=[]
+				var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
+				var helper:=str(contract.get("helper_account",""))
+				if not helper.is_empty() and Accounts.active_id(c)==str(contract.get("slot","")):
+					if Rules.available(c,helper,day,minute) and Rules.request_party(c,helper,true,World.live_ids(c).has(Accounts.owner_id(helper)),false)=="PARTY INVITATION ACCEPTED":
+						party=[helper]
+					else:
+						await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
+						return "WAIT"
 				var social := Rules.social(c)
 				var previous_hour := int(social["queue_hour"])
 				social["queue_hour"] = floori(float(minute)/60.0)
 				for radius in Rules.search_ranges(c):
-					lobby = World.search_shared(c,[],map_name,seed_value,int(radius))
+					lobby = World.search_shared(c,party,map_name,seed_value,int(radius))
 					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5:
 						break
 				social["queue_hour"] = previous_hour

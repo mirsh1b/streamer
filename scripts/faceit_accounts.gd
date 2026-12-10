@@ -519,7 +519,7 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		var helper:=str(active.get("helper",""))
 		if not helper.is_empty():
 			if moderation.banned(c,helper,day) or service.worker_tier(c,owner(c,helper))=="T1": return {}
-			view["darknet_duo_partner"]=helper
+			view["darknet_duo_partner"]=str(active.get("helper_account",helper))
 	return view
 
 static func primary_profile(p: Dictionary) -> Dictionary:
@@ -550,7 +550,12 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	if not contract.is_empty():
 		var loan := npc_profile(c,str(contract["slot"]))
 		if not loan.is_empty(): return loan
-	if c.get("darknet_service",{}).get("npc_helpers",{}).has(str(p["id"])):
+	var services: Dictionary=c.get("darknet_service",{})
+	var helper_lead:=str(services.get("npc_helpers",{}).get(str(p["id"]),""))
+	if not helper_lead.is_empty():
+		var pair: Dictionary=services.get("npc_active",{}).get(helper_lead,{})
+		var slot:=str(pair.get("helper_account",p["id"]))
+		if slot!=str(p["id"]): return npc_profile(c,slot)
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var alternatives: Array = by_owner.get(p["id"], []).filter(func(a):return not bool(a.get("darknet_contract",false)))
 	if alternatives.is_empty():

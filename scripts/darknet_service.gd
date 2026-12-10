@@ -247,12 +247,16 @@ static func helper_candidates(c: Dictionary,limit: int=6) -> Array:
 	var minute:=int(c.get("calendar",{}).get("minute",1140))
 	var elo:=int(c.get("elo",650))
 	for p in c.get("faceit_players",[]):
-		var id:=str(p.get("id",""))
-		if absi(int(p.get("elo",650))-elo)>Duo.MAX_GAP: continue
-		if not _can_offer_helper(c,id) or not bool(rules.available(c,id,day,minute)) or not bool(rules.can_message(c,id)): continue
+		var owner:=str(p.get("id",""))
+		if not worker_allowed(c,p,day): continue
+		var id:=helper_slot(c,owner,elo)
+		if id.is_empty() or not _can_offer_helper(c,id) or not bool(rules.available(c,id,day,minute)) or not bool(rules.can_message(c,id)): continue
 		result.append(id)
 	var totals:=state(c)
-	result.sort_custom(func(a,b):return rating(totals,str(a))>rating(totals,str(b)) if rating(totals,str(a))!=rating(totals,str(b)) else str(a)<str(b))
+	result.sort_custom(func(a,b):
+		var ar:=rating(totals,Accounts.owner_id(str(a)))
+		var br:=rating(totals,Accounts.owner_id(str(b)))
+		return ar>br if ar!=br else str(a)<str(b))
 	return result.slice(0,limit)
 
 static func invite_helper(c: Dictionary,id: String) -> bool:
@@ -474,6 +478,26 @@ static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -
 		return true
 	return false
 
+# A high-skilled worker may already own a lower-rated alternative account.
+# Choose one real, unlocked account at assignment; no account is generated.
+static func helper_slot(c: Dictionary,owner: String,elo: int) -> String:
+	var p:=Trade.person(c,owner)
+	if p.is_empty() or bool(p.get("faceit_no_account",false)): return ""
+	var lots: Dictionary=Trade.state(c)["listings"]
+	var best:=""
+	var gap:=Duo.MAX_GAP+1
+	var primary_gap:=absi(int(p.get("elo",650))-elo)
+	if not bool(p.get("locked",false)) and primary_gap<gap and not lots.has(str(p.get("faceit_account_uid","faceit_primary_"+owner))):
+		best=owner
+		gap=primary_gap
+	for a in Accounts.aliases_for(c,owner):
+		if bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)) or lots.has(str(a.get("account_uid",a["id"]))): continue
+		var distance:=absi(int(a.get("elo",650))-elo)
+		if distance<gap:
+			best=str(a["id"])
+			gap=distance
+	return best
+
 static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int) -> bool:
 	if helper.is_empty() or helper in [executor,str(offer["client"]),"you"]: return false
 	var s:=state(c)
@@ -485,7 +509,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	# Low-rated acquaintances may help only on exceptional weeks as well.
 	if int(p.get("elo",650))<1500 and not worker_allowed(c,p,day): return false
 	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
-	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or absi(int(p["elo"])-int(offer["start"]))>Duo.MAX_GAP: return false
+	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
 	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
 	var parties=load("res://scripts/npc_parties.gd")
 	var bond: Dictionary=parties.bond(lead,p)
@@ -520,8 +544,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 	# The cheap rating check avoids full relationship evaluation for the roster.
 	for w in workers:
 		var helper:=str(w["id"])
-		if known.has(helper) or absi(int(w.get("elo",100000))-int(offer["start"]))>Duo.MAX_GAP: continue
-		if not bool(w.get("worker",false)): continue
+		if known.has(helper) or not bool(w.get("worker",false)): continue
 		if helper_allowed(c,offer,executor,helper,day): return helper
 	return ""
 
@@ -549,7 +572,8 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var advertised:=public_worker(c,person,int(person.get("elo",650)))
 	var negotiated:=Policy.quote(base,int(advertised["tariff"]))
 	if negotiated>cost: return false
-	if not helper.is_empty() and negotiated-Trade.fee(negotiated)<2: return false
+	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
+	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty()): return false
 	var refund:=cost-negotiated
 	var return_meta: Dictionary={}
 	if client=="you":
@@ -576,6 +600,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["tariff_percent"]=advertised["tariff"]
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["helper"]=helper
+	active["helper_account"]=partner_slot
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
 	if not helper.is_empty(): s["npc_helpers"][helper]=executor
@@ -604,7 +629,7 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	if active.is_empty() or active["slot"]!=record["id"] or active["uid"]!=record.get("account_uid"): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
-	if not helper.is_empty() and not Duo.played(result,str(record["id"]),helper): return
+	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
 	if Terms.record(active,match_id,delta,int(record["elo"]),day,MIN_MAPS) and str(active["client"])=="you":
 		var rows: Array=record.get("history",[])
 		if not rows.is_empty() and str(rows[-1].get("profile_match_id",""))==match_id:

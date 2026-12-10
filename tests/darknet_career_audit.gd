@@ -77,7 +77,7 @@ func _run()->void:
 			var p:=Service.progress(c)
 			if p["status"] in ["READY","EXPIRED","BANNED","INELIGIBLE"]:
 				assert(Service.close(c,p["status"]=="READY"))
-		if Service.state(c)["active"].is_empty() and Service.customer_order(c).is_empty() and purchased==0 and int(c["pro_career"]["balance"])>=Service.price(int(c["elo"]),mini(5000,int(c["elo"])+75)):
+		if Service.state(c)["active"].is_empty() and Service.customer_order(c).is_empty() and customer_maps==0 and purchased==customer_closed and purchased<3 and int(c["pro_career"]["balance"])>=Service.price(int(c["elo"]),mini(5000,int(c["elo"])+75)):
 			purchase_attempts+=1
 			if Service.customer_action(c,"post",initial_uid,mini(5000,int(c["elo"])+75),_persist):
 				purchased+=1
@@ -85,7 +85,10 @@ func _run()->void:
 		if Service.state(c)["active"].is_empty() and Service.customer_order(c).is_empty():
 			var jobs:=Service.offers(c)
 			var estimate:=Balance.skill_elo(float(c["skill"]))
-			jobs.sort_custom(func(a,b):return (estimate-int(a["target"]) if a["kind"]=="BOOST" else int(a["target"])-estimate)>(estimate-int(b["target"]) if b["kind"]=="BOOST" else int(b["target"])-estimate))
+			# Test boost before deboost so both sides of the feature are exercised.
+			jobs.sort_custom(func(a,b):
+				if a["kind"]!=b["kind"]: return a["kind"]=="BOOST"
+				return (estimate-int(a["target"]) if a["kind"]=="BOOST" else int(a["target"])-estimate)>(estimate-int(b["target"]) if b["kind"]=="BOOST" else int(b["target"])-estimate))
 			for job in jobs:
 				if not Service.accept(c,str(job["id"])): continue
 				accepted+=1
@@ -160,7 +163,7 @@ func _customer_map(c: Dictionary,order: Dictionary,day: int) -> bool:
 		pool.append(view)
 	if lead.is_empty(): return false
 	var group: Array=[lead]
-	var helper:=str(order.get("helper",""))
+	var helper:=str(order.get("helper_account",order.get("helper","")))
 	if not helper.is_empty():
 		var pair:=Duo.pair(pool.filter(func(p):return str(p["id"]) in [str(order["slot"]),helper]))
 		if pair.is_empty(): return false
