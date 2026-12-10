@@ -24,6 +24,9 @@ var _pending_social_path := ""
 # Accessed only by the serialized disk writer (explicit writes join first).
 # Never trust size or mtime: compare the full digest with previously parsed bytes.
 var _verified_primary_digests: Dictionary = {}
+# Only the completed world prehistory is immutable. Never share live profiles,
+# match ledgers, social state or any other mutable career branch with the writer.
+var _frozen_prehistory: Dictionary = {}
 
 
 func _read(path: String) -> Dictionary:
@@ -108,7 +111,9 @@ func load_career() -> Dictionary:
 			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total):
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
-	return _with_defaults(parsed)
+	var restored := _with_defaults(parsed)
+	_prepare_prehistory(restored)
+	return restored
 
 
 func _backup_before_faceit_v5(path: String) -> bool:
@@ -204,6 +209,56 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	return true
 
 
+# Freeze the completed historical archive once on the main thread. All nested
+# containers become read-only; scalar and packed values retain value semantics.
+# Collect first, so an unexpected mutable Variant in a legacy archive falls
+# back to the ordinary deep copy without partially freezing the source.
+func _collect_prehistory_containers(value: Variant, containers: Array, depth: int) -> bool:
+	if depth>32: return false
+	containers.append(value)
+	if value is Dictionary:
+		for key in value:
+			if not key is String and not key is int: return false
+			var child: Variant = value[key]
+			if child is Dictionary or child is Array:
+				if not _collect_prehistory_containers(child,containers,depth+1): return false
+			elif typeof(child)>TYPE_STRING: return false
+	else:
+		for child in value:
+			if child is Dictionary or child is Array:
+				if not _collect_prehistory_containers(child,containers,depth+1): return false
+			elif typeof(child)>TYPE_STRING: return false
+	return true
+
+func _prepare_prehistory(career: Dictionary) -> void:
+	var archive: Variant = career.get("world_prehistory",{})
+	if not archive is Dictionary or archive.is_empty():
+		_frozen_prehistory = {}
+		return
+	if is_same(archive,_frozen_prehistory): return
+	_frozen_prehistory = {}
+	# Only the complete archive is write-once. Unknown/partial formats remain
+	# on the existing deep-snapshot path.
+	var count: Variant = archive.get("match_count",-1)
+	if not (count is int or count is float) or not is_finite(float(count)): return
+	if not archive.get("maps") is Array or float(count)!=float(archive["maps"].size()): return
+	var containers: Array = []
+	if not _collect_prehistory_containers(archive,containers,0): return
+	for container in containers:
+		container.make_read_only()
+	_frozen_prehistory = archive
+
+func _career_snapshot(career: Dictionary) -> Dictionary:
+	_prepare_prehistory(career)
+	if _frozen_prehistory.is_empty(): return career.duplicate(true)
+	# A shallow root copy retains key order. Detach just the frozen archive
+	# before deep-copying the rest, then restore the exact original bytes.
+	var snapshot := career.duplicate()
+	snapshot["world_prehistory"] = {}
+	snapshot = snapshot.duplicate(true)
+	snapshot["world_prehistory"] = _frozen_prehistory
+	return snapshot
+
 # Nonblocking periodic save; explicit saves and slot changes still join first.
 # There is at most one writer and a busy writer never queues stale snapshots.
 func queue_autosave(career: Dictionary) -> bool:
@@ -212,7 +267,7 @@ func queue_autosave(career: Dictionary) -> bool:
 	_finish_autosave(false)
 	if _autosave_thread.is_started() or (has_save_failure() and not retry_due()):
 		return false
-	return _start_autosave(save_path,career.duplicate(true))
+	return _start_autosave(save_path,_career_snapshot(career))
 
 # Social clicks must not wait for disk I/O. Keep only the newest owned
 # snapshot while a write is in flight; slot switches and explicit saves drain it.
@@ -220,7 +275,7 @@ func queue_social_save(career: Dictionary) -> bool:
 	if not _readable(career):
 		return false
 	_finish_autosave(false)
-	var snapshot: Dictionary = career.duplicate(true)
+	var snapshot: Dictionary = _career_snapshot(career)
 	if _autosave_thread.is_started():
 		_pending_social_snapshot = snapshot
 		_pending_social_path = save_path
@@ -405,6 +460,7 @@ func open_slot(slot: int) -> bool:
 		return false
 	if _read(slot_path(slot)).is_empty() and not repair_slot(slot):
 		push_warning("Save recovery could not write primary; using backup.")
+	_frozen_prehistory = {}
 	active_slot = slot
 	save_path = slot_path(slot)
 	return true
@@ -488,6 +544,7 @@ func delete_slot(slot: int) -> bool:
 
 
 func leave_slot() -> void:
+	_frozen_prehistory = {}
 	_finish_autosave(true)
 	active_slot = 0
 	save_path = SAVE_PATH

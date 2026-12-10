@@ -37,6 +37,13 @@ var enemy_elo := 650
 var finished := false
 # Diagnostic switch; production matches always use the exact power cache.
 var power_cache_enabled := true
+# Match-owned, immutable inputs only. Per-round morale, form and gear stay live.
+var match_constants_enabled := true
+const WEAPON_POWER := {"PISTOL":0.0,"SMG":9.0,"RIFLE":19.0,"AWP":23.0}
+const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
+var _power_prefixes: Array[Dictionary] = []
+var _leader_bonuses: Array[float] = []
+var _ct_familiarity: Array[float] = []
 const ROUND_BALANCE_VERSION := 2
 var round_balance_model := ROUND_BALANCE_VERSION
 var pair_scores: Array = []
@@ -206,6 +213,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	result["round_balance_model"] = round_balance_model
+	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
 		result["role_advantage_ct"] = RoleSystem.team_power(lobby["ours"],lobby["role_plan_ours"],true)-RoleSystem.team_power(lobby["theirs"],lobby["role_plan_theirs"],false)
@@ -301,18 +309,46 @@ func _buy(i: int, mode: String, pistol: bool, ct: bool) -> Dictionary:
 				p["kit"] = _spend(p, 400)
 	return {"player": i, "weapon": p["weapon"], "armor": p["armor"], "utility": p["utility"], "kit": p["kit"], "cash_before": before, "spent": before - int(p["money"]), "cash_after_buy": p["money"]}
 
+# Refresh on every start_match, including reuse of an engine and save replay.
+func _reset_match_constants() -> void:
+	_power_prefixes.clear()
+	_leader_bonuses = [0.0,0.0]
+	_ct_familiarity.clear()
+	for i in range(10):
+		_power_prefixes.append({})
+		var row: Dictionary = result["scoreboard"][i]
+		var role := str(row["role"])
+		var ct_pos := str(row.get("ct_position",""))
+		_ct_familiarity.append(0.0 if ct_pos.is_empty() else (2.0 if ct_pos==RoleSystem.preferred_ct(str(result["map"]),role) else -1.0))
+		if role=="IGL":
+			_leader_bonuses[int(i>=5)] = float(players[i]["role_skill"])*0.03 + float(players[i]["development"]["attributes"]["game_sense"])*0.03
+
+# Preserve the original left-to-right float arithmetic. Only the prefix is
+# invariant between rounds; form, equipment utility, morale and cohesion are not.
+func _power_prefix(i: int, step: int, ct: bool, weapon: String) -> float:
+	var code := int(WEAPON_KEYS.get(weapon,-1))
+	var key := code*4+int(ct)*2+int(step>=4)
+	var cached: Dictionary = _power_prefixes[i]
+	if match_constants_enabled and code>=0 and cached.has(key):
+		return float(cached[key])
+	var data: Dictionary = players[i]["development"]
+	var a: Dictionary = data["attributes"]
+	var mechanics: float = MatchPerformanceModel.mechanical(a,weapon)
+	var mental: float = MatchPerformanceModel.decision(a,step,ct)
+	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(),34.0))
+	var value := 25.0 + mechanics * (0.53/0.55) + mental + map_skill * 0.08
+	if match_constants_enabled and code>=0: cached[key] = value
+	return value
+
 func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	var p: Dictionary = players[i]
 	var side_index := 0 if i < 5 else 1
 	var role: String = result["scoreboard"][i]["role"]
-	var weapon_power: float = {"PISTOL": 0.0, "SMG": 9.0, "RIFLE": 19.0, "AWP": 23.0}.get(p["weapon"], 0.0)
+	var weapon_power: float = WEAPON_POWER.get(p["weapon"], 0.0)
 	weapon_power += CSMeta.offset(meta_snapshot,"weapon",str(p["weapon"]))
 	var data: Dictionary = p["development"]
 	var a: Dictionary = data["attributes"]
-	var mechanics: float = MatchPerformanceModel.mechanical(a,str(p["weapon"]))
-	var mental: float = MatchPerformanceModel.decision(a,step,ct)
-	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(), 34.0))
-	var value: float = 25.0 + mechanics * (0.53/0.55) + mental + map_skill * 0.08 + float(p["form"]) + float(p["match_variation"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
+	var value: float = _power_prefix(i,step,ct,str(p["weapon"])) + float(p["form"]) + float(p["match_variation"]) + float(p["condition_power"]) + weapon_power + morale[side_index] + cohesion[side_index] * 5.0
 	value += MatchPerformanceModel.style_power(str(p["playing_style"]),step,str(p["weapon"]))
 	value += 5.0 if p["armor"] else 0.0
 	value += float(p["utility"]) * 2.0
@@ -322,16 +358,17 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	value += (2.0 + mastery * 0.04 + (float(a["reaction"]) + float(a["positioning"])) * 0.05) if role == "AWP" and p["weapon"] == "AWP" else 0.0
 	value += (mastery * 0.035 + float(a["spray"]) * 0.05) if role == "RIFLER" and p["weapon"] == "RIFLE" else 0.0
 	value += (mastery * 0.02 + float(a["utility"]) * 0.05) if role == "SUPPORT" and int(p["utility"]) > 0 else 0.0
-	var leader_bonus := 0.0
-	for member in range(side_index*5,side_index*5+5):
-		if result["scoreboard"][member]["role"]=="IGL":
-			leader_bonus = float(players[member]["role_skill"])*0.03 + float(players[member]["development"]["attributes"]["game_sense"])*0.03
+	var leader_bonus := _leader_bonuses[side_index] if match_constants_enabled else 0.0
+	if not match_constants_enabled:
+		for member in range(side_index*5,side_index*5+5):
+			if result["scoreboard"][member]["role"]=="IGL":
+				leader_bonus = float(players[member]["role_skill"])*0.03 + float(players[member]["development"]["attributes"]["game_sense"])*0.03
 	value += leader_bonus
 	var ct_pos := str(result["scoreboard"][i].get("ct_position",""))
 	if ct and not ct_pos.is_empty():
 		# Keep a modest familiarity bonus; weapon and round phase decide the
 		# situational advantage. T-side roles keep their existing mechanics.
-		value += 2.0 if ct_pos == RoleSystem.preferred_ct(str(result["map"]),role) else -1.0
+		value += _ct_familiarity[i] if match_constants_enabled else (2.0 if ct_pos == RoleSystem.preferred_ct(str(result["map"]),role) else -1.0)
 		value += CTPositions.power(str(p["ct_type"]),step,str(p["weapon"]),true)
 	value += float(MAP_BONUS.get(str(result["map"]).to_upper(), 0.0)) if ct else 0.0
 	if int(meta_snapshot.get("serial",0))>0:

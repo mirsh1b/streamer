@@ -254,9 +254,12 @@ func engine(game: Dictionary) -> Simulator:
 	var id := str(game["id"])
 	if not simulators.has(id):
 		var match_engine := Simulator.new()
-		var frozen: Dictionary = game["lobby"].duplicate(true)
-		# Older saved rooms must replay with the rules in effect at creation.
-		if not frozen.has("round_balance_model"): frozen["round_balance_model"] = 1
+		var frozen: Dictionary = game["lobby"]
+		# start_match owns the deep snapshot; only copy the root when adding the
+		# legacy balance version. Never mutate the persisted lobby during replay.
+		if not frozen.has("round_balance_model"):
+			frozen = frozen.duplicate()
+			frozen["round_balance_model"] = 1
 		match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
 		for i in range(int(game["rounds"])):
 			if match_engine.finished:
@@ -277,6 +280,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		await ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440,tree)
 	else:
 		ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
+	var slice_started := Time.get_ticks_usec()
 	while elapsed < maxi(0, minutes):
 		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))
 		s["carry"] = int(s["carry"]) + step
@@ -287,6 +291,9 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var active: Array = s["active"]
 		var recent: Array = s["recent"]
 		for game in active.duplicate():
+			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+				await tree.process_frame
+				slice_started = Time.get_ticks_usec()
 			var match_engine := engine(game)
 			if not match_engine.finished:
 				match_engine.play_round()
