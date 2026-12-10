@@ -37,7 +37,7 @@ func measure(star: float, enemy: float, role: String, signature: String, games: 
 		ours.append(profile("audit_a%d"%i,star if i==0 else enemy,player_role))
 		theirs.append(profile("audit_b%d"%i,enemy,ROLE_ORDER[i]))
 	if not signature.is_empty():
-		ours[0]["development"]["signature_style"] = signature
+		ours[0]["development"]["playing_style"] = P.playing_style({"signature_style":signature},role)
 	var jobs: Array = []
 	for seed in range(games):
 		jobs.append(Batch.job(ours,theirs,"MIRAGE",910000+seed))

@@ -24,11 +24,13 @@ static func bonus(value: String) -> float:
 	return float(BONUS.get(value,0.0))
 
 static func eligible(p: Dictionary) -> bool:
-	# Use authored generic aliases/new fictional generations, never seeded real pro handles.
-	var name := str(p.get("name","")).to_lower()
+	# Cosmetic names must not confer combat bonuses or change fictional cheat eligibility.
+	# Keep the approximate original candidate share and already active cases.
+	if protected_identity(p) or p.has("retired_day"): return false
+	if not mode(p).is_empty(): return true
 	var id := str(p.get("id",""))
 	var slot := int(p.get("population_slot",int(id.trim_prefix("npc_")) if id.trim_prefix("npc_").is_valid_int() else -1))
-	return not protected_identity(p) and not p.has("retired_day") and ((id.begins_with("npc_gen_") and p.has("debut_day")) or (slot>=350 and slot<1000 and (name.ends_with(".exe") or name.begins_with("not") or name.contains("ecohero"))))
+	return (id.begins_with("npc_gen_") and p.has("debut_day")) or (slot>=350 and slot<1000 and posmod((id+"/ac-candidate").hash(),100)<19)
 
 static func _rng(c: Dictionary, salt: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()

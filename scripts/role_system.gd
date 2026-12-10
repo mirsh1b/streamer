@@ -2,6 +2,7 @@ extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
+const RankedModel = preload("res://scripts/ranked_match_model.gd")
 const Choice = preload("res://scripts/role_choice.gd")
 const ROLES = Choice.ROLES
 const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
@@ -182,7 +183,7 @@ static func warm_cache() -> void:
 	if _cached_permutations.is_empty():
 		_permutations(ROLES, [], _cached_permutations)
 
-static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> Dictionary:
+static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}, model_version: int = RankedModel.VERSION) -> Dictionary:
 	if team.size() != 5:
 		return {}
 	warm_cache()
@@ -201,24 +202,29 @@ static func assign(team: Array, requested: String = "", insist: bool = false, ct
 		var p: Dictionary = team[i]
 		var by_role := {}
 		for role in ROLES:
-			var terms := PackedFloat64Array([float(p["role_skills"].get(role,p.get("skill",34.0)))])
+			var terms := PackedFloat64Array([RankedModel.role_score(p,role) if model_version>=RankedModel.VERSION else float(p["role_skills"].get(role,p.get("skill",34.0)))])
 			if role == p["preferred_role"]:
-				terms.append(7.0 + 8.0*_temperament(str(p["id"])))
+				if model_version>=RankedModel.VERSION:
+					terms.append(RankedModel.primary_bonus(p,role,_temperament(str(p["id"]))))
+					terms.append(RankedModel.claim_priority(p,role,team,requested))
+				else:
+					terms.append(7.0 + 8.0*_temperament(str(p["id"])))
 				if not context.is_empty() and i != own_index:
-					terms.append(float(p.get("respect",0.0))*0.26)
+					terms.append(clampf(float(p.get("respect",0.0))*0.05,0.0,5.0) if model_version>=RankedModel.VERSION else float(p.get("respect",0.0))*0.26)
 				if i != own_index:
 					if claimants.get(role,[]).size()>1:
 						# NPCs defend their main role rather than automatically
 						# yielding to a low-mastery human.
 						var stake := (7.0 if role in ["AWP","ENTRY"] else 4.0)*_temperament(str(p["id"]))
-						terms.append(stake+minf(4.0,float(p["role_matches"].get(role,0))*0.025))
-					terms.append(Negotiation.preference_weight(str(p["id"]),maxi(0,i-int(own_index>=0 and i>own_index)),context))
+						terms.append(2.0*_temperament(str(p["id"]))+minf(3.0,log(1.0+float(p["role_matches"].get(role,0)))*0.7) if model_version>=RankedModel.VERSION else stake+minf(4.0,float(p["role_matches"].get(role,0))*0.025))
+					var preference := Negotiation.preference_weight(str(p["id"]),maxi(0,i-int(own_index>=0 and i>own_index)),context)
+					terms.append(clampf(preference,-3.0,4.0) if model_version>=RankedModel.VERSION else preference)
 					if str(context.get("backed_id","")) == str(p["id"]):
 						terms.append(18.0)
 			if i==own_index and role==requested:
 				terms.append(28.0 if context.get("style", "")=="FIRM" else (8.0 if context.get("style", "")=="TEAM FIRST" else 18.0))
 				if not context.is_empty():
-					terms.append(float(p.get("respect",0.0))*0.30)
+					terms.append(clampf(float(p.get("respect",0.0))*0.05,0.0,5.0) if model_version>=RankedModel.VERSION else float(p.get("respect",0.0))*0.30)
 			by_role[role] = terms
 		scores.append(by_role)
 	for option in permutations:
@@ -310,8 +316,9 @@ static func prepare(lobby: Dictionary, requested: String = "", insist: bool = fa
 		theirs_context = auto_context(lobby["theirs"],seed_value ^ 0x7f4a7c15)
 	elif not context.is_empty():
 		theirs_context = auto_context(lobby["theirs"],int(context.get("seed",0)) ^ 0x7f4a7c15)
-	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,ours_context)
-	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name,theirs_context)
+	var model_version := clampi(int(lobby.get("round_balance_model",RankedModel.VERSION)),1,RankedModel.VERSION)
+	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,ours_context,model_version)
+	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name,theirs_context,model_version)
 	for side in ["ours","theirs"]:
 		var plan: Dictionary = lobby["role_plan_"+side]
 		for p in lobby[side]:

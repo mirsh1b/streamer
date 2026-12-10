@@ -127,10 +127,14 @@ static func _store(graph: Dictionary,a: String,b: String,v: Array,day: int) -> v
 # Expected counts per alive-teammate death opportunity, calibrated against
 # real neutral 5v5 maps. Shrink short/low-contact maps toward neutral. Winning
 # alone does not establish coordination; long maps do not farm raw assists.
-static func observed(opportunities: float,trades: float,assists: float) -> float:
+static func observed(opportunities: float,trades: float,assists: float,model_version: int = 2) -> float:
 	var denom := maxf(0.0,opportunities)+12.0
 	var trade_signal := clampf((trades-opportunities*0.035)/denom*220.0,-18.0,24.0)
-	var assist_signal := clampf((assists-opportunities*0.27)/denom*90.0,-20.0,22.0)
+	# V3 has a single joint-action opportunity; neutral rates measured on 360
+	# new-format neutral matches were 0.125-0.145 assists per opportunity.
+	# Preserve actual counts, old EWMA history and legacy calibration.
+	var expected_assists := 0.14 if model_version>=3 else 0.27
+	var assist_signal := clampf((assists-opportunities*expected_assists)/denom*90.0,-20.0,22.0)
 	return clampf(50.0+trade_signal+assist_signal,0.0,100.0)
 
 # Optional parties are less attractive for repeatedly unsuccessful pairs.
@@ -174,7 +178,7 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		var v := row(c,a,b).duplicate()
 		if v.is_empty(): v=[0,0,0,0,0,at,50.0]
 		var won := bool(result.get("won",false))==(i<5)
-		var observed_quality := observed(opportunities,trades,assists)
+		var observed_quality := observed(opportunities,trades,assists,int(result.get("round_balance_model",2)))
 		# Do not resurrect all stale coordination after a single reunion map.
 		var age := maxi(0,at-int(v[5])-30)
 		var prior := 50.0+(float(v[6])-50.0)/(1.0+float(age)/90.0)

@@ -11,6 +11,7 @@ const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
+const RankedModel = preload("res://scripts/ranked_match_model.gd")
 const Incidents = preload("res://scripts/match_incidents.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 var grief_plan: Dictionary={}
@@ -50,7 +51,7 @@ const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
 var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
-const ROUND_BALANCE_VERSION := 2
+const ROUND_BALANCE_VERSION := RankedModel.VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var overtime_rules_version := ScoreRules.CURRENT
 var pair_scores: Array = []
@@ -176,7 +177,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			temporary["communication"]=float(temporary.get("communication",34.0))*(1.0-lerpf(0.05,0.15,tilt))
 			temporary["aim"]=float(temporary.get("aim",34.0))*(1.0-0.04*tilt)
 			condition_power-=lerpf(0.05,0.12,tilt)*skill
-		var style := MatchPerformanceModel.playing_style(development,str(profile.get("preferred_role",preferred if human else role)))
+		var preferred_style_role := str(profile.get("preferred_role",preferred if human else role))
+		var style := RankedModel.style(development,preferred_style_role) if round_balance_model>=RankedModel.VERSION else MatchPerformanceModel.playing_style(development,preferred_style_role)
 		var match_variation := clampf(MatchPerformanceModel.match_variation(rng,float(development["consistency"]))*MatchPerformanceModel.style_variation(style),-42.0,42.0)
 		var row := {"dm_warmup":warmup_bonus if human else 0.0,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		row["tilt_strength"]=tilt
@@ -351,6 +353,7 @@ func _power_prefix(i: int, step: int, ct: bool, weapon: String) -> float:
 	var mental: float = MatchPerformanceModel.decision(a,step,ct)
 	var map_skill := float(data["maps"].get(str(result["map"]).to_upper(),34.0))
 	var value := 25.0 + mechanics * (0.53/0.55) + mental + map_skill * 0.08
+	if round_balance_model>=RankedModel.VERSION: value += RankedModel.execution_bonus(a,weapon)
 	if match_constants_enabled and code>=0: cached[key] = value
 	return value
 
@@ -644,6 +647,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					power_keys[i] = key
 					cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
 					contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
+					if round_balance_model>=RankedModel.VERSION: contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
 				var power := cached_powers[i]
 				if alive[side].size() == 1:
 					power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
@@ -677,30 +681,57 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		var helper := -1
 		var utility := false
 		var flash := false
-		for member in alive[attacking]:
-			var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
-			if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < (0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus)*_pair_factor(killer,int(member)):
-				helper = member
-				players[member]["utility"] -= 1
-				utility = true
-				flash = str(result["scoreboard"][member]["role"]) == "SUPPORT" or rng.randf() < 0.35
-				break
-		if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
-			var candidates: Array = alive[attacking].duplicate()
-			candidates.erase(killer)
-			var weighted := false
-			var assist_weights: Array[float]=[]
-			if chemistry_active:
-				assist_weights.resize(10)
-				assist_weights.fill(1.0)
-				for member in candidates:
-					assist_weights[int(member)]=_pair_factor(killer,int(member))
-					weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
-			helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
+		if round_balance_model>=RankedModel.VERSION:
+			# One opportunity for a joint action, not one roll per teammate.
+			var count:=0
+			var quality:=0.0
+			for member in alive[attacking]:
+				if member==killer: continue
+				count+=1
+				quality+=RankedModel.support_quality(players[int(member)]["development"]["attributes"])
+			if count>0 and rng.randf()<RankedModel.assist_chance(quality/float(count),count,cohesion[attacking],trade):
+				var candidates: Array=[]
+				var weights: Array[float]=[]
+				weights.resize(10)
+				weights.fill(0.0)
+				for member in alive[attacking]:
+					if member==killer: continue
+					var candidate:=int(member)
+					var attrs: Dictionary=players[candidate]["development"]["attributes"]
+					candidates.append(candidate)
+					weights[candidate]=RankedModel.assist_weight(attrs,int(players[candidate]["utility"]),str(result["scoreboard"][candidate]["role"]),_pair_factor(killer,candidate))
+				helper=_pick(candidates,weights)
+				var attrs: Dictionary=players[helper]["development"]["attributes"]
+				var role: String=str(result["scoreboard"][helper]["role"])
+				utility=int(players[helper]["utility"])>0 and rng.randf()<RankedModel.utility_chance(attrs,role)
+				if utility:
+					players[helper]["utility"]-=1
+					flash=rng.randf()<RankedModel.flash_chance(attrs,role)
+		else:
+			for member in alive[attacking]:
+				var support_bonus: float = 0.22+float(players[member]["role_skill"])*0.002 if result["scoreboard"][member]["role"]=="SUPPORT" else 0.0
+				if member != killer and int(players[member]["utility"]) > 0 and rng.randf() < (0.10 + float(players[member]["development"]["attributes"]["utility"]) * 0.005 + support_bonus)*_pair_factor(killer,int(member)):
+					helper = member
+					players[member]["utility"] -= 1
+					utility = true
+					flash = str(result["scoreboard"][member]["role"]) == "SUPPORT" or rng.randf() < 0.35
+					break
+			if helper == -1 and alive[attacking].size() > 1 and rng.randf() < 0.31:
+				var candidates: Array = alive[attacking].duplicate()
+				candidates.erase(killer)
+				var weighted := false
+				var assist_weights: Array[float]=[]
+				if chemistry_active:
+					assist_weights.resize(10)
+					assist_weights.fill(1.0)
+					for member in candidates:
+						assist_weights[int(member)]=_pair_factor(killer,int(member))
+						weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
+				helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
 		var assist_damage := 0
 		if helper >= 0:
 			pair_assists[_pair_index(killer,helper)]+=1
-			assist_damage = 0 if flash else rng.randi_range(22, 38)
+			assist_damage = 0 if flash else (rng.randi_range(41,65) if round_balance_model>=RankedModel.VERSION else rng.randi_range(22,38))
 			deltas[helper]["assists"] += 1
 			deltas[helper]["damage"] += assist_damage
 			_event(events, "flash" if flash else ("grenade" if utility else "assist"), helper, victim, "%s · %s on %s" % [_name(helper), "flash assist" if flash else ("utility damage" if utility else "damage assist"), _name(victim)], {"damage": assist_damage})
