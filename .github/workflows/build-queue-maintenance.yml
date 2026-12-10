@@ -2,7 +2,10 @@ name: Build queue maintenance
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-queue-maintenance.yml']
+    paths:
+      - '.github/workflows/build-queue-maintenance.yml'
+      - 'tools/coalesce_windows_queue.py'
+      - 'tools/test_coalesce_windows_queue.py'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -16,11 +19,14 @@ concurrency:
 jobs:
   prune:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Coalesce stale queued repeatable validation suites
         shell: bash
         run: |
@@ -75,4 +81,8 @@ jobs:
             fi
           done < "$RUNNER_TEMP/nr-obsolete-ids"
           echo "Obsolete queued automatic runs submitted for cancellation: $cancelled" >> "$GITHUB_STEP_SUMMARY"
-          echo "Newest ordinary queued run per workflow, explicit validation pins, manual runs and reruns retained. Windows export, Stable and launcher jobs untouched." >> "$GITHUB_STEP_SUMMARY"
+          echo "Newest ordinary queued run per workflow, explicit validation pins, manual runs and reruns retained. This validation-only pass does not touch Windows export, Stable or launcher jobs." >> "$GITHUB_STEP_SUMMARY"
+      - name: Test Windows queue policy without API mutations
+        run: python3 -m unittest discover -s tools -p test_coalesce_windows_queue.py -v
+      - name: Coalesce obsolete automatic Windows requests
+        run: python3 tools/coalesce_windows_queue.py --apply
