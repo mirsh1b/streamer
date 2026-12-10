@@ -39,9 +39,9 @@ concurrency:
 
 jobs:
   dispatch-cloud:
-    # A "both" run queues the local export directly. Cloud capacity is
-    # needed only for launching the independent cloud export.
-    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'
+    # A workflow edit or "both" run queues the local export directly.
+    # Launch the independent hosted build without blocking the local export.
+    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -168,9 +168,9 @@ jobs:
 
   export:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
+    # Workflow edits go straight to the local pool; hosted builds remain independent.
     # The local schedule and local/both manual runs share the two-PC label.
-    # All other automatic snapshots use hosted Windows.
-    runs-on: ${{ ((github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -180,14 +180,62 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Probe persistent local Windows toolchain
+        if: runner.environment == 'self-hosted'
+        id: local-tools
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Outside the workspace and RUNNER_TEMP; each runner owns its own cache.
+          if (!$env:RUNNER_TOOL_CACHE) { throw 'RUNNER_TOOL_CACHE is not set' }
+          $parent = Join-Path $env:RUNNER_TOOL_CACHE 'next-round-ucrt64-v1'
+          $root = Join-Path $parent 'msys64'
+          $bin = Join-Path $root 'ucrt64/bin'
+          New-Item -ItemType Directory -Force $parent | Out-Null
+          $ready = $false
+          if ((Test-Path (Join-Path $bin 'python.exe') -PathType Leaf) -and (Test-Path (Join-Path $bin 'g++.exe') -PathType Leaf)) {
+            try {
+              & (Join-Path $bin 'python.exe') -c "import hashlib, PIL; assert hasattr(hashlib, 'file_digest')"
+              if ($LASTEXITCODE -eq 0) {
+                & (Join-Path $bin 'g++.exe') --version
+                $ready = ($LASTEXITCODE -eq 0)
+              }
+            } catch { Write-Warning 'Cached MSYS2 probe failed; rebuilding private cache' }
+          }
+          if ($ready) {
+            Write-Host 'PASS: reusing persistent MSYS2, GCC, Python and Pillow'
+            "msys_root=$root" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } elseif (Test-Path -LiteralPath $root) {
+            # Never delete a user's existing MSYS2; only repair our versioned cache.
+            $item = Get-Item -LiteralPath $root -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected cache reparse point' }
+            Move-Item -LiteralPath $root -Destination (Join-Path $parent ("incomplete-" + [Guid]::NewGuid().ToString('N')))
+          }
+          "msys_parent=$parent" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "msys_ready=$($ready.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+          $editor = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+          $template = Join-Path $env:APPDATA "Godot/export_templates/$($env:GODOT_VERSION).stable/windows_release_x86_64.exe"
+          $godotReady = $false
+          if ((Test-Path $godot -PathType Leaf) -and (Test-Path $editor -PathType Leaf) -and (Test-Path $template -PathType Leaf)) {
+            try {
+              $version = (& $godot --version | Out-String).Trim()
+              $godotReady = ($LASTEXITCODE -eq 0 -and $version.StartsWith("$($env:GODOT_VERSION).stable"))
+            } catch { Write-Warning 'Cached Godot probe failed; using setup action' }
+          }
+          if ($godotReady) { Write-Host "PASS: reusing Godot $version and export template" }
+          "godot_ready=$($godotReady.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          exit 0
       - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        if: steps.local-tools.outputs.godot_ready != 'true'
         with:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: true
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        if: steps.local-tools.outputs.msys_ready != 'true'
         id: mingw
         with:
+          location: ${{ steps.local-tools.outputs.msys_parent }}
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc
@@ -195,7 +243,7 @@ jobs:
             mingw-w64-ucrt-x86_64-python-pillow
       - name: Add the build toolchain to PATH
         env:
-          MINGW_ROOT: ${{ steps.mingw.outputs.msys2-location }}
+          MINGW_ROOT: ${{ steps.local-tools.outputs.msys_root || steps.mingw.outputs.msys2-location }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
@@ -232,7 +280,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Skin artwork preparation failed' }
       - name: Import and export Windows x64 EXE
         env:
-          MINGW_ROOT: ${{ steps.mingw.outputs.msys2-location }}
+          MINGW_ROOT: ${{ steps.local-tools.outputs.msys_root || steps.mingw.outputs.msys2-location }}
         run: |
           $ErrorActionPreference = 'Stop'
           $dest = Join-Path $env:RUNNER_TEMP 'nr-patch'
@@ -313,7 +361,7 @@ jobs:
 
   windows-smoke:
     needs: export
-    runs-on: ${{ ((github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 20
     defaults:
       run:
@@ -323,23 +371,76 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Probe persistent local Windows toolchain
+        if: runner.environment == 'self-hosted'
+        id: local-tools
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Outside the workspace and RUNNER_TEMP; each runner owns its own cache.
+          if (!$env:RUNNER_TOOL_CACHE) { throw 'RUNNER_TOOL_CACHE is not set' }
+          $parent = Join-Path $env:RUNNER_TOOL_CACHE 'next-round-ucrt64-v1'
+          $root = Join-Path $parent 'msys64'
+          $bin = Join-Path $root 'ucrt64/bin'
+          New-Item -ItemType Directory -Force $parent | Out-Null
+          $ready = $false
+          if ((Test-Path (Join-Path $bin 'python.exe') -PathType Leaf) -and (Test-Path (Join-Path $bin 'g++.exe') -PathType Leaf)) {
+            try {
+              & (Join-Path $bin 'python.exe') -c "import hashlib, PIL; assert hasattr(hashlib, 'file_digest')"
+              if ($LASTEXITCODE -eq 0) {
+                & (Join-Path $bin 'g++.exe') --version
+                $ready = ($LASTEXITCODE -eq 0)
+              }
+            } catch { Write-Warning 'Cached MSYS2 probe failed; rebuilding private cache' }
+          }
+          if ($ready) {
+            Write-Host 'PASS: reusing persistent MSYS2, GCC, Python and Pillow'
+            "msys_root=$root" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } elseif (Test-Path -LiteralPath $root) {
+            # Never delete a user's existing MSYS2; only repair our versioned cache.
+            $item = Get-Item -LiteralPath $root -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected cache reparse point' }
+            Move-Item -LiteralPath $root -Destination (Join-Path $parent ("incomplete-" + [Guid]::NewGuid().ToString('N')))
+          }
+          "msys_parent=$parent" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "msys_ready=$($ready.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+          $editor = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+          $template = Join-Path $env:APPDATA "Godot/export_templates/$($env:GODOT_VERSION).stable/windows_release_x86_64.exe"
+          $godotReady = $false
+          if ((Test-Path $godot -PathType Leaf) -and (Test-Path $editor -PathType Leaf) -and (Test-Path $template -PathType Leaf)) {
+            try {
+              $version = (& $godot --version | Out-String).Trim()
+              $godotReady = ($LASTEXITCODE -eq 0 -and $version.StartsWith("$($env:GODOT_VERSION).stable"))
+            } catch { Write-Warning 'Cached Godot probe failed; using setup action' }
+          }
+          if ($godotReady) { Write-Host "PASS: reusing Godot $version and export template" }
+          "godot_ready=$($godotReady.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          exit 0
       - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        if: steps.local-tools.outputs.godot_ready != 'true'
         with:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: false
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
-        if: runner.environment == 'self-hosted'
+        if: runner.environment == 'self-hosted' && steps.local-tools.outputs.msys_ready != 'true'
         id: smoke-python
         with:
+          location: ${{ steps.local-tools.outputs.msys_parent }}
           msystem: UCRT64
-          install: mingw-w64-ucrt-x86_64-python
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pillow
       - name: Add local Python to PATH
         if: runner.environment == 'self-hosted'
         env:
-          MSYS_ROOT: ${{ steps.smoke-python.outputs.msys2-location }}
+          MSYS_ROOT: ${{ steps.local-tools.outputs.msys_root || steps.smoke-python.outputs.msys2-location }}
         run: |
-          Join-Path $env:MSYS_ROOT 'ucrt64/bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $bin = Join-Path $env:MSYS_ROOT 'ucrt64/bin'
+          & (Join-Path $bin 'python.exe') -c "import hashlib, PIL; assert hasattr(hashlib, 'file_digest')"
+          if ($LASTEXITCODE -ne 0) { throw 'Local Python preflight failed' }
+          $bin | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: native-payload-${{ github.sha }}
