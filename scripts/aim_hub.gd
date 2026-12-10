@@ -577,7 +577,7 @@ static func play_challenge(c: Dictionary,id: String,seed_value: int) -> Dictiona
 	if result.is_empty(): return {}
 	result["friendly_challenge"]=true
 	result["a_name"]=str(c.get("player_name","You"))
-	s["duel_offers"].erase(id)
+	Rules.close_duel_offer(c,id,"PLAYED")
 	s["opponent_contact_until"][id]=int(c.get("day",1))+3
 	_remember(c,result,false)
 	_record_npc(c,p,not bool(result["won"]),0,result,false)
