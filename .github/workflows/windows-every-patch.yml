@@ -2,23 +2,12 @@ name: Windows EXE - every patch
 run-name: Windows EXE / ${{ github.sha }}
 
 on:
+  # Ordinary development pushes must not flood the runner queue.
+  # Build a pinned snapshot on workflow edits, on schedule or manually.
   push:
     branches: [main]
     paths:
-      - 'assets/**'
-      - 'data/**'
-      - 'scenes/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'project.godot'
-      - 'export_presets.cfg'
-      - 'tools/fetch_skin_art.py'
-      - 'tools/import_athlete_portraits.py'
-      - 'experiments/native_core/**'
-      - 'tools/build_native_payload.py'
-      - 'tools/run_native_checks.py'
       - '.github/workflows/windows-every-patch.yml'
-      - '.github/workflows/windows-stable.yml'
   workflow_dispatch:
   schedule:
     - cron: '5,20,35,50 * * * *'
@@ -31,7 +20,7 @@ permissions:
 concurrency:
   # Scheduled snapshots cannot be displaced by continuous pushes.
   # Normal push builds still coalesce; a subsequent commit cannot cancel a pinned build.
-  group: next-round-game-build-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-build]')) && format('pinned-{0}', github.run_id) || github.ref }}
+  group: next-round-game-build-pinned-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
