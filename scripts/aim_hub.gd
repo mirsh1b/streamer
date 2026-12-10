@@ -39,6 +39,7 @@ static func npc_duel_windows(day: int) -> Array:
 static func npc_duel_limit(day: int) -> int:
 	return 40 if Activity.weekend(day) else 20
 const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
+const Monthly = preload("res://scripts/aim_monthly.gd")
 const NPC_HISTORY_LIMIT := 40
 const RATING_VERSION := 2
 const PREHISTORY_DAYS := 90
@@ -462,6 +463,7 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		result["a_name"] = str(a["name"])
 		_record_npc(c,a,won,delta,result,true)
 		_record_npc(c,b,not won,-delta,result,false)
+		Monthly.record(c,result,str(a["id"]),str(a["name"]),str(b["id"]),str(b["name"]))
 		Attributes.practice_aim(a,mode,day)
 		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
 		Attributes.practice_aim(b,mode,day)
@@ -541,6 +543,7 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		s["ranked_played"] = int(s["ranked_played"])+1
 		result["elo_delta"] = int(s["elo"]) - old
 		_record_npc(c,opponent,not won,-delta if int(s["rating_version"])>=RATING_VERSION else -int(result["elo_delta"]),result,false)
+		Monthly.record(c,result,"you",str(c.get("player_name","You")),str(opponent["id"]),str(opponent["name"]))
 		Attributes.practice_aim(opponent,mode,int(c["day"]))
 		Form.update(opponent,"AIM_DUEL",int(c["day"]),1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))

@@ -228,6 +228,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
 static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}) -> void:
 	var s := state(c)
+	Aim.Monthly.sync(c)
 	var remaining := maxi(0, minutes)
 	var clock_driven := live_progress.is_valid()
 	if clock_driven: c["clock_faceit_v2"] = true
@@ -305,6 +306,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
+			Aim.Monthly.sync(c)
 			World.MonthlyLadder.close_before(c,int(c["day"]))
 			Pro.injury_day(c)
 			Awards.close_before(c, int(c["day"]))

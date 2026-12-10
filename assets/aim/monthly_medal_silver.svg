@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="132" viewBox="0 0 132 132">
+ <defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#526783"/><stop offset=".26" stop-color="#a8bdd9"/><stop offset=".45" stop-color="#edf7ff"/><stop offset=".65" stop-color="#a8bdd9"/><stop offset="1" stop-color="#526783"/></linearGradient><radialGradient id="inner"><stop stop-color="#394051"/><stop offset="1" stop-color="#1a1e2a"/></radialGradient></defs>
+ <path d="M37 3H58L76 49L57 62Z" fill="#8c9fc7" stroke="#edf7ff" stroke-opacity=".6"/><path d="M95 3H74L56 49L75 62Z" fill="#526783" stroke="#edf7ff" stroke-opacity=".6"/>
+ <path d="M45 3L65 52M87 3L67 52" fill="none" stroke="#edf7ff" stroke-width="2" stroke-opacity=".5"/>
+ <circle cx="66" cy="79" r="47" fill="#111721" opacity=".7"/><circle cx="66" cy="77" r="44" fill="url(#metal)" stroke="#edf7ff" stroke-width="1.7"/>
+ <circle cx="66" cy="77" r="35" fill="url(#inner)" stroke="#526783" stroke-width="2"/><circle cx="66" cy="77" r="29" fill="none" stroke="#a8bdd9" stroke-opacity=".6" stroke-dasharray="2 4"/>
+ <path d="M47 84L42 61L55 70L66 54L77 70L90 61L85 84Z" fill="url(#metal)" stroke="#edf7ff" stroke-width="1.3"/><path d="M47 88H85V93H47Z" fill="#a8bdd9"/><g fill="#edf7ff"><circle cx="42" cy="60" r="2.7"/><circle cx="66" cy="54" r="2.7"/><circle cx="90" cy="60" r="2.7"/></g>
+ <path d="M44 97Q66 109 88 97" fill="none" stroke="#a8bdd9" stroke-width="2"/><path d="M33 53L40 46M92 46L99 53M32 100L40 107M100 100L92 107" stroke="#edf7ff" stroke-width="1.5"/>
+</svg>

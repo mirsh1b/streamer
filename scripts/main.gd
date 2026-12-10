@@ -5133,7 +5133,7 @@ func _apply_social_filter(_value: String = "") -> void:
 	_show_page("SOCIAL")
 
 func _aim_switch_tab(tab: String) -> void:
-	if match_busy or activity_busy or not tab in ["DUELS","CUPS","HISTORY","LADDER"]:
+	if match_busy or activity_busy or not tab in ["DUELS","CUPS","HISTORY","LADDER","MONTHLY"]:
 		return
 	aim_tab = tab
 	page_scroll.set_deferred("scroll_vertical",0)

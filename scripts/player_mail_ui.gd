@@ -29,6 +29,7 @@ static func subject(ui,m: Dictionary) -> String:
 		"MEDICAL_RECOVERED": return loc(ui,"Fully recovered","Полное восстановление")
 		"BIRTHDAY": return loc(ui,"Happy birthday!","С днём рождения!")
 		"SALARY": return loc(ui,"Salary statement","Ведомость зарплаты")
+		"AIM_MONTHLY_RESULT": return loc(ui,"AIM HUB: monthly results","AIM HUB: итоги месяца")
 	return ui._t(str(m.get("subject","")))
 
 static func sender(ui,m: Dictionary) -> String:
@@ -54,7 +55,7 @@ static func letter_category(m: Dictionary) -> String:
 	if str(m.get("kind","")) in ["OFFER","TRIAL"]: return "contract"
 	if is_connection(m): return "network"
 	if str(m.get("subject","")).begins_with("MEDICAL_"): return "medical"
-	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND"]: return "reward"
+	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT"]: return "reward"
 	return "message"
 
 static func letter_tint(category: String) -> Color:
@@ -251,6 +252,10 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			var terms: Dictionary = selected.get("terms", {})
 			content = loc(ui,"Report #%d confirmed. +%d ELO returned to %s for %d match(es). No match results have been changed.","Жалоба №%d подтверждена. +%d ELO возвращено на аккаунт %s за %d матч(ей). Результаты матчей не изменены.") % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
 		"SALARY": content=loc(ui,"Salary credited: $%s.","Начислена зарплата: $%s.")%str(selected["detail"])
+		"AIM_MONTHLY_RESULT":
+			var terms: Dictionary = selected.get("terms",{})
+			var dates: Script = load("res://scripts/career_dates.gd")
+			content = loc(ui,"%s: place #%d, %d monthly Elo, %d ranked duels. Prize credited: $%d. The new month starts at zero; your lifetime AIM Elo remains unchanged.","%s: место #%d, %d Elo месяца, %d рейтинговых дуэлей. Начислено: $%d. Новый месяц начинается с нуля; общий AIM Elo сохранён.")%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("elo",0)),int(terms.get("played",0)),int(terms.get("prize",0))]
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)
 	var text: Label=ui._label(content,15,ui.TEXT,false)
 	text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

@@ -20,7 +20,8 @@ const GREEN := Color("#62d65d")
 const RED := Color("#ff6576")
 const VIOLET := Color("#b39aff")
 const GOLD := Color("#ffd27a")
-const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER"]
+const MonthlyUI = preload("res://scripts/aim_monthly_ui.gd")
+const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER", "MONTHLY"]
 const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
 static var _theme: Theme
 static var _display_font: FontVariation
@@ -235,6 +236,7 @@ static func _tab_name(ui, tab: String) -> String:
 		"DUELS": return _localized(ui, "Duels", "Дуэли")
 		"CUPS": return _localized(ui, "Cups", "Кубки")
 		"HISTORY": return _localized(ui, "History", "История")
+		"MONTHLY": return _localized(ui, "Monthly", "Ладдер месяца")
 		_: return _localized(ui, "Ladder", "Ладдер")
 
 # Keep dense secondary content on a separate local tab instead of below
@@ -362,11 +364,11 @@ static func build(ui) -> void:
 	close.disabled = busy
 	var page := column(root,8)
 	var tabs := row(page,7)
-	var tab_codes := {"DUELS":"01","CUPS":"02","HISTORY":"03","LADDER":"04"}
+	var tab_codes := {"DUELS":"01","CUPS":"02","HISTORY":"03","LADDER":"04","MONTHLY":"05"}
 	for tab in TABS:
 		var b := action(tabs, "%s  /  %s"%[tab_codes[tab],_tab_name(ui,tab)], Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab,42)
 		b.name = "AimTab"+tab
-		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER"}[tab],false)
+		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER","MONTHLY":"LADDER"}[tab],false)
 		b.add_theme_color_override("icon_normal_color",ORANGE if ui.aim_tab==tab else MUTED)
 		b.disabled = busy
 	if ui.activity_busy and ui.activity_name == "AIM_DUEL":
@@ -380,6 +382,7 @@ static func build(ui) -> void:
 		"CUPS": _cups(ui, page, s)
 		"HISTORY": _history(ui, page, s)
 		"LADDER": _ladder(ui, page, s)
+		"MONTHLY": MonthlyUI.build(ui,page)
 		_: _duels(ui, page, s, cal)
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
