@@ -17,7 +17,27 @@ const CLOCK_ROOM_LIMIT := 24
 const RECENT_LIMIT := 20
 const SPAWN_INTERVAL := 15
 const ROUND_MINUTES := 3
+const RoundBatch = preload("res://scripts/npc_match_batch.gd")
+const ROUND_GROUP_SIZE := 12
+const MIN_PARALLEL_ROOMS := 8
+var parallel_rounds := true
 var simulators: Dictionary = {}
+
+# Only independent, already initialized engines enter the worker pool. No
+# scene, career, shared queue or persisted room is touched by these tasks.
+# Join synchronously before publishing/settling, so UI cannot read live engines
+# while they are being mutated. Settlement always keeps original room order.
+func _play_round_group(engines: Array, workers: int) -> void:
+	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS:
+		var play := func(i: int):
+			var sim: Simulator = engines[i]
+			if not sim.finished: sim.play_round()
+		var task := WorkerThreadPool.add_group_task(play,engines.size(),mini(workers,engines.size()),true,"LIVE independent rounds")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for sim in engines:
+			if not sim.finished: sim.play_round()
+
 
 
 func state(career: Dictionary) -> Dictionary:
@@ -314,35 +334,42 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		s["carry"] = 0
 		var active: Array = s["active"]
 		var recent: Array = s["recent"]
-		for game in active.duplicate():
+		var round_games := active.duplicate()
+		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1))) if parallel_rounds and OS.get_thread_caller_id()==OS.get_main_thread_id() else 1
+		var group_size := ROUND_GROUP_SIZE if workers>1 and round_games.size()>=MIN_PARALLEL_ROOMS else 1
+		for offset in range(0,round_games.size(),group_size):
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
-			var match_engine := engine(game)
-			if not match_engine.finished:
-				match_engine.play_round()
-			game["rounds"] = match_engine.result["rounds"].size()
-			if match_engine.finished:
-				var ended := start+elapsed
-				var began := int(game.get("started_at",ended-1))
-				var played_day := floori(float(began)/1440.0)+1
-				var end_minute := ended-(played_day-1)*1440
-				if not World.settle_live(career,match_engine.result,played_day,end_minute):
-					# Preserve the room for diagnosis rather than count an unapplied result.
-					var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
-					recovery.append(game)
-					s["recovery_rooms"] = recovery.slice(maxi(0,recovery.size()-20))
+			var group := round_games.slice(offset,offset+group_size)
+			var engines: Array = []
+			for game in group: engines.append(engine(game))
+			_play_round_group(engines,workers)
+			for index in range(group.size()):
+				var game: Dictionary = group[index]
+				var match_engine: Simulator = engines[index]
+				game["rounds"] = match_engine.result["rounds"].size()
+				if match_engine.finished:
+					var ended := start+elapsed
+					var began := int(game.get("started_at",ended-1))
+					var played_day := floori(float(began)/1440.0)+1
+					var end_minute := ended-(played_day-1)*1440
+					if not World.settle_live(career,match_engine.result,played_day,end_minute):
+						# Preserve the room for diagnosis rather than count an unapplied result.
+						var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
+						recovery.append(game)
+						s["recovery_rooms"] = recovery.slice(maxi(0,recovery.size()-20))
+						active.erase(game)
+						simulators.erase(str(game["id"]))
+						continue
+					_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
+					game["ended_at"] = ended
+					game["finished"] = true
 					active.erase(game)
-					simulators.erase(str(game["id"]))
-					continue
-				_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
-				game["ended_at"] = ended
-				game["finished"] = true
-				active.erase(game)
-				recent.push_front(game)
-				while recent.size() > RECENT_LIMIT:
-					var old: Dictionary = recent.pop_back()
-					simulators.erase(str(old["id"]))
+					recent.push_front(game)
+					while recent.size() > RECENT_LIMIT:
+						var old: Dictionary = recent.pop_back()
+						simulators.erase(str(old["id"]))
 		var now := start + elapsed
 		if tree != null:
 			await ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440,tree)

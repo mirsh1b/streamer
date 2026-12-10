@@ -6,6 +6,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Live = preload("res://scripts/live_faceit.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Queue = preload("res://scripts/shared_faceit_queue.gd")
+const Batch = preload("res://scripts/npc_match_batch.gd")
 
 
 func _initialize() -> void:
@@ -86,5 +87,41 @@ func _initialize() -> void:
 	var friend_id := str(completed["lobby"]["ours"][0]["id"])
 	Rules.set_friend(c, friend_id, true)
 	assert(not Rules.is_friend(c, friend_id), "Watching a match must not grant friendship.")
+	_test_parallel_rounds()
 	print("PASS: top-five lobby ordering, no duplicated NPCs, round progression, save replay, matchmaking isolation, NPC settlement and friendship.")
 	quit()
+
+# Different engines may finish at different ticks. Every single event,
+# seeded RNG draw, player state and completed result must still match.
+func _test_parallel_rounds() -> void:
+	var fixture: Array = []
+	for i in range(10):
+		fixture.append({"id":"round_probe_%d"%i,"name":"Probe%d"%i,"elo":1000+i*150,"skill":30.0+i*5})
+	var serial: Array = []
+	var parallel: Array = []
+	for i in range(12):
+		var job := Batch.job(fixture.slice(0,5),fixture.slice(5,10),["MIRAGE","NUKE","DUST2"][i%3],777+i)
+		var one := Live.Simulator.new()
+		var two := Live.Simulator.new()
+		one.start_match({},job["map"],job["seed"],job["lobby"])
+		two.start_match({},job["map"],job["seed"],job["lobby"])
+		for r in range(i%5):
+			one.play_round()
+			two.play_round()
+		serial.append(one)
+		parallel.append(two)
+	var live := Live.new()
+	var ticks := 0
+	while serial.any(func(sim): return not sim.finished):
+		live._play_round_group(serial,1)
+		live._play_round_group(parallel,3)
+		for i in range(serial.size()):
+			assert(serial[i].result==parallel[i].result,"Parallel round changed ledger")
+			assert(serial[i].rng.state==parallel[i].rng.state,"Parallel round changed RNG")
+			assert(serial[i].players==parallel[i].players,"Parallel round changed equipment or skill")
+			assert(serial[i].finished==parallel[i].finished)
+		ticks+=1
+		assert(ticks<200)
+	var rounds := 0
+	for sim in serial: rounds+=sim.result["rounds"].size()
+	print("PASS: ",serial.size()," games; ",rounds," exact rounds, RNG and player state, ",ticks," synchronized ticks")
