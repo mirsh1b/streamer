@@ -119,8 +119,8 @@ static func _open_mail(ui, id: int) -> void:
 
 static func _persist(ui) -> void:
 	var saves := ui.get_node_or_null("/root/SaveManager") as Node
-	var ok := saves != null and bool(saves.call("queue_social_save",ui.career))
-	ui.set_meta("news_notice","" if ok else _t(ui,"Не удалось поставить сохранение новостей в очередь.","Could not queue news preferences for saving."))
+	var ok := saves != null and bool(saves.call("stage_career",ui.career))
+	ui.set_meta("news_notice","" if ok else _t(ui,"Не удалось обновить настройки новостей.","Could not update news preferences."))
 
 static func _event_action(ui,row: Dictionary) -> String:
 	match str(row["source"]):
