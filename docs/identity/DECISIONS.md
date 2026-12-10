@@ -5,3 +5,5 @@ Accepted direction: separate person, FACEIT account, LINK and darknet identity. 
 Stage 1A engineering choice: derived diagnostic snapshot rather than a second persistent ownership ledger, so no divergence or migration risk is introduced before integration. LINK/darknet keys are internal reservations, not registration. Do not expose private owner or holder information in public UI. Distinguish holder from actual match operator.
 
 Open decisions: qualification rules for legitimately purchased high-Elo accounts; details of disclosure and verification; how legacy ambiguous relationship edges will migrate. Resolve before changing those systems.
+
+Stage 1B.2a engineering decision: only absent UID fields may be materialized from existing fallback rules, and only with a clean batch audit. Preserve explicitly malformed values and ambiguous evidence for review; do not silently relabel, merge or delete accounts. The helper is opt-in until real-save and transaction validation; no balance or public identity change.

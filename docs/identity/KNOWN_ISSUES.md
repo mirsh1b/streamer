@@ -9,3 +9,6 @@
 
 - 1B.1 prevents reallocation of known historical serials after counter loss. Unknown history, already duplicated UIDs, invalid/missing UID semantics, save lifecycle and transaction boundary integration remain open. No automatic ownership inference or UID rewrite.
 - 1A workflow runs cancelled; 1B integration test is authored, not locally executed. Full source and current stable PCK unavailable in local environment.
+
+- 1B.2a detects known ambiguity and can explicitly materialize missing fields in isolated normalized fixtures, but does not automatically repair conflicting UIDs. Historical references outside scanned ledgers, malformed nested evidence, real save migration and transaction tests still need verification. Do not treat ready as universal proof of historical identity.
+- Latest published PCK can be obtained from Actions embedded Windows executable; graphical menu baseline now verified. Current main has no verified stable build containing identity changes. Previous CI was cancelled; direct clone still blocked.
