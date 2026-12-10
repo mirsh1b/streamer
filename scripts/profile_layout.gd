@@ -132,6 +132,8 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
 		team_link.tooltip_text = localized_text(ui,"Open club profile","Открыть страницу команды")
 		affiliation.add_child(team_link)
+	elif Athlete.is_athlete(p):
+		label(ui,details,ui._t(str(Athlete.config(p)["sport"]))+" · "+localized_text(ui,"CS AS A HOBBY","CS — ХОББИ"),12,MUTED,true)
 	else:
 		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
 	var ovr := Attributes.overall(development)
