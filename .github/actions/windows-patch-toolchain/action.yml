@@ -1,0 +1,128 @@
+name: Prepare Windows patch toolchain
+description: Reuse the runner's installed toolchain and provision missing tools.
+inputs:
+  godot-version:
+    description: Godot stable version to use
+    required: true
+  export-templates:
+    description: Whether this job exports a Windows executable
+    required: false
+    default: 'false'
+outputs:
+  godot-console:
+    description: Absolute path of the Godot console executable
+    value: ${{ steps.resolve.outputs.godot_console }}
+  ucrt-bin:
+    description: Absolute path of the MSYS2 UCRT64 bin directory, when used
+    value: ${{ steps.resolve.outputs.ucrt_bin }}
+runs:
+  using: composite
+  steps:
+    - name: Probe persistent Windows tools
+      if: runner.environment == 'self-hosted'
+      id: probe
+      shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
+      env:
+        GODOT_VERSION: ${{ inputs.godot-version }}
+        EXPORT_TEMPLATES: ${{ inputs.export-templates }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        if (!$env:RUNNER_TOOL_CACHE) { throw 'RUNNER_TOOL_CACHE is not set' }
+
+        # setup-msys2 appends msys64 to its location input.
+        $parent = Join-Path $env:RUNNER_TOOL_CACHE 'next-round-ucrt64-v1'
+        $root = Join-Path $parent 'msys64'
+        $bin = Join-Path $root 'ucrt64/bin'
+        New-Item -ItemType Directory -Force $parent | Out-Null
+        $ready = $false
+        if ((Test-Path -LiteralPath (Join-Path $bin 'python.exe') -PathType Leaf) -and
+            (Test-Path -LiteralPath (Join-Path $bin 'g++.exe') -PathType Leaf)) {
+          try {
+            & (Join-Path $bin 'python.exe') -c "import hashlib, PIL.Image; assert hasattr(hashlib, 'file_digest')"
+            if ($LASTEXITCODE -eq 0) {
+              & (Join-Path $bin 'g++.exe') --version
+              $ready = $LASTEXITCODE -eq 0
+            }
+          } catch { Write-Warning "Cached MSYS2 probe failed: $_" }
+        }
+        if ($ready) {
+          Write-Host "Reusing MSYS2, GCC, Python and Pillow from $root"
+          "msys_root=$root" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+        } elseif (Test-Path -LiteralPath $root) {
+          # Quarantine only the action-owned installation, preserving the user's tools.
+          foreach ($path in @($parent, $root)) {
+            $item = Get-Item -LiteralPath $path -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected cache reparse point: $path" }
+          }
+          Write-Warning "Quarantining incomplete MSYS2 at $root"
+          Move-Item -LiteralPath $root -Destination (Join-Path $parent ("incomplete-" + [Guid]::NewGuid().ToString('N')))
+        }
+        "msys_parent=$parent" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+        $stage = Join-Path $env:USERPROFILE 'godot'
+        $basename = "Godot_v$($env:GODOT_VERSION)-stable_win64"
+        $godot = Join-Path $stage "${basename}_console.exe"
+        $editor = Join-Path $stage "$basename.exe"
+        $template = Join-Path $env:APPDATA "Godot/export_templates/$($env:GODOT_VERSION).stable/windows_release_x86_64.exe"
+        $hasTemplate = $env:EXPORT_TEMPLATES -ne 'true' -or
+          ((Test-Path -LiteralPath $template -PathType Leaf) -and (Get-Item -LiteralPath $template).Length -gt 0)
+        if ($hasTemplate -and (Test-Path -LiteralPath $godot -PathType Leaf) -and
+            (Test-Path -LiteralPath $editor -PathType Leaf)) {
+          try {
+            $version = (& $godot --version | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and $version.StartsWith("$($env:GODOT_VERSION).stable.")) {
+              Write-Host "Reusing Godot $version from $stage"
+              'godot_ready=true' | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            }
+          } catch { Write-Warning "Cached Godot probe failed: $_" }
+        }
+        exit 0
+
+    - name: Install Godot when needed
+      if: steps.probe.outputs.godot_ready != 'true'
+      uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+      with:
+        version: ${{ inputs.godot-version }}
+        use-dotnet: false
+        include-templates: ${{ inputs.export-templates }}
+
+    - name: Install MSYS2 when needed
+      if: steps.probe.outputs.msys_root == '' && (runner.environment == 'self-hosted' || inputs.export-templates == 'true')
+      id: msys
+      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+      with:
+        location: ${{ steps.probe.outputs.msys_parent }}
+        msystem: UCRT64
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-python
+          mingw-w64-ucrt-x86_64-python-pillow
+
+    - name: Expose the Windows tools to the job
+      id: resolve
+      shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
+      env:
+        GODOT_VERSION: ${{ inputs.godot-version }}
+        CACHED_MSYS_ROOT: ${{ steps.probe.outputs.msys_root }}
+        INSTALLED_MSYS_ROOT: ${{ steps.msys.outputs.msys2-location }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+        if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable is missing: $godot" }
+        "godot_console=$godot" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+        $root = $env:CACHED_MSYS_ROOT
+        if (!$root -and $env:INSTALLED_MSYS_ROOT) {
+          $root = $env:INSTALLED_MSYS_ROOT
+          $bin = Join-Path $root 'ucrt64/bin'
+          & (Join-Path $bin 'python.exe') -c "import hashlib, PIL.Image; assert hasattr(hashlib, 'file_digest')"
+          if ($LASTEXITCODE -ne 0) { throw 'MSYS2 Python preflight failed' }
+          & (Join-Path $bin 'g++.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'MSYS2 compiler preflight failed' }
+          Write-Host "Installed MSYS2, GCC, Python and Pillow at $root"
+        }
+        if ($root) {
+          $bin = Join-Path $root 'ucrt64/bin'
+          "ucrt_bin=$bin" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $bin | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+        }
