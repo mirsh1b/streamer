@@ -154,6 +154,8 @@ static func recover(c: Dictionary) -> void:
 				clean["habit"]=str(old["habit"])
 			for key in ["death_streak","worst_streak"]:
 				clean[key]=clampi(int(old.get(key,0)),0,10000)
+			clean["record_extension"]=bool(old.get("record_extension",false))
+			clean["record_pressure_until"]=clampi(int(old.get("record_pressure_until",0)),0,now+WINDOW)
 			if old.has("joined_at"):
 				clean["joined_at"] = clampi(int(old["joined_at"]),maxi(0,now-NPC_DM_LIMIT),now)
 			for key in ["k","d","hs","sample_k","sample_d","sample_hs","sample_minutes"]:
@@ -656,12 +658,13 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			if Habits.tilt_exit(old,at,WINDOW):
 				_rest_after_dm(p,bucket)
 				continue
+			if not old.has("habit"): old["habit"]=npc_habit(p,day)
 			if bucket>=int(old["departure_bucket"]):
 				# Record hunters may stay for one extra interval only if their
 				# measured pace is close to a real personal record.
 				var probe := {"id":id,"map":MAPS[index],"weapon":old["weapon"],"elo":old["elo"]}
 				var best: Dictionary = s["record_scopes"].get(_record_key(probe),{})
-				if Habits.wants_record(old,best) and not bool(old.get("record_extension",false)) and NPC_DM_LIMIT-npc_minutes(p,day)>=WINDOW and Activity.available_fatigue(p,day,minute)<55.0 and dm_available(c,p,day,minute+WINDOW-1):
+				if (Habits.wants_record(old,best) or int(old.get("record_pressure_until",0))>=at) and not bool(old.get("record_extension",false)) and NPC_DM_LIMIT-npc_minutes(p,day)>=WINDOW and Activity.available_fatigue(p,day,minute)<55.0 and dm_available(c,p,day,minute+WINDOW-1):
 					old["departure_bucket"]=bucket+1
 					old["record_extension"]=true
 				else:
@@ -906,6 +909,9 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 		r["legend"] = true
 	_store_best(s["records"],key,r)
 	var scope := _record_key(r)
+	var previous: Dictionary = s["record_scopes"].get(scope,{})
+	if p.get("habit","")=="RECORD_HUNTER" and int(previous.get("k",0))>0 and int(r["k"])<int(previous["k"]) and int(r["k"])*10>=int(previous["k"])*9:
+		p["record_pressure_until"]=end+WINDOW
 	_store_best(s["record_scopes"],scope,r)
 	var day_key := str(day)
 	if not s["record_days"].has(day_key):
@@ -1076,7 +1082,6 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	var connected := not active.is_empty() and int(active.get("server",-1))==index
 	var encounters: Dictionary = active.get("encounters",{}) if connected else {}
 	var slice_pairs := {}
-	var rival_pairs: Dictionary = active.get("rival_pairs",{}) if connected else {}
 	var profiles := {}
 	for p in rows:
 		counts[p["id"]] = [0,0,0]
@@ -1143,12 +1148,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			encounters[contact] = encounter
 			var own_win := int(winner["id"]=="you")
 			DuelStats.add_pair(slice_pairs,contact,own_win,1-own_win)
-			var rival: Dictionary = rival_pairs.get(contact,{"wins":0,"losses":0})
-			rival[result_key]=int(rival[result_key])+1
-			rival_pairs[contact]=rival
 	if connected:
 		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
-		active["rival_pairs"]=rival_pairs
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1

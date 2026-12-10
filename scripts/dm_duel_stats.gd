@@ -27,6 +27,7 @@ static func observe_slice(active: Dictionary,rows: Array,pairs: Dictionary,day: 
 		if row["id"]=="you": own_elo=int(row["elo"])
 	var breakdown: Dictionary = active.get("opponent_types",{})
 	var names: Dictionary = active.get("rival_names",{})
+	var rivals: Dictionary = active.get("rival_pairs",{})
 	var total: Array = active.get("classified_duels",[0,0])
 	for row in rows:
 		var id := str(row["id"])
@@ -38,6 +39,11 @@ static func observe_slice(active: Dictionary,rows: Array,pairs: Dictionary,day: 
 		total[1]=int(total[1])+d
 		for group in groups(row,own_elo): add_pair(breakdown,group,k,d)
 		names[id]=str(row.get("name",id))
+		var rival: Dictionary = rivals.get(id,{"wins":0,"losses":0})
+		rival["wins"]=int(rival["wins"])+k
+		rival["losses"]=int(rival["losses"])+d
+		rivals[id]=rival
+	active["rival_pairs"]=rivals
 	active["opponent_types"]=breakdown
 	active["rival_names"]=names
 	active["classified_duels"]=total

@@ -24,6 +24,15 @@ func _run() -> void:
 			assert(duration>=60 and duration<=90)
 	assert(counts.size()==6 and changed>30)
 	assert(Habits.habit({"id":"you"},20)=="REGULAR")
+	var sniper_trials := 0
+	var awp_trials := 0
+	for i in range(120):
+		var person := {"id":"sniper_%d"%i,"skill":65.0}
+		if DM.npc_habit(person,20)=="SNIPER":
+			sniper_trials+=1
+			awp_trials+=int(DM.npc_weapon(person,20)=="AWP")
+	assert(sniper_trials>5 and float(awp_trials)/sniper_trials>=0.65)
+	print("DM_SNIPERS ",awp_trials," / ",sniper_trials)
 	var tilt := {"id":"tilt_probe","habit":"TILT","joined_at":600,"k":2,"d":28,"worst_streak":14}
 	var exits := 0
 	for i in range(20): exits+=int(Habits.tilt_exit(tilt,630+i*15,15))
