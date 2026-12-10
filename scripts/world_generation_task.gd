@@ -1,7 +1,8 @@
 extends RefCounted
 
 const DAYS := 14
-const DAY_OPTIONS := [7, 14, 30, 90, 360]
+const DAY_OPTIONS := [1, 7, 14, 30, 90, 360]
+const TEST_DAYS := 1
 var _mutex := Mutex.new()
 var _progress: Dictionary = {"stage": "population", "done": 0, "total": 0, "rounds": 0}
 var _thread := Thread.new()
