@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/cybershoke.gd'
+      - 'scripts/dm_career.gd'
+      - 'tests/cybershoke_career_test.gd'
       - 'scripts/dm_membership.gd'
       - 'scripts/cybershoke_drops.gd'
       - 'tests/cybershoke_drop_test.gd'
@@ -51,6 +53,13 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/cybershoke_membership_test.gd 2>&1 | tee test-output/dm-membership.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-membership.log; then exit 1; fi
           grep -F 'PASS: paid NPC memberships' test-output/dm-membership.log
+      - name: Validate platform profiles, seasons and paid coaching
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_career_test.gd 2>&1 | tee test-output/dm-career.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-career.log; then exit 1; fi
+          grep -F 'PASS: DM career profiles' test-output/dm-career.log
       - name: Validate DM mechanics
         shell: bash
         run: |

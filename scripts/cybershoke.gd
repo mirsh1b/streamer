@@ -7,6 +7,7 @@ const Habits = preload("res://scripts/dm_habits.gd")
 const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const Progress = preload("res://scripts/dm_progress.gd")
 const Membership = preload("res://scripts/dm_membership.gd")
+const CareerDM = preload("res://scripts/dm_career.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -766,9 +767,12 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 					continue
 				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0: continue
-				var w := npc_weapon(p,day)
+				var drill := CareerDM.npc_drill(c,p,at)
+				var w := str(drill.get("weapon",npc_weapon(p,day)))
+				var selected_style := str(drill.get("style",npc_style(p,w,day)))
+				if not selected_style in styles(w): selected_style="BALANCED"
 				Activity.recover_break(p,day,minute)
-				var entry := row(p,w,npc_style(p,w,day))
+				var entry := row(p,w,selected_style)
 				entry["joined_at"] = at
 				entry["departure_bucket"] = departure
 				entry["training_focus"] = str(TrainingPlan.current(p,day).get("focus",""))
@@ -904,7 +908,9 @@ static func join(c: Dictionary, index: int, weapon: String, style: String) -> bo
 		_simulate(c,index,clampi(now-int(server["last"]),0,WINDOW),now)
 	server["last"] = now
 	s["session"] = {"server":index,"weapon":weapon,"style":style,"start":Calendar.stamp(c),"minutes":0,"k":0,"d":0,"hs":0,"energy":0,"gain":{},"encounters":{},"weapon_stats":{},"timeline":[],"timeline_minutes":0,"day":int(c.get("day",1))}
-	server["rows"].append(row(World.player_profile(c),weapon,style))
+	var own := row(World.player_profile(c),weapon,style)
+	own["joined_at"]=now
+	server["rows"].append(own)
 	cancel_queue(c)
 	return true
 
@@ -1196,6 +1202,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
 		_record_npc_combat(s,p,count,minutes,combat_day)
 		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
+		CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,(total_base_power-float(p["power"]))/float(n-1))
 		for i in range(3):
 			var key := str(["k","d","hs"][i])
 			p[key] = int(p[key])+int(count[i])
