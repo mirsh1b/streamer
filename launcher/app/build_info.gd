@@ -33,7 +33,12 @@ static func date_text(value: String) -> String:
 	var minute:=int(value.substr(14,2))
 	var second:=int(value.substr(17,2))
 	if year<2000 or month<1 or month>12 or day<1 or day>31 or hour>23 or minute>59 or second>59: return "Время сборки неизвестно"
-	return "%02d.%02d.%04d %02d:%02d:%02d UTC"%[day,month,year,hour,minute,second]
+	# Store UTC in manifests; display fixed UTC+3 independently of the OS timezone.
+	var utc := Time.get_unix_time_from_datetime_dict({"year":year,"month":month,"day":day,"hour":hour,"minute":minute,"second":second})
+	var normalized := Time.get_datetime_dict_from_unix_time(utc)
+	if int(normalized["year"])!=year or int(normalized["month"])!=month or int(normalized["day"])!=day: return "Время сборки неизвестно"
+	var display := Time.get_datetime_dict_from_unix_time(utc+10800)
+	return "%02d.%02d.%04d %02d:%02d:%02d UTC+3"%[display["day"],display["month"],display["year"],display["hour"],display["minute"],display["second"]]
 
 static func title(m: Dictionary) -> String:
 	var info:=metadata(m)
@@ -47,4 +52,4 @@ static func caption(m: Dictionary) -> String:
 	return title(m)+"\n"+date_text(str(metadata(m)["built_at"]))
 
 static func tooltip(m: Dictionary) -> String:
-	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nВремя завершения экспорта (UTC). Stable — номер публикации, EXE — номер сборки игры."
+	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nВремя завершения экспорта (UTC+3). Stable — номер публикации, EXE — номер сборки игры."
