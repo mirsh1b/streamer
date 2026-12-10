@@ -1,5 +1,6 @@
 extends RefCounted
 
+const RoundChart = preload("res://scripts/faceit_live_chart.gd")
 const Cards = preload("res://scripts/faceit_live_card.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -270,6 +271,32 @@ static func populate(ui,root: Control) -> void:
 	details.set_meta("live_round_revision",Cards.revision(selected))
 	if not selected.is_empty(): detail(ui,details,selected)
 
+static func set_chart_mode(ui,details: Control,g: Dictionary,mode: String) -> void:
+	if str(ui.get_meta("live_chart_mode","SCORE"))==mode: return
+	ui.set_meta("live_chart_mode",mode)
+	redraw_details(ui,details,g)
+
+
+static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: Array,inspected: Dictionary) -> void:
+	var mode := str(ui.get_meta("live_chart_mode","SCORE"))
+	if mode not in ["SCORE","CASH"]: mode="SCORE"
+	var tabs := row(parent,5)
+	var score_tab := action(ui,tabs,loc(ui,"Счёт","Score"),set_chart_mode.bind(ui,details,g,"SCORE"),mode=="SCORE")
+	score_tab.name="LiveChartScore"
+	var cash_tab := action(ui,tabs,loc(ui,"Экономика","Economy"),set_chart_mode.bind(ui,details,g,"CASH"),mode=="CASH")
+	cash_tab.name="LiveChartCash"
+	var chart := RoundChart.new()
+	chart.name="LiveRoundChart"
+	chart.configure(rounds,mode,int(inspected.get("number",0)),ui.ui_language=="ru")
+	chart.round_selected.connect(func(number: int): inspect_round(ui,details,g,number))
+	parent.add_child(chart)
+	var key := flow(parent)
+	text(ui,key,loc(ui,"●  Команда 1","●  Team 1"),11,ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	text(ui,key,loc(ui,"●  Команда 2","●  Team 2"),11,BLUE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	var note := loc(ui,"Деньги перед закупкой · нажми на график","Cash before buy · click chart") if mode=="CASH" else loc(ui,"Счёт по раундам · нажми на график","Score by round · click chart")
+	text(ui,parent,note,11,MUTED)
+
+
 static func detail(ui,root: Control,g: Dictionary) -> void:
 	var lobby: Dictionary=g["lobby"]
 	var result: Dictionary=ui.live_world.match_result(g)
@@ -346,14 +373,8 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	for side in range(2): roster(ui,teams,lobby,result,side)
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
-	var image := TextureRect.new()
-	image.texture=Art.map_art(str(lobby["map"]))
-	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	image.custom_minimum_size.y=104
-	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	side_panel.add_child(image)
-	text(ui,side_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
+	analytics(ui,side_panel,root,g,rounds,inspected)
+
 	if not inspected.is_empty():
 		var last := inspected
 		var round_title := text(ui,side_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
@@ -375,14 +396,23 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 			var r: Dictionary=rounds[i]
 			text(ui,side_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
 	else: text(ui,side_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
-	var events := Portal.panel(ui,left,loc(ui,"СОБЫТИЯ РАУНДА %d","ROUND %d EVENTS")%int(inspected.get("number",0)) if not inspected.is_empty() else loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
+	var image := TextureRect.new()
+	image.texture=Art.map_art(str(lobby["map"]))
+	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.custom_minimum_size.y=104
+	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	side_panel.add_child(image)
+	text(ui,side_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
+	var events_parent: Control=left if wide else root
+	var events := Portal.panel(ui,events_parent,loc(ui,"СОБЫТИЯ РАУНДА %d","ROUND %d EVENTS")%int(inspected.get("number",0)) if not inspected.is_empty() else loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
 	if not inspected.is_empty():
 		var log: Array=inspected.get("events",[])
 		for e in log.slice(maxi(0,log.size()-8)):
 			text(ui,events,UI.event_text(str(e.get("text","")),ui.ui_language),12,MUTED)
 	else: text(ui,events,loc(ui,"Ожидание первого раунда","Waiting for first round"),12,MUTED)
 
-	var contacts := Portal.panel(ui,left)
+	var contacts := Portal.panel(ui,events_parent)
 	var contact_list := flow(contacts)
 	contact_list.name="LiveContactActions"
 	contact_list.visible=bool(ui.get_meta("live_contacts_open",false))
@@ -425,8 +455,8 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var entry := row(card,4)
 		if elo>0: entry.add_child(Badge.make(elo,ui.ui_language=="ru",22))
 		var identity := row(entry,1,false)
-		var nick: Button=ui._profile_button(id,str(p["name"]),22,72)
-		nick.custom_minimum_size.y=24
+		var nick: Button=ui._profile_button(id,str(p["name"]),28,72)
+		nick.custom_minimum_size.y=30
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
