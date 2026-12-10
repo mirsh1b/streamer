@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Cosmetic character identity, independent of individual FACEIT accounts.
-const COUNT := 20
+const COUNT := 30
 const LEGACY_COUNT := 10
 const FIELD := "player_portrait"
 const BASE := "res://assets/player_portraits/portrait_%02d.webp"
@@ -72,7 +72,14 @@ static func open_picker(owner: Control, selected: int, ru: bool, on_confirm: Cal
 	var hint := Label.new()
 	hint.text = ("Выбери один из %d портретов. Прогресс не изменится." if ru else "Choose one of %d portraits. Career progress is unchanged.") % COUNT
 	body.add_child(hint)
-	picker(body, selected, ru, func(index: int): dialog.set_meta("portrait", index), 100)
+	var scroll := ScrollContainer.new()
+	scroll.name = "PlayerPortraitScroll"
+	scroll.custom_minimum_size = Vector2(560, clampf(owner.get_viewport_rect().size.y * 0.65, 160, 550))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var grid := picker(scroll, selected, ru, func(index: int): dialog.set_meta("portrait", index), 100)
 	dialog.get_ok_button().disabled = not available()
 	dialog.confirmed.connect(func():
 		on_confirm.call(int(dialog.get_meta("portrait")))
@@ -80,6 +87,7 @@ static func open_picker(owner: Control, selected: int, ru: bool, on_confirm: Cal
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	dialog.popup_centered()
+	if valid(selected): scroll.call_deferred("ensure_control_visible", grid.get_child(selected))
 
 static func avatar_button(ui, dimensions: Vector2, fallback: Texture2D = null) -> Button:
 	var button := Button.new()
