@@ -35,8 +35,14 @@ func _trade_day(day: int)->void:
 	if not s["active"].is_empty():
 		var p:=Service.progress(c)
 		if p.get("status")=="READY": Service.close(c,true)
+		elif Service.extension_available(c,s["active"],"you",day) and not s["active"].has("extension_request"):
+			Service.action(c,"extend","",Callable(saver,"stage_career"))
 		return
-	if not Service.customer_order(c).is_empty(): return
+	var order:=Service.customer_order(c)
+	if not order.is_empty():
+		if order.get("extension_request",{}).get("status","")=="PENDING":
+			Service.customer_action(c,"extend","",0,Callable(saver,"stage_career"))
+		return
 	# Buy occasionally only with actual earned money. No injected funds/accounts.
 	if day%30==0 and Accounts.signed_in(c):
 		var uid:=Trade.slot_uid(c,"you",Accounts.active_id(c))
@@ -68,11 +74,13 @@ func checkpoint(elapsed: int)->void:
 		assert(int(job["escrow"])==int(job["price"]))
 	for row in s["history"]+s["npc_history"]:
 		assert(int(row["paid"])+int(row.get("helper_paid",0) if not row.has("executor") else 0)+int(row["fee"])+int(row["refund"])==int(row["escrow"]))
+	var business:=Service.Business.market_report(s)
+	assert(int(business["earned"])+int(business["fees"])==int(business["spent"]))
 	var active_bands: Dictionary={}
 	for job in s["npc_active"].values():
 		var band:=Service.Policy.distance_band(int(job["target"])-int(job["start"]))
 		active_bands[band]=int(active_bands.get(band,0))+1
-	var row: Dictionary={"days":elapsed,"active_distance_bands":active_bands,"player_bids":bids,"player_accepted":accepted,"player_purchased":purchased,"player_completed":s["completed"],"player_failed":s["cancelled"],"player_work_maps":s["work_maps"],"npc_accepted":s["npc_accepted"],"npc_completed":s["npc_completed"],"npc_failed":s["npc_failed"],"npc_active":s["npc_active"].size(),"posted":s["posted"].size(),"diagnostics":s.get("outcome_diagnostics",{}),"runtime_ms":Time.get_ticks_msec()}
+	var row: Dictionary={"days":elapsed,"active_distance_bands":active_bands,"player_bids":bids,"player_accepted":accepted,"player_purchased":purchased,"player_completed":s["completed"],"player_failed":s["cancelled"],"player_work_maps":s["work_maps"],"npc_accepted":s["npc_accepted"],"npc_completed":s["npc_completed"],"npc_failed":s["npc_failed"],"npc_active":s["npc_active"].size(),"posted":s["posted"].size(),"diagnostics":s.get("outcome_diagnostics",{}),"business":business,"player_finance":Service.Business.totals(s,"you",""),"runtime_ms":Time.get_ticks_msec()}
 	var line:=JSON.stringify(row)
 	print("DARKNET LIVE CHECKPOINT ",line)
 	file.store_line(line)

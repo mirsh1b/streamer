@@ -47,5 +47,21 @@ func _initialize()->void:
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},20)==0)
 	assert(B.repeat_priority({"done":2,"failed":0,"preferred":"npc","next_day":21},21)>0)
 	assert(B.extension_days({"term":70})==14 and B.extension_days({"term":14})==3)
+	assert(B.year_months(s,"you","2027").size()==12)
+	var report:=B.market_report(s)
+	assert(int(report["earned"])+int(report["fees"])==int(report["spent"]))
+	assert(absf(B.hitting_chance(50.0,0.0,625.0,16)-0.617075)<0.00001)
+	assert(B.hitting_chance(100.0,-5.0,625.0,60)<B.hitting_chance(100.0,5.0,625.0,60))
+	for drift in [-25.0,-5.0,0.0,5.0,25.0]:
+		var last:=0.0
+		for maps in range(1,201):
+			var probability:=B.hitting_chance(200.0,drift,625.0,maps)
+			assert(probability>=last-0.00001 and probability<=1.0)
+			last=probability
+			checked+=1
+	var bands: Dictionary=good.duplicate(true)
+	bands["bands"]={"2":bad}
+	assert(B.relevant_evidence(bands,1200)==bad and B.relevant_evidence(bands,3000)==bands)
+	assert(B.forecast(job,3000,70,30,bands)["percent"]==B.forecast(job,3000,70,30,bad)["percent"])
 	print("PASS business finance, calendar, reload, repeat demand and ",checked," forecast cases")
 	quit()

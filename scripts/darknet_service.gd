@@ -555,6 +555,9 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	var signed := Accounts.signed_in(c)
 	var day := int(c.get("day",1))
 	var work_days:=Policy.work_term(offer)
+	# Capture original profile and schedule before logging into the loan.
+	var worker_elo:=int(Accounts.primary(c,"elo",650))
+	var capacity_curve:=player_capacity(c,day)
 	if agreed_due!=-1:
 		var expected_due:=day+work_days+(Policy.counter_days(work_days) if flexible else 0)
 		if agreed_due!=expected_due or agreed_due>day+Policy.MAX_WORK_DAYS: return false
@@ -578,9 +581,9 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"term":work_days,"deadline":day+work_days,"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
 	if agreed_due!=-1: active["deadline"]=agreed_due
 	active["flexible"]=flexible
-	active["estimated_maps"]=Policy.estimated_maps(offer,int(Accounts.primary(c,"elo",650)))
-	active["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(active["deadline"]))
-	active["completion_forecast"]=Business.forecast(offer,int(Accounts.primary(c,"elo",650)),int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,"you"))
+	active["estimated_maps"]=Policy.estimated_maps(offer,worker_elo)
+	active["scheduled_maps"]=bid_capacity(capacity_curve,day,int(active["deadline"]))
+	active["completion_forecast"]=Business.forecast(offer,worker_elo,int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,"you"))
 	active["account_profile_v2"]=true
 	s["active"]=active
 	return true
@@ -943,6 +946,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
 	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty()): return false
 	var refund:=cost-negotiated
+	var capacity_curve:=npc_capacity(c,person,day)
 	var return_meta: Dictionary={}
 	if client=="you":
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
@@ -970,7 +974,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"term":Policy.work_term(offer),"deadline":terms["due"],"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
 	active["deadline"]=terms["due"]
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(advertised["claimed"]))
-	active["scheduled_maps"]=bid_capacity(npc_capacity(c,person,day),day,int(terms["due"]),Terms.distance(offer),true)
+	active["scheduled_maps"]=bid_capacity(capacity_curve,day,int(terms["due"]),Terms.distance(offer),true)
 	active["completion_forecast"]=Business.forecast(offer,int(advertised["claimed"]),int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,executor))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot

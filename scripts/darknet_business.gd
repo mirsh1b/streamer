@@ -48,7 +48,23 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 		all[bucket]=summary
 		s["forecast_calibration"]=all
 	var evidence: Dictionary=s.get("business_evidence",{})
-	var data: Dictionary=evidence.get(worker,{"maps":0,"delta":0,"days":0,"done":0,"failed":0})
+	var data: Dictionary=evidence.get(worker,{})
+	_accumulate(data,row,maps,day,success)
+	var bands: Dictionary=data.get("bands",{})
+	var band:=rating_band(int(row.get("target",0)))
+	var local: Dictionary=bands.get(band,{})
+	_accumulate(local,row,maps,day,success)
+	bands[band]=local
+	data["bands"]=bands
+	evidence[worker]=data
+	s["business_evidence"]=evidence
+
+static func rating_band(elo: int) -> String:
+	return str(clampi(floori(float(elo)/500.0),0,10))
+
+static func _accumulate(data: Dictionary,row: Dictionary,maps: int,day: int,success: bool) -> void:
+	for key in ["maps","delta","days","done","failed"]:
+		if not data.has(key): data[key]=0
 	data["maps"]=int(data["maps"])+maps
 	data["delta"]=int(data["delta"])+int(row.get("net_match_delta",int(row.get("final_elo",row.get("start",0)))-int(row.get("start",0))))
 	data["days"]=int(data["days"])+maxi(1,day-int(row.get("accepted",day))+1)
@@ -57,8 +73,6 @@ static func record(s: Dictionary,row: Dictionary,worker: String) -> void:
 	data["sample_sq"]=int(data.get("sample_sq",0))+int(row.get("observed_delta_sq",0))
 	data["done"]=int(data["done"])+int(success)
 	data["failed"]=int(data["failed"])+int(not success)
-	evidence[worker]=data
-	s["business_evidence"]=evidence
 
 static func ensure(s: Dictionary,day: int) -> void:
 	if bool(s.get("business_v1",false)): return
@@ -78,39 +92,88 @@ static func totals(s: Dictionary,id: String,period: String) -> Dictionary:
 		for field in total: total[field]+=int(row.get(field,0))
 	return total
 
+static func year_months(s: Dictionary,id: String,year: String) -> Array:
+	var result: Array=[]
+	for month in range(1,13):
+		var key:="%s-%02d"%[year,month]
+		var row:=totals(s,id,key)
+		row["month"]=key
+		result.append(row)
+	return result
+
+static func market_report(s: Dictionary) -> Dictionary:
+	var earned:=0
+	var spent:=0
+	var fees:=0
+	for months_by_worker in s.get("business_months",{}).values():
+		for row in months_by_worker.values():
+			earned+=int(row.get("earned",0))
+			spent+=int(row.get("spent",0))
+			fees+=int(row.get("fee",0))
+	var repeat:=0
+	var loyal:=0
+	for customer in s.get("customer_memory",{}).values():
+		repeat+=int(customer.get("repeated",0))
+		loyal+=int(customer.get("repeat_worker",0))
+	return {"earned":earned,"spent":spent,"fees":fees,"repeat_orders":repeat,"same_worker":loyal,"calibration":s.get("forecast_calibration",{})}
+
 static func months(s: Dictionary,id: String) -> Array:
 	var keys: Array=s.get("business_months",{}).get(id,{}).keys()
 	keys.sort()
 	keys.reverse()
 	return keys
 
-# Conservative normal approximation of final net rating. Not a calibrated
-# chance of hitting a barrier; future opponent strength and availability vary.
+# Stable log-normal CDF approximation; the negative tail avoids multiplying
+# a very large reflection factor by an underflowed probability.
+static func log_cdf(z: float) -> float:
+	if z < -8.0:
+		var x: float=-z
+		return -0.5*x*x-log(x)-0.9189385332+log(1.0-1.0/(x*x)+3.0/pow(x,4.0))
+	var x:=absf(z)
+	var t:=1.0/(1.0+0.2316419*x)
+	var tail:=exp(-0.5*x*x)*0.3989422804*t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))))
+	return log(maxf(1.0e-30,tail if z<0.0 else 1.0-tail))
+
+# Drift-diffusion first-passage approximation: orders stop on reaching the
+# target, not on the final scheduled map. Discrete maps, minimum map count,
+# fatigue and rating-dependent opposition still limit real accuracy.
+static func hitting_chance(gap: float,mean: float,variance: float,maps: int) -> float:
+	if maps<1: return 0.0
+	if gap<=0.0: return 1.0
+	var v:=maxf(100.0,variance)
+	var sigma:=sqrt(v*maps)
+	var drift:=mean*maps
+	var a:=exp(log_cdf((drift-gap)/sigma))
+	var b:=exp(minf(0.0,2.0*mean*gap/v+log_cdf((-drift-gap)/sigma)))
+	return clampf(a+b,0.0,1.0)
+
+static func relevant_evidence(observed: Dictionary,target: int) -> Dictionary:
+	var local: Dictionary=observed.get("bands",{}).get(rating_band(target),{})
+	return local if int(local.get("maps",0))>=12 else observed
+
+# Model estimate, not a calibrated probability or guaranteed result.
 static func forecast(job: Dictionary,claimed: int,capacity: int,days: int,observed: Dictionary={}) -> Dictionary:
 	if capacity<0 or days<1: return {"percent":-1,"maps":0,"sample":int(observed.get("maps",0))}
 	var gap:=maxi(1,int(job.get("target",0))-int(job.get("start",0)))
-	var count:=maxi(0,int(observed.get("maps",0)))
+	var selected:=relevant_evidence(observed,int(job.get("target",0)))
+	var count:=maxi(0,int(selected.get("maps",0)))
 	var prior:=clampf(0.5+float(claimed-int(job.get("target",0)))/4000.0,0.50,0.76)
 	var prior_mean:=25.0*(2.0*prior-1.0)
-	var sample_count:=clampi(int(observed.get("sample_count",0)),0,count)
+	var sample_count:=clampi(int(selected.get("sample_count",0)),0,count)
 	var old_count:=count-sample_count
-	var old_delta:=float(observed.get("delta",0))-float(observed.get("sample_sum",0))
-	var mean_per_map:=clampf((24.0*prior_mean+old_delta+float(observed.get("sample_sum",0)))/(24.0+count),-45.0,45.0)
-	var second_moment: float=(625.0*(24.0+old_count)+float(observed.get("sample_sq",0)))/(24.0+count)
+	var old_delta:=float(selected.get("delta",0))-float(selected.get("sample_sum",0))
+	var mean_per_map:=clampf((24.0*prior_mean+old_delta+float(selected.get("sample_sum",0)))/(24.0+count),-45.0,45.0)
+	var second_moment: float=(625.0*(24.0+old_count)+float(selected.get("sample_sq",0)))/(24.0+count)
 	var variance:=maxf(100.0,second_moment-mean_per_map*mean_per_map)
-	var observed_rate:=float(count)/maxf(1.0,float(observed.get("days",0)))
+	var observed_rate:=float(count)/maxf(1.0,float(selected.get("days",0)))
 	var rate: float=lerpf(float(capacity)/days*0.70,observed_rate,clampf(float(count)/80.0,0.0,0.85))
 	var maps:=mini(capacity,maxi(0,roundi(rate*days)))
 	if maps<3: return {"percent":0,"maps":maps,"sample":count}
-	var mean:=mean_per_map*maps
-	var sigma:=sqrt(float(maps)*variance)
-	var z: float=(mean-gap+12.5)/sigma
-	# Logistic approximation of standard normal CDF; bounded, deterministic.
-	var chance:=1.0/(1.0+exp(-clampf(1.702*z,-30.0,30.0)))
-	var n:=int(observed.get("done",0))+int(observed.get("failed",0))
-	var survival:=float(int(observed.get("done",0))+3)/float(n+4)
+	var chance:=hitting_chance(float(gap),mean_per_map,variance,maps)
+	var n:=int(selected.get("done",0))+int(selected.get("failed",0))
+	var survival:=float(int(selected.get("done",0))+3)/float(n+4)
 	var percent:=clampi(roundi(100.0*chance*lerpf(0.85,survival,clampf(float(n)/12.0,0.0,0.5))),0,95)
-	return {"percent":percent,"maps":maps,"sample":count}
+	return {"percent":percent,"maps":maps,"sample":count,"similar_rating":selected!=observed,"model":2}
 
 static func extension_days(row: Dictionary) -> int:
 	var term:=int(row.get("term",21))
