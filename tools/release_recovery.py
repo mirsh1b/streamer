@@ -42,7 +42,9 @@ def same_game(sha):
     return ancestor(sha) and subprocess.run(
         ["git", "diff", "--quiet", sha, "HEAD", "--", "assets/", "data/", "scenes/",
          "scripts/", "tests/", "project.godot", "export_presets.cfg",
-         "tools/fetch_skin_art.py", ".github/workflows/windows-every-patch.yml"]
+         "tools/fetch_skin_art.py", "tools/import_athlete_portraits.py", "experiments/native_core/",
+         "tools/build_native_payload.py", "tools/run_native_checks.py",
+         ".github/workflows/windows-every-patch.yml", ".github/workflows/windows-stable.yml"]
     ).returncode == 0
 
 
@@ -178,7 +180,8 @@ def stable():
             else:
                 # The candidate's finish time may be later than an older
                 # publisher's start. Only reuse attempts for this candidate.
-                related = [r for r in publications if r["created_at"] >= candidate["updated_at"]]
+                related = [r for r in publications if r["created_at"] >= candidate["updated_at"]
+                           and r.get("conclusion") not in {"skipped", "neutral"}]
                 if not related:
                     dispatch(STABLE)
                 else:

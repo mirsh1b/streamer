@@ -185,7 +185,14 @@ jobs:
               for name in NextRound.exe NextRound.pck manifest.json; do
                 gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$name"
               done
-              gh release edit "$tag" --latest
+              # Repair a stale latest pointer only after validating the existing
+              # immutable release manifest, then confirm the live pointer.
+              mkdir -p "$RUNNER_TEMP/nr-existing-check"
+              gh release download "$tag" --pattern manifest.json --dir "$RUNNER_TEMP/nr-existing-check"
+              jq -e --arg sha "$SOURCE_SHA" '.commit == $sha and (.files["NextRound.exe"].size > 0) and (.files["NextRound.pck"].size > 0)' "$RUNNER_TEMP/nr-existing-check/manifest.json" >/dev/null
+              gh release edit "$tag" --prerelease=false --latest
+              test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+              echo "Recovered launcher pointer for $tag" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           else

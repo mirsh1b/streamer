@@ -68,6 +68,14 @@ class Recovery(unittest.TestCase):
             r.stable()
             dispatch.assert_called_once_with(r.STABLE)
 
+    def test_skipped_publication_does_not_block_recovery(self):
+        candidate = run(conclusion="success")
+        skipped = run(number=2, conclusion="skipped", event="workflow_run")
+        with patch.object(r,"runs",side_effect=[[candidate],[candidate],[skipped]]), patch.object(r,"release",return_value={}), patch.object(r,"ancestor",return_value=True), patch.object(r,"local_commit",return_value=False), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch, patch.object(r,"retry") as retry:
+            r.stable()
+            dispatch.assert_called_once_with(r.STABLE)
+            retry.assert_not_called()
+
     def test_launcher_only_commit_does_not_rebuild_game(self):
         def git_output(args, **kwargs):
             return "b"*40+"\n"+SHA+"\n" if "rev-list" in args else "b"*40+"\n"
