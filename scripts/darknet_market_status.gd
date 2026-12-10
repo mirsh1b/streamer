@@ -21,7 +21,7 @@ static func snapshot(s: Dictionary,day: int) -> Dictionary:
 		if str(order.get("kind",""))!="BOOST" or int(order.get("search_deadline",order.get("deadline",0)))<day: continue
 		pending+=1
 		if str(order.get("preferred_worker",""))=="you" and day<int(order.get("preferred_until",0)): priority+=1
-	var active:=s.get("npc_active",{}).size()+int(not s.get("active",{}).is_empty())
+	var active: int=int(s.get("npc_active",{}).size())+int(not s.get("active",{}).is_empty())
 	var total:=done+failed
 	return {"done":done,"failed":failed,"closed":total,"percent":roundi(100.0*done/total) if total>0 else -1,"pending":pending,"priority":priority,"active":active}
 
