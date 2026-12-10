@@ -592,14 +592,14 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var names_ru := ["Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
 	var names_en := ["Quick start", "Standard", "Month", "Season", "Full year"]
 	var refresh := func():
-		day_label.text = ("ДЕНЬ %03d" if ru else "DAY %03d") % (creation_world_days + 1)
+		day_label.text = ("Начало: день %d" if ru else "Start: day %d") % (creation_world_days + 1)
 		timeline.value = creation_world_days
-		detail.text = ("%d дней реальной истории • 650 ELO на старте" if ru else "%d days of real history • 650 starting ELO") % creation_world_days
+		detail.text = ("До твоего появления NPC проживут %d дней. Твой стартовый рейтинг — 650 ELO." if ru else "NPCs will live through %d days before you enter. Your starting rating is 650 ELO.") % creation_world_days
 	for i in range(WorldTask.DAY_OPTIONS.size()):
 		var days: int = WorldTask.DAY_OPTIONS[i]
 		var button := Button.new()
 		button.name = "WorldDays%d" % days
-		button.custom_minimum_size = Vector2(132, 100)
+		button.custom_minimum_size = Vector2(148, 112)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.button_group = group
@@ -620,9 +620,9 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
 		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(stack)
-		var index_label := _label("0%d   /   SIM" % (i + 1), 11, MUTED)
+		var index_label := _label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY", 11, MUTED)
 		stack.add_child(index_label)
-		var number := _label("%03d" % days, 30, TEXT)
+		var number := _label(("%d дней" if ru else "%d days") % days, 24, TEXT)
 		stack.add_child(number)
 		var name_label := _label(names_ru[i] if ru else names_en[i], 13, MUTED, true)
 		stack.add_child(name_label)
