@@ -28,6 +28,9 @@ const MAX_WORK_DAYS := 84
 
 # Both directions use the actual rating distance, including changed targets.
 # These are contractual deadlines, not simulated or promised outcomes.
+static func is_boost(job: Dictionary) -> bool:
+	return str(job.get("kind",""))=="BOOST" and int(job.get("target",0))>int(job.get("start",0))
+
 static func standard_days(distance: int) -> int:
 	var gap:=absi(distance)
 	if gap<=50: return 14
@@ -90,6 +93,7 @@ static func distance_band(distance: int) -> String:
 # The posting itself still expires on its original deadline.
 static func contract_terms(base: int, percent: int, job: Dictionary, day: int, flexible: bool=false) -> Dictionary:
 	if base<=0 or percent<60 or percent>130: return {}
+	if job.has("kind") and not is_boost(job): return {}
 	var term:=work_term(job)
 	var created:=int(job.get("created",day))
 	var expiry:=int(job.get("search_deadline",job.get("deadline",created+term)))
@@ -108,7 +112,7 @@ static func contract_terms(base: int, percent: int, job: Dictionary, day: int, f
 static func estimated_maps(job: Dictionary,claimed: int) -> int:
 	var distance:=absi(int(job["target"])-int(job["start"]))
 	var margin:=claimed-int(job["target"])
-	var probability:=clampf(0.5+float(margin)/4000.0,0.52,0.80) if str(job["kind"])=="BOOST" else 0.65
+	var probability:=clampf(0.5+float(margin)/4000.0,0.52,0.80)
 	var gain:=25.0*(2.0*probability-1.0)
 	return maxi(3,ceili(float(distance)/gain))
 
@@ -118,9 +122,8 @@ static func schedule_penalty(required: int,capacity: int) -> float:
 
 # Public selection: no hidden skill, own rating or fraud flag may enter this score.
 static func bid(claimed: int, rating: int, percent: int, tier: String, fatigue: float, budget: int, base: int, target: int, kind: String, token: String, id: String) -> float:
-	if quote(base,percent)>budget: return -1.0
+	if kind!="BOOST" or quote(base,percent)>budget: return -1.0
 	var margin := claimed-target
-	if kind=="BOOST" and margin<100: return -1.0
-	if kind=="DEBOOST": margin=400-absi(margin)
+	if margin<100: return -1.0
 	var variation := float(posmod(hash(token+"/"+id+"/bid"),81))-40.0
 	return maxf(0.0,100.0+clampf(float(margin)*0.065,-60.0,110.0)+float(rating)*3.0-float(percent-100)*1.5-(0.0 if tier=="" else 150.0)-fatigue+variation)

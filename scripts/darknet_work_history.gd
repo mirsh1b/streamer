@@ -65,13 +65,13 @@ static func active_queue_contracts(c: Dictionary,day: int) -> Dictionary:
 	var result: Dictionary={}
 	for id in s.get("npc_active",{}):
 		var row: Dictionary=s["npc_active"][id]
-		if int(row.get("ready_day",0))>0 or day>int(row.get("deadline",0)): continue
+		if not Policy.is_boost(row) or int(row.get("ready_day",0))>0 or day>int(row.get("deadline",0)): continue
 		result[str(id)]=row
 		var helper:=str(row.get("helper",""))
 		if not helper.is_empty(): result[helper]=row
 	var human: Dictionary=s.get("active",{})
 	var partner:=str(human.get("helper",""))
-	if not partner.is_empty() and int(human.get("ready_day",0))==0 and day<=int(human.get("deadline",0)):
+	if Policy.is_boost(human) and not partner.is_empty() and int(human.get("ready_day",0))==0 and day<=int(human.get("deadline",0)):
 		result[partner]=human
 	return result
 
@@ -95,7 +95,7 @@ static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 		if str(human.get("helper",""))!=id: return false
 		a=human
 		lead="you"
-	if int(a.get("ready_day",0))>0 or day>int(a.get("deadline",0)): return false
+	if (a.has("kind") and not Policy.is_boost(a)) or int(a.get("ready_day",0))>0 or day>int(a.get("deadline",0)): return false
 	var shift: Dictionary=a.get("work_shift",{})
 	if int(shift.get("day",0))==day: return Shift.inside(shift,day,minute)
 	# Legacy contracts and manual human invitations use their old intent until planned.

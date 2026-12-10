@@ -162,7 +162,7 @@ static func _contract_observe(c: Dictionary,reason: String) -> void:
 
 static func step(c: Dictionary, advance: Callable) -> String:
 	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
-	if not service.is_empty() and (int(c.get("day",1))>int(service.get("deadline",0)) or Calendar.Moderation.banned(c,"you") or str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1"):
+	if not service.is_empty() and (str(service.get("kind",""))!="BOOST" or int(service.get("target",0))<=int(service.get("start",0)) or int(c.get("day",1))>int(service.get("deadline",0)) or Calendar.Moderation.banned(c,"you") or str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1"):
 		var jobs = load("res://scripts/darknet_service.gd")
 		jobs.close(c,false)
 	var s := Calendar.state(c)

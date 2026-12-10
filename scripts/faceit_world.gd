@@ -1236,7 +1236,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 # Freeze match-relevant data without duplicating long career histories.
 static func live_snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_deboost","darknet_duo_partner"]:
+	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_duo_partner"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value

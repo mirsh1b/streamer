@@ -111,6 +111,8 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if kind == "FACEIT" and not service.is_empty() and str(c.get("faceit_accounts",{}).get("active",""))==str(service.get("slot","")):
 		if str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1":
 			return "TIER 1 players cannot perform DARKNET contracts. Return the account."
+		if str(service.get("kind",""))!="BOOST" or int(service.get("target",0))<=int(service.get("start",0)):
+			return "Этот вид заказа отключён. Верни аккаунт."
 		if int(service.get("ready_day",0))>0:
 			return "Заказ DARKNET выполнен. Верни аккаунт перед следующим матчем."
 		if int(c.get("day",1))>int(service.get("deadline",0)):

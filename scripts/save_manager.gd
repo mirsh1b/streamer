@@ -114,6 +114,12 @@ func load_career() -> Dictionary:
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
 	var restored := _with_defaults(parsed)
+	var services=load("res://scripts/darknet_service.gd")
+	if services!=null and services.has_removed_services(restored):
+		if not _backup_before_migration(save_path,".pre_boost_only.bak"):
+			push_error("Cannot protect original career before DARKNET migration: "+save_path)
+			return {}
+		services.retire_removed_services(restored,int(restored.get("day",1)))
 	_prepare_prehistory(restored)
 	return restored
 

@@ -538,7 +538,7 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		var moderation = load("res://scripts/faceit_moderation.gd")
 		if day>int(active["deadline"]) or service.worker_tier(c,p)=="T1" or moderation.banned(c,str(p["id"]),day) or moderation.banned(c,str(active["client"]),day): return {}
 		if int(active.get("ready_day",0))>0: return {}
-		view["darknet_deboost"]=active["kind"]=="DEBOOST"
+		if not service.Policy.is_boost(active): return {}
 		var helper:=str(active.get("helper",""))
 		if not helper.is_empty():
 			if moderation.banned(c,helper,day) or service.worker_tier(c,owner(c,helper))=="T1": return {}
