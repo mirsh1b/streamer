@@ -2039,6 +2039,7 @@ func _confirm_roles() -> void:
 	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
 	room_simulator = MatchSimulator.new()
 	pending_lobby["match_start"]=Form.dm_clock(career)
+	pending_lobby["warmup_policy"]=2
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	room_simulator.interactive_incidents = true
 	_show_page("FACEIT")
@@ -2883,6 +2884,7 @@ func _build_match_room() -> void:
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board.add_child(room_note_label)
 	var overview := _section_content("OVERVIEW")
+	if not match_busy: FaceitUI.duel_challenges(self,overview,room_result)
 	FaceitPortal.room_overview(self,lobby,match_busy,overview)
 	var chemistry_scores: Array=lobby.get("chemistry",{}).get("scores",[])
 	if chemistry_scores.size()==100:
@@ -5263,12 +5265,18 @@ func _open_duel_offers() -> void:
 	set_meta("SocialOffer",1)
 	_set_social_tab("INVITES")
 
+func _build_duel_challenges(parent: Control) -> void:
+	FaceitUI.duel_challenges(self,parent)
+
 func _respond_duel_offer(id: String,accept: bool) -> void:
 	if match_busy or activity_busy or planner_running: return
 	if not accept:
 		if FaceitRules.decline_duel_offer(career,id): _save_faceit_social()
 		return
-	if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,id).is_empty() or not Calendar.reason(career,"AIM_DUEL").is_empty():
+	var reason := FaceitUI.duel_block_reason(self,id)
+	if not reason.is_empty():
+		aim_notice=reason
+		_show_page(active_page)
 		return
 	aim_notice=""
 	room_open=false
