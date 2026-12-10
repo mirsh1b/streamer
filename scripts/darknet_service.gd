@@ -4,6 +4,7 @@ extends RefCounted
 const Trade = preload("res://scripts/darknet_trade.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Policy = preload("res://scripts/darknet_worker_policy.gd")
+const Work = preload("res://scripts/darknet_work_history.gd")
 const Ledger = preload("res://scripts/darknet_order_ledger.gd")
 const Duo = preload("res://scripts/darknet_duo.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -57,7 +58,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var traits: Dictionary=dialogue.traits(id)
 		var ambition:=float(traits.get("ambition",50))
 		var threshold:=clampi(60+roundi(ambition*0.65)+(45 if losses>=5 else 0),45,175)
-		if roll>=threshold: continue
+		if roll>=mini(180,roundi(float(threshold)*Work.demand(day)/100.0)): continue
 		if not Trade.eligible(c,id,day) or Trade.busy(c,id) or not Accounts.aliases_for(c,id).is_empty(): continue
 		var uid := Trade.slot_uid(c,id,id)
 		if uid.is_empty() or Trade.state(c)["listings"].has(uid): continue
@@ -220,7 +221,7 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
 		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
+		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{})})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary) -> Array:
@@ -483,6 +484,8 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	s["history"].push_front(record)
 	if s["history"].size()>100: s["history"].pop_back()
 	_reputation(s,"you",completed,earned,client)
+	Work.record(s,"you",client,helper,int(record["closed"]),completed,earned,int(record["maps"]),str(record["status"]))
+	if not helper.is_empty(): Work.record(s,helper,client,"you",int(record["closed"]),completed,share,int(record["maps"]),str(record["status"]))
 	s["active"]={}
 	return true
 
@@ -517,6 +520,7 @@ static func worker_allowed(c: Dictionary,p: Dictionary,day: int) -> bool:
 	var roll := posmod(hash(id+"/darknet-work/"+str(floori(float(day-1)/7.0))),1000)
 	# Fictional contracted players are exceptional; well-paid ones never bother.
 	var available := int(Market.funds(c,id)["available"])
+	if Work.paused(c.get("darknet_service",{}),id,day): return false
 	var limit := Policy.threshold(int(p.get("elo",650)),available)
 	if tier=="T2": return available<100 and roll<mini(2,limit)
 	if tier=="T3": return available<200 and roll<mini(12,limit)
@@ -525,7 +529,7 @@ static func worker_allowed(c: Dictionary,p: Dictionary,day: int) -> bool:
 static func public_worker(c: Dictionary,p: Dictionary,elo: int) -> Dictionary:
 	var id := str(p.get("id",""))
 	var r: Dictionary=c.get("darknet_service",{}).get("reputation",{}).get(id,{})
-	return {"claimed":Policy.advertised(id,elo),"tariff":Policy.tariff(id,elo,int(r.get("done",0)),int(r.get("failed",0)))}
+	return {"claimed":Policy.advertised(id,elo),"tariff":Work.tariff(Policy.tariff(id,elo,int(r.get("done",0)),int(r.get("failed",0))),id,Work.profile(c.get("darknet_service",{}),id))}
 
 static func _reputation(s: Dictionary,id: String,success: bool,paid: int,client: String="") -> void:
 	var row: Dictionary=s["reputation"].get(id,{"done":0,"failed":0,"earned":0})
@@ -635,6 +639,14 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 	var known: Dictionary={}
 	for id in life.get("relations",{}): known[id]=true
 	for id in life.get("social_bonds",{}): known[id]=true
+	# Rehire a proven partner first, but still require normal consent and eligibility.
+	var partners: Dictionary=Work.profile(c.get("darknet_service",{}),executor).get("partners",{})
+	if not partners.is_empty():
+		var preferred:=workers.filter(func(w):return Work.affinity(partners,str(w["id"]))>0.0)
+		preferred.sort_custom(func(a,b):return Work.affinity(partners,str(a["id"]))>Work.affinity(partners,str(b["id"])) if Work.affinity(partners,str(a["id"]))!=Work.affinity(partners,str(b["id"])) else str(a["id"])<str(b["id"]))
+		for w in preferred:
+			var partner:=str(w["id"])
+			if helper_allowed(c,offer,executor,partner,day): return partner
 	for w in workers:
 		var helper:=str(w["id"])
 		if known.has(helper) and helper_allowed(c,offer,executor,helper,day): return helper
@@ -816,6 +828,8 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	s["npc_history"].push_front(row)
 	if s["npc_history"].size()>200: s["npc_history"].pop_back()
 	_reputation(s,executor,success,paid-share,client)
+	Work.record(s,executor,client,helper,day,success,paid-share,maps,str(row["status"]))
+	if not helper.is_empty(): Work.record(s,helper,client,executor,day,success,share,maps,str(row["status"]))
 	s["npc_active"].erase(executor)
 	s["npc_clients"].erase(client)
 	return true
@@ -888,4 +902,5 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				break
 
 static func _bid(worker: Dictionary,job: Dictionary) -> float:
-	return Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),price(int(job["start"]),int(job["target"])),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
+	var score:=Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),price(int(job["start"]),int(job["target"])),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
+	return maxf(0.0,score+Work.affinity(worker.get("customers",{}),str(job.get("client","")))) if score>=0 else score

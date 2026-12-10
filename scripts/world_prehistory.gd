@@ -81,6 +81,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 			var change := int(deltas[id])
 			var before := int(p["elo"])
 			p["elo"] = before + change
+			Accounts.record_result(p,won == (side == 0))
 			p["matches"] = int(p["matches"]) + 1
 			if p.has("career_life"):
 				p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))

@@ -4,6 +4,7 @@ extends RefCounted
 # matchmaking. No per-frame NPC timers or separate queue for the human.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const DarknetWork = preload("res://scripts/darknet_work_history.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const STEP := 15
@@ -143,7 +144,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			continue
 		if profile_enabled:
 			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
-		if not Activity.wants_ranked(person,day,minute):
+		if not Activity.wants_ranked(person,day,minute) and not DarknetWork.wants_work(c,id,day,minute):
 			continue
 		if profile_enabled:
 			profile["availability_checks"] = int(profile.get("availability_checks",0))+1

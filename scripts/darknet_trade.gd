@@ -53,10 +53,9 @@ static func _payload(record: Dictionary) -> Dictionary:
 	for key in ["elo","matches","peak_elo"]:
 		if record.has(key): data[key]=record[key]
 	data["faceit_history"]=record.get("history",[]).duplicate(true)
-	if stored.is_empty():
-		for entry in data["faceit_history"]:
-			if bool(entry.get("won",false)): data["wins"]=int(data["wins"])+1
-			elif entry.has("won"): data["losses"]=int(data["losses"])+1
+	var totals:=Accounts.result_totals(record)
+	data["wins"]=totals["wins"]
+	data["losses"]=totals["losses"]
 	return data
 
 static func inventory(c: Dictionary, owner: String) -> Array:
@@ -130,6 +129,7 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	p["faceit_account_uid"]=a["uid"]
 	p["faceit_name"]=a["name"]
 	p["faceit_account_created"]=a["created"]
+	p.erase("faceit_result_totals")
 	p["faceit_account_payload"]=data.duplicate(true)
 	p["elo"]=int(data.get("elo",650))
 	p["matches"]=int(data.get("matches",0))
@@ -172,6 +172,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p["faceit_no_account"]=true
 		p.erase("faceit_account_uid")
 		p.erase("faceit_account_payload")
+		p.erase("faceit_result_totals")
 		p.erase("faceit_name")
 		p["elo"]=650 # compatibility placeholder, never enters ranked play
 		p["matches"]=0

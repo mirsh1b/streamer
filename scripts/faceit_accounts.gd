@@ -16,6 +16,28 @@ const NICK_ROOTS := ["void", "haku", "mako", "stark", "silk", "naviq", "riven", 
 const NICK_ENDINGS := ["", "x", "q", "7", "99", "ix", "zz", "on", "1k", "e", "v", "us", "17", "en", "r"]
 const ACCOUNT_KEYS := ["elo", "matches", "wins", "losses", "streak", "history", "faceit_history", "last_match", "stats_totals", "map_stats", "match_archive", "peak_elo", "faceit_season", "faceit_social", "legacy_last_match"]
 
+# Account-owned lifetime result counters. Legacy saves may lack old results;
+# preserve the known counts rather than inventing outcomes for missing maps.
+static func result_totals(record: Dictionary) -> Dictionary:
+	var payload: Dictionary=record.get("faceit_account_payload",{})
+	if not payload.is_empty(): return {"wins":int(payload.get("wins",0)),"losses":int(payload.get("losses",0))}
+	if record.get("faceit_result_totals") is Dictionary: return record["faceit_result_totals"].duplicate()
+	var totals: Dictionary={"wins":0,"losses":0}
+	for row in record.get("history",[]):
+		if row is Dictionary and row.has("won"):
+			var key:="wins" if bool(row["won"]) else "losses"
+			totals[key]=int(totals[key])+1
+	return totals
+
+static func record_result(record: Dictionary,won: bool) -> void:
+	var totals:=result_totals(record)
+	var key:="wins" if won else "losses"
+	totals[key]=int(totals[key])+1
+	if record.has("faceit_account_payload"):
+		record["faceit_account_payload"]["wins"]=totals["wins"]
+		record["faceit_account_payload"]["losses"]=totals["losses"]
+	else: record["faceit_result_totals"]=totals
+
 static func _capture(c: Dictionary) -> Dictionary:
 	var data := {}
 	for key in ACCOUNT_KEYS:

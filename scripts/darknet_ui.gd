@@ -539,6 +539,15 @@ func _boosters() -> void:
 
 func _deals() -> void:
 	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
+	var finances:=_box(root_body)
+	_label(finances,trn("Финансы DARKNET","DARKNET finances"),18)
+	var wallet:=Service.Wallet.wallet(c,"you")
+	var totals:=Service.state(c)
+	_label(finances,trn("Заработок исполнителя: $%d · Списано за заказы: $%d","Executor earnings: $%d · Customer net debit: $%d")%[int(wallet.get("darknet_service_earned",totals["earned"])),int(wallet.get("darknet_service_spent",0))],14)
+	_label(finances,trn("Списания включают текущий резерв. Возвраты уже вычтены.","Debits include active escrow; refunds are already deducted."),12,MUTED)
+	var orders: Array=totals["history"]
+	for h in orders.slice(0,12):
+		_label(finances,trn("День %d · %d → %d ELO · +$%d · Комиссия $%d","Day %d · %d → %d Elo · +$%d · Fee $%d")%[int(h["closed"]),int(h["start"]),int(h.get("final_elo",h["start"])),int(h["paid"]),int(h["fee"])],13,GREEN)
 	var customer:=_box(root_body)
 	_label(customer,trn("Мои заказы на буст","My boost orders"),18)
 	var found_order:=false

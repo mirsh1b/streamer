@@ -55,8 +55,9 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif Service.worker_tier(c, p) == "T1": status = "ineligible"
 		elif not a.is_empty(): status = "busy"
 		elif own.is_empty(): status = "no_account"
+		elif Service.Work.paused(s,str(id),day): status = "paused"
 		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
-		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day)})
+		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[])})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -176,7 +177,7 @@ func _card(r: Dictionary) -> void:
 	site._label(identity, str(r["alias"]), 19, INK)
 	site._label(identity, _t("Уровень %d · %d ELO (заявлено)", "Level %d · %d Elo (claimed)") % [Badge.level(elo), elo] if elo >= 0 else _t("Нет данных об ELO", "No Elo data"), 15, AMBER)
 	var status := str(r["status"])
-	var statuses := {"idle":_t("Без заказа", "No active order"),"busy":_t("В работе", "On contract"),"banned":_t("Блокировка", "Suspended"),"archived":_t("Архив", "Archived"),"ineligible":_t("Недоступен", "Ineligible"),"no_account":_t("Нет аккаунта", "No account")}
+	var statuses := {"idle":_t("Без заказа", "No active order"),"busy":_t("В работе", "On contract"),"banned":_t("Блокировка", "Suspended"),"archived":_t("Архив", "Archived"),"ineligible":_t("Недоступен", "Ineligible"),"no_account":_t("Нет аккаунта", "No account"),"paused":_t("Перерыв в работе", "On hiatus")}
 	var status_color := AMBER if status == "busy" else RED if status == "banned" else DIM
 	site._label(identity, "●  " + str(statuses[status]), 12, status_color)
 	var meter := ProgressBar.new()
@@ -209,3 +210,7 @@ func _card(r: Dictionary) -> void:
 	if a.is_empty() and int(r["peak"]) >= 0:
 		detail += _t(" · Пик %d ELO", " · Peak %d Elo") % int(r["peak"])
 	site._label(body, detail, 13, DIM)
+	var reviews: Array=r.get("reviews",[])
+	if not reviews.is_empty():
+		var latest: Dictionary=reviews[0]
+		site._label(body,_t("Последний заказ: %s · день %d","Latest order: %s · day %d")%[_t("Выполнен","Completed") if latest["success"] else _t("Не выполнен","Failed"),int(latest["day"])],12,GREEN if latest["success"] else RED)

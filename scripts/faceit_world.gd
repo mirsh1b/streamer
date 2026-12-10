@@ -904,11 +904,10 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		profile["career_life"]["peak_elo"] = maxi(int(profile["career_life"]["peak_elo"]), int(profile["elo"]))
 	if profile.has("peak_elo"):
 		profile["peak_elo"] = maxi(int(profile["peak_elo"]), int(profile["elo"]))
+	Accounts.record_result(profile,bool(entry.get("won",false)))
 	profile["matches"] = int(profile["matches"]) + 1
 	if profile.has("faceit_account_payload"):
 		var payload: Dictionary=profile["faceit_account_payload"]
-		var outcome:="wins" if bool(entry.get("won",false)) else "losses"
-		payload[outcome]=int(payload.get(outcome,0))+1
 		var archive: Array=payload.get("history",[])
 		archive.append(entry.duplicate(true))
 		payload["history"]=archive.slice(maxi(0,archive.size()-20))

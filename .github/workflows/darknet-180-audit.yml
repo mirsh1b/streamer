@@ -2,7 +2,7 @@ name: DARKNET 180-day career audit
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/darknet-180-audit.yml','tests/darknet_career_audit.gd','tests/darknet_npc_audit.gd','scripts/darknet_worker_policy.gd']
+    paths: ['.github/workflows/darknet-180-audit.yml','tests/darknet_career_audit.gd','tests/darknet_npc_audit.gd','scripts/darknet_worker_policy.gd','scripts/darknet_work_history.gd']
   workflow_dispatch:
 permissions:
   contents: read
