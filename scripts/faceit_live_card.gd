@@ -75,7 +75,8 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	var top := HBoxContainer.new()
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	body.add_child(top)
-	label(top,("ИТОГ" if ru else "FINAL") if final else "● LIVE",11,MUTED if final else ORANGE)
+	var status := label(top,("ИТОГ" if ru else "FINAL") if final else "● LIVE",11,MUTED if final else ORANGE)
+	status.name="LiveCardStatus"
 	var map_label := label(top,map_name,11,MUTED,true)
 	map_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var names := HBoxContainer.new()
@@ -87,4 +88,22 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	score_label.name="LiveCardScore"
 	var enemy := label(names,b,12,BLUE,true)
 	enemy.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	label(body,"%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))],11,MUTED)
+	var meta := label(body,"%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))],11,MUTED)
+	meta.name="LiveCardMeta"
+	button.set_meta("live_round_revision",revision(game))
+
+# Preserve the clickable Button and all of its children during score updates.
+static func refresh_score(button: Button, game: Dictionary, result: Dictionary, ru: bool) -> void:
+	var lobby: Dictionary=game["lobby"]
+	var final := bool(game.get("finished",false))
+	var score := "%d : %d"%[int(result["our_score"]),int(result["enemy_score"])]
+	var avg := roundi((float(lobby["our_avg"])+float(lobby["enemy_avg"]))*0.5)
+	var status := button.find_child("LiveCardStatus",true,false) as Label
+	var numbers := button.find_child("LiveCardScore",true,false) as Label
+	var meta := button.find_child("LiveCardMeta",true,false) as Label
+	status.text=("ИТОГ" if ru else "FINAL") if final else "● LIVE"
+	status.add_theme_color_override("font_color",MUTED if final else ORANGE)
+	numbers.text=score
+	meta.text="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]
+	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",str(lobby["map"]),str(lobby["ours"][0]["name"]),score,str(lobby["theirs"][0]["name"]),avg]
+	button.set_meta("live_round_revision",revision(game))
