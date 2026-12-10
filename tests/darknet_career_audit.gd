@@ -85,10 +85,8 @@ func _run()->void:
 		if Service.state(c)["active"].is_empty() and Service.customer_order(c).is_empty():
 			var jobs:=Service.offers(c)
 			var estimate:=Balance.skill_elo(float(c["skill"]))
-			# Test boost before deboost so both sides of the feature are exercised.
 			jobs.sort_custom(func(a,b):
-				if a["kind"]!=b["kind"]: return a["kind"]=="BOOST"
-				return (estimate-int(a["target"]) if a["kind"]=="BOOST" else int(a["target"])-estimate)>(estimate-int(b["target"]) if b["kind"]=="BOOST" else int(b["target"])-estimate))
+				return estimate-int(a["target"])>estimate-int(b["target"]))
 			for job in jobs:
 				if not Service.accept(c,str(job["id"])): continue
 				accepted+=1

@@ -57,6 +57,8 @@ func _initialize()->void:
 	assert(P.work_term({"start":650,"target":1650,"term":336})==70)
 	assert(P.planned_map_capacity(540,3,2)==2 and P.planned_map_capacity(540,10,20)==6)
 	assert(P.daily_work_minutes(50)<P.daily_work_minutes(200) and P.daily_work_minutes(200)<P.daily_work_minutes(1000))
+	assert(P.bid(3000,50,100,"",0,100,100,2000,"DEBOOST","old","npc_1")<0)
+	assert(P.contract_terms(100,100,{"start":1000,"target":900,"kind":"DEBOOST"},1).is_empty())
 	var long_checked:=0
 	var last_term:=0
 	for gap in range(1,1001):

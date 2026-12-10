@@ -52,7 +52,7 @@ func _trade_day(day: int)->void:
 	var jobs:=Service.offers(c)
 	# One real bid decision per day; no repeated expensive rescans or rerolls.
 	var elo:=int(Accounts.primary(c,"elo",650))
-	jobs=jobs.filter(func(j):return str(j["kind"])=="DEBOOST" or elo>=int(j["target"])+100)
+	jobs=jobs.filter(func(j):return str(j["kind"])=="BOOST" and elo>=int(j["target"])+100)
 	if jobs.is_empty(): return
 	jobs.sort_custom(func(a,b):return Service.Policy.estimated_maps(a,elo)<Service.Policy.estimated_maps(b,elo))
 	bids+=1

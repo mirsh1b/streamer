@@ -189,5 +189,35 @@ func _initialize()->void:
 	assert(Service.state(c)["npc_active"].is_empty())
 	assert(Trade.slot_uid(c,client,client)==npc_uid)
 	assert(int(c["skin_market"]["npc"][client]["balance"])+int(c["skin_market"]["npc"][executor]["balance"])==total_before)
+	# Retired pending and active services cannot be accepted and refund once.
+	c=fixture()
+	uid=Trade.slot_uid(c,"you","main")
+	var old: Dictionary={"id":"old_down","client":"you","uid":uid,"start":650,"target":600,"price":Service.price(650,600),"kind":"DEBOOST","term":14}
+	assert(not Service.post(c,old,1))
+	assert(not Service.accept_npc(c,old,"npc_1301",1))
+	assert(Service.ranked_bids([],old,1).is_empty())
+	assert(Service.post_customer(c,uid,750,1))
+	var pending: Dictionary=Service.state(c)["posted"].values()[0]
+	pending["kind"]="DEBOOST"
+	pending["target"]=600
+	assert(Service.offers(c,20,1).is_empty())
+	assert(Service.retire_removed_services(c,1))
+	assert(c["pro_career"]["balance"]==200)
+	assert(Service.post_customer(c,uid,750,1))
+	for p in c["faceit_players"]:
+		if int(p["elo"])>=2500 and Service.worker_allowed(c,p,1):
+			executor=str(p["id"])
+			break
+	assert(Service.assign_npc(c,Service.customer_order(c),executor,1))
+	var legacy:=Service.customer_order(c)
+	legacy["kind"]="DEBOOST"
+	legacy["target"]=600
+	var slot:=str(legacy["slot"])
+	assert(Accounts.npc_profile(c,slot).is_empty())
+	assert(Service.npc_progress(c,legacy,1)=="SERVICE_REMOVED")
+	assert(Service.retire_removed_services(c,1))
+	assert(Service.retire_removed_services(c,1))
+	assert(c["pro_career"]["balance"]==200 and Trade.slot_uid(c,"you","main")==uid)
+	assert(Service.state(c)["npc_history"][0]["status"]=="SERVICE_REMOVED")
 	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch, solo fallback and unfunded escrow rejected")
 	quit()

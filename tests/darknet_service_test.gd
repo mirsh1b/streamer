@@ -14,7 +14,7 @@ func _initialize()->void:
 	Accounts.state(c)
 	var jobs:=Service.offers(c)
 	assert(not jobs.is_empty())
-	for kind in ["BOOST","DEBOOST"]:
+	for kind in ["BOOST"]:
 		jobs=Service.offers(c).filter(func(j):return j["kind"]==kind)
 		assert(not jobs.is_empty())
 		var job: Dictionary=jobs[0]
@@ -70,7 +70,7 @@ func _initialize()->void:
 	assert(not Clock.reason(c,"FACEIT").is_empty())
 	assert(Service.action(c,"cancel","",_persist))
 	assert(c["skin_market"]["npc"][client]["balance"]==cash)
-	assert(Service.state(c)["completed"]==2 and Service.state(c)["cancelled"]==1)
+	assert(Service.state(c)["completed"]==1 and Service.state(c)["cancelled"]==1)
 	# Expired but completed before deadline: do not lose earned payout.
 	jobs=Service.offers(c)
 	assert(not jobs.is_empty())
@@ -86,5 +86,29 @@ func _initialize()->void:
 	c["day"]=int(active["deadline"])+1
 	assert(Service.progress(c)["status"]=="READY")
 	assert(Service.action(c,"claim","",_persist))
-	print("PASS: boost/deboost escrow, no double claim, account return, lock, expired refund, save/reload and failed-save rollback")
+	# Old active loan: refund without rewriting real account history.
+	jobs=Service.offers(c)
+	assert(not jobs.is_empty())
+	job=jobs[0]
+	client=str(job["client"])
+	cash=int(c["skin_market"]["npc"][client]["balance"])
+	var hero_cash:=int(c["pro_career"]["balance"])
+	assert(Service.accept(c,str(job["id"])))
+	active=Service.state(c)["active"]
+	active["kind"]="DEBOOST"
+	active["target"]=int(active["start"])-50
+	active["net_match_delta"]=-25
+	c["elo"]=int(active["start"])-25
+	c["matches"]=int(active["start_matches"])+3
+	active["completed_maps"]=3
+	assert(Service.progress(c)["status"]=="SERVICE_REMOVED")
+	assert(not Clock.reason(c,"FACEIT").is_empty())
+	var legacy_uid:=str(active["uid"])
+	assert(Service.retire_removed_services(c,int(c["day"])))
+	assert(Service.retire_removed_services(c,int(c["day"])))
+	assert(Trade.find(c,client,legacy_uid)["data"]["elo"]==int(active["start"])-25)
+	assert(int(c["skin_market"]["npc"][client]["balance"])==cash)
+	assert(int(c["pro_career"]["balance"])==hero_cash)
+	assert(Service.state(c)["history"][0]["status"]=="SERVICE_REMOVED")
+	print("PASS: boost escrow, no double claim, account return, lock, expired refund, save/reload and failed-save rollback")
 	quit()

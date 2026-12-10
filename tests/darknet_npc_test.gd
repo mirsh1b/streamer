@@ -57,7 +57,7 @@ func _initialize()->void:
 	for p in c["faceit_players"]:
 		if p["id"]!=worker_id and p["id"]!=client and group.size()<10: group.append(p)
 	var batch:=Batch.job(group.slice(0,5),group.slice(5,10),"MIRAGE",12345)
-	assert(batch["lobby"]["ours"][0]["darknet_deboost"]==(job["kind"]=="DEBOOST"))
+	assert(not batch["lobby"]["ours"][0].has("darknet_deboost"))
 	var match_result:=Simulator.new().simulate_match({},"MIRAGE",12345,batch["lobby"])
 	assert(match_result["scoreboard"].size()==10 and match_result["rounds"].size()>0)
 	# Settlement fixture: target reached, real simulation settlement exercised separately.

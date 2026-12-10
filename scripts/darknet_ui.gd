@@ -157,7 +157,7 @@ func _progress(parent: Control,done: int,total: int,caption: String) -> void:
 	parent.add_child(bar)
 
 func _nav(parent: Control) -> void:
-	var names := {"market":trn("Аккаунты","Accounts"),"sell":trn("Продажа","Sell"),"boost":trn("Буст / дебуст","Boost / deboost"),"boosters":trn("Исполнители","Executors"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Правила","Rules")}
+	var names := {"market":trn("Аккаунты","Accounts"),"sell":trn("Продажа","Sell"),"boost":trn("Буст","Boost"),"boosters":trn("Исполнители","Executors"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Правила","Rules")}
 	for key in Data.SECTIONS:
 		var btn := _button(parent,str(names[key]),_view.bind(key),section==key)
 		btn.name="DarknetNav_"+key
@@ -602,7 +602,7 @@ func _work() -> void:
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
-		_label(box,"%s · %d → %d ELO · %s"%[active["kind"],active["start"],active["target"],Data.alias(str(active["client"]))],20)
+		_label(box,"%s · %d → %d ELO · %s"%[trn("Буст","Boost"),active["start"],active["target"],Data.alias(str(active["client"]))],20)
 		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
 		_progress(box,int(p.get("achieved",0)),Service.Terms.distance(active),trn("Заработанный прогресс: %d / %d ELO","Match-earned progress: %d / %d Elo")%[int(p.get("achieved",0)),Service.Terms.distance(active)])
 		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
@@ -621,7 +621,7 @@ func _work() -> void:
 			if candidates.is_empty() and host.party_ids.is_empty():
 				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
 		var status := str(p.get("status",""))
-		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract")}.get(status,status)),14,RED if status!="READY" else GREEN)
+		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}.get(status,status)),14,RED if status!="READY" else GREEN)
 		if Service.extension_available(c,active,"you",int(c.get("day",1))):
 			_button(box,trn("Запросить продление на 7 дней","Request seven-day extension"),_service_action.bind("extend",""))
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
@@ -742,7 +742,7 @@ func _deals() -> void:
 
 # Contract inbox is derived from actual state, not generated dialogue.
 func _failure_text(row: Dictionary) -> String:
-	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time"),"SEARCH_EXPIRED":trn("Истёк срок поиска исполнителя","Search deadline expired"),"ACCOUNT_CHANGED":trn("ELO изменился до назначения","Elo changed before assignment"),"ACCOUNT_UNAVAILABLE":trn("Аккаунт недоступен","Account unavailable"),"CUSTOMER_UNAVAILABLE":trn("Заказчик недоступен","Customer unavailable"),"CUSTOMER_CANCELLED":trn("Заказчик снял заявку","Customer withdrew order")}
+	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time"),"SEARCH_EXPIRED":trn("Истёк срок поиска исполнителя","Search deadline expired"),"ACCOUNT_CHANGED":trn("ELO изменился до назначения","Elo changed before assignment"),"ACCOUNT_UNAVAILABLE":trn("Аккаунт недоступен","Account unavailable"),"CUSTOMER_UNAVAILABLE":trn("Заказчик недоступен","Customer unavailable"),"CUSTOMER_CANCELLED":trn("Заказчик снял заявку","Customer withdrew order"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}
 	return str(reasons.get(str(row.get("failure_reason","")),""))
 
 func _messages() -> void:
@@ -769,7 +769,7 @@ func _messages() -> void:
 	for row in closed.slice(0,15):
 		var box:=_box(root_body)
 		var status:=str(row.get("status",""))
-		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible")}
+		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible"),"SERVICE_REMOVED":trn("Услуга отключена","Service removed")}
 		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],17,GREEN if status=="COMPLETED" else AMBER)
 		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
 		var why:=_failure_text(row)
