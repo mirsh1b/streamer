@@ -1,7 +1,8 @@
 extends RefCounted
 
 # Cosmetic character identity, independent of individual FACEIT accounts.
-const COUNT := 10
+const COUNT := 20
+const LEGACY_COUNT := 10
 const FIELD := "player_portrait"
 const BASE := "res://assets/player_portraits/portrait_%02d.webp"
 static var _cache: Dictionary = {}
@@ -11,7 +12,7 @@ static func valid(value: Variant) -> bool:
 
 static func choice(c: Dictionary) -> int:
 	var value: Variant = c.get(FIELD, -1)
-	return int(value) if valid(value) else posmod(str(c.get("player_name", "ROOKIE")).hash(), COUNT)
+	return int(value) if valid(value) else posmod(str(c.get("player_name", "ROOKIE")).hash(), LEGACY_COUNT)
 
 static func texture(index: int) -> Texture2D:
 	if not valid(index): return null
@@ -69,9 +70,9 @@ static func open_picker(owner: Control, selected: int, ru: bool, on_confirm: Cal
 	body.add_theme_constant_override("separation", 8)
 	dialog.add_child(body)
 	var hint := Label.new()
-	hint.text = "Выбери один из 10 портретов. Прогресс не изменится." if ru else "Choose one of 10 portraits. Career progress is unchanged."
+	hint.text = ("Выбери один из %d портретов. Прогресс не изменится." if ru else "Choose one of %d portraits. Career progress is unchanged.") % COUNT
 	body.add_child(hint)
-	picker(body, selected, ru, func(index: int): dialog.set_meta("portrait", index), 116)
+	picker(body, selected, ru, func(index: int): dialog.set_meta("portrait", index), 100)
 	dialog.get_ok_button().disabled = not available()
 	dialog.confirmed.connect(func():
 		on_confirm.call(int(dialog.get_meta("portrait")))

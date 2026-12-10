@@ -1,5 +1,7 @@
 extends Node
 
+const Portraits = preload("res://scripts/player_portraits.gd")
+
 signal save_finished(path: String, success: bool)
 const RETRY_DELAY_MS := 3000
 const Codec = preload("res://scripts/career_save_codec.gd")
@@ -440,14 +442,13 @@ func slot_info(slot: int) -> Dictionary:
 				modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
 		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed["day"]) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed["matches"]) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
 	if not parsed.is_empty():
-		var value: Variant = parsed.get("player_portrait", -1)
-		info["player_portrait"] = int(value) if (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and int(value)>=0 and int(value)<10 else posmod(str(parsed.get("player_name","ROOKIE")).hash(),10)
+		info["player_portrait"] = Portraits.choice(parsed)
 	_slot_summary_cache[path] = {"signature":signature,"info":info.duplicate()}
 	return info
 
 
 func set_slot_portrait(slot: int, index: int) -> bool:
-	if index < 0 or index >= 10: return false
+	if not Portraits.valid(index) or Portraits.texture(index) == null: return false
 	_finish_autosave(true)
 	var path := slot_path(slot)
 	if path.is_empty(): return false

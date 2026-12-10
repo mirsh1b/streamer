@@ -22,7 +22,7 @@ func _capture(name: String) -> void:
 		root.get_texture().get_image().save_png("res://test-output/" + name + ".png")
 
 func _run() -> void:
-	assert(Portraits.available(), "All ten actual textures must be imported")
+	assert(Portraits.available(), "All twenty actual textures must be imported")
 	var hashes := {}
 	for index in range(Portraits.COUNT):
 		var texture := Portraits.texture(index)
@@ -30,9 +30,11 @@ func _run() -> void:
 		var digest := texture.get_image().get_data().hex_encode().sha256_text()
 		assert(not hashes.has(digest), "Duplicate portrait")
 		hashes[digest]=true
-	assert(not Portraits.valid(-1) and not Portraits.valid(10) and not Portraits.valid(1.5) and not Portraits.valid("3"))
+	assert(not Portraits.valid(-1) and not Portraits.valid(Portraits.COUNT) and not Portraits.valid(1.5) and not Portraits.valid("3"))
 	assert(Portraits.texture(Portraits.choice({"player_name":"old"})) != null)
-	print("PASS: ten distinct 512x512 textures and legacy fallback")
+	assert(Portraits.choice({"player_name":"old"}) == posmod("old".hash(), 10))
+	assert(Portraits.valid(19))
+	print("PASS: twenty distinct 512x512 textures and legacy fallback")
 	var saves := root.get_node("SaveManager")
 	var folder := "user://portrait_test_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory",folder)
@@ -45,7 +47,7 @@ func _run() -> void:
 	file.close()
 	var original: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	assert(not saves.call("set_slot_portrait",2,0))
-	assert(not saves.call("set_slot_portrait",1,10))
+	assert(not saves.call("set_slot_portrait",1,Portraits.COUNT))
 	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
 	menu.set("settings_path",folder.path_join("settings.cfg"))
 	menu.set("preferences_path",folder.path_join("ui.cfg"))
@@ -67,9 +69,9 @@ func _run() -> void:
 	var dialog := menu.find_child("PlayerPortraitDialog",true,false) as ConfirmationDialog
 	assert(dialog != null and dialog.visible)
 	var grid := dialog.find_child("PlayerPortraitGrid",true,false) as GridContainer
-	assert(grid.get_child_count()==10)
+	assert(grid.get_child_count()==Portraits.COUNT)
 	for tile in grid.get_children(): assert(tile.icon != null and not tile.disabled)
-	_press(dialog,"PlayerPortrait8")
+	_press(dialog,"PlayerPortrait19")
 	await _frames()
 	await _capture("portrait_picker")
 	dialog.get_cancel_button().pressed.emit()
@@ -78,25 +80,25 @@ func _run() -> void:
 	_press(menu,"MenuSlotPortrait1")
 	await _frames()
 	dialog = menu.find_child("PlayerPortraitDialog",true,false) as ConfirmationDialog
-	_press(dialog,"PlayerPortrait8")
+	_press(dialog,"PlayerPortrait19")
 	dialog.get_ok_button().pressed.emit()
 	await _frames()
 	var changed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert(int(changed["player_portrait"])==8)
+	assert(int(changed["player_portrait"])==19)
 	changed.erase("player_portrait")
 	assert(changed==original,"Legacy save changed outside portrait field")
-	assert(int(saves.call("slot_info",1)["player_portrait"])==8)
+	assert(int(saves.call("slot_info",1)["player_portrait"])==19)
 	button = menu.find_child("MenuSlotPortrait1",true,false) as Button
-	assert(button.icon == Portraits.texture(8))
+	assert(button.icon == Portraits.texture(19))
 	print("PASS: legacy save UI opens picker, cancellation preserves save, confirmation changes only portrait and refreshes slot icon")
 	_press(menu,"MenuCreateSlot2")
 	await _frames()
 	var input := menu.get("name_input") as LineEdit
 	input.text="PortraitQA"
 	input.text_changed.emit(input.text)
-	_press(menu,"PlayerPortrait4")
+	_press(menu,"PlayerPortrait14")
 	await _frames()
-	assert(int(menu.get("creation_portrait"))==4)
+	assert(int(menu.get("creation_portrait"))==14)
 	await _capture("portrait_new_career")
 	root.size=Vector2i(1280,720)
 	await _frames()
@@ -115,23 +117,23 @@ func _run() -> void:
 	root.size=Vector2i(1600,900)
 	await _frames(8)
 	var c: Dictionary=game.get("career")
-	assert(int(c["player_portrait"])==4)
-	assert(int(saves.call("load_career")["player_portrait"])==4)
-	assert(Art.account_avatar(c,"you")==Portraits.texture(4))
+	assert(int(c["player_portrait"])==14)
+	assert(int(saves.call("load_career")["player_portrait"])==14)
+	assert(Art.account_avatar(c,"you")==Portraits.texture(14))
 	var hero := game.find_child("ChangePlayerPortrait",true,false) as Button
-	assert(hero!=null and hero.icon==Portraits.texture(4))
+	assert(hero!=null and hero.icon==Portraits.texture(14))
 	await _capture("portrait_career_before_change")
 	_press(game,"ChangePlayerPortrait")
 	await _frames()
 	dialog=game.find_child("PlayerPortraitDialog",true,false) as ConfirmationDialog
-	_press(dialog,"PlayerPortrait9")
+	_press(dialog,"PlayerPortrait18")
 	dialog.get_ok_button().pressed.emit()
 	await _frames(8)
-	assert(int(c["player_portrait"])==9)
-	assert(int(saves.call("load_career")["player_portrait"])==9)
-	assert(int(saves.call("slot_info",1)["player_portrait"])==8)
+	assert(int(c["player_portrait"])==18)
+	assert(int(saves.call("load_career")["player_portrait"])==18)
+	assert(int(saves.call("slot_info",1)["player_portrait"])==19)
 	hero=game.find_child("ChangePlayerPortrait",true,false) as Button
-	assert(hero!=null and hero.icon==Portraits.texture(9))
+	assert(hero!=null and hero.icon==Portraits.texture(18))
 	await _capture("portrait_career_after_change")
 	print("PASS: selected portrait persists from new-career creation, changes from hub, survives disk reload, and leaves other slot intact")
 	quit()
