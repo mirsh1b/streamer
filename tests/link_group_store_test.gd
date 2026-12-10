@@ -34,23 +34,31 @@ func _run() -> void:
 	assert(G.send(c,key,"hello"))
 	assert(not G.send(c,key,"hello"))
 	assert(not G.send(c,key,"x".repeat(301)))
+	var result := {"scoreboard":[{"id":npc["id"],"name":npc["name"],"team":0}],"won":true,"map":"MIRAGE","our_score":16,"enemy_score":9}
+	var chosen := ""
+	var next := ""
+	for i in range(1000):
+		var probe := "group-test-%d"%i
+		if posmod((probe+"/link-groups").hash(),100)>=8: continue
+		if chosen.is_empty(): chosen=probe
+		else: next=probe; break
+	assert(not chosen.is_empty() and not next.is_empty())
+	assert(G.observe(c,chosen,result,{npc["id"]:npc},1,600))
+	assert(G.messages(c,key).size()==2)
+	assert(G.messages(c,key).back()["kind"]=="NPC")
+	assert(C.message(G.messages(c,key).back(),"ru").contains("16:9"))
+	assert(G.messages(c,"elo:2000").is_empty() and G.messages(c,"elo:3000").is_empty())
+	assert(not G.observe(c,chosen,result,{npc["id"]:npc},1,660))
+	assert(not G.observe(c,next,result,{npc["id"]:npc},1,660))
+	assert(G.messages(c,key).size()==2)
+	assert(G.remove(c,key,npc["id"]))
 	c["pro_career"]={"contract":{"tag":"TEST","tier":"T3","end":50}}
 	c["club_market"]={"clubs":{"TEST":{"tier":0}}}
 	assert(G.allowed(c,"team:TEST") and G.allowed(c,"tier:T3"))
 	assert(not G.allowed(c,"team:OTHER") and not G.allowed(c,"tier:T2"))
-	var result := {"scoreboard":[{"id":npc["id"],"name":npc["name"],"team":0}],"won":true,"map":"MIRAGE","our_score":16,"enemy_score":9}
-	var chosen := ""
-	for i in range(1000):
-		var probe := "group-test-%d"%i
-		if posmod((probe+"/link-groups").hash(),100)<8: chosen=probe; break
-	assert(not chosen.is_empty())
-	G.observe(c,chosen,result,{npc["id"]:npc},1,600)
-	for room in ["elo:2000","elo:3000","tier:T3","team:TEST",key]:
-		assert(G.messages(c,room).back()["kind"]=="NPC")
-		assert(C.message(G.messages(c,room).back(),"ru").contains("16:9"))
-	G.observe(c,chosen,result,{npc["id"]:npc},1,660)
-	assert(G.messages(c,key).size()==2)
-	assert(G.remove(c,key,npc["id"]))
+	assert(G.observe(c,next,result,{npc["id"]:npc},1,960))
+	assert(G.messages(c,"team:TEST").size()==1)
+	assert(G.messages(c,"tier:T3").is_empty())
 	assert(not G.remove(c,key,npc["id"]))
 	c["pro_career"]["contract"]={"tag":"OTHER","tier":"T2","end":60}
 	assert(not G.allowed(c,"team:TEST") and G.messages(c,"team:TEST").is_empty())

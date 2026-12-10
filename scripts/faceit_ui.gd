@@ -1624,9 +1624,10 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	var plan: Dictionary = result.get("lobby", {}).get("role_plan_ours", {})
 	if plan.has("signature"):
 		card.add_child(ui._label(ui._t("Negotiation: %s · commitment %+.2f · tension %.1f") % [plan.get("style", "BALANCED"), float(plan.get("commitment", 0.0)), float(plan["friction"])], 12, GREEN, true))
-	for line in result.get("team_chat", []):
+	var localized: bool=ui.ui_language=="ru" and result.has("team_chat_ru")
+	for line in result.get("team_chat_ru" if localized else "team_chat", []):
 		if Rules.visible_chat(ui.career, result.get("lobby", {}).get("ours", []), str(line)):
-			card.add_child(ui._label(Dialogue.localize_legacy(str(line),ui.ui_language), 13, MUTED, false))
+			card.add_child(ui._label(str(line) if localized else Dialogue.localize_legacy(str(line),ui.ui_language), 13, MUTED, false))
 	var lobby: Dictionary = result.get("lobby", {})
 	var state := Rules.social(ui.career)
 	for note in Memories.array(result.get("rival_notes")):

@@ -1,6 +1,7 @@
 extends RefCounted
 const Chat = preload("res://scripts/npc_chat_personality.gd")
 const Policy = preload("res://scripts/social_message_policy.gd")
+const LinkVoice = preload("res://scripts/link_chat_voice.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -123,6 +124,8 @@ static func emit(c: Dictionary, s: Dictionary, id: String, intent: String, sourc
 	value["last_contact"] = minute(c)
 	value["messages"] = int(value["messages"]) + 1
 	var msg := {"id": id, "intent": intent, "variant": variant, "source": source, "minute": minute(c), "serial": serial}
+	if LinkVoice.EVENTS.has(intent):
+		msg["voice"]=LinkVoice.compose(id,intent,str(serial),int(value["trust"]),int(value["tension"]))
 	var feed: Array = s["dialogue_feed"]
 	feed.push_front(msg)
 	while feed.size() > 160:
@@ -137,6 +140,8 @@ static func can_write(s: Dictionary,id: String) -> bool:
 static func message_text(msg: Dictionary, language: String) -> String:
 	if msg.has("text"):
 		return str(msg["text"])
+	if msg.has("voice"):
+		return str(msg["voice"].get(language,msg["voice"].get("en","")))
 	if msg.has("reply"):
 		return str(msg["reply"].get(language,msg["reply"].get("en","")))
 	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),language)
@@ -270,23 +275,35 @@ static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionar
 	var intent := "CONFLICT" if conflict else ("CARRY" if rating >= 1.25 else ("STRUGGLE" if rating < 0.75 else ("WIN" if won else "LOSS")))
 	if id not in s["friends"] and style(id) == "RESERVED" and not conflict:
 		return {}
-	return emit(c, s, id, intent, "MATCH")
+	# Relationship progression above always happens. Only unsolicited text is gated.
+	var value := bond(s,id)
+	var now := minute(c)
+	if now-int(value.get("last_match_message",-10000))<360 or now-int(s.get("last_match_message",-10000))<60: return {}
+	var chance := 12+int(traits(id)["sociability"])/5.0
+	if conflict or rating>=1.45 or rating<0.6: chance+=30
+	if id in s["friends"]: chance+=12
+	if posmod((id+str(now)+intent+"/match-chat").hash(),100)>=chance: return {}
+	var msg := emit(c,s,id,intent,"MATCH")
+	if not msg.is_empty():
+		value["last_match_message"]=now
+		s["last_match_message"]=now
+	return msg
 
 static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()) -> bool:
 	var now := minute(c)
 	if now - int(s["last_social_tick"]) < 60:
 		return false
 	s["last_social_tick"] = now
-	if now - int(s["last_unsolicited"]) < 360:
+	if now - int(s["last_unsolicited"]) < 1440:
 		return false
-	# At most one unsolicited message per six game hours, only from an existing friend.
+	# At most one spontaneous check-in per game day, only from an existing friend.
 	for id in s["friends"]:
 		if id in s["blocked"] or id in s["muted"]:
 			continue
 		if not status_for.is_valid() or str(status_for.call(str(id))) not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 			continue
 		var value := bond(s, str(id))
-		if now<int(value.get("silence_until",-1)) or now - int(value["last_contact"]) < 1440 or absi(("%s:%d" % [id, floori(float(now) / 60.0)]).hash()) % 100 >= 4:
+		if now<int(value.get("silence_until",-1)) or now - int(value["last_contact"]) < 2880 or posmod(("%s:%d" % [id, floori(float(now) / 60.0)]).hash(),100) >= 1+int(traits(str(id))["sociability"])/25.0:
 			continue
 		s["last_unsolicited"] = now
 		emit(c, s, str(id), "CHECKIN", "FRIEND")

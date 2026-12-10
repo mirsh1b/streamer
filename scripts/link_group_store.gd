@@ -5,6 +5,8 @@ extends RefCounted
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
+const Voice = preload("res://scripts/link_chat_voice.gd")
+const Pacing = preload("res://scripts/link_chat_pacing.gd")
 const ROOMS := ["elo:2000","elo:3000","tier:T3","tier:T2","tier:T1"]
 const MAX_GROUPS := 12
 const MAX_MEMBERS := 12
@@ -131,8 +133,8 @@ static func send(c: Dictionary, key: String, raw: String) -> bool:
 
 # Bounded, deterministic NPC activity from actual settled matches. Do not
 # consume simulation RNG, reveal alternate owners or invent real-person quotes.
-static func observe(c: Dictionary, match_id: String, result: Dictionary, people: Dictionary, day: int, minute: int) -> void:
-	if match_id.is_empty() or posmod((match_id+"/link-groups").hash(),100)>=8: return
+static func observe(c: Dictionary, match_id: String, result: Dictionary, people: Dictionary, day: int, minute: int) -> bool:
+	if match_id.is_empty() or Pacing.seen(c,match_id) or posmod((match_id+"/link-groups").hash(),100)>=8: return false
 	var s := state(c)
 	var team := team_key(c)
 	var stamp := (day-1)*1440+clampi(minute,0,1439)
@@ -152,17 +154,27 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		for key in s["groups"]:
 			if id in s["groups"][key]["members"]: keys.append(key)
 		for key in keys:
-			if stamp-int(s["last_npc"].get(key,-10000))<30: continue
+			if not Pacing.allowed(c,key,id,stamp): continue
 			if not candidates.has(key): candidates[key]=[]
 			candidates[key].append(row)
-	for key in candidates:
+	# Prefer private rooms when a real member has something to say. Otherwise
+	# rotate ranked rooms deterministically; never broadcast the same match.
+	var keys: Array=candidates.keys()
+	keys.sort_custom(func(a,b):
+		var pa := Pacing.lane(str(a))=="private"
+		var pb := Pacing.lane(str(b))=="private"
+		if pa!=pb: return pa
+		return (match_id+str(a)).hash()<(match_id+str(b)).hash())
+	for key in keys:
 		var history: Array=s["history"].get(key,[])
 		if history.any(func(old): return old.get("match_id","")==match_id): continue
 		var rows: Array=candidates[key]
-		var row: Dictionary=rows[posmod((match_id+str(key)).hash(),rows.size())]
-		var a := int(row["team"])==0
-		var won := bool(result.get("won",false))==a
-		var score := "%d:%d"%[int(result.get("our_score",0)) if a else int(result.get("enemy_score",0)),int(result.get("enemy_score",0)) if a else int(result.get("our_score",0))]
-		var map_name := str(result.get("map",""))
-		append(c,str(key),{"id":str(row["id"]),"name":str(row["name"]),"ru":("gg, выиграли " if won else "gg, проиграли ")+map_name+" "+score,"en":("gg, won " if won else "gg, lost ")+map_name+" "+score,"at":stamp,"kind":"NPC","match_id":match_id})
+		var row := Voice.select_author(rows,match_id+str(key))
+		var id := str(row["id"])
+		var line := Voice.match_message(id,match_id,row,result)
+		line.merge({"id":id,"name":str(row["name"]),"at":stamp,"kind":"NPC","match_id":match_id})
+		append(c,str(key),line)
 		s["last_npc"][key]=stamp
+		Pacing.record(c,str(key),id,match_id,stamp)
+		return true
+	return false

@@ -1008,6 +1008,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var chat: Array = []
+	var chat_ru: Array = []
 	var prior_invites: Array = s["invites"].duplicate()
 	var prior_requests: Dictionary = s["friend_requests"].duplicate(true)
 	var impression := match_impression(career,result)
@@ -1050,7 +1051,8 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 		else:
 			maybe_invite(career,id,bool(result["won"]),rng)
 		if not msg.is_empty():
-			chat.append("%s: %s" % [p["name"], Dialogue.render(str(msg["intent"]), int(msg["variant"]))])
+			chat.append("%s: %s" % [p["name"], Dialogue.message_text(msg,"en")])
+			chat_ru.append("%s: %s" % [p["name"], Dialogue.message_text(msg,"ru")])
 	var rival_personalities := {}
 	for p in lobby.get("theirs", []):
 		rival_personalities[str(p["id"])] = personality(str(p["id"]))
@@ -1090,6 +1092,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	result["new_followers"] = Followers.observe(career,result,Followers.ranks(career),int(career["day"]))
 	result["social_offers"] = offers
 	result["team_chat"] = chat
+	result["team_chat_ru"] = chat_ru
 	advance_qualification(career, bool(result["won"]))
 
 

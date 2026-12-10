@@ -5,6 +5,8 @@ extends RefCounted
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Groups = preload("res://scripts/link_group_store.gd")
+const Voice = preload("res://scripts/link_chat_voice.gd")
+const Pacing = preload("res://scripts/link_chat_pacing.gd")
 const MAX_POSTS := 100
 
 static func state(c: Dictionary) -> Dictionary:
@@ -69,31 +71,30 @@ static func post(c: Dictionary, group: String, raw: String) -> bool:
 # No new RNG calls in the match engine, no aliases/hidden owners disclosed,
 # and no invented statements from reference/pro/streamer identities.
 static func observe(c: Dictionary, match_id: String, result: Dictionary, people: Dictionary, day: int, minute: int) -> void:
-	Groups.observe(c,match_id,result,people,day,minute)
-	if match_id.is_empty() or posmod((match_id+"/link-public").hash(),100)>=8: return
+	if Groups.observe(c,match_id,result,people,day,minute): return
+	if match_id.is_empty() or Pacing.seen(c,match_id) or posmod((match_id+"/link-public").hash(),100)>=8: return
+	var at := (day-1)*1440+clampi(minute,0,1439)
 	var eligible: Array=[]
 	for row in result.get("scoreboard",[]):
 		if not row is Dictionary: continue
 		var id := str(row.get("id",""))
 		if not id.begins_with("npc_") or id.begins_with("npc_alt_") or not people.has(id) or Special.is_identity(id): continue
 		var person: Dictionary=people[id]
-		if person.has("public_handle") or person.has("reference_stats") or bool(person.get("streamer_pack",false)) or str(person.get("npc_category","")) not in ["FACEIT","AMATEUR","ROOKIE"]: continue
+		if person.has("public_handle") or person.has("reference_stats") or bool(person.get("streamer_pack",false)) or person.has("retired_day"): continue
 		if int(row.get("team",-1)) not in [0,1] or str(row.get("name","")).is_empty(): continue
-		eligible.append(row)
+		if Pacing.allowed(c,Rules.community_for(id),id,at): eligible.append(row)
 	if eligible.is_empty(): return
-	var author: Dictionary=eligible[posmod((match_id+"/author").hash(),eligible.size())]
+	var author := Voice.select_author(eligible,match_id)
 	var group := Rules.community_for(str(author["id"]))
 	var s := state(c)
-	var at := (day-1)*1440+clampi(minute,0,1439)
-	if at-int(s["last_npc"].get(group,-10000))<30: return
 	for old in posts(c,group):
 		if old is Dictionary and old.get("match_id","")==match_id: return
-	var a := int(author["team"])==0
-	var won := bool(result.get("won",false))==a
-	var score := "%d:%d"%[int(result.get("our_score",0)) if a else int(result.get("enemy_score",0)),int(result.get("enemy_score",0)) if a else int(result.get("our_score",0))]
-	var map_name := str(result.get("map",""))
-	append(c,group,{"id":str(author["id"]),"name":str(author["name"]),"ru":("gg, выиграли " if won else "gg, проиграли ")+map_name+" "+score,"en":("gg, won " if won else "gg, lost ")+map_name+" "+score,"at":at,"kind":"NPC","match_id":match_id})
+	var id := str(author["id"])
+	var line := Voice.match_message(id,match_id,author,result)
+	line.merge({"id":id,"name":str(author["name"]),"at":at,"kind":"NPC","match_id":match_id})
+	append(c,group,line)
 	s["last_npc"][group]=at
+	Pacing.record(c,group,id,match_id,at)
 
 static func message(entry: Dictionary, language: String) -> String:
 	return str(entry.get("text",entry.get("ru" if language=="ru" else "en","")))
