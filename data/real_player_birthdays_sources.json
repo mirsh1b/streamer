@@ -2820,6 +2820,20 @@
       "source": "https://liquipedia.net/counterstrike/AdreN_%28Kazakh_player%29",
       "quality": "public_date",
       "note": "Public infobox date; simulated career statistics are not factual."
+    },
+    "npc_900151": {
+      "handle": "Cristiano Ronaldo",
+      "birth_date": "1985-02-05",
+      "source": "https://en.wikipedia.org/wiki/Cristiano_Ronaldo",
+      "quality": "public_date",
+      "note": "Public birth date only; FACEIT gameplay is fictional."
+    },
+    "npc_900152": {
+      "handle": "Lionel Messi",
+      "birth_date": "1987-06-24",
+      "source": "https://en.wikipedia.org/wiki/Lionel_Messi",
+      "quality": "public_date",
+      "note": "Public birth date only; FACEIT gameplay is fictional."
     }
   }
 }

@@ -32,6 +32,16 @@ func _initialize() -> void:
 		lore[ru["text"]]=true
 		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or str(p["id"])=="npc_900130" else "REFERENCE"))
 		assert(Bio.describe({"id":p["id"],"is_alias":true},"ru")["kind"]=="PRIVATE")
+	# Real names and birth dates, explicitly fictional Counter-Strike profiles.
+	for spec in [["npc_900151","Cristiano Ronaldo","1985-02-05"],["npc_900152","Lionel Messi","1987-06-24"]]:
+		var star := World.profile(c,str(spec[0]))
+		var source := Streamers.roster_profile(str(spec[0]))
+		assert(not star.is_empty() and star["name"]==spec[1])
+		assert(source["reference_status"]=="ESTIMATE" and source["source_elo"]==0 and not source["role_known"])
+		assert(Bio.describe(star,"ru")["kind"]=="FICTION")
+		assert(star["development"]["birth_reference_quality"]=="PUBLIC BIRTH DATE")
+		assert(star["development"]["birth_reference_v1"]==str(spec[2]))
+		assert(int(star["matches"])>0 and not star["history"].is_empty())
 	var expected_categories := {}
 	for slot in range(Streamers.LEGACY_TOTAL,Streamers.TOTAL):
 		var category := str(Streamers.roster_profile(Streamers.identity(slot))["category"])
