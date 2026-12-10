@@ -79,8 +79,15 @@ func _initialize() -> void:
 	assert(found and Accounts.investigation(c, id)["revealed"] == owner_id)
 	Rules.set_friend(c, owner_id, true)
 	assert(not Rules.is_friend(c,owner_id))
+	# A real alias may be outside the current account's party range. Test the
+	# restriction first, then make the test fixture eligible without bypassing it.
+	if Rules.queue_party_reason(c,[id])=="PARTY ELO GAP TOO LARGE":
+		assert(World.make_lobby(c,[id],"MIRAGE",42,-1).is_empty())
+	c["elo"]=int(alias["elo"])
+	assert(Rules.queue_party_reason(c,[id]).is_empty(),"Alias party fixture must be eligible")
 	assert(World.make_lobby(c,[id,owner_id],"MIRAGE",42,-1).is_empty())
 	var lobby := World.make_lobby(c, [id], "MIRAGE", 42, -1)
+	assert(not lobby.is_empty(),"Eligible alias party did not find a lobby")
 	assert(lobby["ours"].size() == 5 and lobby["theirs"].size() == 5)
 	var seen := {}
 	for member in lobby["ours"] + lobby["theirs"]:
