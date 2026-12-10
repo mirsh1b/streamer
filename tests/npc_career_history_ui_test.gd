@@ -47,8 +47,16 @@ func _run() -> void:
 	for i in range(9): H.match_result(p,{"rating":1.0+i*0.05,"map":"NUKE","score":"13:8","kills":20+i,"deaths":12,"assists":4},20+i,"FACEIT")
 	p["career_chronicle"]["phases"]=[[1,"FOCUSED"],[15,"SETBACK"],[24,"NORMAL"]]
 	game.call("_open_career_page","FACEIT")
+	var login := game.find_child("FaceitLogin_main",true,false) as Button
+	assert(is_instance_valid(login) and not login.disabled and login.is_visible_in_tree(),"FACEIT account picker unavailable")
+	login.pressed.emit()
+	assert(not game.get("faceit_login_required"),"FACEIT login failed")
 	game.call("_open_profile",str(p["id"]))
 	game.call("_set_profile_tab","FACEIT")
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==str(p["id"]))
+	var history_tabs := game.find_child("ProfileFACEITViewTabs",true,false) as TabContainer
+	assert(is_instance_valid(history_tabs) and history_tabs.get_tab_count()>2)
+	history_tabs.current_tab=2
 	for frame in range(4): await process_frame
 	var match_buttons := game.find_children("ProfileMatchRow*","Button",true,false)
 	assert(not match_buttons.is_empty(),"Recent NPC matches must be interactive")

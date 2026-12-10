@@ -20,6 +20,8 @@ func _run() -> void:
 	var c: Dictionary = game.get("career")
 	var old_elo := int(c["elo"])
 	var old_matches := int(c["matches"])
+	var original_disk: Dictionary = saves.call("_read",path)
+	assert(not original_disk.is_empty())
 	browser.call("open_site","faceit")
 	assert(game.get("faceit_login_required"))
 	game.call("_run_match")
@@ -47,6 +49,11 @@ func _run() -> void:
 	game.call("_confirm_roles")
 	deadline = Time.get_ticks_msec()+60000
 	while game.get("match_busy") and Time.get_ticks_msec()<deadline:
+		# The match now pauses on real teammate incidents. Respond through
+		# the same production handler as the dialog rather than timing out.
+		if game.get("incident_waiting"):
+			assert(is_instance_valid(game.find_child("MatchConflictOverlay",true,false)))
+			game.call("_choose_incident","CALM")
 		browser.call("open_site","aim")
 		browser.call("go",-1)
 		browser.call("open_inbox")
@@ -56,6 +63,10 @@ func _run() -> void:
 	await process_frame
 	assert(int(c["matches"])==old_matches+1)
 	assert(int(c["elo"])==old_elo+int(c["last_match"]["elo_delta"]))
+	assert(saves.call("_read",path)==original_disk,"Match settlement wrote before the scheduled checkpoint")
+	game.set("next_autosave_ms",Time.get_ticks_msec()-1)
+	game.call("_periodic_checkpoint")
+	assert(await saves.call("flush_queued_saves"),"Match checkpoint failed")
 	var disk: Dictionary = saves.call("load_career")
 	assert(int(disk["matches"])==old_matches+1 and int(disk["elo"])==int(c["elo"]))
 	assert(not browser.get("notification_button").disabled)

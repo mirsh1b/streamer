@@ -38,8 +38,8 @@ func _initialize() -> void:
 	assert(scores[0]<50.0 and scores[-1]>56.0,"Real matches should produce weak and productive pairs")
 	print("PASS: 100 real NPC-only maps; min/median/max ",scores[0],"/",scores[10],"/",scores[-1]," evidence ",totals)
 	# Bad/strong pairs with the same play count; no artificial win-based XP.
-	var poor: Array=[30,25,0,0,450,100,C.observed(15,0,0)]
-	var good: Array=[30,5,90,240,450,100,C.observed(15,3,8)]
+	var poor: Array=[30,25,0,0,450,100,snappedf(C.observed(15,0,0),0.1)]
+	var good: Array=[30,5,90,240,450,100,snappedf(C.observed(15,3,8),0.1)]
 	assert(C.score(poor,100)<43.0 and C.score(good,100)>65.0)
 	assert(C.factor(C.score(poor,100))<1.0 and C.factor(C.score(good,100))>1.0)
 	assert(C.observed(15,0.525,4.05)==50.0)

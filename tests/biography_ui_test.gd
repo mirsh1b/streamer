@@ -87,7 +87,12 @@ func _run() -> void:
 	game.call("_open_profile","npc_0000")
 	await verify("npc_0000","FICTION","ru","lore-career-fiction-1280")
 	browser.call("open_site","faceit")
+	var login := game.find_child("FaceitLogin_main",true,false) as Button
+	assert(is_instance_valid(login) and not login.disabled and login.is_visible_in_tree())
+	login.pressed.emit()
+	assert(not game.get("faceit_login_required"))
 	game.call("_open_profile","npc_900000")
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")=="npc_900000")
 	await verify("npc_900000","VERIFIED","ru","lore-faceit-real-1280")
 	var tab: Button = null
 	for node in game.find_children("*","Button",true,false):

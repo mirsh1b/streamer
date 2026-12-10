@@ -4,6 +4,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const SaveManagerScript = preload("res://scripts/save_manager.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 
 func _initialize() -> void:
@@ -63,7 +64,7 @@ func _initialize() -> void:
 		assert(not ids.has(p["id"]) and not names.has(p["name"]))
 		ids[p["id"]] = true
 		names[p["name"]] = true
-		assert(p["history"].size() == 20)
+		assert(p["history"].size() == (mini(20,int(p["matches"])) if Special.is_identity(str(p["id"])) else 20),"History must reflect actual played maps: "+str(p["id"]))
 	for i in range(1, table.size()):
 		assert(int(table[i - 1]["elo"]) >= int(table[i]["elo"]))
 	var top := int(table[0]["elo"])
@@ -112,7 +113,7 @@ func _initialize() -> void:
 		assert(kills == int(faceit_result["our_kills"] if side == "ours" else faceit_result["enemy_kills"]))
 		assert(deaths == int(faceit_result["enemy_kills"] if side == "ours" else faceit_result["our_kills"]))
 	for p in world_career["faceit_players"]:
-		assert(p["history"].size() == 20)
+		assert(p["history"].size() == (mini(20,int(p["matches"])) if Special.is_identity(str(p["id"])) else 20),"History must reflect actual played maps: "+str(p["id"]))
 
 	var save_manager := SaveManagerScript.new()
 	save_manager.save_path = "user://smoke_%d.json" % Time.get_ticks_usec()

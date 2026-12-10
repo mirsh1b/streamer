@@ -83,11 +83,10 @@ func _run() -> void:
 	blocker.store_string("not a directory")
 	blocker.close()
 	saves.save_path = base.path_join("save.json")
-	game.set("clock_save_minutes",60)
-	game.call("_queue_clock_save")
-	assert(game.get("clock_save_minutes")==60)
-	assert(not saves._finish_autosave(true))
-	assert(game.get("clock_save_minutes")>=60 and game.get("clock_save_pending")==0)
+	game.set("next_autosave_ms",Time.get_ticks_msec()-1)
+	game.call("_periodic_checkpoint")
+	assert(not saves._finish_autosave(true),"Blocked checkpoint must report failure")
+	assert(saves.has_save_failure())
 	assert(str(game.get("global_clock_status").text).contains("СБОЙ СОХР."))
 	# A pending role-choice dialog must not suspend disk-error recovery.
 	var role_dialog: Window=game.get("role_choice_window")
@@ -106,11 +105,13 @@ func _run() -> void:
 	var until := Time.get_ticks_msec()+15000
 	while saves.has_save_failure() and Time.get_ticks_msec()<until: await process_frame
 	assert(not saves.has_save_failure())
-	assert(game.get("clock_save_minutes")==0)
+	assert(int(game.get("next_autosave_ms"))>Time.get_ticks_msec())
 	assert(FileAccess.file_exists(saves.save_path))
+	var recovered: Dictionary=saves.call("_read",saves.save_path)
+	assert(int(recovered.get("day",-1))==int(c["day"]) and int(recovered.get("elo",-1))==int(c["elo"]))
 	assert(is_instance_valid(role_dialog))
 	print("PASS retry while role dialog remains open")
-	print("PASS real career retry while paused; confirmation clears dirty minutes and error")
+	print("PASS real career retry while paused; confirmation clears dirty minutes and error (wall-clock checkpoint policy)")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(base))
 	saves.save_path = original_path
