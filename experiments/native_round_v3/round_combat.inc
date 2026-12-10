@@ -19,15 +19,16 @@ struct Draws {
     double f() const { double x=0; object_call(rng_float,rng,nullptr,&x); return x; }
     int range(int lo,int hi) const { int64_t a=lo,b=hi,x=0; GDExtensionConstTypePtr args[]={&a,&b}; object_call(rng_range,rng,args,&x); return static_cast<int>(x); }
 };
-struct Trace {
+struct alignas(64) Trace {
     // winner, reason (0 elimination,1 defuse,2 explosion,3 time), planted,
     // clutch indices and count. Each record: kind, actor, victim, helper,
     // flags (utility=1 flash=2 headshot=4 trade=8), assist damage.
-    int32_t data[6+32*6+10*STATS+600+3]{};
+    int32_t data[6+32*6+10*STATS+600+3];
     int32_t stats[10][STATS]{};
     int32_t pair[3][100]{};
     int length=0;
     int n=0;
+    bool success=false; // Stored with this worker's cache-line-aligned trace.
     void add(int kind,int a=-1,int v=-1,int h=-1,int flags=0,int damage=0) {
         int32_t *p=data+6+6*n++; p[0]=kind;p[1]=a;p[2]=v;p[3]=h;p[4]=flags;p[5]=damage;
     }
@@ -42,21 +43,21 @@ int pick(const int *ids,int count,const double *weights,double draw) {
     double roll=draw*total;for(int j=0;j<count;++j){roll-=weights[ids[j]];if(roll<=0)return ids[j];}return ids[count-1];
 }
 int pair_index(int a,int b){return std::min(a,b)*10+std::max(a,b);}
-bool combat_data(const double *x,int64_t rng_id,Trace &out,bool validate_only=false) {
+bool combat_data(const double *x,int64_t rng_id,Trace &out,bool validate_only=false,bool prevalidated=false) {
     auto obj=get_instance(static_cast<GDObjectInstanceID>(rng_id));
     if(!obj || !cast_object(obj,rng_tag))return false;
-    for(int j=0;j<N;++j)if(!std::isfinite(x[j]))return false;
+    if(!prevalidated && !nr_cpu::finite(x,N))return false;
     auto flag=[](double z){return z==0.0||z==1.0;};
     auto integral=[](double z,int a,int b){return z>=a&&z<=b&&std::floor(z)==z;};
-    if(!flag(x[0])||!integral(x[1],0,2)||!integral(x[2],0,2)||!integral(x[3],1,3)||!flag(x[4])||(x[4]&&!flag(x[5]))||!flag(x[6])||!flag(x[11])||!integral(x[12],0,5)||!integral(x[13],0,5))return false;
+    if(!prevalidated && (!flag(x[0])||!integral(x[1],0,2)||!integral(x[2],0,2)||!integral(x[3],1,3)||!flag(x[4])||(x[4]&&!flag(x[5]))||!flag(x[6])||!flag(x[11])||!integral(x[12],0,5)||!integral(x[13],0,5)))return false;
     const int ct=static_cast<int>(x[0]),t=1-ct,version=static_cast<int>(x[3]);
     const bool emergency=x[4]!=0,chem=x[11]!=0;
     const int tactic[2]={static_cast<int>(x[1]),static_cast<int>(x[2])};
     const int decider=emergency?static_cast<int>(x[5]):0;
     const double *p[10]; int utility[10],kit[10],weapon[10];
-    for(int i=0;i<10;++i){p[i]=x+H+i*STRIDE;const double *r=p[i];if(!flag(r[3])||!integral(r[4],0,7)||!flag(r[5])||!integral(r[6],0,3)||!flag(r[7])||r[9]<0||r[9]>1||r[14]<0||r[14]>1||r[15]<0||r[15]>1||r[16]<0||r[16]>1||!integral(r[13],0,16000))return false;utility[i]=static_cast<int>(r[4]);kit[i]=static_cast<int>(r[5]);weapon[i]=static_cast<int>(r[6]);out.stats[i][8]=static_cast<int>(r[13]);for(int ph=0;ph<3;++ph)if(r[D+ph*19+18]<0)return false;}
+    for(int i=0;i<10;++i){p[i]=x+H+i*STRIDE;const double *r=p[i];if(!prevalidated && (!flag(r[3])||!integral(r[4],0,7)||!flag(r[5])||!integral(r[6],0,3)||!flag(r[7])||r[9]<0||r[9]>1||r[14]<0||r[14]>1||r[15]<0||r[15]>1||r[16]<0||r[16]>1||!integral(r[13],0,16000)))return false;utility[i]=static_cast<int>(r[4]);kit[i]=static_cast<int>(r[5]);weapon[i]=static_cast<int>(r[6]);out.stats[i][8]=static_cast<int>(r[13]);if(!prevalidated)for(int ph=0;ph<3;++ph)if(r[D+ph*19+18]<0)return false;}
     const double *pairs=x+H+10*STRIDE,*weighted=pairs+100;
-    for(int j=0;j<100;++j)if(pairs[j]<0||!flag(weighted[j]))return false;
+    if(!prevalidated)for(int j=0;j<100;++j)if(pairs[j]<0||!flag(weighted[j]))return false;
     if(validate_only)return true;
     auto factor=[&](int a,int b){return chem?pairs[a*10+b]:1.0;};
     Draws rng{obj}; int alive[2][5]={{0,1,2,3,4},{5,6,7,8,9}},n[2]={5,5};

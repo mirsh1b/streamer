@@ -1,0 +1,49 @@
+extends SceneTree
+const COUNT := 12000
+const SIZE := 934
+func _initialize() -> void: call_deferred("_run")
+func fixture(i:int,r:RandomNumberGenerator) -> PackedFloat64Array:
+	var model:=1+i%4
+	var d:=PackedFloat64Array([model,i%2,i%3,(i+1)%3,int(i%41==0 and model<4),i%2,r.randf_range(0.05,1),r.randf_range(0.05,1),r.randf_range(-4,4),r.randf_range(-4,4),i%2,int(i%3!=0)])
+	for j in range(100): d.append(r.randf_range(0.75,1.25))
+	d.append(r.randf()); d.append(r.randf())
+	for j in range(10):
+		var p:=PackedFloat64Array([r.randi_range(0,3),r.randi_range(0,1),r.randi_range(0,1),r.randi_range(0,7),r.randf_range(-8,8),r.randf_range(-42,42),r.randf_range(-30,20),r.randf_range(0,12),r.randf_range(10,99),r.randf_range(0.6,1.3),r.randf_range(0.15,0.65),int(j%5==3),r.randf(),r.randf_range(0.65,1.25),r.randf_range(0.65,1.7),r.randf(),r.randf(),r.randf(),r.randf_range(0.8,1.2),r.randf_range(0.1,1),r.randf_range(-15,65),r.randf_range(0,200)])
+		for phase in range(3):
+			for k in range(20):
+				p.append(r.randf_range(10,120) if k==0 else (r.randf_range(0.8,1.2) if k==16 or k==19 else r.randf_range(-3,6)))
+		d.append_array(p)
+	assert(d.size()==SIZE)
+	return d
+func _run() -> void:
+	assert(ClassDB.class_exists(&"NRNativeRoundRef") and ClassDB.class_exists(&"NRNativeRoundV1"))
+	var source:=RandomNumberGenerator.new();source.seed=44313
+	var a:=RandomNumberGenerator.new();var b:=RandomNumberGenerator.new()
+	var fixtures:Array[PackedFloat64Array]=[]
+	var counts:=[0,0,0,0]
+	for i in range(COUNT):
+		var d:=fixture(i,source)
+		fixtures.append(d)
+		a.seed=i+8832;b.seed=a.seed
+		var x=ClassDB.class_call_static(&"NRNativeRoundRef",&"combat",d,a)
+		var y=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",d,b)
+		assert(not x.is_empty() and x==y and a.state==b.state,"Round differs: %d"%i)
+		counts[int(x[1])]+=1
+	for bad in [NAN,INF,-INF,1e9+1.0,-1e9-1.0]:
+		for i in range(SIZE):
+			var d:=fixtures[0].duplicate();d[i]=bad;a.seed=123;b.seed=123
+			var before:=a.state
+			assert(ClassDB.class_call_static(&"NRNativeRoundRef",&"combat",d,a).is_empty())
+			assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",d,b).is_empty())
+			assert(a.state==before and b.state==before)
+	print("PASS exact V1-V4 rounds=",COUNT," reasons=",counts," invalid=",SIZE*5)
+	for run in range(5):
+		for cls in [&"NRNativeRoundRef",&"NRNativeRoundV1"] if run%2==0 else [&"NRNativeRoundV1",&"NRNativeRoundRef"]:
+			a.seed=8832
+			var start:=Time.get_ticks_usec()
+			var total:=0
+			for d in fixtures:
+				var trace=ClassDB.class_call_static(cls,&"combat",d,a)
+				total+=trace.size()
+			print("ROUND_BENCH class=",cls," run=",run," us=",Time.get_ticks_usec()-start," values=",total," rng=",a.state)
+	quit()

@@ -60,6 +60,7 @@ def main():
     parser.add_argument("--godot", required=True, type=Path)
     parser.add_argument("--project", type=Path, default=HERE.parent.parent)
     parser.add_argument("--logs", type=Path, required=True)
+    parser.add_argument("--optimization", choices=("portable", "lto", "pgo"), default="portable")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() not in ("x86_64", "AMD64"):
         raise SystemExit("The native experiment has only been validated on Linux x86_64")
@@ -83,17 +84,32 @@ def main():
         run([godot, "--headless", "--dump-gdextension-interface"], work, env, 60, logs / "interface.log")
         run([godot, "--headless", "--dump-extension-api"], work, env, 60, logs / "api.log")
         verify_api(work / "extension_api.json")
-        run(["g++", "-std=c++17", "-O3", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", "-pthread", "-fno-fast-math", "-ffp-contract=off", "-fvisibility=hidden", "-I", work, HERE / "kernel.cpp", "-o", clone / "libmatch_kernel.so"], work, env, 120, logs / "build.log")
+        flags = ["g++", "-std=c++17", "-O3", "-march=x86-64", "-mtune=generic", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", "-pthread", "-fno-fast-math", "-ffp-contract=off", "-fvisibility=hidden", "-I", work]
+        if args.optimization != "portable": flags.append("-flto")
+        profile = work / "profile"
+        def build(extra, name):
+            run([*flags, *extra, HERE / "kernel.cpp", "-o", clone / "libmatch_kernel.so"], work, env, 120, logs / name)
+        env["NR_NATIVE_FORCE_SCALAR"] = "0"
+        build([f"-fprofile-generate={profile}", "-fprofile-update=atomic"] if args.optimization == "pgo" else [], "build.log")
         (clone / "native_match_kernel.gdextension").write_text(DESCRIPTOR, encoding="utf-8")
         (clone / "tests/native_round_engine.gd").write_text(generated, encoding="utf-8")
         shutil.copyfile(HERE / "match_probe.gd", clone / "tests/native_match_probe.gd")
         shutil.copyfile(HERE / "power_probe.gd", clone / "tests/native_power_probe.gd")
+        shutil.copyfile(HERE / "batch_bench.gd", clone / "tests/native_batch_bench.gd")
         run([godot, "--headless", "--editor", "--path", clone, "--import", "--quit"], work, env, 300, logs / "import.log")
-        for script, marker in (("native_power_probe.gd", "PASS 4096 exact power values"), ("native_match_probe.gd", "PASS: exact full results")):
-            output = run([godot, "--headless", "--path", clone, "--script", "res://tests/" + script], work, env, 240, logs / (script + ".log"))
+        def check(script, marker, suffix):
+            output = run([godot, "--headless", "--path", clone, "--script", "res://tests/" + script], work, env, 240, logs / (script + suffix + ".log"))
             if marker not in output:
                 raise RuntimeError(f"Missing success marker for {script}")
             print(output)
+        if args.optimization == "pgo":
+            check("native_match_probe.gd", "PASS: exact full results", "-profile")
+            build([f"-fprofile-use={profile}", "-fprofile-correction", "-fprofile-partial-training"], "build-pgo.log")
+        check("native_power_probe.gd", "PASS 4096 exact power values", "")
+        check("native_match_probe.gd", "PASS: exact full results", "-auto")
+        check("native_batch_bench.gd", "PASS 128-room exact round batch", "")
+        env["NR_NATIVE_FORCE_SCALAR"] = "1"
+        check("native_match_probe.gd", "PASS: exact full results", "-scalar")
     print("PASS: isolated native match experiment; input checkout unchanged")
 
 

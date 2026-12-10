@@ -24,12 +24,13 @@ def main():
     godot = str(args.godot.resolve(strict=True))
     args.logs.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="nr-native-check-") as temp:
-        env = dict(os.environ, XDG_DATA_HOME=temp, APPDATA=temp, GODOT_SILENCE_ROOT_WARNING="1")
-        def run(test, marker, disabled=False):
+        env = dict(os.environ, XDG_DATA_HOME=temp, APPDATA=temp, GODOT_SILENCE_ROOT_WARNING="1", NR_NATIVE_FORCE_SCALAR="0")
+        def run(test, marker, disabled=False, scalar=False):
             env["NR_DISABLE_NATIVE"] = "1" if disabled else "0"
+            env["NR_NATIVE_FORCE_SCALAR"] = "1" if scalar else "0"
             result = subprocess.run([godot, "--headless", "--path", ".", "--script", "res://tests/" + test + ".gd"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
             log = result.stdout + result.stderr
-            (args.logs / (test + ("-fallback" if disabled else "") + ".log")).write_text(log, encoding="utf-8")
+            (args.logs / (test + ("-fallback" if disabled else ("-scalar" if scalar else "")) + ".log")).write_text(log, encoding="utf-8")
             print(log, end="")
             if result.returncode or marker not in log or any(e in log for e in ("SCRIPT ERROR:", "Parse Error:", "Compile Error:", "Assertion failed", "Failed to load script")):
                 raise SystemExit("Native validation failed: " + test)
@@ -42,6 +43,7 @@ def main():
         run("native_ranked_exact_test", "PASS native module absent", True)
         for test, marker in TESTS:
             run(test, marker)
+        run("native_round_exact_test", "PASS exact native complete combat", scalar=True)
     print("PASS all integrated native and GDScript fallback checks")
 
 

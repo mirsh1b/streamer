@@ -11,7 +11,7 @@ struct ResultPlayer {double form,kills,deaths,assists,kas,round_kills,round_deat
 bool settle_numbers(GDExtensionConstTypePtr input,double *out){
     if(packed_size(array_size,input)!=RESULT_N)return false;
     auto x=array_at(input,0);
-    for(int i=0;i<RESULT_N;++i)if(!std::isfinite(x[i]))return false;
+    if(!nr_cpu::finite(x,RESULT_N))return false;
     auto int_range=[](double x,double lo,double hi){return x>=lo&&x<=hi&&std::floor(x)==x;};
     if(!int_range(x[0],1,3)||!int_range(x[1],0,1)||!int_range(x[2],1,1000000000)||!int_range(x[5],0,5)||!int_range(x[6],0,5))return false;
     const int version=static_cast<int>(x[0]),winner=static_cast<int>(x[1]);const double rounds=x[2];

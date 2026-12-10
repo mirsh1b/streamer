@@ -15,6 +15,7 @@ def main():
     p.add_argument("--godot", required=True, type=Path)
     p.add_argument("--cxx", default="g++")
     p.add_argument("--platform", choices=("Linux", "Windows"), required=True)
+    p.add_argument("--lto", action="store_true", help="Opt-in link-time optimization; validate target before distributing")
     p.add_argument("--output", type=Path, default=Path("generated/native_runtime"))
     p.add_argument("--source", type=Path, default=Path("experiments/native_core"))
     args = p.parse_args()
@@ -30,8 +31,9 @@ def main():
         header = temp / "gdextension_interface.h"
         if not header.is_file():
             raise SystemExit("Godot did not generate GDExtension ABI header")
-        flags = ["-O3", "-std=c++17", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
+        flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
+        if args.lto: flags.append("-flto")
         manifest = {"engine": ENGINE, "platform": args.platform}
         payloads = {}
         for name in ("core", "round"):

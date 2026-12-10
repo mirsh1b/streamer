@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 #include <thread>
+#include "../native_core/cpu_dispatch.inc"
 
 static_assert(sizeof(void*) == 8, "The experimental bridge targets x86_64 Godot.");
 

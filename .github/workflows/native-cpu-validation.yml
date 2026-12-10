@@ -1,0 +1,43 @@
+name: Portable native CPU validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/native_core/native_round.cpp'
+      - 'experiments/native_core/cpu_dispatch.inc'
+      - 'experiments/native_core/round_cpu_probe.gd.txt'
+      - 'tools/run_native_cpu_probe.py'
+      - '.github/workflows/native-cpu-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-cpu-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        optimization: [portable, pgo]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 88d5694ec68a6b09d255328ef802742e4f9a53de
+          path: cpu-reference
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Exact current C++ V1-V4 trace and RNG comparison, auto and scalar
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/run_native_cpu_probe.py --godot "$(command -v godot)" --reference cpu-reference/experiments/native_core/native_round.cpp --logs "$RUNNER_TEMP/cpu-probe" --optimization "${{ matrix.optimization }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-cpu-${{ matrix.optimization }}-logs
+          path: ${{ runner.temp }}/cpu-probe/*.log
+          if-no-files-found: ignore

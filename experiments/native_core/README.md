@@ -14,3 +14,9 @@ python3 tools/run_native_checks.py --godot /path/to/godot
 ```
 
 Tests compare entire round events, equipment, RNG state, exact team order, daily routines including same-day mutation, attributes and credit ledgers. The native round test also asserts that no round silently fell back.
+
+## Portable CPU optimization
+
+The production round module uses a generic x86-64 baseline (no unconditional AVX2, no fast-math, no FP contraction). At runtime GCC/Clang x86-64 uses AVX2 for independent bounded input validation only when the CPU/OS supports it; `NR_NATIVE_FORCE_SCALAR=1` selects the exact scalar path for diagnostics. Per-round power is cached by phase and remaining utility; the clutch term is still applied after the cache. The existing trace ABI is kept in a bounded stack buffer. No new RNG calls or changed balance rules.
+
+`tools/run_native_cpu_probe.py` compares the current module against the pinned pre-optimization native round source (Git blob 7d0581140dcd3101da67fc4dbec629a3aec67360), covering 12,000 synthetic V1–V4 rounds, RNG equality, and 4,670 invalid snapshots, with both auto and forced scalar. It supports portable, LTO, and freshly trained PGO builds. Integrated native and GDScript fallback tests also run on current game code. The Windows build uses baseline x86-64 compiler flags; the new optimization is not independently benchmarked on physical Xeon/Windows hardware. PGO and optional production `--lto` are not release defaults.

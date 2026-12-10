@@ -87,7 +87,7 @@ func check_native_batches() -> void:
 		reference.append(NativeMatchKernel.combat_round(record,ids[-1]))
 		assert(not reference[-1].is_empty())
 		endings.append(sim.rng.state)
-	for workers in [1,2,3,5]:
+	for workers in [0,1,2,3,5,12,32,64,128]:
 		for i in range(keep.size()): keep[i].rng.state=states[i]
 		var out:=NativeMatchKernel.combat_batch(input,ids,workers)
 		assert(not out.is_empty() and out[0]==keep.size())
@@ -104,9 +104,13 @@ func check_native_batches() -> void:
 	var duplicate:=ids.duplicate()
 	duplicate[1]=duplicate[0]
 	assert(NativeMatchKernel.combat_batch(input,duplicate,3).is_empty())
-	var malformed:=input.duplicate()
-	malformed[-1]=NAN
-	assert(NativeMatchKernel.combat_batch(malformed,ids,3).is_empty())
+	for bad in [NAN, INF, -INF]:
+		for position in [0, 3, 4, 17, input.size()-1]:
+			var malformed:=input.duplicate()
+			malformed[position]=bad
+			assert(NativeMatchKernel.combat_batch(malformed,ids,0).is_empty())
+	assert(NativeMatchKernel.combat_batch(input,ids,-1).is_empty())
+	assert(NativeMatchKernel.combat_batch(input,ids,129).is_empty())
 	for i in range(keep.size()): assert(keep[i].rng.state==states[i])
 	assert(NativeMatchKernel.buy_batch(PackedInt32Array()).is_empty())
 	assert(NativeMatchKernel.settle_numbers(PackedFloat64Array()).is_empty())

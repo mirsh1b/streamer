@@ -6,6 +6,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include "cpu_dispatch.inc"
 
 namespace {
 using V=GDExtensionVariantType;
@@ -79,7 +80,7 @@ double power(const double *p,const double *t,int util,int phase,bool ct,int tact
 }
 bool round_input(const double*p,int64_t n){
     if(n!=HEADER+10*STRIDE)return false;
-    for(int64_t i=0;i<n;++i)if(!std::isfinite(p[i])||std::abs(p[i])>1e9)return false;
+    if(!nr_cpu::bounded(p,static_cast<size_t>(n),1e9))return false;
     if(!integer(p[0],1,4)||!flag(p[1])||!integer(p[2],0,2)||!integer(p[3],0,2)||!flag(p[4])||!integer(p[5],-1,1)||(p[4]&&p[5]<0)||!flag(p[10])||!flag(p[11]))return false;
     for(int i=12;i<112;++i)if(p[i]<=0||p[i]>2)return false;
     for(int i=0;i<10;++i){const double*q=p+HEADER+i*STRIDE;
@@ -87,7 +88,19 @@ bool round_input(const double*p,int64_t n){
       for(int phase=0;phase<3;++phase)if(q[22+phase*20+19]<=0)return false;
     }return true;
 }
-void simulate(const double*p,const RoundRng&r,std::vector<double>&out){
+// Ten players imply at most nine kills; objective/exit events fit the
+// existing 128-value trace ABI. Keep the whole trace on the worker stack.
+struct RoundTrace {
+    std::array<double,128> data;
+    size_t length=6;
+    bool complete=true;
+    void event(int kind,int a,int b,int helper,int flags,int damage,int prev) {
+        if(length+7>data.size()){complete=false;return;}
+        const double values[]={double(kind),double(a),double(b),double(helper),double(flags),double(damage),double(prev)};
+        std::copy_n(values,7,data.data()+length);length+=7;
+    }
+};
+void simulate(const double*p,const RoundRng&r,RoundTrace&out){
     int model=int(p[0]),ct=int(p[1]),tt=1-ct,tactics[]={int(p[2]),int(p[3])};
     bool emergency=p[4]!=0,meta=p[10]!=0,chem=p[11]!=0;
     int decider=int(p[5]);const double*coh=p+6,*mor=p+8,*pairs=p+12,*captain=p+112;
@@ -95,8 +108,9 @@ void simulate(const double*p,const RoundRng&r,std::vector<double>&out){
     Side alive[2]={{{0,1,2,3,4},5},{{5,6,7,8,9},5}};
     const double*rows[10];int util[10];for(int i=0;i<10;++i){rows[i]=p+HEADER+i*STRIDE;util[i]=int(rows[i][3]);}
     int clutch[2]={-1,-1},winner=-1,reason=ELIMINATION,step=0,plant_step=-1,last_killer=-1,last_loser=-1,last_victim=-1;
-    bool planted=false;double powers[10]{},contacts[10]{},weights[10]{};
-    out.resize(6);auto event=[&](int kind,int a=-1,int b=-1,int helper=-1,int flags=0,int damage=0,int prev=-1){out.insert(out.end(),{double(kind),double(a),double(b),double(helper),double(flags),double(damage),double(prev)});};
+    bool planted=false;double powers[10]{},contacts[10]{},weights[10]{},cached[10]{};
+    int keys[10];std::fill_n(keys,10,-1);
+    auto event=[&](int kind,int a=-1,int b=-1,int helper=-1,int flags=0,int damage=0,int prev=-1){out.event(kind,a,b,helper,flags,damage,prev);};
     while(winner<0){
         if(!alive[0].n||!alive[1].n){
             if(!alive[ct].n){winner=tt;reason=ELIMINATION;}
@@ -121,7 +135,14 @@ void simulate(const double*p,const RoundRng&r,std::vector<double>&out){
         if(!emergency&&!planted&&step>=6&&r.f()<0.25){winner=ct;reason=EXPIRED;event(TIME);break;}
         for(int side=0;side<2;++side)if(alive[side].n==1&&alive[1-side].n>=2)clutch[side]=alive[side].a[0];
         int phase=step<3?0:(step<4?1:2);
-        for(int side=0;side<2;++side)for(int j=0;j<alive[side].n;++j){int i=alive[side].a[j];auto q=rows[i];auto t=q+22+phase*20;powers[i]=power(q,t,util[i],phase,side==ct,tactics[side],mor[side],coh[side],meta,model);if(alive[side].n==1)powers[i]+=q[7];contacts[i]=t[19];}
+        // Only utility and phase change combat power inside a round. Clutch
+        // is deliberately applied after the cached base, on every encounter.
+        for(int side=0;side<2;++side)for(int j=0;j<alive[side].n;++j){
+            int i=alive[side].a[j];auto q=rows[i];auto t=q+22+phase*20;
+            const int key=phase*8+util[i];
+            if(keys[i]!=key){keys[i]=key;cached[i]=power(q,t,util[i],phase,side==ct,tactics[side],mor[side],coh[side],meta,model);contacts[i]=t[19];}
+            powers[i]=cached[i];if(alive[side].n==1)powers[i]+=q[7];
+        }
         int first=pick(alive[0],contacts,r),second=pick(alive[1],contacts,r);
         int killer=r.f()<duel(powers[first],powers[second],alive[0].n-alive[1].n,model)?first:second,victim=killer==first?second:first;
         bool trade=false;
@@ -146,7 +167,7 @@ void simulate(const double*p,const RoundRng&r,std::vector<double>&out){
         bool hs=r.f()<rows[killer][17];event(KILL,killer,victim,helper,int(utility)|int(flash)*2|int(hs)*4|int(trade)*8,damage,trade?last_victim:-1);
         alive[def].remove(victim);last_killer=killer;last_loser=def;last_victim=victim;++step;
     }
-    out[0]=winner;out[1]=reason;out[2]=planted;out[3]=clutch[0];out[4]=clutch[1];out[5]=plant_step;
+    out.data[0]=winner;out.data[1]=reason;out.data[2]=planted;out.data[3]=clutch[0];out.data[4]=clutch[1];out.data[5]=plant_step;
 }
 void call_round(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
     error->error=GDEXTENSION_CALL_OK;Value result(F64);
@@ -155,8 +176,8 @@ void call_round(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantP
     Value data(F64,args[0]);auto n=size(data.ptr());auto rng=object_from_id(object_id(args[1]));
     if(!rng||!cast(rng,rng_tag)||n!=HEADER+10*STRIDE){finish();return;}
     const double*p=f_index(data.ptr(),0);if(!round_input(p,n)){finish();return;}
-    std::vector<double>out;out.reserve(128);simulate(p,RoundRng{rng},out);
-    if(resize(result.ptr(),int64_t(out.size())))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
+    RoundTrace out;simulate(p,RoundRng{rng},out);
+    if(out.complete&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
     finish();
 }
 void init(void*,GDExtensionInitializationLevel level){
