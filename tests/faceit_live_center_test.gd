@@ -106,9 +106,21 @@ func _run():
 		await settle()
 		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	var count_before:=int(target["rounds"])
+	var before_snapshot:=Center.view_snapshot(game,Center.filter_games(game),target)
+	var filter_before:=button("LiveFilterALL")
+	var card_before:=button("FaceitWatch_"+id)
+	var score_before: Label = card_before.find_child("LiveCardScore",true,false) as Label if card_before!=null else null
 	game.call("_advance_clock",3)
 	await settle()
 	assert(int(target["rounds"])==count_before+1 or bool(target.get("finished",false)))
+	var after_snapshot:=Center.view_snapshot(game,Center.filter_games(game),target)
+	if before_snapshot["structure"]==after_snapshot["structure"]:
+		assert(button("LiveFilterALL")==filter_before,"Round refresh must retain filter controls")
+		if card_before!=null:
+			assert(button("FaceitWatch_"+id)==card_before)
+			assert(card_before.find_child("LiveCardScore",true,false)==score_before)
+			var score: Dictionary=live.match_result(target)
+			assert(score_before.text=="%d : %d"%[score["our_score"],score["enemy_score"]])
 	assert(game.get("live_watch")==id)
 	assert(game.find_child("LiveRoundTimeline",true,false).get_child_count()==live.match_result(target)["rounds"].size())
 	button("LiveFilterRECENT").pressed.emit()
