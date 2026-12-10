@@ -147,6 +147,9 @@ var activity_name := ""
 var activity_progress := 0
 var activity_return_page := ""
 const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
+const MORNING_SPEEDS := [1.0, 2.0, 3.0]
+const MORNING_STEP_INTERVAL := 0.05
+var morning_speed := 1.0
 const ROOM_CLOCK_SPEEDS := [0.5, 1.0, 2.0, 4.0, 8.0]
 const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
@@ -156,6 +159,7 @@ var global_calendar_button: Button
 var clock_toggle_buttons: Array[Button] = []
 var clock_speed_buttons: Array[Button] = []
 var clock_sleep_buttons: Array[Button] = []
+var morning_speed_buttons: Array[Button] = []
 var clock_accumulator := 0.0
 const AUTOSAVE_INTERVAL_MS := 5 * 60 * 1000
 var next_autosave_ms := 0
@@ -3747,7 +3751,7 @@ func _prune_guest_party() -> void:
 	PartySessions.finish_wait(self)
 
 
-func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false) -> void:
+func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false, refresh_clock: bool = true) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	if match_busy:
@@ -3768,7 +3772,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
-	_refresh_clock()
+	if refresh_clock:
+		_refresh_clock()
 	if active_page=="CYBERSHOKE":
 		DMUI.refresh(self)
 	if not activity_busy and not match_busy and active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
@@ -3842,13 +3847,27 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		clock_speed_buttons.append(button)
 		parent.add_child(button)
 	if global:
+		# Keep the independent skip controls together when the top bar wraps.
+		var morning_controls := HBoxContainer.new()
+		morning_controls.name = "MorningSpeedControls"
+		morning_controls.add_theme_constant_override("separation", 3)
+		parent.add_child(morning_controls)
 		var sleep := _button("NEXT MORNING", Callable(self, "_calendar_sleep"), false)
 		sleep.name = "GlobalNextMorning"
 		sleep.custom_minimum_size = Vector2(110, 28)
 		sleep.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		sleep.clip_text = false
 		clock_sleep_buttons.append(sleep)
-		parent.add_child(sleep)
+		morning_controls.add_child(sleep)
+		for speed in MORNING_SPEEDS:
+			var button := _button("×%d" % int(speed), Callable(self, "_set_morning_speed").bind(float(speed)), false)
+			button.name = "GlobalMorningSpeed" + str(int(speed))
+			button.toggle_mode = true
+			button.custom_minimum_size = Vector2(32, 28)
+			button.tooltip_text = ("Скорость перехода к утру ×%d" if ui_language=="ru" else "Next morning speed ×%d") % int(speed)
+			button.set_meta("morning_speed", speed)
+			morning_speed_buttons.append(button)
+			morning_controls.add_child(button)
 		global_calendar_button = _button("OPEN CALENDAR", Callable(self, "_open_career_page").bind("CALENDAR"), false)
 		global_calendar_button.name = "GlobalCalendar"
 		global_calendar_button.custom_minimum_size = Vector2(110, 28)
@@ -3885,6 +3904,8 @@ func _refresh_time_controls() -> void:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy:
 			status += " · %d%%" % activity_progress
+			if activity_name == "END DAY / SLEEP":
+				status += " · ×%d" % int(morning_speed)
 		var failed := SaveManager.has_save_failure()
 		if failed:
 			status += " · " + ("СБОЙ СОХР." if ui_language=="ru" else "SAVE ERROR")
@@ -3919,8 +3940,26 @@ func _refresh_time_controls() -> void:
 			clock_sleep_buttons.remove_at(index)
 			continue
 		button.disabled = busy or match_busy
+	for index in range(morning_speed_buttons.size()-1,-1,-1):
+		var button := morning_speed_buttons[index]
+		if not is_instance_valid(button) or button.is_queued_for_deletion():
+			morning_speed_buttons.remove_at(index)
+			continue
+		button.disabled = not _can_set_morning_speed()
+		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("morning_speed")), morning_speed))
 	if is_instance_valid(global_calendar_button):
 		global_calendar_button.disabled = busy or match_busy
+
+
+func _can_set_morning_speed() -> bool:
+	return startup_complete and not match_busy and not planner_running and not close_requested and (not activity_busy or activity_name == "END DAY / SLEEP")
+
+
+func _set_morning_speed(speed: float) -> void:
+	if not _can_set_morning_speed() or not speed in MORNING_SPEEDS:
+		return
+	morning_speed = speed
+	_refresh_time_controls()
 
 
 func _set_clock_speed(speed: float) -> void:
@@ -4175,11 +4214,13 @@ func _calendar_sleep() -> void:
 	activity_name = "END DAY / SLEEP"
 	activity_progress = 0
 	_show_page(active_page if faceit_workspace else "CALENDAR")
+	_refresh_time_controls()
+	await get_tree().process_frame
 	var remaining := minutes
 	var sleep_start := ""
 	var slept_minutes := 0
 	while remaining > 0:
-		await get_tree().create_timer(0.05 * maxf(0.05, match_pacing_scale)).timeout
+		var step_started := Time.get_ticks_usec()
 		var minute := int(Calendar.state(career)["minute"])
 		var sleeping := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 		if sleeping and sleep_start.is_empty():
@@ -4188,7 +4229,8 @@ func _calendar_sleep() -> void:
 		if not sleeping:
 			step = mini(step, Calendar.NIGHT - minute)
 		var before := int(career["day"]) * 1440 + minute
-		await _advance_clock(step,sleeping,[],true)
+		# Preserve all simulation boundaries; refresh once after progress is updated.
+		await _advance_clock(step,sleeping,[],true,false)
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
 		var elapsed := maxi(1, after - before)
 		if sleeping:
@@ -4196,6 +4238,15 @@ func _calendar_sleep() -> void:
 		remaining -= elapsed
 		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
 		_refresh_clock()
+		if remaining > 0:
+			# Simulation work counts toward pacing instead of paying a fixed
+			# delay on top of it. Never skip or enlarge a simulation step.
+			var interval := MORNING_STEP_INTERVAL * maxf(0.05, match_pacing_scale) / morning_speed
+			var wait_seconds := interval - float(Time.get_ticks_usec() - step_started) / 1000000.0
+			if wait_seconds > 0.0:
+				await get_tree().create_timer(wait_seconds).timeout
+			else:
+				await get_tree().process_frame
 	Calendar.complete_sleep(career, slept_minutes)
 	if slept_minutes >= Calendar.MIN_SLEEP_MINUTES:
 		DynamicCareer.activity(career, "SLEEP")

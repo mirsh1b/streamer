@@ -76,6 +76,50 @@ func _run() -> void:
 	assert(game.find_child("TrainingStart_AIM",true,false).get_instance_id()==train_id)
 	print("PASS real overview and training controls retained through clock refresh")
 	await visit("OVERVIEW")
+	# Exercise the persistent morning controls through the actual career UI.
+	var morning_one := game.find_child("GlobalMorningSpeed1",true,false) as Button
+	var morning_two := game.find_child("GlobalMorningSpeed2",true,false) as Button
+	var morning_three := game.find_child("GlobalMorningSpeed3",true,false) as Button
+	var morning := game.find_child("GlobalNextMorning",true,false) as Button
+	var normal_four := game.find_child("GlobalTimeSpeed4",true,false) as Button
+	assert(is_instance_valid(morning_one) and is_instance_valid(morning_two) and is_instance_valid(morning_three) and is_instance_valid(morning) and is_instance_valid(normal_four))
+	assert(morning_one.button_pressed and not morning_one.disabled)
+	normal_four.pressed.emit()
+	morning_two.pressed.emit()
+	assert(morning_two.button_pressed and not morning_one.button_pressed)
+	assert(float(game.get("clock_speed"))==4.0)
+	morning_one.pressed.emit()
+	assert(morning_one.button_pressed)
+	# Start just before morning to exercise real advancement without a
+	# second expensive world rollover in the reliability UI suite.
+	c["calendar"]["minute"]=478
+	var morning_day := int(c["day"])
+	game.call("_refresh_clock")
+	if DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/morning-speed-ready.png")==OK)
+	morning.pressed.emit()
+	assert(bool(game.get("activity_busy")) and morning.disabled and normal_four.disabled)
+	assert(not morning_three.disabled)
+	morning_three.pressed.emit()
+	assert(morning_three.button_pressed and float(game.get("morning_speed"))==3.0)
+	assert(float(game.get("clock_speed"))==4.0)
+	# A second skip request cannot start a second coroutine.
+	game.call("_calendar_sleep")
+	var morning_deadline := Time.get_ticks_msec()+30000
+	while bool(game.get("activity_busy")) and Time.get_ticks_msec()<morning_deadline: await process_frame
+	assert(not bool(game.get("activity_busy")))
+	assert(int(c["day"])==morning_day and int(c["calendar"]["minute"])==480)
+	assert(int(c["calendar"]["last_sleep_minutes"])==2)
+	assert(not morning.disabled and morning_three.button_pressed and not normal_four.disabled)
+	assert(not bool(game.get("clock_running")))
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://test-output/morning-speed-complete.png")==OK)
+	game.call("_set_clock_speed",1.0)
+	print("PASS independent morning speed controls, live change, exact 08:00, no duplicate sleep")
+	await visit("OVERVIEW")
 	var original_path: String = saves.save_path
 	var base := folder.path_join("blocker")
 	var blocker := FileAccess.open(base, FileAccess.WRITE)
