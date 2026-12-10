@@ -594,7 +594,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var refresh := func():
 		day_label.text = ("Начало: день %d" if ru else "Start: day %d") % (creation_world_days + 1)
 		timeline.value = creation_world_days
-		detail.text = ("До твоего появления NPC проживут %d дней. Твой стартовый рейтинг — 650 ELO." if ru else "NPCs will live through %d days before you enter. Your starting rating is 650 ELO.") % creation_world_days
+		var duration := ("1 день" if ru else "1 day") if creation_world_days == 1 else (("%d дней" if ru else "%d days") % creation_world_days)
+		detail.text = ("До твоего появления NPC проживут %s. Твой стартовый рейтинг — 650 ELO." if ru else "NPCs will live through %s before you enter. Your starting rating is 650 ELO.") % duration
 	for i in range(WorldTask.DAY_OPTIONS.size()):
 		var days: int = WorldTask.DAY_OPTIONS[i]
 		var button := Button.new()
@@ -603,7 +604,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.button_group = group
-		button.tooltip_text = ("%d дней реальной симуляции" if ru else "%d days of real simulation") % days
+		button.tooltip_text = ("1 день реальной симуляции" if ru else "1 day of real simulation") if days == 1 else (("%d дней реальной симуляции" if ru else "%d days of real simulation") % days)
 		button.add_theme_stylebox_override("normal", _style(BG, LINE, 10))
 		button.add_theme_stylebox_override("hover", _style(Color("#39171b"), LIME, 10))
 		var selected_style := _style(Color("#39171b"), LIME, 10)
@@ -618,13 +619,17 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		stack.offset_top = 8
 		stack.offset_bottom = -8
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.add_theme_constant_override("separation", 3)
 		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(stack)
 		var index_label := _label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY", 11, MUTED)
+		index_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(index_label)
 		var number := _label(("1 день" if ru else "1 day") if days == 1 else (("%d дней" if ru else "%d days") % days), 24, TEXT)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(number)
 		var name_label := _label(names_ru[i] if ru else names_en[i], 13, MUTED, true)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(name_label)
 		button.set_pressed_no_signal(days == creation_world_days)
 		number.add_theme_color_override("font_color", LIME if button.button_pressed else TEXT)
