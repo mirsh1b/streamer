@@ -189,8 +189,8 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 		var job:=customer_order(staged)
 		if not job.is_empty() and bool(job.get("manual_choice",false)) and str(job.get("executor","")).is_empty():
 			for candidate in customer_bids(staged):
-				if str(candidate["id"])!=uid: continue
-				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,_market_pool(staged,day,{})["helpers"]))
+				if str(candidate["id"])!=uid or bool(candidate["flexible"])!=(target==1): continue
+				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,_market_pool(staged,day,{})["helpers"]),bool(candidate["flexible"]))
 				break
 	elif kind=="extend":
 		var contract:=customer_order(staged)
@@ -224,23 +224,36 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{})})
 	return {"workers":workers,"helpers":helpers}
 
-static func ranked_bids(workers: Array,job: Dictionary) -> Array:
+static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 	var result: Array=[]
+	var today:=int(job.get("created",1)) if day<0 else day
+	var base:=price(int(job["start"]),int(job["target"]))
 	for worker in workers:
-		var score:=_bid(worker,job)
-		if score<0 or str(worker["id"])==str(job["client"]): continue
-		var row: Dictionary=worker.duplicate()
-		row["score"]=score
-		row["quote"]=Policy.quote(price(int(job["start"]),int(job["target"])),int(worker["tariff"]))
-		result.append(row)
-	result.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
+		if str(worker["id"])==str(job["client"]): continue
+		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
+		for flexible in modes:
+			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
+			if terms.is_empty(): continue
+			var row: Dictionary=worker.duplicate()
+			row.merge(terms,true)
+			var score:=_bid(row,job)
+			if score<0: continue
+			row["score"]=score-2.0*float(row["extra_days"])
+			var link: Dictionary=worker.get("customers",{}).get(str(job["client"]),{})
+			row["previous_successes"]=int(link.get("done",0))
+			row["previous_failures"]=int(link.get("failed",0))
+			result.append(row)
+	result.sort_custom(func(a,b):
+		if a["score"]!=b["score"]: return float(a["score"])>float(b["score"])
+		if a["id"]!=b["id"]: return str(a["id"])<str(b["id"])
+		return not bool(a["flexible"]) and bool(b["flexible"]))
 	return result
 
 static func customer_bids(c: Dictionary) -> Array:
 	var job:=customer_order(c)
 	var day:=int(c.get("day",1))
 	if job.is_empty() or not str(job.get("executor","")).is_empty() or not _valid_post(c,job,day) or state(c)["npc_active"].size()>=NPC_CAP or Trade.busy(c,"you"): return []
-	return ranked_bids(_market_pool(c,day,{})["workers"],job).slice(0,8)
+	return ranked_bids(_market_pool(c,day,{})["workers"],job,day).slice(0,12)
 
 static func extension_available(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
 	if contract.is_empty(): return false
@@ -339,7 +352,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	active["helper_account"]=id
 	return true
 
-static func accept(c: Dictionary, token: String, agreed_price: int=-1) -> bool:
+static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_due: int=-1, flexible: bool=false) -> bool:
 	var s := state(c)
 	var ac := Accounts.state(c)
 	if player_tier(c)=="T1" or not customer_order(c).is_empty() or not s["active"].is_empty() or Accounts.session_busy(c) or Moderation.banned(c,"you") or ac["own"].is_empty() or ac["own"].size()>=Accounts.LIMIT: return false
@@ -352,7 +365,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1) -> bool:
 	var debit := Wallet.wallet(c,client)
 	if a.is_empty() or debit.is_empty() or Wallet.wallet(c,"you").is_empty(): return false
 	var ceiling:=int(offer["price"])
-	if agreed_price!=-1 and (agreed_price<=0 or agreed_price>ceiling): return false
+	if agreed_price!=-1 and (not bool(offer.get("reserved",false)) or agreed_price<=0 or agreed_price>ceiling): return false
 	var previous := Accounts.active_id(c)
 	var signed := Accounts.signed_in(c)
 	var day := int(c.get("day",1))
@@ -374,26 +387,35 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1) -> bool:
 	var active := offer.duplicate(true)
 	if agreed_price!=-1: active["price"]=agreed_price
 	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
+	if agreed_due!=-1: active["deadline"]=agreed_due
+	active["flexible"]=flexible
 	s["active"]=active
 	return true
 
 # Human worker chooses to compete, just as NPC workers do. No hidden skill
 # enters the customer's ranking. Legacy unfunded proposals stay on accept().
-static func compete(c: Dictionary,token: String) -> bool:
+static func player_tariff(c: Dictionary) -> int:
+	var elo:=int(Accounts.primary(c,"elo",650))
+	var s:=state(c)
+	return Work.tariff(Policy.tariff("you",elo,int(s["completed"]),int(s["cancelled"])),"you",Work.profile(s,"you"))
+
+static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false) -> Dictionary:
+	return Policy.contract_terms(price(int(job["start"]),int(job["target"])),player_tariff(c),job,int(c.get("day",1)),flexible)
+
+static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 	for job in offers(c):
 		if str(job["id"])!=token: continue
-		if not bool(job.get("reserved",false)): return accept(c,token)
+		if not bool(job.get("reserved",false)): return not flexible and accept(c,token)
 		var day:=int(c.get("day",1))
 		var elo:=int(Accounts.primary(c,"elo",650))
 		var s:=state(c)
-		var tariff:=Policy.tariff("you",elo,int(s["completed"]),int(s["cancelled"]))
-		var me: Dictionary={"id":"you","claimed":elo,"tariff":tariff,"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0))}
+		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible}
 		if me["tier"]=="T1" or float(me["fatigue"])>=55.0: return false
 		var workers: Array=_market_pool(c,day,{})["workers"]
 		workers.append(me)
-		var bids:=ranked_bids(workers,job)
+		var bids:=ranked_bids(workers,job,day)
 		if bids.is_empty() or str(bids[0]["id"])!="you": return false
-		return accept(c,token,int(bids[0]["quote"]))
+		return accept(c,token,int(bids[0]["quote"]),int(bids[0]["due"]),flexible)
 	return false
 
 static func progress(c: Dictionary) -> Dictionary:
@@ -492,7 +514,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged := c.duplicate(true)
-	var ok := compete(staged,token) if kind=="bid" else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else extend_order(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+	var ok := compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else extend_order(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if not ok or not bool(persist.call(staged)): return false
 	c.clear()
 	c.merge(staged)
@@ -659,7 +681,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		if helper_allowed(c,offer,executor,helper,day): return helper
 	return ""
 
-static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="") -> bool:
+static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
 	var s := state(c)
 	var client := str(offer["client"])
 	var person := Trade.person(c,executor)
@@ -681,7 +703,9 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var base:=price(int(offer["start"]),int(offer["target"]))
 	if int(a["data"]["elo"])!=int(offer["start"]) or base<=0 or cost!=Policy.quote(base,int(offer.get("budget_percent",100))): return false
 	var advertised:=public_worker(c,person,int(person.get("elo",650)))
-	var negotiated:=Policy.quote(base,int(advertised["tariff"]))
+	var terms:=Policy.contract_terms(base,int(advertised["tariff"]),offer,day,flexible)
+	if terms.is_empty(): return false
+	var negotiated:=int(terms["quote"])
 	if negotiated>cost: return false
 	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
 	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty()): return false
@@ -708,8 +732,10 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var active := offer.duplicate(true)
 	active["price"]=cost
 	active["advertised_elo"]=advertised["claimed"]
-	active["tariff_percent"]=advertised["tariff"]
+	active["tariff_percent"]=terms["tariff"]
+	active["flexible"]=flexible
 	active.merge({"executor":executor,"tier":worker_tier(c,person),"slot":slot,"accepted":day,"deadline":mini(day+int(offer.get("term",TERM)),int(offer.get("deadline",day+int(offer.get("term",TERM))))),"start_matches":int(a["data"].get("matches",0)),"escrow":cost,"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[],"return_slot":a["slot"] if client=="you" else "","return_meta":return_meta},true)
+	active["deadline"]=terms["due"]
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	s["npc_active"][executor]=active
@@ -802,9 +828,9 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 
 # An optional duo cannot invalidate an otherwise legal solo contract.
 # accept_npc performs all validation before transferring money or accounts.
-static func assign_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="") -> bool:
-	if not helper.is_empty() and accept_npc(c,offer,executor,day,helper): return true
-	return accept_npc(c,offer,executor,day)
+static func assign_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
+	if not helper.is_empty() and accept_npc(c,offer,executor,day,helper,flexible): return true
+	return accept_npc(c,offer,executor,day,"",flexible)
 
 # Daily market clearing, bounded independently of frame speed and UI visits.
 # Matches are not generated here: the existing NPC ranked queue uses the loan.
@@ -851,7 +877,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for job in jobs:
 		if assigned>=2 or workers.is_empty(): break
 		if occupied.has(job["client"]) or (job["client"]=="you" and bool(job.get("manual_choice",false))): continue
-		for worker in ranked_bids(workers,job):
+		for worker in ranked_bids(workers,job,day):
 			var person:=Trade.person(c,str(worker["id"]))
 			var client:=str(job["client"])
 			if client!="you":
@@ -859,7 +885,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				var bond: Dictionary=parties.bond(person,Trade.person(c,client))
 				if int(bond.get("tension",0))>=45: continue
 			var helper:=choose_helper(c,job,str(worker["id"]),day,helpers)
-			if assign_npc(c,job,str(worker["id"]),day,helper):
+			if assign_npc(c,job,str(worker["id"]),day,helper,bool(worker["flexible"]))
 				helper=str(s["npc_active"][str(worker["id"])].get("helper",""))
 				workers=workers.filter(func(w):return str(w["id"])!=str(worker["id"]))
 				helpers=helpers.filter(func(w):return str(w["id"])!=str(worker["id"]) and str(w["id"])!=helper)

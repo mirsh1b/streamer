@@ -33,5 +33,23 @@ func _initialize()->void:
 		for pct in range(60,131):
 			var price:=P.quote(base,pct)
 			assert(price>=1 and price<=P.quote(base,130))
+	var checked:=0
+	for base in [1,3,7,10,27,45,100,200]:
+		for percent in range(60,131):
+			for term in [7,14,21,28]:
+				var job: Dictionary={"term":term,"created":10,"deadline":10+term}
+				for day in range(10,11+term):
+					var regular:=P.contract_terms(base,percent,job,day)
+					assert(regular["quote"]==P.quote(base,percent))
+					assert(regular["due"]<=job["deadline"])
+					var flex:=P.contract_terms(base,percent,job,day,true)
+					if not flex.is_empty():
+						assert(flex["quote"]<regular["quote"] and flex["quote"]>=1)
+						assert(flex["due"]>regular["due"] and flex["due"]<=38)
+						assert(flex["extra_days"]<=7 and flex["tariff"]>=60)
+					checked+=1
+				assert(P.contract_terms(base,percent,job,11+term,true).is_empty())
+				assert(P.contract_terms(base,percent,job,9).is_empty())
+	print("PASS: ",checked," negotiated offer combinations")
 	print("PASS weekly eligibility: ",counts," fake claims: ",fake," premium/unchanged/discount: ",premium,"/",unchanged,"/",discount,"; 35500 price checks")
 	quit()

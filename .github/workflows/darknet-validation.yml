@@ -36,6 +36,14 @@ jobs:
             if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/${test}.log"; then exit 1; fi
             grep -F 'PASS' "test-output/${test}.log"
           done
+      - name: Capture actual DARKNET interface at 1280x720
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --path . --script res://tests/darknet_ui_test.gd -- --screenshots 2>&1 | tee test-output/darknet-graphical.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/darknet-graphical.log; then exit 1; fi
+          grep -F 'PASS: darknet browser route' test-output/darknet-graphical.log
+          for name in boost boosters messages; do test -s "test-output/darknet_$name.png"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

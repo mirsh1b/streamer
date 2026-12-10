@@ -403,7 +403,7 @@ func _service_action(kind: String, token: String = "") -> void:
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
-	if kind=="bid": notice=trn("Заказ получен.","Contract awarded.") if ok else trn("Заявка не прошла: конкуренция, тариф или ограничения аккаунта.","Bid unsuccessful: competition, rate or account restrictions.")
+	if kind in ["bid","bid_flexible"]: notice=trn("Заказ получен.","Contract awarded.") if ok else trn("Заявка не прошла: конкуренция, тариф или ограничения аккаунта.","Bid unsuccessful: competition, rate or account restrictions.")
 	if kind=="invite_duo":
 		notice=trn("Напарник согласился. Пригласи его в FACEIT перед матчем.","Partner accepted. Invite them in FACEIT before a match.") if ok else trn("Исполнитель не согласился или сейчас недоступен.","Executor declined or is unavailable.")
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
@@ -429,6 +429,7 @@ func _customer_order() -> void:
 		if not executor.is_empty():
 			var a:=Trade.find(c,executor,str(row["uid"]))
 			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
+			if bool(row.get("flexible",false)): _label(box,trn("Согласованы скидка и увеличенный срок.","Discount and longer term agreed."),13,GREEN)
 			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
 			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
@@ -443,8 +444,10 @@ func _customer_order() -> void:
 				for bid in bids:
 					var item:=_box(box,RAISED)
 					_label(item,"%s · %d ELO · $%d"%[Data.alias(str(bid["id"])),int(bid["claimed"]),int(bid["quote"])],16)
-					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(row["deadline"])],12,MUTED)
-					_button(item,trn("Выбрать исполнителя","Choose executor"),_customer_action.bind("choose",str(bid["id"]),0))
+					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(bid["due"])],12,MUTED)
+					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
+					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
+					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
 			_label(box,trn("Деньги зарезервированы. Если ELO изменится до принятия, заказ будет отменён.","Funds reserved. Changing Elo before assignment cancels the order."),12,MUTED)
 		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
 		return
@@ -531,9 +534,14 @@ func _boost() -> void:
 	for row in rows:
 		var line := _flow(box)
 		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
-		var btn := _button(line,trn("Подать заявку","Submit bid"),_service_action.bind("bid",str(row["id"])))
+		var regular:=Service.player_offer(c,row)
+		var flexible:=Service.player_offer(c,row,true)
+		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
-		btn.disabled=not can_accept
+		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
+		if not flexible.is_empty():
+			var alt:=_button(line,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
+			alt.disabled=not can_accept or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
 	var directory = load("res://scripts/darknet_executor_directory.gd").new()

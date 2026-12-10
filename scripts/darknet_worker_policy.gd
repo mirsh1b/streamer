@@ -22,6 +22,23 @@ static func quote(base: int, percent: int) -> int:
 	if base<=0: return 0
 	return maxi(1,roundi(float(base)*percent/100.0))
 
+# A bounded counter-offer trades a lower price for a longer initial term.
+# The posting itself still expires on its original deadline.
+static func contract_terms(base: int, percent: int, job: Dictionary, day: int, flexible: bool=false) -> Dictionary:
+	if base<=0 or percent<60 or percent>130: return {}
+	var term:=clampi(int(job.get("term",21)),7,28)
+	var created:=int(job.get("created",day))
+	var expiry:=int(job.get("deadline",created+term))
+	if day<created or day>expiry: return {}
+	var due:=mini(day+term,expiry)
+	var rate:=percent
+	if flexible:
+		rate=maxi(60,percent-10)
+		var longer:=mini(day+term+7,mini(expiry+7,created+28))
+		if longer<=due or quote(base,rate)>=quote(base,percent): return {}
+		due=longer
+	return {"tariff":rate,"quote":quote(base,rate),"due":due,"extra_days":due-mini(day+term,expiry),"flexible":flexible}
+
 # Public selection: no hidden skill, own rating or fraud flag may enter this score.
 static func bid(claimed: int, rating: int, percent: int, tier: String, fatigue: float, budget: int, base: int, target: int, kind: String, token: String, id: String) -> float:
 	if quote(base,percent)>budget: return -1.0

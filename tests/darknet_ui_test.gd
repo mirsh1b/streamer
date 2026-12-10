@@ -29,6 +29,10 @@ func _run() -> void:
 		button.pressed.emit()
 		await process_frame
 		assert(site.get("section")==key)
+		if "--screenshots" in OS.get_cmdline_user_args() and key in ["boost","boosters","messages"]:
+			await process_frame
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("res://test-output/darknet_"+key+".png")==OK)
 		if key=="sell":
 			var draft := site.find_child("DarknetSaveSale",true,false) as Button
 			assert(is_instance_valid(draft) and draft.disabled)
