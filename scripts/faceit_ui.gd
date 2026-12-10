@@ -1170,9 +1170,9 @@ static func _social_invites(ui, state: Dictionary, parent: Control = null) -> vo
 		var row := HFlowContainer.new()
 		duel_box.add_child(row)
 		row.add_child(ui._profile_button(id,str(p["name"]),30))
-		row.add_child(ui._label("RIFLE · %d K · %.2f Rating" % [int(entry["kills"]),float(entry["rating"])],12,MUTED,true))
-		var reason := Rules.duel_offer_reason(ui.career,id)
-		if reason.is_empty(): reason=ui._calendar_reason("AIM_DUEL")
+		row.add_child(ui._label(("RIFLE · Вызов после матча" if ui.ui_language=="ru" else "RIFLE · Post-match challenge") if entry.get("source","")=="MATCH_CONFLICT" else "RIFLE · %d K · %.2f Rating" % [int(entry.get("kills",0)),float(entry.get("rating",0.0))],12,MUTED,true))
+		var reason := duel_block_reason(ui,id)
+		if not reason.is_empty(): row.add_child(ui._label(reason,12,MUTED,false))
 		var accept: Button = ui._button("СЫГРАТЬ 1×1" if ui.ui_language=="ru" else "PLAY 1V1",Callable(ui,"_respond_duel_offer").bind(id,true),true)
 		accept.name="DuelOfferAccept_"+id
 		accept.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or not ui.party_ids.is_empty() or not reason.is_empty()
@@ -1684,7 +1684,78 @@ static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))
 
 
+static func duel_block_reason(ui,id: String) -> String:
+	var ru: bool=ui.ui_language=="ru"
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return "Сначала закончи текущее занятие" if ru else "Finish the current activity first"
+	if not ui.party_ids.is_empty(): return "Выйди из пати FACEIT перед дуэлью" if ru else "Leave your FACEIT party before the duel"
+	var reason := Rules.duel_offer_reason(ui.career,id)
+	if reason=="PLAYER UNAVAILABLE":
+		var status := Rules.presence(ui.career,id)
+		if status in ["ONLINE","TRAINING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+			return "Соперник занят или исчерпал лимит дуэлей. Попробуй позже." if ru else "Opponent is busy or has reached the duel limit. Try later."
+		return ("Соперник сейчас: " if ru else "Opponent is currently: ")+str(ui._t(status))
+	if not reason.is_empty(): return ui._t(reason)
+	return ui._t(ui._calendar_reason("AIM_DUEL"))
+
+# Shared card in the completed room, post-match tab and AIM HUB.
+static func duel_challenges(ui,parent: Control,result: Dictionary={}) -> void:
+	if not Accounts.signed_in(ui.career): return
+	var state := Rules.social(ui.career)
+	var pending: Dictionary=state["duel_offers"]
+	var ids: Array=[]
+	var outcomes: Dictionary={}
+	if result.is_empty():
+		ids=pending.keys()
+	else:
+		var lobby: Dictionary=result.get("lobby",{})
+		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
+			var id := str(p.get("id",""))
+			if pending.has(id) and not id in ids: ids.append(id)
+		for incident in result.get("incidents",[]):
+			var challenge: Dictionary=incident.get("duel_challenge",{})
+			if challenge.is_empty(): continue
+			var id := str(challenge.get("id",""))
+			if id.is_empty(): continue
+			outcomes[id]=challenge
+			if not id in ids: ids.append(id)
+	if ids.is_empty(): return
+	var ru: bool=ui.ui_language=="ru"
+	var box: VBoxContainer=ui._card(parent,("ДУЭЛИ ПОСЛЕ МАТЧА" if ru else "POST-MATCH CHALLENGES"),("AIM HUB · 1×1 · без изменения ELO" if ru else "AIM HUB · 1v1 · unranked"),0)
+	box.name="PostMatchDuelChallenges"
+	for raw in ids:
+		var id := str(raw)
+		var person := World.profile(ui.career,id)
+		var entry: Dictionary=pending.get(id,{})
+		var outcome: Dictionary=outcomes.get(id,{})
+		var line := HFlowContainer.new()
+		line.add_theme_constant_override("h_separation",10)
+		box.add_child(line)
+		if not person.is_empty():
+			line.add_child(ui._profile_button(id,str(person.get("name",id)),32))
+		else:
+			line.add_child(ui._label(str(outcome.get("name",id)),15,WHITE,true))
+		if entry.is_empty():
+			var status := str(outcome.get("status",""))
+			var labels := {"REFUSED":"Соперник отказался" if ru else "Opponent declined","UNAVAILABLE":"Соперник не может принять вызов" if ru else "Opponent cannot accept","LIMIT":"Лимит активных вызовов" if ru else "Active challenge limit","PLAYED":"Дуэль сыграна" if ru else "Duel played","CANCELLED":"Вызов отменён" if ru else "Challenge cancelled"}
+			line.add_child(ui._label(str(labels.get(status,"Вызов закрыт или истёк" if ru else "Challenge closed or expired")),13,MUTED,true))
+			continue
+		line.add_child(ui._label("ВЫЗОВ ПРИНЯТ" if ru else "CHALLENGE ACCEPTED",12,GREEN,true))
+		var play: Button=ui._button("СЫГРАТЬ 1×1" if ru else "PLAY 1V1",Callable(ui,"_respond_duel_offer").bind(id,true),true)
+		play.name="PostMatchDuelPlay_"+id
+		var reason := duel_block_reason(ui,id)
+		play.disabled=not reason.is_empty()
+		play.tooltip_text=reason if not reason.is_empty() else ("Запустить дуэль в AIM HUB" if ru else "Start duel in AIM HUB")
+		line.add_child(play)
+		var cancel: Button=ui._button("ОТМЕНИТЬ" if ru else "CANCEL",Callable(ui,"_respond_duel_offer").bind(id,false),false)
+		cancel.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		line.add_child(cancel)
+		var expires:=int(entry.get("expires",int(ui.career.get("day",1))+2))
+		var detail: Label=ui._label(("Доступно до " if ru else "Available until ")+BanCalendar.display_date(expires,ui.ui_language)+(" · "+reason if not reason.is_empty() else ""),12,MUTED,false)
+		detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(detail)
+
 static func post_match(ui, parent: Control, result: Dictionary) -> void:
+	duel_challenges(ui,parent,result)
 	var card: VBoxContainer = ui._card(parent, "POST MATCH", "TEAM CHAT / VOTING RESULTS", 0)
 	var plan: Dictionary = result.get("lobby", {}).get("role_plan_ours", {})
 	if plan.has("signature"):
@@ -1719,6 +1790,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		if p.is_empty() or Rules.is_blocked(ui.career,id):
 			continue
 		var kind := str(offer.get("type",""))
+		if kind=="DUEL": continue # direct launch card above
 		var active: bool = not Rules.is_muted(ui.career,id) if kind=="MESSAGE" else (id in state["duel_offers"] if kind=="DUEL" else (id in state["invites"] if kind=="PARTY" else Rules.friend_status(ui.career,id)=="INCOMING"))
 		if not active:
 			continue
