@@ -1,0 +1,33 @@
+extends SceneTree
+const Terms=preload("res://scripts/darknet_service_terms.gd")
+func _initialize()->void:
+	for row in [[650,750,3],[1000,1100,4],[1500,1600,7],[2000,2100,10],[2500,2600,16],[3000,3100,27],[3500,3600,45],[950,1050,4]]:
+		assert(Terms.quote(row[0],row[1])==row[2])
+		assert(Terms.quote(row[1],row[0])==row[2])
+	assert(Terms.quote(650,650)==0 and Terms.quote(399,650)==0)
+	var a:={"start":2000,"target":2100,"escrow":10,"deadline":21,"net_match_delta":0,"completed_maps":0}
+	assert(Terms.achieved(a,2100,3)==0)
+	assert(Terms.record(a,"1",25,2025,1,3))
+	assert(not Terms.record(a,"1",25,2050,1,3))
+	assert(Terms.record(a,"2",-25,2000,1,3))
+	assert(Terms.achieved(a,2000,2)==0)
+	assert(Terms.record(a,"3",50,2050,2,3))
+	assert(Terms.achieved(a,2050,3)==50)
+	var part:=Terms.settlement(a,50,false)
+	assert(part["paid"]==4 and part["fee"]==1 and part["refund"]==5)
+	assert(Terms.record(a,"4",50,2100,21,3))
+	assert(a["ready_day"]==21)
+	assert(not Terms.record(a,"5",25,2125,21,3))
+	assert(not Terms.record(a,"6",25,2125,22,3))
+	var paid:=Terms.settlement(a,100,true)
+	assert(paid["paid"]==9 and paid["fee"]==1 and paid["refund"]==0)
+	assert(Terms.settlement(a,100,true,true)["refund"]==10)
+	var legacy:={"start":650,"target":750,"escrow":36}
+	assert(Terms.settlement(legacy,50,false)["refund"]==18)
+	# Every possible partial progress preserves escrow exactly.
+	for cost in range(1,201):
+		for n in range(101):
+			var x:=Terms.settlement({"start":650,"target":750,"escrow":cost},n,false)
+			assert(x["paid"]+x["fee"]+x["refund"]==cost)
+	print("PASS: seven tariffs, cross-tier/deboost, match-only progress, duplicate result guard, deadline, partial/legacy settlement, 20200 escrow checks")
+	quit()

@@ -94,8 +94,11 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	if kind != "REST" and Injuries.blocked(c,int(c.get("day",1))):
 		return "Injured. Rest or advance time to recover."
 	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
-	if kind == "FACEIT" and not service.is_empty() and str(c.get("faceit_accounts",{}).get("active",""))==str(service.get("slot","")) and int(c.get("day",1))>int(service.get("deadline",0)):
-		return "DARKNET contract expired. Return the account before playing again."
+	if kind == "FACEIT" and not service.is_empty() and str(c.get("faceit_accounts",{}).get("active",""))==str(service.get("slot","")):
+		if int(service.get("ready_day",0))>0:
+			return "Заказ DARKNET выполнен. Верни аккаунт перед следующим матчем."
+		if int(c.get("day",1))>int(service.get("deadline",0)):
+			return "Срок заказа DARKNET истёк. Верни аккаунт перед следующим матчем."
 	if kind == "FACEIT" and Moderation.banned(c, "you"):
 		return "FACEIT matchmaking suspended."
 	var s := state(c)

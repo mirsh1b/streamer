@@ -1,0 +1,50 @@
+extends RefCounted
+# Integer cents, no flat acceptance fee; both directions use the same bands.
+const BOUNDS := [1000,1500,2000,2500,3000,3500,5001]
+const RATES := [3,4,7,10,16,27,45]
+
+static func quote(start: int,target: int) -> int:
+	if start<400 or start>5000 or target<400 or target>5000 or start==target: return 0
+	var low:=mini(start,target)
+	var high:=maxi(start,target)
+	var cents:=0
+	for i in range(BOUNDS.size()):
+		var end:=mini(high,int(BOUNDS[i]))
+		if end>low:
+			cents+=(end-low)*int(RATES[i])
+			low=end
+		if low>=high: break
+	return maxi(1,ceili(float(cents)/100.0))
+
+static func distance(contract: Dictionary) -> int:
+	return absi(int(contract.get("target",0))-int(contract.get("start",0)))
+
+static func achieved(contract: Dictionary,elo: int,maps: int) -> int:
+	if maps<=0: return 0
+	var direction:=1 if int(contract["target"])>int(contract["start"]) else -1
+	var rating_progress:=maxi(0,direction*(elo-int(contract["start"])))
+	# Legacy loans retain their original price and observed progress. New loans
+	# require match-earned delta as well, so refunds/resets cannot earn a fee.
+	var match_progress:=maxi(0,direction*int(contract.get("net_match_delta",direction*rating_progress)))
+	return mini(distance(contract),mini(rating_progress,match_progress))
+
+static func settlement(contract: Dictionary,progress: int,completed: bool,banned: bool=false) -> Dictionary:
+	var escrow:=maxi(0,int(contract.get("escrow",0)))
+	var total:=distance(contract)
+	var gross:=0
+	if not banned and total>0:
+		gross=escrow if completed else floori(float(escrow)*clampi(progress,0,total)/total)
+	var fee:=mini(gross,ceili(float(gross)*0.05))
+	return {"gross":gross,"fee":fee,"paid":gross-fee,"refund":escrow-gross}
+
+static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int,min_maps: int) -> bool:
+	if contract.is_empty() or match_id.is_empty() or day>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
+	var seen: Array=contract.get("settled_matches",[])
+	if match_id in seen: return false
+	seen.append(match_id)
+	contract["settled_matches"]=seen
+	contract["net_match_delta"]=int(contract.get("net_match_delta",0))+delta
+	contract["completed_maps"]=int(contract.get("completed_maps",0))+1
+	if int(contract["completed_maps"])>=min_maps and distance(contract)>0 and achieved(contract,elo,int(contract["completed_maps"]))>=distance(contract):
+		contract["ready_day"]=day
+	return true

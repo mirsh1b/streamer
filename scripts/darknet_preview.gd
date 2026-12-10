@@ -5,6 +5,7 @@ extends RefCounted
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Trade = preload("res://scripts/darknet_trade.gd")
+const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const SECTIONS := ["market","sell","boost","boosters","deals","messages","risks"]
@@ -90,12 +91,7 @@ static func boost_interest(c: Dictionary) -> Array:
 	return result
 
 static func boost_quote(from_elo: int, target: int) -> int:
-	if from_elo<400 or target<=from_elo or target>5000: return 0
-	var cents := 0
-	for e in range(from_elo,target):
-		var rate := 3 if e<1000 else (4 if e<1500 else (7 if e<2000 else (10 if e<2500 else (16 if e<3000 else (27 if e<3500 else 45)))))
-		cents += rate
-	return maxi(1,ceili(float(cents)/100.0))
+	return Terms.quote(from_elo,target) if target>from_elo else 0
 
 static func drafts(c: Dictionary) -> Dictionary:
 	var data: Variant = c.get("darknet_drafts",{})

@@ -195,6 +195,8 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/faceit_account_market_test.gd
           timeout 30s godot --headless --path . --script res://tests/darknet_preview_test.gd
           timeout 60s godot --headless --path . --script res://tests/darknet_trade_test.gd
+          timeout 60s godot --headless --path . --script res://tests/darknet_service_test.gd
+          timeout 30s godot --headless --path . --script res://tests/darknet_service_terms_test.gd
       - name: Validate Darknet browser navigation and draft saving
         run: timeout 180s godot --headless --path . --script res://tests/darknet_ui_test.gd
       - name: Validate rare account-buyer matchmaking and persistence

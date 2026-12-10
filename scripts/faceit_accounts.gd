@@ -354,6 +354,7 @@ static func set_local_pin(c: Dictionary, old_pin: String, new_pin: String) -> bo
 		return false
 	var s := state(c)
 	var account: Dictionary = s["own"][s["active"]]
+	if bool(account.get("locked",false)): return false
 	var digest := str(account.get("pin_digest",""))
 	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt","")),old_pin) != digest:
 		return false
@@ -378,6 +379,7 @@ static func set_avatar(c: Dictionary, choice: int) -> bool:
 	if not signed_in(c) or choice < 0 or choice >= AVATAR_CHOICES:
 		return false
 	var s := state(c)
+	if bool(s["own"][s["active"]].get("locked",false)): return false
 	s["own"][s["active"]]["avatar_choice"] = choice
 	return true
 

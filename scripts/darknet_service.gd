@@ -2,6 +2,7 @@ extends RefCounted
 # Offline fictional account service. A contract loans a real account and escrows
 # existing NPC cash; ordinary ranked matches are the only source of progress.
 const Trade = preload("res://scripts/darknet_trade.gd")
+const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Wallet = preload("res://scripts/faceit_registration.gd")
@@ -20,8 +21,7 @@ static func state(c: Dictionary) -> Dictionary:
 	return s
 
 static func price(start: int, target: int) -> int:
-	# Low-ELO jobs are modest side income; higher ratings require more effort.
-	return 12 + ceili(float(absi(target-start)) * (0.18 if start < 1000 else 0.28 if start < 1600 else 0.42))
+	return Terms.quote(start,target)
 
 static func offers(c: Dictionary) -> Array:
 	var result: Array = []
@@ -46,7 +46,7 @@ static func offers(c: Dictionary) -> Array:
 		var target := maxi(400,start-75) if down else start+75
 		var cost := price(start,target)
 		if int(Market.funds(c,id)["available"]) < cost: continue
-		var token := ("service/%s/%s/%d/%d/%d" % [id,uid,week,start,target]).sha256_text().substr(0,20)
+		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
 		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"kind":"DEBOOST" if down else "BOOST"})
 	# Prefer jobs close to the player's current competitive ability, not just roster order.
 	var current := int(Accounts.primary(c,"elo",650))
@@ -77,7 +77,7 @@ static func accept(c: Dictionary, token: String) -> bool:
 	debit["balance"] = int(debit["balance"])-int(offer["price"])
 	debit["darknet_service_spent"] = int(debit.get("darknet_service_spent",0))+int(offer["price"])
 	var active := offer.duplicate(true)
-	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":day+TERM,"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(offer["price"])})
+	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"deadline":day+TERM,"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(offer["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]})
 	s["active"]=active
 	return true
 
@@ -87,13 +87,31 @@ static func progress(c: Dictionary) -> Dictionary:
 	var a := Trade.find(c,"you",str(active["uid"]))
 	if a.is_empty(): return {"status":"MISSING"}
 	var elo := int(a["data"].get("elo",650))
-	var maps := maxi(0,int(a["data"].get("matches",0))-int(active["start_matches"]))
-	var reached := elo>=int(active["target"]) if active["kind"]=="BOOST" else elo<=int(active["target"])
+	var observed_maps := maxi(0,int(a["data"].get("matches",0))-int(active["start_matches"]))
+	var maps := mini(observed_maps,int(active.get("completed_maps",observed_maps)))
+	var done := Terms.achieved(active,elo,maps)
+	var reached := Terms.distance(active)>0 and done>=Terms.distance(active) and maps>=MIN_MAPS
 	var status := "ACTIVE"
 	if Moderation.banned(c,"you"): status="BANNED"
+	elif int(active.get("ready_day",0))>0: status="READY"
 	elif int(c.get("day",1))>int(active["deadline"]): status="EXPIRED"
-	elif reached and maps>=MIN_MAPS: status="READY"
-	return {"status":status,"elo":elo,"maps":maps}
+	elif reached: status="READY"
+	var settlement := Terms.settlement(active,done,status=="READY",status=="BANNED")
+	return {"status":status,"elo":elo,"maps":maps,"achieved":done,"payable":settlement["paid"],"refund":settlement["refund"]}
+
+# Called only by normal ranked settlement, after the account's match delta
+# and statistics are committed. Account switching never calls this hook.
+static func record_match(c: Dictionary,result: Dictionary) -> void:
+	var active: Dictionary=state(c)["active"]
+	if active.is_empty() or not Accounts.has_account(c): return
+	var slot:=Accounts.active_id(c)
+	if slot!=str(active.get("slot","")) or str(Accounts.state(c)["own"][slot].get("account_uid",""))!=str(active.get("uid","")): return
+	if Moderation.banned(c,"you"): return
+	# Preserve existing loans, their original escrow and already played maps.
+	if not active.has("completed_maps"):
+		active["completed_maps"]=maxi(0,int(c.get("matches",0))-int(active.get("start_matches",0))-1)
+		active["net_match_delta"]=int(c.get("elo",650))-int(active["start"])-int(result.get("elo_delta",0))
+	Terms.record(active,str(result.get("profile_match_id","")),int(result.get("elo_delta",0)),int(c.get("elo",650)),int(c.get("day",1)),MIN_MAPS)
 
 static func close(c: Dictionary, claim: bool) -> bool:
 	var s := state(c)
@@ -114,21 +132,21 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	if was_active and Accounts.state(c)["own"].has(str(active["previous"])):
 		Accounts._activate(c,str(active["previous"]))
 		Accounts.state(c)["signed_in"]=bool(active["previous_signed"])
-	var cost := int(active["escrow"])
-	var fee := Trade.fee(cost) if claim else 0
-	var earned := cost-fee if claim else 0
-	if claim:
-		player["balance"]=int(player["balance"])+earned
-		player["darknet_service_earned"]=int(player.get("darknet_service_earned",0))+earned
-		s["earned"]=int(s["earned"])+earned
-		s["fees"]=int(s["fees"])+fee
-		s["completed"]=int(s["completed"])+1
-	else:
-		refund["balance"]=int(refund["balance"])+cost
-		refund["darknet_service_spent"]=int(refund.get("darknet_service_spent",0))-cost
-		s["cancelled"]=int(s["cancelled"])+1
+	var completed: bool=p["status"]=="READY"
+	var settlement:=Terms.settlement(active,int(p.get("achieved",0)),completed,p["status"]=="BANNED")
+	var fee:=int(settlement["fee"])
+	var earned:=int(settlement["paid"])
+	var returned:=int(settlement["refund"])
+	player["balance"]=int(player["balance"])+earned
+	player["darknet_service_earned"]=int(player.get("darknet_service_earned",0))+earned
+	refund["balance"]=int(refund["balance"])+returned
+	refund["darknet_service_spent"]=int(refund.get("darknet_service_spent",0))-returned
+	s["earned"]=int(s["earned"])+earned
+	s["fees"]=int(s["fees"])+fee
+	var counter:="completed" if completed else "cancelled"
+	s[counter]=int(s[counter])+1
 	var record := active.duplicate(true)
-	record.merge({"closed":int(c.get("day",1)),"final_elo":p["elo"],"maps":p["maps"],"paid":earned,"fee":fee,"status":"COMPLETED" if claim else "CANCELLED"})
+	record.merge({"closed":int(c.get("day",1)),"final_elo":p["elo"],"maps":p["maps"],"paid":earned,"fee":fee,"refund":returned,"status":"COMPLETED" if completed else "CANCELLED"})
 	s["history"].push_front(record)
 	if s["history"].size()>100: s["history"].pop_back()
 	s["active"]={}

@@ -64,6 +64,9 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 	DynamicCareer.match_result(career, "FACEIT", float(result["player_rating"]), bool(result["won"]))
 	ProCareer.tick(career, 8 if float(result["player_rating"]) >= 1.05 else 0)
 	FaceitRules.sync_season(career)
+	if not career.get("darknet_service",{}).get("active",{}).is_empty():
+		var service=load("res://scripts/darknet_service.gd")
+		service.record_match(career,result)
 	PersonalNewsData.capture(career)
 
 # Shared permanent training settlement for manual and scheduled activities.
