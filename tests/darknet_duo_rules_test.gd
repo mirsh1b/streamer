@@ -13,6 +13,14 @@ func _initialize()->void:
 	assert(Duo.pair([loan,helper]).is_empty())
 	helper["elo"]=1050
 	assert(Duo.pair([loan,helper]).size()==2)
+	assert(Duo.ready_loan_count([loan],[helper,stranger])==1)
+	assert(Duo.ready_loan_count([loan],[stranger])==0)
+	assert(Duo.ready_loan_count([loan,loan.duplicate(true)],[helper])==1)
+	var shift: Dictionary={"day":2,"windows":[{"start":600,"end":780}]}
+	assert(Duo.wait_for_partner(shift,2,615,5,false))
+	assert(not Duo.wait_for_partner(shift,2,615,15,false))
+	assert(not Duo.wait_for_partner(shift,2,615,5,true))
+	assert(not Duo.wait_for_partner(shift,2,800,5,false))
 	var result: Dictionary={"scoreboard":[{"id":loan["id"],"team":0},{"id":helper["id"],"team":0}],"lobby":{"party_groups":[[loan["id"],helper["id"]]]}}
 	assert(Duo.played(result,loan["id"],helper["id"]))
 	result["scoreboard"][1]["team"]=1

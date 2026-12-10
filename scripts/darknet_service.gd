@@ -194,6 +194,10 @@ static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
 	for reason_key in row.get("planner_samples",{}):
 		planner[reason_key]=int(planner.get(reason_key,0))+int(row["planner_samples"][reason_key])
 	data["planner_samples"]=planner
+	var duo_samples: Dictionary=data.get("duo_samples",{})
+	for reason_key in row.get("duo_samples",{}):
+		duo_samples[reason_key]=int(duo_samples.get(reason_key,0))+int(row["duo_samples"][reason_key])
+	data["duo_samples"]=duo_samples
 	var bands: Dictionary=data.get("distance_bands",{})
 	var band:=Policy.distance_band(Terms.distance(row))
 	var totals: Dictionary=bands.get(band,{"closed":0,"completed":0,"failed":0,"maps":0,"elapsed_days":0})

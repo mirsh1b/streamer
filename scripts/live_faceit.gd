@@ -3,6 +3,7 @@ const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const DarknetDuo = preload("res://scripts/darknet_duo.gd")
+const DarknetWork = preload("res://scripts/darknet_work_history.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Queue = preload("res://scripts/shared_faceit_queue.gd")
@@ -141,6 +142,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var candidates: Array = []
 	var rare: Array = []
 	var contracts: Dictionary=career.get("darknet_service",{}).get("npc_active",{})
+	var contract_helpers: Dictionary=career.get("darknet_service",{}).get("npc_helpers",{})
 	var aliases := Accounts.aliases_by_owner(career) if clock_driven or not contracts.is_empty() else {}
 	var by_id := {}
 	var duo_loans: Array=[]
@@ -154,11 +156,19 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if DarknetDuo.loan(profile):
 			duo_loans.append(profile)
 			continue
-		if World.potential_account_buyer(profile) and not career.get("darknet_service",{}).get("npc_helpers",{}).has(owner):
+		var lead:=str(contract_helpers.get(owner,""))
+		if not lead.is_empty():
+			var contract: Dictionary=contracts.get(lead,{})
+			var lead_person: Dictionary=by_id.get(lead,{})
+			if not lead_person.is_empty() and not busy.has(lead) and not excluded_owners.has(lead) and not Moderation.banned(career,lead,day) and Activity.can_play(career,lead_person,day,at):
+				if DarknetDuo.wait_for_partner(contract.get("work_shift",{}),day,at,Queue.waiting(career,str(owner),absolute),Queue.queued(career,lead)):
+					DarknetWork.observe(contract,str(owner),absolute,"WAIT_FOR_PARTNER","duo")
+					continue
+		if World.potential_account_buyer(profile) and not contract_helpers.has(owner):
 			rare.append(profile)
 		else:
 			candidates.append(profile)
-	target = mini(room_limit,active.size()+floori(float(candidates.size())/10.0))
+	target = mini(room_limit,active.size()+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# The daily urgency classification is deterministic within this spawn batch.
 	var eager_ids := {}
@@ -169,7 +179,8 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var attempts := 0
 	var spawn_limit := 4 if clock_driven else 2
 	if Activity.weekend(day): spawn_limit *= 2
-	while active.size() < target and candidates.size() >= 10 and started < spawn_limit and attempts<spawn_limit+3:
+	while active.size() < target and candidates.size() >= 9 and started < spawn_limit and attempts<spawn_limit+3:
+		if candidates.size()==9 and DarknetDuo.ready_loan_count(duo_loans,candidates)==0: break
 		attempts += 1
 		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
