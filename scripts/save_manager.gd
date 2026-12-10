@@ -102,6 +102,12 @@ func load_career() -> Dictionary:
 		if not _backup_before_migration(save_path,".pre_roles_v3.bak"):
 			push_error("Cannot protect original career before NPC role migration: " + save_path)
 			return {}
+	# Preserve the original career before the controller-neutral age migration.
+	var development: Variant=parsed.get("development",{})
+	if not parsed.is_empty() and (not development is Dictionary or int(development.get("age_model_version",0))<2):
+		if not _backup_before_migration(save_path,".pre_age_v2.bak"):
+			push_error("Cannot protect original career before age model migration: "+save_path)
+			return {}
 	# Keep exact pre-expansion bytes for each catalog size, including future
 	# additions. Do this before normalization can touch the saved NPC records.
 	if not parsed.is_empty():

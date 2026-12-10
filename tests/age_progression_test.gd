@@ -5,54 +5,101 @@ const A = preload("res://scripts/player_attributes.gd")
 const W = preload("res://scripts/faceit_world.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 
-func path(sessions_per_day: int, matches_per_day: int, days_per_week: int, years: int) -> Dictionary:
-	var c := Data.fresh_career()
-	var d := A.ensure(c)
-	var focus := ["AIM","UTILITY","GAME SENSE","MOVEMENT"]
-	var sessions := 0
-	for day in range(1, years * 366 + 1):
-		c["day"] = day
-		A.sync_age(c, day)
-		if (day - 1) % 7 < days_per_week:
-			for session in range(sessions_per_day):
-				assert(A.train(c, focus[sessions % focus.size()], 0.9))
-				sessions += 1
-			for match_index in range(matches_per_day):
-				A.practice(c, "MIRAGE", "RIFLER", 1.0, false, "FACEIT", 24)
-		if int(d["age"]) < 22:
-			assert(A.overall(d) < 98.5, "99 OVR before the 22nd birthday.")
-	return c
+const Roles = preload("res://scripts/role_system.gd")
+
+func _paired_age() -> void:
+	var checkpoints := 0
+	for peak in range(22,27):
+		for potential in [46.0,65.0,83.0,95.0,99.0]:
+			for signature in [false,true]:
+				var human := {"is_player":true,"peak_age":peak,"potential":potential,"signature_initialized_v3":signature,"age_exact":16.0,"attributes":{"aim":60.0,"utility":60.0}}
+				var npc := human.duplicate(true)
+				npc["is_player"]=false
+				for month in range(361):
+					var previous := float(human["age_exact"])
+					var years := 16.0+float(month)/12.0
+					human["age_exact"]=years
+					npc["age_exact"]=years
+					var expected := potential*lerpf(0.70,1.0,clampf((years-16.0)/float(peak-16),0.0,1.0))
+					if signature: expected=maxf(expected,potential-0.8)
+					expected=maxf(15.0,expected-maxf(0.0,years-peak-4.0)*1.2)
+					assert(is_equal_approx(A.age_ceiling(human),expected))
+					assert(A.age_ceiling(human)==A.age_ceiling(npc))
+					A.AgeModel.decay(human,previous,years,["aim"],["utility"])
+					A.AgeModel.decay(npc,previous,years,["aim"],["utility"])
+					assert(human["attributes"]==npc["attributes"])
+					checkpoints+=1
+	print("PASS: ",checkpoints," paired age checkpoints")
+
+func _career_pair() -> void:
+	var human := Data.fresh_career()
+	var data := A.ensure(human)
+	data["peak_age"]=23
+	Roles.player_data(human)
+	var npc := human.duplicate(true)
+	npc["id"]="age_qa_npc"
+	npc["development"]["is_player"]=false
+	# Same age and existing caps, same workload; identity is only an adapter.
+	var nd: Dictionary=npc["development"]
+	for p in [human,npc]:
+		p["development"]["talent_class"]="ORDINARY"
+		p["development"]["potential"]=83.0
+		for key in A.MECHANICS+A.MENTAL:
+			p["development"]["attributes"][key]=35.0
+			p["development"]["attribute_caps"][key]=83.0
+		for role in Roles.ROLES: p["role_skills"][role]=50.0
+	for day in range(1,20*366+1):
+		human["day"]=day
+		npc["day"]=day
+		A.sync_age(human,day)
+		A.sync_age(npc,day)
+		Roles.age_roles(human,day)
+		Roles.age_roles(npc,day)
+		if day%7<5 and day<8*366:
+			A.train(human,"AIM",0.9)
+			A.train(npc,"AIM",0.9)
+			A.practice(human,"MIRAGE","RIFLER",1.0,false,"FACEIT",24)
+			A.practice(npc,"MIRAGE","RIFLER",1.0,true,"FACEIT",24)
+		assert(data["attributes"]==nd["attributes"] and data["maps"]==nd["maps"])
+		assert(human["role_skills"]==npc["role_skills"])
+		assert(data["peak_age"]==23 and nd["peak_age"]==23)
+		assert(A.age_ceiling(data)==A.age_ceiling(nd))
+		if day==365*15:
+			var saved: Dictionary=JSON.parse_string(JSON.stringify(human))
+			assert(A.ensure(saved)["attributes"]==data["attributes"])
+			var before: Dictionary=saved["role_skills"].duplicate(true)
+			Roles.age_roles(saved,day)
+			assert(saved["role_skills"]==before)
+	assert(float(data["attributes"]["aim"])<float(data["peak_ovr"])+20.0)
+	assert(float(human["role_skills"]["AWP"])<50.0)
+	assert(float(data["peak_ovr"])>=A.overall(data))
+	# Existing saves keep their earned skills and dates when adopting the new rule.
+	var old := human.duplicate(true)
+	old["development"].erase("age_model_version")
+	var before: Dictionary=old["development"].duplicate(true)
+	A.ensure(old)
+	assert(old["development"]["age_model_version"]==2)
+	for key in ["attributes","birth_day","peak_age","peak_ovr","training_units"]:
+		assert(old["development"][key]==before[key])
+	# Explicit non-decaying date repair cannot consume the interval through ensure.
+	var repair := human.duplicate(true)
+	var attrs: Dictionary=repair["development"]["attributes"].duplicate(true)
+	repair["day"]=int(repair["day"])+365
+	A.sync_age(repair,int(repair["day"]),false)
+	assert(repair["development"]["attributes"]==attrs)
+	print("PASS: 20-year matched career, role aging, same-day idempotency, save migration")
 
 func _initialize() -> void:
+	_paired_age()
+	_career_pair()
 	var fresh := Data.fresh_career()
 	var d := A.ensure(fresh)
 	assert(d["age"] == 16 and A.is_birthday(d, 1))
-	assert(d["potential"] == 99.0)
+	assert(int(d["peak_age"])>=22 and int(d["peak_age"])<=25)
+	assert(d["age_model_version"]==2)
 	for n in range(500):
-		A.train(fresh, ["AIM", "UTILITY", "GAME SENSE", "MOVEMENT"][n % 4])
-	assert(A.overall(d) <= 52.1, "Training spam bypassed the age ceiling.")
-	var fast := path(1, 3, 6, 7)
-	var moderate := path(1, 2, 5, 8)
-	var regular := path(1, 1, 5, 9)
-	var slow := path(1, 1, 4, 10)
-	var casual := path(1, 1, 3, 11)
-	var idle := path(0, 0, 0, 10)
-	assert(fast["development"]["peak_reached_age"] == 22)
-	assert(moderate["development"]["peak_reached_age"] == 23)
-	assert(regular["development"]["peak_reached_age"] == 24)
-	assert(slow["development"]["peak_reached_age"] == 25)
-	assert(casual["development"]["peak_reached_age"] == 26)
-	assert(A.overall(idle["development"]) < 40.0)
-	assert(A.overall(fast["development"]) == 99.0)
-	var before := A.overall(fast["development"])
-	fast["day"] = 1 + 20 * 366
-	A.sync_age(fast, int(fast["day"]))
-	assert(fast["development"]["age"] >= 36)
-	assert(A.overall(fast["development"]) < before)
-	assert(float(fast["development"]["peak_ovr"]) == 99.0)
-	var restored: Dictionary = JSON.parse_string(JSON.stringify(slow))
-	assert(A.ensure(restored)["birth_day"] == slow["development"]["birth_day"])
-	assert(A.ensure(restored)["training_sessions"] == slow["development"]["training_sessions"])
+		A.train(fresh, ["AIM","UTILITY","GAME SENSE","MOVEMENT"][n%4])
+	assert(A.overall(d)<=A.age_ceiling(d))
 	var birthday_career := Data.fresh_career()
 	birthday_career["day"] = 365
 	W.ensure_world(birthday_career)
@@ -74,5 +121,5 @@ func _initialize() -> void:
 	var old_ovr := float(npc["skill"])
 	A.sync_age(npc, old_day + 367)
 	assert(float(npc["skill"]) == old_ovr)
-	print("PASS: birthday, age ceiling, peak ages 22/23/24/25/26, inactivity, decline, NPC aging, migration and save persistence.")
+	print("PASS: shared age ceiling, birthdays, decline, NPC aging, migration and save persistence.")
 	quit()

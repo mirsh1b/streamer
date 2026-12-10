@@ -7,6 +7,7 @@ const MENTAL = ["game_sense", "positioning", "utility", "communication", "clutch
 const ROLES = ["RIFLER", "ENTRY", "SUPPORT", "AWP", "IGL"]
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const Dates = preload("res://scripts/career_dates.gd")
+const AgeModel = preload("res://scripts/age_model.gd")
 const EPOCH := Dates.EPOCH
 const START_AGE := 16
 const MAX_OVR := 99.0
@@ -410,7 +411,7 @@ static func peak_capacity(data: Dictionary) -> float:
 	return snappedf(sum/10.0,0.1)
 
 # Lazy migration keeps old save files, old tests and standalone lineups compatible.
-static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
+static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool = true) -> Dictionary:
 	var existing: Dictionary = profile.get("development", {}) if profile.get("development", {}) is Dictionary else {}
 	if not existing.is_empty():
 		var base := clampf(float(profile.get("skill",34.0)),0.0,100.0)
@@ -430,7 +431,7 @@ static func ensure(profile: Dictionary, identity: String = "") -> Dictionary:
 		_age_schema(existing, profile, identity)
 		_apply_reference_birth(existing,profile,identity)
 		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false,profile.has("debut_day") and not profile.has("generation_v2"))
-		if profile.has("day"):
+		if refresh_age and profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
 		ProGame.ensure(profile,existing,identity)
@@ -469,12 +470,10 @@ static func _improve(data: Dictionary, keys: Array, amount: float) -> void:
 	var potential := age_ceiling(data)
 	for key in keys:
 		var old := float(a[key])
-		var ceiling := minf(attribute_limit(data,str(key)),potential)
+		# Individual ceilings may sit above overall potential, but age still matters.
+		var ceiling := maxf(1.0,attribute_limit(data,str(key)) - maxf(0.0,float(data["potential"])-potential))
 		var gain := amount * clampf((100.0 - old) / 65.0, 0.2, 1.0)
-		if not bool(data["is_player"]):
-			# Individual ceilings may sit above overall potential, but age still matters.
-			ceiling = maxf(1.0,attribute_limit(data,str(key)) - maxf(0.0,float(data["potential"])-potential))
-			gain *= clampf((ceiling-old)/18.0,0.0,1.0)
+		gain *= clampf((ceiling-old)/18.0,0.0,1.0)
 		a[key] = snappedf(minf(maxf(old,ceiling),old+gain),0.001)
 	_record_peak(data)
 
@@ -565,7 +564,6 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	data["training_units"] = float(data["training_units"]) + credit
 	if source in ["FOCUS", "ROLE"]:
 		data["training_sessions"] = int(data["training_sessions"]) + 1
-	_refresh_peak_forecast(data)
 	var quality := practice_quality(profile) * clampf(intensity, 0.65, 1.15)
 	var cap := age_ceiling(data)
 	var attrs: Dictionary = data["attributes"]
@@ -642,6 +640,8 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 			if not _finite_number(data.get(key)):
 				complete = false
 		if complete and data.get("is_player") is bool:
+			# Retain the saved individual peak and exact last processed date.
+			data["age_model_version"]=AgeModel.VERSION
 			return
 	var id := identity if not identity.is_empty() else str(profile.get("id", "you"))
 	var player := id == "you"
@@ -659,21 +659,21 @@ static func _age_schema(data: Dictionary, profile: Dictionary, identity: String)
 		var stored_birth: Variant = life.get("birth_day",fallback_birth)
 		birth_day = int(stored_birth) if _finite_number(stored_birth) else fallback_birth
 	data["age_model_v1"] = true
+	data["age_model_version"] = AgeModel.VERSION
 	data["is_player"] = player
 	data["birth_day"] = birth_day
 	data["age_day"] = day
 	data["training_sessions"] = int(data.get("training_sessions", 0)) if data.get("training_sessions", 0) is int or data.get("training_sessions", 0) is float else 0
 	data["training_units"] = float(data.get("training_units", 0.0)) if data.get("training_units", 0.0) is int or data.get("training_units", 0.0) is float else 0.0
 	data["training_start_day"] = int(data.get("training_start_day", day)) if data.get("training_start_day", day) is int or data.get("training_start_day", day) is float else day
-	data["peak_age"] = 26 if player or Special.is_identity(id) else rng.randi_range(22, 25)
+	data["peak_age"] = 26 if Special.is_identity(id) else rng.randi_range(22, 25)
 	data["peak_ovr"] = overall(data)
 	data["peak_reached_age"] = -1
 	var initial := 52.0
 	for key in MECHANICS + MENTAL:
 		initial = maxf(initial, float(data["attributes"][key]) + 2.0)
 	data["start_ceiling"] = minf(98.4, initial)
-	if player:
-		data["potential"] = MAX_OVR
+	# The talent model owns potential. Age initialization must not overwrite it.
 	for key in ["birth_day", "peak_age", "peak_ovr", "peak_reached_age", "start_ceiling"]:
 		if _finite_number(preserved.get(key)):
 			data[key] = preserved[key]
@@ -727,20 +727,15 @@ static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: 
 	data["age"] = years
 	data["age_exact"] = exact
 	data["age_day"] = day
-	_refresh_peak_forecast(data)
-	var decline_start := 30.0 if bool(data["is_player"]) else float(int(data["peak_age"]) + 4)
-	var decline_years := maxf(0.0, exact - decline_start) - maxf(0.0, previous_exact - decline_start)
-	if decay and decline_years > 0.0:
-		var attrs: Dictionary = data["attributes"]
-		for key in MECHANICS + MENTAL:
-			var loss := (1.8 if key in MECHANICS else 0.55) * decline_years
-			attrs[key] = snappedf(maxf(1.0, float(attrs[key]) - loss), 0.0001)
+	if decay: AgeModel.decay(data,previous_exact,exact,MECHANICS,MENTAL)
 	_record_peak(data)
 
 static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
-	var data := ensure(profile)
+	# Explicit synchronization owns the elapsed interval; ensure must not
+	# advance a profile with a day field before the requested decay flag.
+	var data := ensure(profile,"",false)
 	var life: Dictionary = profile.get("career_life", {})
-	if not bool(data["is_player"]) and life.has("birth_day") and int(life["birth_day"]) != int(data["birth_day"]):
+	if life.has("birth_day") and int(life["birth_day"]) != int(data["birth_day"]):
 		data["birth_day"] = int(life["birth_day"])
 		_refresh_age(data, day, false, true)
 	else:
@@ -764,48 +759,26 @@ static func training_pace(data: Dictionary) -> float:
 	var days := maxi(90, int(data["age_day"]) - int(data["training_start_day"]) + 1)
 	return float(data["training_units"]) / float(days)
 
-static func _refresh_peak_forecast(data: Dictionary) -> void:
-	if not bool(data["is_player"]) or int(data["peak_reached_age"]) >= 0:
-		return
-	var pace := training_pace(data)
-	data["peak_age"] = 22 if pace >= 1.9 else (23 if pace >= 1.45 else (24 if pace >= 1.05 else (25 if pace >= 0.75 else 26)))
-
 static func _note_training(data: Dictionary, units: float) -> void:
 	data["training_sessions"] = int(data["training_sessions"]) + 1
 	data["training_units"] = float(data["training_units"]) + units
-	_refresh_peak_forecast(data)
 
 static func age_ceiling(data: Dictionary) -> float:
+	# The authored career arc is a historical character rule, not a controller rule.
 	if bool(data.get("evil_arthas_v1",false)) and int(data.get("arthas_arc_elapsed",0))<Special.ARC_DAYS:
 		return 99.0
-	var potential := minf(MAX_OVR, float(data["potential"]))
-	var age := float(data["age_exact"])
-	if bool(data["is_player"]):
-		var progress := clampf((age - START_AGE) / float(int(data["peak_age"]) - START_AGE), 0.0, 1.0)
-		var ceiling := lerpf(float(data["start_ceiling"]), MAX_OVR, pow(progress, 0.62))
-		# The displayed OVR must not round up to 99 before the forecast birthday.
-		if int(data["age"]) < int(data["peak_age"]):
-			ceiling = minf(98.4, ceiling)
-		if age > 30.0:
-			ceiling = minf(ceiling, MAX_OVR - (age - 30.0) * 1.2)
-		return maxf(20.0, ceiling)
-	var peak := float(data["peak_age"])
-	var maturity := clampf((age - 16.0) / maxf(1.0, peak - 16.0), 0.0, 1.0)
-	var ceiling := potential * lerpf(0.70, 1.0, maturity)
-	# A proven young star already mastered these skills. Do not treat him as
-	# an untrained teenager whose attributes must wait for his 24th birthday.
-	if bool(data.get("signature_initialized_v3",false)):
-		ceiling=maxf(ceiling,potential-0.8)
-	if age > peak + 4.0:
-		ceiling -= (age - peak - 4.0) * 1.2
-	return maxf(15.0, ceiling)
+	return AgeModel.ceiling(data)
 
 static func _record_peak(data: Dictionary) -> void:
 	var current := overall(data)
 	data["peak_ovr"] = maxf(float(data.get("peak_ovr", current)), current)
-	if bool(data["is_player"]) and int(data["age"]) >= int(data["peak_age"]) and current >= MAX_OVR and int(data["peak_reached_age"]) < 0:
-		data["peak_reached_age"] = int(data["age"])
-		data["peak_age"] = clampi(int(data["age"]), 22, 26)
+	# Reaching the personal mature capacity is an earned milestone. It never
+	# moves the biological peak or assumes every participant can reach 99.
+	if bool(data.get("evil_arthas_v1",false)) or int(data.get("peak_reached_age",-1))>=0 or int(data["age"])<int(data["peak_age"]):
+		return
+	if current>=peak_capacity(data):
+		data["peak_reached_age"]=int(data["age"])
+
 
 static func train_role(profile: Dictionary, role: String, intensity: float = 1.0) -> void:
 	if not ROLE_KEYS.has(role):

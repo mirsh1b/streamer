@@ -158,6 +158,24 @@ static func train(p: Dictionary, role: String, amount: float) -> void:
 	var gain := amount * clampf((cap-old)/25.0, 0.0, 1.0)
 	scores[role] = snappedf(minf(maxf(old,cap),old+gain),0.001)
 
+# All physical players lose a little role mastery from age 30. The
+# persistent date prevents duplicate ticks during calendar refresh/reload.
+static func age_roles(p: Dictionary, day: int) -> void:
+	var data: Dictionary=p.get("development",{})
+	if not data.has("birth_day"): return
+	var last := int(data.get("role_age_day",day-1))
+	if day<=last: return
+	data["role_age_day"]=day
+	if int(data.get("age",0))<30: return
+	var first := last+1+posmod(-(last+1),7)
+	var loss := 0.0
+	for tick in range(first,day+1,7):
+		loss+=Attributes.AgeModel.weekly_role_loss(Attributes.age_on_day(data,tick))
+	if loss<=0.0: return
+	init_profile(p)
+	var scores: Dictionary=p["role_skills"]
+	for role in ROLES: scores[role]=snappedf(maxf(1.0,float(scores[role])-loss),0.001)
+
 static func experience(p: Dictionary, role: String, amount: float = 0.35) -> void:
 	if not role in ROLES:
 		return

@@ -451,7 +451,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
-		var years := age(p, day)
+		age(p, day)
 		var development := Attributes.ensure(p)
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
 		life["form"] = float(Form.ensure(p)["form"])-55.0
@@ -467,10 +467,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 			Form.npc_training_load(p,day)
 			AdaptiveTraining.practice(p,day,30)
-		# Attribute decay is centralized in sync_age; only role mastery decays here.
-		if years >= 30 and day % 7 == 0:
-			for role in Roles.ROLES:
-				Roles.train(p, role, -0.02 * float(years - 29))
+		Roles.age_roles(p,day)
 		p["skill"] = Attributes.overall(development)
 		if Special.is_identity(str(p["id"])):
 			Special.daily_post(p,day)
