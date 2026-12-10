@@ -148,6 +148,7 @@ const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
 var global_clock_status: Label
+var global_calendar_button: Button
 var clock_toggle_buttons: Array[Button] = []
 var clock_speed_buttons: Array[Button] = []
 var clock_sleep_buttons: Array[Button] = []
@@ -3815,6 +3816,12 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		sleep.clip_text = false
 		clock_sleep_buttons.append(sleep)
 		parent.add_child(sleep)
+		global_calendar_button = _button("OPEN CALENDAR", Callable(self, "_open_career_page").bind("CALENDAR"), false)
+		global_calendar_button.name = "GlobalCalendar"
+		global_calendar_button.custom_minimum_size = Vector2(110, 28)
+		global_calendar_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		global_calendar_button.clip_text = false
+		parent.add_child(global_calendar_button)
 	_refresh_time_controls()
 
 
@@ -3874,6 +3881,8 @@ func _refresh_time_controls() -> void:
 			clock_sleep_buttons.remove_at(index)
 			continue
 		button.disabled = busy or match_busy
+	if is_instance_valid(global_calendar_button):
+		global_calendar_button.disabled = busy or match_busy
 
 
 func _set_clock_speed(speed: float) -> void:

@@ -204,7 +204,6 @@ static func today(ui, parent: Control) -> void:
 	var buttons := HFlowContainer.new()
 	card.add_child(buttons)
 	jump(ui,buttons,"TRAINING","TRAINING")
-	jump(ui,buttons,"OPEN CALENDAR","CALENDAR",true)
 	var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),false)
 	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
 	rest.name = "CyberTodayRest"
