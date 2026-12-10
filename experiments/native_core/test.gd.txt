@@ -1,0 +1,199 @@
+extends SceneTree
+const KINDS := ["T1","T2","T3","GRINDER","TALENT","SEMI_PRO","STREAMER","STUDENT","CASUAL","VETERAN"]
+const Balance = preload("res://balance.gd")
+const BASES := [16,20,25,38,35,28,31,24,22,15]
+
+func native(op:int, data:PackedFloat64Array) -> PackedFloat64Array:
+	return ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",op,data)
+
+func balance_old(players:Array,members:Array) -> Array:
+	var a: Array = []
+	var rest: Array = []
+	for p in players:
+		if str(p["id"]) in members:
+			a.append(p)
+		else:
+			rest.append(p)
+	var best: Array = []
+	var best_gap := INF
+	var total := 0.0
+	for p in players:
+		total += float(p["elo"])
+	for mask in range(1 << rest.size()):
+		var ours := a.duplicate()
+		var theirs: Array = []
+		for i in range(rest.size()):
+			if mask & (1 << i):
+				ours.append(rest[i])
+			else:
+				theirs.append(rest[i])
+		if ours.size()!=5 or theirs.size()!=5:
+			continue
+		var sum := 0.0
+		for p in ours:
+			sum += float(p["elo"])
+		var gap := absf(2.0*sum-total)
+		if gap < best_gap:
+			best_gap = gap
+			best = [ours,theirs]
+	return best
+
+func balance_native(players:Array,members:Array) -> Array:
+	var data := PackedFloat64Array()
+	data.resize(20)
+	for i in range(10):
+		data[i]=float(players[i]["elo"])
+		data[10+i]=float(str(players[i]["id"]) in members)
+	var order := native(0,data)
+	if order.size()!=10: return []
+	var ours: Array=[]
+	var theirs: Array=[]
+	for i in range(5):
+		ours.append(players[int(order[i])])
+		theirs.append(players[int(order[5+i])])
+	return [ours,theirs]
+
+func life_roll(id:String,day:int,salt:String,modulo:int=100) -> int:
+	var x := ("%s/%d/%s"%[id,day,salt]).hash() & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = x ^ (x >> 16)
+	return posmod(x,maxi(1,modulo))
+func ranked_old(id:String,kind:int,day:int,minute:int,marathon:bool,chase:bool) -> bool:
+	var base := float(BASES[kind])
+	var hour := float(minute)/60.0
+	var peak := exp(-pow((hour-19.5)/5.5,2.0))
+	var interest := 0.60+0.004*float(life_roll(id,0,"mode/FACEIT",101))+0.006*float(life_roll(id,day,"mode/FACEIT",101))
+	var weekend_interest := 1.0
+	if posmod(day,7)>=5:
+		var wbase := 1.25 if kind<3 else (1.45 if kind in [3,4,6] else 1.70)
+		weekend_interest=wbase+float(posmod((id+"/weekend-interest").hash()*1103515245+12345,31))/100.0
+	var chance := base*(0.50+0.65*peak)*interest*weekend_interest
+	if marathon: chance*=1.6
+	if chase: chance*=1.35
+	return life_roll(id,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
+func train_roll(id:String,salt:String,count:int) -> int:
+	var x := (id+"/"+salt).hash() & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
+	return posmod(x ^ (x >> 16),count)
+func motivation_old(id:String,day:int,active:bool) -> float:
+	var phase := floori(float(day+train_roll(id,"routine-offset",28))/28.0)
+	var base := 0.85+float(train_roll(id,"discipline",31))/100.0
+	if train_roll(id,"routine/%d"%phase,100)<8: base*=0.30
+	if active: base*=1.35 if base>=0.65 else 1.05
+	return clampf(base,0.20,1.55)
+func power_old(t:PackedFloat64Array) -> float:
+	var value: float = t[0]+t[18]+t[19]+t[20]+t[1]+t[21]+t[22]*5.0
+	value += t[2]
+	value += 5.0 if t[23] else 0.0
+	var utility := int(t[24])
+	value += t[24]*2.0
+	value += t[3]
+	value += t[4]
+	value += t[5]
+	value += t[6]
+	value += t[7] if utility>0 else 0.0
+	value += t[8]
+	if t[25]:
+		value += t[9]
+		value += t[10]
+	value += t[11]
+	if t[26]:
+		if t[25]: value += t[12]
+		if t[27]==1: value += t[13]
+		elif t[27]==2 and t[28]<3: value += t[14]
+		elif t[27]==3 and t[28]>=3: value += t[15]
+	if t[27]==2: value += 5.0 if t[28]<3 else -4.0
+	elif t[27]==3: value += -2.0 if t[28]<3 else 4.0
+	return maxf(8.0,value*t[16]+t[17])
+
+func _initialize() -> void:
+	assert(ClassDB.class_exists(&"NRNativeCoreV1"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed=12345678
+	var old_us:=0
+	var new_us:=0
+	var integrated_us:=0
+	for trial in range(2400):
+		var players:Array=[]
+		var members:Array=[]
+		for i in range(10):
+			var id:="npc_%d"%i
+			var elo:=float(rng.randi_range(400,4000)) if trial%3==0 else (1500.0 if trial%3==1 else rng.randf_range(400.0,4000.0))
+			players.append({"id":id,"elo":elo})
+			if i< trial%6: members.append(id)
+		var shuffled:Array=[]
+		while not players.is_empty(): shuffled.append(players.pop_at(rng.randi_range(0,players.size()-1)))
+		var t:=Time.get_ticks_usec()
+		var expected:=balance_old(shuffled,members)
+		old_us+=Time.get_ticks_usec()-t
+		t=Time.get_ticks_usec()
+		var actual:=balance_native(shuffled,members)
+		new_us+=Time.get_ticks_usec()-t
+		assert(expected==actual,"balance %d"%trial)
+		t=Time.get_ticks_usec()
+		var integrated := Balance.balance(shuffled,members)
+		integrated_us+=Time.get_ticks_usec()-t
+		assert(expected==integrated,"integrated %d"%trial)
+	print("PASS balance 2400 lobbies, ties/fractions/party sizes 0..5; GDScript us=",old_us," C++ with pack/unpack us=",new_us," integrated us=",integrated_us)
+	var ids:Array[String]=[]
+	for i in range(1153): ids.append("npc_%04d"%i if i%10!=0 else "玩家é😀_%04d"%i)
+	var hashes:=PackedFloat64Array()
+	for id in ids: hashes.append(float(id.hash()))
+	old_us=0;new_us=0
+	var rank_count:=0
+	for day in [1,2,5,6,7,30,365,3650,3651,100000]:
+		for minute in range(0,1440,15):
+			var input:=PackedFloat64Array([day,minute])
+			var expected:=PackedFloat64Array()
+			var t:=Time.get_ticks_usec()
+			for i in range(ids.size()):
+				expected.append(float(ranked_old(ids[i],i%10,day,minute,i%7==0,i%9==0)))
+			old_us+=Time.get_ticks_usec()-t
+			t=Time.get_ticks_usec()
+			for i in range(ids.size()): input.append_array(PackedFloat64Array([hashes[i],i%10,int(i%7==0),int(i%9==0)]))
+			var actual:=native(1,input)
+			new_us+=Time.get_ticks_usec()-t
+			assert(expected==actual,"rank day=%d minute=%d"%[day,minute])
+			rank_count+=ids.size()
+	print("PASS ranked ",rank_count," decisions including Unicode IDs and ten-year dates; GDScript us=",old_us," C++ pack+compute us=",new_us)
+	old_us=0;new_us=0
+	for day in range(1,101):
+		var input:=PackedFloat64Array([day])
+		var expected:=PackedFloat64Array()
+		var t:=Time.get_ticks_usec()
+		for i in range(ids.size()): expected.append(motivation_old(ids[i],day,(i+day)%3==0))
+		old_us+=Time.get_ticks_usec()-t
+		t=Time.get_ticks_usec()
+		for i in range(ids.size()): input.append_array(PackedFloat64Array([hashes[i],int((i+day)%3==0)]))
+		var actual:=native(2,input)
+		new_us+=Time.get_ticks_usec()-t
+		assert(expected==actual,"motivation day %d"%day)
+	print("PASS motivation ",100*ids.size()," exact values; uncached GDScript us=",old_us," C++ pack+compute us=",new_us)
+	old_us=0;new_us=0
+	for batch in range(10000):
+		var rows:Array[PackedFloat64Array]=[]
+		for j in range(10):
+			var r:=PackedFloat64Array()
+			for k in range(29): r.append(float(rng.randf_range(-20.0,120.0)))
+			r[16]=rng.randf_range(0.7,1.3)
+			r[23]=j%2;r[24]=j%5;r[25]=batch%2;r[26]=float(batch%3!=0);r[27]=batch%4;r[28]=batch%10
+			rows.append(r)
+		var t:=Time.get_ticks_usec()
+		var expected:=PackedFloat64Array()
+		for r in rows: expected.append(power_old(r))
+		old_us+=Time.get_ticks_usec()-t
+		t=Time.get_ticks_usec()
+		var input:=PackedFloat64Array()
+		for r in rows: input.append_array(r)
+		var actual:=native(3,input)
+		new_us+=Time.get_ticks_usec()-t
+		assert(expected==actual,"round power batch %d"%batch)
+	print("PASS round power 100000 exact Float64 results; GDScript us=",old_us," C++ pack+compute us=",new_us)
+	for op in range(4):
+		assert(native(op,PackedFloat64Array()).is_empty())
+		assert(native(op,PackedFloat64Array([NAN,0,0])).is_empty())
+	assert(native(99,PackedFloat64Array([1])).is_empty())
+	print("PASS invalid inputs; native core complete")
+	quit()
