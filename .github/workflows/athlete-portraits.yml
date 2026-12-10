@@ -1,0 +1,29 @@
+name: Athlete portrait asset import
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/import_athlete_portraits.py'
+      - '.github/workflows/athlete-portraits.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - run: python tools/import_athlete_portraits.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: athlete-portraits
+          path: |
+            assets/characters/npc_90015[1-4].webp
+            assets/characters/athlete_photo_credits.txt
+            test-output/athlete-portraits.png
+          if-no-files-found: error

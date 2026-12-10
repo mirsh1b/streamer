@@ -79,6 +79,10 @@ static func character_texture(id: String) -> Texture2D:
 		var custom := ResourceLoader.load(ARTHAS_AVATAR,"Texture2D") as Texture2D
 		if custom!=null: return _texture_cache.store(key,custom)
 	if AthleteLife.DATA.has(id):
+		var photo_path := "res://assets/characters/"+id+".webp"
+		if ResourceLoader.exists(photo_path,"Texture2D"):
+			var athlete_photo := ResourceLoader.load(photo_path,"Texture2D") as Texture2D
+			if athlete_photo!=null: return _texture_cache.store(key,athlete_photo)
 		var athlete_path := "res://assets/characters/"+id+".svg"
 		if ResourceLoader.exists(athlete_path,"Texture2D"):
 			var crest := ResourceLoader.load(athlete_path,"Texture2D") as Texture2D
