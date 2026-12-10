@@ -1,6 +1,8 @@
 extends SceneTree
 const Analysis = preload("res://scripts/match_analysis.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const ChemistryUI = preload("res://scripts/team_chemistry_ui.gd")
+const World = preload("res://scripts/faceit_world.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -20,10 +22,13 @@ func _run() -> void:
 	root.add_child(game)
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
-	game.set("match_pacing_scale",0.08)
+	game.set("match_pacing_scale",0.02)
 	var c: Dictionary=game.get("career")
 	var old_matches:=int(c["matches"])
 	game.call("_open_career_page","FACEIT")
+	assert(game.get("faceit_login_required"))
+	game.call("_faceit_transition","switch","main")
+	assert(not game.get("faceit_login_required"))
 	game.call("_run_match")
 	var deadline:=Time.get_ticks_msec()+20000
 	while game.get("pending_lobby").is_empty() and Time.get_ticks_msec()<deadline:
@@ -133,22 +138,37 @@ func _run() -> void:
 	game.call("_open_profile","you","FACEIT")
 	await process_frame
 	await process_frame
-	var chemistry_button:=body.find_child("ProfileChemistry",true,false) as Button
+	# Chemistry is now a dedicated profile tab, not a popup dialog.
+	var chemistry_button: Button=(game.get("fixed_page_bar") as Control).find_child("ProfileChemistry",true,false) as Button
 	assert(chemistry_button!=null and chemistry_button.is_visible_in_tree())
 	chemistry_button.pressed.emit()
 	await process_frame
 	await process_frame
-	var dialog:=game.find_child("ChemistryDialog",true,false) as Window
-	assert(dialog!=null and dialog.visible)
-	var close:=dialog.find_child("ChemistryClose",true,false) as Button
-	assert(close!=null and close.is_visible_in_tree() and not close.disabled)
-	assert(dialog.size.y<=470 and dialog.size.x<=640)
-	assert(Rect2(Vector2.ZERO,Vector2(dialog.size)).encloses(close.get_global_rect()))
+	assert(game.get("profile_tab")=="CHEMISTRY")
+	var partners:=ChemistryUI.entries(game,World.profile(c,"you"))
+	assert(partners.size()>=2)
+	var score:=body.find_child("ChemistryScore",true,false) as Label
+	assert(score!=null and score.is_visible_in_tree() and score.text=="%.1f / 100"%float(partners[0]["score"]))
+	for effect in ["ChemistryTradeEffect","ChemistryUtilityEffect","ChemistryTeamEffect","ChemistryAssistEffect"]:
+		var label:=body.find_child(effect,true,false) as Label
+		assert(label!=null and label.is_visible_in_tree())
+	var partner:=body.find_child("ChemistryPartner_1",true,false) as Button
+	assert(partner!=null and partner.is_visible_in_tree() and not partner.disabled)
+	partner.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get_meta("chemistry_selection")["partner"]==partners[1]["id"])
+	score=body.find_child("ChemistryScore",true,false) as Label
+	assert(score!=null and score.text=="%.1f / 100"%float(partners[1]["score"]))
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		assert(root.get_texture().get_image().save_png("res://test-output/match-analysis-chemistry.png")==OK)
-	close.pressed.emit()
+	var back: Button=(game.get("fixed_page_bar") as Control).find_child("ProfileBack",true,false) as Button
+	assert(back!=null and back.is_visible_in_tree() and not back.disabled)
+	back.pressed.emit()
 	await process_frame
+	assert(game.get("active_page")=="TRAINING")
 	game.queue_free()
 	await process_frame
 	var music:=root.get_node_or_null("Soundtrack")
