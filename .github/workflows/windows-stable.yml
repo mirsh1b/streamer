@@ -15,6 +15,8 @@ permissions:
   contents: write
 concurrency:
   group: next-round-windows-stable
+  # Preserve queued publication attempts while keeping a single publisher.
+  queue: max
   cancel-in-progress: false
 
 jobs:
