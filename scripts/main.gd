@@ -2018,7 +2018,11 @@ func _resolve_live_incident() -> void:
 		await get_tree().process_frame
 	if room_simulator!=null and not incident_answer.is_empty():
 		room_simulator.resolve_incident(incident_event,incident_answer)
-		_apply_incident_social(incident_event,incident_answer)
+		var resolved: Array=room_simulator.result.get("incidents",[])
+		if not resolved.is_empty():
+			var settled: Dictionary=resolved.back()
+			if int(settled.get("round",-1))==int(incident_event.get("round",-2)):
+				_apply_incident_social(incident_event,str(settled.get("action",incident_answer)))
 	incident_event = {}
 
 func _apply_incident_social(event: Dictionary,action: String) -> void:
@@ -2042,6 +2046,7 @@ func _apply_incident_social(event: Dictionary,action: String) -> void:
 
 func _choose_incident(action: String) -> void:
 	if not incident_waiting or not action in MatchIncidents.ACTIONS: return
+	if action=="GRIEF" and bool(incident_event.get("grief_forbidden",false)): return
 	incident_answer = action
 	incident_waiting = false
 	if is_instance_valid(incident_window):
@@ -2112,6 +2117,7 @@ func _show_incident_dialog() -> void:
 	body.add_child(_label("Твой ответ" if ru else "Your response",12,FACEIT_ORANGE,true))
 	var actions: Array = MatchIncidents.choices(incident_event,int(room_result.get("our_score",0))*353+int(room_result.get("enemy_score",0))*17)
 	for needed in ["FOCUS","RUDE","DUEL","GRIEF","CALM"]:
+		if needed=="GRIEF" and bool(incident_event.get("grief_forbidden",false)): continue
 		if not actions.has(needed): actions.append(needed)
 	var descriptors := {
 		"FOCUS":["Собраться","Временный бонус к форме"],

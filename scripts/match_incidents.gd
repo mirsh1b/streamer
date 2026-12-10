@@ -88,6 +88,7 @@ static func candidate(board: Array,score: Array,round_no: int,seed: int,history:
 
 static func choices(event: Dictionary,seed: int) -> Array:
 	var actions := ["FOCUS","RUDE","DUEL","GRIEF","CALM"]
+	if bool(event.get("grief_forbidden",false)): actions.erase("GRIEF")
 	var first := "FOCUS" if str(event.get("speaker",""))!="you" else "CALM"
 	actions.erase(first)
 	var second := str(actions.pop_at(_roll(seed,int(event["round"]),"choice/2")%actions.size()))
@@ -99,7 +100,7 @@ static func automatic(event: Dictionary,seed: int) -> String:
 	if id=="you": return "FOCUS"
 	var heat := toxicity(id)
 	var roll := float(_roll(seed,int(event["round"]),id+"/reply")%10000)/10000.0
-	if roll<maxf(0.0,heat-0.6)*0.20: return "GRIEF"
+	if roll<maxf(0.0,heat-0.6)*0.20 and not bool(event.get("grief_forbidden",false)): return "GRIEF"
 	if roll<heat*0.35: return "RUDE"
 	if roll<heat*0.50: return "DUEL"
 	if roll<0.78: return "FOCUS"

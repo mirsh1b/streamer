@@ -736,6 +736,10 @@ func _check_incident() -> void:
 	if found.is_empty(): return
 	var speaker := str(found["speaker"])
 	var target := str(found["target"])
+	var frozen: Dictionary=result.get("lobby",{})
+	var new_policy:=bool(frozen.get("ranked_grief_v1",false)) or not str(frozen.get("pro_tier","")).is_empty()
+	if new_policy and target!="you" and bool(players[int(found["target_index"])].get("grief_protected",false)):
+		found["grief_forbidden"]=true
 	if interactive_incidents and (speaker=="you" or target=="you"):
 		incident_pending = found
 		return

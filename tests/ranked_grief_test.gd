@@ -3,6 +3,7 @@ const Grief=preload("res://scripts/ranked_grief.gd")
 const Sim=preload("res://scripts/match_simulator.gd")
 const Snapshot=preload("res://scripts/news_event_snapshot.gd")
 const Special=preload("res://scripts/special_npc.gd")
+const Incidents=preload("res://scripts/match_incidents.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -79,6 +80,10 @@ func _run() -> void:
 	conflict.start_match({},"MIRAGE",chosen_seed,lobby)
 	conflict.resolve_incident({"target_index":1,"speaker_index":0,"side":0,"round":9},"GRIEF")
 	assert(conflict.result["incidents"][0]["action"]=="FOCUS")
+	for seed_value in range(1000):
+		var incident: Dictionary={"speaker":"you","target":profiles[1]["id"],"round":9,"grief_forbidden":true}
+		assert(not "GRIEF" in Incidents.choices(incident,seed_value))
+		assert(Incidents.automatic(incident,seed_value)!="GRIEF")
 	var replay:=Sim.new().simulate_match({},"MIRAGE",chosen_seed,lobby)
 	assert(replay["scoreboard"]==sim.result["scoreboard"] and replay["rounds"]==sim.result["rounds"])
 	var legacy:=lobby.duplicate()
