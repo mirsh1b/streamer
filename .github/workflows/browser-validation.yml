@@ -25,6 +25,8 @@ on:
       - 'tests/browser_catalog_test.gd'
       - 'tests/browser_persistence_test.gd'
       - 'tests/browser_live_test.gd'
+      - 'tests/input_responsiveness_test.gd'
+      - 'scripts/main.gd'
       - '.github/workflows/browser-validation.yml'
   workflow_dispatch:
 # Keep the latest automatic pending push, without interrupting running or explicit checks.
@@ -39,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [browser_shell_test, browser_persistence_test, browser_live_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
+        test: [browser_shell_test, browser_persistence_test, browser_live_test, input_responsiveness_test, personal_news_test, personal_news_journal_test, cs_updates_ui_test, browser_catalog_test, team_chemistry_ui_test]
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
