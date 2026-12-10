@@ -10,7 +10,9 @@ func _initialize() -> void:
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var archive: Dictionary = c["world_prehistory"]
-	assert(int(archive["match_count"]) == 20 * (World.POPULATION / 10) + 10 * Accounts.state(c)["npc"].size())
+	assert(World.roster_complete(c["faceit_players"],c))
+	assert(int(archive["match_count"])==Prehistory.expected_match_count(c["faceit_players"],Accounts.state(c)["npc"]))
+	_check_rotating_byes()
 	assert(Prehistory.complete(archive, c["faceit_players"], Accounts.state(c)["npc"]))
 	var malformed_archive := archive.duplicate()
 	malformed_archive.erase("maps")
@@ -85,6 +87,28 @@ func _initialize() -> void:
 	print("PASS: ", archive["match_count"], " full maps, ", rounds, " rounds, authentic lifetime counts, shared identities, Elo ledger, cache isolation.")
 	quit()
 
+
+func _check_rotating_byes() -> void:
+	for n in [21,23,29,30,31,1153]:
+		var players: Array=[]
+		var played := {}
+		for i in range(n):
+			var id := "test_%04d"%i
+			players.append({"id":id,"elo":650+i})
+			played[id]=0
+		for wave in range(Prehistory.MAIN_WAVES):
+			var seen := {}
+			var groups := Prehistory._main_groups(players,wave)
+			assert(groups.size()==floori(float(n)/10.0))
+			for group in groups:
+				assert(group.size()==10)
+				for p in group:
+					assert(not seen.has(p["id"]))
+					seen[p["id"]]=true
+					played[p["id"]]+=1
+		var low := Prehistory.MAIN_WAVES-ceili(float(Prehistory.MAIN_WAVES*(n%10))/float(n))
+		for count in played.values(): assert(count>=low and count<=Prehistory.MAIN_WAVES)
+	print("PASS: arbitrary roster sizes and rotating prehistory byes")
 
 func _check_invalid_cache() -> void:
 	var key := "regression_%d" % Time.get_ticks_usec()

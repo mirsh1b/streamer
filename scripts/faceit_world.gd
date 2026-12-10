@@ -44,21 +44,46 @@ const COUNTRIES := ["EU"]
 const PREFIXES := ["ash", "neo", "drift", "zero", "pixel", "koi", "sable", "nox", "vex", "volt", "flux", "mako", "lynx", "echo", "rime", "kaze", "sol", "mori", "aero", "shade", "nova", "wisp", "byte", "rune", "coil", "sora", "nori", "frost", "kilo", "raze", "haze", "kairo", "juno", "taro", "orbit", "dusk", "luma", "ace", "onyx", "quill"]
 const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er", "zz", "v", "k", "ik", "s", "y", "u", "n", "ex", "on", "is", "io", "ax", "99", "17"]
 
+# Original identities have permanent catalog slots; successors retain their
+# explicit slot. Old cached worlds may have moved the late-debut NPC to the tail.
+static func population_slot(row: Dictionary) -> int:
+	var canonical := Streamers.seed_slot(str(row.get("id","")))
+	return canonical if canonical>=0 else int(row.get("population_slot",-1))
+
+static func roster_complete(players: Array, career: Dictionary = {}) -> bool:
+	return players.size()==POPULATION and not _ordered_prefix(players,career).is_empty() and _ordered_prefix(players,career)==players
+
+static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
+	if players.is_empty() or players.size()>POPULATION: return []
+	var slots := {}
+	var ids := {}
+	for row in players:
+		if not row is Dictionary: return []
+		var id := str(row.get("id",""))
+		var slot := population_slot(row)
+		if id.is_empty() or id=="you" or ids.has(id) or slot<0 or slot>=players.size() or slots.has(slot) or Generations.retired(career,id) or not row.has("name") or not row.has("elo") or not row.has("skill") or not row.has("matches") or not row.get("history",[]) is Array:
+			return []
+		slots[slot]=row
+		ids[id]=true
+	var ordered: Array=[]
+	for i in range(players.size()): ordered.append(slots[i])
+	return ordered
+
 static func ensure_world(career: Dictionary, progress: Callable = Callable()) -> void:
 	Attributes.ensure(career, "you")
 	Form.ensure(career,"you")
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
-	# Append to either historical roster size, retaining existing object records.
+	# Reorder old template saves without recreating NPC records.
+	if not bool(career.get("population_schema_v4",false)) or players.size()!=POPULATION:
+		var ordered := _ordered_prefix(players,career)
+		if not ordered.is_empty():
+			players=ordered
+			career["faceit_players"]=players
+	# Append catalog additions to any intact historical prefix.
 	if players.size() >= BASE_POPULATION and players.size() < POPULATION:
 		var old_size := players.size()
-		var valid_base := true
-		for i in range(old_size):
-			var row = players[i]
-			if not row is Dictionary or int(row.get("population_slot",i if str(row.get("id",""))=="npc_%04d"%i else -1))!=i:
-				valid_base = false
-				break
-		if valid_base:
+		if not _ordered_prefix(players,career).is_empty():
 			career["faceit_players"] = players
 			for slot in range(old_size,POPULATION):
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
@@ -70,14 +95,11 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			career["streamer_expansion_v1"] = true
 			career["roster_expansion_v1"] = true
 	var intact := players.size() == POPULATION
-	if intact and not bool(career.get("population_schema_v3", false)):
-		for i in range(POPULATION):
-			var row = players[i]
-			if not row is Dictionary or int(row.get("population_slot", i if str(row.get("id", "")) == "npc_%04d" % i else -1)) != i or Generations.retired(career, str(row.get("id", ""))) or not row.has("name") or not row.has("elo") or not row.has("skill") or not row.has("matches") or not row.get("history", []) is Array:
-				intact = false
-				break
+	if intact and not bool(career.get("population_schema_v4", false)):
+		intact=roster_complete(players,career)
 	if intact:
 		career["population_schema_v3"] = true
+		career["population_schema_v4"] = true
 		if not bool(career.get("world_fields_checked_v4", false)):
 			for p in players:
 				Attributes.ensure(p)
@@ -139,12 +161,14 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 		progress.call("population", 0, 0, 0)
 	# Recreate missing records only; retain the valid saved identities and histories.
 	var previous := {}
+	var previous_ids := {}
 	for row in players:
 		if row is Dictionary and not str(row.get("id", "")).is_empty():
 			var id := str(row["id"])
-			var slot := int(row.get("population_slot", int(id.trim_prefix("npc_")) if id.trim_prefix("npc_").is_valid_int() else -1))
-			if slot >= 0 and slot < POPULATION and not previous.has(slot) and not Generations.retired(career, id):
+			var slot := population_slot(row)
+			if slot >= 0 and slot < POPULATION and not previous.has(slot) and not previous_ids.has(id) and not Generations.retired(career, id):
 				previous[slot] = row
+				previous_ids[id]=true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
@@ -177,6 +201,11 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 					continue
 				player[key] = old[key]
 		player["country"] = "EU"
+		player["population_slot"] = i
+		if old.is_empty() and not previous.is_empty():
+			player["npc_category"]=Nicknames.CATEGORIES[i] if i<Nicknames.CATEGORIES.size() else "FACEIT"
+			if player["npc_category"] in ["PRO","COMPETITIVE","VETERAN","STREAMER"]:
+				player["public_handle"]=names[i]
 		Attributes.ensure(player)
 		Roles.init_profile(player)
 		Form.ensure(player)
@@ -196,6 +225,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 	career["streamer_expansion_v1"] = true
 	career["roster_expansion_v1"] = true
 	career["population_schema_v3"] = true
+	career["population_schema_v4"] = true
 	career["world_fields_checked_v4"] = true
 	career["attributes_migrated"] = true
 	career["condition_migrated"] = true
@@ -206,7 +236,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable()) ->
 			career.get("living_world", {}).erase("startup_schema_v3")
 		if career.get("club_market", {}) is Dictionary:
 			career.get("club_market", {}).erase("startup_schema_v2")
-	career["nickname_pack_v3"] = false
+	# Do not rename migrated identities merely because a slot was missing.
+	if previous.is_empty(): career["nickname_pack_v3"] = false
 	Nicknames.migrate(career)
 	Nicknames.migrate_similar(career)
 	Life.ensure(career)

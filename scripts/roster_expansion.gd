@@ -3,7 +3,6 @@ extends RefCounted
 # Stable append-only identity range. Public participation has sources.
 # Elo, roles, ages and goals are simulated, never claims of current real stats.
 const FIRST_ID := 900030
-const COUNT := 121
 const Special = preload("res://scripts/special_npc.gd")
 const DATA = [
 	{"name":"Shoke","role":"RIFLER","base":65,"seed_elo":2900,"age":27,"category":"STREAMER","talent":"ORDINARY","rank":0,"role_known":false,"source":"https://www.cybersport.ru/tournaments/cs2/streamers-league-1","source_elo":0,"reference_status":"ESTIMATE","ru":"Shoke участвовал в медийном турнире CS2 в составе Buster. В NEXT ROUND его игровая цель — собрать медийную пятёрку и выиграть LAN. Рейтинг и дальнейшая карьера моделируются.","en":"Shoke participated in a CS2 media tournament with Buster. In NEXT ROUND his simulated goal is to assemble a media five and win a LAN. Ratings and future career are simulated."},
@@ -128,6 +127,8 @@ const DATA = [
 	{"name":"m0E","role":"AWP","base":68.7,"seed_elo":2450,"age":39,"category":"STREAMER","talent":"ORDINARY","rank":0,"role_known":false,"source":"https://liquipedia.net/counterstrike/M0E","source_elo":0,"reference_status":"ESTIMATE","legend_stats":{"start":[70,65,59,62,76,74,79,64,65,73],"caps":[73,68,62,65,79,77,82,67,68,76],"maps":[77,71,64,76,65],"consistency":67,"potential":71.7,"style":"Снайпер старой школы"},"ru":"Mohamad Assad выступал в Counter-Strike: Source и CS:GO, затем сосредоточился на стриминге. В From faceit to legend его альтернативная игровая версия — опытный снайпер, которому помогают знание типичных позиций и тайминги. Возраст ограничивает потенциал дальнейшего роста реакции.","en":"Mohamad Assad competed in Counter-Strike: Source and CS:GO before focusing on streaming. In From faceit to legend his alternative profile is an experienced AWPer who relies on familiar positions and timing, with age limiting the potential for further reaction-speed gains."},
 	{"name":"FURIOUSSS","role":"ENTRY","base":74.1,"seed_elo":2950,"age":25,"category":"STREAMER","talent":"ORDINARY","rank":0,"role_known":false,"source":"https://www.youtube.com/watch?v=QxqtRrw2hY4","source_elo":0,"reference_status":"ESTIMATE","legend_stats":{"start":[80,80,77,82,83,67,69,63,66,74],"caps":[84,84,82,86,87,72,74,68,71,78],"maps":[82,77,74,71,75],"consistency":76,"potential":78.6,"style":"Механика и активные дуэли"},"ru":"FURIOUSSS выпускает ролики по Counter-Strike, в том числе испытания в матчах FACEIT, и ведёт трансляции под ником furi. В From faceit to legend его игровой образ делает ставку на быстрые дуэли, движение и точность прицела; развитие командной дисциплины остаётся отдельной задачей.","en":"FURIOUSSS publishes Counter-Strike videos including FACEIT match challenges and streams as furi. In From faceit to legend his simulated profile favors quick duels, movement and crosshair precision, with structured teamwork remaining an area for development."}
 ]
+# Append new profiles at the end: existing numeric IDs are permanent save keys.
+const COUNT := len(DATA)
 
 static func lookup(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():

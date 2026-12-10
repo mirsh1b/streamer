@@ -104,6 +104,7 @@ static func normalize(data: Dictionary, take_ownership: bool = false) -> Diction
 		c["recovery_archive"] = damaged
 	c["npc_generations"] = generations
 	c.erase("population_schema_v3")
+	c.erase("population_schema_v4")
 	c.erase("world_fields_checked_v4")
 	c["faceit_accounts"].erase("account_schema_v4")
 	c["living_world"].erase("startup_schema_v3")

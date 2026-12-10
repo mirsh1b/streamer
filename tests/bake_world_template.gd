@@ -16,7 +16,10 @@ func _initialize() -> void:
 	var copy := Data.fresh_career()
 	World.ensure_world(copy)
 	assert(copy["world_prehistory"]==c["world_prehistory"])
-	assert(copy["faceit_players"]==c["faceit_players"])
+	assert(World.roster_complete(c["faceit_players"],c),"Cold roster incomplete")
+	assert(World.roster_complete(copy["faceit_players"],copy),"Cached roster incomplete or incorrectly ordered")
+	for i in range(World.POPULATION):
+		assert(copy["faceit_players"][i]==c["faceit_players"][i],"Cached NPC mismatch at slot %d (%s)"%[i,str(c["faceit_players"][i]["id"])])
 	assert(Accounts.state(copy)["npc"]==Accounts.state(c)["npc"])
 	c["faceit_players"][0]["elo"]=9999
 	assert(int(copy["faceit_players"][0]["elo"])!=9999)

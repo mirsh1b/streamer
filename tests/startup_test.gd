@@ -47,7 +47,10 @@ func _run() -> void:
 	var saved_npc: Dictionary = existing["faceit_players"][0]
 	saved_npc["elo"] = 2345
 	saved_npc["matches"] = 987
-	existing["faceit_players"].remove_at(999)
+	# Simulate a pre-expansion save with a missing base identity.
+	existing["faceit_players"]=existing["faceit_players"].slice(0,World.BASE_POPULATION)
+	var removed_id := str(existing["faceit_players"].back()["id"])
+	existing["faceit_players"].pop_back()
 	existing["faceit_accounts"] = {"own": {"main": {"name": "StartupProbe"}, "alt_1": {"name": "OldAlt", "data": {"elo": 1111, "matches": 7, "history": null}}}, "active": "main", "npc": {"npc_alt_0100_1": {"name": "OldAlias", "elo": 888, "history": null}}}
 	existing["faceit_season"] = {"number": 1}
 	existing["condition"] = {"form": 73.0, "history": [null, {"form": 70.0}]}
@@ -100,13 +103,14 @@ func _run() -> void:
 	assert(current_scene.get("career")["role_skills"]==old_mastery)
 	var saved_role: Dictionary = saves.call("load_career")
 	assert(saved_role["role_choice_confirmed"] and saved_role["preferred_role"]=="AWP")
-	assert(current_scene.get("career")["faceit_players"].size() == 1030)
 	var restored: Dictionary = current_scene.get("career")
+	assert(World.roster_complete(restored["faceit_players"],restored),"Current catalog incomplete after old-save load")
+	assert(World.roster_complete(saved_role["faceit_players"],saved_role),"Expanded roster not persisted")
 	assert(int(Pro.state(restored)["balance"]) == 4200)
 	assert(int(restored["tournaments"]["player_titles"]) == 2)
 	assert(int(restored["faceit_players"][0]["elo"]) == 2345)
 	assert(int(restored["faceit_players"][0]["matches"]) == 987)
-	assert(restored["faceit_players"][999]["id"] == "npc_0999")
+	assert(not World.profile(restored,removed_id).is_empty(),"Missing historical identity was not repaired")
 	assert(float(restored["condition"]["form"]) == 73.0)
 	assert(restored["faceit_accounts"]["own"]["main"]["name"] == "StartupProbe")
 	assert(restored["faceit_season"].has("npc_start"))
@@ -182,6 +186,7 @@ func _run() -> void:
 	assert(int(current_scene.get("career")["elo"]) == 650)
 	assert(current_scene.get("career")["preferred_role"]=="SUPPORT")
 	assert(current_scene.get("career")["role_choice_confirmed"])
+	assert(World.roster_complete(current_scene.get("career")["faceit_players"],current_scene.get("career")))
 	await process_frame
 	assert(not is_instance_valid(current_scene.find_child("PlayerRoleChoice",true,false)))
 	current_scene.call("_open_profile","you")

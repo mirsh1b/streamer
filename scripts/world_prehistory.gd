@@ -1,6 +1,6 @@
 extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
-const Expansion = preload("res://scripts/roster_expansion.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
@@ -121,11 +121,20 @@ static func _valid_payload(data: Variant, key: String = "") -> Dictionary:
 	var players: Variant = data.get("players")
 	var aliases: Variant = data.get("aliases")
 	var archive: Variant = data.get("archive")
-	if not players is Array or players.size() not in [1030,1030+Expansion.COUNT-1] or not aliases is Dictionary or not archive is Dictionary:
+	if not players is Array or not aliases is Dictionary or not archive is Dictionary:
 		return {}
+	# Cached history stores only participating catalog identities.
+	var expected_ids := {}
+	for slot in range(Streamers.TOTAL):
+		var id := Streamers.seed_identity(slot)
+		if not Special.is_identity(id): expected_ids[id]=true
+	if players.size()!=expected_ids.size(): return {}
+	for p in players:
+		if not p is Dictionary or not expected_ids.erase(str(p.get("id",""))): return {}
+	if not expected_ids.is_empty(): return {}
 	var version: Variant = archive.get("version")
 	var maps: Variant = archive.get("maps")
-	if not (version is int or version is float) or version != VERSION or not maps is Array or maps.size() < 2000:
+	if not (version is int or version is float) or version != VERSION or not maps is Array:
 		return {}
 	if not complete(archive, players, aliases):
 		return {}
@@ -133,7 +142,7 @@ static func _valid_payload(data: Variant, key: String = "") -> Dictionary:
 
 static func _read_cache(key: String) -> Dictionary:
 	if key == _cached_key and not _cached.is_empty():
-		return _cached.duplicate(true)
+		return _valid_payload(_cached,key).duplicate(true)
 	return _read_payload("user://world_prehistory_%s.bin" % key,key)
 
 static func _read_payload(path: String, key: String = "") -> Dictionary:
@@ -163,6 +172,28 @@ static func write_bundled_template() -> bool:
 	file.close()
 	return ok and not _read_bundled(str(_cached["input_key"]),_cached_key).is_empty()
 
+static func expected_match_count(players: Array, aliases: Dictionary) -> int:
+	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
+	return MAIN_WAVES*floori(float(eligible.size())/10.0)+ALIAS_WAVES*aliases.size()
+
+# Rotate bye slots across the stable catalog order, then sort by Elo.
+static func _main_groups(players: Array,wave: int) -> Array:
+	var remaining: Array = players.duplicate()
+	var remainder := remaining.size()%10
+	if remainder>0:
+		var omitted := {}
+		for i in range(remainder):
+			omitted[posmod(wave*remainder+i,remaining.size())]=true
+		var eligible: Array=[]
+		for i in range(remaining.size()):
+			if not omitted.has(i): eligible.append(remaining[i])
+		remaining=eligible
+	remaining.sort_custom(_sort_rating)
+	var groups: Array=[]
+	for i in range(0,remaining.size(),10):
+		groups.append(remaining.slice(i,i+10))
+	return groups
+
 # Reject incomplete generation and invalid cached templates before saving a slot.
 static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -> bool:
 	var count: Variant = archive.get("match_count")
@@ -170,19 +201,25 @@ static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -
 	var initial: Variant = archive.get("initial_total_elo")
 	var final: Variant = archive.get("final_total_elo")
 	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
-	var expected := MAIN_WAVES * floori(float(eligible.size())/10.0) + ALIAS_WAVES * aliases.size()
+	var expected := expected_match_count(players,aliases)
+	if eligible.size()<10: return false
+	var minimum_matches := MAIN_WAVES-ceili(float(MAIN_WAVES*(eligible.size()%10))/float(eligible.size()))
 	if not (count is int or count is float) or count != expected:
 		return false
 	if not maps is Array or maps.size() != expected:
 		return false
 	if not (initial is int or initial is float) or not (final is int or final is float) or initial != final:
 		return false
+	var seen := {}
 	for p in eligible:
 		if not p is Dictionary:
 			return false
+		var id := str(p.get("id",""))
+		if id.is_empty() or seen.has(id): return false
+		seen[id]=true
 		var matches: Variant = p.get("matches")
 		var history: Variant = p.get("history")
-		if not (matches is int or matches is float) or not is_finite(float(matches)) or matches < MAIN_WAVES or not history is Array or history.size() != 20:
+		if not (matches is int or matches is float) or not is_finite(float(matches)) or matches < minimum_matches or not history is Array or history.size() != mini(20,int(matches)):
 			return false
 	for p in aliases.values():
 		if not p is Dictionary:
@@ -211,7 +248,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	var players: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return not Special.is_identity(str(p["id"])))
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
-	var total := MAIN_WAVES * floori(float(players.size())/10.0) + ALIAS_WAVES * aliases.size()
+	var total := expected_match_count(players,aliases)
 	if progress.is_valid():
 		progress.call("cache", 0, total, 0)
 	var started := Time.get_ticks_msec()
@@ -223,7 +260,13 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	else:
 		cached = _read_cache(key)
 	if not cached.is_empty():
-		c["faceit_players"] = cached["players"]+late
+		# Restore by ID in original slot order, not cached order plus late debut.
+		var by_id := {}
+		for p in cached["players"]: by_id[str(p["id"])]=p
+		for p in late: by_id[str(p["id"])]=p
+		var restored: Array=[]
+		for original in c["faceit_players"]: restored.append(by_id[str(original["id"])])
+		c["faceit_players"] = restored
 		state["npc"] = cached["aliases"]
 		c["world_prehistory"] = cached["archive"]
 		if progress.is_valid():
@@ -245,11 +288,7 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	if progress.is_valid():
 		progress.call("main_matches", 0, total, 0)
 	for wave in range(MAIN_WAVES):
-		var sorted: Array = players.duplicate()
-		sorted.sort_custom(_sort_rating)
-		var groups: Array = []
-		for i in range(0, sorted.size(), 10):
-			groups.append(sorted.slice(i, i + 10))
+		var groups := _main_groups(players,wave)
 		if not _wave(groups, records, people, archive, wave - MAIN_WAVES - ALIAS_WAVES + 1, rng):
 			return
 		for p in players:

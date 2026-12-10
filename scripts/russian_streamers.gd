@@ -37,11 +37,26 @@ const DATA = [
 	{"name":"ByOwl","base":43,"role":"SUPPORT","rank":0,"role_known":false,"source":"https://t.me/s/streaminside/22503?q=%23LeronBaron","source_elo":1586,"seed_elo":1600,"talent":"ORDINARY","reference_status":"PUBLIC_ELO"}
 ]
 const Expansion = preload("res://scripts/roster_expansion.gd")
-const LEGACY_TOTAL := BASE_POPULATION+30
+# Legacy IDs 900000..900029 are permanently reserved. Extend Expansion.DATA,
+# never insert/reorder existing entries or shift this boundary.
+const LEGACY_TOTAL := BASE_POPULATION+(Expansion.FIRST_ID-FIRST_ID)
 const TOTAL := LEGACY_TOTAL+Expansion.COUNT
 
 static func identity(slot: int) -> String:
 	return "npc_%04d" % (FIRST_ID+slot-BASE_POPULATION)
+
+# Canonical catalog identity for every active seed slot, including base NPCs.
+static func seed_identity(slot: int) -> String:
+	return "npc_%04d" % slot if slot<BASE_POPULATION else identity(slot)
+
+static func seed_slot(id: String) -> int:
+	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
+		return -1
+	var number := int(id.trim_prefix("npc_"))
+	var slot := number if number<BASE_POPULATION else BASE_POPULATION+number-FIRST_ID
+	if number>=BASE_POPULATION and number<FIRST_ID:
+		return -1
+	return slot if slot>=0 and slot<TOTAL and seed_identity(slot)==id else -1
 
 static func lookup_profile(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
