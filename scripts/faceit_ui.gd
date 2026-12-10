@@ -1,5 +1,6 @@
 extends RefCounted
 const AgeUI = preload("res://scripts/player_age_ui.gd")
+const Sessions = preload("res://scripts/party_sessions.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const ChemistryUI = preload("res://scripts/team_chemistry_ui.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -85,8 +86,20 @@ static func party(ui, card: Control) -> void:
 		var elo: Label = ui._label("LVL %d · %d"%( [Rules.level(rating),rating]) if occupied else "—",12,Portal.ORANGE if occupied else MUTED,true)
 		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(elo)
+		if occupied and id!="you":
+			var status := Rules.presence(ui.career,id,ui.party_ids)
+			var line: Label = ui._label(presence_text(ui,id,status),11,presence_color(status),false)
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			content.add_child(line)
+	if Sessions.break_wait_possible(ui.career,ui.party_ids):
+		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))
 	var friends: Array = sorted_friends(state)
+	for id in ui.party_ids:
+		if id in friends:
+			friends.erase(id)
+			friends.push_front(id)
 	var row := HFlowContainer.new()
 	card.add_child(row)
 	for id in ui.party_ids:
@@ -114,6 +127,7 @@ static func party(ui, card: Control) -> void:
 	invitations.name = "FaceitPartyInvitations"
 	invitations.disabled = ui.match_busy or ui.activity_busy
 	row.add_child(invitations)
+	Sessions.button(ui,row,"Напарники и стаки",ui._set_social_tab.bind("PARTNERS"),ui.match_busy or ui.activity_busy)
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
@@ -139,7 +153,7 @@ static func social(ui) -> void:
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
-	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"]]:
+	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"]]:
 		var key := str(item[0])
 		var title: String = ("СОПЕРНИКИ" if ui.ui_language=="ru" else "RIVALS") if key=="RIVALS" else ui._t(str(item[1]))
 		if key=="INVITES": title="ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS"
@@ -156,6 +170,10 @@ static func social(ui) -> void:
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key)
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
+	if ui.social_tab=="PARTNERS":
+		Sessions.button(ui,ui.page_container,"Назад в FACEIT",ui._faceit_open_play)
+		Sessions.build(ui,ui.page_container)
+		return
 	# Rivals need neither a friend-presence scan nor the party toolbar.
 	if ui.social_tab=="RIVALS":
 		_rival_list(ui,state)
@@ -245,6 +263,8 @@ static func presence_signature(ui) -> String:
 			signature.append(Rules.party_invite_reason(ui.career,id))
 	signature.append(str(ui.party_ids))
 	signature.append(str(s["invites"]))
+	if ui.social_tab=="PARTNERS" and ui.active_page=="SOCIAL":
+		signature.append(str(s.get("party_sessions",{}).get("plans",{})))
 	signature.append(str(s["duel_offers"]))
 	for id in s["friend_requests"]:
 		signature.append(str(id)+":"+str(s["friend_requests"][id].get("status","")))

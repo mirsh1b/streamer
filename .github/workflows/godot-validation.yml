@@ -107,6 +107,13 @@ jobs:
           timeout 360s xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method gl_compatibility --path . --script res://tests/startup_test.gd 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -F 'PASS: actual menu-to-career transition' test-output/startup.log
+      - name: Validate FACEIT party sessions, persistent stacks and teammate discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --script res://tests/party_sessions_test.gd 2>&1 | tee test-output/party-sessions.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/party-sessions.log; then exit 1; fi
+          grep -F 'PASS teammate discovery and blocked contact exclusion' test-output/party-sessions.log
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate exact fast roster lookup and profile ordering

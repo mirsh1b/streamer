@@ -41,7 +41,7 @@ static func chance(s: Dictionary,id: String,day: int,bond: Dictionary,sociabilit
 	var played := int(history["played"])
 	var trust := float(bond.get("trust",40))
 	var tension := float(bond.get("tension",0))
-	if (outgoing<2 and played<3) or trust<30 or tension>=55:
+	if (outgoing<2 and played<3 and not (played>=2 and trust>=55)) or trust<30 or tension>=55:
 		return 0.0
 	# No immediate response to today's invitation: start seeking the player
 	# on a later day, rather than inviting each other back and forth.

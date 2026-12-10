@@ -15,6 +15,7 @@ var mail_filter := "ALL"
 var mail_selected := 0
 var mail_page := 0
 var mail_notice := ""
+const PartySessions = preload("res://scripts/party_sessions.gd")
 const NPCActivity = preload("res://scripts/npc_activity.gd")
 const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
@@ -1093,6 +1094,8 @@ func _build_faceit_queue(parent: Control) -> void:
 	find_match_button.name = "FindMatch"
 	find_match_button.custom_minimum_size.y = 46
 	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not Calendar.reason(career,"FACEIT").is_empty())
+	if not match_busy and PartySessions.break_wait_possible(career,party_ids):
+		find_match_button.disabled = true
 	if not match_busy and party_ids.size()==3:
 		find_match_button.disabled = true
 		var warning_four := _label("FOUR STACK NOT ALLOWED",12,RED,true)
@@ -2693,6 +2696,7 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
 	SharedQueue.release_human(career)
 	DM.review_program(career,MatchAnalysis.analyze(result))
 	_prune_guest_party()
@@ -3719,6 +3723,7 @@ func _refresh_clock() -> void:
 
 
 func _prune_guest_party() -> void:
+	PartySessions.tick(career,party_ids)
 	for member in party_ids.duplicate():
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
@@ -3730,6 +3735,8 @@ func _prune_guest_party() -> void:
 			social_notice = "%s · %s" % [str(person.get("name",id)),_t(status)]
 		elif not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
 			party_ids.erase(id)
+
+	PartySessions.finish_wait(self)
 
 
 func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false) -> void:
@@ -3990,6 +3997,7 @@ func prepare_close() -> bool:
 
 
 func _pause_clock(_save: bool = true) -> void:
+	if has_meta("party_waiting"): remove_meta("party_waiting")
 	clock_running = false
 	clock_accumulator = 0.0
 	_refresh_clock()
@@ -4863,7 +4871,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS"]:
 		return
 	social_tab = tab
 	_show_page("SOCIAL")
