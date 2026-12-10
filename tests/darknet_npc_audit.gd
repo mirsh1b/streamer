@@ -26,6 +26,9 @@ func _run()->void:
 	var maps:=0
 	var contract_maps:=0
 	var duo_maps:=0
+	var seen_duos: Dictionary={}
+	var outcomes: Dictionary={}
+	var seen_closed: Dictionary={}
 	var saver:=Save.new()
 	saver.set("save_path","user://darknet_npc_audit.json")
 	for day in range(1,days+1):
@@ -36,6 +39,15 @@ func _run()->void:
 		Mod.review(c,day)
 		Service.daily(c,day)
 		var state:=Service.state(c)
+		for active in state["npc_active"].values():
+			if not str(active.get("helper","")).is_empty(): seen_duos[str(active["id"])]=true
+		for row in state["npc_history"]:
+			var key:=str(row["id"])+"/"+str(row.get("closed",0))
+			if seen_closed.has(key): continue
+			seen_closed[key]=true
+			var status:=str(row["status"])
+			outcomes[status]=int(outcomes.get(status,0))+1
+			if not str(row.get("helper","")).is_empty(): seen_duos[str(row["id"])]=true
 		var pool: Array=[]
 		var jobs: Array=[]
 		var aliases:=Accounts.aliases_by_owner(c)
@@ -120,7 +132,7 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"outcomes":outcomes,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")

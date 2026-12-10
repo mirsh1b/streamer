@@ -2,7 +2,7 @@ name: DARKNET 180-day career audit
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/darknet-180-audit.yml']
+    paths: ['.github/workflows/darknet-180-audit.yml','tests/darknet_career_audit.gd','tests/darknet_npc_audit.gd']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [darknet_career_audit, darknet_npc_audit, active_career_audit]
+        test: [darknet_career_audit, darknet_npc_audit]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

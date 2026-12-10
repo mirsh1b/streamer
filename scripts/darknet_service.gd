@@ -433,16 +433,23 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	if helper in [str(s["active"].get("client","")),str(s["active"].get("helper",""))]: return false
 	var p:=Trade.person(c,helper)
 	var lead:=Trade.person(c,executor)
-	if p.is_empty() or lead.is_empty() or not worker_allowed(c,p,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
+	if p.is_empty() or lead.is_empty() or not Trade.eligible(c,helper,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
 	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or absi(int(p["elo"])-int(offer["start"]))>Duo.MAX_GAP: return false
 	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
 	var parties=load("res://scripts/npc_parties.gd")
 	var bond: Dictionary=parties.bond(lead,p)
 	var reverse: Dictionary=parties.bond(p,lead)
-	if not bool(parties.friends(lead,p)) or not bool(parties.friends(p,lead)): return false
+	# An established, mutually trusted teammate can agree to one paid session
+	# without independently deciding to become a solo booster that week.
+	var friends: bool=parties.friends(lead,p) and parties.friends(p,lead)
+	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
+	var known_teammate: bool=parties.compatible(lead,p,bond) and parties.compatible(p,lead,reverse) and mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55
+	if not friends and not known_teammate: return false
 	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
-	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<clampi(mini(int(bond["trust"]),int(reverse["trust"])),20,90)
+	var available:=int(Market.funds(c,helper)["available"])
+	var chance:=clampi(trust-(25 if available>=250 else 5),10,85)
+	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<chance
 
 static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array) -> String:
 	# Joint work is exceptional: splitting these small fees rarely pays well.
@@ -569,7 +576,8 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var active: Dictionary=s["npc_active"].get(executor,{})
 	if active.is_empty(): return false
 	var client := str(active["client"])
-	if actual_busy(c,executor) or actual_busy(c,client): return false
+	var partner:=str(active.get("helper",""))
+	if actual_busy(c,executor) or actual_busy(c,client) or (not partner.is_empty() and actual_busy(c,partner)): return false
 	risk(c,active,executor,day)
 	var status := npc_progress(c,active,day)
 	if status=="MISSING" or (status=="ACTIVE" and not cancel): return false
@@ -627,7 +635,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for id in excluded: occupied[Accounts.owner_id(str(id))]=true
 	for executor in s["npc_active"].keys():
 		var a: Dictionary=s["npc_active"][executor]
-		if occupied.has(executor) or occupied.has(a["client"]): continue
+		if occupied.has(executor) or occupied.has(a["client"]) or occupied.has(str(a.get("helper",""))): continue
 		close_npc(c,str(executor),day)
 	var human: Dictionary=s["active"]
 	if not human.is_empty():
@@ -647,10 +655,15 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	var jobs := offers(c,MAX_OFFERS,day)
 	if jobs.is_empty(): return
 	var workers: Array=[]
+	var helpers: Array=[]
 	for p in c.get("faceit_players",[]):
 		var id := str(p.get("id",""))
-		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["npc_helpers"].has(id) or s["posted_clients"].has(id) or not worker_allowed(c,p,day): continue
-		if id in [str(human.get("client","")),str(human.get("helper",""))] or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: continue
+		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["npc_helpers"].has(id) or s["posted_clients"].has(id): continue
+		if id in [str(human.get("client","")),str(human.get("helper",""))] or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: continue
+		# Cheap candidate list; helper_allowed performs full validation only
+		# on known teammates. A helper does not need a free rental slot.
+		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id})
+		if not worker_allowed(c,p,day) or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		workers.append({"id":id,"ability":Balance.skill_elo(float(p.get("skill",34.0))),"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"])})
 	# At most two assignments per day. Competition consumes the same offers
 	# that the human could accept; capacity and price never depend on the UI.
@@ -670,9 +683,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				var parties=load("res://scripts/npc_parties.gd")
 				var bond: Dictionary=parties.bond(person,Trade.person(c,client))
 				if int(bond.get("tension",0))>=45: continue
-			var helper:=choose_helper(c,job,str(worker["id"]),day,workers)
+			var helper:=choose_helper(c,job,str(worker["id"]),day,helpers)
 			if accept_npc(c,job,str(worker["id"]),day,helper):
 				workers.erase(worker)
+				helpers=helpers.filter(func(w):return str(w["id"])!=str(worker["id"]) and str(w["id"])!=helper)
 				if not helper.is_empty(): workers=workers.filter(func(w):return str(w["id"])!=helper)
 				assigned+=1
 				break
