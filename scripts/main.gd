@@ -1515,6 +1515,7 @@ func _toggle_party(enabled: bool, id: String) -> void:
 		if social_notice == "PARTY INVITATION ACCEPTED":
 			SharedQueue.leave(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 			party_ids.append(id)
+			PartySessions.resolve_plan(career,id,true)
 	elif not enabled:
 		party_ids.erase(id)
 		FaceitRules.social(career)["requeue_until"].erase(id)
@@ -2686,6 +2687,7 @@ func _respond_invite(id: String, accept: bool) -> void:
 	if accept and not party_ids.has(id):
 		SharedQueue.leave(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 		party_ids.append(id)
+	PartySessions.resolve_plan(career,id,accept)
 	social_notice = "PARTY INVITATION ACCEPTED" if accept else "PARTY INVITATION DECLINED"
 	_save_faceit_social()
 

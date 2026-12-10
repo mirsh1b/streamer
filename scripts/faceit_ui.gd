@@ -92,6 +92,11 @@ static func party(ui, card: Control) -> void:
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			content.add_child(line)
+			var series_text := Sessions.Series.summary(state.get("party_sessions",{}),id,ui.ui_language)
+			if not series_text.is_empty():
+				var series_label: Label = ui._label(series_text,11,Portal.ORANGE,true)
+				series_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				content.add_child(series_label)
 	if Sessions.break_wait_possible(ui.career,ui.party_ids):
 		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))

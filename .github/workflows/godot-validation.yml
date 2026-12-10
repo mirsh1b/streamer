@@ -114,6 +114,13 @@ jobs:
           timeout 180s godot --headless --path . --script res://tests/party_sessions_test.gd 2>&1 | tee test-output/party-sessions.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/party-sessions.log; then exit 1; fi
           grep -F 'PASS teammate discovery and blocked contact exclusion' test-output/party-sessions.log
+      - name: Validate voluntary multi-match party series
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --script res://tests/party_series_test.gd 2>&1 | tee test-output/party-series.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/party-series.log; then exit 1; fi
+          grep -F 'PASS real consent, two-game series' test-output/party-series.log
       - name: Simulate 500 matches
         run: timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
       - name: Validate exact fast roster lookup and profile ordering

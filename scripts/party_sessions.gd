@@ -8,6 +8,7 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Queue = preload("res://scripts/shared_faceit_queue.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
+const Series = preload("res://scripts/party_series.gd")
 
 static func state(c: Dictionary) -> Dictionary:
 	var social := Rules.social(c)
@@ -39,7 +40,7 @@ static func next_slot(c: Dictionary,id: String,window: int = 0) -> int:
 		if Activity.can_play(c,p,day,minute): return at
 	return -1
 
-static func schedule(c: Dictionary,id: String,window: int = 0) -> bool:
+static func schedule(c: Dictionary,id: String,window: int = 0,requested: int = 0) -> bool:
 	if not Accounts.signed_in(c) or not eligible(c,id): return false
 	var session := state(c)
 	var plans: Dictionary = session["plans"]
@@ -47,6 +48,8 @@ static func schedule(c: Dictionary,id: String,window: int = 0) -> bool:
 	if plans.has(id) or plans.size()>=4: return false
 	var at := next_slot(c,id,window)
 	if at<0: return false
+	var target := Series.capacity(c,id,at,requested) if requested>0 else 0
+	if requested>0 and target<=0: return false
 	var s := Rules.social(c)
 	var bond := Dialogue.bond(s,id)
 	var chance := clampf(0.35+float(bond["trust"])*0.007+float(bond["chemistry"])*0.002-float(bond["tension"])*0.006,0.1,0.95)
@@ -54,7 +57,7 @@ static func schedule(c: Dictionary,id: String,window: int = 0) -> bool:
 	var roll := float(posmod((id+str(day)+"/appointment").hash(),1000))/1000.0
 	session["requests"][id] = day
 	if roll>=chance: return false
-	plans[id] = {"at":at,"expires":at+90,"notified":false,"owns_invite":false}
+	plans[id] = {"at":at,"expires":at+90,"notified":false,"owns_invite":false,"target":target}
 	return true
 
 static func cancel(c: Dictionary,id: String) -> void:
@@ -67,6 +70,24 @@ static func cancel(c: Dictionary,id: String) -> void:
 		social["invite_expiry"].erase(id)
 	plans.erase(id)
 
+# Activate before the first match can start; declining removes the pending agreement.
+static func resolve_plan(c: Dictionary,id: String,accepted: bool) -> void:
+	var social := Rules.social(c)
+	if not social.has("party_sessions"): return
+	var session := state(c)
+	var plan: Dictionary = session["plans"].get(id,{})
+	if plan.is_empty(): return
+	var now := Dialogue.minute(c)
+	if not accepted or now>=int(plan["expires"]) or not eligible(c,id):
+		cancel(c,id)
+		return
+	if now<int(plan["at"]): return
+	var target := int(plan.get("target",0))
+	if target>0 and not Series.active(session).has(id) and Rules.presence(c,id) in ["ONLINE","ON BREAK",Queue.STATUS] and Rules.party_reason(c,id).is_empty():
+		var n := Series.start(c,session,id,target)
+		if n>0: Series.say(c,id,"Давай сыграем до %d матч(а)." % n,"Let’s play up to %d game(s)." % n)
+	cancel(c,id)
+
 static func tick(c: Dictionary,party: Array) -> void:
 	if not Accounts.signed_in(c): return
 	var social := Rules.social(c)
@@ -74,13 +95,17 @@ static func tick(c: Dictionary,party: Array) -> void:
 	var session := state(c)
 	var plans: Dictionary = session["plans"]
 	var now := Dialogue.minute(c)
+	Series.tick(c,session,party)
 	for id in session["requests"].keys():
 		if int(session["requests"][id])<int(c["day"]): session["requests"].erase(id)
 	for raw in plans.keys():
 		var id := str(raw)
 		var plan: Dictionary = plans[id]
-		if now>=int(plan["expires"]) or not eligible(c,id) or id in party:
+		if now>=int(plan["expires"]) or not eligible(c,id):
 			cancel(c,id)
+			continue
+		if id in party:
+			resolve_plan(c,id,true)
 			continue
 		if now<int(plan["at"]) or bool(plan["notified"]) or party.size()>=4 or social["invites"].size()>=3: continue
 		if not Rules.party_accept_reason(c,id).is_empty(): continue
@@ -92,7 +117,7 @@ static func tick(c: Dictionary,party: Array) -> void:
 			social["invite_expiry"][id] = int(c["day"])+1
 			plan["owns_invite"] = true
 			plan["invite_day"] = int(c["day"])+1
-			Dialogue.emit(c,social,id,"ACCEPT","PARTY")
+			Series.say(c,id,"Я освободился, готов к нашей игре!","I’m free and ready for our game!")
 		plan["notified"] = true
 	var breaks: Dictionary = session["breaks"]
 	for id in breaks.keys():
@@ -105,7 +130,7 @@ static func tick(c: Dictionary,party: Array) -> void:
 			breaks[id] = int(Activity.ledger(Accounts.owner(c,id))["until"])
 		elif breaks.has(id):
 			if now<=int(breaks[id])+120 and status in ["PARTY","ONLINE",Queue.STATUS] and Rules.party_reason(c,id).is_empty():
-				Dialogue.emit(c,social,id,"ACCEPT","PARTY")
+				Series.say(c,id,"Я вернулся с перерыва. Готов к следующей катке!","Back from my break. Ready for the next game!")
 			breaks.erase(id)
 
 static func break_wait_possible(c: Dictionary,party: Array) -> bool:
@@ -152,7 +177,9 @@ static func same_members(a: Array,b: Array) -> bool:
 
 static func record_match(c: Dictionary,party: Array,won: bool) -> void:
 	if not Rules.social(c).has("party_sessions"): return
-	for stack in state(c)["stacks"].values():
+	var session := state(c)
+	Series.record(session,party)
+	for stack in session["stacks"].values():
 		if same_members(stack["members"],party):
 			stack["matches"] = int(stack["matches"])+1
 			stack["wins"] = int(stack["wins"])+int(won)
@@ -194,6 +221,35 @@ static func candidates(c: Dictionary,query: String,role: String,availability: St
 	result.sort_custom(func(a,b): return int(a["score"])<int(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 	return result.slice(0,20)
 
+static func start_now(c: Dictionary,id: String,party: Array,requested: int) -> bool:
+	if not Accounts.signed_in(c) or not id in party or not eligible(c,id): return false
+	var s := state(c)
+	if Series.active(s).has(id) or s["plans"].has(id) or int(s["requests"].get(id,-1))==int(c["day"]): return false
+	if Rules.presence(c,id,party) not in ["PARTY","ONLINE","ON BREAK",Queue.STATUS] or not Rules.party_reason(c,id).is_empty(): return false
+	if Series.capacity(c,id,Dialogue.minute(c),requested)<=0: return false
+	var bond := Dialogue.bond(Rules.social(c),id)
+	var day := int(c["day"])
+	var chance := clampf(0.35+float(bond["trust"])*0.007+float(bond["chemistry"])*0.002-float(bond["tension"])*0.006,0.1,0.95)
+	s["requests"][id] = day
+	if float(posmod((id+str(day)+"/appointment").hash(),1000))/1000.0>=chance: return false
+	var n := Series.start(c,s,id,requested)
+	if n<=0: return false
+	Series.say(c,id,"Договорились, сыграем до %d матч(а), если ничего не помешает." % n,"Agreed, up to %d game(s) if nothing comes up." % n)
+	return true
+
+static func refusal(ui,id: String,window: int) -> String:
+	var c: Dictionary = ui.career
+	var reason := Rules.party_invite_reason(c,id)
+	var detail := Rules.presence_detail(c,id,Rules.presence(c,id))
+	var next := next_slot(c,id,window)
+	var alternative := next_slot(c,id) if next<0 and window>0 else next
+	var text: String = ui._t(reason)+(" · "+detail if not detail.is_empty() else "") if not reason.is_empty() else Portal.words(ui,"Could not agree on the requested session","Не удалось договориться на выбранное время")
+	if alternative>=0:
+		text += " · "+Portal.words(ui,"Possible next window: ","Возможное окно: ")+time_text(alternative)
+	else:
+		text += " · "+Portal.words(ui,"No predicted opening in the next 3 days","Нет прогнозируемого окна в ближайшие 3 дня")
+	return text
+
 static func time_text(at: int) -> String:
 	return "%s %s" % [Calendar.date_text(floori(float(at)/1440.0)+1),Calendar.clock_text(posmod(at,1440))]
 
@@ -220,6 +276,11 @@ static func build(ui,parent: Control) -> void:
 	var window := OptionButton.new()
 	for value in ["Ближайшее свободное время","Сегодня вечером","Завтра вечером"]: window.add_item(value)
 	sessions.add_child(window)
+	var amount := OptionButton.new()
+	amount.name = "PartySeriesAmount"
+	for n in range(1,5): amount.add_item(Portal.words(ui,"Up to %d games","До %d матчей") % n)
+	amount.selected = 1
+	sessions.add_child(amount)
 	if not ui.social_notice.is_empty(): Portal.line(ui,sessions,ui.social_notice,12,Portal.ORANGE)
 	var friends: Array = Rules.social(ui.career)["friends"].duplicate()
 	friends.sort_custom(func(a,b): return int(s["plans"].has(a))>int(s["plans"].has(b)) if s["plans"].has(a)!=s["plans"].has(b) else str(a)<str(b))
@@ -234,13 +295,18 @@ static func build(ui,parent: Control) -> void:
 		row.add_child(ui._profile_button(id,str(p.get("name",id)),24))
 		row.add_child(ui._label("%d ELO · %s" % [p.get("elo",0),p.get("preferred_role","")],12,Portal.MUTED,false))
 		Portal.line(ui,entry,"%s %s" % [ui._t(status),Rules.presence_detail(ui.career,id,status)],12,Portal.ORANGE if status in ["ONLINE","PARTY",Queue.STATUS] else Portal.MUTED)
-		if s["plans"].has(id):
-			Portal.line(ui,entry,"Договорились: "+time_text(int(s["plans"][id]["at"])),13,Portal.WHITE,true)
+		var series_text := Series.summary(s,id,ui.ui_language)
+		if not series_text.is_empty():
+			Portal.line(ui,entry,series_text,13,Portal.WHITE,true)
+		elif s["plans"].has(id):
+			var plan: Dictionary = s["plans"][id]
+			Portal.line(ui,entry,"Договорились: "+time_text(int(plan["at"]))+(" · до %d игр" % int(plan["target"]) if int(plan.get("target",0))>0 else ""),13,Portal.WHITE,true)
 			button(ui,entry,"Отменить",func(): cancel(ui.career,id); ui._save_faceit_social(),busy)
 		else:
-			button(ui,entry,"Договориться о следующей игре",func():
-				ui.social_notice = "Договорились, приглашение придёт при доступности" if schedule(ui.career,id,window.selected) else "Не удалось договориться; попробуйте в другой день"
-				ui._save_faceit_social(),busy or id in ui.party_ids or int(s["requests"].get(id,-1))==int(ui.career["day"]))
+			button(ui,entry,Portal.words(ui,"Agree on games now","Согласовать серию сейчас") if id in ui.party_ids else Portal.words(ui,"Schedule a session","Договориться о следующей игре"),func():
+				var ok := start_now(ui.career,id,ui.party_ids,amount.selected+1) if id in ui.party_ids else schedule(ui.career,id,window.selected,amount.selected+1)
+				ui.social_notice = Portal.words(ui,"Session agreed, subject to availability","Договорились, с учётом реальной доступности") if ok else refusal(ui,id,window.selected)
+				ui._save_faceit_social(),busy or int(s["requests"].get(id,-1))==int(ui.career["day"]))
 	Portal.line(ui,sessions,"Работа, учёба, отдых и другие матчи NPC остаются в силе. Приглашение придёт только при реальной доступности.",11,Portal.MUTED)
 	Portal.line(ui,stacks,"Сохраните состав текущей группы. При сборе каждый участник может отказаться.",12,Portal.MUTED)
 	var title := LineEdit.new()
