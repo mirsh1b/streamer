@@ -2,6 +2,10 @@
 
 **From faceit to legend** is a career-management simulator about starting as an unknown Counter-Strike player and working toward the professional scene.
 
+## Core design principle
+
+A hardcore, grounded career simulation: difficulty must come from competition, scarce time and money, fatigue, uncertainty and consequences — not broken controls or bookkeeping. NPCs and the player live under the same underlying simulation rules. See [hardcore design guardrails](docs/hardcore-design.md) before changing progression or the economy.
+
 ## Current starter build
 
 - Dark esports-style Career Hub with Football Manager-inspired navigation.

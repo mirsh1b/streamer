@@ -31,7 +31,10 @@ func _initialize()->void:
 			executor=str(p["id"])
 			break
 	assert(not executor.is_empty())
-	assert(Service.accept_npc(c,offer,executor,1))
+	assert(not Service.accept_npc(c,offer,executor,1,"missing_partner"))
+	assert(c["pro_career"]["balance"]==197)
+	assert(Service.assign_npc(c,offer,executor,1,"missing_partner"))
+	assert(Service.customer_order(c).get("helper","").is_empty())
 	assert(not Accounts.has_account(c))
 	var active:=Service.customer_order(c)
 	assert(c["pro_career"]["balance"]==200-int(active["escrow"]))
@@ -130,5 +133,23 @@ func _initialize()->void:
 	assert(int(Trade.person(c,weak)["elo"])==1000 and float(Trade.person(c,weak)["skill"])==40.0)
 	assert(Service.close_npc(c,weak,weak_day,true))
 	assert(c["pro_career"]["balance"]==200)
-	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch")
+	# An unfunded loan must never enter settlement as a reserved posting,
+	# even in a legacy career before the first daily market update.
+	c=fixture()
+	client="npc_1300"
+	npc_uid=Trade.slot_uid(c,client,client)
+	executor=""
+	for p in c["faceit_players"]:
+		if int(p["elo"])>=2500 and Service.worker_allowed(c,p,1):
+			executor=str(p["id"])
+			break
+	assert(not executor.is_empty())
+	var forged: Dictionary={"id":"unfunded","client":client,"uid":npc_uid,"start":700,"target":800,"price":Service.price(700,800),"term":21,"kind":"BOOST","reserved":true,"escrow":Service.price(700,800)}
+	var total_before:=int(c["skin_market"]["npc"][client]["balance"])+int(c["skin_market"]["npc"][executor]["balance"])
+	assert(not Service.accept_npc(c,forged,executor,1))
+	assert(not Service.assign_npc(c,forged,executor,1,"missing_partner"))
+	assert(Service.state(c)["npc_active"].is_empty())
+	assert(Trade.slot_uid(c,client,client)==npc_uid)
+	assert(int(c["skin_market"]["npc"][client]["balance"])+int(c["skin_market"]["npc"][executor]["balance"])==total_before)
+	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch, solo fallback and unfunded escrow rejected")
 	quit()

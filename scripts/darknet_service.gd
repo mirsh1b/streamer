@@ -552,9 +552,9 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var s := state(c)
 	var client := str(offer["client"])
 	var person := Trade.person(c,executor)
-	if bool(s.get("posted_initialized",false)):
+	if bool(s.get("posted_initialized",false)) or bool(offer.get("reserved",false)):
 		var posted: Dictionary=s["posted"].get(str(offer.get("id","")),{})
-		if posted.is_empty() or posted!=offer or not _valid_post(c,posted,day): return false
+		if posted.is_empty() or posted!=offer or not bool(posted.get("reserved",false)) or int(posted.get("escrow",0))!=int(posted.get("price",0)) or not _valid_post(c,posted,day): return false
 	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor) or s["npc_helpers"].has(executor): return false
 	if not helper.is_empty() and (worker_tier(c,person)!="" or not helper_allowed(c,offer,executor,helper,day)): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0: return false
@@ -722,6 +722,12 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	s["npc_clients"].erase(client)
 	return true
 
+# An optional duo cannot invalidate an otherwise legal solo contract.
+# accept_npc performs all validation before transferring money or accounts.
+static func assign_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="") -> bool:
+	if not helper.is_empty() and accept_npc(c,offer,executor,day,helper): return true
+	return accept_npc(c,offer,executor,day)
+
 # Daily market clearing, bounded independently of frame speed and UI visits.
 # Matches are not generated here: the existing NPC ranked queue uses the loan.
 static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
@@ -788,7 +794,8 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				var bond: Dictionary=parties.bond(person,Trade.person(c,client))
 				if int(bond.get("tension",0))>=45: continue
 			var helper:=choose_helper(c,job,str(worker["id"]),day,helpers)
-			if accept_npc(c,job,str(worker["id"]),day,helper):
+			if assign_npc(c,job,str(worker["id"]),day,helper):
+				helper=str(s["npc_active"][str(worker["id"])].get("helper",""))
 				workers.erase(worker)
 				helpers=helpers.filter(func(w):return str(w["id"])!=str(worker["id"]) and str(w["id"])!=helper)
 				if not helper.is_empty(): workers=workers.filter(func(w):return str(w["id"])!=helper)

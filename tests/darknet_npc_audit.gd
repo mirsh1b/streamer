@@ -29,6 +29,12 @@ func _run()->void:
 	var seen_duos: Dictionary={}
 	var outcomes: Dictionary={}
 	var seen_closed: Dictionary={}
+	var seen_accepted: Dictionary={}
+	var worker_bands: Dictionary={}
+	var weak_workers:=0
+	var inflated_claims:=0
+	var settled_paid:=0
+	var settled_fees:=0
 	var social_maps:=0
 	var saver:=Save.new()
 	saver.set("save_path","user://darknet_npc_audit.json")
@@ -41,13 +47,25 @@ func _run()->void:
 		Service.daily(c,day)
 		var state:=Service.state(c)
 		for active in state["npc_active"].values():
-			if not str(active.get("helper","")).is_empty(): seen_duos[str(active["id"])]=true
+			var token:=str(active["id"])
+			if not str(active.get("helper","")).is_empty(): seen_duos[token]=true
+			if seen_accepted.has(token): continue
+			seen_accepted[token]=true
+			var worker:=Trade.person(c,str(active["executor"]))
+			var elo:=int(worker.get("elo",650))
+			var band:=str(500*floori(float(elo)/500.0))
+			worker_bands[band]=int(worker_bands.get(band,0))+1
+			if elo<1500: weak_workers+=1
+			if int(active.get("advertised_elo",elo))>elo+300: inflated_claims+=1
 		for row in state["npc_history"]:
 			var key:=str(row["id"])+"/"+str(int(row.get("closed",0)))
 			if seen_closed.has(key): continue
 			seen_closed[key]=true
 			var status:=str(row["status"])
 			outcomes[status]=int(outcomes.get(status,0))+1
+			settled_paid+=int(row.get("paid",0))
+			settled_fees+=int(row.get("fee",0))
+			assert(int(row.get("paid",0))+int(row.get("fee",0))+int(row.get("refund",0))==int(row.get("escrow",0)))
 			if not str(row.get("helper","")).is_empty(): seen_duos[str(row["id"])]=true
 		var pool: Array=[]
 		var jobs: Array=[]
@@ -134,6 +152,8 @@ func _run()->void:
 				maps+=1
 		assert(int(state["npc_accepted"])==int(state["npc_completed"])+int(state["npc_failed"])+state["npc_active"].size())
 		assert(state["npc_active"].size()==state["npc_clients"].size())
+		assert(seen_accepted.size()==int(state["npc_accepted"]))
+		assert(settled_paid==int(state["npc_paid"]) and settled_fees==int(state["npc_fees"]))
 		for helper in state["npc_helpers"]:
 			var lead: String=str(state["npc_helpers"][helper])
 			assert(state["npc_active"][lead]["helper"]==helper and not state["npc_active"].has(helper))
@@ -155,7 +175,7 @@ func _run()->void:
 				if row.has("resale_profit"):
 					resales+=1
 					profits+=int(row["resale_profit"])
-			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"duo_contracts":seen_duos.size(),"social_maps":social_maps,"outcomes":outcomes,"worker_elo_bands":worker_bands,"low_elo_workers":weak_workers,"inflated_claims":inflated_claims,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
 			var saved: Variant=JSON.parse_string(JSON.stringify(state))
 			assert(saver.call("save_career",c))
 			var restored: Dictionary=saver.call("load_career")
