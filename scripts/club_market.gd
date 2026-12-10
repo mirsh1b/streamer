@@ -45,7 +45,7 @@ static func salary_quote(p: Dictionary, tier: int, role: String, cash: int, rati
 
 static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0, cash: int = -1) -> Dictionary:
 	var daily := salary_quote(p,tier,role,START_CASH[tier] if cash<0 else cash)
-	return {"id":p["id"],"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
+	return {"id":p["id"],"signed_day":day,"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
 
 static func state(c: Dictionary) -> Dictionary:
 	var current: Dictionary = c.get("club_market", {}) if c.get("club_market", {}) is Dictionary else {}
@@ -100,6 +100,8 @@ static func state(c: Dictionary) -> Dictionary:
 				var deal := _new_deal(p, tier, role, int(c["day"]))
 				if entry is Dictionary:
 					deal.merge(entry, true)
+					if not entry.has("signed_day"):
+						deal["signed_day"] = int(p.get("career_life",{}).get("joined",c["day"]))
 				deal["id"] = id
 				deal["role"] = role
 				roster.append(deal)
@@ -397,6 +399,13 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 			best = p
 	return best
 
+# A normal paid move requires a meaningful spell at the current club.
+# Renewals do not reset this clock. Legacy saves use the existing joined date.
+static func transfer_eligible(p: Dictionary, deal: Dictionary, day: int, tier: int) -> bool:
+	var life: Dictionary = p.get("career_life",{})
+	var joined := int(deal.get("signed_day",life.get("joined",day)))
+	return day-joined >= CONTRACT_DAYS[clampi(tier,0,2)]
+
 static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var pool := free_agents(c)
@@ -484,7 +493,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if p.is_empty() or moved_today.has(str(d["id"])):
+				if p.is_empty() or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
@@ -502,6 +511,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			s["clubs"][best_origin]["roster"].erase(best_deal)
 			var bought := best_deal.duplicate(true)
 			bought["end"] = day+CONTRACT_DAYS[tier]
+			bought["signed_day"] = day
 			roster.append(bought)
 			moved_today[str(bought["id"])] = true
 			transfer(c,best_origin,tag,fee)
