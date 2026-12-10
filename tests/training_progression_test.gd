@@ -60,6 +60,7 @@ func _initialize() -> void:
 	assert(A.progress_state(A.ensure(restored))["sources"].has("TEAM"))
 	_match_parity()
 	_condition_parity()
+	_fractional_growth()
 	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence.")
 	quit()
 
@@ -155,3 +156,37 @@ func _condition_parity() -> void:
 	assert(is_equal_approx(float(a["condition"]["fatigue"]),float(b["condition"]["fatigue"])))
 	assert(is_equal_approx(Form.strain(a["condition"]),Form.strain(b["condition"])))
 	print("PASS: identical match/aim condition, shared DM steps, overnight strain recovery")
+
+
+# Daily aging uses 0.0001 precision; training uses 0.001 precision. On a
+# saturated ceiling neither native nor script training may silently lose skill.
+func _fractional_growth() -> void:
+	for i in range(1,1000):
+		var old := 75.0+float(i)/10000.0
+		assert(A._bounded_growth(old,old,old)==old)
+		assert(A._bounded_growth(old,old+1.0,old)==old)
+		var cap := old+0.0002
+		var grown := A._bounded_growth(old,old+0.1,cap)
+		assert(grown>=old and grown<=cap)
+	var c := Data.fresh_career()
+	var d := A.ensure(c)
+	d["peak_age"]=24
+	d["potential"]=99.0
+	c["day"]=int(d["birth_day"])+roundi(41.0*A.YEAR_DAYS)
+	A.sync_age(c,int(c["day"]),false)
+	for key in A.MECHANICS+A.MENTAL:
+		d["attributes"][key]=90.0004 if key in A.MENTAL else 60.0004
+	A.AgeModel.enforce_ceiling(d,A.MECHANICS+A.MENTAL)
+	var before: Dictionary=d["attributes"].duplicate(true)
+	var native_enabled := A.native_growth_enabled
+	for enabled in [false,native_enabled]:
+		A.native_growth_enabled=enabled
+		d["attributes"]=before.duplicate(true)
+		d.erase("practice_v2")
+		A.train(c,"AIM",1.0)
+		A.practice_aim(c,"RIFLE",int(c["day"]))
+		for key in before:
+			assert(float(d["attributes"][key])+0.00000001>=float(before[key]))
+		assert(A.average(d["attributes"],A.MECHANICS+A.MENTAL)<=A.age_ceiling(d)+0.00001)
+	A.native_growth_enabled=native_enabled
+	print("PASS: fractional skill growth and veteran ceiling are monotonic")

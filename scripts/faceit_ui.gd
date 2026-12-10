@@ -1740,8 +1740,8 @@ static func _duel_update_card(ui,card: PanelContainer,pending: Dictionary) -> vo
 	var cancel := card.find_child("DuelCardCancel",true,false) as Button
 	var actions := card.find_child("DuelCardActions",true,false) as HBoxContainer
 	if entry.is_empty():
-		var labels := {"REFUSED":"ОТКАЗ" if ru else "DECLINED","UNAVAILABLE":"НЕДОСТУПЕН" if ru else "UNAVAILABLE","LIMIT":"ЛИМИТ ВЫЗОВОВ" if ru else "CHALLENGE LIMIT","PLAYED":"СЫГРАНО" if ru else "PLAYED","CANCELLED":"ОТМЕНЕНО" if ru else "CANCELLED"}
-		var details := {"REFUSED":"Соперник не согласился на дуэль." if ru else "The opponent declined your challenge.","UNAVAILABLE":"Соперник не может принять вызов." if ru else "The opponent cannot accept the challenge.","LIMIT":"У тебя уже есть два активных вызова." if ru else "Two challenges are already active.","PLAYED":"Результат сохранён в истории AIM HUB." if ru else "Result saved in AIM HUB history.","CANCELLED":"Ты отменил договорённость." if ru else "You cancelled the agreement."}
+		var labels := {"REFUSED":"ОТКАЗ" if ru else "DECLINED","UNAVAILABLE":"НЕДОСТУПЕН" if ru else "UNAVAILABLE","LIMIT":"ЛИМИТ ВЫЗОВОВ" if ru else "CHALLENGE LIMIT","PLAYED":"СЫГРАНО" if ru else "PLAYED","CANCELLED":"ОТМЕНЕНО" if ru else "CANCELLED","EXPIRED":"СРОК ИСТЁК" if ru else "EXPIRED"}
+		var details := {"REFUSED":"Соперник не согласился на дуэль." if ru else "The opponent declined your challenge.","UNAVAILABLE":"Соперник не может принять вызов." if ru else "The opponent cannot accept the challenge.","LIMIT":"У тебя уже есть два активных вызова." if ru else "Two challenges are already active.","PLAYED":"Результат сохранён в истории AIM HUB." if ru else "Result saved in AIM HUB history.","CANCELLED":"Ты отменил договорённость." if ru else "You cancelled the agreement.","EXPIRED":"Срок действия договорённости истёк." if ru else "The challenge has expired."}
 		var key := str(outcome.get("status",""))
 		status.text=str(labels.get(key,"ВЫЗОВ ЗАКРЫТ" if ru else "CHALLENGE CLOSED"))
 		status.add_theme_color_override("font_color",GREEN if key=="PLAYED" else MUTED)

@@ -60,6 +60,12 @@ static func run() -> int:
 	var expired := c.duplicate(true)
 	expired["day"]=int(accepted["expires"])
 	failures += check(not Rules.social(expired)["duel_offers"].has(friendly_id),"challenge expiry is enforced")
+	failures += check(expired["last_match"]["incidents"][0]["duel_challenge"]["status"]=="EXPIRED","expiry is recorded in match history")
+	for invalid in [null,12,{"expires":"broken"},{"expires":3,"mode":"MISSING"},{"expires":INF}]:
+		var damaged := c.duplicate(true)
+		damaged["faceit_social"]["duel_offers"][friendly_id]=invalid
+		failures += check(not Rules.social(damaged)["duel_offers"].has(friendly_id),"invalid invitation removed before launch")
+		failures += check(damaged["last_match"]["incidents"][0]["duel_challenge"]["status"]=="UNAVAILABLE","invalid invitation outcome recorded")
 	var p := World.profile(c,friendly_id)
 	prepare(p)
 	var initial_steps := int(Form.ensure(p)["steps"])
