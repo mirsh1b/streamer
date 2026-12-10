@@ -63,6 +63,11 @@ func _initialize()->void:
 	assert(Service.customer_action(c,"post",uid,750,_persist,130,true))
 	var bids:=Service.customer_bids(c)
 	assert(not bids.is_empty())
+	var distinct: Dictionary={}
+	for bid in bids:
+		distinct[str(bid["id"])]=true
+		assert(bid.has("verified_done") and bid.has("verified_failed"))
+	assert(distinct.size()<=6 and bids.size()<=12)
 	var chosen: String=str(bids[0]["id"])
 	var chosen_mode:=int(bool(bids[0]["flexible"]))
 	assert(not Service.customer_action(c,"choose","missing",0,_persist))

@@ -341,7 +341,8 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if not bool(p.get("faceit_no_account",false)): helpers.append({"id":id,"elo":int(p.get("elo",650)),"worker":willing})
 		if not willing or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
-		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day)})
+		var verified: Dictionary=s["reputation"].get(id,{})
+		workers.append({"id":id,"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_curve":npc_capacity(c,p,day)})
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
@@ -380,7 +381,14 @@ static func customer_bids(c: Dictionary,pool: Dictionary={}) -> Array:
 	var day:=int(c.get("day",1))
 	if job.is_empty() or not str(job.get("executor","")).is_empty() or not _valid_post(c,job,day) or state(c)["npc_active"].size()>=NPC_CAP or Trade.busy(c,"you"): return []
 	var available:=_market_pool(c,day,{}) if pool.is_empty() else pool
-	return ranked_bids(available["workers"],job,day).slice(0,12)
+	# Limit distinct executors, not quote variants. Show both terms for each
+	# selected candidate instead of filling the shortlist with duplicate names.
+	var ordered:=ranked_bids(available["workers"],job,day)
+	var selected: Dictionary={}
+	for bid in ordered:
+		var id:=str(bid["id"])
+		if not selected.has(id) and selected.size()<6: selected[id]=true
+	return ordered.filter(func(bid):return selected.has(str(bid["id"])))
 
 static func extension_available(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
 	if contract.is_empty(): return false

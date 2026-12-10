@@ -535,14 +535,38 @@ func _customer_order() -> void:
 				_label(box,trn("Отклики исполнителей","Executor bids"),18)
 				var bids:=Service.customer_bids(c)
 				if bids.is_empty(): _label(box,trn("Сейчас нет доступных откликов. Проверь позже.","No available bids now. Check later."),13,MUTED)
+				var groups: Dictionary={}
 				for bid in bids:
+					var id:=str(bid["id"])
+					if not groups.has(id): groups[id]=[]
+					groups[id].append(bid)
+				if not groups.is_empty(): _label(box,trn("%d исполнителей · %d предложений","%d executors · %d offers")%[groups.size(),bids.size()],12,MUTED)
+				for id in groups:
+					var variants: Array=groups[id]
+					var bid: Dictionary=variants[0]
 					var item:=_box(box,RAISED)
-					_label(item,"%s · %d ELO · $%d"%[Data.alias(str(bid["id"])),int(bid["claimed"]),int(bid["quote"])],16)
-					_label(item,trn("Репутация %d/100 · заявленный ELO · срок до дня %d","Reputation %d/100 · claimed Elo · due day %d")%[int(bid["rating"]),int(bid["due"])],12,MUTED)
-					_label(item,trn("Оценка: %d матчей · прогноз до %d (не гарантия)","Estimate: %d maps · projected %d (not guaranteed)")%[int(bid["estimated_maps"]),int(bid["scheduled_maps"])],12,MUTED)
-					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
+					_label(item,Data.alias(str(id)),18)
+					var badges:=_flow(item)
+					_stat(badges,trn("Заявленный ELO","Claimed Elo"),str(int(bid["claimed"])))
+					_stat(badges,trn("Репутация","Reputation"),"%d/100"%int(bid["rating"]),GREEN)
+					var done:=int(bid.get("verified_done",0))
+					var failed:=int(bid.get("verified_failed",0))
+					_stat(badges,trn("Выполнено / сорвано","Completed / failed"),"%d / %d"%[done,failed])
+					if done+failed>0:
+						_label(item,trn("Успешность по закрытым договорам: %d%%","Closed-contract completion: %d%%")%roundi(100.0*done/(done+failed)),12,MUTED)
+					else:
+						_label(item,trn("Нет подтверждённой истории. Заявленный ELO не проверен.","No verified history. Claimed Elo is unverified."),12,AMBER)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
-					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"])),100,true,{"quote":int(bid["quote"]),"due":int(bid["due"])}))
+					for offer in variants:
+						var quote_box:=_box(item,BG)
+						var title:=trn("Встречное предложение · +%d дн.","Counter-offer · +%d days")%int(offer["extra_days"]) if bool(offer["flexible"]) else trn("Стандартные условия","Standard terms")
+						_label(quote_box,title,13,GREEN if bool(offer["flexible"]) else TEXT)
+						var details:=_flow(quote_box)
+						_stat(details,trn("Цена","Price"),"$%d"%int(offer["quote"]),GREEN)
+						_stat(details,trn("Вернётся из резерва","Escrow returned"),"$%d"%maxi(0,int(row["escrow"])-int(offer["quote"])))
+						_stat(details,trn("Срок работы","Work term"),trn("%d дн.","%d days")%maxi(0,int(offer["due"])-int(c.get("day",1))))
+						_label(quote_box,trn("Ориентир %d матчей · прогноз по графику %d","Estimated %d maps · projected schedule %d")%[int(offer["estimated_maps"]),int(offer["scheduled_maps"])],12,MUTED)
+						_button(quote_box,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(id),int(bool(offer["flexible"])),100,true,{"quote":int(offer["quote"]),"due":int(offer["due"])}))
 			if not bool(row.get("manual_choice",false)):
 				_label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
 				_button(box,trn("Выбирать самостоятельно","Choose manually"),_customer_action.bind("manual"))
