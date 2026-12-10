@@ -34,7 +34,7 @@ static func overview(ui) -> void:
 	tabs.use_hidden_tabs_for_min_size = false
 	root.add_child(tabs)
 	var pages: Array[VBoxContainer] = []
-	var captions := ["Обзор", "Матчи и статистика", "Эфир и друзья", "Форма и ELO"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Live & friends", "Form & ELO"]
+	var captions := ["Обзор", "Матчи и статистика", "Друзья", "Форма и ELO"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Friends", "Form & ELO"]
 	for caption in captions:
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 8)
@@ -56,7 +56,6 @@ static func overview(ui) -> void:
 	statistics(ui, matches)
 	var social := Design.row(pages[2], wide)
 	social.name = "CyberOverviewSocial"
-	live_list(ui, social, false)
 	friends(ui, social)
 	tabs.current_tab = clampi(int(ui.get_meta("cyber_overview_tab", 0)), 0, pages.size() - 1)
 	tabs.tab_changed.connect(func(index: int):
@@ -461,7 +460,6 @@ static func refresh_live(ui) -> void:
 	for child in social.get_children():
 		social.remove_child(child)
 		child.queue_free()
-	live_list(ui,social,false)
 	friends(ui,social)
 
 static func refresh_clock_page(ui) -> bool:
@@ -510,40 +508,6 @@ static func statistics(ui, parent: Control) -> void:
 	Design.metric(ui,grid,"ADR",Stats.ratio(float(s["damage"]),float(s["rounds"])))
 	Design.metric(ui,grid,"HS%",Stats.percent(float(s["headshots"]),float(s["kills"])))
 
-static func live_list(ui, parent: Control, detailed: bool = false) -> void:
-	var card := Design.accent_card(ui,parent,"LIVE MATCHES","TOP 5 / AVG ELO",Design.PINK)
-	card.name = "CyberLiveList"
-	# Read existing match snapshots only. No queue, simulation or reservation changes.
-	var games: Array = ui.live_world.top_games(ui.career)
-	var count := 0
-	for game in games:
-		if not game is Dictionary or not game.get("lobby",{}) is Dictionary:
-			continue
-		var lobby: Dictionary = game.get("lobby",{})
-		if lobby.get("ours",[]).is_empty() or lobby.get("theirs",[]).is_empty():
-			continue
-		var result: Dictionary = {}
-		# During scene handover, do not replay saved NPC games just to build a dashboard.
-		if detailed or ui.startup_complete:
-			result = ui.live_world.match_result(game)
-		var box := Design.row(card,true,5)
-		box.add_child(ui._label("#%d" % (count+1),13,Design.PINK,true))
-		var info := Design.column(box)
-		info.add_child(ui._label("%s  ·  %.0f ELO" % [str(lobby.get("map","—")),(float(lobby.get("our_avg",0))+float(lobby.get("enemy_avg",0)))/2.0],11,Design.MUTED,false))
-		var score := "—:—" if result.is_empty() else "%d:%d" % [int(result.get("our_score",0)),int(result.get("enemy_score",0))]
-		var names: Label = ui._label("%s  %s  %s" % [str(lobby["ours"][0].get("name","A")),score,str(lobby["theirs"][0].get("name","B"))],14,Design.CYAN,true)
-		names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.add_child(names)
-		var watch: Button = ui._button("WATCH",Callable(ui,"_watch_live").bind(str(game["id"])),true)
-		box.add_child(watch)
-		count+=1
-		if count>= (8 if detailed else 5):
-			break
-		Design.separator(card)
-	if count==0:
-		card.add_child(ui._label("No active matches. Continue time to see new games.",12,Design.MUTED,false))
-	if not detailed:
-		jump(ui,card,"ALL LIVE MATCHES","LIVE")
 
 static func friends(ui, parent: Control) -> void:
 	var s := Rules.social(ui.career)
@@ -595,11 +559,9 @@ static func social_extras(ui) -> void:
 		workspace.size_flags_stretch_ratio = 2.2
 		layout.add_child(workspace)
 		var side := Design.column(layout,1.0)
-		live_list(ui,side)
 		social_events(ui,side)
 	else:
 		var row := Design.row(root,Design.width(ui)>=760.0)
-		live_list(ui,row)
 		social_events(ui,row)
 
 static func social_events(ui, parent: Control) -> void:
