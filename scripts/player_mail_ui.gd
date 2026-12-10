@@ -1,4 +1,6 @@
 extends RefCounted
+
+const UISizes = preload("res://scripts/interface_ui.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Network = preload("res://scripts/career_network.gd")
@@ -110,7 +112,7 @@ static func build(ui,parent: Control) -> void:
 		open.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		open.clip_text=true
 		open.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		open.custom_minimum_size.y=36
+		open.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 		open.tooltip_text=title
 		open.add_theme_color_override("font_color",ui.TEXT if fresh else ui.MUTED)
 		open.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
