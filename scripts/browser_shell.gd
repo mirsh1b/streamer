@@ -491,6 +491,12 @@ func open_site(site: String) -> void:
 	if _busy() or not SITES.has(site):
 		return
 	_ensure(site)
+	# Clicking the selected tab is not a reload. Preserve live controls, focus,
+	# scroll and unsaved form input; the explicit reload button still rebuilds.
+	if site==state["active"] and not _hint_error:
+		var tab: Dictionary = state["tabs"][site]
+		if tab["history"][tab["index"]] == _snapshot():
+			return
 	if site=="faceit" and not bool(game.get("faceit_workspace")):
 		game.call("_faceit_enter_site")
 		return
