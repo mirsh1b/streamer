@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
@@ -458,6 +459,7 @@ static func biography(ui, parent: Control, p: Dictionary) -> void:
 static func attributes(ui, parent: Control, development: Dictionary, p: Dictionary) -> void:
 	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),localized_text(ui,"REAL SKILL / 0–100","РЕАЛЬНЫЕ НАВЫКИ / 0–100"),0)
 	panel.name = "ProfileAttributes"
+	ProfileHUD.shell(ui,panel,Color("#405d68"),Color("#15191f"),10)
 	var table := GridContainer.new()
 	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	table.columns = 2 if ui.page_scroll.size.x>=800.0 else 1
@@ -470,9 +472,11 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 		table.add_child(col)
 		label(ui,col,localized_text(ui,"MECHANICS","МЕХАНИКА") if group==Attributes.MECHANICS else localized_text(ui,"GAME IQ","ИГРОВОЙ ИНТЕЛЛЕКТ"),12,CYAN,true)
 		for key in group:
+			var cell:=ProfileHUD.panel(ui,col)
+			ProfileHUD.shell(ui,cell,Color("#39434e"),Color("#1b222a"),6)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation",6)
-			col.add_child(row)
+			cell.add_child(row)
 			var value := float(development["attributes"][key])
 			var skill_names_ru := {"aim":"Аим","reaction":"Реакция","spray":"Контроль спрея","movement":"Передвижение","crosshair":"Положение прицела","game_sense":"Чувство игры","positioning":"Позиционирование","utility":"Гранаты","communication":"Коммуникация","clutch":"Клатчи"}
 			var skill_label := label(ui,row,localized_text(ui,str(Attributes.LABELS.get(key,key)),str(skill_names_ru.get(key,key))),12,MUTED)
@@ -482,6 +486,7 @@ static func attributes(ui, parent: Control, development: Dictionary, p: Dictiona
 			var meter: ProgressBar = ui._progress(value,color(value))
 			meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			meter.custom_minimum_size.x = 50
+			meter.custom_minimum_size.y = 7
 			row.add_child(meter)
 			var number := label(ui,row,"%.1f" % value,14,color(value),true)
 			number.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -578,11 +583,17 @@ static func career(ui, parent: Control, p: Dictionary) -> void:
 			if entry is Dictionary and str(entry.get("id",""))==id:
 				deal = entry
 				break
-	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"CONTRACT STATUS","КОНТРАКТ"),"",0)
+	var panel:=ProfileHUD.panel(ui,parent,localized_text(ui,"CONTRACT STATUS","КОНТРАКТ"),Color("#a34c25"))
+	panel.name="ProfileContractHud"
 	if tag.is_empty():
 		label(ui,panel,localized_text(ui,"No public club contract.","Нет публичного клубного контракта."),14,MUTED)
 	else:
-		label(ui,panel,club_name(tag),19,CYAN,true)
+		var identity:=HBoxContainer.new()
+		panel.add_child(identity)
+		identity.add_child(Art.view(Art.logo(tag),Vector2(48,48)))
+		var club_label:=label(ui,identity,club_name(tag),19,ProfileHUD.WHITE,true)
+		club_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		club_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if deal.is_empty():
 			label(ui,panel,localized_text(ui,"Contract details not available.","Детали контракта недоступны."),13,MUTED)
 		else:
