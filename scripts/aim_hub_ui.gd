@@ -25,7 +25,6 @@ const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER", "MONTHLY"]
 const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
 static var _theme: Theme
 static var _display_font: FontVariation
-const ARENA_ART := {"RIFLE":preload("res://assets/aim/arena_rifle.svg"),"PISTOL":preload("res://assets/aim/arena_pistol.svg"),"AWP":preload("res://assets/aim/arena_awp.svg")}
 
 static func _localized(ui, en: String, ru: String) -> String:
 	return ru if ui.ui_language == "ru" else en
@@ -424,7 +423,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var code := strong_label("0%d / %s"%[i+1,mode],18,mode_ink)
 		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		badge_row.add_child(code)
-		var picture := Assets.view(ARENA_ART[mode],Vector2(0,80 if ui.get_viewport_rect().size.y<820.0 else 136))
+		var picture := Assets.view(Assets.aim_arena_art(mode),Vector2(0,80 if ui.get_viewport_rect().size.y<820.0 else 136))
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		card.add_child(picture)
 		var choose := action(card, _localized(ui,"SELECTED","ВЫБРАНО") if selected else _localized(ui,"SELECT","ВЫБРАТЬ"), Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)

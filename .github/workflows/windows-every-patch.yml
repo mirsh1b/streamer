@@ -74,6 +74,10 @@ jobs:
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
+          # Arena previews must remain optional in source and packaged builds.
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-optional-art" timeout 60s godot --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/optional-art.log"
+          grep -F 'PASS: optional arena SVG previews, cache and fallback' "$RUNNER_TEMP/nr-logs/optional-art.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/optional-art.log"; then exit 1; fi
           # Verify round policy and legacy replay before exporting a release.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-round-policy" timeout 240s godot --headless --path . --script res://tests/faceit_round_v4_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/round-policy.log"
           grep -F 'PASS: fair warm-up' "$RUNNER_TEMP/nr-logs/round-policy.log"

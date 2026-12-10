@@ -333,6 +333,25 @@ static func aim_art(mode: String) -> Texture2D:
 	var maps := {"RIFLE":"MIRAGE","PISTOL":"INFERNO","AWP":"NUKE"}
 	return optional_webp("res://assets/aim/"+str(files.get(mode,"rifle"))+".webp",str(maps.get(mode,"MIRAGE")))
 
+# Decorative arena previews are optional, including in an unimported checkout.
+static func aim_arena_art(mode: String, source_path: String = "") -> Texture2D:
+	var files := {"RIFLE":"rifle","PISTOL":"pistol","AWP":"awp"}
+	var path := source_path if not source_path.is_empty() else "res://assets/aim/arena_"+str(files.get(mode,"rifle"))+".svg"
+	var key := "arena:"+path
+	var cached := _texture_cache.lookup(key)
+	if cached != null: return cached
+	var texture: Texture2D = null
+	if ResourceLoader.exists(path,"Texture2D"):
+		texture = ResourceLoader.load(path,"Texture2D") as Texture2D
+	if texture==null and FileAccess.file_exists(path):
+		var source := FileAccess.get_file_as_string(path)
+		if source.strip_edges().begins_with("<svg"):
+			var image := Image.new()
+			if image.load_svg_from_string(source)==OK and not image.is_empty():
+				texture=ImageTexture.create_from_image(image)
+	if texture!=null: return _texture_cache.store(key,texture)
+	return aim_art(mode)
+
 static func view(texture: Texture2D, dimensions: Vector2) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
