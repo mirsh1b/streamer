@@ -12,7 +12,15 @@ var pair_factors := PackedFloat64Array()
 var phase_cache: Array[Dictionary] = []
 var static_rows: Array[PackedFloat64Array] = []
 var headshot_cache: Array[Dictionary] = []
+# Site access, planter and defuser scores depend only on immutable match
+# attributes, the selected site, AWP status and current kit. At most 12
+# rows per player (3 site classes x 2 weapon classes x 2 kit states).
+const ROW_CACHE_LIMIT := 12
+var row_cache: Array[Dictionary] = []
 static var enabled := available()
+# Payload capability is immutable after native bootstrap. Older payloads
+# still use the original combat entry point and script-side validator.
+var _checked_combat := ClassDB.class_exists(&"NRNativeRoundV1") and ClassDB.class_has_method(&"NRNativeRoundV1",&"combat_checked")
 
 static func available() -> bool:
 	return ClassDB.class_exists(&"NRNativeRoundV1") and ClassDB.class_has_method(&"NRNativeRoundV1",&"combat")
@@ -22,6 +30,7 @@ func reset() -> void:
 	phase_cache.clear()
 	static_rows.clear()
 	headshot_cache.clear()
+	row_cache.clear()
 
 func _prepare(sim) -> void:
 	if not static_rows.is_empty(): return
@@ -33,6 +42,7 @@ func _prepare(sim) -> void:
 		static_rows.append(PackedFloat64Array([float(a["clutch"])*0.12,float(a["communication"]),Perf.trade_exposure(str(p["playing_style"])),0.10+float(a["utility"])*0.005+support_bonus,int(role=="SUPPORT"),Ranked.support_quality(a),Ranked.assist_weight(a,0,role,1.0),Ranked.assist_weight(a,1,role,1.0),Ranked.utility_chance(a,role),Ranked.flash_chance(a,role)]))
 		phase_cache.append({})
 		headshot_cache.append({})
+		row_cache.append({})
 	for a in range(10):
 		for b in range(10): pair_factors.append(sim._pair_factor(a,b))
 
@@ -72,16 +82,26 @@ func _input(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,s
 			hs["condition"]=condition
 		if not hs.has(code): hs[code]=Perf.headshot_chance(p["development"]["attributes"],weapon,condition)
 		data.append(float(hs[code]))
-		var a: Dictionary = p["development"]["attributes"]
-		var board: Dictionary = sim.result["scoreboard"][i]
-		var role := str(board["role"])
-		var readiness := 0.7+0.3*(float(a.get("positioning",34.0))+float(a.get("game_sense",34.0)))/200.0
-		var cover := readiness*(1.0 if board.get("ct_position","") in anchors else 0.30)
-		var planter := 0.25*(float(a.get("game_sense",34.0))+float(a.get("positioning",34.0)))+(15.0 if role=="SUPPORT" else (8.0 if role=="IGL" else 0.0))-(20.0 if weapon=="AWP" else 0.0)
-		var defuser := (100.0 if p["kit"] else 0.0)+float(a.get("positioning",34.0))*0.5+float(a.get("game_sense",34.0))*0.5
-		data.append_array(PackedFloat64Array([RoundV4.trade_exposure(a,weapon),cover,planter,defuser]))
+		data.append_array(_geometry(sim,i,weapon,site,anchors))
 		data.append_array(_phase_data(sim,i,weapon,int(i>=5)==ct,tactic if i<5 else enemy,code))
 	return data
+
+func _geometry(sim,i:int,weapon:String,site:String,anchors:Array) -> PackedFloat64Array:
+	var p: Dictionary = sim.players[i]
+	var site_code := 0 if site=="A" else (1 if site=="B" else 2)
+	var key := (site_code*2+int(weapon=="AWP"))*2+int(p["kit"])
+	var cache: Dictionary = row_cache[i]
+	if cache.has(key): return cache[key]
+	var a: Dictionary = p["development"]["attributes"]
+	var board: Dictionary = sim.result["scoreboard"][i]
+	var role := str(board["role"])
+	var readiness := 0.7+0.3*(float(a.get("positioning",34.0))+float(a.get("game_sense",34.0)))/200.0
+	var cover := readiness*(1.0 if board.get("ct_position","") in anchors else 0.30)
+	var planter := 0.25*(float(a.get("game_sense",34.0))+float(a.get("positioning",34.0)))+(15.0 if role=="SUPPORT" else (8.0 if role=="IGL" else 0.0))-(20.0 if weapon=="AWP" else 0.0)
+	var defuser := (100.0 if p["kit"] else 0.0)+float(a.get("positioning",34.0))*0.5+float(a.get("game_sense",34.0))*0.5
+	var values := PackedFloat64Array([RoundV4.trade_exposure(a,weapon),cover,planter,defuser])
+	cache[key]=values
+	return values
 
 # Reject invalid ABI/results before changing game data. Every draw is rolled
 # back on failure, so an unavailable or rejected native call is deterministic.
@@ -116,8 +136,8 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
 	var saved_rng: int = sim.rng.state
-	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",data,sim.rng)
-	if not trace is PackedFloat64Array or not _valid(trace):
+	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked" if _checked_combat else &"combat",data,sim.rng)
+	if not trace is PackedFloat64Array or trace.is_empty() or (not _checked_combat and not _valid(trace)):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
 	return trace

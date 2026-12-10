@@ -169,7 +169,8 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
     }
     out.data[0]=winner;out.data[1]=reason;out.data[2]=planted;out.data[3]=clutch[0];out.data[4]=clutch[1];out.data[5]=plant_step;
 }
-void call_round(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
+#include "trace_validation.inc"
+void call_round(void* checked,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
     error->error=GDEXTENSION_CALL_OK;Value result(F64);
     auto finish=[&](){destroy(ret);from_type(F64)(ret,result.ptr());};
     if(argc!=2||type(args[0])!=F64||type(args[1])!=OBJ){finish();return;}
@@ -177,7 +178,7 @@ void call_round(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantP
     if(!rng||!cast(rng,rng_tag)||n!=HEADER+10*STRIDE){finish();return;}
     const double*p=f_index(data.ptr(),0);if(!round_input(p,n)){finish();return;}
     RoundTrace out;simulate(p,RoundRng{rng},out);
-    if(out.complete&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
+    if(out.complete&&(!checked||trace_valid(out.data.data(),int64_t(out.length)))&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
     finish();
 }
 void init(void*,GDExtensionInitializationLevel level){
@@ -217,6 +218,15 @@ void init(void*,GDExtensionInitializationLevel level){
     GDExtensionPropertyInfo r=prop(F64,out),args[]={prop(F64,a0),prop(OBJ,a1)};args[1].class_name=rng_class.ptr();
     GDExtensionClassMethodArgumentMetadata meta[]={GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE};
     GDExtensionClassMethodInfo mi{};mi.name=method.ptr();mi.call_func=call_round;mi.method_flags=GDEXTENSION_METHOD_FLAG_NORMAL|GDEXTENSION_METHOD_FLAG_STATIC;mi.has_return_value=true;mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
+    register_method(library,class_name.ptr(),&mi);
+    // New capability: validation occurs before the trace crosses into GDScript.
+    // Keep the original entry point for existing payload consumers.
+    Name checked_method("combat_checked"),validate_method("validate_trace");
+    mi.name=checked_method.ptr();mi.method_userdata=&registered;
+    register_method(library,class_name.ptr(),&mi);
+    GDExtensionPropertyInfo validation_result=prop(INT,out);
+    mi.name=validate_method.ptr();mi.method_userdata=nullptr;mi.call_func=call_validate;
+    mi.return_value_info=&validation_result;mi.argument_count=1;
     register_method(library,class_name.ptr(),&mi);dtor(STR)(hint.ptr());
 }
 void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());registered=false;}}

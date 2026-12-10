@@ -11,6 +11,7 @@ TESTS = (
     ("npc_party_balance_exact_test", "PASS exact 2400 party balance cases"),
     ("native_ranked_exact_test", "PASS 27000 exact native ranked decisions"),
     ("native_round_exact_test", "PASS exact native complete combat"),
+    ("native_trace_validator_test", "PASS exact native trace validation"),
     ("native_daily_exact_test", "PASS exact daily routine"),
     ("native_growth_exact_test", "PASS exact integrated training 24000 sessions"),
 )
