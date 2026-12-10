@@ -58,7 +58,7 @@ func _phase_data(sim,i:int,weapon:String,ct:bool,tactic:String,code:int) -> Pack
 		data.append_array(PackedFloat64Array(sim._round_terms(i,step,ct,weapon,phase)))
 		var contact := Perf.contact_weight(role,step,ct,tactic)*Perf.match_contact_multiplier(float(p["match_variation"]))*Perf.style_contacts(str(p["playing_style"]),step,weapon)*Positions.contact(str(p["ct_type"]),step,ct)
 		if sim.round_balance_model>=Ranked.VERSION: contact*=Ranked.initiative(p["development"]["attributes"],weapon)
-		data.append(contact)
+		data.append(contact*float(sim._cheat_contact(i,step,ct)))
 	cache[key]=data
 	return data
 
@@ -80,7 +80,7 @@ func _input(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,s
 		if hs.get("condition",INF)!=condition:
 			hs.clear()
 			hs["condition"]=condition
-		if not hs.has(code): hs[code]=Perf.headshot_chance(p["development"]["attributes"],weapon,condition)
+		if not hs.has(code): hs[code]=sim._cheat_headshot(i,weapon,condition)
 		data.append(float(hs[code]))
 		data.append_array(_geometry(sim,i,weapon,site,anchors))
 		data.append_array(_phase_data(sim,i,weapon,int(i>=5)==ct,tactic if i<5 else enemy,code))

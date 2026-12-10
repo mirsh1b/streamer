@@ -119,7 +119,7 @@ static func settle(c: Dictionary,s: Dictionary,item: Dictionary) -> Array:
 	var reason := str(item["reason"])
 	if reason=="CHEATING":
 		for key in ledger:
-			if target in ledger[key].get("cheating_opponents",[]): claims[key]=""
+			if ledger[key].get("cheating_opponents",[]).any(func(id): return str(id) in item.get("cheating_accounts",[target])): claims[key]=""
 	else:
 		var side := "opponents" if reason=="SMURFING" else ("teammates" if reason in ["ACCOUNT BUYING","GRIEFING"] else "")
 		if side.is_empty(): return []
@@ -196,7 +196,7 @@ static func settle_gains(c: Dictionary,s: Dictionary,item: Dictionary) -> Array:
 	var holders := {}
 	for key in ledger:
 		var gain: Dictionary=ledger[key]
-		if bool(gain.get("settled",false)) or not target in gain.get("cheaters",[]): continue
+		if bool(gain.get("settled",false)) or not gain.get("cheaters",[]).any(func(id): return str(id) in item.get("cheating_accounts",[target])): continue
 		if holders.is_empty(): holders=accounts_by_uid(c)
 		var uid := str(gain["uid"])
 		var holder: Dictionary=holders.get(uid,{})

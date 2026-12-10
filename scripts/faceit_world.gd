@@ -858,7 +858,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 	var out: Array = []
 	for p in team:
 		Roles.init_profile(p)
-		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"_ac_model":AntiCheat.EFFECTS_VERSION,"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 		out.back()["grief_protected"]=RankedGrief.protected_player(p)
 	return out
 
@@ -1259,6 +1259,8 @@ static func live_snapshot(p: Dictionary) -> Dictionary:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	out["_ac_mode"]=AntiCheat.mode(p)
+	out["_ac_model"]=AntiCheat.EFFECTS_VERSION
 	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}
 	var life: Dictionary = p.get("career_life",{})
 	out["career_life"] = {"club":life.get("club",""),"mix":life.get("mix","")}
@@ -1357,6 +1359,6 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	social_rng.seed = int(result.get("seed",day*739391))
 	Chemistry.record(career,result,day)
 	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id)
-	Moderation.observe_result(career, result, false)
+	Moderation.observe_result(career, result, false, day)
 	LinkChannels.observe(career,str(match_id),result,by_id,day,minute)
 	return true

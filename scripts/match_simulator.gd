@@ -226,7 +226,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var ac_mode := "" if human else AntiCheat.mode(profile)
 		# Official maps are rarely compromised even by habitual FACEIT offenders.
 		if not pro_tier.is_empty() and absi(("%s/%d/pro-ac" % [profile.get("id",""),seed]).hash())%1000!=0: ac_mode=""
-		players.append({"grief_protected":RankedGrief.protected_player(profile) or not pro_tier.is_empty(),"ac_mode":ac_mode,"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"grief_protected":RankedGrief.protected_player(profile) or not pro_tier.is_empty(),"ac_mode":ac_mode,"ac_effects_version":int(profile.get("_ac_model",1)),"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -431,7 +431,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 	# Professional opposition punishes a lack of stage adaptation. Mechanical
 	# superiority can compensate; FACEIT and amateur matches retain factor 1.
 	if round_balance_model>=RoundV4.VERSION: value+=RoundV4.awp_bonus(a,str(p["weapon"]),step,ct)
-	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.bonus(str(p.get("ac_mode",""))))
+	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.combat_bonus(str(p.get("ac_mode","")),step,ct,str(p["weapon"]),int(p.get("ac_effects_version",1))))
 
 # Cache only match-owned immutable inputs. Preserve the original sequence of
 # floating point additions; equipment, utility, form, morale and cohesion
@@ -467,7 +467,7 @@ func _round_terms(i: int, step: int, ct: bool, weapon: String, phase: int) -> Ar
 		CSMeta.offset(meta_snapshot,"tactic","BALANCED"),
 		CSMeta.offset(meta_snapshot,"tactic","FAST"),
 		CSMeta.offset(meta_snapshot,"tactic","DEFAULT"),
-		float(p.get("pro_game_factor",1.0)), AntiCheat.bonus(str(p.get("ac_mode",""))),
+		float(p.get("pro_game_factor",1.0)), AntiCheat.combat_bonus(str(p.get("ac_mode","")),step,ct,weapon,int(p.get("ac_effects_version",1))),
 		RoundV4.awp_bonus(a,weapon,step,ct) if round_balance_model>=RoundV4.VERSION else 0.0
 	]
 	if code>=0: cache[key] = terms
@@ -514,6 +514,17 @@ func _duel_chance(first: float,second: float,numbers: float) -> float:
 	if round_balance_model==1:
 		return MatchPerformanceModel.duel_chance(first,second,numbers)
 	return clampf(1.0/(1.0+exp(-clampf((first-second)/39.0+numbers*0.065,-8.0,8.0))),0.04,0.96)
+
+# Native and scripted rounds consume exactly the same probability and
+# contact modifiers, without adding RNG draws or altering clean players.
+func _cheat_headshot(i: int, weapon: String, condition: float) -> float:
+	var p: Dictionary = players[i]
+	var base := MatchPerformanceModel.headshot_chance(p["development"]["attributes"],weapon,condition)
+	return AntiCheat.headshot_probability(base,str(p.get("ac_mode","")),weapon,int(p.get("ac_effects_version",1)))
+
+func _cheat_contact(i: int, step: int, ct: bool) -> float:
+	var p: Dictionary = players[i]
+	return AntiCheat.contact_multiplier(str(p.get("ac_mode","")),step,ct,int(p.get("ac_effects_version",1)))
 
 func _pick(alive: Array, powers: Array[float]) -> int:
 	var total := 0.0
@@ -711,6 +722,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 						cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
 						contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
 						if round_balance_model>=RankedModel.VERSION: contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
+						contacts[i]*=_cheat_contact(i,step,side==ct_team)
 					var power := cached_powers[i]
 					if alive[side].size() == 1:
 						power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
@@ -812,7 +824,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			deltas[killer]["kills"] += 1
 			deltas[killer]["damage"] += 100 - assist_damage
 			deltas[victim]["deaths"] += 1
-			var hs := rng.randf() < MatchPerformanceModel.headshot_chance(players[killer]["development"]["attributes"],str(players[killer]["weapon"]),float(players[killer]["condition_power"]))
+			var hs := rng.randf() < _cheat_headshot(killer,str(players[killer]["weapon"]),float(players[killer]["condition_power"]))
 			deltas[killer]["headshots"] += int(hs)
 			for mate in alive[defending]:
 				if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1

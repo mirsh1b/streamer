@@ -242,6 +242,42 @@ static func _signal(p: Dictionary, row: Dictionary) -> String:
 		return "GRIEFING"
 	return ""
 
+# Suspicion uses only publicly observable match statistics, never _ac_mode
+# or the private evidence ledger. A complaint is not a verdict.
+static func cheating_report_chance(row: Dictionary) -> float:
+	var kills := float(row.get("kills",0))
+	var deaths := maxf(1.0,float(row.get("deaths",0)))
+	var rating := float(row.get("rating",1.0))
+	var hs_share := float(row.get("headshots",0))/maxf(1.0,kills)
+	if kills<12 or rating<1.10: return 0.0
+	var chance := 0.0
+	if kills>=20 and kills/deaths>=1.8 and rating>=1.30: chance+=0.025
+	if kills>=16 and hs_share>=0.80: chance+=0.045
+	if kills>=30 and kills/deaths>=2.2: chance+=0.045
+	return minf(0.115,chance)
+
+static func observe_cheating_report(c: Dictionary,group: Array,rows: Dictionary,day: int,rng: RandomNumberGenerator) -> bool:
+	if group.size()!=10: return false
+	# Randomize target order; at most one cheating complaint per match.
+	var order := range(group.size())
+	for i in range(order.size()-1,0,-1):
+		var j := rng.randi_range(0,i)
+		var temp: int = order[i]
+		order[i]=order[j]
+		order[j]=temp
+	for index in order:
+		var id := str(group[index]["id"])
+		if rng.randf()>=cheating_report_chance(rows.get(id,{})): continue
+		var other: Array = []
+		for j in range(group.size()):
+			var reporter := str(group[j]["id"])
+			if (j<5)==(index<5) or reporter=="you" or identity(reporter)==identity(id): continue
+			if _can_submit(c,reporter,account_key(c,id),"CHEATING",day): other.append(reporter)
+		if other.is_empty(): continue
+		if _submit(c,str(other[rng.randi_range(0,other.size()-1)]),account_key(c,id),"CHEATING",day):
+			return true
+	return false
+
 # At most a few reports from a match; independent reporters must actually be participants.
 static func observe(c: Dictionary, group: Array, rows: Dictionary, day: int, rng: RandomNumberGenerator, human_match: bool) -> void:
 	if group.size() != 10:
@@ -257,6 +293,10 @@ static func observe(c: Dictionary, group: Array, rows: Dictionary, day: int, rng
 				encounters[p["id"]] = day
 		social["moderation_encounters"] = encounters
 		c["faceit_social"] = social
+	# Separate RNG: new complaints do not change the existing social/report rolls.
+	var complaint_rng := RandomNumberGenerator.new()
+	complaint_rng.seed=("%d/%d/%s/ac-report" % [rng.state,day,str(group.map(func(p): return p.get("id","")))]).hash()
+	observe_cheating_report(c,group,rows,day,complaint_rng)
 	var chance := 0.025 # Same autonomous report probability in every ranked match.
 	for target in group:
 		var id := str(target["id"])
@@ -269,7 +309,7 @@ static func observe(c: Dictionary, group: Array, rows: Dictionary, day: int, rng
 			_submit(c, str(reporter["id"]), account_key(c, id), reason, day)
 		# Rare enough to avoid turning the whole platform into a report feed.
 
-static func observe_result(c: Dictionary, result: Dictionary, human_match: bool = true) -> void:
+static func observe_result(c: Dictionary, result: Dictionary, human_match: bool = true, played_day: int = -1) -> void:
 	var lobby: Dictionary = result.get("lobby", {})
 	var group: Array = lobby.get("ours", []) + lobby.get("theirs", [])
 	var rows := {}
@@ -277,7 +317,7 @@ static func observe_result(c: Dictionary, result: Dictionary, human_match: bool 
 		rows[row["id"]] = row
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%d/%s/%d/%s" % [int(c.get("day", 1)), Accounts.active_id(c), int(c.get("matches", 0)), str(result.get("map", ""))]).hash()
-	var day := int(c.get("day", 1))
+	var day := int(c.get("day", 1)) if played_day<0 else played_day
 	var token := "player:%s:%d" % [Accounts.active_id(c),int(c.get("matches",0))] if human_match else "live:%d:%s:%s" % [day,str(result.get("seed",0)),str(group.map(func(p): return p.get("id","")))]
 	observe_anticheat(c,result,day,token)
 	observe(c, group, rows, day, rng, human_match)
@@ -308,9 +348,13 @@ static func observe_anticheat(c: Dictionary, result: Dictionary, day: int, token
 	for id in evidence:
 		var s := state(c)
 		var key := _case_key(str(id),"CHEATING")
-		if s["cases"].has(key) and s["cases"][key]["status"]=="PENDING": continue
 		if not AntiCheat.confirmed(c,str(id),day): continue
 		if banned(c,str(id),day): continue
+		if s["cases"].has(key) and s["cases"][key]["status"]=="PENDING":
+			# Reports may already have opened a case. Never delay a confirmed
+			# automatic verdict beyond the ordinary two-day review window.
+			s["cases"][key]["due"]=mini(int(s["cases"][key]["due"]),day+2)
+			continue
 		if not s["cases"].has(key) and s["cases"].size()>=MAX_CASES: continue
 		s["serial"]=int(s["serial"])+1
 		s["cases"][key]={"number":s["serial"],"target":id,"reason":"CHEATING","opened":day,"due":day+2,"reports":[],"status":"PENDING","closed":0,"automatic":true}
@@ -348,6 +392,15 @@ static func review(c: Dictionary, day: int) -> void:
 		item["status"] = "BANNED" if sanction else ("CONFIRMED" if confirmed else "INSUFFICIENT")
 		item["closed"] = day
 		if confirmed:
+			if cheating:
+				# Verified private events on aliases of the same convicted
+				# identity are eligible for compensation/correction once.
+				var cheating_accounts: Array = []
+				for account in c.get("anticheat_evidence",{}):
+					var episode: Dictionary=c["anticheat_evidence"][account]
+					if identity(str(account))==identity(target) and not bool(episode.get("processed",false)):
+						cheating_accounts.append(str(account))
+				item["cheating_accounts"]=cheating_accounts
 			_refund_confirmed(c, item, day)
 			if cheating:
 				var removed := 0

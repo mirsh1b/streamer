@@ -4,6 +4,7 @@ const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
+const AntiCheat=preload("res://scripts/faceit_anticheat.gd")
 ## Zero means automatic. A positive limit is useful for diagnostics and restricted hosts.
 var worker_limit: int = 0
 var collect_worker_metrics := false
@@ -24,6 +25,8 @@ static func _snapshot(p: Dictionary) -> Dictionary:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	out["_ac_mode"]=AntiCheat.mode(p)
+	out["_ac_model"]=AntiCheat.EFFECTS_VERSION
 	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}
 	out["grief_protected"]=RankedGrief.protected_player(p)
 	return out

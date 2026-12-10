@@ -7,6 +7,8 @@ const Sim = preload("res://scripts/match_simulator.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 
 func _initialize() -> void:
+	_population_and_effects()
+	_report_regression()
 	var c:=Data.fresh_career()
 	c["player_name"]="QA"
 	for i in range(1000):
@@ -14,10 +16,14 @@ func _initialize() -> void:
 	AC.initialize(c)
 	var initial: int=c["faceit_players"].filter(func(p): return not AC.mode(p).is_empty()).size()
 	assert(initial>=5 and initial<=10)
+	var active_sum := 0
 	for day in range(2,366):
 		AC.daily(c,day)
 		var count: int=c["faceit_players"].filter(func(p): return not AC.mode(p).is_empty()).size()
-		assert(count>=5 and count<=10)
+		assert(count>=0 and count<=10)
+		active_sum+=count
+	assert(float(active_sum)/364.0>=3.0 and float(active_sum)/364.0<=10.0)
+	print("AC population 1000, annual average=",float(active_sum)/364.0)
 	var team: Array=[]
 	for i in range(10):
 		var p: Dictionary=c["faceit_players"][400+i].duplicate(true)
@@ -71,5 +77,111 @@ func _initialize() -> void:
 	Mod.review(c,12)
 	assert(not Mod.banned(c,honest,12))
 	assert(not AC.confirmed(c,honest,12))
+	# A second offense is a fresh episode, not a recycled conviction.
+	var expiry := Mod.ban_until(c,target,12)
+	assert(expiry==49)
+	player=Accounts.owner(c,target)
+	assert(not AC.relapse_eligible(player,expiry+13))
+	assert(AC.relapse_eligible(player,expiry+14))
+	Mod.observe_anticheat(c,result,20,"during-ban")
+	assert(not AC.confirmed(c,target,20))
+	c["day"]=expiry+14
+	player["_ac_mode"]="RAGE"
+	Mod.observe_anticheat(c,result,expiry+14,"new-offense:1")
+	assert(not AC.confirmed(c,target,expiry+14))
+	assert(int(c["anticheat_evidence"][target]["matches"])==1)
+	Mod.observe_anticheat(c,result,expiry+15,"new-offense:2")
+	assert(AC.confirmed(c,target,expiry+15))
+	c=JSON.parse_string(JSON.stringify(c))
+	c["day"]=expiry+17
+	Mod.review(c,expiry+17)
+	assert(int(Accounts.owner(c,target)["_ac_convictions"])==2)
+	assert(Mod.ban_until(c,target,expiry+17)==expiry+17+90)
+	assert(int(c["elo"])==650 and int(Mod.state(c)["total_refunded_elo"])==25)
+	print("PASS: post-ban fresh evidence, 90-day recidivism, no repeat refund")
 	print("PASS: rare population, actual engine advantage, private evidence, delayed verdict, exact automatic refund, save/reload and honest-player protection; kills clean=",honest_kills," cheated=",cheat_kills)
 	quit()
+
+func _population_and_effects() -> void:
+	var c := {"player_name":"AC_1300","day":1,"faceit_players":[]}
+	for i in range(1155):
+		c["faceit_players"].append({"id":"npc_%04d"%i,"population_slot":i,"npc_category":"FACEIT"})
+	var new_eligible := 0
+	for i in range(145):
+		var p := {"id":"npc_%d"%(900155+i),"population_slot":1155+i,"npc_category":"FACEIT"}
+		c["faceit_players"].append(p)
+		new_eligible+=int(AC.eligible(p))
+	assert(AC.population_cap(c)==13 and new_eligible>0 and new_eligible<145)
+	var generation_eligible := 0
+	for i in range(1000,1100):
+		generation_eligible+=int(AC.eligible({"id":"npc_%04d"%i,"population_slot":5,"debut_day":30,"generation_v2":{},"npc_category":"FACEIT"}))
+	assert(generation_eligible>0 and generation_eligible<100)
+	assert(not AC.eligible({"id":"you","_ac_mode":"RAGE"}))
+	assert(AC.mode({"id":"you","_ac_mode":"RAGE"}).is_empty())
+	assert(not AC.eligible({"id":"npc_900155","public_handle":"real reference","_ac_mode":"RAGE"}))
+	AC.initialize(c)
+	var initial: int=c["faceit_players"].filter(func(p): return not AC.mode(p).is_empty()).size()
+	assert(initial>=7 and initial<=13)
+	var sum := 0
+	for day in range(2,366):
+		AC.daily(c,day)
+		var active: int=c["faceit_players"].filter(func(p): return not AC.mode(p).is_empty()).size()
+		assert(active<=13)
+		sum+=active
+	assert(float(sum)/364.0>=4.0)
+	# Exercise the real random relapse path with a cohort in an otherwise
+	# protected population. The ban and cooldown are hard constraints.
+	var relapse := {"player_name":"AC_RELAPSE","day":1,"faceit_players":[],"anticheat_seeded_v1":true}
+	for i in range(1000):
+		var p := {"id":"npc_%d"%(900155+i),"public_handle":"reference"}
+		if i<8:
+			p.erase("public_handle")
+			p["_ac_convictions"]=1
+			p["_ac_banned_until"]=45
+		relapse["faceit_players"].append(p)
+	var returned := false
+	for day in range(1,366):
+		AC.daily(relapse,day)
+		for p in relapse["faceit_players"].slice(0,8):
+			if day<59: assert(AC.mode(p).is_empty())
+			elif not AC.mode(p).is_empty(): returned=true
+	assert(returned)
+	var v := AC.EFFECTS_VERSION
+	assert(AC.combat_bonus("WH",0,true,"RIFLE",v)>AC.combat_bonus("WH",4,true,"RIFLE",v))
+	assert(AC.contact_multiplier("WH",0,true,v)>AC.contact_multiplier("AIM",0,true,v))
+	assert(AC.headshot_probability(0.35,"AIM","RIFLE",v)>AC.headshot_probability(0.35,"WH","RIFLE",v))
+	assert(AC.headshot_probability(0.35,"RAGE","RIFLE",v)>AC.headshot_probability(0.35,"AIM","RIFLE",v))
+	assert(AC.combat_bonus("WH",0,true,"RIFLE",1)==24.0)
+	assert(AC.contact_multiplier("WH",0,true,1)==1.0)
+	assert(AC.headshot_probability(0.35,"AIM","RIFLE",1)==0.35)
+	assert(AC.headshot_probability(0.35,"","RIFLE",v)==0.35)
+	print("PASS: 1300 population cap, new roster and generations, protected identities, stochastic relapse, distinct effects and legacy replay; new eligible=",new_eligible," generation eligible=",generation_eligible," mean active=",float(sum)/364.0)
+
+func _report_regression() -> void:
+	var group: Array=[]
+	var rows := {}
+	for i in range(10):
+		var id := "npc_%04d"%(400+i)
+		group.append({"id":id})
+		rows[id]={"kills":10,"deaths":10,"headshots":4,"rating":1.0}
+	var suspect: String=group[5]["id"]
+	rows[suspect]={"kills":36,"deaths":8,"headshots":34,"rating":2.1}
+	assert(Mod.cheating_report_chance(rows[suspect])>0.0)
+	assert(Mod.cheating_report_chance(rows[group[0]["id"]])==0.0)
+	var rng := RandomNumberGenerator.new()
+	var complaints := 0
+	for seed in range(200):
+		var c := Data.fresh_career()
+		c["faceit_players"]=group.duplicate(true)
+		rng.seed=seed
+		if not Mod.observe_cheating_report(c,group,rows,1,rng): continue
+		complaints+=1
+		var cases: Dictionary=Mod.state(c)["cases"]
+		assert(cases.size()==1)
+		var report: Dictionary=cases.values()[0]
+		assert(report["target"]==suspect and report["reason"]=="CHEATING")
+		assert(group.slice(0,5).any(func(p): return p["id"]==report["reports"][0]["reporter"]))
+		Mod.review(c,8)
+		assert(not Mod.banned(c,suspect,8))
+	assert(complaints>0 and complaints<60)
+	print("PASS: autonomous opponent reports using public match stats, no false cheating bans; reports=",complaints)
