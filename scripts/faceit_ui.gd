@@ -1,4 +1,5 @@
 extends RefCounted
+const BanCalendar = preload("res://scripts/career_calendar.gd")
 const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
@@ -1538,7 +1539,7 @@ static func profile(ui) -> void:
 	if Accounts.suspected(p,recent):
 		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
 	if Moderation.banned(ui.career,id):
-		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+str(Moderation.ban_until(ui.career,id)),12,RED,true)
+		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id)),12,RED,true)
 	match str(ui.profile_tab):
 		"FACEIT":
 			if not hud_overview:
