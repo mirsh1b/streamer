@@ -10,6 +10,8 @@ const Service = preload("res://scripts/darknet_service.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
+const ContractView = preload("res://scripts/darknet_contract_panel.gd")
+const Dates = preload("res://scripts/career_dates.gd")
 const BG := Color("#101116")
 const PANEL := Color("#191b22")
 const RAISED := Color("#22252e")
@@ -468,6 +470,13 @@ func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: 
 	if ok and host.has_method("_refresh_topbar"): host._refresh_topbar()
 	_render()
 
+func _contract_dashboard(parent: Control,row: Dictionary,p: Dictionary,customer: bool) -> void:
+	var view:=ContractView.new()
+	parent.add_child(view)
+	view.setup(row,p,int(c.get("day",1)),customer,host.ui_language)
+	var date:=Dates.date(int(row.get("deadline",c.get("day",1))))
+	_label(parent,trn("Дедлайн: %02d.%02d.%04d","Deadline: %02d.%02d.%04d")%[int(date["day"]),int(date["month"]),int(date["year"])],12,MUTED)
+
 func _customer_order() -> void:
 	var box:=_box(root_body)
 	_label(box,trn("Твой заказ","Your order"),21)
@@ -484,10 +493,8 @@ func _customer_order() -> void:
 		else:
 			_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
-			var a:=Trade.find(c,executor,str(row["uid"]))
-			var elo_now:=int(a.get("data",{}).get("elo",row["start"]))
-			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[elo_now,Data.alias(executor)],15)
-			_progress(box,Service.Terms.achieved(row,elo_now,int(row.get("completed_maps",0))),Service.Terms.distance(row),trn("Прогресс по сыгранным матчам","Match-earned progress"))
+			_label(box,trn("Исполнитель: %s","Executor: %s")%Data.alias(executor),16)
+			_contract_dashboard(box,row,Service.customer_progress(c,row),true)
 			if bool(row.get("flexible",false)): _label(box,trn("Согласованы скидка и увеличенный срок.","Discount and longer term agreed."),13,GREEN)
 			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
@@ -603,8 +610,7 @@ func _work() -> void:
 	if not active.is_empty():
 		var p := Service.progress(c)
 		_label(box,"%s · %d → %d ELO · %s"%[trn("Буст","Boost"),active["start"],active["target"],Data.alias(str(active["client"]))],20)
-		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
-		_progress(box,int(p.get("achieved",0)),Service.Terms.distance(active),trn("Заработанный прогресс: %d / %d ELO","Match-earned progress: %d / %d Elo")%[int(p.get("achieved",0)),Service.Terms.distance(active)])
+		_contract_dashboard(box,active,p,false)
 		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
 		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),full_net],18,GREEN)
