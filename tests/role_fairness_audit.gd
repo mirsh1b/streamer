@@ -10,7 +10,25 @@ static func profile(i: int, wanted: String, mastery: float) -> Dictionary:
 		p["role_matches"][role]=100 if role==wanted else 10
 	return p
 
+static func controller_rules() -> void:
+	var rules = preload("res://scripts/match_controller_rules.gd")
+	var a: Dictionary={"id":"you","dynamic_career":{"motivation":70.0}}
+	var b: Dictionary={"id":"npc_0001","dynamic_career":{"motivation":70.0}}
+	for i in range(50):
+		rules.record_match(a,i+1,0.5+(i%10)*0.1,i%3==0)
+		rules.record_match(b,i+1,0.5+(i%10)*0.1,i%3==0)
+		rules.record_recovery(a,i+1,"SLEEP")
+		rules.record_recovery(b,i+1,"SLEEP")
+		assert(a["dynamic_career"]==b["dynamic_career"] and rules.motivation_modifier(a)==rules.motivation_modifier(b))
+	var roster: Array=[]
+	for i in range(10): roster.append({"id":str(i) if i!=0 else "you"})
+	var lobby: Dictionary={"party_groups":[["you","1","2"],["5","6","7"],["you","1"],["7","6"]],"party_ids":["1","2"]}
+	assert(is_equal_approx(rules.party_bonus(lobby,roster,0),0.2) and is_equal_approx(rules.party_bonus(lobby,roster,1),0.2))
+	assert(is_zero_approx(rules.party_bonus({"party_groups":[["you","5"]]},roster,0)))
+	print("PASS: 50 identical motivation sequences; symmetric premade groups, duplicate and cross-team rejection")
+
 static func run(c: Dictionary) -> void:
+	controller_rules()
 	var team: Array = []
 	for i in range(5): team.append(profile(i,["AWP","AWP","ENTRY","SUPPORT","IGL"][i],95.0 if i==1 else 60.0))
 	for seed in range(256):
