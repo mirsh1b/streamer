@@ -184,11 +184,11 @@ func _initialize()->void:
 	for day in range(1,731,7):
 		for p in c["faceit_players"]:
 			if not Service.worker_allowed(c,p,day): continue
-			var profile:=Service.public_worker(c,p,1000)
-			if int(profile["claimed"])<2500: continue
+			var worker_profile:=Service.public_worker(c,p,1000)
+			if int(worker_profile["claimed"])<2500: continue
 			weak=str(p["id"])
 			weak_day=day
-			claim=int(profile["claimed"])
+			claim=int(worker_profile["claimed"])
 			break
 		if not weak.is_empty(): break
 	assert(not weak.is_empty())
