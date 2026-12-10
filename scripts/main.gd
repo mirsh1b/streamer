@@ -27,6 +27,7 @@ const Respect = preload("res://scripts/player_respect.gd")
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
+const VisualKit = preload("res://scripts/ui_visuals.gd")
 const BrowserShell = preload("res://scripts/browser_shell.gd")
 var browser_shell: VBoxContainer
 var browser_state := {}
@@ -1421,9 +1422,12 @@ func _build_training() -> void:
 	available_label.name = "TrainingAvailabilityReason"
 	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_child(available_label)
+	var load_bar := _progress(clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0,0.0,100.0),CyberDesign.CYAN)
+	load_bar.custom_minimum_size.y = 5
+	status.add_child(load_bar)
 	var training_factor := DynamicCareer.training_factor(career)
 	var drills := [["AIM LAB","AIM","Crosshair placement, first bullet accuracy and controlled sprays."], ["UTILITY ROOM","UTILITY","Smokes, flashes, map control and reliable team setups."], ["MOVEMENT LAB","MOVEMENT","Movement, crosshair placement and reaction."], ["DEMO REVIEW","GAME SENSE","Decision-making, rotations, trading and clutch discipline."], ["CLUTCH LAB","CLUTCH","Retakes, duels and late-round decisions."], ["TEAM PLAY LAB","TEAM PLAY","Trading, communication, spacing and coordinated utility."]]
-	var compact := CyberDesign.width(self)<1050.0
+	var compact := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
 	var session_pages: Array[Control] = []
 	if compact:
 		session_pages.assign(InterfaceUI.workspace_tabs(self,sessions,"TrainingFocus",["Механика","Командная игра"] if ui_language=="ru" else ["Mechanics","Team play"]))
@@ -1445,19 +1449,20 @@ func _build_training() -> void:
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
-	var card := _card(parent, title, "", 0)
+	var card := CyberDesign.accent_card(self,parent,"","",VisualKit.tint(category))
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
-	margin.add_theme_constant_override("margin_top",7)
-	margin.add_theme_constant_override("margin_bottom",7)
+	margin.add_theme_constant_override("margin_top",5)
+	margin.add_theme_constant_override("margin_bottom",5)
 	card.add_theme_constant_override("separation",4)
+	VisualKit.drill_header(self,card,title,category)
 	var keys := PackedStringArray()
 	for key in Attributes.FOCUS[category]:
 		keys.append(_t(str(Attributes.LABELS[key])))
-	var target := _label(", ".join(keys), 13, ACCENT, true)
+	var target := _label(", ".join(keys), 13, VisualKit.tint(category), true)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(target)
-	var description_label := _label(description, 11, MUTED, false)
+	var description_label := _label(description, 12, MUTED, false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(description_label)
 	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
@@ -1466,10 +1471,17 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var forecast := Attributes.preview_training(career, category, factor) if reason.is_empty() else {"gain":0.0,"units":0.0}
 	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
 	button.tooltip_text = _t(description) if reason.is_empty() else _t(reason)+"\n"+_t(description)
-	button.custom_minimum_size.y = 30
-	var estimate := _label("%s +%.3f OVR · %.2f XP" % [_t("ESTIMATED GAIN"), float(forecast.get("gain",0.0)), float(forecast.get("units",0.0))], 12, ACCENT, true)
-	estimate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(estimate)
+	button.custom_minimum_size.y = 32
+	CyberDesign.action(button,true,VisualKit.tint(category))
+	var filler := Control.new()
+	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(filler)
+	var estimates := HBoxContainer.new()
+	estimates.add_theme_constant_override("separation",6)
+	card.add_child(estimates)
+	VisualKit.metric(self,estimates,"≈ OVR", "+%.3f" % float(forecast.get("gain",0.0)),VisualKit.tint(category))
+	VisualKit.metric(self,estimates,"≈ XP", "%.2f" % float(forecast.get("units",0.0)),CyberDesign.WHITE)
 	card.add_child(button)
 
 

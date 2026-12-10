@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BaseUI = preload("res://scripts/interface_ui.gd")
+const VisualKit = preload("res://scripts/ui_visuals.gd")
 const BG := Color("#0b111a")
 const PANEL := Color("#141e2a")
 const ALT := Color("#1b2836")
@@ -57,9 +58,10 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	return style
 
 static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := BaseUI.surface(Color("#203b45") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 6)
+	var style := BaseUI.surface(Color("#203b45") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 8)
 	style.border_width_left = 3 if selected else 1
-	style.content_margin_left = 9
+	style.content_margin_left = 10
+	style.content_margin_right = 6
 	if selected:
 		style.shadow_color = Color.TRANSPARENT
 		style.shadow_size = 0
@@ -78,6 +80,9 @@ static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
 	button.add_theme_color_override("font_hover_color", BG if primary else WHITE)
 	button.add_theme_color_override("font_pressed_color", BG if primary else WHITE)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
+	var focus := BaseUI.surface(Color.TRANSPARENT,color.lightened(0.25),7)
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("focus",focus)
 
 static func width(ui) -> float:
 	var viewport_width: float = ui.get_viewport_rect().size.x
@@ -131,7 +136,9 @@ static func meter(ui, parent: Control, title: String, value: float, color: Color
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel", BaseUI.surface(ALT, LINE, 5))
+	var tile := BaseUI.surface(Color("#101c29"), LINE.lerp(color,0.22),8)
+	tile.border_width_top = 2
+	frame.add_theme_stylebox_override("panel", tile)
 	parent.add_child(frame)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
@@ -153,7 +160,11 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	frame.add_theme_stylebox_override("panel", panel(CYAN, true))
 	parent.add_child(frame)
 	var art := TextureRect.new()
-	art.texture = header_texture()
+	art.texture = VisualKit.texture(str(ui.active_page))
+	art.custom_minimum_size.x = 240 if width(ui)>=1000.0 else (170 if width(ui)>=740.0 else 0)
+	art.visible = width(ui)>=740.0
+	art.size_flags_horizontal = Control.SIZE_SHRINK_END
+	frame.clip_contents = true
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -161,6 +172,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
 		margin.add_theme_constant_override("margin_" + edge, 9)
+	if width(ui)>=740.0: margin.add_theme_constant_override("margin_right",250 if width(ui)>=1000.0 else 180)
 	frame.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)

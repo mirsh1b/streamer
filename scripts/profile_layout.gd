@@ -18,6 +18,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
+const VisualKit = preload("res://scripts/ui_visuals.gd")
 const GREEN := Color("#b9f447")
 const CYAN := Color("#44d4de")
 const GOLD := Color("#eeb65b")
@@ -83,6 +84,8 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var condition := Form.ensure(p)
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
+	var identity_frame := panel.get_parent().get_parent() as PanelContainer
+	identity_frame.add_theme_stylebox_override("panel",Layout.surface(Color("#101b28"),Color("#38566a"),12))
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
 	var summary: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
 	summary.add_theme_constant_override("separation",20 if wide else 6)
@@ -95,12 +98,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	performance.add_theme_constant_override("separation",6)
 	summary.add_child(performance)
 	var identity := HBoxContainer.new()
-	identity.add_theme_constant_override("separation",10)
+	var portrait_size := 128.0 if wide and ui.get_viewport_rect().size.y>=820.0 else 104.0
+	identity.add_theme_constant_override("separation",14)
 	identity_column.add_child(identity)
 	if id == "you":
-		identity.add_child(Portraits.avatar_button(ui,Vector2(104,104),Art.account_avatar(ui.career,id)))
+		identity.add_child(Portraits.avatar_button(ui,Vector2(portrait_size,portrait_size),Art.account_avatar(ui.career,id)))
 	else:
-		identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(104,104)))
+		identity.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
@@ -160,13 +164,16 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var stats := HFlowContainer.new()
-	stats.add_theme_constant_override("h_separation",12)
+	var stats := GridContainer.new()
+	stats.name = "ProfilePerformanceMetrics"
+	stats.columns = 4 if ui.page_scroll.size.x>=1050.0 else 2
+	stats.add_theme_constant_override("h_separation",6)
+	stats.add_theme_constant_override("v_separation",6)
 	performance.add_child(stats)
-	label(ui,stats,"RATING %s" % ("%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—"),15,CYAN,true)
-	label(ui,stats,"K/D %s" % ("%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
-	label(ui,stats,"ADR %s" % ("%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—"),13,WHITE,true)
-	label(ui,stats,"WR %s" % ("%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—"),13,WHITE,true)
+	VisualKit.metric(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
+	VisualKit.metric(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
+	VisualKit.metric(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
+	VisualKit.metric(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
 	var gauges := HBoxContainer.new()
 	gauges.add_theme_constant_override("separation",4)
 	performance.add_child(gauges)

@@ -1,12 +1,24 @@
 extends SceneTree
 
 const Art = preload("res://scripts/visual_assets.gd")
+const VisualKit = preload("res://scripts/ui_visuals.gd")
 const Cache = preload("res://scripts/texture_cache.gd")
 const Profiles = preload("res://scripts/player_profile.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 
 func _initialize() -> void:
+	var drill_hashes := {}
+	for kind in VisualKit.TINTS:
+		var artwork := VisualKit.texture(kind)
+		assert(artwork != null and artwork.get_size()==Vector2(480,180))
+		assert(VisualKit.texture(kind)==artwork)
+		if kind in ["AIM","UTILITY","MOVEMENT","GAME SENSE","CLUTCH","TEAM PLAY"]:
+			var digest := artwork.get_image().get_data().hex_encode().sha256_text()
+			assert(not drill_hashes.has(digest),"Duplicate training artwork")
+			drill_hashes[digest]=true
+	assert(drill_hashes.size()==6)
+	print("PASS: six unique training illustrations and cached career artwork")
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	var a := Art.avatar("npc_0000")
