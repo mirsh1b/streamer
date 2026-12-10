@@ -1165,10 +1165,10 @@ static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
 	var rows := RuntimeUI.bounded_list(log,185,"ProfileRecentMatches")
 	for i in range(history.size()-1,maxi(-1,history.size()-21),-1):
 		var entry: Dictionary = history[i]
-		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths") or not entry.has("headshots"):
+		if not entry.has("won") or not entry.has("kills") or not entry.has("deaths"):
 			continue
 		var button: Button = ui._button("%s · %s %s · %d K / %d D  ›"%["W" if entry["won"] else "L",entry.get("map",""),entry.get("score",""),entry["kills"],entry["deaths"]],Callable(MatchDetails.open).bind(ui,p,entry),false)
-		button.name = "ProfileHistoryMatch%d"%i
+		button.name = "ProfileMatchRow%d"%i
 		button.add_theme_color_override("font_color",GREEN if entry["won"] else RED)
 		rows.add_child(button)
 
