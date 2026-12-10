@@ -2235,7 +2235,7 @@ func _build_live_board(parent: Control) -> void:
 		columns.add_theme_constant_override("separation", 5)
 		box.add_child(columns)
 		var player_heading := _label("PLAYER / ELO", 10, MUTED, true)
-		player_heading.custom_minimum_size.x = 115
+		player_heading.custom_minimum_size.x = 140
 		player_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		columns.add_child(player_heading)
 		for j in range(headings.size()):
@@ -2256,7 +2256,7 @@ func _build_live_board(parent: Control) -> void:
 			var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
 			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
 			var identity := str(p["id"])
-			var player := _profile_button(identity, str(p["name"]), 24, 115)
+			var player := _profile_button(identity, str(p["name"]), 24, 140)
 			player.custom_minimum_size.y = 28
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -2269,13 +2269,13 @@ func _build_live_board(parent: Control) -> void:
 			if not prospect.is_empty():
 				var identity_stack := VBoxContainer.new()
 				identity_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				identity_stack.custom_minimum_size.x = 115
+				identity_stack.custom_minimum_size.x = 140
 				identity_stack.add_theme_constant_override("separation",0)
 				row.add_child(identity_stack)
-				LevelBadge.attach(identity_stack,player,int(snapshot.get("elo",-1)),ui_language=="ru",115.0,20.0,int(snapshot.get("rank",0)))
+				LevelBadge.attach(identity_stack,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,LevelBadge.MIN_DISPLAY_SIZE,int(snapshot.get("rank",0)))
 				_add_prospect_badge(identity_stack,prospect)
 			else:
-				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",115.0,20.0,int(snapshot.get("rank",0)))
+				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,LevelBadge.MIN_DISPLAY_SIZE,int(snapshot.get("rank",0)))
 			var cells: Array[Control] = [player]
 			for j in range(widths.size()):
 				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)

@@ -83,15 +83,15 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			table.add_child(b)
 			continue
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
-			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 138)
+			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 151)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_player_cell(ui, table, profile, flagged, 138.0, smurf, prospect, elo, rank)
+			_player_cell(ui, table, profile, flagged, 151.0, smurf, prospect, elo, rank)
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 21
 		if table.columns == 11:
-			var widths: Array = [48, 120, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.has_meta("ladder") else [138, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
+			var widths: Array = [48, 120, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.has_meta("ladder") else [151, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
 			var column := table.get_child_count() % table.columns
 			label.custom_minimum_size.x = float(widths[column])
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

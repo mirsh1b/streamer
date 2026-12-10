@@ -4,7 +4,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const WIDTHS := [52,30,30,30,43]
-const ROW_HEIGHT := 32
+const ROW_HEIGHT := 43
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -105,7 +105,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	var ink := Design.GREEN if score>other else (Design.RED if score<other else Design.MUTED)
 	_label(title,outcome+"  "+str(score),0,ink,14)
 	var headers := _row(column)
-	var player := _label(headers,loc(ui,"Игрок","Player"),110,Design.MUTED,11)
+	var player := _label(headers,loc(ui,"Игрок","Player"),129,Design.MUTED,11)
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	player.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	var headings := ["ELO","K","D","A","RTG"]

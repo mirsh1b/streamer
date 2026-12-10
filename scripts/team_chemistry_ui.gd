@@ -199,12 +199,11 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			content.add_theme_constant_override("separation",8)
 			var avatar:=Art.view(Art.account_avatar(c,"you" if item.get("mine",false) else str(item["id"])),Vector2(UI.LIST_AVATAR,UI.LIST_AVATAR))
 			content.add_child(avatar)
+			content.add_child(LevelBadge.make(elo,ui.ui_language=="ru"))
 			var details:=stack(content,2)
 			var nick:=label(details,nickname,14,CYAN if i==selected else WHITE)
 			nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			var rankline:=row(details,4)
-			rankline.add_child(LevelBadge.make(elo,ui.ui_language=="ru",18.0))
-			label(rankline,"%d ELO"%elo,12,MUTED)
+			label(details,"%d ELO"%elo,12,MUTED)
 			var chemistry:=label(content,"%.1f"%float(item["score"]),16,tint(float(item["score"])))
 			chemistry.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			_ignore_mouse(content)

@@ -25,11 +25,11 @@ func _run() -> void:
 		assert(Badge.level(int(thresholds[i])+1)==i+2)
 	for elo in [100,501,751,901,1051,1201,1351,1531,1751,2001,2151,2386,2621,2856,3001,3236,3471,3706,3941,4176]:
 		var texture := Badge.texture(elo)
-		assert(texture!=null and texture.get_size()==Vector2(96,96))
+		assert(texture!=null and texture.get_size()==Vector2(144,144))
 		assert(texture.get_image().has_mipmaps())
 		assert(Badge.texture(elo)==texture,"One cached texture per level")
 		var sample := Badge.make(elo,true,20.0)
-		assert(sample.custom_minimum_size==Vector2(26,26))
+		assert(sample.custom_minimum_size==Vector2(39,39))
 		assert(sample.texture_filter==CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 		sample.free()
 	assert(Badge.level(99999)==20 and Rules.level(99999)==10)
@@ -39,7 +39,7 @@ func _run() -> void:
 	saves.set("save_path",path)
 	var file:=FileAccess.open(path,FileAccess.WRITE)
 	assert(file!=null)
-	file.store_string(JSON.stringify({"player_name":"BadgeQA","elo":1550,"day":12}))
+	file.store_string(JSON.stringify({"player_name":"BadgeQA","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
 	file.close()
 	root.mode=Window.MODE_WINDOWED
 	root.content_scale_size=Vector2i.ZERO
@@ -72,6 +72,7 @@ func _run() -> void:
 		var badge:=rows[i].find_child("FaceitLevelBadge",true,false) as TextureRect
 		assert(badge!=null and int(badge.get_meta("elo"))==values[i])
 		assert(int(badge.get_meta("level"))==Badge.level(values[i]))
+		assert(badge.size.x>=39 and badge.size.y>=39)
 		assert(str(cells[i][0].text).contains(str(values[i])))
 		assert(rows[i].is_ancestor_of(cells[i][0]))
 		assert(not badge.get_global_rect().intersects(cells[i][0].get_global_rect()))

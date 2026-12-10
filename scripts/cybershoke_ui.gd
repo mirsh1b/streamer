@@ -521,7 +521,7 @@ static func refresh(ui) -> void:
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),tint)
 		item.set_icon(0,LevelBadge.texture(int(p["elo"])))
-		item.set_icon_max_width(0,20)
+		item.set_icon_max_width(0,LevelBadge.DM_SIZE)
 		item.set_metadata(0,str(p["id"]))
 		item.set_selectable(0,true)
 		var hint := localize(ui,"Открыть профиль","Open profile")

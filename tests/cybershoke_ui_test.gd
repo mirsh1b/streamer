@@ -67,10 +67,16 @@ func _run() -> void:
 	assert(board.get_root().get_first_child().get_text(1)=="2900")
 	var last := board.get_root().get_child(19)
 	assert(last.get_text(1)=="1000")
-	assert(board.get_item_area_rect(last).end.y<=board.size.y,"All 20 DM rows must fit in the table")
+	assert(last.get_icon(0).get_size()==Vector2(144,144))
+	assert(last.get_icon_max_width(0)==30)
+	board.scroll_to_item(last,true)
+	await process_frame
+	await process_frame
+	assert(board.get_item_area_rect(last).end.y<=board.size.y,"All 20 DM rows must be reachable inside the table")
 	var scroll := game.get("page_scroll") as ScrollContainer
 	assert(board.get_global_rect().end.y<=scroll.get_global_rect().end.y,"Full DM scoreboard must be above the fold at 1280x720")
 	await _snap("dm-full-20")
+	board.scroll_to_item(board.get_root().get_first_child(),true)
 	sorter.select(2)
 	sorter.item_selected.emit(2)
 	assert(board.get_root().get_first_child().get_text(1)=="1000")

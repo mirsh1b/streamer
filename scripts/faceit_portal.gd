@@ -78,7 +78,7 @@ static func header(ui) -> void:
 		var name_row:=HBoxContainer.new()
 		name_row.add_theme_constant_override("separation",5)
 		text.add_child(name_row)
-		name_row.add_child(LevelBadge.make(int(profile["elo"]),ui.ui_language=="ru",26.0))
+		name_row.add_child(LevelBadge.make(int(profile["elo"]),ui.ui_language=="ru",LevelBadge.PROFILE_SIZE))
 		line(ui,name_row,Accounts.nickname(c),25,WHITE,true)
 	else:
 		line(ui,text,words(ui,"SIGN IN","ВОЙТИ В АККАУНТ"),25,WHITE,true)
@@ -619,7 +619,7 @@ static func dashboard(ui) -> void:
 	var elo := int(c["elo"])
 	var rank_line:=HBoxContainer.new()
 	rank_card.add_child(rank_line)
-	rank_line.add_child(LevelBadge.make(elo,ui.ui_language=="ru",30.0,rank))
+	rank_line.add_child(LevelBadge.make(elo,ui.ui_language=="ru",LevelBadge.PROFILE_SIZE,rank))
 	line(ui,rank_line,"LVL %d · %d ELO" % [LevelBadge.level(elo),elo],25,ORANGE,true)
 	var current:=LevelBadge.level(elo)
 	var lower:=100 if current==1 else (int(Rules.LEVEL_MAX[current-2])+1 if current<=10 else int(LevelBadge.EXTENDED_MAX[current-11])+1)

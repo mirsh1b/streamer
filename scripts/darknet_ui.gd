@@ -268,7 +268,7 @@ func _detail(parent: Control,a: Dictionary) -> void:
 	_label(box,"FACEIT // #%s"%str(a["lot"]),13,MUTED)
 	_label(box,trn("Твоё объявление","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Владелец занят","Seller busy")),12,GREEN if a["available"] else MUTED)
 	var head := _flow(box)
-	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",32.0))
+	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",Badge.MARKET_SIZE))
 	_label(head,"%d ELO"%int(a["elo"]),28,RED)
 	var stats := Data.metrics(a["history"])
 	var metrics := _flow(box)
