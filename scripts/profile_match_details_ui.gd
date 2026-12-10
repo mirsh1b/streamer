@@ -8,6 +8,7 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Analysis = preload("res://scripts/profile_match_analysis_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
 const ORANGE := Color("#ff793c")
@@ -105,15 +106,20 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 	b.name="ProfileMatchNickname_%d"%grid.get_child_count()
 	b.text=("▸ " if selected else "")+str(p.get("name",p["id"]))
 	b.tooltip_text=loc(ui,"Открыть профиль: ","Open profile: ")+str(p.get("name",p["id"]))
+	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
+	if not mark.is_empty():
+		b.text+="\n"+mark
+		b.tooltip_text+="\n"+RankedGrief.tooltip(p,ui.ui_language=="ru")
+		b.set_meta("grief_target",str(p["grief_target"]))
 	b.set_meta("profile_id",str(p["id"]))
 	b.set_meta("selected",selected)
-	b.custom_minimum_size=Vector2(190,31)
+	b.custom_minimum_size=Vector2(190,46 if not mark.is_empty() else 31)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text=true
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",15)
-	b.add_theme_color_override("font_color",ink)
+	b.add_theme_color_override("font_color",RED if not mark.is_empty() else ink)
 	b.add_theme_color_override("font_hover_color",ORANGE)
 	b.add_theme_stylebox_override("normal",UI.surface(fill,fill,3))
 	b.add_theme_stylebox_override("hover",UI.surface(Color("#473025"),ORANGE,3))
