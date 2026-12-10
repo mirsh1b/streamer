@@ -1,5 +1,6 @@
 extends RefCounted
 const SharedUI = preload("res://scripts/interface_ui.gd")
+const DayTile = preload("res://scripts/calendar_day_tile.gd")
 
 const INK := Color("#eef5ff")
 const MUTED := Color("#95a9bf")
@@ -76,10 +77,7 @@ static func _metric(parent: Control, caption: String, value: String, tint: Color
 	col.add_child(number)
 
 static func _event_color(value: String) -> Color:
-	if value.begins_with("18:00"): return GOLD
-	if value.begins_with("DM") or value.begins_with("AIM"): return VIOLET
-	if value.contains("FACEIT"): return CYAN
-	return INK
+	return DayTile.event_color(value)
 
 # A month-progress indicator uses completed calendar days, not simulation speed.
 static func _month_progress(parent: Control, elapsed: int, total: int, ru: bool) -> void:
@@ -201,82 +199,8 @@ static func _agenda(parent: Control, rows: Array, today: int, ru: bool, busy: bo
 		col.add_child(empty)
 
 static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int, ru: bool, busy: bool, compact: bool, callback: Callable, group: ButtonGroup) -> void:
-	var day := int(row["day"])
-	var past := day<today
-	var weekend := int(row["weekday"])>=5
-	var current := day==today
-	var chosen := day==selected and not past
-	var bg := Color("#131f2c") if not weekend else Color("#132b2c")
-	if past: bg = Color("#121923")
-	if current: bg = Color("#172c34")
-	var border := CYAN.darkened(0.35) if current else (Color("#30524b") if weekend else LINE)
-	var button := Button.new()
-	button.name = "CalendarMonthDay%d"%day
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0,73 if compact else 88)
-	button.clip_contents = true
-	button.toggle_mode = true
-	button.button_group = group
-	button.set_pressed_no_signal(chosen)
-	button.disabled = busy or past
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not button.disabled else Control.CURSOR_ARROW
-	var day_skin := _surface(bg,border)
-	if current: day_skin.border_width_top=3
-	elif weekend and not past: day_skin.border_width_left=2
-	button.add_theme_stylebox_override("normal",day_skin)
-	button.add_theme_stylebox_override("hover",_surface(bg.lightened(0.10),CYAN))
-	var selected_style := _surface(Color("#23434f"),CYAN)
-	selected_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("pressed",selected_style)
-	button.add_theme_stylebox_override("hover_pressed",selected_style)
-	button.add_theme_stylebox_override("disabled",_surface(bg,LINE.darkened(0.25)))
-	var focus := _surface(Color.TRANSPARENT,CYAN)
-	focus.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus",focus)
-	button.pressed.connect(callback.bind(day))
-	grid.add_child(button)
-	var events: PackedStringArray = row["events"]
-	button.tooltip_text = str(row["date"])+"\n"+"\n".join(events)
-	var blocked_reason := ("Сначала заверши текущую активность." if ru else "Finish the current activity first.") if busy else ("Прошедший день нельзя изменить." if ru else "Past days cannot be edited.")
-	SharedUI.set_button_hint(button,blocked_reason,button.tooltip_text)
-	var inset := _margin(button,7 if compact else 9)
-	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var body := VBoxContainer.new()
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_constant_override("separation",2)
-	inset.add_child(body)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(top)
-	var number := _label(str(row["number"]),22 if compact else 26,MUTED.darkened(0.25) if past else (GREEN if weekend else INK))
-	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(number)
-	var status_text := ("СЕГ" if ru else "TODAY") if current else str(row["short"])
-	if bool(row.get("draft",false)): status_text += " *"
-	if events.size()>2: status_text += " +%d"%(events.size()-2)
-	var status := _label(status_text,9 if compact else 10,CYAN if current else MUTED)
-	if current:
-		status.add_theme_stylebox_override("normal",_surface(Color("#214750"),CYAN.darkened(0.35),4))
-		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		status.custom_minimum_size.x=29 if compact else 42
-	top.add_child(status)
-	var limit := 2
-	for i in range(mini(limit,events.size())):
-		var tint := MUTED if past else _event_color(events[i])
-		var event_row := HBoxContainer.new()
-		event_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		event_row.add_theme_constant_override("separation",4)
-		body.add_child(event_row)
-		var dot := ColorRect.new()
-		dot.color = tint.darkened(0.25)
-		dot.custom_minimum_size = Vector2(3,9)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		event_row.add_child(dot)
-		var line := _label(events[i],10 if compact else 12,tint)
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		event_row.add_child(line)
+	DayTile.build(grid,row,today,selected,ru,busy,compact,callback,group)
+
 
 static func build(parent: Control, title: String, ru: bool, today: int, selected: int, rows: Array, busy: bool, width: float, callback: Callable) -> void:
 	var shell := PanelContainer.new()
@@ -385,7 +309,8 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	var legend := HFlowContainer.new()
 	legend.add_theme_constant_override("h_separation",12)
 	body.add_child(legend)
-	legend.add_child(_label("● Сегодня / выбор" if ru else "● Today / selection",11,CYAN))
+	legend.add_child(_label("● Сегодня" if ru else "● Today",11,CYAN))
+	legend.add_child(_label("□ Выбранный день" if ru else "□ Selected day",11,DayTile.SELECT))
 	legend.add_child(_label("● Выходные" if ru else "● Weekend",11,GREEN))
 	legend.add_child(_label("● Прошедшие даты" if ru else "● Past dates",11,MUTED))
 	legend.add_child(_label("● Матчи клуба / кубки" if ru else "● Club matches / cups",11,GOLD))

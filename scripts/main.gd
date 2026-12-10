@@ -1489,7 +1489,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	heading.add_theme_constant_override("separation",8)
 	details.add_child(heading)
 	var art := VisualKit.banner(heading,category,25)
-	art.custom_minimum_size.x = 67
+	art.custom_minimum_size.x = 36
 	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
