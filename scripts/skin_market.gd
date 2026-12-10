@@ -6,6 +6,7 @@ const Peer = preload("res://scripts/skin_peer_market.gd")
 const Traits = preload("res://scripts/skin_personality.gd")
 const History = preload("res://scripts/skin_market_history.gd")
 const Cases = preload("res://scripts/skin_cases.gd")
+const DMMembership = preload("res://scripts/dm_membership.gd")
 const CAP := 2.5
 const MAX_ITEMS := 100
 const MAX_RECENT := 40
@@ -302,6 +303,9 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	f["last_day"] = day
 	var reserve := daily_cost*int(Traits.RESERVE.get(f["style"],28))
 	f["reserve"] = reserve
+	# Subscription decisions use the same wallet as FACEIT and skin trades.
+	# Do not call DM.sync or spend money while rendering a page.
+	DMMembership.consider(p,f,day,reserve,_club_tier(c,str(p.get("career_life",{}).get("club","")))==2)
 	# Most daily updates stop here. Only ~1/7 of NPCs evaluate purchases per day.
 	if day<int(f["next_day"]): return
 	var rng := _rng(owner,day)

@@ -120,6 +120,28 @@ static func skill_name(ui, key: String) -> String:
 static func _why(ui, reason: String) -> String:
 	return str({"ENERGY":localize(ui,"Нет энергии. Нужен отдых.","No energy. Rest first."),"FATIGUE":localize(ui,"Слишком высокая усталость.","Too fatigued. Rest first."),"CLUB":localize(ui,"Скоро матч клуба.","Club match soon."),"INJURED":localize(ui,"Травма. Нужен отдых.","Injured. Rest first.")}.get(reason,""))
 
+static func membership_color(plan: String) -> Color:
+	match plan:
+		"PREMIUM": return Color("#bda2ff")
+		"ELITE": return Color("#ffcf83")
+		"PRO": return Color("#72e4cf")
+	return Color("#a4a8ba")
+
+static func membership_fill(plan: String) -> Color:
+	match plan:
+		"PREMIUM": return Color("#312344")
+		"ELITE": return Color("#3d2c19")
+		"PRO": return Color("#123b37")
+	return Color("#282a34")
+
+static func membership_badge(parent: Control,plan: String) -> Label:
+	var badge := label("CYBERSHOKE  "+plan,16,membership_color(plan))
+	badge.name="DMBadge_"+plan
+	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_theme_stylebox_override("normal",style(membership_fill(plan),membership_color(plan),5))
+	parent.add_child(badge)
+	return badge
+
 static func build(ui) -> void:
 	var c: Dictionary = ui.career
 	var s := DM.state(c)
@@ -130,10 +152,11 @@ static func build(ui) -> void:
 	var title := stack(top,1)
 	title.add_child(label("CYBERSHOKE  /  DEATHMATCH",23,PURPLE))
 	title.add_child(label(localize(ui,"FFA · 3 сервера · 24/7","FFA · 3 servers · 24/7"),11,MUTED))
-	var plan := label("",16,PURPLE)
+	var plan := label("",15,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	plan.custom_minimum_size.x = 230
+	plan.add_theme_stylebox_override("normal",style(membership_fill(DM.status(c)),membership_color(DM.status(c)),5))
 	top.add_child(plan)
 	var tabs := row(root)
 	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
@@ -214,7 +237,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	sorting.item_selected.connect(func(index: int):
 		ui.set_meta("dm_roster_sort",index)
 		refresh(ui))
-	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else []),"DMScoreboard",0)
+	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else [])+[localize(ui,"Статус","Status")],"DMScoreboard",0)
 	tree.add_theme_font_size_override("font_size",12)
 	tree.add_theme_font_size_override("title_button_font_size",12)
 	tree.add_theme_constant_override("v_separation",0)
@@ -248,7 +271,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			refresh(ui))
 	for i in range(1,tree.columns):
 		tree.set_column_expand(i,false)
-		tree.set_column_custom_minimum_width(i,55 if i==1 else (35 if i==2 else 43))
+		tree.set_column_custom_minimum_width(i,78 if i==tree.columns-1 else (55 if i==1 else (35 if i==2 else 43)))
 	var info := label("",12,MUTED,true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
@@ -445,8 +468,11 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	var current := DM.tier(ui.career)
 	for plan in DM.TIERS:
 		var selected: bool = current==plan
-		var card := panel(plans,plan,PURPLE if selected else EDGE)
-		card.add_child(label(DM.price_label(plan)+" / 30d",25,PURPLE))
+		var card := panel(plans,"",membership_color(plan) if selected else EDGE)
+		membership_badge(card,plan)
+		card.add_child(label(DM.price_label(plan)+localize(ui," / 30 дней"," / 30 days"),23,membership_color(plan)))
+		if selected:
+			card.add_child(label(localize(ui,"●  АКТИВЕН","●  ACTIVE"),12,GREEN))
 		if plan=="FREE":
 			card.add_child(label(localize(ui,"Обычные слоты, стандартная очередь, базовая статистика.","Public slots, standard queue, basic stats."),14,WHITE,true))
 		else:
@@ -463,6 +489,24 @@ static func _build_subscriptions(ui,root: Control) -> void:
 			b.disabled = cost<0 or DM.wallet_cents(ui.career)<cost
 		elif selected:
 			card.add_child(label(localize(ui,"Ваш тариф","Your plan"),13,GREEN))
+	var verified := panel(box,"",membership_color("PRO"))
+	membership_badge(verified,"PRO")
+	verified.add_child(label(localize(ui,"ПРОФЕССИОНАЛЬНЫЙ СТАТУС  •  TIER 1","VERIFIED PROFESSIONAL  •  TIER 1"),14,membership_color("PRO")))
+	verified.add_child(label(localize(ui,"Бесплатно при действующем контракте Tier 1. Два резервных места, без преимущества в перестрелках. Статус снимается при уходе из Tier 1; оплаченный тариф сохраняется.","Free with an active Tier 1 contract. Two reserved seats, no combat advantage. Leaving Tier 1 removes PRO; a paid plan remains."),13,WHITE,true))
+	verified.add_child(label(localize(ui,"●  ПОДТВЕРЖДЁН" if DM.player_pro(ui.career) else "Требуется контракт Tier 1","●  VERIFIED" if DM.player_pro(ui.career) else "Tier 1 contract required"),13,membership_color("PRO") if DM.player_pro(ui.career) else MUTED))
+	var counts := {"FREE":0,"PREMIUM":0,"ELITE":0,"PRO":0}
+	var now := DM.stamp(ui.career)
+	for npc in ui.career.get("faceit_players",[]):
+		if not npc is Dictionary or npc.has("retired_day"): continue
+		var member := DM.npc_status(ui.career,npc,now)
+		counts[member]=int(counts[member])+1
+	var population := panel(box,localize(ui,"Участники CYBERSHOKE","CYBERSHOKE community"))
+	var distribution := row(population)
+	for kind in ["FREE","PREMIUM","ELITE","PRO"]:
+		var cell := panel(distribution,"",membership_color(kind))
+		cell.add_child(label(kind,12,membership_color(kind)))
+		cell.add_child(label(str(counts[kind]),20,WHITE))
+	population.add_child(label(localize(ui,"Реальные NPC мира. Подписки оплачиваются из их кошельков, PRO выдаётся за Tier 1.","Actual NPCs in this career. Paid plans use their wallets; PRO is awarded for Tier 1."),12,MUTED,true))
 	var credit := int(DM.state(ui.career)["credit_cents"])
 	box.add_child(label(localize(ui,"Доступно: $","Available: $")+"%.2f"%(float(DM.wallet_cents(ui.career))/100.0),18,GREEN))
 	if credit>0:
@@ -485,7 +529,10 @@ static func refresh(ui) -> void:
 	var root: Control = ui.page_container
 	var plan := root.find_child("DMPlan",true,false) as Label
 	if is_instance_valid(plan):
-		plan.text = DM.tier(c)+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if DM.tier(c)!="FREE" else "")
+		var member := DM.status(c)
+		plan.text = "CYBERSHOKE  "+member+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
+		plan.add_theme_color_override("font_color",membership_color(member))
+		plan.add_theme_stylebox_override("normal",style(membership_fill(member),membership_color(member),5))
 	if ui.dm_tab!="SERVERS":
 		return
 	for i in range(DM.MAPS.size()):
@@ -513,7 +560,7 @@ static func refresh(ui) -> void:
 				if occupancy>=DM.CAPACITY:
 					access.text = localize(ui,"Полный · очередь для всех","Full · all plans wait")
 				elif occupancy>=DM.PUBLIC_CAPACITY:
-					access.text = localize(ui,"FREE: очередь · PREMIUM: вход","FREE: queue · PREMIUM: join")
+					access.text = localize(ui,"FREE: очередь · платные / PRO: вход","FREE: queue · paid / PRO: join")
 				else:
 					access.text = localize(ui,"Свободный вход · %d обычных мест","Open · %d public seats")%(DM.PUBLIC_CAPACITY-occupancy)
 				if not metrics["groups"].is_empty():
@@ -550,14 +597,18 @@ static func refresh(ui) -> void:
 		var item := tree.create_item(head)
 		var own: bool = p["id"]=="you"
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
-		var tag := " · PRO" if bool(p.get("pro",false)) else (" · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else ""))
+		var tag := " · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else "")
 		var person: Dictionary = c if own else World.profile(c,str(p["id"]))
 		var nickname := str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag)
 		var data := [AgeUI.append_caption(nickname,person,int(c.get("day",1)),ui.ui_language),str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
+		var member := DM.status(c) if own else DM.npc_status(c,person,DM.stamp(c))
+		data.append(member)
 		for j in range(data.size()):
-			_cell(item,j,str(data[j]),tint)
+			_cell(item,j,str(data[j]),membership_color(member) if j==data.size()-1 else tint)
+		item.set_custom_bg_color(data.size()-1,membership_fill(member))
+		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
 		item.set_icon(0,LevelBadge.texture(int(p["elo"])))
 		item.set_icon_max_width(0,LevelBadge.DM_SIZE)
 		item.set_metadata(0,str(p["id"]))

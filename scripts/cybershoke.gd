@@ -6,6 +6,7 @@ const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const Habits = preload("res://scripts/dm_habits.gd")
 const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const Progress = preload("res://scripts/dm_progress.gd")
+const Membership = preload("res://scripts/dm_membership.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -28,7 +29,7 @@ const STEP := 3
 const DailyProfile = preload("res://scripts/mode_daily_stats.gd")
 const WINDOW := 15
 # Prices are integer cents; the existing career wallet stores whole dollars.
-const PRICES := {"FREE":0,"PREMIUM":699,"ELITE":1499}
+const PRICES := Membership.PRICES
 const TIERS := ["FREE","PREMIUM","ELITE"]
 const Mail = preload("res://scripts/player_mail.gd")
 const Drops = preload("res://scripts/cybershoke_drops.gd")
@@ -184,6 +185,22 @@ static func recover(c: Dictionary) -> void:
 static func tier(c: Dictionary) -> String:
 	var s := state(c)
 	return str(s["subscription"]) if int(s["expires"])>stamp(c) else "FREE"
+
+# PRO is a verified status, not a paid tier or a skill bonus.
+static func player_pro(c: Dictionary) -> bool:
+	return Membership.player_pro(c,int(c.get("day",1)))
+
+static func status(c: Dictionary) -> String:
+	return "PRO" if player_pro(c) else tier(c)
+
+static func npc_status(c: Dictionary,p: Dictionary,at: int) -> String:
+	if p.is_empty() or p.has("retired_day"): return "FREE"
+	if Activity.category(p)=="T1": return "PRO"
+	var f: Dictionary = c.get("skin_market",{}).get("npc",{}).get(str(p.get("id","")),{})
+	return Membership.paid(f,at)
+
+static func reserve_access(c: Dictionary) -> bool:
+	return player_pro(c) or tier(c)!="FREE"
 
 static func price_label(plan: String) -> String:
 	return "$%.2f"%(float(PRICES.get(plan,0))/100.0)
@@ -575,10 +592,8 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
 
-static func npc_pass(p: Dictionary) -> bool:
-	# A stable minority of actual NPC customers can use the two reserve seats.
-	# Everyone else has the same public access restrictions as the player.
-	return _personal_choice(p,"dm-pass-v3",100)<12
+static func npc_pass(c: Dictionary,p: Dictionary,at: int) -> bool:
+	return npc_status(c,p,at)!="FREE"
 
 # Different people have different warm-up habits, with per-session variation.
 # Most train for a substantial block; a small minority do a short warm-up.
@@ -674,7 +689,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 		# A queue claims the next naturally vacated eligible seat; never evict a
 		# retained occupant just to admit a subscription holder.
 		var queued := int(s["queue_server"])==index and not player_here
-		var queue_limit := (PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)-1
+		var queue_limit := (PUBLIC_CAPACITY if not reserve_access(c) else CAPACITY)-1
 		for old in server["rows"]:
 			var id := str(old.get("id",""))
 			if id=="you" or not by_id.has(id):
@@ -728,7 +743,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				if used.has(id): continue
 				var chosen_map := camp_target(c,p,day,minute)
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
-				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
+				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and not reserve_access(c)) and not npc_pass(c,p,at)):
 					continue
 				if not wants(c,p,day,minute,bucket,busy_index) or Moderation.banned(c,id,day):
 					continue
@@ -799,7 +814,7 @@ static func cancel_queue(c: Dictionary) -> void:
 	state(c)["queue_server"] = -1
 
 static func can_join(c: Dictionary, index: int) -> bool:
-	return index>=0 and index<MAPS.size() and state(c)["session"].is_empty() and state(c)["servers"][index]["rows"].size()<(PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY)
+	return index>=0 and index<MAPS.size() and state(c)["session"].is_empty() and state(c)["servers"][index]["rows"].size()<(PUBLIC_CAPACITY if not reserve_access(c) else CAPACITY)
 
 # Read-only metrics, from current rows only. ETA assumes currently planned
 # departures; a real early exit can shorten it, changes can lengthen it.
@@ -840,7 +855,7 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 	var camp_groups := []
 	for tag in camps:
 		if int(camps[tag])>=2: camp_groups.append("%s ×%d"%[tag,camps[tag]])
-	var limit := PUBLIC_CAPACITY if tier(c)=="FREE" else CAPACITY
+	var limit := PUBLIC_CAPACITY if not reserve_access(c) else CAPACITY
 	var needed := maxi(0,rows.size()-limit+1)
 	departures.sort()
 	var eta := 0 if needed==0 else (departures[needed-1] if departures.size()>=needed else -1)

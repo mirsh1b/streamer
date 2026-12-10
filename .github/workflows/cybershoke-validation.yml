@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/cybershoke.gd'
+      - 'scripts/dm_membership.gd'
+      - 'scripts/skin_market.gd'
+      - 'tests/cybershoke_membership_test.gd'
       - 'scripts/cybershoke_ui.gd'
       - 'scripts/dm_progress*.gd'
       - 'scripts/career_progress.gd'
@@ -39,6 +42,13 @@ jobs:
           mkdir -p test-output
           timeout 90s godot --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Verify paid NPC memberships and Tier 1 status
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/cybershoke_membership_test.gd 2>&1 | tee test-output/dm-membership.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/dm-membership.log; then exit 1; fi
+          grep -F 'PASS: paid NPC memberships' test-output/dm-membership.log
       - name: Validate DM mechanics
         shell: bash
         run: |

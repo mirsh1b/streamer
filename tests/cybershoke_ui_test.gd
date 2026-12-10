@@ -109,7 +109,18 @@ func _run() -> void:
 	game.call("_dm_tab","SUBSCRIPTIONS")
 	await process_frame
 	assert(body.find_child("DMPlan_PREMIUM",true,false)!=null and body.find_child("DMPlan_ELITE",true,false)!=null)
+	for kind in ["FREE","PREMIUM","ELITE","PRO"]:
+		assert(body.find_child("DMBadge_"+kind,true,false) is Label)
+	assert((body.find_child("DMPlan",true,false) as Label).text.begins_with("CYBERSHOKE"))
 	await _snap("dm-subscriptions")
+	var contracts := preload("res://scripts/career_contract_data.gd")
+	var deal: Dictionary=contracts.state(c)["contract"]
+	var prior := deal.duplicate(true)
+	contracts.state(c)["contract"]={"tag":"TEST","tier":"T1","start":int(c["day"]),"end":int(c["day"])+10}
+	view.refresh(game)
+	assert((body.find_child("DMPlan",true,false) as Label).text=="CYBERSHOKE  PRO")
+	contracts.state(c)["contract"]=prior
+	view.refresh(game)
 	game.call("_dm_tab","SERVERS")
 	var index := -1
 	for i in range(DM.MAPS.size()):
