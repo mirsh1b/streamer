@@ -1,7 +1,8 @@
 extends RefCounted
 # Fictional marketplace personality: stable per identity, independent of reloads.
 static func threshold(elo: int, available: int) -> int:
-	var rate := 3 if elo<1500 else 20 if elo<2000 else 95 if elo<2500 else 250 if elo<3500 else 180
+	if elo<1500: return 1 if available<250 else 0
+	var rate := 10 if elo<2000 else 95 if elo<2500 else 250 if elo<3500 else 180
 	return rate if available<250 else maxi(1,roundi(rate*0.4))
 
 static func advertised(id: String, elo: int) -> int:

@@ -128,7 +128,7 @@ static func note_customer(s: Dictionary,id: String,executor: String,day: int,sta
 	s["customer_memory"][id]=row
 
 static func repeat_interest(row: Dictionary) -> int:
-	return 45 if int(row.get("done",0))>0 and str(row.get("last_status",""))=="COMPLETED" else 0
+	return 60 if int(row.get("done",0))>0 and not str(row.get("preferred","")).is_empty() and str(row.get("last_status","")) in ["COMPLETED","UNASSIGNED"] else 0
 
 static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int=0) -> Array:
 	if person.is_empty(): return []

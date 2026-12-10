@@ -14,6 +14,21 @@ static func reserve(s: Dictionary,wallet: Dictionary,row: Dictionary) -> bool:
 	s["posted_uids"][uid]=id
 	return true
 
+# Reprice a still-posted order, without touching an accepted contract.
+static func resize(s: Dictionary,wallet: Dictionary,id: String,start: int,base: int,cost: int,available: int) -> bool:
+	var row: Dictionary=s["posted"].get(id,{})
+	if wallet.is_empty() or row.is_empty() or cost<=0 or base<=0 or not bool(row.get("reserved",false)): return false
+	var delta:=cost-int(row["escrow"])
+	if delta>0 and (delta>available or delta>int(wallet["balance"])): return false
+	wallet["balance"]=int(wallet["balance"])-delta
+	wallet["darknet_service_spent"]=int(wallet.get("darknet_service_spent",0))+delta
+	row["start"]=start
+	row["base_price"]=base
+	row["price"]=cost
+	row["escrow"]=cost
+	row["reprices"]=int(row.get("reprices",0))+1
+	return true
+
 static func consume(s: Dictionary,id: String) -> Dictionary:
 	var row: Dictionary=s["posted"].get(id,{})
 	if row.is_empty(): return {}

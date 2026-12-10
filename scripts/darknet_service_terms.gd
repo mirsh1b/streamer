@@ -63,7 +63,7 @@ static func settlement(contract: Dictionary,progress: int,completed: bool,banned
 	var gross:=0
 	if not banned and total>0:
 		gross=escrow if completed else floori(float(escrow)*clampi(progress,0,total)/total)
-	var fee:=mini(gross,ceili(float(gross)*0.05))
+	var fee:=floori(float(gross)*0.05)
 	return {"gross":gross,"fee":fee,"paid":gross-fee,"refund":escrow-gross}
 
 static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int,min_maps: int) -> bool:

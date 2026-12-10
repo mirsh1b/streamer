@@ -14,13 +14,13 @@ func _initialize()->void:
 	assert(Terms.record(a,"3",50,2050,2,3))
 	assert(Terms.achieved(a,2050,3)==50)
 	var part:=Terms.settlement(a,50,false)
-	assert(part["paid"]==4 and part["fee"]==1 and part["refund"]==5)
+	assert(part["paid"]==5 and part["fee"]==0 and part["refund"]==5)
 	assert(Terms.record(a,"4",50,2100,21,3))
 	assert(a["ready_day"]==21)
 	assert(not Terms.record(a,"5",25,2125,21,3))
 	assert(not Terms.record(a,"6",25,2125,22,3))
 	var paid:=Terms.settlement(a,100,true)
-	assert(paid["paid"]==9 and paid["fee"]==1 and paid["refund"]==0)
+	assert(paid["paid"]==10 and paid["fee"]==0 and paid["refund"]==0)
 	assert(Terms.settlement(a,100,true,true)["refund"]==10)
 	var legacy:={"start":650,"target":750,"escrow":36}
 	assert(Terms.settlement(legacy,50,false)["refund"]==18)
@@ -50,5 +50,6 @@ func _initialize()->void:
 		for n in range(101):
 			var x:=Terms.settlement({"start":650,"target":750,"escrow":cost},n,false)
 			assert(x["paid"]+x["fee"]+x["refund"]==cost)
+			assert(int(x["fee"])*20<=int(x["gross"]))
 	print("PASS: seven tariffs, cross-tier/deboost, match-only progress, duplicate result guard, deadline, partial/legacy settlement, 20200 escrow checks")
 	quit()

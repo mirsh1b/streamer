@@ -20,7 +20,7 @@ func _initialize()->void:
 	s=JSON.parse_string(JSON.stringify(s))
 	assert(W.profile(s,"npc_1")["earned"]==107)
 	W.note_customer(s,"client","npc_1",1,"COMPLETED")
-	assert(W.customer(s,"client")["next_day"]==22 and W.repeat_interest(W.customer(s,"client"))==45)
+	assert(W.customer(s,"client")["next_day"]==22 and W.repeat_interest(W.customer(s,"client"))==60)
 	W.note_customer(s,"client","npc_1",30,"COMPLETED")
 	assert(W.customer(s,"client")["repeat_worker"]==1 and W.customer(s,"client")["repeated"]==1)
 	W.note_customer(s,"client","npc_1",60,"BANNED")

@@ -132,6 +132,22 @@ static func _invalid_post_reason(c: Dictionary,row: Dictionary,day: int) -> Stri
 	if int(a["data"]["elo"])!=int(row["start"]): return "ACCOUNT_CHANGED"
 	return ""
 
+# A customer may continue playing while looking for an executor. Keep the
+# original target and search deadline; never silently increase a human budget.
+static func reprice_post(c: Dictionary,id: String,day: int) -> bool:
+	var s:=state(c)
+	var row: Dictionary=s["posted"].get(id,{})
+	if row.is_empty() or _invalid_post_reason(c,row,day)!="ACCOUNT_CHANGED": return false
+	var client:=str(row["client"])
+	var a:=Trade.find(c,client,str(row["uid"]))
+	var start:=int(a["data"]["elo"])
+	var target:=int(row["target"])
+	if (row["kind"]=="BOOST" and start>=target) or (row["kind"]=="DEBOOST" and start<=target) or absi(target-start)>1000: return false
+	var base:=price(start,target)
+	var cost:=Policy.quote(base,int(row.get("budget_percent",100)))
+	if client=="you" and cost>int(row["escrow"]): return false
+	return Ledger.resize(s,Wallet.wallet(c,client),id,start,base,cost,int(Market.funds(c,client)["available"]))
+
 static func _valid_post(c: Dictionary,row: Dictionary,day: int) -> bool:
 	return _invalid_post_reason(c,row,day).is_empty()
 
@@ -747,7 +763,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	if not familiar and (not worker_allowed(c,p,day) or not parties.compatible(lead,p,bond) or not parties.compatible(p,lead,reverse)): return false
 	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
 	var available:=int(Market.funds(c,helper)["available"])
-	var chance:=clampi(trust-(25 if available>=250 else 5),10,85) if familiar else clampi(20+floori(float(rating(s,executor))/5.0)-(10 if available>=250 else 0),10,40)
+	var chance:=clampi(trust+(15 if professional_bond else 0)-(25 if available>=250 else 5),10,85) if familiar else clampi(20+floori(float(rating(s,executor))/5.0)-(10 if available>=250 else 0),10,40)
 	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<chance
 
 static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array) -> String:
@@ -764,7 +780,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 	var established:=false
 	for id in partners:
 		if Work.affinity(partners,str(id))>0.0: established=true; break
-	if posmod(hash(str(offer["id"])+"/duo"),100)>=(60 if established else 30): return ""
+	if posmod(hash(str(offer["id"])+"/duo"),100)>=(75 if established else 30): return ""
 	if not partners.is_empty():
 		var preferred:=workers.filter(func(w):return Work.affinity(partners,str(w["id"]))>0.0)
 		preferred.sort_custom(func(a,b):return Work.affinity(partners,str(a["id"]))>Work.affinity(partners,str(b["id"])) if Work.affinity(partners,str(a["id"]))!=Work.affinity(partners,str(b["id"])) else str(a["id"])<str(b["id"]))
@@ -965,6 +981,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	# Release stale or expired orders even if the worker market is saturated.
 	for id in s["posted"].keys():
 		var reason:=_invalid_post_reason(c,s["posted"][id],day)
+		if reason=="ACCOUNT_CHANGED" and reprice_post(c,str(id),day): continue
 		if not reason.is_empty(): refund_post(c,str(id),day,reason)
 	s["posted_initialized"]=true
 	var posted_today:=0
@@ -1007,5 +1024,5 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 
 static func _bid(worker: Dictionary,job: Dictionary) -> float:
 	var score:=Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),price(int(job["start"]),int(job["target"])),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
-	var loyal:=35.0 if str(job.get("preferred_worker",""))==str(worker.get("id","")) and not str(worker.get("id","")).is_empty() else 0.0
+	var loyal:=55.0 if str(job.get("preferred_worker",""))==str(worker.get("id","")) and not str(worker.get("id","")).is_empty() else 0.0
 	return maxf(0.0,score+loyal+Work.affinity(worker.get("customers",{}),str(job.get("client","")))) if score>=0 else score

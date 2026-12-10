@@ -95,7 +95,7 @@ static func resolve_lot(c: Dictionary, lot: String) -> String:
 	return ""
 
 static func fee(price: int) -> int:
-	return ceili(float(price)*FEE_PERCENT/100.0)
+	return floori(float(maxi(0,price))*FEE_PERCENT/100.0)
 
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
 	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false

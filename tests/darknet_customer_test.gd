@@ -147,7 +147,7 @@ func _initialize()->void:
 	for p in c["faceit_players"]:
 		p["elo"]=1000
 		p["skill"]=40.0
-	for day in range(1,183,7):
+	for day in range(1,731,7):
 		for p in c["faceit_players"]:
 			if not Service.worker_allowed(c,p,day): continue
 			var profile:=Service.public_worker(c,p,1000)
