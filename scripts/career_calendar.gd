@@ -59,6 +59,18 @@ static func date_text(day: int) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(EPOCH + (maxi(1, day) - 1) * 86400)
 	return "%02d.%02d.%04d" % [int(d["day"]), int(d["month"]), int(d["year"])]
 
+# A display-only weekday: raw timestamps remain compatible with old saves,
+# history and any code that parses the existing date/time format.
+static func weekday_text(day: int, language: String = "en") -> String:
+	var names := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+	return names[posmod(maxi(1,day)-1,7)]
+
+static func display_date(day: int, language: String = "en") -> String:
+	return weekday_text(day,language)+" · "+date_text(day)
+
+static func display_stamp(c: Dictionary, language: String = "en") -> String:
+	return display_date(int(c.get("day",1)),language)+"  "+clock_text(int(state(c)["minute"]))
+
 static func stamp(c: Dictionary) -> String:
 	return "%s  %s" % [date_text(int(c.get("day", 1))), clock_text(int(state(c)["minute"]))]
 

@@ -133,7 +133,7 @@ static func career_hero(ui, root: Control) -> void:
 	var card := Design.column(strip,1.0)
 	card.add_theme_constant_override("separation", 3)
 	card.name = "CyberToday"
-	var clock: Label = ui._label(Clock.stamp(c),11,Design.MUTED,false)
+	var clock: Label = ui._label(Clock.display_stamp(c,ui.ui_language),11,Design.MUTED,false)
 	clock.name = "CyberTodayStamp"
 	card.add_child(clock)
 	var calendar := Clock.state(c)
@@ -208,7 +208,7 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 		if int(p["dm_minutes"]) > 0: items.append("DM · %d min" % int(p["dm_minutes"]))
 		if int(p["aim_duels"]) > 0: items.append("AIM Hub ×%d" % int(p["aim_duels"]))
 		if items.is_empty(): items.append(hub_text(ui,"Free day","Свободный день"))
-		var title_text := Clock.date_text(day + offset) + "\n" + " · ".join(items)
+		var title_text := Clock.display_date(day + offset,ui.ui_language) + "\n" + " · ".join(items)
 		var edit: Button = ui._button(title_text, Callable(ui,"_select_planner_day").bind(day + offset), false)
 		edit.name = "CareerHubPlanDay%d" % offset
 		edit.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -269,7 +269,7 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 			b.disabled = not in_month or cell_day < day
 			if in_month and cell_day >= day:
 				var plan := Planner.plan(c,cell_day)
-				b.tooltip_text = Clock.date_text(cell_day) + " · FACEIT ×%d · %s ×%d" % [int(plan["matches"]),ui._t("TRAINING"),plan["training"].size()]
+				b.tooltip_text = Clock.display_date(cell_day,ui.ui_language) + " · FACEIT ×%d · %s ×%d" % [int(plan["matches"]),ui._t("TRAINING"),plan["training"].size()]
 				if cell_day != day and Planner.state(c)["dates"].has(str(cell_day)):
 					b.add_theme_color_override("font_color",Design.CYAN)
 			row.add_child(b)
@@ -393,7 +393,7 @@ static func phase(ui, parent: Control) -> void:
 static func today(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var calendar := Clock.state(c)
-	var card := Design.accent_card(ui,parent,"TODAY",Clock.stamp(c))
+	var card := Design.accent_card(ui,parent,"TODAY",Clock.display_stamp(c,ui.ui_language))
 	card.name = "CyberToday"
 	card.get_child(1).name = "CyberTodayStamp"
 	Design.meter(ui,card,"ENERGY",float(calendar["energy"]),Design.CYAN)
@@ -443,7 +443,7 @@ static func refresh_clock(ui) -> void:
 	var c: Dictionary = ui.career
 	var calendar := Clock.state(c)
 	var stamp := card.find_child("CyberTodayStamp",true,false) as Label
-	stamp.text = Clock.stamp(c)
+	stamp.text = Clock.display_stamp(c,ui.ui_language)
 	_meter_value(card,"CyberTodayEnergy",float(calendar["energy"]))
 	_meter_value(card,"CyberTodayFatigue",float(FormModel.ensure(c)["fatigue"]))
 	var recovery := card.find_child("CyberTodayRecovery",true,false) as Label

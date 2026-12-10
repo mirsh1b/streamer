@@ -3717,7 +3717,7 @@ func _refresh_clock() -> void:
 	if is_instance_valid(mail_nav):
 		mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
 	if is_instance_valid(calendar_status_label):
-		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
@@ -3760,7 +3760,7 @@ func _refresh_sleep_progress_ui() -> void:
 	var minute := int(s["minute"])
 	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING)
 	if is_instance_valid(calendar_status_label):
-		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
@@ -3969,7 +3969,7 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> 
 		if not global_clock_status.has_theme_color_override("font_color") or global_clock_status.get_theme_color("font_color")!=status_color:
 			global_clock_status.add_theme_color_override("font_color",status_color)
 		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
-		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
+		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.display_date(int(career["day"]),ui_language), Calendar.clock_text(minute), status]
 
 
 func _refresh_time_controls() -> void:
@@ -4446,7 +4446,7 @@ func _refresh_planner_controls() -> void:
 			elif not planner_step_name.is_empty():
 				status.text += " · " + _t(planner_step_name)
 		elif planner_days > 0:
-			status.text = ("%s → %s · Ожидание запуска" if ru else "%s → %s · Waiting to start") % [Calendar.date_text(day),Calendar.date_text(day+planner_days)]
+			status.text = ("%s → %s · Ожидание запуска" if ru else "%s → %s · Waiting to start") % [Calendar.display_date(day,ui_language),Calendar.display_date(day+planner_days,ui_language)]
 		else:
 			status.text = "Выбери количество дней. Время на паузе." if ru and not clock_running else ("Choose days. Time is paused." if not ru and not clock_running else ("Выбери дни или поставь часы на паузу." if ru else "Choose days or pause the clock."))
 	if is_instance_valid(start):
@@ -4657,7 +4657,7 @@ func _build_calendar() -> void:
 	for i in range(7):
 		var day := week_start + i
 		var tile := _card(grid, ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], "", 110)
-		var day_button := _button(Calendar.date_text(day),Callable(self,"_select_planner_day").bind(day),day==maxi(int(career["day"]),planner_day))
+		var day_button := _button(Calendar.display_date(day,ui_language),Callable(self,"_select_planner_day").bind(day),day==maxi(int(career["day"]),planner_day))
 		day_button.disabled = match_busy or activity_busy or day<int(career["day"])
 		tile.add_child(day_button)
 		var events := PackedStringArray()
