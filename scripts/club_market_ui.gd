@@ -70,9 +70,21 @@ static func build(ui) -> void:
 	if int(b["cash"])<0:
 		ui._career_line(info,"FINANCIAL DEFICIT — new signings blocked.",true)
 	var projected: int=int(Market.SPONSOR[int(b["tier"])])-int(Market.OPERATIONS[int(b["tier"])])-Market.wage_bill(c,tag)
-	ui._career_line(info,ui._t("Projected 7-day operating balance: $%d (excluding transfers and prizes)")%(projected*7))
-	ui._career_line(info,ui._t("SPONSORS $%d · PRIZES $%d · WAGES PAID $%d · OPERATIONS $%d")%[b["sponsor"],b["prizes"],b["wages"],b["operations"]])
-	ui._career_line(info,ui._t("TRANSFER IN $%d · TRANSFER OUT $%d · BONUSES $%d")%[b["transfer_in"],b["transfer_out"],b["bonuses"]])
+	Design.metric(ui,metrics,_loc(ui,"7-DAY FORECAST","ПРОГНОЗ НА 7 ДНЕЙ"),"$%d"%(projected*7),Design.GREEN if projected>=0 else Design.RED)
+	var note: Label=ui._label(_loc(ui,"Operating forecast excludes transfers and prizes.","Прогноз не учитывает трансферы и призовые."),12,Design.MUTED,false)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(note)
+	var ledger := Design.accent_card(ui,finances,_loc(ui,"CLUB LEDGER","ФИНАНСЫ КЛУБА"),"",Design.CYAN)
+	ledger.name="MarketFinanceLedger"
+	var income := Design.row(ledger,true,5)
+	Design.metric(ui,income,_loc(ui,"SPONSORS","СПОНСОРЫ"),"$%d"%int(b["sponsor"]),Design.GREEN)
+	Design.metric(ui,income,_loc(ui,"PRIZES","ПРИЗОВЫЕ"),"$%d"%int(b["prizes"]),Design.GREEN)
+	Design.metric(ui,income,_loc(ui,"TRANSFER IN","ПРОДАЖИ"),"$%d"%int(b["transfer_in"]),Design.GREEN)
+	var expenses := Design.row(ledger,true,5)
+	Design.metric(ui,expenses,_loc(ui,"WAGES PAID","ЗАРПЛАТЫ"),"$%d"%int(b["wages"]),Design.GOLD)
+	Design.metric(ui,expenses,_loc(ui,"OPERATIONS","ОПЕРАЦИОННЫЕ"),"$%d"%int(b["operations"]),Design.GOLD)
+	Design.metric(ui,expenses,_loc(ui,"TRANSFER OUT","ПОКУПКИ"),"$%d"%int(b["transfer_out"]),Design.GOLD)
+	ui._career_line(ledger,ui._t("BONUSES $%d")%int(b["bonuses"]))
 	var roster := Design.accent_card(ui,squad,str(Pro.team(tag)["name"]),_loc(ui,"Players and contracts","Игроки и контракты"))
 	var roster_rows := Layout.bounded_list(roster,240,"MarketRosterList")
 	var starters := {}

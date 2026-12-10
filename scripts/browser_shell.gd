@@ -5,6 +5,7 @@ const GameBrand = preload("res://scripts/game_brand.gd")
 # A local browser shell: no external web requests, no duplicate simulations.
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const SiteArt = preload("res://scripts/browser_site_art.gd")
 const SITES := {
 	"home": ["OVERVIEW", "Карьера", "Career"],
 	"faceit": ["FACEIT", "FACEIT", "FACEIT"],
@@ -196,12 +197,12 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	for group in SITE_GROUPS:
 		for id in group[2]:
 			if SITES.has(id) and not keys.has(id):
-				popup.add_item(tr_ui(str(group[0]),str(group[1]))+" · "+_title(id),keys.size())
+				popup.add_icon_item(SiteArt.icon(str(id)),tr_ui(str(group[0]),str(group[1]))+" · "+_title(id),keys.size())
 				keys.append(id)
 	# Future sites remain reachable even if uncategorized.
 	for id in SITES:
 		if not keys.has(id):
-			popup.add_item(_title(id),keys.size())
+			popup.add_icon_item(SiteArt.icon(str(id)),_title(id),keys.size())
 			keys.append(id)
 	popup.id_pressed.connect(func(i: int):
 		if i==RESTORE_ALL_ID:
@@ -395,6 +396,13 @@ func _refresh_manager() -> void:
 		var pinned: bool = state["pinned"].has(id)
 		var row := HBoxContainer.new()
 		_manager_rows.add_child(row)
+		var emblem := TextureRect.new()
+		emblem.texture=SiteArt.icon(id)
+		emblem.custom_minimum_size=Vector2(24,24)
+		emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.add_child(emblem)
 		var label := Label.new()
 		label.text = _title(id)+( " · "+tr_ui("скрыта","hidden") if not visible.has(id) else "")
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -738,7 +746,7 @@ func _update(force: bool = false) -> void:
 		hidden_menu.clear()
 		for id in state["order"]:
 			if not visible_order.has(id):
-				hidden_menu.add_item(_title(id),_overflow_sites.size())
+				hidden_menu.add_icon_item(SiteArt.icon(str(id)),_title(id),_overflow_sites.size())
 				_overflow_sites.append(id)
 		if not _overflow_sites.is_empty():
 			hidden_menu.add_separator()
@@ -757,8 +765,8 @@ func _update(force: bool = false) -> void:
 			button.custom_minimum_size = Vector2(174,34)
 			button.clip_text = true
 			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else Art.nav_icon(str(SITES[id][0]))
-			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 16)
+			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
+			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 20)
 			if site==id:
 				var accent := Color("#ff782f") if id in ["faceit","cs-updates"] else (Color("#b9f447") if id=="skins" else (Color("#ba96ff") if id in ["aim","cybershoke","messages"] else Color("#65d9e3")))
 				var selected_style := SharedUI.surface(PANEL,accent,6)
