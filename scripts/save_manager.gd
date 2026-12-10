@@ -115,6 +115,11 @@ func load_career() -> Dictionary:
 				return {}
 	var restored := _with_defaults(parsed)
 	var services=load("res://scripts/darknet_service.gd")
+	if services!=null and services.has_legacy_loan_profiles(restored):
+		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak"):
+			push_error("Cannot protect original career before loan profile migration: "+save_path)
+			return {}
+		services.repair_legacy_loan_profiles(restored)
 	if services!=null and services.has_removed_services(restored):
 		if not _backup_before_migration(save_path,".pre_boost_only.bak"):
 			push_error("Cannot protect original career before DARKNET migration: "+save_path)

@@ -525,6 +525,18 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 	if p.is_empty():
 		return {}
 	var view := p.duplicate()
+	# The physical owner supplies ability and condition; the selected account
+	# supplies all public FACEIT counters and social data, including aliases.
+	for key in ACCOUNT_KEYS:
+		view.erase(key)
+	for key in ["faceit_account_payload","faceit_result_totals","faceit_detailed_stats","faceit_account_uid","faceit_avatar_seed","faceit_avatar_choice","faceit_avatar_portrait"]:
+		view.erase(key)
+	var payload: Dictionary=record.get("faceit_account_payload",{})
+	for key in ACCOUNT_KEYS:
+		if payload.has(key): view[key]=payload[key]
+		if record.has(key): view[key]=record[key]
+	for key in ["faceit_account_payload","faceit_result_totals","faceit_detailed_stats","account_uid","avatar_seed","avatar_choice","avatar_portrait"]:
+		if record.has(key): view[key]=record[key]
 	for key in ["id", "name", "elo", "matches", "history"]:
 		view[key] = record[key]
 	view["account_created"] = record["created"]

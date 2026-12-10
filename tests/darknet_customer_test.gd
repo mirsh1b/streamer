@@ -2,6 +2,7 @@ extends SceneTree
 const Service=preload("res://scripts/darknet_service.gd")
 const Trade=preload("res://scripts/darknet_trade.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
+const Fans=preload("res://scripts/faceit_followers.gd")
 func _persist(_c: Dictionary)->bool: return true
 func _reject(_c: Dictionary)->bool: return false
 func fixture()->Dictionary:
@@ -17,6 +18,9 @@ func fixture()->Dictionary:
 func _initialize()->void:
 	var c:=fixture()
 	var uid:=Trade.slot_uid(c,"you","main")
+	c["faceit_social"]={"friends":["npc_1300"],"friendship_v2":true,"blocked":["npc_1399"]}
+	assert(Fans.set_follow(c,"you:main","npc_1300",true,1))
+	assert(Fans.set_follow(c,"npc_1300","you:main",true,1))
 	var initial:=JSON.stringify(c)
 	assert(not Service.customer_action(c,"post",uid,750,_reject))
 	assert(JSON.stringify(c)==initial)
@@ -42,6 +46,17 @@ func _initialize()->void:
 	assert(int(active["escrow"])<=int(offer["escrow"]))
 	var record:=Accounts.alias_record(c,str(active["slot"]))
 	assert(record["locked"] and record["account_uid"]==uid)
+	assert(record["faceit_account_payload"]["faceit_social"]["friends"]==["npc_1300"])
+	assert(Fans.count(c,str(active["slot"]))==1 and Fans.count(c,"you:main")==0)
+	var profile:=Accounts.npc_profile(c,str(active["slot"]))
+	assert(profile["faceit_social"]["friends"]==["npc_1300"] and profile["skill"]==85.0)
+	# Recreate a pre-migration save and validate one-time recovery.
+	active.erase("account_profile_v2")
+	Fans.move_account(c,str(active["slot"]),"you:main")
+	assert(Service.has_legacy_loan_profiles(c))
+	Service.repair_legacy_loan_profiles(c)
+	Service.repair_legacy_loan_profiles(c)
+	assert(not Service.has_legacy_loan_profiles(c) and Fans.count(c,str(active["slot"]))==1)
 	for i in range(4):
 		record["elo"]+=25
 		record["matches"]+=1
@@ -53,6 +68,8 @@ func _initialize()->void:
 	assert(Service.close_npc(c,executor,1))
 	assert(Trade.slot_uid(c,"you","main")==uid and c["elo"]==750 and c["matches"]==4)
 	assert(c["skill"]==35.0 and Trade.person(c,executor)["elo"]==3000)
+	assert(c["faceit_social"]["friends"]==["npc_1300"] and c["faceit_social"]["blocked"]==["npc_1399"])
+	assert(Fans.count(c,"you:main")==1 and Fans.follows(c,"npc_1300","you:main"))
 	assert(c["skin_market"]["npc"][executor]["balance"]==100+int(active["escrow"])-Trade.fee(int(active["escrow"])))
 	assert(c["pro_career"]["balance"]==200-int(active["escrow"]) and Service.state(c)["npc_fees"]==Trade.fee(int(active["escrow"])))
 	assert(not Service.close_npc(c,executor,1))

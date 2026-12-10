@@ -534,6 +534,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	active["flexible"]=flexible
 	active["estimated_maps"]=Policy.estimated_maps(offer,int(Accounts.primary(c,"elo",650)))
 	active["scheduled_maps"]=bid_capacity(player_capacity(c,day),day,int(active["deadline"]))
+	active["account_profile_v2"]=true
 	s["active"]=active
 	return true
 
@@ -919,6 +920,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)
+	active["account_profile_v2"]=true
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
 	if not helper.is_empty(): s["npc_helpers"][helper]=executor
@@ -1020,6 +1022,65 @@ static func assign_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 # Daily market clearing, bounded independently of frame speed and UI visits.
 # Matches are not generated here: the existing NPC ranked queue uses the loan.
 # Refund retired services without rewriting accounts or match history.
+# Old loans used owner/slot follower keys. Migrate only when the old
+# account slot is demonstrably vacant; never steal another account's data.
+static func has_legacy_loan_profiles(c: Dictionary) -> bool:
+	var s: Dictionary=c.get("darknet_service",{})
+	var human: Dictionary=s.get("active",{})
+	if not human.is_empty() and not bool(human.get("account_profile_v2",false)): return true
+	for row in s.get("npc_active",{}).values():
+		if not bool(row.get("account_profile_v2",false)): return true
+	return false
+
+static func repair_legacy_loan_profiles(c: Dictionary) -> void:
+	var s:=state(c)
+	var ac:=Accounts.state(c)
+	var followers=load("res://scripts/faceit_followers.gd")
+	var human: Dictionary=s["active"]
+	if not human.is_empty() and not bool(human.get("account_profile_v2",false)):
+		var slot:=str(human.get("slot",""))
+		var client:=str(human.get("client",""))
+		var original:=Trade.person(c,client)
+		var account: Dictionary=ac["own"].get(slot,{})
+		if not account.is_empty() and str(account.get("account_uid",""))==str(human.get("uid","")) and not original.is_empty() and bool(original.get("faceit_no_account",false)):
+			followers.move_account(c,client,"you:"+slot)
+			if not account.has("avatar_seed"):
+				account["avatar_seed"]=str(original.get("faceit_avatar_seed",client))
+				account["avatar_choice"]=int(original.get("faceit_avatar_choice",-1))
+			var data: Dictionary=c if slot==str(ac["active"]) else account["data"]
+			var social: Dictionary=data.get("faceit_social",{})
+			if social.is_empty() or (social.size()==1 and social.get("friends",[]).is_empty()):
+				var payload: Dictionary={"slot":client,"data":{"faceit_social":social}}
+				if original.get("faceit_social") is Dictionary:
+					payload["data"]["faceit_social"]=original["faceit_social"].duplicate(true)
+				else: Trade._ensure_social(c,client,payload)
+				data["faceit_social"]=payload["data"]["faceit_social"]
+		human["account_profile_v2"]=true
+	for row in s["npc_active"].values():
+		if bool(row.get("account_profile_v2",false)): continue
+		var slot:=str(row.get("slot",""))
+		var client:=str(row.get("client",""))
+		var account: Dictionary=ac["npc"].get(slot,{})
+		if not account.is_empty() and str(account.get("account_uid",""))==str(row.get("uid","")):
+			if client=="you":
+				var previous:=str(row.get("return_slot",""))
+				if not previous.is_empty() and not ac["own"].has(previous):
+					followers.move_account(c,"you:"+previous,slot)
+					var meta: Dictionary=row.get("return_meta",{})
+					if not account.has("avatar_seed"):
+						account["avatar_seed"]=str(meta.get("avatar_seed","you:"+str(c.get("player_name","ROOKIE"))+":"+previous))
+						account["avatar_choice"]=int(meta.get("avatar_choice",-1))
+						var portraits=load("res://scripts/player_portraits.gd")
+						account["avatar_portrait"]=int(meta.get("avatar_portrait",portraits.choice(c) if int(account["avatar_choice"])<0 else -1))
+			else:
+				var original:=Trade.person(c,client)
+				if not original.is_empty() and bool(original.get("faceit_no_account",false)):
+					followers.move_account(c,client,slot)
+					if not account.has("avatar_seed"):
+						account["avatar_seed"]=str(original.get("faceit_avatar_seed",client))
+						account["avatar_choice"]=int(original.get("faceit_avatar_choice",-1))
+		row["account_profile_v2"]=true
+
 static func has_removed_services(c: Dictionary) -> bool:
 	var s: Dictionary=c.get("darknet_service",{})
 	var human: Dictionary=s.get("active",{})
