@@ -56,6 +56,9 @@ func _run() -> void:
 	var weapon_picker := body.find_child("DMWeapon",true,false) as OptionButton
 	var weapon_preview := body.find_child("DMWeaponPreview",true,false) as TextureRect
 	assert(weapon_preview!=null and weapon_preview.texture!=null)
+	assert(weapon_preview.custom_minimum_size.y>=118)
+	var lighting := body.find_child("DMWeaponGlow",true,false) as TextureRect
+	assert(lighting!=null and lighting.texture!=null)
 	var first_weapon := weapon_picker.selected
 	var first_art := weapon_preview.texture
 	for w in range(DM.WEAPONS.size()):
@@ -65,6 +68,7 @@ func _run() -> void:
 		assert(weapon_picker.get_item_icon(w)!=null and weapon_picker.get_item_icon(w).get_size()==Vector2(56,28))
 		assert((body.find_child("DMWeaponName",true,false) as Label).text==DM.WEAPONS[w])
 		assert(not (body.find_child("DMWeaponCategory",true,false) as Label).text.is_empty())
+		assert(lighting.texture==preload("res://scripts/dm_loadout_art.gd").glow(str(DM.WEAPONS[w])))
 		if w!=first_weapon: assert(weapon_preview.texture!=first_art)
 	weapon_picker.select(first_weapon)
 	weapon_picker.item_selected.emit(first_weapon)
