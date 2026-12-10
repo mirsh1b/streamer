@@ -10,6 +10,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_button_hints()
 	_test_native_control_finish()
+	_test_native_icon_geometry()
 	var saves := root.get_node("SaveManager")
 	var folder := "user://menu_test_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory", folder)
@@ -232,6 +233,23 @@ func _test_native_control_finish() -> void:
 		assert(theme.get_stylebox("title_button_normal","Tree")!=header)
 		assert(theme.get_stylebox("title_button_normal","Tree").get_minimum_size()==margin)
 	print("PASS: native control finish preserves header metrics and workspace accents")
+
+func _test_native_icon_geometry() -> void:
+	var original := ThemeDB.get_default_theme()
+	for accent in [Color("#8cb3d7"),Color("#ff641d"),Color("#ff922f"),Color("#b39aff"),Color("#ff514b"),Color("#b9f447")]:
+		var theme := Theme.new()
+		UI.apply_control_skin(theme,Color("#171e27"),Color("#2a3746"),Color("#3b4858"),accent,Color("#e9edf2"),Color("#a4b1bf"))
+		for kind in ["CheckBox","CheckButton","PopupMenu","Tree","OptionButton","TabBar","TabContainer","SpinBox"]:
+			var expected: int = {"CheckBox":8,"CheckButton":8,"PopupMenu":8,"Tree":5,"OptionButton":1,"TabBar":4,"TabContainer":4,"SpinBox":8}[kind]
+			assert(theme.get_icon_list(kind).size()==expected,"Incomplete themed icons: "+kind)
+			for key in theme.get_icon_list(kind):
+				assert(original.has_icon(key,kind))
+				assert(theme.get_icon(key,kind)!=null)
+				assert(theme.get_icon(key,kind).get_size()==original.get_icon(key,kind).get_size())
+		var checked := theme.get_icon("checked","CheckBox")
+		UI.apply_control_skin(theme,Color("#171e27"),Color("#2a3746"),Color("#3b4858"),accent,Color("#e9edf2"),Color("#a4b1bf"))
+		assert(theme.get_icon("checked","CheckBox")==checked,"Native textures must be reused")
+	print("PASS: native icons preserve dimensions in six palettes")
 
 func _press_named(parent: Node, name: String) -> void:
 	var button := parent.find_child(name,true,false) as Button

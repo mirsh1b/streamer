@@ -1,4 +1,5 @@
 extends RefCounted
+const NativeIcons = preload("res://scripts/ui_native_icons.gd")
 
 # Paint the native controls without changing their layout metrics. A theme can
 # be rebuilt for another workspace, so never mutate the inherited StyleBoxes.
@@ -61,3 +62,4 @@ static func polish(theme: Theme, bg: Color, raised: Color, edge: Color, accent: 
 	tip.content_margin_top = 6
 	tip.content_margin_bottom = 6
 	theme.set_color("font_color","TooltipLabel",text)
+	NativeIcons.apply(theme,bg,raised,edge,accent,text,muted)
