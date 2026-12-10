@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 859,
+  "count": 909,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -5161,6 +5161,606 @@
       "name": "FURIOUSSS",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "bc1b08ff29a149064d5a474489b66d28b9d63ba8"
+    },
+    {
+      "id": "npc_900155",
+      "name": "TundraDash",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "da6c8b3d4badf4e253d0a921561fba370585f87c",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 28
+    },
+    {
+      "id": "npc_900157",
+      "name": "LynxWick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "8bed9886e34b486b3a719e8fb38e07966b52f8b8",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 46
+    },
+    {
+      "id": "npc_900158",
+      "name": "HazeLatch",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "53ab8edce2855631cedcfef21342d148ca70337d",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 6
+    },
+    {
+      "id": "npc_900159",
+      "name": "DuneThread",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1bc919605156efaa4ddcf28786373904d1ffee97",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 25
+    },
+    {
+      "id": "npc_900162",
+      "name": "RavenStep",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b2c6b85cbea2a27a2883475cf2326a958a7e8925",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 7
+    },
+    {
+      "id": "npc_900163",
+      "name": "SaffronBeam",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "75e0456f02e6063212e995db902f3cae9a0a9294",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 32
+    },
+    {
+      "id": "npc_900165",
+      "name": "BramblePry",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a13c30abb2201985ce9b711b018f411e51dc23a3",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 23
+    },
+    {
+      "id": "npc_900166",
+      "name": "ClayWire",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "fea960f210a5ee7c7366ee6a3367b88067713e29",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 42
+    },
+    {
+      "id": "npc_900171",
+      "name": "AlderTempo",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "83c00c3b1af147942de6cc90111772cbb8422c92",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 44
+    },
+    {
+      "id": "npc_900174",
+      "name": "CrescentKnot",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9546b86def0015743eb3bff2a5ba19ce7e066cef",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 50
+    },
+    {
+      "id": "npc_900177",
+      "name": "FallowSway",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "ec481ce3d5225b53c51311144a9dcd687caa2a37",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 14
+    },
+    {
+      "id": "npc_900178",
+      "name": "FlintDrift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d716b2193d0fb73e8a4ead147790a4cdc458e0eb",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 12
+    },
+    {
+      "id": "npc_900179",
+      "name": "MarblePulse",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e6398749f1b0f43abeb331ef6dfec2799c9f01f4",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 34
+    },
+    {
+      "id": "npc_900180",
+      "name": "RookSkein",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "ef1c6cc3ec5167429248d54cb9a9b86c39650e7e",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 31
+    },
+    {
+      "id": "npc_900181",
+      "name": "EmberRidge",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "86815febe50565429f25eee87c9584a675916b79",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 4
+    },
+    {
+      "id": "npc_900183",
+      "name": "PloverShift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "52a8a35b0c1858589237da09017fc622d5323c1c",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 37
+    },
+    {
+      "id": "npc_900185",
+      "name": "PineTrace",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bba197fc9c40b01487d777884010b7d26968c9a1",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 35
+    },
+    {
+      "id": "npc_900186",
+      "name": "SparrowHush",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e839ef8ecfa031f9fd68b27dc44a6f31bbb3f417",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 9
+    },
+    {
+      "id": "npc_900188",
+      "name": "HollowCrate",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "627119b6fb14457f3107b0e9646f4a02cd806f99",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 38
+    },
+    {
+      "id": "npc_900192",
+      "name": "SlateTurn",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "01292615c34a08d62cc7ebfb6a9b15d5353cffa6",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 47
+    },
+    {
+      "id": "npc_900195",
+      "name": "DuskTap",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3d7b1360e83b6c5c14d59fe0ae69e06ba7bd8479",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 16
+    },
+    {
+      "id": "npc_900198",
+      "name": "SiltWick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bed29e808edd971e29cef0a6134b7b9f75ef6660",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 29
+    },
+    {
+      "id": "npc_900199",
+      "name": "OtterLatch",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "16a7617d4d732d22c5b861247cab9c5d151da193",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 8
+    },
+    {
+      "id": "npc_900200",
+      "name": "FrostThread",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4567cee7a1da8f20b2bd40fd9ca31fb5acc12eac",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 33
+    },
+    {
+      "id": "npc_900202",
+      "name": "ThistleRift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c2176e59055cdc33c6aef9d55f593a6e8c635c81",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 11
+    },
+    {
+      "id": "npc_900204",
+      "name": "MossBeam",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "671c0cf08b30434ec154daee76ec64bcf415e2ae",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 10
+    },
+    {
+      "id": "npc_900205",
+      "name": "CobaltFlick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "ec8c39921786c9ccfd1c808bd5efedc8000c5ffe",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 41
+    },
+    {
+      "id": "npc_900206",
+      "name": "JuniperPry",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b8197b313bc988d6eb4dbd94eec3f88ea8b9e2dc",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 5
+    },
+    {
+      "id": "npc_900207",
+      "name": "SatinWire",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "019decf974f577ecd9a0a972a846cd517cbb8c03",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 39
+    },
+    {
+      "id": "npc_900209",
+      "name": "WrenArc",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a3c71555b05e894599ca3fa442fbe9caaa007a43",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 19
+    },
+    {
+      "id": "npc_900210",
+      "name": "TundraPry",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d2eab107f88b81b240333ebbe96ba578f0ec5961",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 26
+    },
+    {
+      "id": "npc_900211",
+      "name": "FernWire",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "061352b3013e90c67ff30d937e2850b9f269f453",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 43
+    },
+    {
+      "id": "npc_900213",
+      "name": "HazeArc",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "35dcc38e2b48d1673f41ebb798d9a39522feab37",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 40
+    },
+    {
+      "id": "npc_900216",
+      "name": "CinderTempo",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "67aedb692e4b9ca27fb6a9c318a0811badb2390d",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 17
+    },
+    {
+      "id": "npc_900217",
+      "name": "RavenTakt",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d12274ee9d904708758e5efbfc2ad8361056becd",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 30
+    },
+    {
+      "id": "npc_900220",
+      "name": "BrambleChalk",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f55495f0ce1e219e4aede592660ad88299f03464",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 36
+    },
+    {
+      "id": "npc_900221",
+      "name": "ClayScope",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1ebd516eecb3627d9ddb953ae94dbe2192588935",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 49
+    },
+    {
+      "id": "npc_900222",
+      "name": "MartenSway",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b02a8cb7e72e5c314ba6c5d65924462eea3a32cf",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 48
+    },
+    {
+      "id": "npc_900226",
+      "name": "AlderRidge",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b7bacb239bd1526a5f966131fefced527875a49c",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 18
+    },
+    {
+      "id": "npc_900227",
+      "name": "MicaHold",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d1e3eb470b76b090cd52241904267222ca88c89a",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 24
+    },
+    {
+      "id": "npc_900229",
+      "name": "CrescentLoop",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e412194f14464131e81d65eaf391dfc8c45dfc79",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 20
+    },
+    {
+      "id": "npc_900231",
+      "name": "MapleHush",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9cc55b0a0f10488f7d541775478e13c24d81b819",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 1
+    },
+    {
+      "id": "npc_900237",
+      "name": "AshenTurn",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "204742548f68d129eba5a6ec2fd2e8b84a4c7a5d",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 3
+    },
+    {
+      "id": "npc_900238",
+      "name": "PloverMark",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bdadd4c37bcc27589ac508a0c021b8ee5359d9ec",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 13
+    },
+    {
+      "id": "npc_900242",
+      "name": "WillowPace",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "be7f6c8010ec587b0687425d0ff7eb40af18de9c",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 22
+    },
+    {
+      "id": "npc_900243",
+      "name": "HollowWick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1f47d23a795c8bf1dfbffc50c28e6de784492d5d",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 15
+    },
+    {
+      "id": "npc_900244",
+      "name": "LarchLatch",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2d61364e5602835ec5c033d2192dade13da8a436",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 2
+    },
+    {
+      "id": "npc_900247",
+      "name": "SlateRift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "857bd38d5f997e7268e0f61e82b4707fe093dcf9",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 21
+    },
+    {
+      "id": "npc_900250",
+      "name": "DuskFlick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2113076d2e1cea2a8c0ef1a0df88b6a0762184db",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 45
+    },
+    {
+      "id": "npc_900254",
+      "name": "OtterArc",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a7fe08dc0cfad3db3725034ccfca4aa0a857f568",
+      "size": [
+        192,
+        192
+      ],
+      "source_sheet": "fictional_roster_50_01",
+      "source_tile": 27
     }
   ]
 }

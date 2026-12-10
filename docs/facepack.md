@@ -18,3 +18,7 @@ Lore coverage: 396 individually sourced real-player and streamer biographies, 0 
 ## Bundled 2D portrait pack
 
 52 original AI illustrations are now included in `assets/facepack/` (256×256 WebP): 36 fictional NPCs and 16 priority pros/streamers. Public-figure portraits are artistic interpretations, not verified photo likenesses. See `assets/facepack/manifest.json` for the stable ID mapping. Existing user-supplied photo packs retain priority; the game needs no network to display the bundled artwork. Other NPCs retain their original fallback art.
+
+## Fictional roster portrait sheet 01
+
+Added 50 original fictional player portraits (192×192 WebP), matched by approximate apparent age and biography occupation/style rather than randomly assigned. Each crop is bound to an existing stable NPC ID; no gameplay stats, names, account IDs or biographies were changed. Per-entry dimensions and source tile are recorded in the manifest. Total bundled portraits after this batch: 909. User-provided facepack files still have priority. Godot 4.7.2 imported all 50 assets and decoded 50 unique textures in an isolated resource test. Full game integration is covered by the existing facepack validation workflow.
