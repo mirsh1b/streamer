@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AgeUI = preload("res://scripts/player_age_ui.gd")
 const ContractData = preload("res://scripts/career_contract_data.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
@@ -17,6 +18,7 @@ static func competition(ui, parent: Control, tag: String) -> void:
 		var row := HBoxContainer.new()
 		parent.add_child(row)
 		row.add_child(ui._profile_button(str(rival["id"]),str(rival["name"]),30))
+		AgeUI.chip(row,World.profile(c,str(rival["id"])),int(c.get("day",1)),ui.ui_language,Design.CYAN,11)
 		var label: Label = ui._label(ui._t("Score %.1f · Role %.1f · Form %.2f") % [rival["score"],rival["skill"],rival["form"]],12,ui.MUTED,false)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -87,6 +89,7 @@ static func build(ui) -> void:
 		var row := HBoxContainer.new()
 		roster_rows.add_child(row)
 		row.add_child(ui._profile_button(str(person["id"]),str(person["name"]),24))
+		AgeUI.chip(row,person,int(c.get("day",1)),ui.ui_language,Design.CYAN,11)
 		var label: Label=ui._label(ui._t("%s · %s · %.2f form · $%d/week · until day %d")%[ui._t("STARTER" if starters.has(person["id"]) else "RESERVE"),ui._t(str(deal["role"])),deal["form"],int(deal["daily"])*7,deal["end"]],12,ui.MUTED,false)
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -106,6 +109,7 @@ static func build(ui) -> void:
 		var row := HBoxContainer.new()
 		agent_rows.add_child(row)
 		row.add_child(ui._profile_button(str(person["id"]),str(person["name"]),28))
+		AgeUI.chip(row,person,int(c.get("day",1)),ui.ui_language,Design.CYAN,11)
 		var label: Label=ui._label(ui._t("%s · %d ELO · %.0f SKILL")%[ui._t(str(person["preferred_role"])),person["elo"],person["skill"]],12,ui.MUTED,false)
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
