@@ -1911,7 +1911,8 @@ func _build_role_negotiation(parent: Control) -> void:
 	choices.add_child(selection_hint)
 	var insist := CheckButton.new()
 	insist.name = "RoleInsist"
-	insist.text = _t("Insist on my requested role")
+	insist.text = "Настоять на своём" if ru else "Firmly defend my request"
+	insist.tooltip_text = "Не гарантирует роль или CT-позицию. Мастерство и общий план одинаково важны для всех; давление влияет на отношения." if ru else "Does not guarantee a role or CT position. Equal skill-based rules apply to everyone; pressure affects relationships."
 	insist.button_pressed = insist_role
 	insist.toggled.connect(_set_insist)
 	choices.add_child(insist)
@@ -1950,7 +1951,7 @@ func _build_role_negotiation(parent: Control) -> void:
 				if candidate["id"]==claimant:
 					names.append(("Ты" if ru else "You") if claimant=="you" else str(candidate["name"]))
 					break
-		var warning := _label(("%s · спор: %s" if ru else "%s · contested: %s") % [wanted,", ".join(names)],12,Color("#f0bf72"),true)
+		var warning := _label(("%s · претендуют: %s" if ru else "%s · claimants: %s") % [wanted,", ".join(names)],12,Color("#f0bf72"),true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lineup.add_child(warning)
 	for p in pending_lobby["ours"]:
@@ -1967,9 +1968,10 @@ func _build_role_negotiation(parent: Control) -> void:
 		member.add_child(info)
 		var nick := _nickname_button(id,str(p["name"]) + (" · " + ("ТЫ" if ru else "YOU") if id == "you" else ""),14,ACCENT if id=="you" else TEXT)
 		info.add_child(nick)
-		var preference := _t(str(p["preferred_role"]))
+		var actual_request := str(role_preview.get("role_requests",{}).get(id,p["preferred_role"]))
+		var preference := _t(actual_request)
 		var role_name := _t(role)
-		var assignment := _label("%s  ·  CT %s  ·  %.1f" % [role_name if p["preferred_role"] == role else preference + " → " + role_name, _t(str(role_preview["ct"][id])), Roles.skill(p, role)], 12, MUTED, false)
+		var assignment := _label("%s  ·  CT %s  ·  %.1f" % [role_name if actual_request == role else preference + " → " + role_name, _t(str(role_preview["ct"][id])), Roles.skill(p, role)], 12, MUTED, false)
 		assignment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		assignment.tooltip_text = (("Уважение %.0f" if ru else "Respect %.0f") % float(p.get("respect", 0.0)))+" · "+CTPositions.hint(map_name,str(role_preview["ct"][id]),ru)
 		assignment.mouse_filter = Control.MOUSE_FILTER_PASS

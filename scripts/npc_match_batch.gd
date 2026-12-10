@@ -19,7 +19,7 @@ var _lock := Mutex.new()
 # save manager are never shared with workers.
 static func _snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode", "ranked_psychology", "matches"]:
+	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "respect", "requested_role", "requested_ct", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode", "ranked_psychology", "matches"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value

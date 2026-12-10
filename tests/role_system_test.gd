@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
+const Fairness = preload("res://tests/role_fairness_audit.gd")
 
 func _initialize() -> void:
 	_role_seed_regression()
@@ -28,8 +29,9 @@ func _initialize() -> void:
 		assert(p["role_skills"].size()==5)
 	var lobby := World.make_lobby(c, [], "MIRAGE", 42)
 	Roles.prepare(lobby,"AWP",true,"WINDOW","MIRAGE")
-	assert(lobby["role_plan_ours"]["roles"]["you"]=="AWP")
-	assert(lobby["role_plan_ours"]["ct"]["you"]=="WINDOW")
+	var locked_role := str(lobby["role_plan_ours"]["roles"]["you"])
+	assert(locked_role in Roles.ROLES)
+	assert(lobby["role_plan_ours"]["ct"]["you"] in Roles.positions("MIRAGE"))
 	for side in ["ours","theirs"]:
 		var plan: Dictionary = lobby["role_plan_"+side]
 		var unique_roles := {}
@@ -56,7 +58,7 @@ func _initialize() -> void:
 		worse += int(sim.simulate_match(c,"MIRAGE",seed_value,weak)["won"])
 	assert(better>worse,"Role mastery must improve round results.")
 	var result := sim.simulate_match(c,"MIRAGE",77,lobby)
-	assert(result["scoreboard"][0]["role"]=="AWP")
+	assert(result["scoreboard"][0]["role"]==locked_role)
 	var profile := Roles.player_data(c)
 	var previous := Roles.skill(profile,"AWP")
 	Roles.experience(profile,"AWP",0.5)
@@ -81,7 +83,7 @@ func _initialize() -> void:
 	assert(signatures.size() == 4096 and effects.size() > 2000, "Response vectors must have distinct mechanical consequences.")
 	var calm := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "TEAM FIRST"})
 	var firm := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "FIRM"})
-	assert(calm["roles"]["you"] == "AWP" and firm["roles"]["you"] == "AWP")
+	assert(calm["roles"] == firm["roles"] and calm["ct"]==firm["ct"],"Conversational style cannot seize a role")
 	assert(float(calm["friction"]) < float(firm["friction"]))
 	var replay := Roles.assign(team, "AWP", true, "WINDOW", "MIRAGE", {"seed": 4095, "style": "TEAM FIRST"})
 	assert(calm == replay, "Rebuilding the screen must not reroll the negotiation.")
@@ -91,7 +93,7 @@ func _initialize() -> void:
 		var member: Dictionary = contested_team[index]
 		if index<3:
 			member["preferred_role"] = "AWP"
-			member["role_skills"]["AWP"] = 80.0
+			member["role_skills"]["AWP"] = 100.0 if member["id"]=="you" else 55.0
 			for alternative in ["ENTRY","SUPPORT","RIFLER","IGL"]:
 				member["role_skills"][alternative] = 45.0
 	var dispute_plan := Roles.assign(contested_team,"AWP",true,"WINDOW","MIRAGE",{"seed":4095,"style":"FIRM"})
@@ -111,7 +113,9 @@ func _initialize() -> void:
 		var npc_slot := 0
 		for member in contested_team:
 			var id := str(member["id"])
-			if id=="you": continue
+			if id=="you":
+				npc_slot+=1
+				continue
 			var reaction: Dictionary = harsh["reactions"][id]
 			if reaction["contested"]:
 				disputed += 1
@@ -123,6 +127,7 @@ func _initialize() -> void:
 	assert(Roles.assign(contested_team,"AWP",true,"WINDOW","MIRAGE",{"seed":4095,"style":"FIRM"})==dispute_plan)
 	print("PASS: contested role escalation: %d/%d strong disputes vs %d baseline and %d conciliatory" % [angry,disputed,baseline,calm_angry])
 	print("PASS: %d response vectors; %d mechanical vectors; role coverage and impact. Wins %d vs %d." % [signatures.size(), effects.size(), better,worse])
+	Fairness.run(c)
 	quit()
 
 func _role_seed_regression() -> void:

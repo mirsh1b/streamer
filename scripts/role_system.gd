@@ -4,6 +4,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
 const RankedModel = preload("res://scripts/ranked_match_model.gd")
 const Choice = preload("res://scripts/role_choice.gd")
+const Allocation = preload("res://scripts/role_allocation.gd")
 const ROLES = Choice.ROLES
 const DESCRIPTIONS = {"ENTRY":"Opening fights / space", "AWP":"Long-range picks", "SUPPORT":"Utility / assists", "RIFLER":"Rifle duels / trades", "IGL":"Team coordination"}
 const POSITIONS = {"MIRAGE":["A ANCHOR","CONNECTOR","WINDOW","SHORT","B ANCHOR"], "INFERNO":["A PIT","A SITE","ARCH","BANANA","B SITE"], "ANCIENT":["A SITE","MID","DONUT","CAVE","B SITE"], "NUKE":["A SITE","RAMP","OUTSIDE","SECRET","B SITE"], "ANUBIS":["A SITE","MID","CANAL","CONNECTOR","B SITE"]}
@@ -184,138 +185,58 @@ static func warm_cache() -> void:
 		_permutations(ROLES, [], _cached_permutations)
 
 static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}, model_version: int = RankedModel.VERSION) -> Dictionary:
-	if team.size() != 5:
-		return {}
+	if team.size()!=5: return {}
 	warm_cache()
-	var permutations: Array = _cached_permutations
-	var best: Array = []
-	var best_score: float = -INF
-	var own_index := -1
-	for i in range(5):
-		init_profile(team[i])
-		if team[i]["id"] == "you":
-			own_index = i
-	var claimants := Negotiation.claims(team,requested) if not context.is_empty() else {}
-	# Cache additive terms once, preserving addition and permutation order.
-	var scores: Array[Dictionary] = []
-	for i in range(5):
-		var p: Dictionary = team[i]
-		var by_role := {}
-		for role in ROLES:
-			var terms := PackedFloat64Array([RankedModel.role_score(p,role) if model_version>=RankedModel.VERSION else float(p["role_skills"].get(role,p.get("skill",34.0)))])
-			if role == p["preferred_role"]:
-				if model_version>=RankedModel.VERSION:
-					terms.append(RankedModel.primary_bonus(p,role,_temperament(str(p["id"]))))
-					terms.append(RankedModel.claim_priority(p,role,team,requested))
-				else:
-					terms.append(7.0 + 8.0*_temperament(str(p["id"])))
-				if not context.is_empty() and i != own_index:
-					terms.append(clampf(float(p.get("respect",0.0))*0.05,0.0,5.0) if model_version>=RankedModel.VERSION else float(p.get("respect",0.0))*0.26)
-				if i != own_index:
-					if claimants.get(role,[]).size()>1:
-						# NPCs defend their main role rather than automatically
-						# yielding to a low-mastery human.
-						var stake := (7.0 if role in ["AWP","ENTRY"] else 4.0)*_temperament(str(p["id"]))
-						terms.append(2.0*_temperament(str(p["id"]))+minf(3.0,log(1.0+float(p["role_matches"].get(role,0)))*0.7) if model_version>=RankedModel.VERSION else stake+minf(4.0,float(p["role_matches"].get(role,0))*0.025))
-					var preference := Negotiation.preference_weight(str(p["id"]),maxi(0,i-int(own_index>=0 and i>own_index)),context)
-					terms.append(clampf(preference,-3.0,4.0) if model_version>=RankedModel.VERSION else preference)
-					if str(context.get("backed_id","")) == str(p["id"]):
-						terms.append(18.0)
-			if i==own_index and role==requested:
-				terms.append(28.0 if context.get("style", "")=="FIRM" else (8.0 if context.get("style", "")=="TEAM FIRST" else 18.0))
-				if not context.is_empty():
-					terms.append(clampf(float(p.get("respect",0.0))*0.05,0.0,5.0) if model_version>=RankedModel.VERSION else float(p.get("respect",0.0))*0.30)
-			by_role[role] = terms
-		scores.append(by_role)
-	for option in permutations:
-		if insist and own_index >= 0 and requested in ROLES and option[own_index] != requested:
-			continue
-		var score := 0.0
-		for i in range(5):
-			for term in scores[i][option[i]]:
-				score += float(term)
-		if score > best_score:
-			best_score = score
-			best = option
-	var assignments := {}
-	var chat: Array = []
-	var friction := 0.0
-	var map_positions: Array = positions(map_name)
-	var ct := {}
-	var available: Array = map_positions.duplicate()
-	if own_index >= 0 and ct_choice in available:
-		var conceded := true
-		var me: Dictionary = team[own_index]
-		if not context.is_empty() and me.has("respect") and not insist:
-			for i in range(5):
-				if i == own_index:
-					continue
-				var rival: Dictionary = team[i]
-				if preferred_ct(map_name,str(best[i])) == ct_choice and float(rival.get("respect",0.0)) > float(me.get("respect",0.0))+20.0:
-					ct[str(rival["id"])] = ct_choice
-					available.erase(ct_choice)
-					conceded = false
-					break
-		if conceded:
-			ct["you"] = ct_choice
-			available.erase(ct_choice)
-	for i in range(5):
-		var p: Dictionary = team[i]
+	for p in team: init_profile(p)
+	var evaluation_context := context.duplicate() if not context.is_empty() else auto_context(team,0)
+	var actor := str(evaluation_context.get("actor_id","you"))
+	var seed_value := int(evaluation_context.get("seed",0))
+	var ranked := model_version>=RankedModel.VERSION
+	var wanted := Allocation.requests(team,requested,actor)
+	var assignments := Allocation.assign_roles(team,wanted,_cached_permutations,seed_value,ranked)
+	var defaults := {}
+	var requested_positions := {}
+	var map_positions := positions(map_name)
+	for p in team:
 		var id := str(p["id"])
-		var role: String = best[i]
-		assignments[id] = role
-		if id != "you":
-			if p["preferred_role"] != role:
-				var temper := _temperament(id)
-				friction += temper * 4.0
-				chat.append("%s: I wanted %s. %s" % [p["name"],p["preferred_role"],"Fine, I will fill %s." % role if temper < 0.9 else "Seriously? Guess I am stuck on %s." % role])
-			else:
-				chat.append("%s: I can take %s." % [p["name"],role])
-		if not ct.has(id):
-			var preferred_position: String = preferred_ct(map_name,role)
-			var chosen: String = preferred_position if preferred_position in available else available[0]
-			ct[id] = chosen
-			available.erase(chosen)
-		if id != "you":
-			if ct[id] != preferred_ct(map_name,role):
-				friction += _temperament(id)*1.5
-				chat.append("%s: Wanted %s. I will cover %s." % [p["name"],preferred_ct(map_name,role),ct[id]])
-			else:
-				chat.append("%s: CT, I take %s." % [p["name"], ct[id]])
-	if own_index >= 0:
-		chat.append("YOU: %s / CT %s" % [assignments["you"],ct["you"]])
-	var plan := {"roles":assignments,"ct":ct,"friction":friction,"chat":chat,"map":map_name}
-	if not context.is_empty():
-		var preferences := {}
-		for p in team:
-			var id := str(p["id"])
-			preferences[id] = preferred_ct(map_name, str(assignments[id]))
-		var evaluation_context := context.duplicate()
-		evaluation_context["requested_role"] = requested
-		evaluation_context["insist"] = insist
-		var outcome: Dictionary = Negotiation.evaluate(team, assignments, ct, preferences, evaluation_context)
-		plan.merge(outcome, true)
-		plan["style"] = context.get("style", "BALANCED")
-		if own_index >= 0:
-			plan["chat"].append("YOU: %s / CT %s" % [assignments["you"], ct["you"]])
+		defaults[id]=preferred_ct(map_name,str(assignments[id]))
+		var choice := str(p.get("requested_ct",""))
+		if id==actor and ct_choice in map_positions: choice=ct_choice
+		requested_positions[id]=choice if choice in map_positions else defaults[id]
+	var ct := Allocation.assign_positions(team,assignments,defaults,requested_positions,map_positions,_cached_permutations,seed_value,ranked)
+	evaluation_context["actor_id"]=actor
+	evaluation_context["requested_role"]=requested
+	evaluation_context["role_requests"]=wanted
+	# Insistence and conversational style affect reactions, not role ownership.
+	evaluation_context["insist"]=insist or bool(evaluation_context.get("insist",false))
+	var plan := {"roles":assignments,"ct":ct,"map":map_name,"role_requests":wanted,"ct_requests":requested_positions,"role_policy":2}
+	var outcome := Negotiation.evaluate(team,assignments,ct,requested_positions,evaluation_context)
+	plan.merge(outcome,true)
+	plan["style"]=evaluation_context.get("style","BALANCED")
+	if assignments.has("you"):
+		plan["chat"].append("YOU: %s / CT %s" % [assignments["you"],ct["you"]])
 	return plan
 
 static func auto_context(team: Array, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	return {"style":"BALANCED","seed":Negotiation.roll_seed(team,{},rng)}
+	var seed := Negotiation.roll_seed(team,{},rng)
+	var actor := str(team[rng.randi_range(0,team.size()-1)]["id"]) if not team.is_empty() else ""
+	var roll := rng.randf()
+	var style := "TEAM FIRST" if roll<0.20 else ("SHOW SKILL" if roll<0.35 else ("FIRM" if roll<0.45 else "BALANCED"))
+	return {"style":style,"seed":seed,"actor_id":actor,"insist":style=="FIRM"}
 
 static func prepare(lobby: Dictionary, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}) -> void:
 	if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5:
 		return
-	var ours_context := context
-	var theirs_context := {}
-	if lobby.has("auto_role_seed"):
-		var seed_value := int(lobby["auto_role_seed"])
-		if ours_context.is_empty(): ours_context = auto_context(lobby["ours"],seed_value)
-		theirs_context = auto_context(lobby["theirs"],seed_value ^ 0x7f4a7c15)
-	elif not context.is_empty():
-		theirs_context = auto_context(lobby["theirs"],int(context.get("seed",0)) ^ 0x7f4a7c15)
+	var seed_value := int(lobby.get("auto_role_seed",context.get("seed",0)))
+	var ours_context := context if not context.is_empty() else auto_context(lobby["ours"],seed_value)
+	# Explicit UI requests belong to the controller; automatic requests can
+	# belong to any member, including an NPC on either side.
+	if not requested.is_empty() and lobby["ours"].any(func(p): return str(p.get("id",""))=="you"):
+		ours_context=ours_context.duplicate()
+		ours_context["actor_id"]="you"
+	var theirs_context := auto_context(lobby["theirs"],seed_value ^ 0x7f4a7c15)
 	var model_version := clampi(int(lobby.get("round_balance_model",RankedModel.VERSION)),1,RankedModel.VERSION)
 	lobby["role_plan_ours"] = assign(lobby["ours"],requested,insist,ct_choice,map_name,ours_context,model_version)
 	lobby["role_plan_theirs"] = assign(lobby["theirs"],"",false,"",map_name,theirs_context,model_version)

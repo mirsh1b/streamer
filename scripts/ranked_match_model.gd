@@ -3,18 +3,13 @@ extends RefCounted
 # Shared rules for every participant. Identity, fame and Elo are not inputs.
 const VERSION := 3
 const CombatPerformance = preload("res://scripts/match_performance.gd")
+const Allocation = preload("res://scripts/role_allocation.gd")
 
 static func role_fit(p: Dictionary, role: String) -> float:
-	var a: Dictionary = p.get("development",{}).get("attributes",{})
-	var base := float(p.get("skill",34.0))
-	var keys: Array = {"ENTRY":["aim","reaction","movement"],"AWP":["aim","reaction","positioning"],"RIFLER":["aim","spray","crosshair"],"SUPPORT":["utility","communication","positioning"],"IGL":["game_sense","communication","positioning"]}.get(role,["aim","game_sense","positioning"])
-	var total := 0.0
-	for key in keys: total += float(a.get(key,base))
-	return total / float(keys.size())
+	return Allocation.role_fit(p,role)
 
 static func role_score(p: Dictionary, role: String) -> float:
-	var mastery := float(p.get("role_skills",{}).get(role,p.get("skill",34.0)))
-	return mastery*0.8 + role_fit(p,role)*0.2
+	return Allocation.role_score(p,role)
 
 static func primary_bonus(p: Dictionary, role: String, temperament: float) -> float:
 	var mastery: Dictionary = p.get("role_skills",{})
