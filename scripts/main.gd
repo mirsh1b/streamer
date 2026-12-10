@@ -2621,6 +2621,9 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 
 # Read-only player card; no navigation, saves, or changes to the current match.
 func _preview_profile(id: String) -> void:
+	# Do not open a second exclusive child while the mandatory role dialog is active.
+	if is_instance_valid(role_choice_window) and role_choice_window.visible:
+		return
 	if career.is_empty() or id.is_empty():
 		return
 	var source := FaceitWorld.profile(career,id)

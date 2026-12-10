@@ -72,7 +72,14 @@ func _initialize() -> void:
 	Mail.sync(c)
 	assert(mix_mail["status"]=="EXPIRED")
 	var alt := c.duplicate(true)
-	assert(Accounts.create(alt,"ALT_NETWORK_TEST"))
+	# Registration now has a real fee. Prove an unfunded request fails without a debit,
+	# then fund this isolated fixture and verify the actual paid account creation.
+	alt["pro_career"]["balance"]=0
+	assert(not Accounts.create(alt,"ALT_NETWORK_TEST"),"Unfunded registration must fail")
+	assert(int(alt["pro_career"]["balance"])==0)
+	alt["pro_career"]["balance"]=Accounts.REGISTRATION_FEE
+	assert(Accounts.create(alt,"ALT_NETWORK_TEST"),"Funded registration must succeed")
+	assert(int(alt["pro_career"]["balance"])==0,"Registration must debit exactly the fee")
 	assert(not Network.introduce(alt,Rules.social(alt),str(a["id"]),str(b["id"])))
 	assert(Network.mix_reason(alt,invite)=="MAIN ACCOUNT REQUIRED")
 	var report := {"score":57.0,"minimum":60.0,"samples":10,"factors":{"FORM":70.0}}

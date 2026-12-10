@@ -35,6 +35,18 @@ func _run() -> void:
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	await process_frame
 	var c: Dictionary=game.get("career")
+	# The old-save fixture must complete the real mandatory role dialog first.
+	var role_window := game.get_node_or_null("PlayerRoleChoice") as Window
+	assert(is_instance_valid(role_window) and role_window.visible)
+	var role_confirm := role_window.find_child("PlayerRoleConfirm",true,false) as Button
+	assert(is_instance_valid(role_confirm))
+	var first_person: Dictionary=c["faceit_players"][0]
+	game.call("_preview_profile",str(first_person["id"]))
+	assert(game.get_node_or_null("QuickPlayerProfile")==null,"Do not stack an exclusive profile over role selection")
+	role_confirm.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(bool(c["role_choice_confirmed"]) and not is_instance_valid(game.get_node_or_null("PlayerRoleChoice")))
 	var browser: Control=game.get("browser_shell")
 	var body: Control=game.get("page_container")
 	var original_day:=int(c["day"])
@@ -88,9 +100,20 @@ func _run() -> void:
 	item.select(0)
 	tree.item_mouse_selected.emit(Vector2.ZERO,MOUSE_BUTTON_LEFT)
 	await process_frame
+	await process_frame
+	# The scoreboard now opens a platform dossier first, then offers the full profile.
+	assert(game.get("active_page")=="CYBERSHOKE" and game.get("dm_tab")=="PROFILES")
+	assert(str(game.get_meta("dm_platform_profile",""))==id)
+	var full_profile := body.find_child("DMGlobalProfile",true,false) as Button
+	assert(is_instance_valid(full_profile) and not full_profile.disabled)
+	full_profile.pressed.emit()
 	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
 	game.call("_back_from_profile")
-	assert(game.get("active_page")=="CYBERSHOKE" and int(game.get("dm_server"))==server_index)
+	assert(game.get("active_page")=="CYBERSHOKE" and game.get("dm_tab")=="PROFILES")
+	assert(str(game.get_meta("dm_platform_profile",""))==id)
+	game.call("_dm_tab","SERVERS")
+	assert(int(game.get("dm_server"))==server_index)
+	assert(int(c["day"])==original_day and int(c["calendar"]["energy"])==before_energy)
 	# Exercise the read-only route with a real DM session object. It must not
 	# navigate away, alter the session, or consume energy.
 	s["servers"][server_index]["rows"]=[DM.row(World.profile(c,id),"AK-47")]

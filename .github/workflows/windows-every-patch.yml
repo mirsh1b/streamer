@@ -311,10 +311,10 @@ jobs:
           if ($importExit -ne 0 -or (Select-String -Quiet -Path "$logs/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Windows project import failed' }
 
           $ErrorActionPreference = 'Continue'
-          & $godot --headless --path . --script res://tests/compile_all.gd 2>&1 | Tee-Object -FilePath "$logs/compile.log"
+          & $godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | Tee-Object -FilePath "$logs/compile.log"
           $compileExit = $LASTEXITCODE
           $ErrorActionPreference = 'Stop'
-          if ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$logs/compile.log" -SimpleMatch 'PASS: all production scripts loaded')) { throw 'Windows production script compilation failed. See compile.log.' }
+          if ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$logs/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$logs/compile.log" -Pattern 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed') -or (Select-String -Quiet -Path "$logs/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed')) { throw 'Windows script compilation failed. See compile.log.' }
 
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object -FilePath "$logs/export.log"
