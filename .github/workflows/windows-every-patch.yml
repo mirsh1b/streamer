@@ -87,12 +87,14 @@ jobs:
           godot --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           # Compile every production script before expensive world generation.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
+          grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
           # Fail early on the actual menu / first FACEIT result / exit-save path.
-          XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 170s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 240s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' "$RUNNER_TEMP/nr-logs/friend-playtest.log"; then exit 1; fi
+          grep -F 'PASS: all 27 release workspaces' "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           grep -F 'PASS: minimal friend smoke' "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           # Verify the whole roster, independent careers, future non-ten populations
           # and old-save upgrades before any distributable artifact is uploaded.
@@ -208,8 +210,10 @@ jobs:
         shell: pwsh
         run: |
           $godot = (Get-Command godot).Source
-          & $godot --headless --path . --editor --import --quit
+          New-Item -ItemType Directory -Force test-output/native-windows | Out-Null
+          & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath test-output/native-windows/import.log
           if ($LASTEXITCODE -ne 0) { throw "Windows project import failed" }
+          if (Select-String -Path test-output/native-windows/import.log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Windows source import script error" }
           python tools/run_native_checks.py --godot $godot --logs test-output/native-windows
           if ($LASTEXITCODE -ne 0) { throw "Windows native parity failed" }
       - uses: actions/upload-artifact@v4

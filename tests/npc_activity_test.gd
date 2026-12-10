@@ -55,7 +55,19 @@ func _initialize() -> void:
 	assert(Rules.presence(c,"npc_alt_0123_1")=="PLAYER BUSY")
 	assert(Rules.presence_detail(c,"npc_alt_0123_1","PLAYER BUSY").is_empty())
 	assert(Rules.party_accept_reason(c,"npc_0123")=="IN TOURNAMENT")
-	c["day"] = day+5
+	# The rotating club calendar now reserves regular fixtures independently
+	# of the human. The first day after the cup can be a Sunday league round.
+	# Verify those reservations, then put the live-match fixture on a free day.
+	var live_day := day+5
+	for offset in range(14):
+		c["day"] = live_day
+		var commitment := A.commitment(c,public,live_day,19*60)
+		if commitment.is_empty(): break
+		assert(Rules.presence(c,"npc_0123",["npc_0123"])==commitment)
+		assert(not A.can_account(c,"npc_alt_0123_1",live_day,19*60))
+		live_day+=1
+	c["day"] = live_day
+	assert(A.commitment(c,public,live_day,19*60).is_empty(),"No unreserved day for the live-match fixture")
 	c["live_faceit"] = {"active":[{"lobby":{"ours":[{"id":"npc_alt_0123_1"}],"theirs":[]}}]}
 	assert(Rules.presence(c,"npc_0123",["npc_0123"])=="IN MATCH")
 	assert(Rules.presence(c,"npc_alt_0123_1")=="IN MATCH")

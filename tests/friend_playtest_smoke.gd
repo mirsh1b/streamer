@@ -39,14 +39,36 @@ func _run() -> void:
 	if int(c.get("elo",-1))!=1550: fail("save Elo changed"); return
 	print("PASS: existing career loaded, Elo retained, NPCs=",c.get("faceit_players",[]).size())
 	var body:=game.get("page_container") as Control
-	for tab in ["FACEIT","AIM","OVERVIEW","CALENDAR","CAREER"]:
-		if game.get("faceit_workspace") and tab not in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]:
-			game.call("_exit_faceit_workspace")
+	var visited := 0
+	# Use the actual career navigation, then sign into FACEIT through its
+	# visible account action. A login chooser is not a successful queue test.
+	for tab in ["OVERVIEW","TRAINING","CAREER","SOCIAL","PROFILE","INBOX","NEWS","CS_UPDATES","PRO_STATS","CALENDAR","TOURNAMENTS","CLUBS","MARKET","SCENE","AWARDS","ROSTER","MENU","AIM","CYBERSHOKE","DARKNET","SKIN_MARKET","FACEIT"]:
+		game.call("_open_career_page",tab)
+		await process_frame
+		await process_frame
+		if tab=="FACEIT" and bool(game.get("faceit_login_required")):
+			var login := game.find_child("FaceitLogin_main",true,false) as Button
+			if login==null or login.disabled: fail("FACEIT account login unavailable"); return
+			login.pressed.emit()
+			await process_frame
+			await process_frame
+			if bool(game.get("faceit_login_required")): fail("FACEIT account login failed"); return
+		if game.get("active_page")!=tab or not is_instance_valid(body) or body.get_child_count()==0: fail("empty page "+tab); return
+		visited+=1
+		print("PASS: page ",tab)
+	for tab in ["LADDER","STATS","FACEIT_SEASON","FACEIT_MONTHLY","LIVE"]:
 		game.call("_show_page",tab)
 		await process_frame
 		await process_frame
-		if game.get("active_page")!=tab or body==null or body.get_child_count()==0: fail("empty page "+tab); return
+		if game.get("active_page")!=tab or not is_instance_valid(body) or body.get_child_count()==0: fail("empty FACEIT page "+tab); return
+		visited+=1
 		print("PASS: page ",tab)
+	if visited!=27: fail("incomplete workspace audit"); return
+	print("PASS: all 27 release workspaces")
+	game.call("_show_page","FACEIT")
+	await process_frame
+	await process_frame
+	if game.find_child("FindMatch",true,false)==null: fail("FACEIT queue controls unavailable after login"); return
 	var world: Script=load("res://scripts/faceit_world.gd")
 	var simulator: Script=load("res://scripts/match_simulator.gd")
 	var progress: Script=load("res://scripts/career_progress.gd")
