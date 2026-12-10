@@ -13,6 +13,7 @@ on:
       - 'project.godot'
       - 'export_presets.cfg'
       - 'tools/fetch_skin_art.py'
+      - 'tools/import_athlete_portraits.py'
       - '.github/workflows/windows-every-patch.yml'
       - '.github/workflows/windows-stable.yml'
   workflow_dispatch:
@@ -59,6 +60,17 @@ jobs:
           assert count == 1, "Expected exactly one Windows export preset"
           preset.write_text(text, encoding="utf-8")
           PY
+      - name: Restore athlete portrait cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/characters/npc_90015[1-4].webp
+            assets/characters/athlete_photo_credits.txt
+          key: nr-athlete-portraits-v1-${{ hashFiles('tools/import_athlete_portraits.py') }}
+      - name: Prepare required offline athlete photographs
+        run: |
+          python3 -m pip install Pillow
+          python3 tools/import_athlete_portraits.py
       - name: Restore optional skin artwork cache
         uses: actions/cache@v4
         with:
@@ -72,6 +84,8 @@ jobs:
           set -euo pipefail
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
+          godot --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
+          grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           # Compile every production script before expensive world generation.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-compile" timeout 120s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"

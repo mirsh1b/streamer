@@ -4,6 +4,8 @@ from urllib.request import Request, urlopen
 from io import BytesIO
 from PIL import Image, ImageOps
 import base64
+import sys
+import time
 
 # Crops are fractions of source width (x, y, side). Keep licenses with the files.
 SOURCES = [
@@ -20,8 +22,14 @@ for i,(ident,url,box,author,license_name,license_url,page) in enumerate(SOURCES)
     dest=root/(ident+".webp")
     if not dest.exists():
         req=Request(url,headers={"User-Agent":"NextRoundGame/1.0 (licensed avatar asset import; github.com/mirsh1b/streamer)"})
-        with urlopen(req, timeout=60) as response:
-            raw=response.read(12*1024*1024+1)
+        for attempt in range(3):
+            try:
+                with urlopen(req, timeout=60) as response:
+                    raw=response.read(12*1024*1024+1)
+                break
+            except OSError:
+                if attempt==2: raise
+                time.sleep(3*(attempt+1))
         if len(raw)>12*1024*1024:
             raise ValueError("Oversized source: "+ident)
         with Image.open(BytesIO(raw)) as im:
@@ -35,7 +43,8 @@ for i,(ident,url,box,author,license_name,license_url,page) in enumerate(SOURCES)
         preview.paste(im.convert("RGB"),(i%2*320,i//2*320))
     assert dest.stat().st_size<200000
     credits.append(f"- {dest.name}: {author}; {license_name} ({license_url}); source: {page}; cropped and resized.")
-    print("AVATAR_B64 "+ident+" "+base64.b64encode(dest.read_bytes()).decode("ascii"),flush=True)
+    if "--emit-base64" in sys.argv:
+        print("AVATAR_B64 "+ident+" "+base64.b64encode(dest.read_bytes()).decode("ascii"),flush=True)
 (root/"athlete_photo_credits.txt").write_text("\n".join(credits)+"\n",encoding="utf-8")
 Path("test-output").mkdir(exist_ok=True)
 preview.save("test-output/athlete-portraits.png")

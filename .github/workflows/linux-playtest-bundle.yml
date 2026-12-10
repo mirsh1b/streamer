@@ -15,6 +15,7 @@ on:
       - 'scripts/personal_news_data.gd'
       - 'scripts/skin_*.gd'
       - 'tools/fetch_skin_art.py'
+      - 'tools/import_athlete_portraits.py'
 
 # Finish running playtests; replace only stale automatic pending requests.
 concurrency:
@@ -42,6 +43,17 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$dest"
           chmod +x "$dest/Godot_v4.7.2-stable_linux.x86_64"
           "$dest/Godot_v4.7.2-stable_linux.x86_64" --version
+      - name: Restore athlete portrait cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/characters/npc_90015[1-4].webp
+            assets/characters/athlete_photo_credits.txt
+          key: nr-athlete-portraits-v1-${{ hashFiles('tools/import_athlete_portraits.py') }}
+      - name: Prepare required offline athlete photographs
+        run: |
+          python3 -m pip install Pillow
+          python3 tools/import_athlete_portraits.py
       - name: Restore optional skin artwork cache
         uses: actions/cache@v4
         with:
@@ -57,6 +69,8 @@ jobs:
           engine="$dest/Godot_v4.7.2-stable_linux.x86_64"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           "$engine" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          "$engine" --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/athlete-portraits.log"
+          grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/athlete-portraits.log"
           "$engine" --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/export.log"; then exit 1; fi
           test -s "$dest/NextRound.pck"
