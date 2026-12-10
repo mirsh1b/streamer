@@ -555,12 +555,22 @@ func _show_item(ids: Array) -> void:
 	var meta := _label(_rarity(str(row.get("rarity","")))+" · "+_wear(str(row.get("wear",""))),12,Color(str(row.get("color","#ffffff"))))
 	meta.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(meta)
+	var rarity_tint := Color(str(row.get("color","#ffffff")))
+	var display := PanelContainer.new()
+	display.name="SkinMarketInspectionStage"
+	display.custom_minimum_size.y=126
+	display.clip_contents=true
+	var stage_skin := _surface(Color("#10151d").lerp(rarity_tint,0.12),rarity_tint.darkened(0.52),9,5)
+	stage_skin.border_width_bottom=3
+	display.add_theme_stylebox_override("panel",stage_skin)
+	inspector.add_child(display)
 	var image := TextureRect.new()
 	image.texture=_skin_texture(id)
-	image.custom_minimum_size=Vector2(0,126)
+	image.custom_minimum_size=Vector2(0,116)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	inspector.add_child(image)
+	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	display.add_child(image)
 	var price := Market.price(ui.career,id)
 	var price_row := HBoxContainer.new()
 	inspector.add_child(price_row)
@@ -935,8 +945,12 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	var rarity_color := Color(str(row.get("color","#777777")))
 	var style := _surface(Color("#1b202b").lerp(rarity_color,0.07),ACCENT if selected else EDGE,8,8)
 	style.set_border_width_all(2 if selected else 1)
+	style.border_width_top=3
+	style.border_color=ACCENT if selected else rarity_color.darkened(0.45)
 	tile.add_theme_stylebox_override("normal",style)
-	tile.add_theme_stylebox_override("hover",_surface(PANEL.lightened(0.10),ACCENT,8,8))
+	var hover := _surface(Color("#232a36").lerp(rarity_color,0.12),ACCENT,8,8)
+	hover.border_width_top=3
+	tile.add_theme_stylebox_override("hover",hover)
 	tile.tooltip_text=str(row.get("name",id))+" · "+_wear(str(row.get("wear","")))
 	tile.pressed.connect(_select_item.bind(id,ids))
 	var content := VBoxContainer.new()
