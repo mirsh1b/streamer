@@ -51,9 +51,9 @@ func _schedule() -> void:
 	_queued = true
 	_rebuild.call_deferred()
 
-func _rebuild() -> void:
+func _rebuild(requested_page: int = -1) -> bool:
 	_queued = false
-	if not is_inside_tree() or not is_visible_in_tree() or size.x<=0 or is_queued_for_deletion(): return
+	if not is_inside_tree() or not is_visible_in_tree() or size.x<=0 or is_queued_for_deletion(): return false
 	_busy = true
 	var widths: Array[float] = []
 	widths.resize(column_count)
@@ -80,14 +80,17 @@ func _rebuild() -> void:
 		selected.append(col)
 		total += gap+widths[col]
 	pages.append(selected)
-	_apply(clampi(page,0,pages.size()-1))
+	_apply(clampi(page if requested_page<0 else requested_page,0,pages.size()-1))
 	_busy = false
+	return true
 
 func _select(index: int) -> void:
 	if pages.is_empty(): return
 	# Hidden controls may change without emitting minimum_size_changed.
 	# Recompute the table before showing a different group of columns.
-	_rebuild()
+	# Apply the requested page as part of the reflow, not the old page first.
+	if _rebuild(maxi(0,index)): return
+	# Preserve programmatic navigation while hidden or outside the scene tree.
 	_busy = true
 	_apply(clampi(index,0,pages.size()-1))
 	_busy = false
