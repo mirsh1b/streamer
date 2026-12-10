@@ -89,6 +89,13 @@ func _run() -> void:
 	assert(not saves._finish_autosave(true))
 	assert(game.get("clock_save_minutes")>=60 and game.get("clock_save_pending")==0)
 	assert(str(game.get("global_clock_status").text).contains("СБОЙ СОХР."))
+	# A pending role-choice dialog must not suspend disk-error recovery.
+	var role_dialog: Window=game.get("role_choice_window")
+	if not is_instance_valid(role_dialog):
+		role_dialog=Window.new()
+		game.add_child(role_dialog)
+		game.set("role_choice_window",role_dialog)
+	assert(not bool(game.get("clock_running")))
 	await settle()
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
@@ -101,6 +108,8 @@ func _run() -> void:
 	assert(not saves.has_save_failure())
 	assert(game.get("clock_save_minutes")==0)
 	assert(FileAccess.file_exists(saves.save_path))
+	assert(is_instance_valid(role_dialog))
+	print("PASS retry while role dialog remains open")
 	print("PASS real career retry while paused; confirmation clears dirty minutes and error")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(base))

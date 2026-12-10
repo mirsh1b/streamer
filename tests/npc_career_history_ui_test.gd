@@ -1,5 +1,7 @@
 extends SceneTree
 const H = preload("res://scripts/npc_career_history.gd")
+const Data = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
 const ModeStats = preload("res://scripts/profile_mode_stats.gd")
 const Pro = preload("res://scripts/pro_stats.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -13,9 +15,19 @@ func _run() -> void:
 	var saves := root.get_node("SaveManager")
 	var path := "user://npc_chronicle_qa_%d.json" % Time.get_ticks_usec()
 	saves.set("save_path",path)
-	var file := FileAccess.open(path,FileAccess.WRITE)
-	file.store_string(JSON.stringify({"player_name":"ChronicleQA","elo":1550,"day":12,"role_choice_confirmed":true,"preferred_role":"ENTRY"}))
-	file.close()
+	# Use an actual generated world. A minimal day-12 legacy save deliberately
+	# has no historical scoreboards; it cannot exercise interactive matches.
+	var fixture := Data.fresh_career()
+	fixture["player_name"]="ChronicleQA"
+	fixture["preferred_role"]="ENTRY"
+	fixture["role_choice_confirmed"]=true
+	World.ensure_world(fixture)
+	assert(not fixture["world_prehistory"].is_empty())
+	assert(not fixture["faceit_players"][0]["history"].is_empty())
+	fixture["elo"]=1550
+	fixture["day"]=12
+	assert(saves.call("save_career",fixture))
+	fixture.clear()
 	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(1600,900)
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
