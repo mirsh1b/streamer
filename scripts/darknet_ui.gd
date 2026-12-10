@@ -9,15 +9,17 @@ const Service = preload("res://scripts/darknet_service.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
-const BG := Color("#0d0b0e")
-const PANEL := Color("#171317")
-const RAISED := Color("#21181c")
-const EDGE := Color("#42252e")
-const RED := Color("#f04651")
-const TEXT := Color("#f3eaed")
-const MUTED := Color("#b6a5ad")
-const GREEN := Color("#78c591")
-const PAGE_SIZE := 10
+const BG := Color("#101116")
+const PANEL := Color("#191b22")
+const RAISED := Color("#22252e")
+const EDGE := Color("#343845")
+const RED := Color("#f35c66")
+const TEXT := Color("#eef0f5")
+const MUTED := Color("#a6adbb")
+const GREEN := Color("#83d3a3")
+const PAGE_SIZE := 8
+const AMBER := Color("#eab875")
+const JOB_PAGE_SIZE := 6
 
 var host: Control
 var c: Dictionary
@@ -32,10 +34,16 @@ var ascending := false
 var notice := ""
 var form_account := ""
 var root_body: VBoxContainer
+var boost_mode := "customer"
+var job_kind := 0
+var job_page := 0
+var market_sort := 0
 
 static func platform_theme() -> Theme:
 	var t := SharedUI.make_theme().duplicate(true) as Theme
 	SharedUI.apply_control_skin(t,BG,PANEL,EDGE,RED,TEXT,MUTED)
+	for state in ["normal","hover","pressed","disabled"]:
+		t.set_stylebox(state,"OptionButton",SharedUI.surface(RAISED,RED if state=="hover" else EDGE,6))
 	return t
 
 static func open_site(ui: Control) -> void:
@@ -63,10 +71,15 @@ func setup(ui: Control) -> void:
 	max_price=int(memory.get("max_price",10000000))
 	needle=str(memory.get("needle",""))
 	ascending=bool(memory.get("ascending",false))
+	market_sort=clampi(int(memory.get("market_sort",1 if ascending else 0)),0,3)
+	boost_mode=str(memory.get("boost_mode","customer"))
+	if not boost_mode in ["customer","work"]: boost_mode="customer"
+	job_kind=clampi(int(memory.get("job_kind",0)),0,2)
+	job_page=maxi(0,int(memory.get("job_page",0)))
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_kind":job_kind,"job_page":job_page})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -86,7 +99,7 @@ func _box(parent: Control, tint: Color = PANEL, min_width: float = 0.0) -> VBoxC
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size.x=min_width
-	panel.add_theme_stylebox_override("panel",host._make_style(tint,EDGE,5))
+	panel.add_theme_stylebox_override("panel",host._make_style(tint,EDGE,9))
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
@@ -107,74 +120,83 @@ func _button(parent: Control, value: String, cb: Callable, active: bool = false)
 	var btn := Button.new()
 	btn.text=value
 	btn.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
+	btn.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	btn.add_theme_constant_override("h_separation",10)
 	btn.add_theme_color_override("font_color",TEXT)
 	btn.add_theme_color_override("font_hover_color",TEXT)
-	btn.add_theme_stylebox_override("normal",host._make_style(Color("#73242d") if active else RAISED,RED if active else EDGE,4))
-	btn.add_theme_stylebox_override("hover",host._make_style(Color("#49232c"),RED,4))
-	btn.add_theme_stylebox_override("pressed",host._make_style(Color("#84242d"),RED,4))
-	btn.add_theme_stylebox_override("disabled",host._make_style(PANEL,EDGE,4))
+	btn.add_theme_stylebox_override("normal",host._make_style(Color("#67313a") if active else RAISED,RED if active else EDGE,7))
+	btn.add_theme_stylebox_override("hover",host._make_style(Color("#38303c"),RED,7))
+	btn.add_theme_stylebox_override("pressed",host._make_style(Color("#783842"),RED,7))
+	btn.add_theme_stylebox_override("disabled",host._make_style(PANEL,EDGE,7))
 	btn.add_theme_color_override("font_disabled_color",MUTED)
 	if cb.is_valid(): btn.pressed.connect(cb)
 	else: btn.disabled=true
 	parent.add_child(btn)
 	return btn
 
+func _stat(parent: Control, heading: String, value: String, ink: Color = TEXT) -> Label:
+	var cell:=_box(parent,BG,118)
+	cell.add_theme_constant_override("separation",3)
+	_label(cell,heading,12,MUTED)
+	return _label(cell,value,22,ink)
+
+func _section(parent: Control, title: String, description: String) -> void:
+	_label(parent,title,26,TEXT)
+	_label(parent,description,13,MUTED)
+
+func _progress(parent: Control,done: int,total: int,caption: String) -> void:
+	_label(parent,caption,13,MUTED)
+	var bar:=ProgressBar.new()
+	bar.name="DarknetProgress"
+	bar.max_value=maxi(1,total)
+	bar.value=clampi(done,0,maxi(1,total))
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=8
+	bar.add_theme_stylebox_override("background",host._make_style(BG,EDGE,4))
+	bar.add_theme_stylebox_override("fill",host._make_style(GREEN,GREEN,4))
+	parent.add_child(bar)
+
 func _nav(parent: Control) -> void:
-	var names := {"market":trn("Рынок аккаунтов","Account market"),"sell":trn("Продать аккаунт","Sell account"),"boost":trn("Буст / дебуст","Boost / deboost"),"boosters":trn("Бустеры","Boosters"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Риски","Risks")}
+	var names := {"market":trn("Аккаунты","Accounts"),"sell":trn("Продажа","Sell"),"boost":trn("Буст / дебуст","Boost / deboost"),"boosters":trn("Исполнители","Executors"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Правила","Rules")}
 	for key in Data.SECTIONS:
 		var btn := _button(parent,str(names[key]),_view.bind(key),section==key)
 		btn.name="DarknetNav_"+key
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size.y=36
 
 func _view(key: String) -> void:
 	if not key in Data.SECTIONS: return
 	section=key
 	notice=""
+	var ancestor: Node=get_parent()
+	while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
+	if ancestor is ScrollContainer: ancestor.set_deferred("scroll_vertical",0)
 	form_account=""
 	_remember()
 	_render()
 
 func _render() -> void:
 	_clear(self)
-	if section=="boosters":
-		var compact := _box(self,Color("#241015"))
-		var top := _flow(compact)
-		_label(top,"DARKNET //",26,RED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		_label(top,trn("День %d · Баланс $%d","Day %d · Balance $%d")%[int(c.get("day",1)),int(Market.funds(c,"you")["balance"])],16,TEXT).autowrap_mode=TextServer.AUTOWRAP_OFF
-		_label(compact,trn("Теневой рынок · риск блокировки FACEIT · комиссия 5%","Shadow market · FACEIT suspension risk · 5% fee"),12,MUTED)
-	else:
-		var header := _box(self,Color("#241015"))
-		var bar := _flow(header)
-		var brand := VBoxContainer.new()
-		brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		bar.add_child(brand)
-		_label(brand,"DARKNET //",30,RED)
-		_label(brand,trn("ТЕНЕВОЙ РЫНОК КИБЕРСПОРТА","SHADOW ESPORTS MARKET"),12,MUTED)
-		var balance := _box(bar, BG,170)
-		_label(balance,trn("ИГРОВОЙ БАЛАНС","GAME BALANCE"),11,MUTED)
-		_label(balance,"$ %d"%int(Market.funds(c,"you")["balance"]),23,TEXT)
-		_label(header,trn("ЛОКАЛЬНАЯ ИГРОВАЯ СЕТЬ  •  День %d","LOCAL GAME NETWORK  •  Day %d")%int(c.get("day",1)),11,MUTED)
-		var warning := _box(self,Color("#271116"))
-		_label(warning,trn("!  РИСК ПОТЕРИ КАРЬЕРЫ","!  CAREER AT RISK"),15,RED)
-		_label(warning,trn("Внутриигровая площадка · комиссия 5%. Покупка меняет владельца аккаунта. Буст и дебуст: временный аккаунт, выплата за цель.","In-game market · 5% fee. Buying transfers account ownership. Boost and deboost: temporary account, payment on target."),12,TEXT)
-	var wide := size.x>=1000.0 or (size.x<=1.0 and host.get_viewport_rect().size.x>=1200.0)
-	var layout: Container = HBoxContainer.new() if wide else VBoxContainer.new()
-	layout.add_theme_constant_override("separation",12)
-	add_child(layout)
-	if wide:
-		var side := _box(layout,BG,188)
-		var sidebar_panel := side.get_parent().get_parent() as Control
-		sidebar_panel.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-		_label(side,"// "+trn("МЕНЮ","MENU"),12,MUTED)
-		_nav(side)
-	else:
-		_nav(_flow(layout))
+	var header:=_box(self,BG)
+	var top:=_flow(header)
+	var brand:=VBoxContainer.new()
+	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	brand.add_theme_constant_override("separation",2)
+	top.add_child(brand)
+	_label(brand,"DARKNET /",29,RED)
+	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
+	var funds: Dictionary=Market.funds(c,"you")
+	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN)
+	_stat(top,trn("Доступно","Available"),"$%d"%int(funds["available"]))
+	_stat(top,trn("Игровой день","Career day"),str(int(c.get("day",1))))
+	_nav(_flow(header))
 	root_body=VBoxContainer.new()
 	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	root_body.add_theme_constant_override("separation",10)
-	layout.add_child(root_body)
-	if not notice.is_empty(): _label(root_body,notice,13,RED)
+	root_body.add_theme_constant_override("separation",12)
+	add_child(root_body)
+	if not notice.is_empty():
+		var feedback:=_box(root_body,RAISED)
+		_label(feedback,notice,14,TEXT)
 	match section:
 		"market": _market()
 		"sell": _sell()
@@ -187,15 +209,15 @@ func _render() -> void:
 	SharedUI.stabilize_layout(self)
 
 func _market() -> void:
-	_label(root_body,trn("Рынок аккаунтов","Account market"),26)
-	_label(root_body,trn("Реальные объявления персонажей · комиссия 5%","Real character listings · 5% fee"),12,MUTED)
+	_section(root_body,trn("Рынок аккаунтов","Account market"),trn("Реальные лоты FACEIT. Сравнивай рейтинг, историю и стоимость.","Real FACEIT listings. Compare rating, history and price."))
 	var filters := _box(root_body)
 	var row := _flow(filters)
 	var search := LineEdit.new()
 	search.name="DarknetSearch"
 	search.placeholder_text=trn("Никнейм, лот или продавец","Nickname, lot or seller")
 	search.text=needle
-	search.custom_minimum_size.x=190
+	search.custom_minimum_size.x=220
+	search.clear_button_enabled=true
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(search)
 	var elo := SpinBox.new()
@@ -204,6 +226,7 @@ func _market() -> void:
 	elo.step=50
 	elo.value=min_elo
 	elo.prefix="ELO ≥ "
+	elo.custom_minimum_size.x=120
 	row.add_child(elo)
 	var ceiling := SpinBox.new()
 	ceiling.min_value=400
@@ -211,24 +234,29 @@ func _market() -> void:
 	ceiling.step=50
 	ceiling.value=max_elo
 	ceiling.prefix="ELO ≤ "
+	ceiling.custom_minimum_size.x=128
 	row.add_child(ceiling)
 	var price := SpinBox.new()
 	price.min_value=1
 	price.max_value=10000000
 	price.value=max_price
 	price.prefix="$ ≤ "
+	price.custom_minimum_size.x=140
 	row.add_child(price)
 	var sort := OptionButton.new()
 	sort.add_item(trn("Дорогие первыми","Highest price first"))
 	sort.add_item(trn("Дешёвые первыми","Lowest price first"))
-	sort.select(1 if ascending else 0)
+	sort.add_item(trn("По ELO","Highest Elo"))
+	sort.add_item(trn("Сначала новые","Newest first"))
+	sort.select(market_sort)
 	row.add_child(sort)
 	var apply := _button(row,trn("Применить","Apply"),func():
 		needle=search.text.strip_edges()
 		min_elo=int(elo.value)
 		max_elo=maxi(min_elo,int(ceiling.value))
 		max_price=int(price.value)
-		ascending=sort.selected==1
+		market_sort=sort.selected
+		ascending=market_sort==1
 		page=0
 		_render(),true)
 	apply.name="DarknetApplyFilters"
@@ -238,12 +266,15 @@ func _market() -> void:
 		max_elo=10000
 		max_price=10000000
 		ascending=false
+		market_sort=0
 		page=0
 		_render())
 	search.text_submitted.connect(func(_value):apply.pressed.emit())
 	var offers := Data.offers(c)
 	var filtered := offers.filter(func(a):return int(a["elo"])>=min_elo and int(a["elo"])<=max_elo and int(a["price"])<=max_price and (needle.is_empty() or (str(a["lot"])+" "+str(a["seller"])+" "+str(a["name"])).to_lower().contains(needle.to_lower())))
-	if ascending: filtered.reverse()
+	if market_sort==1: filtered.reverse()
+	elif market_sort==2: filtered.sort_custom(func(a,b):return int(a["elo"])>int(b["elo"]) if a["elo"]!=b["elo"] else str(a["lot"])<str(b["lot"]))
+	elif market_sort==3: filtered.sort_custom(func(a,b):return int(a.get("listed",0))>int(b.get("listed",0)) if a.get("listed",0)!=b.get("listed",0) else str(a["lot"])<str(b["lot"]))
 	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
 		_empty(trn("Нет предложений","No offers"),trn("Новые намерения NPC формируются по игровой неделе. Измени фильтры или вернись позже.","New NPC intentions are evaluated each game week. Change filters or return later."))
@@ -254,22 +285,31 @@ func _market() -> void:
 	for a in visible_rows:
 		if a["lot"]==selected: current=a; break
 	selected=str(current["lot"])
-	var content: Container = HBoxContainer.new() if host.get_viewport_rect().size.x>=1350 else VBoxContainer.new()
+	var content: Container = HBoxContainer.new() if host.get_viewport_rect().size.x>=1100 else VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
 	root_body.add_child(content)
 	var list := _box(content)
+	var pagination := _flow(list)
+	_label(pagination,trn("Лоты · %d из %d","Listings · %d of %d")%[page+1,ceili(float(filtered.size())/PAGE_SIZE)],14,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var prev := _button(pagination,"‹",_change_page.bind(-1))
+	prev.custom_minimum_size.x=38
+	prev.disabled=page==0
+	var next := _button(pagination,"›",_change_page.bind(1))
+	next.custom_minimum_size.x=38
+	next.disabled=(page+1)*PAGE_SIZE>=filtered.size()
 	for a in visible_rows:
 		var id := str(a["lot"])
 		var metric := Data.metrics(a["history"])
-		var button := _button(list,"%s  ·  %d ELO  ·  $%d\nK/D %s  ·  %s"%[str(a["name"]),int(a["elo"]),int(a["price"]),str(metric["kd"]),str(a["seller"])],_select_lot.bind(id),id==selected)
+		var state_text:=trn("Твой лот","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Занят","Busy"))
+		var button := _button(list,"%s    $%d\n%d ELO · K/D %s · %s"%[str(a["name"]),int(a["price"]),int(a["elo"]),str(metric["kd"]),state_text],_select_lot.bind(id),id==selected)
+		button.name="DarknetLot_"+id
+		button.icon=Badge.texture(int(a["elo"]))
+		button.expand_icon=true
+		button.add_theme_constant_override("icon_max_width",42)
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size.y=55
-	var pagination := _flow(list)
-	var prev := _button(pagination,"‹",_change_page.bind(-1))
-	prev.disabled=page==0
-	_label(pagination,"%d / %d"%[page+1,ceili(float(filtered.size())/PAGE_SIZE)],12,MUTED)
-	var next := _button(pagination,"›",_change_page.bind(1))
-	next.disabled=(page+1)*PAGE_SIZE>=filtered.size()
+		button.custom_minimum_size.y=62
+		button.clip_text=true
+		button.tooltip_text=str(a["seller"])+" · "+id
 	_detail(content,current)
 
 func _select_lot(id: String) -> void:
@@ -282,13 +322,24 @@ func _change_page(delta: int) -> void:
 	_render()
 
 func _detail(parent: Control,a: Dictionary) -> void:
-	var box := _box(parent,Color("#211317"),300)
+	var box := _box(parent,RAISED,290)
 	_label(box,str(a["name"]),22)
 	_label(box,"FACEIT // #%s"%str(a["lot"]),13,MUTED)
 	_label(box,trn("Твоё объявление","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Владелец занят","Seller busy")),12,GREEN if a["available"] else MUTED)
 	var head := _flow(box)
 	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",Badge.MARKET_SIZE))
 	_label(head,"%d ELO"%int(a["elo"]),28,RED)
+	var price_bar:=_flow(box)
+	_stat(price_bar,trn("Цена","Price"),"$%d"%int(a["price"]),GREEN)
+	_stat(price_bar,trn("Уровень FACEIT","FACEIT level"),str(Badge.level(int(a["elo"]))))
+	if a["own"]:
+		_button(box,trn("Изменить объявление","Manage listing"),_view.bind("sell"),true)
+	else:
+		var allowed:=Trade.can_purchase(c,"you",Trade.resolve_lot(c,str(a["lot"])),int(c.get("day",1)),int(a["price"]))
+		var buy:=_button(box,trn("Купить аккаунт","Buy account"),_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
+		buy.name="DarknetBuy"
+		buy.disabled=not allowed
+		if not allowed: _label(box,trn("Недостаточно денег, нет свободного слота или владелец занят.","Insufficient funds, no free slot or seller is busy."),12,MUTED)
 	var stats := Data.metrics(a["history"])
 	var metrics := _flow(box)
 	for item in [["K/D",stats["kd"]],["ADR",stats["adr"]],["WR",stats["wr"]]]:
@@ -303,16 +354,6 @@ func _detail(parent: Control,a: Dictionary) -> void:
 	if wins+losses<int(a["matches"]): _label(box,trn("Неизвестных результатов: %d","Unknown results: %d")%(int(a["matches"])-wins-losses),12,MUTED)
 	_label(box,trn("Возраст аккаунта: %d дн.","Account age: %d days")%maxi(0,int(c.get("day",1))-int(a["created"])),12,MUTED)
 	_label(box,trn("Продавец: %s","Seller: %s")%str(a["seller"]),13,MUTED)
-	_label(box,trn("Цена объявления","Listing price"),12,MUTED)
-	_label(box,"$ %d"%int(a["price"]),28,RED)
-	if a["own"]:
-		_button(box,trn("Изменить объявление","Manage listing"),_view.bind("sell"),true)
-	else:
-		var allowed:=Trade.can_purchase(c,"you",Trade.resolve_lot(c,str(a["lot"])),int(c.get("day",1)),int(a["price"]))
-		var buy:=_button(box,trn("Купить аккаунт","Buy account"),_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
-		buy.name="DarknetBuy"
-		buy.disabled=not allowed
-		if not allowed: _label(box,trn("Недостаточно денег, нет свободного слота или владелец занят.","Insufficient funds, no free slot or seller is busy."),12,MUTED)
 	_label(box,trn("Комиссия удерживается у продавца. Покупка не повышает навыки персонажа.","The fee is withheld from the seller. Buying does not improve character skill."),12,MUTED)
 	_label(box,trn("Последние матчи","Recent matches"),16)
 	var history: Array=a["history"]
@@ -363,7 +404,7 @@ func _save(kind: String,id: String,amount: int,remove: bool = false) -> void:
 	_render()
 
 func _sell() -> void:
-	_label(root_body,trn("Продать аккаунт","Sell account"),26)
+	_section(root_body,trn("Продажа аккаунта","Sell account"),trn("Управляй объявлением и заранее проверяй чистую выплату.","Manage your listing and check the exact net payout."))
 	var box := _box(root_body)
 	_label(box,trn("1. Выбери свой аккаунт","1. Select your account"),16)
 	var owned := Data.own_accounts(c)
@@ -371,8 +412,12 @@ func _sell() -> void:
 	if a.is_empty():
 		_label(box,trn("Нет аккаунтов для продажи.","No owned accounts."),14,MUTED)
 		return
-	_label(box,trn("2. Расчёт стоимости","2. Estimate"),16)
-	_label(box,"$ %d"%int(a["quote"]),28,RED)
+	var profile:=_flow(box)
+	profile.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",48))
+	_stat(profile,"ELO",str(a["elo"]))
+	_stat(profile,trn("Матчи","Matches"),str(a["matches"]))
+	_stat(profile,trn("Оценка рынка","Market estimate"),"$%d"%int(a["quote"]),GREEN)
+	_label(box,trn("2. Цена объявления","2. Listing price"),16)
 	_label(box,trn("Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100.","After selling the last account, FACEIT requires another account. New registration costs $100.") if owned.size()==1 else trn("Навыки, деньги и карьера останутся у персонажа.","Skills, money and career stay with the character."),13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
 	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
@@ -384,8 +429,14 @@ func _sell() -> void:
 	price.prefix="$ "
 	price.value=maxi(1,int(existing.get("price",draft.get("amount",a["quote"]))))
 	box.add_child(price)
-	var net:=_label(box,trn("К получению: $%d (комиссия 5%%)","You receive: $%d (5%% fee)")%(int(price.value)-Trade.fee(int(price.value))),16,RED)
-	price.value_changed.connect(func(v):net.text=trn("К получению: $%d (комиссия 5%%)","You receive: $%d (5%% fee)")%(int(v)-Trade.fee(int(v))))
+	var amounts:=_flow(box)
+	var net:=_stat(amounts,trn("Ты получишь","Net payout"),"",GREEN)
+	var fee:=_stat(amounts,trn("Комиссия","Fee"),"",MUTED)
+	var refresh:=func(v):
+		net.text="$%d"%(int(v)-Trade.fee(int(v)))
+		fee.text="$%d"%Trade.fee(int(v))
+	price.value_changed.connect(refresh)
+	refresh.call(price.value)
 	var check:=CheckBox.new()
 	check.text=trn("Подтверждаю риск потери доступа к FACEIT","Confirm loss-of-access risk")
 	check.visible=owned.size()==1
@@ -419,19 +470,24 @@ func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: 
 
 func _customer_order() -> void:
 	var box:=_box(root_body)
-	_label(box,trn("Заказать буст","Order boost"),21)
+	_label(box,trn("Твой заказ","Your order"),21)
 	var row:=Service.customer_order(c)
 	if not row.is_empty():
 		var executor:=str(row.get("executor",""))
 		_label(box,trn("Ожидает исполнителя","Waiting for executor") if executor.is_empty() else trn("Выполняется","In progress"),16,RED)
-		_label(box,"%d → %d ELO · $%d"%[int(row["start"]),int(row["target"]),int(row["escrow"])],20)
+		var order_stats:=_flow(box)
+		_stat(order_stats,trn("Стартовый ELO","Starting Elo"),str(row["start"]))
+		_stat(order_stats,trn("Цель","Target"),str(row["target"]))
+		_stat(order_stats,trn("Резерв","Escrow"),"$%d"%int(row["escrow"]),AMBER)
 		if executor.is_empty():
 			_label(box,trn("Поиск до дня %d · работа %d дн. с назначения","Search until day %d · work %d days from assignment")%[int(row.get("search_deadline",row["deadline"])),Service.Policy.work_term(row)],13)
 		else:
 			_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
 			var a:=Trade.find(c,executor,str(row["uid"]))
-			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[int(a.get("data",{}).get("elo",row["start"])),Data.alias(executor)],15)
+			var elo_now:=int(a.get("data",{}).get("elo",row["start"]))
+			_label(box,trn("Сейчас %d ELO · Исполнитель: %s","Current Elo %d · Executor: %s")%[elo_now,Data.alias(executor)],15)
+			_progress(box,Service.Terms.achieved(row,elo_now,int(row.get("completed_maps",0))),Service.Terms.distance(row),trn("Прогресс по сыгранным матчам","Match-earned progress"))
 			if bool(row.get("flexible",false)): _label(box,trn("Согласованы скидка и увеличенный срок.","Discount and longer term agreed."),13,GREEN)
 			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
@@ -452,12 +508,13 @@ func _customer_order() -> void:
 					if bool(bid["flexible"]): _label(item,trn("Встречное предложение · скидка за срок +%d дн.","Counter-offer · discount for +%d days")%int(bid["extra_days"]),12,GREEN)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
 					_button(item,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(bid["id"]),int(bool(bid["flexible"]))))
-			_label(box,trn("Деньги зарезервированы. Если ELO изменится до принятия, заказ будет отменён.","Funds reserved. Changing Elo before assignment cancels the order."),12,MUTED)
+			_label(box,trn("Резерв хранится до назначения. При изменении ELO цена пересчитывается в рамках бюджета; иначе заявка закрывается.","Escrow stays reserved until assignment. Elo changes trigger repricing within budget or closure."),12,MUTED)
 		_button(box,trn("Отменить заказ","Cancel order"),_customer_action.bind("cancel","",0))
 		return
 	if not Service.state(c)["active"].is_empty():
 		_label(box,trn("Сначала заверши текущую работу на чужом аккаунте.","Finish the current job first."),13,MUTED)
 		return
+	_label(box,trn("1. Выбери аккаунт","1. Choose account"),14,MUTED)
 	var a:=_own_picker(box,Data.own_accounts(c))
 	if a.is_empty():
 		_label(box,trn("Нет аккаунтов для заказа.","No owned accounts."),13,MUTED)
@@ -466,6 +523,7 @@ func _customer_order() -> void:
 	if start>=5000:
 		_label(box,trn("Нет доступной цели.","No available target."),13,MUTED)
 		return
+	_label(box,trn("2. Укажи желаемый ELO","2. Set target Elo"),14,MUTED)
 	var target:=SpinBox.new()
 	target.name="DarknetOrderTarget"
 	target.min_value=start+1
@@ -473,6 +531,7 @@ func _customer_order() -> void:
 	target.value=mini(5000,start+100)
 	target.suffix=" ELO"
 	box.add_child(target)
+	_label(box,trn("3. Выбери предельный бюджет","3. Choose maximum budget"),14,MUTED)
 	var budget:=OptionButton.new()
 	budget.name="DarknetOrderBudget"
 	budget.add_item(trn("Эконом · до 80% тарифа","Economy · up to 80%"),80)
@@ -480,11 +539,17 @@ func _customer_order() -> void:
 	budget.add_item(trn("Расширенный · до 130% тарифа","Extended · up to 130%"),130)
 	budget.select(1)
 	box.add_child(budget)
-	var cost:=_label(box,trn("Резерв $%d","Reserve $%d")%Service.price(start,int(target.value)),22,RED)
+	var order_summary:=_flow(box)
+	var cost:=_stat(order_summary,trn("Резерв","Escrow"),"$%d"%Service.price(start,int(target.value)),AMBER)
+	var remaining:=_stat(order_summary,trn("Доступно после резерва","Available after escrow"),"",GREEN)
 	var period:=_label(box,"",13,MUTED)
 	var refresh_price:=func():
 		var gap:=int(target.value)-start
-		cost.text=trn("Резерв $%d","Reserve $%d")%Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
+		var amount:=Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
+		cost.text="$%d"%amount
+		var left:=int(Market.funds(c,"you")["available"])-amount
+		remaining.text="$%d"%left
+		remaining.add_theme_color_override("font_color",GREEN if left>=0 else RED)
 		period.text=trn("Поиск до %d дн. · работа %d дн. с назначения","Search up to %d days · work %d days from assignment")%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
 	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
@@ -496,21 +561,50 @@ func _customer_order() -> void:
 	_label(box,trn("Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.","Selected budget is a maximum. Unused funds are returned on assignment. Executor Elo is self-reported; success is not guaranteed."),12,MUTED)
 
 func _boost() -> void:
-	_label(root_body,trn("Буст и дебуст · работа","Boost and deboost · jobs"),26)
-	_customer_order()
+	_section(root_body,trn("Буст и дебуст","Boost and deboost"),trn("Оформляй заказ или конкурируй за работу исполнителем.","Post an order or compete for work as an executor."))
+	var tabs:=_flow(root_body)
+	var buy:=_button(tabs,trn("Заказать буст","Order boost"),_set_boost_mode.bind("customer"),boost_mode=="customer")
+	buy.name="DarknetBoostCustomer"
+	buy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var work:=_button(tabs,trn("Работа бустером","Work as booster"),_set_boost_mode.bind("work"),boost_mode=="work")
+	work.name="DarknetBoostWork"
+	work.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if boost_mode=="customer": _customer_order()
+	else: _work()
+
+func _set_boost_mode(mode: String) -> void:
+	boost_mode=mode
+	job_page=0
+	_render()
+
+func _open_boost_mode(mode: String) -> void:
+	boost_mode=mode
+	_view("boost")
+
+func _job_page(delta: int) -> void:
+	job_page=maxi(0,job_page+delta)
+	_render()
+
+func _work() -> void:
 	var box := _box(root_body)
 	var s := Service.state(c)
-	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
+	var stats:=_flow(box)
+	_stat(stats,trn("Заработано","Earned"),"$%d"%int(s["earned"]),GREEN)
+	_stat(stats,trn("Выполнено","Completed"),str(s["completed"]))
+	_stat(stats,trn("Сорвано","Failed"),str(s["cancelled"]),AMBER)
+	_stat(stats,trn("Репутация","Reputation"),"%d/100"%Service.rating(s,"you"))
 	var tracked:=int(s.get("work_maps",0))
 	if tracked>0: _label(box,trn("Учтено матчей: %d · Раундов: %d (с этого обновления)","Tracked maps: %d · Rounds: %d (since this update)")%[tracked,int(s.get("work_rounds",0))],13,MUTED)
-	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок зависит от цели (14–70 дней), комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 14–70 days depending on target, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
+	_label(box,trn("Резерв заказчика · минимум 3 матча · риск блокировки. Оплата за реальный прогресс; при бане — возврат.","Customer escrow · minimum 3 maps · suspension risk. Payment for actual progress; ban means refund."),13,MUTED)
 	_label(box,trn("Исполнители планируют несколько матчей в свободные часы; при отставании увеличивают рабочую смену. Сон, работа и лимиты FACEIT сохраняются.","Workers plan multiple maps in their free hours and extend work shifts when behind schedule. Sleep, work and FACEIT limits remain."),12,MUTED)
+	_button(box,trn("Условия и риски","Terms and risks"),_view.bind("risks"))
 	_label(box,trn("NPC: %d в работе · %d в дуо · %d выполнено · %d сорвано","NPC: %d active · %d duo · %d completed · %d failed")%[s["npc_active"].size(),s["npc_helpers"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
 		_label(box,"%s · %d → %d ELO · %s"%[active["kind"],active["start"],active["target"],Data.alias(str(active["client"]))],20)
 		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
+		_progress(box,int(p.get("achieved",0)),Service.Terms.distance(active),trn("Заработанный прогресс: %d / %d ELO","Match-earned progress: %d / %d Elo")%[int(p.get("achieved",0)),Service.Terms.distance(active)])
 		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
 		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),full_net],18,GREEN)
@@ -536,25 +630,47 @@ func _boost() -> void:
 		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_service_action.bind("cancel",""))
 		return
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
-	_label(box,trn("Доступные заказы: %d","Available jobs: %d")%rows.size(),17)
+	_label(box,trn("Биржа заказов","Job board"),20)
+	var controls:=_flow(box)
+	var kind_filter:=OptionButton.new()
+	kind_filter.name="DarknetJobKind"
+	for title in [trn("Все заказы","All jobs"),trn("Только буст","Boost only"),trn("Только дебуст","Deboost only")]: kind_filter.add_item(title)
+	kind_filter.select(job_kind)
+	controls.add_child(kind_filter)
+	kind_filter.item_selected.connect(func(i):job_kind=i;job_page=0;_render())
+	rows=rows.filter(func(row):return job_kind==0 or (job_kind==1 and row["kind"]=="BOOST") or (job_kind==2 and row["kind"]=="DEBOOST"))
+	var pages:=maxi(1,ceili(float(rows.size())/JOB_PAGE_SIZE))
+	job_page=clampi(job_page,0,pages-1)
+	_label(controls,trn("Найдено: %d · %d/%d","Found: %d · %d/%d")%[rows.size(),job_page+1,pages],13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var prev:=_button(controls,"‹",_job_page.bind(-1))
+	prev.disabled=job_page==0
+	var next:=_button(controls,"›",_job_page.bind(1))
+	next.disabled=job_page+1>=pages
 	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT and Service.customer_order(c).is_empty()
 	if Service.player_tier(c)=="T1": _label(box,trn("Игроки TIER 1 не выполняют заказы DARKNET.","TIER 1 players cannot take DARKNET jobs."),13,RED)
 	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
 	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
-	for row in rows:
+	for row in rows.slice(job_page*JOB_PAGE_SIZE,(job_page+1)*JOB_PAGE_SIZE):
 		var card:=_box(box,RAISED)
-		var line := _flow(card)
-		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),Service.Policy.work_term(row)],14)
+		var line:=_flow(card)
+		var kind_label:=trn("БУСТ","BOOST") if row["kind"]=="BOOST" else trn("ДЕБУСТ","DEBOOST")
+		_label(line,kind_label,12,GREEN if row["kind"]=="BOOST" else AMBER)
+		_label(line,Data.alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var overview:=_flow(card)
+		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
+		_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
+		_stat(overview,trn("Резерв заказчика","Customer reserve"),"$%d"%int(row["price"]),GREEN)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
-			_label(card,trn("Прогноз по плану: %d матчей · ориентир %d · не гарантия результата","Projected plan: %d maps · estimate %d · no guaranteed result")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"])],12,MUTED)
-		var btn := _button(line,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])))
+			_label(card,trn("Прогноз: %d матчей по плану / %d ориентир · до дня %d","Forecast: %d planned / %d estimated maps · due day %d")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
+		var actions:=_flow(card)
+		var btn:=_button(actions,trn("Заявка $%d","Bid $%d")%int(regular.get("quote",0)),_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
 		if not flexible.is_empty():
-			var alt:=_button(line,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
+			var alt:=_button(actions,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
 			alt.disabled=not can_accept or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
@@ -564,15 +680,16 @@ func _boosters() -> void:
 	directory.setup(self)
 
 func _deals() -> void:
-	_label(root_body,trn("Мои сделки и черновики","My deals and drafts"),26)
+	_section(root_body,trn("Мои сделки","My deals"),trn("История денег, заказов и объявлений в одном месте.","Money, orders and listings in one place."))
 	var finances:=_box(root_body)
-	_label(finances,trn("Финансы DARKNET","DARKNET finances"),18)
 	var wallet:=Service.Wallet.wallet(c,"you")
 	var totals:=Service.state(c)
-	_label(finances,trn("Заработок исполнителя: $%d · Списано за заказы: $%d","Executor earnings: $%d · Customer net debit: $%d")%[int(wallet.get("darknet_service_earned",totals["earned"])),int(wallet.get("darknet_service_spent",0))],14)
-	_label(finances,trn("Списания включают текущий резерв. Возвраты уже вычтены.","Debits include active escrow; refunds are already deducted."),12,MUTED)
-	var orders: Array=totals["history"]
-	for h in orders.slice(0,12):
+	var finance_stats:=_flow(finances)
+	_stat(finance_stats,trn("Заработано","Earned"),"$%d"%int(wallet.get("darknet_service_earned",totals["earned"])),GREEN)
+	_stat(finance_stats,trn("Списано за заказы","Customer debits"),"$%d"%int(wallet.get("darknet_service_spent",0)),AMBER)
+	_stat(finance_stats,trn("Перепродажа","Resale profit"),"$%d"%int(Trade.state(c)["resale_profit"].get("you",0)))
+	_label(finances,trn("Списания включают текущий резерв; возвраты уже вычтены.","Debits include active escrow; refunds are already deducted."),12,MUTED)
+	for h in totals["history"].slice(0,12):
 		_label(finances,trn("День %d · %d → %d ELO · +$%d · Комиссия $%d","Day %d · %d → %d Elo · +$%d · Fee $%d")%[int(h["closed"]),int(h["start"]),int(h.get("final_elo",h["start"])),int(h["paid"]),int(h["fee"])],13,GREEN)
 	var customer:=_box(root_body)
 	_label(customer,trn("Мои заказы на буст","My boost orders"),18)
@@ -629,7 +746,7 @@ func _failure_text(row: Dictionary) -> String:
 	return str(reasons.get(str(row.get("failure_reason","")),""))
 
 func _messages() -> void:
-	_label(root_body,trn("Сообщения по заказам","Order messages"),26)
+	_section(root_body,trn("Уведомления","Notifications"),trn("Статусы настоящих договоров и расчётов.","Actual contract and payment events."))
 	var s:=Service.state(c)
 	var current:=Service.customer_order(c)
 	var own: Dictionary=s["active"]
@@ -644,7 +761,7 @@ func _messages() -> void:
 		else:
 			_label(box,trn("Заказ принят · сыграно матчей: %d","Order accepted · maps played: %d")%int(row.get("completed_maps",0)),13,MUTED)
 		if bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
-		_button(box,trn("Открыть заказ","Open order"),_view.bind("boost"))
+		_button(box,trn("Открыть заказ","Open order"),_open_boost_mode.bind("work" if row==own else "customer"),true)
 	var closed: Array=s["history"].duplicate()
 	for row in s["npc_history"]:
 		if str(row.get("client",""))=="you": closed.append(row)
@@ -653,21 +770,22 @@ func _messages() -> void:
 		var box:=_box(root_body)
 		var status:=str(row.get("status",""))
 		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible")}
-		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],16)
+		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],17,GREEN if status=="COMPLETED" else AMBER)
 		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
 		var why:=_failure_text(row)
 		if not why.is_empty(): _label(box,why,12,RED)
-	if current.is_empty() and own.is_empty() and closed.is_empty(): _label(root_body,trn("Уведомлений пока нет.","No order messages yet."),14,MUTED)
+	if current.is_empty() and own.is_empty() and closed.is_empty(): _empty(trn("Пока тихо","All quiet"),trn("Здесь появятся реальные события твоих заказов.","Actual order events will appear here."))
 
 func _risks() -> void:
-	_label(root_body,trn("Риски и правила","Risks and rules"),26)
-	var box := _box(root_body,Color("#281317"))
-	_label(box,trn("!  Блокировка аккаунта","!  Account suspension"),18,RED)
-	_label(box,trn("Нарушения могут привести к санкциям и последствиям для профессиональной карьеры. Не используй реальные данные или деньги.","Violations may lead to sanctions and career consequences. Do not enter real credentials or money."))
-	_label(box,trn("!  Потеря последнего аккаунта","!  Losing the last account"),18,RED)
-	_label(box,trn("Регистрация нового аккаунта стоит $100. Навыки не передаются при покупке аккаунта.","New registration costs $100. Skills do not transfer with an account."))
-	_label(box,trn("!  Нет гарантии продажи","!  No guaranteed sale"),18,RED)
-	_label(box,trn("Расчётная цена зависит от ELO и истории. NPC ограничены собственными бюджетами.","Estimated price depends on Elo and history. NPCs are limited by their own budgets."))
+	_section(root_body,trn("Правила и риски","Rules and risks"),trn("Теневая карьера не гарантирует прибыль или безопасность аккаунта.","A shadow career guarantees neither profit nor account safety."))
+	for rule in [
+		[trn("01 / Блокировка аккаунта","01 / Account suspension"),trn("Санкции влияют на доступ к FACEIT и карьеру. При блокировке по заказу средства возвращаются заказчику.","Sanctions affect FACEIT access and career. An order ban refunds the customer."),RED],
+		[trn("02 / Резерв и выплата","02 / Escrow and payout"),trn("Комиссия 5% с округлением вниз до целого доллара. Выплата зависит от достигнутого ELO; минимум 3 матча.","5% fee rounded down to whole dollars. Payment depends on achieved Elo; minimum 3 maps."),AMBER],
+		[trn("03 / Владение аккаунтом","03 / Account ownership"),trn("Покупка не меняет навыки. Продажа последнего аккаунта лишает доступа к FACEIT; новая регистрация стоит $100.","Buying does not change skill. Selling the last account removes FACEIT access; registration costs $100."),TEXT],
+		[trn("04 / Репутация и конкуренция","04 / Reputation and competition"),trn("Заявленный ELO исполнителя может быть неверным. Проверяй историю и реальные результаты. Цена не гарантирует успех.","Claimed executor Elo may be inaccurate. Check actual order history. Price does not guarantee success."),TEXT]]:
+		var panel:=_box(root_body)
+		_label(panel,str(rule[0]),18,rule[2])
+		_label(panel,str(rule[1]),14,MUTED)
 
 func _empty(title: String, body: String) -> void:
 	var box := _box(root_body)

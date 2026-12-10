@@ -6,12 +6,12 @@ const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Shared = preload("res://scripts/interface_ui.gd")
 const PAGE_SIZE := 4
-const INK := Color("#f3eaed")
-const DIM := Color("#b6a5ad")
-const GREEN := Color("#78c591")
-const AMBER := Color("#e9b46b")
-const RED := Color("#f04651")
-const CARD := Color("#21181c")
+const INK := Color("#eef0f5")
+const DIM := Color("#a6adbb")
+const GREEN := Color("#83d3a3")
+const AMBER := Color("#eab875")
+const RED := Color("#f35c66")
+const CARD := Color("#22252e")
 var site: Control
 var rows: Array[Dictionary] = []
 var grid: GridContainer
@@ -71,10 +71,10 @@ func setup(parent_site: Control) -> void:
 	var s := Service.state(site.c)
 	var memory: Dictionary = site.host.get_meta("darknet_executors", {})
 	search = str(memory.get("search", ""))
-	sort_mode = clampi(int(memory.get("sort", 0)), 0, 3)
-	status_mode = clampi(int(memory.get("status", 0)), 0, 2)
+	sort_mode = clampi(int(memory.get("sort", 0)), 0, 4)
+	status_mode = clampi(int(memory.get("status", 0)), 0, 3)
 	page = maxi(0, int(memory.get("page", 0)))
-	site._label(self, _t("Исполнители DARKNET", "DARKNET executors"), 28)
+	site._label(self, _t("Исполнители DARKNET", "DARKNET executors"), 26)
 	site._label(self, _t("Анонимные профили · ELO со слов исполнителя · реальные результаты заказов", "Anonymous profiles · self-reported Elo · actual order results"), 13, DIM)
 	var totals := site._box(self, CARD) as VBoxContainer
 	var stats := site._flow(totals) as HFlowContainer
@@ -90,17 +90,18 @@ func setup(parent_site: Control) -> void:
 	field.name = "DarknetExecutorSearch"
 	field.placeholder_text = _t("Поиск по анонимному ID", "Search anonymous ID")
 	field.text = search
-	field.custom_minimum_size.x = 200
+	field.custom_minimum_size.x = 220
+	field.clear_button_enabled = true
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(field)
 	var order := OptionButton.new()
 	order.name = "DarknetExecutorSort"
-	for name_text in [_t("По репутации", "Reputation"), _t("По ELO", "Elo"), _t("По заказам", "Completed orders"), _t("По заработку", "Earnings")]: order.add_item(name_text)
+	for name_text in [_t("По репутации", "Reputation"), _t("По ELO", "Elo"), _t("По заказам", "Completed orders"), _t("По заработку", "Earnings"), _t("По цене", "Lowest tariff")]: order.add_item(name_text)
 	order.select(sort_mode)
 	controls.add_child(order)
 	var filter := OptionButton.new()
 	filter.name = "DarknetExecutorStatus"
-	for name_text in [_t("Все исполнители", "All executors"), _t("Без заказа", "No active order"), _t("В работе", "On contract")]: filter.add_item(name_text)
+	for name_text in [_t("Все исполнители", "All executors"), _t("Без заказа", "No active order"), _t("В работе", "On contract"), _t("Недоступные", "Unavailable")]: filter.add_item(name_text)
 	filter.select(status_mode)
 	controls.add_child(filter)
 	var nav := controls
@@ -129,7 +130,7 @@ func setup(parent_site: Control) -> void:
 			site._label(log_box, "%s · %d → %d ELO · %s · $%d" % [_t("Буст", "Boost") if h.get("kind") == "BOOST" else _t("Дебуст", "Deboost"), int(h.get("start", 0)), int(h.get("final_elo", 0)), str(h.get("status", "")), int(h.get("paid", 0))], 13)
 
 func _columns() -> void:
-	if is_instance_valid(grid): grid.columns = 2 if size.x >= 870 else 1
+	if is_instance_valid(grid): grid.columns = 2 if size.x >= 780 else 1
 
 func _metric(parent: Control, heading: String, value: String, color: Color = INK, hint: String = "") -> void:
 	var cell := VBoxContainer.new()
@@ -137,7 +138,7 @@ func _metric(parent: Control, heading: String, value: String, color: Color = INK
 	cell.add_theme_constant_override("separation", 3)
 	parent.add_child(cell)
 	site._label(cell, heading, 12, DIM)
-	var v: Label = site._label(cell, value, 20, color)
+	var v: Label = site._label(cell, value, 19, color)
 	v.tooltip_text = hint
 
 func _move(delta: int) -> void:
@@ -145,9 +146,9 @@ func _move(delta: int) -> void:
 	_refresh()
 
 func _refresh() -> void:
-	var visible_rows := rows.filter(func(r): return (search.strip_edges().is_empty() or str(r["alias"]).contains(search.strip_edges().to_lower())) and (status_mode == 0 or (status_mode == 1 and r["status"] == "idle") or (status_mode == 2 and r["status"] == "busy")))
-	var key := str(["rating", "elo", "done", "earned"][sort_mode])
-	visible_rows.sort_custom(func(a,b): return int(a[key]) > int(b[key]) if a[key] != b[key] else int(a["elo"] >= 0) > int(b["elo"] >= 0) if (a["elo"] >= 0) != (b["elo"] >= 0) else str(a["alias"]) < str(b["alias"]))
+	var visible_rows := rows.filter(func(r): return (search.strip_edges().is_empty() or str(r["alias"]).to_lower().contains(search.strip_edges().to_lower())) and (status_mode == 0 or (status_mode == 1 and r["status"] == "idle") or (status_mode == 2 and r["status"] == "busy") or (status_mode == 3 and not r["status"] in ["busy","idle"])))
+	var key := str(["rating", "elo", "done", "earned", "tariff"][sort_mode])
+	visible_rows.sort_custom(func(a,b): return (int(a[key]) < int(b[key]) if key=="tariff" else int(a[key]) > int(b[key])) if a[key] != b[key] else int(a["elo"] >= 0) > int(b["elo"] >= 0) if (a["elo"] >= 0) != (b["elo"] >= 0) else str(a["alias"]) < str(b["alias"]))
 	var pages := maxi(1, ceili(float(visible_rows.size()) / PAGE_SIZE))
 	page = clampi(page, 0, pages-1)
 	summary.text = _t("Найдено: %d / %d · Страница %d из %d", "Found: %d / %d · Page %d of %d") % [visible_rows.size(), rows.size(), page+1, pages]
@@ -174,22 +175,24 @@ func _card(r: Dictionary) -> void:
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation", 3)
 	head.add_child(identity)
-	site._label(identity, str(r["alias"]), 19, INK)
+	site._label(identity, str(r["alias"]), 20, INK)
 	site._label(identity, _t("Уровень %d · %d ELO (заявлено)", "Level %d · %d Elo (claimed)") % [Badge.level(elo), elo] if elo >= 0 else _t("Нет данных об ELO", "No Elo data"), 15, AMBER)
 	var status := str(r["status"])
 	var statuses := {"idle":_t("Без заказа", "No active order"),"busy":_t("В работе", "On contract"),"banned":_t("Блокировка", "Suspended"),"archived":_t("Архив", "Archived"),"ineligible":_t("Недоступен", "Ineligible"),"no_account":_t("Нет аккаунта", "No account"),"paused":_t("Перерыв в работе", "On hiatus")}
-	var status_color := AMBER if status == "busy" else RED if status == "banned" else DIM
+	var status_color := AMBER if status == "busy" else RED if status == "banned" else GREEN if status == "idle" else DIM
 	site._label(identity, "●  " + str(statuses[status]), 12, status_color)
 	var meter := ProgressBar.new()
 	meter.name = "ExecutorReputation"
 	meter.max_value = 100
 	meter.value = int(r["rating"])
 	meter.show_percentage = false
-	meter.custom_minimum_size.y = 5
+	meter.custom_minimum_size.y = 8
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#392a30")
+	bg.bg_color = Color("#383c48")
+	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = GREEN if int(r["rating"]) >= 60 else AMBER if int(r["rating"]) >= 40 else RED
+	fill.set_corner_radius_all(4)
 	meter.add_theme_stylebox_override("background", bg)
 	meter.add_theme_stylebox_override("fill", fill)
 	site._label(body, _t("Репутация · %d / 100", "Reputation · %d / 100") % int(r["rating"]), 13, DIM)
@@ -218,5 +221,11 @@ func _card(r: Dictionary) -> void:
 		else: site._label(body,_t("План смены: %02d:%02d–%02d:%02d","Planned shift: %02d:%02d–%02d:%02d")%[floori(float(start)/60.0),start%60,floori(float(finish)/60.0),finish%60],12,DIM)
 	var reviews: Array=r.get("reviews",[])
 	if not reviews.is_empty():
-		var latest: Dictionary=reviews[0]
-		site._label(body,_t("Последний заказ: %s · день %d","Latest order: %s · day %d")%[_t("Выполнен","Completed") if latest["success"] else _t("Не выполнен","Failed"),int(latest["day"])],12,GREEN if latest["success"] else RED)
+		var toggle: Button=site._button(body,_t("История заказов", "Order history"),Callable())
+		toggle.disabled=false
+		var log_panel:=VBoxContainer.new()
+		log_panel.hide()
+		body.add_child(log_panel)
+		for item in reviews.slice(0,6):
+			site._label(log_panel,_t("День %d · %s · $%d", "Day %d · %s · $%d")%[int(item["day"]),_t("Выполнен","Completed") if bool(item["success"]) else _t("Не выполнен","Failed"),int(item["paid"])],12,GREEN if bool(item["success"]) else RED)
+		toggle.pressed.connect(func():log_panel.visible=not log_panel.visible)
