@@ -1,0 +1,33 @@
+extends RefCounted
+# Decorative, stylised inventory silhouettes, hand drawn in SVG.
+static var cache: Dictionary = {}
+
+static func texture(weapon: String) -> Texture2D:
+	if cache.has(weapon): return cache[weapon]
+	var shape := ""
+	var accent := "#93b7d0"
+	match weapon:
+		"AK-47":
+			accent="#d5a277"
+			shape='<path d="M14 46L47 35H70V47L48 53L24 72H10Z M69 35H136V53H69Z M136 39H184V49H136Z M184 42H221V46H184Z" fill="#93a5b9"/><path d="M14 46L47 35H61V46L24 72H10Z M140 37H182V52H140Z" fill="#d5a277"/><path d="M100 52H122L117 70L130 82L117 90L101 76Z M76 52H90L82 72H68Z" fill="#66798f"/>'
+		"M4A1-S", "M4A4":
+			var end := 231 if weapon=="M4A1-S" else 217
+			shape='<path d="M10 40H45L66 34H135V54H65L41 49H10Z M137 35H182V52H137Z M182 41H%dV47H182Z M77 53H93L86 74H72Z M105 54H125L119 81H100Z" fill="#93a5b9"/><path d="M81 30H128V35H81Z M143 38H177V49H143Z" fill="#c0ccda"/>'%end
+			if weapon=="M4A1-S": shape+='<rect x="207" y="37" width="28" height="14" rx="3" fill="#66798f"/>'
+		"AWP":
+			accent="#8bc9aa"
+			shape='<path d="M9 49L45 37H133L151 42H230V48H151L129 55H77L49 70H9Z" fill="#8bc9aa"/><path d="M82 34H134V40H82Z M76 25H90V35H76Z M90 27H126V33H90Z M126 24H143V35H126Z M106 53H127V68H106Z M76 55H89L82 74H70Z" fill="#93a5b9"/>'
+		"Desert Eagle":
+			accent="#e5c597"
+			shape='<path d="M65 31H175V49H105L101 82H73L70 48H65Z" fill="#c6d0dc"/><path d="M74 49H99L95 79H77Z" fill="#637589"/><path d="M66 31H175V35H66Z" fill="#e5c597"/>'
+		"USP-S":
+			shape='<path d="M52 32H132V48H91L87 79H63L57 47H52Z M132 32H197V47H132Z" fill="#9aaec3"/><path d="M62 48H85L82 76H67Z" fill="#596d83"/>'
+		_:
+			accent="#c5ac90"
+			shape='<path d="M68 34H163V49H107L103 79H77L73 49H68Z" fill="#93a5b9"/><path d="M77 48H101L97 76H81Z" fill="#c5ac90"/>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="104" viewBox="0 0 240 104"><rect width="240" height="104" rx="8" fill="#101824"/><path d="M0 104L70 0H120L50 104Z M168 104L238 0H240V76L221 104Z" fill="%s" opacity=".055"/><g stroke="#354459" stroke-width="1" opacity=".45"><path d="M8 16H232 M8 88H232 M25 8V96 M215 8V96"/></g><path d="M10 24V10H24 M216 10H230V24 M10 80V94H24 M216 94H230V80" stroke="%s" stroke-width="2" fill="none" opacity=".6"/>%s</svg>'%[accent,accent,shape]
+	var image := Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	var result := ImageTexture.create_from_image(image)
+	cache[weapon]=result
+	return result

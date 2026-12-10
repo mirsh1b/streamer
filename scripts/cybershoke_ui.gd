@@ -1,5 +1,6 @@
 extends RefCounted
 const Identity = preload("res://scripts/dm_visual_identity.gd")
+const LoadoutArt = preload("res://scripts/dm_loadout_art.gd")
 
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -337,10 +338,21 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var status := label("",14,GREEN,true)
 	status.name = "DMStatus"
 	control.add_child(status)
-	var selectors := row(control,5)
+	var loadout := row(control,7)
+	var preview := TextureRect.new()
+	preview.name="DMWeaponPreview"
+	preview.texture=LoadoutArt.texture(ui.dm_weapon)
+	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.custom_minimum_size=Vector2(122,57)
+	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	loadout.add_child(preview)
+	var selectors := stack(loadout,3)
 	var weapon := OptionButton.new()
 	weapon.clip_text = true
 	weapon.name = "DMWeapon"
+	weapon.custom_minimum_size.y=29
+	weapon.add_theme_font_size_override("font_size",15)
 	weapon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for w in DM.WEAPONS:
 		weapon.add_item(str(w))
@@ -350,6 +362,8 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var style_picker := OptionButton.new()
 	style_picker.clip_text = true
 	style_picker.name = "DMStyle"
+	style_picker.custom_minimum_size.y=28
+	style_picker.add_theme_font_size_override("font_size",12)
 	style_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var choices := DM.styles(ui.dm_weapon)
 	for x in choices:
@@ -360,14 +374,22 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	weapon.disabled = ui.dm_waiting
 	style_picker.disabled = ui.dm_waiting
 	ProgressUI.duration(ui,control,connected)
-	var energy := label("",15,WHITE)
+	var condition_row := row(control,8)
+	var energy := label("",13,WHITE)
 	energy.name = "DMEnergy"
-	control.add_child(energy)
+	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	condition_row.add_child(energy)
+	var fatigue := label("",13,MUTED)
+	fatigue.name="DMFatigue"
+	fatigue.custom_minimum_size.x=96
+	fatigue.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	condition_row.add_child(fatigue)
 	var bar := ProgressBar.new()
 	bar.name = "DMEnergyBar"
 	bar.max_value = 100
 	bar.show_percentage = false
-	bar.custom_minimum_size.y = 8
+	bar.custom_minimum_size.y = 6
+	bar.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
 	control.add_child(bar)
 	var session_box := studio_panel(control,BG,EDGE,7)
 	var stats := label("",13,MUTED,true)
@@ -386,9 +408,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var readiness := label("",12,GREEN,true)
 	readiness.name = "DMWarmup"
 	control.add_child(readiness)
-	var gains := label("",13,GREEN,true)
+	var gains := label("",12,GREEN,true)
 	gains.name = "DMGains"
-	gains.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
+	gains.custom_minimum_size.y = 26
 	control.add_child(gains)
 	var notice := label(str(ui.dm_notice),12,MUTED,true)
 	notice.name = "DMNotice"
@@ -750,8 +772,15 @@ static func refresh(ui) -> void:
 	info.text = ("%d/%d · " % [rows.size(),DM.CAPACITY])+ (localize(ui,"K/D и HS% после входа","K/D and HS% after joining") if not connected else localize(ui,"LIVE · обновление каждые 3 мин","LIVE · updates every 3 min"))
 	var status := root.find_child("DMStatus",true,false) as Label
 	status.text = localize(ui,"● В ИГРЕ","● CONNECTED") if connected else (localize(ui,"● ОЖИДАНИЕ СЛОТА","● WAITING FOR SLOT") if ui.dm_waiting else localize(ui,"Без ограничений ELO · FFA","Any ELO · FFA"))
+	var preview := root.find_child("DMWeaponPreview",true,false) as TextureRect
+	if is_instance_valid(preview): preview.texture=LoadoutArt.texture(ui.dm_weapon)
 	var energy := root.find_child("DMEnergy",true,false) as Label
-	energy.text = localize(ui,"Энергия %d/100 · Усталость %.0f","Energy %d/100 · Fatigue %.0f")%[int(Calendar.state(c)["energy"]),float(Form.ensure(c)["fatigue"])]
+	energy.text = localize(ui,"Энергия %d/100","Energy %d/100")%int(Calendar.state(c)["energy"])
+	var fatigue_label := root.find_child("DMFatigue",true,false) as Label
+	if is_instance_valid(fatigue_label):
+		var fatigue_value := float(Form.ensure(c)["fatigue"])
+		fatigue_label.text=localize(ui,"Усталость %.0f","Fatigue %.0f")%fatigue_value
+		fatigue_label.add_theme_color_override("font_color",Color("#f0ad87") if fatigue_value>=35.0 else MUTED)
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]

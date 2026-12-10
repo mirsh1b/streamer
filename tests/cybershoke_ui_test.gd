@@ -53,6 +53,19 @@ func _run() -> void:
 	assert((body.find_child("DMCount0",true,false) as Label).custom_minimum_size.x>=100)
 	var count := body.find_child("DMCount0",true,false) as Label
 	assert(count!=null and count.text.contains("PRO"))
+	var weapon_picker := body.find_child("DMWeapon",true,false) as OptionButton
+	var weapon_preview := body.find_child("DMWeaponPreview",true,false) as TextureRect
+	assert(weapon_preview!=null and weapon_preview.texture!=null)
+	var first_weapon := weapon_picker.selected
+	var first_art := weapon_preview.texture
+	for w in range(DM.WEAPONS.size()):
+		weapon_picker.select(w)
+		weapon_picker.item_selected.emit(w)
+		assert(str(game.get("dm_weapon"))==DM.WEAPONS[w] and weapon_preview.texture!=null)
+		if w!=first_weapon: assert(weapon_preview.texture!=first_art)
+	weapon_picker.select(first_weapon)
+	weapon_picker.item_selected.emit(first_weapon)
+	assert(weapon_preview.texture==first_art)
 	await _snap("dm-servers")
 	# A completely full server is the worst-case layout; restore the real
 	# simulation roster after exercising the visual fixture.
