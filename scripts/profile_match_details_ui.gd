@@ -135,11 +135,18 @@ static func _elo_cell(ui,grid: GridContainer,p: Dictionary,fill: Color,ink: Colo
 	row.alignment=BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation",5)
 	cell.add_child(row)
+	if elo>0:
+		row.add_child(Badge.make(elo,ui.ui_language=="ru",31.0))
+	else:
+		var empty := Control.new()
+		empty.custom_minimum_size=Vector2(31,31)
+		row.add_child(empty)
 	var current := bool(data["current"])
 	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
+	value.custom_minimum_size.x=58
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	value.mouse_filter=Control.MOUSE_FILTER_STOP
 	value.tooltip_text=loc(ui,"Текущий ELO, исторический не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
-	if elo>0: row.add_child(Badge.make(elo,ui.ui_language=="ru",31.0))
 
 static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
@@ -159,16 +166,16 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	grid.add_theme_constant_override("h_separation",0)
 	grid.add_theme_constant_override("v_separation",2)
 	box.add_child(grid)
-	var widths := [0,100,42,42,42,64,58,66]
-	var headings := [loc(ui,"Игрок","Player"),"ELO / LVL","K","D","A","ADR","HS%","Rating"]
+	var widths := [100,0,42,42,42,64,58,66]
+	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),"K","D","A","ADR","HS%","Rating"]
 	for i in range(headings.size()): _cell(ui,grid,headings[i],widths[i],MUTED,Color("#24272b"),true)
 	for i in range(team.size()):
 		var p: Dictionary=team[i]
 		var selected := str(p["id"])==id
 		var ink := ORANGE if selected else WHITE
 		var fill := Color("#3d271b") if selected else Color("#1c1e22") if i%2==0 else Color("#15171a")
-		_name_link(ui,window,grid,p,selected,ink,fill)
 		_elo_cell(ui,grid,p,fill,ink)
+		_name_link(ui,window,grid,p,selected,ink,fill)
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)

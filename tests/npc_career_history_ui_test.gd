@@ -104,6 +104,16 @@ func _run() -> void:
 	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
 	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
 	assert(team_a.get_child_count()==48 and team_b.get_child_count()==48)
+	for grid in [team_a,team_b]:
+		assert(grid.get_child(0).text=="LVL / ELO")
+		for j in range(8,48,8):
+			var elo_cell := grid.get_child(j) as PanelContainer
+			var nick := grid.get_child(j+1) as Button
+			assert(is_instance_valid(elo_cell) and is_instance_valid(nick))
+			assert(elo_cell.name.begins_with("ProfileMatchElo_") and nick.name.begins_with("ProfileMatchNickname_"))
+			var rank_row := elo_cell.get_child(0) as HBoxContainer
+			assert(rank_row.get_child(0) is TextureRect and rank_row.get_child(1) is Label)
+			assert(elo_cell.get_global_rect().end.x<=nick.get_global_rect().position.x+0.1)
 	assert(detail.find_children("ProfileMatchNickname*","Button",true,false).size()==10)
 	assert(detail.find_children("FaceitLevelBadge*","TextureRect",true,false).size()==10)
 	assert(detail.find_child("ProfileMatchDate",true,false)!=null)
