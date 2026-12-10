@@ -60,9 +60,10 @@ static func economy(parent: Control,ru: bool) -> Dictionary:
 		panel.add_child(body)
 		var top:=HBoxContainer.new()
 		body.add_child(top)
-		var name:=_label(top,("СВОИ" if ru else "YOUR TEAM") if side==0 else ("СОПЕРНИК" if ru else "OPPONENT"),11,tint)
+		var name:=_label(top,("БАНК КОМАНДЫ" if ru else "TEAM BANK") if side==0 else ("БАНК СОПЕРНИКА" if ru else "OPPONENT BANK"),11,tint)
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var cash:=_label(top,"—",16,INK)
+		cash.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		var bottom:=HBoxContainer.new()
 		bottom.add_theme_constant_override("separation",4)
 		body.add_child(bottom)
@@ -77,6 +78,7 @@ static func economy(parent: Control,ru: bool) -> Dictionary:
 			bottom.add_child(block)
 			slots.append(block)
 		var ready:=_label(bottom,"—",11,tint)
+		ready.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		tiles.append({"cash":cash,"plan":plan,"ready":ready,"slots":slots,"panel":panel})
 	return {"root":row,"tiles":tiles,"ru":ru}
 
@@ -91,7 +93,7 @@ static func update_economy(view: Dictionary,ours: Dictionary,theirs: Dictionary,
 		var ready:=clampi(int(data.get("ready",0)),0,5)
 		tile["cash"].text="$%d"%int(data.get("cash",0))
 		tile["plan"].text=str(plans[side])+(" · "+("СБРОС" if view["ru"] else "RESET") if bool(data.get("reset",false)) else "")
-		tile["ready"].text="%d/5"%ready
+		tile["ready"].text=("%d/5 винт." if view["ru"] else "%d/5 rifle")%ready
 		for i in range(5): tile["slots"][i].color=tint if i<ready else Color("#384353")
 		tile["panel"].tooltip_text=("Банк команды · План закупки · Готовы купить винтовку: %d из 5" if view["ru"] else "Team bank · Buy plan · Rifle-ready: %d of 5")%ready
 		tile["panel"].mouse_filter=Control.MOUSE_FILTER_PASS
