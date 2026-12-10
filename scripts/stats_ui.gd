@@ -5,6 +5,7 @@ const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const Stats = preload("res://scripts/career_stats.gd")
+const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -413,9 +414,15 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var rounds: Array = result.get("rounds", [])
 	var mvp_index := int(result.get("mvp_index", -1))
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
-	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  From faceit to legend RATING" % [result.get("map", ""), rounds.size()], 0)
+	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %d.0" % [result.get("map", ""), rounds.size(),int(result.get("rating_model_version",1))], 0)
 	var own: Dictionary = players[0]
-	card.add_child(ui._label(ui._t("YOUR PERFORMANCE  ·  %d / %d / %d  K/D/A  ·  ADR %.1f  ·  RATING %.2f") % [int(own["kills"]), int(own["deaths"]), int(own["assists"]), scoreboard_value(own, "ADR", rounds.size()), float(own["rating"])], 14, GREEN, true))
+	var parts: Array=[]
+	if Stats.RatingV2.version_of(own)==Stats.RatingV2.CURRENT and not rounds.is_empty():
+		var evidence:=true
+		for field in ["kills","deaths","damage","kas"]+Stats.RatingV2.FIELDS:
+			if not RatingPanel._valid_number(own.get(field)): evidence=false;break
+		if evidence: parts=Stats.RatingV2.components(own,rounds.size())
+	RatingPanel.build(card,own,parts,rounds.size(),ui.ui_language=="ru",mvp_index==0)
 	var controls := _row(card)
 	controls.add_child(ui._label("SORT BY", 11, MUTED, true))
 	_picker(ui, controls, ["RATING", "KILLS", "DEATHS", "ASSISTS", "K/D", "ADR", "HS %", "KAS %", "MULTI"], ui.scoreboard_sort, func(value: String):

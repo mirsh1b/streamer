@@ -1,6 +1,7 @@
 extends RefCounted
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
+const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
 const UI = preload("res://scripts/interface_ui.gd")
@@ -326,38 +327,19 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	score_label.name="ProfileMatchScore"
 	var date_label := _label(ui,summary,_date_line(ui,card,entry),13,MUTED)
 	date_label.name="ProfileMatchDate"
-	var focus := _panel(body,Color("#302219"),ORANGE)
-	var focus_row := HBoxContainer.new()
-	focus_row.add_theme_constant_override("separation",12)
-	focus.add_child(focus_row)
-	focus_row.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(32,32)))
-	var nickname := _hero_label(ui,focus_row,str(profile.get("name",id)),20,WHITE)
-	nickname.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
-	nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	nickname.tooltip_text=nickname.text
-	_hero_label(ui,focus_row,"K/D/A   %s / %s / %s"%[_metric(entry,"kills"),_metric(entry,"deaths"),_metric(entry,"assists")],17,ORANGE)
 	var rating_row: Dictionary=entry.duplicate()
 	for player in card.get("scoreboard",[]):
 		if str(player["id"])==id: rating_row.merge(player,true);break
-	var rating_version:=RatingV2.version_of(rating_row)
-	_hero_label(ui,focus_row,"Rating %d.0   "%rating_version+_metric(rating_row,"rating",2),17,ORANGE)
-	# Show real recorded contributions only; older scores are never reconstructed.
+	rating_row["name"]=str(profile.get("name",id))
 	var count:=int(rating_row.get("rounds",maxi(0,own+opponent)))
-	if rating_version==RatingV2.CURRENT and count>0 and rating_row.has("impact_points") and rating_row.has("team_points") and rating_row.has("objective_points") and rating_row.has("kas"):
-		var explanation:=_panel(body,Color("#15171a"),Color("#35383d"))
-		_label(ui,explanation,loc(ui,"RATING 2.0 · ВКЛАД В МАТЧ","RATING 2.0 · MATCH CONTRIBUTION"),14,ORANGE,true)
-		var metrics:=HFlowContainer.new()
-		metrics.add_theme_constant_override("h_separation",12)
-		explanation.add_child(metrics)
-		var parts:=RatingV2.components(rating_row,count)
-		for i in range(parts.size()):
-			var tile:=VBoxContainer.new()
-			tile.custom_minimum_size.x=96
-			metrics.add_child(tile)
-			_label(ui,tile,RatingV2.COMPONENTS[i],11,MUTED,true)
-			_hero_label(ui,tile,"+%.3f"%parts[i],18,WHITE)
-		_label(ui,explanation,loc(ui,"Итог — сумма вкладов с округлением; без бонусов за Elo или роль.","Total is the rounded sum of contributions; no Elo or role bonuses."),12,MUTED)
+	var parts: Array=[]
+	if RatingV2.version_of(rating_row)==RatingV2.CURRENT and count>0:
+		var evidence:=true
+		for field in ["kills","deaths","damage","kas"]+RatingV2.FIELDS:
+			if not RatingPanel._valid_number(rating_row.get(field)): evidence=false;break
+		if evidence: parts=RatingV2.components(rating_row,count)
+	var best_player:=Analysis.best(card.get("scoreboard",[]))
+	RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best_player.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 	if card.is_empty():
 		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
 		var note := _label(ui,legacy,loc(ui,"В старом сохранении сохранилась только индивидуальная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
@@ -421,4 +403,4 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	outer.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
-	window.popup_centered(Vector2i(mini(1040,int(viewport.x)-40),mini(750,int(viewport.y)-58)))
+	window.popup_centered(Vector2i(mini(1160,int(viewport.x)-40),mini(850,int(viewport.y)-58)))

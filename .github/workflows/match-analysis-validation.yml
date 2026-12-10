@@ -16,6 +16,9 @@ on:
       - 'scripts/player_attributes.gd'
       - 'scripts/main.gd'
       - 'scripts/stats_ui.gd'
+      - 'scripts/rating_performance_ui.gd'
+      - 'scripts/profile_match_details_ui.gd'
+      - 'tests/rating_performance_ui_test.gd'
       - 'tests/match_scoreboard_sort_test.gd'
       - 'tests/match_analysis*.gd'
       - '.github/workflows/match-analysis-validation.yml'
@@ -80,6 +83,13 @@ jobs:
           timeout 90s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path . --script res://tests/ct_position_ui_test.gd 2>&1 | tee test-output/analysis-position-ui.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-position-ui.log; then exit 1; fi
           grep -F 'PASS: position UI' test-output/analysis-position-ui.log
+      - name: Verify Rating panel responsive layout and recorded evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path . --script res://tests/rating_performance_ui_test.gd 2>&1 | tee test-output/analysis-rating-ui.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-rating-ui.log; then exit 1; fi
+          grep -F 'PASS: rating performance UI' test-output/analysis-rating-ui.log
       - name: Verify completed match and training link in game
         shell: bash
         run: |
