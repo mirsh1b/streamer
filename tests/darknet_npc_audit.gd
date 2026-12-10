@@ -1,0 +1,112 @@
+extends SceneTree
+# Focused career economy audit: real wallet income and production contracts,
+# match engine and settlement. Not a complete LIVE minute-by-minute playthrough.
+const Data=preload("res://scripts/game_data.gd")
+const World=preload("res://scripts/faceit_world.gd")
+const Accounts=preload("res://scripts/faceit_accounts.gd")
+const Trade=preload("res://scripts/darknet_trade.gd")
+const Service=preload("res://scripts/darknet_service.gd")
+const Finance=preload("res://scripts/skin_market.gd")
+const Pro=preload("res://scripts/pro_career.gd")
+const Mod=preload("res://scripts/faceit_moderation.gd")
+const Activity=preload("res://scripts/npc_activity.gd")
+const Batch=preload("res://scripts/npc_match_batch.gd")
+const Save=preload("res://scripts/save_manager.gd")
+func _initialize()->void: call_deferred("_run")
+func _run()->void:
+	var c:=Data.fresh_career()
+	c["player_name"]="NPCDarknetQA"
+	World.ensure_world(c)
+	Pro.state(c)
+	Finance.bootstrap(c,1)
+	var args:=OS.get_cmdline_user_args()
+	var days:=int(args[0]) if not args.is_empty() else 180
+	var maps:=0
+	var contract_maps:=0
+	var saver:=Save.new()
+	saver.set("save_path","user://darknet_npc_audit.json")
+	for day in range(1,days+1):
+		c["day"]=day
+		Finance.advance(c,day)
+		Accounts.daily(c,day)
+		Trade.daily(c,day)
+		Mod.review(c,day)
+		Service.daily(c,day)
+		var state:=Service.state(c)
+		var pool: Array=[]
+		var jobs: Array=[]
+		var aliases:=Accounts.aliases_by_owner(c)
+		for p in c["faceit_players"]:
+			if bool(p.get("faceit_no_account",false)) or Mod.banned(c,str(p["id"]),day): continue
+			if not Activity.can_play(c,p,day,1080,true): continue
+			var profile:=Accounts.background_profile(c,p,day,aliases)
+			if profile.is_empty(): continue
+			pool.append(profile)
+			if state["npc_active"].has(str(p["id"])) and state["npc_active"][str(p["id"])]["slot"]==profile["id"]: jobs.append(profile)
+		# Bound the focused audit to two lobbies/day, prioritizing the current
+		# loan profiles while selecting rating-near opponents from real NPCs.
+		var engine_jobs: Array=[]
+		var used:= {}
+		for j in range(2):
+			var available:=jobs.filter(func(p):return not used.has(Accounts.owner_id(str(p["id"]))))
+			if available.is_empty(): break
+			var center:=int(available[0]["elo"])
+			var group: Array=[]
+			for p in available:
+				if absi(int(p["elo"])-center)<=400 and group.size()<6:
+					group.append(p)
+					used[Accounts.owner_id(str(p["id"]))]=true
+					contract_maps+=1
+			pool.sort_custom(func(a,b):return absi(int(a["elo"])-center)<absi(int(b["elo"])-center))
+			for p in pool:
+				var id:=Accounts.owner_id(str(p["id"]))
+				if used.has(id): continue
+				group.append(p)
+				used[id]=true
+				if group.size()==10: break
+			if group.size()!=10: continue
+			var rng:=RandomNumberGenerator.new()
+			rng.seed=day*7919+j*53
+			for i in range(9,0,-1):
+				var n:=rng.randi_range(0,i)
+				var tmp: Dictionary=group[i]
+				group[i]=group[n]
+				group[n]=tmp
+			engine_jobs.append(Batch.job(group.slice(0,5),group.slice(5,10),"MIRAGE",day*7919+j*53))
+		var batch:=Batch.new()
+		if not engine_jobs.is_empty():
+			var results:=batch.run(engine_jobs,true,true)
+			assert(results.size()==engine_jobs.size())
+			for result in results:
+				assert(World.settle_live(c,result,day,1140))
+				maps+=1
+		assert(int(state["npc_accepted"])==int(state["npc_completed"])+int(state["npc_failed"])+state["npc_active"].size())
+		assert(state["npc_active"].size()==state["npc_clients"].size())
+		for executor in state["npc_active"]:
+			var a: Dictionary=state["npc_active"][executor]
+			assert(a["tier"]!="T1")
+			assert(Trade.find(c,str(executor),str(a["uid"]))["locked"])
+			assert(Trade.find(c,str(a["client"]),str(a["uid"])).is_empty())
+		if day%30==0 or day==days:
+			var tiers: Dictionary={}
+			for row in state["npc_history"]+state["npc_active"].values():
+				var tier:=str(row["tier"])
+				tiers[tier]=int(tiers.get(tier,0))+1
+			var low_sales:=0
+			var resales:=0
+			var profits:=0
+			for row in Trade.state(c)["history"].values():
+				if int(row["elo"])<=750: low_sales+=1
+				if row.has("resale_profit"):
+					resales+=1
+					profits+=int(row["resale_profit"])
+			print("NPC CHECKPOINT ",JSON.stringify({"day":day,"maps":maps,"contract_maps":contract_maps,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"],"fees":state["npc_fees"],"tiers":tiers,"low_sales":low_sales,"resales":resales,"resale_profit":profits}))
+			var saved: Variant=JSON.parse_string(JSON.stringify(state))
+			assert(saver.call("save_career",c))
+			var restored: Dictionary=saver.call("load_career")
+			assert(JSON.stringify(restored["darknet_service"])==JSON.stringify(saved))
+			c=restored
+			await process_frame
+	print("NPC ECONOMY COMPLETE days=",days," maps=",maps," contract_maps=",contract_maps)
+	saver.free()
+	quit()

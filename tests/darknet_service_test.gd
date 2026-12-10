@@ -65,7 +65,7 @@ func _initialize()->void:
 	var client: String=job["client"]
 	var cash: int=c["skin_market"]["npc"][client]["balance"]
 	assert(Service.action(c,"accept",job["id"],_persist))
-	c["day"]=23
+	c["day"]=int(Service.state(c)["active"]["deadline"])+1
 	assert(Service.progress(c)["status"]=="EXPIRED")
 	assert(not Clock.reason(c,"FACEIT").is_empty())
 	assert(Service.action(c,"cancel","",_persist))

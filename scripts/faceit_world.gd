@@ -963,6 +963,9 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				if record.is_empty():
 					continue
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				if bool(record.get("darknet_contract",false)):
+					var services = load("res://scripts/darknet_service.gd")
+					services.record_npc_match(career,record,str(match_id),int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				TrainingPlan.observe(person,details[id],int(career["day"]))
 				NPCParties.record_ranked(person,int(deltas.get(id,delta if is_ours else -delta)),int(career["day"]))
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
@@ -988,6 +991,8 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		var trading = load("res://scripts/darknet_trade.gd")
 		trading.daily(career,day,reserved)
 		Moderation.review(career, day)
+		var services = load("res://scripts/darknet_service.gd")
+		services.daily(career,day,reserved)
 		AntiCheat.daily(career,day)
 		if not clock_driven:
 			if tree!=null:
@@ -1108,6 +1113,9 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var person: Dictionary = persons[Accounts.owner_id(id)]
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			_append(record, entry, int(deltas[id]))
+			if bool(record.get("darknet_contract",false)):
+				var services = load("res://scripts/darknet_service.gd")
+				services.record_npc_match(career,record,str(match_id),int(deltas[id]),day)
 			if day>0: TrainingPlan.observe(person,entry,day)
 			NPCParties.record_ranked(person,int(deltas[id]),day)
 			Activity.record(person,day,0,true)
@@ -1262,6 +1270,9 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["profile_match_id"] = match_id
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		_append(record, entry, int(deltas.get(id, 0)))
+		if bool(record.get("darknet_contract",false)):
+			var services = load("res://scripts/darknet_service.gd")
+			services.record_npc_match(career,record,str(match_id),int(deltas.get(id,0)),day)
 		TrainingPlan.observe(person,entry,day)
 		NPCParties.record_ranked(person,int(deltas.get(id,0)),day)
 		Activity.record(person,day,minute)

@@ -78,7 +78,7 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 			return {"kind":"SELL","account_id":str(best.get("id","")),"ask":best_price,"reentry_cost":REGISTRATION if count==1 else 0}
 	# A cash-poor casual may take a break after selling their only account;
 	# do not assume everyone has an alternate account.
-	if day>=14 and roll>=880 and roll<925 and (count>1 or (available<REGISTRATION and style in ["TRADER","SAVER","FAMILY","SPENDER"])):
+	if day>=14 and roll>=810 and roll<900 and (count>1 or (available<REGISTRATION and style in ["TRADER","SAVER","FAMILY","SPENDER"])):
 		var cheapest := {}
 		var ask := 10000000
 		for account in owned:
@@ -89,7 +89,7 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 				ask=value
 		if not cheapest.is_empty(): return {"kind":"SELL","account_id":str(cheapest.get("id","")),"ask":ask,"reentry_cost":REGISTRATION if count==1 else 0}
 	var skill := float(p.get("skill",34.0))
-	if count<3 and available>=100 and roll>=925 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
+	if count<3 and available>=100 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
 		return {"kind":"BUY","budget":mini(available,200),"target_elo":500+50*(roll%5),"max_gap":150}
 	if count<3 and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
 		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),650,4000)}

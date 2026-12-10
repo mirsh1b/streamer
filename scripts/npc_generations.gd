@@ -65,6 +65,9 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	var result := {}
 	var client := str(c.get("darknet_service",{}).get("active",{}).get("client",""))
 	if not client.is_empty(): result[client]=true
+	for active in c.get("darknet_service",{}).get("npc_active",{}).values():
+		result[str(active["executor"])]=true
+		result[str(active["client"])]=true
 	for id in external:
 		result[Accounts.owner_id(str(id))] = true
 	# Do not retire a person in an active DM session, human match or duel.

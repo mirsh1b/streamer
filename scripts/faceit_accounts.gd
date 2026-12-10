@@ -414,7 +414,8 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
 		return false
 	var owner_key := str(p["id"])
-	if str(c.get("darknet_service",{}).get("active",{}).get("client",""))==owner_key: return false
+	var services: Dictionary=c.get("darknet_service",{})
+	if str(services.get("active",{}).get("client",""))==owner_key or services.get("npc_clients",{}).has(owner_key) or services.get("npc_active",{}).has(owner_key): return false
 	if Special.is_identity(owner_key): return false
 	if not established and not Registration.can_pay(c, owner_key):
 		return false
@@ -504,6 +505,15 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 	view["account_created"] = record["created"]
 	view["is_alias"] = true
 	view["account_buyer"] = false
+	if bool(record.get("darknet_contract",false)):
+		var service = load("res://scripts/darknet_service.gd")
+		var active: Dictionary=c.get("darknet_service",{}).get("npc_active",{}).get(str(p["id"]),{})
+		if active.is_empty() or active.get("slot")!=id: return {}
+		var day := int(c.get("day",1))
+		var moderation = load("res://scripts/faceit_moderation.gd")
+		if day>int(active["deadline"]) or service.worker_tier(c,p)=="T1" or moderation.banned(c,str(p["id"]),day) or moderation.banned(c,str(active["client"]),day): return {}
+		if int(active.get("ready_day",0))>0: return {}
+		view["darknet_deboost"]=active["kind"]=="DEBOOST"
 	return view
 
 static func primary_profile(p: Dictionary) -> Dictionary:
@@ -530,7 +540,11 @@ static func aliases_by_owner(c: Dictionary) -> Dictionary:
 	return out
 
 static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary) -> Dictionary:
-	var alternatives: Array = by_owner.get(p["id"], [])
+	var contract: Dictionary=c.get("darknet_service",{}).get("npc_active",{}).get(str(p["id"]),{})
+	if not contract.is_empty():
+		var loan := npc_profile(c,str(contract["slot"]))
+		if not loan.is_empty(): return loan
+	var alternatives: Array = by_owner.get(p["id"], []).filter(func(a):return not bool(a.get("darknet_contract",false)))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100

@@ -400,7 +400,8 @@ func _boost() -> void:
 	var box := _box(root_body)
 	var s := Service.state(c)
 	_label(box,trn("Заработано: $%d · Выполнено: %d · Отменено: %d","Earned: $%d · Completed: %d · Cancelled: %d")%[s["earned"],s["completed"],s["cancelled"]],16,GREEN)
-	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 21 день, комиссия 5%. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 21 days, 5% fee. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
+	_label(box,trn("Заказчик резервирует деньги. Нужен свободный слот. Играй обычные матчи на временном аккаунте, затем верни его. Минимум 3 матча, срок 14–28 дней, комиссия 5%. Риск блокировки FACEIT. При дебусте персонаж играет слабее, но исход не гарантирован. При отмене оплачивается только достигнутый объём, остаток возвращается NPC. При блокировке — полный возврат.","Customer escrows funds. A free slot is required. Play ordinary matches on the temporary account, then return it. Minimum 3 maps, 14–28 days, 5% fee. FACEIT suspension risk. Deboost reduces in-game effort but does not guarantee a loss. Cancellation pays only completed progress; suspension refunds the customer."),13,MUTED)
+	_label(box,trn("NPC: %d в работе · %d выполнено · %d сорвано","NPC: %d active · %d completed · %d failed")%[s["npc_active"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
@@ -408,7 +409,7 @@ func _boost() -> void:
 		_label(box,trn("Сейчас %d ELO · Матчи %d / 3 · До дня %d","Now %d ELO · Maps %d / 3 · Due day %d")%[p.get("elo",0),p.get("maps",0),active["deadline"]],15)
 		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),int(active["escrow"])-Trade.fee(int(active["escrow"]))],18,GREEN)
 		var status := str(p.get("status",""))
-		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended")}.get(status,status)),14,RED if status!="READY" else GREEN)
+		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract")}.get(status,status)),14,RED if status!="READY" else GREEN)
 		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
@@ -416,12 +417,13 @@ func _boost() -> void:
 		return
 	var rows := Service.offers(c)
 	_label(box,trn("Доступные заказы: %d","Available jobs: %d")%rows.size(),17)
-	var can_accept: bool = Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT
+	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT
+	if Service.player_tier(c)=="T1": _label(box,trn("Игроки TIER 1 не выполняют заказы DARKNET.","TIER 1 players cannot take DARKNET jobs."),13,RED)
 	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
 	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
 	for row in rows:
 		var line := _flow(box)
-		_label(line,"%s · %d → %d ELO · $%d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"]))],14)
+		_label(line,"%s · %d → %d ELO · $%d · %d d"%[trn("Буст","Boost") if row["kind"]=="BOOST" else trn("Дебуст","Deboost"),row["start"],row["target"],int(row["price"])-Trade.fee(int(row["price"])),int(row.get("term",21))],14)
 		var btn := _button(line,trn("Принять","Accept"),_service_action.bind("accept",str(row["id"])))
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept
@@ -431,6 +433,16 @@ func _boosters() -> void:
 	_label(box,trn("Моя репутация исполнителя","My executor record"),24)
 	var s := Service.state(c)
 	_label(box,trn("Выполнено: %d · Отменено: %d · Заработано: $%d","Completed: %d · Cancelled: %d · Earned: $%d")%[s["completed"],s["cancelled"],s["earned"]],16)
+	_label(box,trn("Репутация: %d/100","Reputation: %d/100")%Service.rating(s,"you"),14,GREEN)
+	var rivals := _box(root_body)
+	_label(rivals,trn("Активные исполнители NPC","NPC executor directory"),18)
+	var ids: Array=s["reputation"].keys()
+	ids.erase("you")
+	ids.sort_custom(func(a,b):return Service.rating(s,str(a))>Service.rating(s,str(b)))
+	for id in ids.slice(0,12):
+		var r: Dictionary=s["reputation"][id]
+		_label(rivals,"%s · %d/100 · %d / %d · $%d"%[Data.alias(str(id)),Service.rating(s,str(id)),r["done"],r["failed"],r["earned"]],13)
+	if ids.is_empty(): _label(rivals,trn("Пока нет завершённых NPC-заказов.","No settled NPC jobs yet."),13,MUTED)
 	for row in s["history"].slice(0,20):
 		_label(box,"%s · %d → %d ELO · %s · $%d"%[row["kind"],row["start"],row["final_elo"],row["status"],row["paid"]],13)
 
@@ -451,6 +463,7 @@ func _deals() -> void:
 	if not found: _label(active,trn("Нет активных объявлений","No active listings"),12,MUTED)
 	var history:=_box(root_body)
 	_label(history,trn("История сделок","Trade history"),18)
+	_label(history,trn("Прибыль перепродажи: $%d","Realized resale profit: $%d")%int(market["resale_profit"].get("you",0)),14,GREEN)
 	var ids: Array=market["history"].keys()
 	ids.sort_custom(func(a,b):return int(a)>int(b))
 	var count:=0

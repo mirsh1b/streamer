@@ -148,7 +148,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
 		# Fictional deboost contracts reduce effort for this map only. The
 		# normal round engine still determines the winner and conserved Elo.
-		if human and deboost: condition_power -= 32.0
+		if (human and deboost) or (not human and pro_tier.is_empty() and bool(profile.get("darknet_deboost",false))): condition_power -= 32.0
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
 		if tilt>0.0:
 			development=development.duplicate(true)

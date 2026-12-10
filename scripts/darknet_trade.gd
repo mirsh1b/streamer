@@ -19,6 +19,8 @@ static func state(c: Dictionary) -> Dictionary:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.has("fees"): s["fees"]=0
 	if not s.has("serial"): s["serial"]=0
+	if not s.get("cost_basis") is Dictionary: s["cost_basis"]={}
+	if not s.get("resale_profit") is Dictionary: s["resale_profit"]={}
 	c["darknet_market"]=s
 	return s
 
@@ -28,7 +30,8 @@ static func person(c: Dictionary, owner: String) -> Dictionary:
 static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 	if Moderation.banned(c,owner,day): return false
 	if owner=="you": return true
-	if str(c.get("darknet_service",{}).get("active",{}).get("client",""))==owner: return false
+	var services: Dictionary=c.get("darknet_service",{})
+	if str(services.get("active",{}).get("client",""))==owner or services.get("npc_clients",{}).has(owner) or services.get("npc_active",{}).has(owner): return false
 	if not owner.begins_with("npc_") or owner.trim_prefix("npc_").contains("_") or Special.is_identity(owner): return false
 	var p := person(c,owner)
 	return not p.is_empty() and not p.has("retired_day") and not Anti.protected_identity(p) and str(p.get("career_life",{}).get("club","")).is_empty()
@@ -243,7 +246,14 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	credit["faceit_accounts_sold"]=int(credit.get("faceit_accounts_sold",0))+paid
 	s["fees"]=int(s["fees"])+commission
 	s["serial"]=int(s["serial"])+1
-	s["history"][str(s["serial"])]={"uid":uid,"name":a["name"],"buyer":buyer,"seller":seller,"price":price,"fee":commission,"day":day,"elo":a["data"].get("elo",650)}
+	var history_row := {"uid":uid,"name":a["name"],"buyer":buyer,"seller":seller,"price":price,"fee":commission,"day":day,"elo":a["data"].get("elo",650)}
+	var basis: Dictionary=s["cost_basis"].get(uid,{})
+	if str(basis.get("owner",""))==seller:
+		var profit := paid-int(basis["price"])
+		history_row["resale_profit"]=profit
+		s["resale_profit"][seller]=int(s["resale_profit"].get(seller,0))+profit
+	s["cost_basis"][uid]={"owner":buyer,"price":price}
+	s["history"][str(s["serial"])]=history_row
 	s["listings"].erase(uid)
 	return true
 
@@ -287,14 +297,23 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for uid in rows.keys():
 		var row: Dictionary=rows[uid]
 		var owner:=str(row["seller"])
-		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or find(c,owner,str(uid)).is_empty(): rows.erase(uid)
+		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or find(c,owner,str(uid)).is_empty():
+			rows.erase(uid)
+			continue
+		# Sellers adjust stale asks, but player prices are never changed.
+		var age := day-int(row["day"])
+		if owner!="you" and age>0 and age%7==0:
+			row["price"]=maxi(1,roundi(float(row["price"])*0.92))
+			s["serial"]=int(s["serial"])+1
+			row["serial"]=s["serial"]
 	var intentions: Dictionary=c.get("faceit_account_economy",{}).get("intentions",{})
 	if day%7==0:
 		for owner in intentions:
 			if owner in excluded: continue
 			var intent: Dictionary=intentions[owner]
 			if intent.get("kind")=="SELL":
-				publish(c,str(owner),slot_uid(c,str(owner),str(intent.get("account_id",""))),int(intent.get("ask",0)),day)
+				var uid := slot_uid(c,str(owner),str(intent.get("account_id","")))
+				if not rows.has(uid): publish(c,str(owner),uid,int(intent.get("ask",0)),day)
 	# Owners who sold their only account reconsider periodically, not immediately.
 	for p in c.get("faceit_players",[]):
 		if not bool(p.get("faceit_no_account",false)) or str(p["id"]) in excluded: continue
@@ -328,11 +347,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		elif available>=100 and roll<(85 if driven else 65):
 			if register_npc(c,p,day): continue
 		p["faceit_reentry"]=r
-	if day%7!=0: return
 	var completed:=0
 	for owner in intentions:
 		if completed>=6: break
-		if owner in excluded or intentions[owner].get("kind")!="BUY": continue
+		if owner in excluded or intentions[owner].get("kind")!="BUY" or bool(intentions[owner].get("fulfilled",false)): continue
 		var intent: Dictionary=intentions[owner]
 		var best:=""
 		var gap:=100000
@@ -345,4 +363,6 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 			if diff<=int(intent.get("max_gap",100000)) and diff<gap:
 				gap=diff
 				best=str(uid)
-		if not best.is_empty() and purchase(c,str(owner),best,day): completed+=1
+		if not best.is_empty() and purchase(c,str(owner),best,day):
+			completed+=1
+			intent["fulfilled"]=true

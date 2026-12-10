@@ -95,6 +95,8 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Injured. Rest or advance time to recover."
 	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
 	if kind == "FACEIT" and not service.is_empty() and str(c.get("faceit_accounts",{}).get("active",""))==str(service.get("slot","")):
+		if str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1":
+			return "TIER 1 players cannot perform DARKNET contracts. Return the account."
 		if int(service.get("ready_day",0))>0:
 			return "Заказ DARKNET выполнен. Верни аккаунт перед следующим матчем."
 		if int(c.get("day",1))>int(service.get("deadline",0)):
