@@ -662,11 +662,11 @@ func _trade() -> void:
 	var cash := Market.wallet(ui.career)
 	var ok := Market.buy(ui.career,pending) if market_view=="market" else Market.sell(ui.career,pending)
 	pending = ""
-	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		for key in previous: market[key] = previous[key]
 		ui.career["pro_career"]["balance"] = cash
 		ok = false
-	message.text = loc("Операция сохранена.","Transaction saved.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")
+	message.text = loc("Операция выполнена.","Transaction completed.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")
 	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	refresh()
 
@@ -841,14 +841,14 @@ func _settle_peer() -> void:
 		"buy": ok=Peer.buy_listing(ui.career,owner,str(data["id"]),int(data["amount"]))
 		"swap": ok=Peer.accept_swap(ui.career,owner,str(data["id"]),str(data["want"]),int(data["net"]))
 		"friend": ok=Peer.accept_friend(ui.career,data["offer"])
-	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		for key in before: market[key]=before[key]
 		market["npc"][owner]=old_npc
 		if old_listing.is_empty(): market["listings"].erase(owner)
 		else: market["listings"][owner]=old_listing
 		ui.career["pro_career"]["balance"]=cash
 		ok=false
-	message.text=loc("Сделка сохранена.","Trade saved.") if ok else loc("Сделка недоступна или сохранение не удалось.","Trade unavailable or save failed.")
+	message.text=loc("Сделка выполнена.","Trade completed.") if ok else loc("Сделка недоступна или сохранение не удалось.","Trade unavailable or save failed.")
 	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	if ok and market_view=="offers": page_index=0
 	refresh()
@@ -857,7 +857,7 @@ func _decline() -> void:
 	var market := Market.state(ui.career)
 	var old: Dictionary = market["friend_offer"].duplicate(true)
 	if Peer.decline_friend(ui.career):
-		if not ui.get_node("/root/SaveManager").save_career(ui.career):
+		if not ui.get_node("/root/SaveManager").stage_career(ui.career):
 			market["friend_offer"]=old
 			message.text=loc("Не удалось сохранить.","Could not save.")
 		refresh()
@@ -997,7 +997,7 @@ func _toggle_favorite(id: String) -> void:
 	var market := Market.state(ui.career)
 	var before: Array = market["favorites"].duplicate()
 	if not History.toggle(market,id): return
-	if not ui.get_node("/root/SaveManager").save_career(ui.career):
+	if not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["favorites"]=before
 		message.text=loc("Не удалось сохранить избранное.","Could not save favorites.")
 	refresh()
@@ -1076,7 +1076,7 @@ func _post_listing() -> void:
 	var market := Market.state(ui.career)
 	var old: Dictionary=market["player_listings"].duplicate(true)
 	var ok := Peer.post_player_listing(ui.career,id,roundi(listing_price.value))
-	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["player_listings"]=old
 		ok=false
 	message.text=loc("Лот опубликован на 14 дней.","Listing posted for 14 days.") if ok else loc("Не удалось выставить предмет.","Could not post listing.")
@@ -1087,7 +1087,7 @@ func _cancel_listing(id: String) -> void:
 	var market := Market.state(ui.career)
 	var old: Dictionary=market["player_listings"].duplicate(true)
 	var ok := Peer.cancel_player_listing(ui.career,id)
-	if ok and not ui.get_node("/root/SaveManager").save_career(ui.career):
+	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["player_listings"]=old
 		ok=false
 	message.text=loc("Лот снят. Предмет в инвентаре.","Listing cancelled. Item remains in inventory.") if ok else loc("Лот недоступен или сохранение не удалось.","Listing unavailable or save failed.")
