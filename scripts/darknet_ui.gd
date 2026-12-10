@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const UISizes = preload("res://scripts/interface_ui.gd")
+
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
 const Trade = preload("res://scripts/darknet_trade.gd")
@@ -101,7 +103,7 @@ func _flow(parent: Control) -> HFlowContainer:
 func _button(parent: Control, value: String, cb: Callable, active: bool = false) -> Button:
 	var btn := Button.new()
 	btn.text=value
-	btn.custom_minimum_size.y=36
+	btn.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
 	btn.add_theme_color_override("font_color",TEXT)
 	btn.add_theme_color_override("font_hover_color",TEXT)
 	btn.add_theme_stylebox_override("normal",host._make_style(Color("#73242d") if active else RAISED,RED if active else EDGE,4))
