@@ -264,6 +264,32 @@ func _run() -> void:
 				assert(aim_body.find_child("AimCupRegistration",true,false)!=null)
 			if tab=="DUELS":
 				assert(aim_body.find_child("AimNpcDuels",true,false)!=null)
+				for control in ["AimHero","AimRecentSummary","AimCommunityPreview","AimModeRIFLE","AimModePISTOL","AimModeAWP"]:
+					assert(aim_body.find_child(control,true,false)!=null,"Missing redesigned AIM component: "+control)
+				var duel_views := aim_body.find_child("AimDuelViewViews",true,false) as TabContainer
+				assert(duel_views!=null and duel_views.get_tab_count()==3)
+				var previous_view := duel_views.current_tab
+				duel_views.current_tab=2
+				await process_frame
+				await process_frame
+				assert(aim_body.find_child("AimCashSearch",true,false).is_visible_in_tree())
+				assert(not aim_scroll.get_h_scroll_bar().visible,"AIM cash horizontal overflow")
+				duel_views.current_tab=previous_view
+				await process_frame
+				await process_frame
+			elif tab=="LADDER":
+				var next_ladder := aim_body.find_child("AimLadderNext",true,false) as Button
+				assert(next_ladder!=null)
+				if not next_ladder.disabled:
+					var old_ladder_page := int(game.get_meta("aim_ladder_page",0))
+					next_ladder.pressed.emit()
+					await process_frame
+					await process_frame
+					assert(int(game.get_meta("aim_ladder_page",0))==old_ladder_page+1)
+					_press_named(aim_body,"AimLadderPrevious")
+					await process_frame
+					await process_frame
+					assert(int(game.get_meta("aim_ladder_page",0))==old_ladder_page)
 			assert(aim_body.find_child(marker,true,false)!=null,"Missing AIM view "+tab)
 			assert(not aim_scroll.get_h_scroll_bar().visible,"AIM horizontal overflow "+tab)
 			if resolution.x==1920 and DisplayServer.get_name()!="headless":
