@@ -376,7 +376,11 @@ static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 		return false
 	if marathon(p,day):
 		return false
-	var kind := category(p)
+	return _training_eligible(p,day,category(p))
+
+# The caller has already checked same-day commitments, personal day off and
+# marathon. All plan/attribute-dependent values are still read live.
+static func _training_eligible(p: Dictionary,day: int,kind: String) -> bool:
 	var chance: int = {"T1":82,"T2":75,"T3":68,"SEMI_PRO":64,"TALENT":72,"GRINDER":54,"STREAMER":38,"STUDENT":34,"CASUAL":24,"VETERAN":22}[kind]
 	if rating_reaction(p,day)=="TRAIN": chance += 25
 	if bool(p.get("faceit_no_account",false)) and p.get("faceit_reentry",{}).get("decision")=="TRAIN":
@@ -489,7 +493,9 @@ static func _scheduled_at_windows(day: int, minute: int, window: Vector2i, previ
 		return at>=window.x or (day==1 and at<window.y)
 	return at>=window.x and at<window.y
 
-static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> String:
+# personal_checks_done is only for a synchronous caller that just checked
+# personal_busy() and aim_busy() at this exact day/minute. Never cache status.
+static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false, personal_checks_done: bool = false) -> String:
 	if p.is_empty():
 		return "OFFLINE"
 	if p.has("retired_day") or bool(p.get("retired",false)) or c.get("npc_generations",{}).get("retired",{}).has(str(p.get("id",""))):
@@ -499,11 +505,11 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		return reserved
 	var kind := category(p)
 	if rating_reaction(p,day)=="REST": return "RECOVERING"
-	if not Athlete.is_athlete(p) and personal_day_off(p,day):
+	if not personal_checks_done and not Athlete.is_athlete(p) and personal_day_off(p,day):
 		return "OFFLINE"
-	if not Athlete.is_athlete(p) and not background and _personal_errand(p,day,minute):
+	if not personal_checks_done and not Athlete.is_athlete(p) and not background and _personal_errand(p,day,minute):
 		return "OFFLINE"
-	if aim_busy(p,day,minute):
+	if not personal_checks_done and aim_busy(p,day,minute):
 		return "AIM DUEL"
 	if (float(Form.ensure(p)["fatigue"]) if background else available_fatigue(p,day,minute))>=60.0:
 		return "RECOVERING"
@@ -527,7 +533,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
 			if (weekend(day) and late_finish) or (not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8))):
 				return "SLEEPING"
-			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and training_today(c,p,day):
+			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and _training_eligible(p,day,kind):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"

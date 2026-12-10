@@ -1,6 +1,9 @@
 extends RefCounted
 # Small, person-owned learning diary; no forecasts from invented round data.
 const LIMIT := 12
+const MOTIVATION_MEMO_DAYS := 4
+const MOTIVATION_MEMO_IDS := 4096
+static var _motivation_days: Dictionary = {}
 static func _roll(id: String,salt: String,count: int) -> int:
 	var x := (id+"/"+salt).hash() & 0xffffffff
 	x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
@@ -63,12 +66,31 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 
 # Some people are diligent, others lose interest during a difficult month.
 # The same individual/date always makes the same choice; no UI re-rolls.
-static func motivation(p: Dictionary,day: int) -> float:
-	var id := str(p.get("id",""))
+static func _motivation_base(id: String,day: int) -> float:
 	var phase := floori(float(day+_roll(id,"routine-offset",28))/28.0)
 	var base := 0.85+float(_roll(id,"discipline",31))/100.0
 	if _roll(id,"routine/%d"%phase,100)<8:
 		base *= 0.30
+	return base
+
+static func motivation(p: Dictionary,day: int) -> float:
+	var id := str(p.get("id",""))
+	var base: float
+	# Only the pure identity/date term is memoized. Read the actual training
+	# plan below on every call; never freeze recovery, practice or progression.
+	if OS.get_thread_caller_id()==OS.get_main_thread_id():
+		if not _motivation_days.has(day):
+			if _motivation_days.size()>=MOTIVATION_MEMO_DAYS: _motivation_days.clear()
+			_motivation_days[day] = {}
+		var bucket: Dictionary = _motivation_days[day]
+		if bucket.has(id):
+			base = float(bucket[id])
+		else:
+			if bucket.size()>=MOTIVATION_MEMO_IDS: bucket.clear()
+			base = _motivation_base(id,day)
+			bucket[id] = base
+	else:
+		base = _motivation_base(id,day)
 	if not current(p,day).is_empty():
 		base *= 1.35 if base>=0.65 else 1.05
 	return clampf(base,0.20,1.55)
@@ -80,8 +102,9 @@ static func practice(p: Dictionary,day: int,minutes: int,dm: bool = false) -> vo
 	var condition: Dictionary = p.get("condition",{})
 	condition["practice_rust"] = maxf(0.0,float(condition.get("practice_rust",0.0))-float(minutes)*0.035)
 	p["condition"] = condition
-	var active := current(p,day)
-	if dm and not active.is_empty(): active["minutes"] = int(active.get("minutes",0))+minutes
+	if dm:
+		var active := current(p,day)
+		if not active.is_empty(): active["minutes"] = int(active.get("minutes",0))+minutes
 
 static func daily(p: Dictionary,day: int) -> void:
 	var s := state(p)

@@ -3,6 +3,7 @@ const A = preload("res://scripts/npc_activity.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Form = preload("res://scripts/player_form.gd")
+const TrainingMemo = preload("res://scripts/npc_training_plan.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
@@ -171,6 +172,7 @@ func _initialize() -> void:
 	assert(weekend_intents*10>weekday_intents*4)
 	print("WEEKLY: weekday intents=",weekday_intents," weekend intents=",weekend_intents," weekday quota=",weekday_quota," weekend quota=",weekend_quota," club rounds=",weekday_pairs,"/",weekend_pairs)
 	_test_schedule_memo()
+	_test_prechecked_routine_and_training()
 	print("PASS: shared daily limits, cooldown, professional schedule, cup reserve, persistence.")
 	quit()
 
@@ -202,3 +204,38 @@ func _test_schedule_memo() -> void:
 			assert(worker.wait_to_finish()==[A.day_type(probe,day),A.schedule(probe,day)])
 	assert(A._day_type_days.size()<=A.MEMO_DAYS and A._schedule_days.size()<=A.MEMO_DAYS)
 	print("PASS: exact schedule memo across ",checked," identity/day probes; transfers, psychology, expiry, rewind and worker isolation.")
+
+
+func _training_motivation_oracle(p: Dictionary,day: int) -> float:
+	var id := str(p.get("id",""))
+	var phase := floori(float(day+TrainingMemo._roll(id,"routine-offset",28))/28.0)
+	var base := 0.85+float(TrainingMemo._roll(id,"discipline",31))/100.0
+	if TrainingMemo._roll(id,"routine/%d"%phase,100)<8:
+		base *= 0.30
+	if not TrainingMemo.current(p,day).is_empty():
+		base *= 1.35 if base>=0.65 else 1.05
+	return clampf(base,0.20,1.55)
+
+func _test_prechecked_routine_and_training() -> void:
+	var c := Data.fresh_career()
+	var checks := 0
+	for day in [1,2,5,6,31,365,3650,2]:
+		for i in range(250):
+			var p := {"id":"probe_%04d"%i,"skill":40.0+float(i%40),"development":{"age":16+i%22},"career_life":{"club":"unknown" if i%11==0 else "","mix":"mixed" if i%13==0 else ""},"ranked_psychology":{"reaction":["REST","CHASE","TRAIN",""][i%4],"until":day},"adaptive_training":{"plan":{"start":day-1,"until":day+1} if i%3==0 else {}},"condition":{"fatigue":float(i%90)}}
+			assert(TrainingMemo.motivation(p,day)==_training_motivation_oracle(p,day))
+			p["adaptive_training"]["plan"] = {}
+			assert(TrainingMemo.motivation(p,day)==_training_motivation_oracle(p,day))
+			for minute in [120,480,660,720,900,1140,1260,1410]:
+				var old: Dictionary = p.duplicate(true)
+				var fresh: Dictionary = p.duplicate(true)
+				if not A.personal_busy(old,day,minute) and not A.aim_busy(old,day,minute):
+					assert(not A.personal_busy(fresh,day,minute) and not A.aim_busy(fresh,day,minute))
+					assert(A.routine_status(c,old,day,minute)==A.routine_status(c,fresh,day,minute,false,true))
+					assert(old==fresh,"Prechecked path changed NPC state")
+					checks+=1
+	assert(TrainingMemo._motivation_days.size()<=TrainingMemo.MOTIVATION_MEMO_DAYS)
+	var probe := {"id":"probe_worker"}
+	var thread := Thread.new()
+	assert(thread.start(func(): return TrainingMemo.motivation(probe,3651))==OK)
+	assert(thread.wait_to_finish()==_training_motivation_oracle(probe,3651))
+	print("PASS: ",checks," exact prechecked routines, 4000 live training motivation comparisons, worker and long-date cache bounds")

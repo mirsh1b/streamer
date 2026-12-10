@@ -496,7 +496,7 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 	if Activity.faceit_busy(c,str(p.get("id","")),busy_index): return false
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
-	var status := Activity.routine_status(c,p,day,minute)
+	var status := Activity.routine_status(c,p,day,minute,false,true)
 	if minute>=19*60 and minute<21*60 and status not in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] and camp_for(c,p,day):
 		return false
 	if Activity.category(p) not in Activity.PRO_KINDS:
