@@ -271,7 +271,7 @@ var room_position_label: Label
 var room_simulator: MatchSimulator
 var room_paused := false
 var room_speed := 1.0
-var room_tactic := "BALANCED"
+var room_tactic := "AUTO_META"
 var room_buy := "AUTO"
 var room_pause_button: Button
 var room_economy_label: Label
@@ -2011,13 +2011,14 @@ func _confirm_roles() -> void:
 	room_stage = "WARMUP"
 	room_paused = false
 	room_speed = 1.0
-	room_tactic = "BALANCED"
+	room_tactic = "AUTO_META"
 	room_buy = "AUTO"
 	scoreboard_sort = "KILLS"
 	scoreboard_ascending = false
 	pending_lobby["party_ids"] = queued_party.duplicate()
 	pending_lobby["friend_cohesion"] = SocialDialogue.cohesion(FaceitRules.social(career), queued_party)
 	room_simulator = MatchSimulator.new()
+	pending_lobby["match_start"]=Form.dm_clock(career)
 	room_result = room_simulator.start_match(career, str(pending_lobby["map"]), -1, pending_lobby)
 	room_simulator.interactive_incidents = true
 	_show_page("FACEIT")
@@ -2239,7 +2240,8 @@ func _build_match_controls(parent: Control) -> void:
 	var speed_option := _room_option(controls, "SPEED", ["0.5x", "1x", "2x", "4x", "8x"], ROOM_CLOCK_SPEEDS.find(room_speed), func(i: int) -> void: _set_room_speed(float(ROOM_CLOCK_SPEEDS[i])))
 	speed_option.name = "RoomTimeSpeed"
 	speed_option.disabled = room_quick_sim
-	_room_option(controls, "TACTIC", MatchSimulator.TACTICS, MatchSimulator.TACTICS.find(room_tactic), func(i: int) -> void: room_tactic = MatchSimulator.TACTICS[i])
+	var tactic_options: Array = ["AUTO_META"]+MatchSimulator.TACTICS
+	_room_option(controls, "TACTIC", ["AUTO / IGL"]+MatchSimulator.TACTICS, tactic_options.find(room_tactic), func(i: int) -> void: room_tactic = tactic_options[i])
 	_room_option(controls, "BUY PLAN", MatchSimulator.BUY_MODES, MatchSimulator.BUY_MODES.find(room_buy), func(i: int) -> void:
 		room_buy = MatchSimulator.BUY_MODES[i]
 		_refresh_economy_preview())

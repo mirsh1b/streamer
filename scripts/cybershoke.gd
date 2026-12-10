@@ -1153,6 +1153,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			if not profile.is_empty():
 				var snapshot := _rhythm_step(profile,minutes,end,false)
 				p["rhythm"] = snapshot
+				if p["id"]!="you": Form.record_dm_warmup_at(profile,end,minutes,0)
 				if p["id"]=="you" and not s["session"].is_empty():
 					_track_rhythm(s["session"],snapshot,[0,0,0],minutes,0)
 		return
@@ -1241,6 +1242,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		elif profiles.has(p["id"]):
 			var profile: Dictionary = profiles[p["id"]]
 			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)
+			# Same requirement as train_step: two or more opponents for effective warm-up.
+			Form.record_dm_warmup_at(profile,end,minutes,minutes if n>=3 else 0)
 			if n>=3 and int(count[0])+int(count[1])>0:
 				Drops.credit_npc(c,profile,end-minutes,end)
 			_refresh_power(profile,p)

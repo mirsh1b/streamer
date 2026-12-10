@@ -12,6 +12,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
 const RankedModel = preload("res://scripts/ranked_match_model.gd")
+const RoundV4 = preload("res://scripts/faceit_round_model.gd")
 const Incidents = preload("res://scripts/match_incidents.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 var grief_plan: Dictionary={}
@@ -51,7 +52,7 @@ const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
 var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
-const ROUND_BALANCE_VERSION := RankedModel.VERSION
+const ROUND_BALANCE_VERSION := RoundV4.VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var overtime_rules_version := ScoreRules.CURRENT
 var pair_scores: Array = []
@@ -100,6 +101,10 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		counter.fill(0)
 	var career_motivation: float = DynamicCareer.modifier(career)
 	var warmup_bonus := Form.dm_warmup_bonus(career)
+	var match_stamp := int(lobby.get("match_start",-1))
+	if round_balance_model>=RoundV4.VERSION and match_stamp<0 and (lobby.is_empty() or lobby.get("ours",[]).any(func(p): return str(p.get("id",""))=="you")):
+		match_stamp=Form.dm_clock(career)
+		if not lobby.is_empty(): lobby["match_start"]=match_stamp
 	# Freeze the match inputs, not the entire career world.
 	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	var pro_tier := str(lobby.get("pro_tier",""))
@@ -162,7 +167,10 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var development: Dictionary = player_development if human else Attributes.ensure(attribute_profile)
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if human else Form.ensure(attribute_profile)
+		var participant_warmup := warmup_bonus if human else 0.0
+		if round_balance_model>=RoundV4.VERSION: participant_warmup=RoundV4.warmup_bonus(condition,match_stamp)
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
+		if round_balance_model>=RoundV4.VERSION: condition_power=Form.modifier(condition)+(career_motivation if human else 0.0)+participant_warmup
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
 		if tilt>0.0:
 			development=development.duplicate(true)
@@ -175,7 +183,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var preferred_style_role := str(profile.get("preferred_role",preferred if human else role))
 		var style := RankedModel.style(development,preferred_style_role) if round_balance_model>=RankedModel.VERSION else MatchPerformanceModel.playing_style(development,preferred_style_role)
 		var match_variation := clampf(MatchPerformanceModel.match_variation(rng,float(development["consistency"]))*MatchPerformanceModel.style_variation(style),-42.0,42.0)
-		var row := {"dm_warmup":warmup_bonus if human else 0.0,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var row := {"dm_warmup":participant_warmup,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		row["tilt_strength"]=tilt
 		row["opening_win"]=0
 		row["opening_loss"]=0
@@ -203,7 +211,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var comm := 0.0
 		for i in range(team_index * 5, team_index * 5 + 5):
 			comm += float(players[i]["development"]["attributes"]["communication"]) / 5.0
-		cohesion[team_index] = clampf(0.5 + comm / 200.0 - spread / 650.0 + (Chemistry.team_mean(pair_scores,team_index)-50.0)*0.0025, 0.2, 0.9)
+		cohesion[team_index] = RoundV4.cohesion(comm,Chemistry.team_mean(pair_scores,team_index)) if round_balance_model>=RoundV4.VERSION else clampf(0.5 + comm / 200.0 - spread / 650.0 + (Chemistry.team_mean(pair_scores,team_index)-50.0)*0.0025, 0.2, 0.9)
 	if profiles.size() == 10:
 		cohesion[0] = clampf(cohesion[0] + float(lobby.get("friend_cohesion", 0.0)), 0.05, 1.0)
 		var party: Array = lobby.get("party_ids", [])
@@ -393,6 +401,7 @@ func _power(i: int, step: int, ct: bool, tactic: String) -> float:
 		value += -2.0 if step < 3 else 4.0
 	# Professional opposition punishes a lack of stage adaptation. Mechanical
 	# superiority can compensate; FACEIT and amateur matches retain factor 1.
+	if round_balance_model>=RoundV4.VERSION: value+=RoundV4.awp_bonus(a,str(p["weapon"]),step,ct)
 	return maxf(8.0, value*float(p.get("pro_game_factor",1.0))+AntiCheat.bonus(str(p.get("ac_mode",""))))
 
 # Cache only match-owned immutable inputs. Preserve the original sequence of
@@ -429,7 +438,8 @@ func _round_terms(i: int, step: int, ct: bool, weapon: String, phase: int) -> Ar
 		CSMeta.offset(meta_snapshot,"tactic","BALANCED"),
 		CSMeta.offset(meta_snapshot,"tactic","FAST"),
 		CSMeta.offset(meta_snapshot,"tactic","DEFAULT"),
-		float(p.get("pro_game_factor",1.0)), AntiCheat.bonus(str(p.get("ac_mode","")))
+		float(p.get("pro_game_factor",1.0)), AntiCheat.bonus(str(p.get("ac_mode",""))),
+		RoundV4.awp_bonus(a,weapon,step,ct) if round_balance_model>=RoundV4.VERSION else 0.0
 	]
 	if code>=0: cache[key] = terms
 	return terms
@@ -465,6 +475,7 @@ func _round_power(i: int, step: int, ct: bool, tactic: String) -> float:
 		value += 5.0 if step<3 else -4.0
 	elif tactic=="DEFAULT":
 		value += -2.0 if step<3 else 4.0
+	if round_balance_model>=RoundV4.VERSION: value+=t[18]
 	return maxf(8.0,value*t[16]+t[17])
 
 # Keep gear, aim, utility, team numbers and roles relevant, while reducing
@@ -515,6 +526,7 @@ func _event(events: Array, kind: String, actor: int, target: int, message: Strin
 func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dictionary:
 	if finished or result.is_empty():
 		return {}
+	var automatic:=tactic=="AUTO_META"
 	if tactic=="AUTO_META" and int(meta_snapshot.get("serial",0))>0:
 		tactic=CSMeta.pick_tactic(meta_snapshot,rng)
 	if not TACTICS.has(tactic):
@@ -553,6 +565,14 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		team_buy[team_index] += int(buy["spent"])
 		team_rifles[team_index] += int(str(buy["weapon"]) in ["RIFLE", "AWP"])
 		deltas.append({"kills": 0, "deaths": 0, "assists": 0, "damage": 0, "headshots": 0, "multi": 0, "kas": 0, "traded": false})
+	var captain: Array[float]=[0.0,0.0]
+	if round_balance_model>=RoundV4.VERSION:
+		for side in range(2):
+			captain[side]=RoundV4.captain_quality(players,result["scoreboard"],side)
+			var utility_count:=0
+			for i in range(side*5,side*5+5): utility_count+=int(players[i]["utility"])
+			if side==0 and automatic: tactic=RoundV4.choose_tactic(captain[side],side==ct_team,team_rifles[side],team_rifles[1-side],utility_count,rng.randf(),CSMeta.pick_tactic(meta_snapshot,rng))
+			if side==1: enemy_tactic=RoundV4.choose_tactic(captain[side],side==ct_team,team_rifles[side],team_rifles[1-side],utility_count,rng.randf(),enemy_tactic)
 	var site := "A" if rng.randf() < 0.5 else "B"
 	_event(events, "buy", -1, -1, "BUY · %s $%d vs %s $%d · %s" % [plans[0], team_buy[0], plans[1], team_buy[1], tactic])
 	var planted := false
@@ -587,6 +607,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					if players[member]["kit"]:
 						defuser = member
 						break
+				if round_balance_model>=RoundV4.VERSION: defuser=RoundV4.defuser(alive[ct_team],players)
 				if step - plant_step <= (4 if players[defuser]["kit"] else 3):
 					winner = ct_team
 					reason = "DEFUSE"
@@ -602,8 +623,13 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		# A plant is a real objective: subsequent eliminations alone may not win the round.
 		var t_tactic: String = tactic if t_team == 0 else enemy_tactic
 		var plant_chance := clampf((0.42 if t_tactic == "FAST" else (0.28 if t_tactic == "DEFAULT" else 0.34)) + 0.065 * float(alive[t_team].size() - alive[ct_team].size()), 0.08, 0.75)
-		if not emergency and not planted and step >= 2 and rng.randf() < plant_chance:
-			var planter: int = alive[t_team].back()
+		if round_balance_model>=RoundV4.VERSION and not planted:
+			var utility_count:=0
+			for member in alive[t_team]: utility_count+=int(players[member]["utility"])
+			plant_chance=RoundV4.plant_chance(t_tactic,alive[t_team].size(),alive[ct_team].size(),utility_count,captain[t_team],captain[ct_team])+RoundV4.site_access(str(result["map"]).to_upper(),site,alive[ct_team],players,result["scoreboard"])
+			plant_chance=clampf(plant_chance,0.08,0.75)
+		if not emergency and not planted and step >= (3 if round_balance_model>=RoundV4.VERSION else 2) and rng.randf() < plant_chance:
+			var planter: int = RoundV4.planter(alive[t_team],players,result["scoreboard"]) if round_balance_model>=RoundV4.VERSION else int(alive[t_team].back())
 			planted = true
 			plant_step = step
 			_event(events, "plant", planter, -1, "%s planted · %s site" % [_name(planter), site])
@@ -618,7 +644,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			for member in alive[ct_team]:
 				if str(players[member]["weapon"]) in ["RIFLE", "AWP"]:
 					valuable = true
-			if valuable and rng.randf() < 0.65:
+			if valuable and rng.randf() < (RoundV4.save_chance(alive[ct_team],alive[t_team].size(),players,captain[ct_team]) if round_balance_model>=RoundV4.VERSION else 0.65):
 				for member in alive[ct_team]:
 					_event(events, "save", member, -1, "%s saved %s" % [_name(member), players[member]["weapon"]])
 				winner = t_team
@@ -658,7 +684,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			var trader := _trade_pick(alive[last_loser], contacts,last_victim)
 			var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
 			var retaliation := _duel_chance(powers[trader],powers[last_killer],trade_numbers)
-			if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"])),0.03,0.97):
+			if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"]))*(RoundV4.trade_exposure(players[last_killer]["development"]["attributes"],str(players[last_killer]["weapon"])) if round_balance_model>=RoundV4.VERSION else 1.0),0.03,0.97):
 				killer = trader
 				victim = last_killer
 				trade = true
@@ -797,6 +823,10 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	if clutch[winner] >= 0 and alive[winner].has(clutch[winner]):
 		note = "CLUTCH · " + note
 	var entry := {"number": index + 1, "winner": "YOU" if winner == 0 else "OPPONENT", "our_score": score[0], "enemy_score": score[1], "side": "CT" if our_ct else "T", "note": note, "our_kills": round_kills[0], "enemy_kills": round_kills[1], "events": events, "purchases": buys, "player_rounds": deltas, "tactic": tactic, "buy_mode": buy_mode, "buy_plans": plans, "team_budgets": budgets, "alive_counts": [alive[0].size(), alive[1].size()], "reason": reason, "morale": morale.duplicate(), "site": site}
+	if round_balance_model>=RoundV4.VERSION:
+		entry["enemy_tactic"]=enemy_tactic
+		entry["captain_quality"]=captain
+		entry["plant_step"]=plant_step
 	result["rounds"].append(entry)
 	_check_incident()
 	result["our_score"] = score[0]

@@ -34,7 +34,7 @@ func _run() -> void:
 		var map_name: String = MAPS[n%MAPS.size()]
 		var job := Batch.job(profiles.slice(first,first+5),profiles.slice(first+5,first+10),map_name,84000+n)
 		var lobby: Dictionary = job["lobby"]
-		lobby["round_balance_model"] = 1+n%3
+		lobby["round_balance_model"] = 1+n%4
 		lobby["overtime_rules_version"] = 1+floori(float(n)/3.0)%3
 		lobby["ranked_grief_v1"] = true
 		for person in lobby["ours"]+lobby["theirs"]: person["grief_protected"] = false

@@ -284,7 +284,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var seed_value := absi(("%s:%s" % [career.get("player_name", ""), id]).hash()) % 2147483647
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value
-			lobby["match_start"] = absolute
+		lobby["match_start"] = absolute
 		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
 		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
 		lobby["ranked_grief_v1"]=true
