@@ -407,8 +407,8 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 	s["aim_until"] = at+duration
 	s["until"] = maxi(int(s["until"]),at+duration+15)
 
-static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
-	if faceit_busy(c,str(p.get("id",""))) or aim_busy(p,day,minute): return false
+static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_index: Variant = null) -> bool:
+	if faceit_busy(c,str(p.get("id","")),busy_index) or aim_busy(p,day,minute): return false
 	if dm_busy(c,str(p.get("id","")),day,minute):
 		return false
 	var s := ledger(p)
@@ -470,8 +470,27 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 
 
 # Read the shared DM registry without creating a circular script dependency.
-static func faceit_busy(c: Dictionary,id: String) -> bool:
+# Snapshot only for one synchronous roster/eligibility scan. Never retain across ticks.
+static func faceit_busy_index(c: Dictionary,live_owners: Variant = null) -> Dictionary:
+	var ids: Dictionary = live_owners.duplicate() if live_owners is Dictionary else {}
+	if live_owners==null:
+		for game in c.get("live_faceit",{}).get("active",[]):
+			if not game is Dictionary: continue
+			var lobby: Dictionary = game.get("lobby",{})
+			for row in lobby.get("ours",[])+lobby.get("theirs",[]):
+				if row is Dictionary:
+					ids[Accounts.owner_id(str(row.get("id","")))]=true
+	var queue: Dictionary = c.get("shared_faceit_queue",{})
+	var human: Dictionary = queue.get("human",{})
+	for id in human.get("ids",[])+human.get("party",[]):
+		ids[id]=true
+	for id in queue.get("entries",{}):
+		ids[id]=true
+	return ids
+
+static func faceit_busy(c: Dictionary,id: String,busy_index: Variant = null) -> bool:
 	var owner := Accounts.owner_id(id)
+	if busy_index is Dictionary: return busy_index.has(owner)
 	var queue: Dictionary = c.get("shared_faceit_queue",{})
 	var human: Dictionary = queue.get("human",{})
 	if owner in human.get("ids",[]) or owner in human.get("party",[]): return true

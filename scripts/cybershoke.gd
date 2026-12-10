@@ -436,8 +436,8 @@ static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
 static func in_window(minute: int,window: Vector2i) -> bool:
 	return (minute>=window.x or minute<window.y) if window.x>window.y else (minute>=window.x and minute<window.y)
 
-static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int) -> bool:
-	if Activity.faceit_busy(c,str(p.get("id",""))): return false
+static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_index: Variant = null) -> bool:
+	if Activity.faceit_busy(c,str(p.get("id","")),busy_index): return false
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
@@ -499,8 +499,8 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 		chance = mini(98,chance+13)
 	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
-static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int) -> bool:
-	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15 or not dm_available(c,p,day,minute):
+static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null) -> bool:
+	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15 or not dm_available(c,p,day,minute,busy_index):
 		return false
 	var category := Activity.category(p)
 	if camp_target(c,p,day,minute)>=0 and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
@@ -563,7 +563,7 @@ static func session_duration(p: Dictionary,at: int) -> int:
 # rather than from the start of the current 15-minute roster bucket. Do not
 # admit someone whose remaining daily budget / timetable permits only a few
 # minutes. Inspect future boundaries before joining, not on every UI refresh.
-static func _departure_bucket(c: Dictionary,p: Dictionary,at: int) -> int:
+static func _departure_bucket(c: Dictionary,p: Dictionary,at: int,busy_index: Variant = null) -> int:
 	var day := floori(float(at)/1440.0)+1
 	var minute := posmod(at,1440)
 	var desired := session_duration(p,at)
@@ -579,7 +579,7 @@ static func _departure_bucket(c: Dictionary,p: Dictionary,at: int) -> int:
 	var first := floori(float(at)/WINDOW)+1
 	for boundary in range(first,end_bucket):
 		var next_at := boundary*WINDOW
-		if not dm_available(c,p,floori(float(next_at)/1440.0)+1,posmod(next_at,1440)):
+		if not dm_available(c,p,floori(float(next_at)/1440.0)+1,posmod(next_at,1440),busy_index):
 			end_bucket=boundary
 			break
 	return end_bucket if end_bucket*WINDOW-at>=minimum else -1
@@ -590,12 +590,13 @@ static func _rest_after_dm(p: Dictionary,bucket: int) -> void:
 	# Stable individual breaks of 30–60 game minutes (from bucket start).
 	p["dm_rest_until"]=maxi(int(p.get("dm_rest_until",-1)),bucket+2+_personal_choice(p,"dm-rest-v4/%d"%bucket,3))
 
-static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
+static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bool = true) -> void:
 	var s := state(c)
 	var bucket := floori(float(at)/WINDOW)
 	var day := floori(float(at)/1440.0)+1
 	var minute := posmod(at,1440)
-	var forbidden := Rules.live_owners(c)
+	var live_owners := Rules.live_owners(c)
+	var forbidden := live_owners.duplicate()
 	for id in excluded:
 		forbidden[str(id)] = true
 	var active: Dictionary = s["session"]
@@ -615,6 +616,8 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 	for p in players:
 		by_id[str(p["id"])] = p
 	var used := forbidden.duplicate()
+	# FACEIT membership cannot change during this synchronous roster fill.
+	var busy_index: Variant = Activity.faceit_busy_index(c,live_owners) if use_busy_index else null
 	var camp_candidates := [[],[],[]]
 	if minute>=19*60 and minute<20*60:
 		for p in players:
@@ -640,13 +643,13 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 			if used.has(id) or rows.size()>=target:
 				if forbidden.has(id) or rows.size()>=target: _rest_after_dm(p,bucket)
 				continue
-			if not dm_available(c,p,day,minute) or Moderation.banned(c,id,day):
+			if not dm_available(c,p,day,minute,busy_index) or Moderation.banned(c,id,day):
 				_rest_after_dm(p,bucket)
 				continue
 			# Legacy rows have no actual start timestamp. Give them one valid
 			# remaining session without clearing existing kills/deaths.
 			if not old.has("joined_at") or not old.has("departure_bucket"):
-				var departure := _departure_bucket(c,p,at)
+				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0:
 					_rest_after_dm(p,bucket)
 					continue
@@ -661,7 +664,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				# measured pace is close to a real personal record.
 				var probe := {"id":id,"map":MAPS[index],"weapon":old["weapon"],"elo":old["elo"]}
 				var best: Dictionary = s["record_scopes"].get(_record_key(probe),{})
-				if (Habits.wants_record(old,best) or int(old.get("record_pressure_until",0))>=at) and not bool(old.get("record_extension",false)) and NPC_DM_LIMIT-npc_minutes(p,day)>=WINDOW and Activity.available_fatigue(p,day,minute)<55.0 and dm_available(c,p,day,minute+WINDOW-1):
+				if (Habits.wants_record(old,best) or int(old.get("record_pressure_until",0))>=at) and not bool(old.get("record_extension",false)) and NPC_DM_LIMIT-npc_minutes(p,day)>=WINDOW and Activity.available_fatigue(p,day,minute)<55.0 and dm_available(c,p,day,minute+WINDOW-1,busy_index):
 					old["departure_bucket"]=bucket+1
 					old["record_extension"]=true
 				else:
@@ -686,9 +689,9 @@ static func sync(c: Dictionary, at: int, excluded: Array = []) -> void:
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
 				if used.has(id) or chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
 					continue
-				if not wants(c,p,day,minute,bucket) or Moderation.banned(c,id,day):
+				if not wants(c,p,day,minute,bucket,busy_index) or Moderation.banned(c,id,day):
 					continue
-				var departure := _departure_bucket(c,p,at)
+				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0: continue
 				var w := npc_weapon(p,day)
 				Activity.recover_break(p,day,minute)

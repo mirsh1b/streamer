@@ -263,9 +263,10 @@ static func eligible_players(c: Dictionary) -> Array:
 	var live := World.live_ids(c)
 	var hour := Rules.queue_hour(c)
 	var day := int(c["day"])
+	var busy_index := Activity.faceit_busy_index(c)
 	for p in c.get("faceit_players", []):
 		var id := str(p["id"])
-		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Activity.can_train_aim(c,p,day,int(c.get("calendar",{}).get("minute",hour*60))):
+		if id in blocked or id in live or p.has("retired_day") or Moderation.banned(c,id) or not Activity.can_train_aim(c,p,day,int(c.get("calendar",{}).get("minute",hour*60)),busy_index):
 			continue
 		pool.append(p)
 	return pool
@@ -388,12 +389,13 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 	for id in World.live_ids(c)+excluded:
 		unavailable[str(id)] = true
 	var pool: Array = []
+	var busy_index := Activity.faceit_busy_index(c)
 	var target := mini(20-int(s.get("npc_duel_day_count",0)),rng.randi_range(4,8))
 	# At most a small random subset of the world plays on any given day.
 	for attempt in range(mini(players.size()*2,240)):
 		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
 		var id := str(player["id"])
-		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Activity.can_train_aim(c,player,day,duel_minute):
+		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Activity.can_train_aim(c,player,day,duel_minute,busy_index):
 			continue
 		unavailable[id] = true
 		if rng.randf()>=activity_weight(c,player,false,day):
