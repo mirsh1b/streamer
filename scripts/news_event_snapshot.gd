@@ -15,7 +15,7 @@ static func match_card(result: Dictionary) -> Dictionary:
 		ids[id]=true
 		sides[side]+=1
 		var p := {"id":id.left(128),"name":str(raw.get("name",id)).left(100),"team":side}
-		for key in ["kills","deaths","assists","rating","damage","headshots","elo","elo_before","elo_after","role"]:
+		for key in ["kills","deaths","assists","rating","damage","headshots","elo","elo_before","elo_after","role","grief_target","grief_target_name","grief_round","griefed_by","griefed_by_name"]:
 			var v = raw.get(key)
 			if v is int or v is float: p[key]=v
 			elif v is String: p[key]=v.left(80)

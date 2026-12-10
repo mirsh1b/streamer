@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -133,9 +134,11 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		b.add_theme_stylebox_override("pressed",_style(Design.ALT,Design.CYAN))
 		b.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,Design.VIOLET))
 		var shown_name := str(p.get("name",id))
+		var mark:=RankedGrief.label(p,ui.ui_language=="ru")
 		b.tooltip_text=shown_name+" · "+loc(ui,"Открыть профиль","Open profile")
 		if int(elo["elo"])>0:
 			b.tooltip_text+="\n"+Badge.description(int(elo["elo"]),ui.ui_language=="ru")+" · "+(loc(ui,"Текущий ELO","Current Elo") if bool(elo["current"]) else loc(ui,"ELO из записи матча","Recorded match Elo"))
+		if not mark.is_empty(): b.tooltip_text+="\n"+RankedGrief.tooltip(p,ui.ui_language=="ru")
 		b.pressed.connect(_open_player.bind(ui,dialog,p))
 		column.add_child(b)
 		var pad := MarginContainer.new()
@@ -151,7 +154,8 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 			row.add_child(icon)
 		else:
 			_label(row,"—",Badge.MIN_DISPLAY_SIZE,Design.MUTED,11)
-		var name := _label(row,("★ " if selected else "")+shown_name,86,tint,13)
+		var name := _label(row,("★ " if selected else "")+(loc(ui,"РУИН · ","GRIEF · ") if not mark.is_empty() else "")+shown_name,86,Color("#ff6666") if not mark.is_empty() else tint,13)
+		if not mark.is_empty(): name.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
 		name.name="NewsMatchNickname"
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT

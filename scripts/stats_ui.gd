@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -48,8 +49,8 @@ static func _grid(parent: Control, columns: int) -> GridContainer:
 		parent.add_child(grid)
 	return grid
 
-static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0) -> void:
-	if not flagged and not smurf and prospect.is_empty():
+static func _player_cell(ui, table: GridContainer, profile: Button, flagged: bool, width: float, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0,grief_text: String="",grief_tooltip: String="") -> void:
+	if not flagged and not smurf and prospect.is_empty() and grief_text.is_empty():
 		LevelBadge.attach(table,profile,elo,ui.ui_language=="ru",width,20.0,rank)
 		return
 	var stack := VBoxContainer.new()
@@ -65,6 +66,14 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 		badge.tooltip_text = Attributes.prospect_hint(prospect,ui.ui_language)
 		badge.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(badge)
+	if not grief_text.is_empty():
+		var marker: Label=ui._label(grief_text,10,Color("#ff6666"),true)
+		marker.name="ConfirmedGriefBadge"
+		marker.autowrap_mode=TextServer.AUTOWRAP_OFF
+		marker.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		marker.tooltip_text=grief_tooltip
+		marker.mouse_filter=Control.MOUSE_FILTER_PASS
+		stack.add_child(marker)
 	if not flagged and not smurf:
 		return
 	var warning: Label = ui._label(World.ACCOUNT_BUYER_LABEL if flagged else "Potential smurf", 9, WARNING, true)
@@ -75,7 +84,7 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
-static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0, match_entry: Dictionary = {}) -> void:
+static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0, match_entry: Dictionary = {},grief_text: String="",grief_tooltip: String="") -> void:
 	for i in range(values.size()):
 		if i==0 and not match_entry.is_empty():
 			var b: Button = ui._button(str(values[i])+" ›",Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},match_entry),false)
@@ -86,7 +95,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 151)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_player_cell(ui, table, profile, flagged, 151.0, smurf, prospect, elo, rank)
+			_player_cell(ui, table, profile, flagged, 151.0, smurf, prospect, elo, rank,grief_text,grief_tooltip)
 			continue
 		var label: Label = ui._label(str(values[i]), 11 if heading else 12, MUTED if heading else color, true)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -413,5 +422,5 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var snapshot := LevelBadge.snapshot(result.get("lobby",{}),str(p["id"]))
 			var display_name := NPCParties.label(result.get("lobby",{}),str(p["id"])) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
-			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])), int(snapshot.get("elo",-1)), int(snapshot.get("rank",0)))
+			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])), int(snapshot.get("elo",-1)), int(snapshot.get("rank",0)),{},RankedGrief.label(p,ui.ui_language=="ru"),RankedGrief.tooltip(p,ui.ui_language=="ru"))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))

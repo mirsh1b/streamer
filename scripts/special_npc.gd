@@ -144,6 +144,10 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		ru=str(milestone[2])
 		en=str(milestone[3])
 		state["stage"]=stage
+	elif elapsed<ARC_DAYS and day-int(state.get("last_day",-1000))>=21 and p.get("history",[]).any(func(e):return int(e.get("day",-1))>=day-2 and int(e.get("day",-1))<=day and not str(e.get("griefed_by","")).is_empty()):
+		kind="MATCH_REACTION"
+		ru="Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
+		en="Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
 	elif elapsed<ARC_DAYS and day-int(state.get("last_day",-1000))>=35:
 		var history: Array=p.get("history",[])
 		if history.size()>=3 and int(history.back().get("day",-1))>=day-2 and int(history.back().get("day",-1))<=day:

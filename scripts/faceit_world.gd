@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedGrief = preload("res://scripts/ranked_grief.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
@@ -785,7 +786,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		for player in best_a+best_b:
 			if str(player["id"])!="you":
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
-	return {"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate(), "party_groups": party_groups}
+	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "party_ids": party.duplicate(), "party_groups": party_groups}
 
 static func open_npc_parties(career: Dictionary) -> Array:
 	var day := int(career.get("day",1))
@@ -849,6 +850,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 	for p in team:
 		Roles.init_profile(p)
 		out.append({"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": stats(p), "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, stats(p)), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.back()["grief_protected"]=RankedGrief.protected_player(p)
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:
@@ -1093,6 +1095,8 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
 		job["lobby"]["party_groups"]=group_parties[-1]
 		job["lobby"]["simulation_day"]=day
+		job["lobby"]["ranked_grief_v1"]=day>0
+		job["lobby"]["grief_day"]=day
 		job["lobby"]["cs_meta"]=meta_snapshot
 		Chemistry.freeze(career,job["lobby"],day)
 		jobs.append(job)
@@ -1218,7 +1222,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	var a := average(teams[0])
 	var b := average(teams[1])
 	var mixed := Rules.mixed_party(career,old_party)
-	return {"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
+	return {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
 
 
 # Freeze match-relevant data without duplicating long career histories.
@@ -1231,6 +1235,7 @@ static func live_snapshot(p: Dictionary) -> Dictionary:
 	var life: Dictionary = p.get("career_life",{})
 	out["career_life"] = {"club":life.get("club",""),"mix":life.get("mix","")}
 	out["potential_smurf"] = Accounts.suspected(p,stats(p))
+	out["grief_protected"]=RankedGrief.protected_player(p)
 	return out
 
 static func live_ids(career: Dictionary) -> Array:

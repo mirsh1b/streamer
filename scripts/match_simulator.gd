@@ -11,6 +11,8 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const MatchPerformanceModel = preload("res://scripts/match_performance.gd")
 const Incidents = preload("res://scripts/match_incidents.gd")
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
+var grief_plan: Dictionary={}
 
 const GameData = preload("res://scripts/game_data.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
@@ -74,6 +76,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	incident_seed = int(rng.seed)
 	incident_history = []
 	incident_pending = {}
+	grief_plan={}
 	interactive_incidents = false
 	lobby = lobby.duplicate(true)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
@@ -186,7 +189,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var ac_mode := "" if human else AntiCheat.mode(profile)
 		# Official maps are rarely compromised even by habitual FACEIT offenders.
 		if not pro_tier.is_empty() and absi(("%s/%d/pro-ac" % [profile.get("id",""),seed]).hash())%1000!=0: ac_mode=""
-		players.append({"ac_mode":ac_mode,"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
+		players.append({"grief_protected":RankedGrief.protected_player(profile) or not pro_tier.is_empty(),"ac_mode":ac_mode,"pro_game_factor":pro_factor,"ct_type":CTPositions.kind(map_name,str(row["ct_position"])),"playing_style":style,"condition_power": condition_power, "role_skill": mastery, "development": development, "skill": clampf(skill, 0.0, 100.0), "elo": elo, "combat_elo": mini(elo, roundi(400.0 + skill * 24.0)) if bool(profile.get("account_buyer", false)) else elo, "match_variation": match_variation, "form": 0.0, "money": 800, "weapon": "PISTOL", "armor": false, "utility": 0, "kit": false, "saved": false})
 	for team_index in range(2):
 		var mean := float(our_elo if team_index == 0 else enemy_elo)
 		var spread := 0.0
@@ -213,6 +216,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	result["round_balance_model"] = round_balance_model
+	grief_plan=RankedGrief.plan(profiles,lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
@@ -458,6 +462,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		decider_team = 0 if our_elo >= enemy_elo else 1
 	var buys: Array = []
 	var events: Array = []
+	_activate_grief(index+1,events)
 	var deltas: Array[Dictionary] = []
 	var alive: Array = [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
 	var team_buy: Array[int] = [0, 0]
@@ -700,6 +705,26 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		_finish()
 	return entry
 
+# One confirmed event per map; never infer malicious intent from poor stats.
+func _activate_grief(round_no: int,events: Array) -> void:
+	if grief_plan.is_empty() or int(grief_plan["round"])!=round_no: return
+	var actor:=int(grief_plan["actor"])
+	var victim:=int(grief_plan["target"])
+	if bool(players[actor].get("grief_protected",true)): return
+	var a: Dictionary=result["scoreboard"][actor]
+	var t: Dictionary=result["scoreboard"][victim]
+	if int(a["team"])!=int(t["team"]): return
+	players[actor]["condition_power"]=float(players[actor]["condition_power"])-float(grief_plan["penalty"])
+	var side:=int(a["team"])
+	cohesion[side]=maxf(0.05,cohesion[side]-0.18)
+	a["grief_target"]=str(t["id"])
+	a["grief_target_name"]=str(t["name"])
+	a["grief_round"]=round_no
+	t["griefed_by"]=str(a["id"])
+	t["griefed_by_name"]=str(a["name"])
+	_event(events,"grief",actor,victim,"%s · GRIEFING → %s"%[a["name"],t["name"]])
+	grief_plan={}
+
 # Separate deterministic incident rolls from competitive combat RNG.
 # A pending human conflict waits until the live matchroom presents the dialog.
 func _check_incident() -> void:
@@ -723,6 +748,9 @@ func resolve_incident(event: Dictionary,action: String) -> void:
 	if index<0 or index>=players.size() or speaker_index<0 or speaker_index>=players.size(): return
 	var side := int(event.get("side",-1))
 	if side<0 or side>1 or int(result["scoreboard"][index].get("team",-1))!=side: return
+	# NPC professionals may disagree, but never choose intentional sabotage.
+	if action=="GRIEF" and str(result["scoreboard"][index]["id"])!="you" and bool(players[index].get("grief_protected",false)):
+		action="FOCUS"
 	var effects := Incidents.effect(action)
 	players[index]["form"] = clampf(float(players[index]["form"])+float(effects["form"]),-12.0,12.0)
 	cohesion[side] = clampf(cohesion[side]+float(effects["cohesion"]),0.05,1.0)

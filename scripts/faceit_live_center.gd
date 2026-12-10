@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const RoundChart = preload("res://scripts/faceit_live_chart.gd")
 const Cards = preload("res://scripts/faceit_live_card.gd")
@@ -455,13 +456,21 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var entry := row(card,4)
 		if elo>0: entry.add_child(Badge.make(elo,ui.ui_language=="ru",22))
 		var identity := row(entry,1,false)
-		var nick: Button=ui._profile_button(id,str(p["name"]),28,72)
+		var mark:=RankedGrief.label(p,ui.ui_language=="ru")
+		var nick: Button=ui._profile_button(id,("⚠ " if not mark.is_empty() else "")+str(p["name"]),28,72)
+		if not mark.is_empty():
+			nick.add_theme_color_override("font_color",RED)
+			nick.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
 		nick.custom_minimum_size.y=30
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
 		var meta := Age.append_caption(("%d ELO"%elo) if elo>0 else "—",person,int(ui.career.get("day",1)),ui.ui_language)
-		var sub := text(ui,identity,meta,11,MUTED)
+		var sub := text(ui,identity,mark if not mark.is_empty() else meta,11,RED if not mark.is_empty() else MUTED)
+		if not mark.is_empty():
+			sub.name="LiveConfirmedGrief"
+			sub.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")+"\n"+meta
+			sub.mouse_filter=Control.MOUSE_FILTER_PASS
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		fixed(ui,entry,"%d/%d/%d"%[int(p["kills"]),int(p["deaths"]),int(p["assists"])],56,12)
