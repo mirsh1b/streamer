@@ -33,6 +33,20 @@ func _run() -> void:
 			chosen_seed=seed_value
 	assert(targeted>650 and targeted<1300 and count<1500)
 	assert(Grief.chance(750)>Grief.chance(100))
+	var ordinary:=profiles.duplicate(true)
+	ordinary[0]["id"]="you"
+	var ordinary_count:=0
+	for seed_value in range(4000):
+		var event:=Grief.plan(ordinary,lobby,751,seed_value)
+		if not event.is_empty():
+			ordinary_count+=1
+			assert(int(event["actor"])!=0)
+	assert(ordinary_count>50 and ordinary_count<160)
+	var party_lobby:=lobby.duplicate()
+	party_lobby["party_groups"]=[[Special.ID,profiles[3]["id"],profiles[4]["id"]]]
+	for seed_value in range(200):
+		var event:=Grief.plan(profiles,party_lobby,751,seed_value)
+		assert(event.is_empty() or int(event["target"])!=0)
 	var pro:=lobby.duplicate()
 	pro["pro_tier"]="T1"
 	for seed_value in range(100):
@@ -60,6 +74,11 @@ func _run() -> void:
 	while not sim.finished: sim.play_round()
 	var card:=Snapshot.match_card(sim.result)
 	assert(card["scoreboard"][actor]["grief_target"]==Special.ID)
+	# An autonomous pro who is insulted cannot respond by deliberately throwing.
+	var conflict:=Sim.new()
+	conflict.start_match({},"MIRAGE",chosen_seed,lobby)
+	conflict.resolve_incident({"target_index":1,"speaker_index":0,"side":0,"round":9},"GRIEF")
+	assert(conflict.result["incidents"][0]["action"]=="FOCUS")
 	var replay:=Sim.new().simulate_match({},"MIRAGE",chosen_seed,lobby)
 	assert(replay["scoreboard"]==sim.result["scoreboard"] and replay["rounds"]==sim.result["rounds"])
 	var legacy:=lobby.duplicate()

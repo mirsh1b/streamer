@@ -1,4 +1,5 @@
 extends RefCounted
+const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const UI = preload("res://scripts/interface_ui.gd")
@@ -176,6 +177,13 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	nick.tooltip_text=str(p.get("name",id))
 	var role := label(names,str(p.get("role",p.get("preferred_role","EU"))),10,MUTED)
 	role.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
+	if not mark.is_empty():
+		var warning:=label(names,mark,10,Color("#ff6666"))
+		warning.name="RoomConfirmedGrief"
+		warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
+		warning.mouse_filter=Control.MOUSE_FILTER_PASS
 	var elo := int(p.get("elo",-1))
 	label(row,(str(elo)+("*" if bool(p.get("elo_current",false)) else "")) if elo>=100 else "—",12,MUTED)
 	if elo>=100: row.add_child(Badge.make(elo,ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE,int(p.get("rank",0))))

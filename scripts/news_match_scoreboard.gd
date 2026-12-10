@@ -126,7 +126,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		b.set_meta("profile_id",id)
 		b.set_meta("elo",elo["elo"])
 		b.set_meta("elo_current",elo["current"])
-		b.custom_minimum_size=Vector2(0,ROW_HEIGHT)
+		b.custom_minimum_size=Vector2(0,ROW_HEIGHT+14 if not RankedGrief.label(p,ui.ui_language=="ru").is_empty() else ROW_HEIGHT)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		b.add_theme_stylebox_override("normal",_style(Color("#12323d") if selected else Design.BG,Design.CYAN.darkened(0.35) if selected else Design.LINE))
@@ -154,12 +154,22 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 			row.add_child(icon)
 		else:
 			_label(row,"—",Badge.MIN_DISPLAY_SIZE,Design.MUTED,11)
-		var name := _label(row,("★ " if selected else "")+(loc(ui,"РУИН · ","GRIEF · ") if not mark.is_empty() else "")+shown_name,86,Color("#ff6666") if not mark.is_empty() else tint,13)
-		if not mark.is_empty(): name.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
+		var identity:=VBoxContainer.new()
+		identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		identity.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		identity.add_theme_constant_override("separation",0)
+		row.add_child(identity)
+		var name := _label(identity,("★ " if selected else "")+shown_name,86,tint,13)
 		name.name="NewsMatchNickname"
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		if not mark.is_empty():
+			var warning:=_label(identity,mark,86,Color("#ff6666"),10)
+			warning.name="ArchivedConfirmedGrief"
+			warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+			warning.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
 		var elo_text := str(elo["elo"])+("*" if bool(elo["current"]) else "") if int(elo["elo"])>0 else "—"
 		var elo_label := _label(row,elo_text,WIDTHS[0],tint,12)
 		elo_label.name="NewsMatchElo"

@@ -466,13 +466,15 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
 		var meta := Age.append_caption(("%d ELO"%elo) if elo>0 else "—",person,int(ui.career.get("day",1)),ui.ui_language)
-		var sub := text(ui,identity,mark if not mark.is_empty() else meta,11,RED if not mark.is_empty() else MUTED)
-		if not mark.is_empty():
-			sub.name="LiveConfirmedGrief"
-			sub.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")+"\n"+meta
-			sub.mouse_filter=Control.MOUSE_FILTER_PASS
+		var sub := text(ui,identity,meta,11,MUTED)
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		if not mark.is_empty():
+			var warning:=text(ui,identity,mark,10,RED,true)
+			warning.name="LiveConfirmedGrief"
+			warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
+			warning.mouse_filter=Control.MOUSE_FILTER_PASS
 		fixed(ui,entry,"%d/%d/%d"%[int(p["kills"]),int(p["deaths"]),int(p["assists"])],56,12)
 		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/float(p["rounds"])) if int(p.get("rounds",0))>0 else "—",36,12)
 		var rating := float(p["rating"])

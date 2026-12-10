@@ -1442,6 +1442,7 @@ static func event_text(value: String, language: String) -> String:
 		return value
 	if RU.has(value):
 		return str(RU[value])
+	if value.contains(" · GRIEFING → "): return value.replace(" · GRIEFING → "," · НАМЕРЕННО РУИНИТ → ")
 	if value.begins_with("DAY "):
 		var divider := value.find("  ·  ")
 		if divider > 4 and value.substr(4, divider-4).is_valid_int():

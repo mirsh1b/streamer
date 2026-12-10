@@ -79,6 +79,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	grief_plan={}
 	interactive_incidents = false
 	lobby = lobby.duplicate(true)
+	# Roll from the immutable lobby before attribute/role migration touches it.
+	grief_plan=RankedGrief.plan(lobby.get("ours",[])+lobby.get("theirs",[]),lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
 	meta_snapshot = CSMeta.resolve(lobby,int(career.get("day",1)))
 	if not lobby.is_empty() and int(meta_snapshot["serial"])>0:
@@ -216,7 +218,6 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	result["round_balance_model"] = round_balance_model
-	grief_plan=RankedGrief.plan(profiles,lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
 	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
@@ -749,7 +750,9 @@ func resolve_incident(event: Dictionary,action: String) -> void:
 	var side := int(event.get("side",-1))
 	if side<0 or side>1 or int(result["scoreboard"][index].get("team",-1))!=side: return
 	# NPC professionals may disagree, but never choose intentional sabotage.
-	if action=="GRIEF" and str(result["scoreboard"][index]["id"])!="you" and bool(players[index].get("grief_protected",false)):
+	var frozen: Dictionary=result.get("lobby",{})
+	var new_policy:=bool(frozen.get("ranked_grief_v1",false)) or not str(frozen.get("pro_tier","")).is_empty()
+	if new_policy and action=="GRIEF" and str(result["scoreboard"][index]["id"])!="you" and bool(players[index].get("grief_protected",false)):
 		action="FOCUS"
 	var effects := Incidents.effect(action)
 	players[index]["form"] = clampf(float(players[index]["form"])+float(effects["form"]),-12.0,12.0)
