@@ -5,9 +5,33 @@
     256,
     256
   ],
-  "count": 809,
+  "count": 859,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
+    {
+      "id": "npc_0000",
+      "name": "s0n1c",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "05d26101e8b819812df5f6c6d0065fe897334a16"
+    },
+    {
+      "id": "npc_0001",
+      "name": "skyito",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "69f23995089e31ba2fffa6ecd5bcfe686c4ef824"
+    },
+    {
+      "id": "npc_0002",
+      "name": "kiwi2004",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "29e3a2a8166c9f195b4b42b43fe5fd4d9bfcb91f"
+    },
+    {
+      "id": "npc_0003",
+      "name": "apex_snow",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0bd9e7230535c2c8f2fc740cfbd39af71e90502e"
+    },
     {
       "id": "npc_0004",
       "name": "sdy",
@@ -507,10 +531,34 @@
       "git_blob": "a1d95a89991818638e47b3426b82b3b735d0f4d4"
     },
     {
+      "id": "npc_0334",
+      "name": "eren-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "058118320ef189e28cbc78a216396184df1188b7"
+    },
+    {
+      "id": "npc_0336",
+      "name": "Batyanya",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "19490a98ece802f50939b51a95afb32704a93b17"
+    },
+    {
+      "id": "npc_0337",
+      "name": "ch1ka",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1077c8c00b98baccd9f2f6566c86f86798ecd22c"
+    },
+    {
       "id": "npc_0338",
       "name": "rav3n",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "0ddfcb0447bd5b62fa80f2c421ae4601f83fa7ef"
+    },
+    {
+      "id": "npc_0339",
+      "name": "notpirozhok",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "7cad2e6afecabd7f25aaecd0fd853569bdd68431"
     },
     {
       "id": "npc_0340",
@@ -2595,10 +2643,40 @@
       "git_blob": "780ee5488a9f75afb62a35e52611fa146259aa86"
     },
     {
+      "id": "npc_0707",
+      "name": "ZloyKot_danya",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b1934d6435532f582cd839acb41a8fa0e157b864"
+    },
+    {
+      "id": "npc_0708",
+      "name": "nofeelingsik",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a12c002222380634f17846160cc4777cbd8df785"
+    },
+    {
       "id": "npc_0709",
       "name": "dust_rigel",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "50a8940aa26efa2a9e1e7b51ba2caf5a35646c05"
+    },
+    {
+      "id": "npc_0710",
+      "name": "Vov4ik_Batyanya",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "ea18e31628c47277791b2a9ece845a931c8758bf"
+    },
+    {
+      "id": "npc_0711",
+      "name": "KenseiBlade",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "eafdf3b0e33b6e8ce8d91028afba7f5073d319ac"
+    },
+    {
+      "id": "npc_0712",
+      "name": "shiro.chika",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4ed3ce5a23c2dd090e4b4106ce862f8af328c3bd"
     },
     {
       "id": "npc_0713",
@@ -2613,10 +2691,28 @@
       "git_blob": "b1700b0f9f498d360991c2ca05e6f51cc82868c6"
     },
     {
+      "id": "npc_0715",
+      "name": "1337skill.bhopzZ",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "449fd937c54fc398462fd29b1468536e8abdc232"
+    },
+    {
       "id": "npc_0716",
       "name": "waffl3",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "07f0b522e6c1cc343cf79f7e4f39861271b0fe8c"
+    },
+    {
+      "id": "npc_0717",
+      "name": "-ya_splyu-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "259df659377a1ced419f866bd8a1062081667be1"
+    },
+    {
+      "id": "npc_0718",
+      "name": "holloweyes2007",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e7a2f4860007f0ab116802a5ab2519ecd0168760"
     },
     {
       "id": "npc_0719",
@@ -2631,6 +2727,18 @@
       "git_blob": "394c0ba211f5086d47c91ee16b58fce44ac754be"
     },
     {
+      "id": "npc_0721",
+      "name": "TYPuCT.danya",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b2012dd8b8303d303282b5d11af2a0af7a1ea3b3"
+    },
+    {
+      "id": "npc_0722",
+      "name": "ghost2004",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1a7c3892c23f95db26533ce47ca24a1169e41f23"
+    },
+    {
       "id": "npc_0723",
       "name": "clutchq",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2641,6 +2749,12 @@
       "name": "dream228",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "aa8348115238962ec9f814b1f327dca26c8187a4"
+    },
+    {
+      "id": "npc_0725",
+      "name": "p1rat",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3ca4e1b543a838fd4f5348a6637eec0059fb07ec"
     },
     {
       "id": "npc_0726",
@@ -2655,6 +2769,30 @@
       "git_blob": "ea5c8e272f53a7de8ecf5db03627c199aeadfa1b"
     },
     {
+      "id": "npc_0728",
+      "name": "mityaiik",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "bd5256727a39260a73fb4fea7000329b73db4001"
+    },
+    {
+      "id": "npc_0729",
+      "name": "silentRain",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "b308ba7d8ed1933d553f32d96203d59902220ba5"
+    },
+    {
+      "id": "npc_0730",
+      "name": "eliteplayer.oldmouse",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "80a2a7e4eaec8145f20decc9712c101d0956611b"
+    },
+    {
+      "id": "npc_0731",
+      "name": "killerbee_oldmouse",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "9a2214d902d1c917679601e4b6c6e6c17607c2d0"
+    },
+    {
       "id": "npc_0732",
       "name": "flame.entry",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2665,6 +2803,12 @@
       "name": "burg3r",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "8c653cfe71bbda127c4f15d2575a335bd9b563fe"
+    },
+    {
+      "id": "npc_0734",
+      "name": "holloweyes2004",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6f3859e9dd2b05c0aa009f3636ff04682a2d2bb1"
     },
     {
       "id": "npc_0735",
@@ -2841,6 +2985,18 @@
       "git_blob": "bddbea5897c5d3fcba0fb085164f73f7799857e5"
     },
     {
+      "id": "npc_0764",
+      "name": "offlineAgain",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "995569eeb8359d63bf43da9c9d688bcba011734e"
+    },
+    {
+      "id": "npc_0765",
+      "name": "t1sh1na",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2350f17fdc30aef60a6de4f0933bc1452603d0eb"
+    },
+    {
       "id": "npc_0766",
       "name": "notwind",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2857,6 +3013,18 @@
       "name": "echo77",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "86102592ca6694cc7d167f4fcd83900b931deeae"
+    },
+    {
+      "id": "npc_0769",
+      "name": "m1kasa",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1d6d1298fb4818b2aa70a1e36c2d79d1da9e9475"
+    },
+    {
+      "id": "npc_0770",
+      "name": "1337skill_oldmouse",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c2d56f7b5383008168dab9109f64ef0d94f67e22"
     },
     {
       "id": "npc_0771",
@@ -2877,6 +3045,12 @@
       "git_blob": "8ba59f7e22ce633eb107bf7044b814bdbdda3ded"
     },
     {
+      "id": "npc_0774",
+      "name": "offlineagainek",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "aab69f0cf53d9c83c4c636371c5aaa3531433dde"
+    },
+    {
       "id": "npc_0775",
       "name": "long.exe",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2887,6 +3061,12 @@
       "name": "notvenus",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "a10055e7f3a852737c984c33cc11bff87b1ead0b"
+    },
+    {
+      "id": "npc_0777",
+      "name": "notsurf4life",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6d2c9be5b0468390b213f058e064cc2986f521a7"
     },
     {
       "id": "npc_0778",
@@ -2901,10 +3081,46 @@
       "git_blob": "f43f4355e96f777a2f5f8e89bd842908ae0b3714"
     },
     {
+      "id": "npc_0781",
+      "name": "d1mka_ded_v_kedah",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "227125bc1b3d8a40970043ea09b38ec233ce492d"
+    },
+    {
+      "id": "npc_0782",
+      "name": "kaktus77",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "523f0961f66c72f75accb321622fba0d84e26b10"
+    },
+    {
+      "id": "npc_0783",
+      "name": "BeZyMeC",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4c8a2c49be2bbcbeae88a8ff59e79b12305fe119"
+    },
+    {
+      "id": "npc_0784",
+      "name": "notsleepwalker",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "fc133570d51f7d80751eb03545266d7b1f293c7c"
+    },
+    {
       "id": "npc_0785",
       "name": "notdust",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "6587771c584ad52de55969c08b229ed08e714685"
+    },
+    {
+      "id": "npc_0786",
+      "name": "RomaSneg",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2b6354377dd7b5fb276503d9ea21f8bac14d705f"
+    },
+    {
+      "id": "npc_0787",
+      "name": "ram_yato",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1bc63adfe3dbb309ba26d6560854d4f3e7a0a006"
     },
     {
       "id": "npc_0788",
@@ -2913,10 +3129,34 @@
       "git_blob": "b923b3a793a9d9ada60f0b2d69ebe3056724e5ce"
     },
     {
+      "id": "npc_0789",
+      "name": "void2007",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d3f448514e8c06f17a7c73784d718e3c33a4b735"
+    },
+    {
+      "id": "npc_0790",
+      "name": "yukix",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "355d304d6ddb3063569d6bb10f7a49c980d091e9"
+    },
+    {
       "id": "npc_0791",
       "name": "fox",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "8c80e09f38e6ab442e832a01c2356cf011b1819c"
+    },
+    {
+      "id": "npc_0792",
+      "name": "notsaber",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2e9557c49980158d14a612b33ec9366df1093cce"
+    },
+    {
+      "id": "npc_0793",
+      "name": "p1rat2004",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5d0c59ac7aa72b23f18058282fc3cda0fc4bfd97"
     },
     {
       "id": "npc_0794",
@@ -2925,10 +3165,22 @@
       "git_blob": "6e9fa3c72650bfdf94d33bf91f99a0164ce083fd"
     },
     {
+      "id": "npc_0795",
+      "name": "notyourhero",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "75c3866ab7081fe052ae9d40ed4058b766b015c0"
+    },
+    {
       "id": "npc_0796",
       "name": "aimless.exe",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b02506cab14ff669c12e20668f646174979b923e"
+    },
+    {
+      "id": "npc_0797",
+      "name": "sakura_45",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1c52fce30e2c96ce208fa04b5fd5a2931fa272d6"
     },
     {
       "id": "npc_0798",
@@ -2937,16 +3189,52 @@
       "git_blob": "a5c8b4e28054adc104d7a8cdeb5193cd7dcf1fbb"
     },
     {
+      "id": "npc_0799",
+      "name": "TYPuCT",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4e580ba4d5d4ca40e6c90b319defa12801137d70"
+    },
+    {
       "id": "npc_0800",
       "name": "RasterRush",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "4489c41251ef659387010242e015fad51e249168"
     },
     {
+      "id": "npc_0801",
+      "name": "slava.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0d261167fab450415c594dab60628cb1c6850f33"
+    },
+    {
+      "id": "npc_0802",
+      "name": "VovaNaMid",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "39fc740539a4267b2a4088ee13a2ccca71364c3c"
+    },
+    {
+      "id": "npc_0803",
+      "name": "pirozhok.slava",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0c9f735b55a5146db9bcacd0ea149b69d8c11cbb"
+    },
+    {
       "id": "npc_0804",
       "name": "pizza_night",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "adaa2e07cd279c89c70e9a2f6c985e7fbaeb7c13"
+    },
+    {
+      "id": "npc_0805",
+      "name": "goodbye_summer.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "279d7dbd179b5a04348d6bf12efa3facdf2c008e"
+    },
+    {
+      "id": "npc_0806",
+      "name": "r0maN77",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0a1b1d811f17e6794a774661a290371dad61609d"
     },
     {
       "id": "npc_0807",
@@ -2967,6 +3255,12 @@
       "git_blob": "5fbbcf100648aa7f82280a4f103dfdf9ccd5c770"
     },
     {
+      "id": "npc_0810",
+      "name": "bhopzZ_84",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "185195c4a14c57790558a319ec43a1428fb069ca"
+    },
+    {
       "id": "npc_0811",
       "name": "bacon_66",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2983,6 +3277,12 @@
       "name": "dustzz",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "0f3e81339f6b7c8e5b8d0a5070b64e6e241b0f2d"
+    },
+    {
+      "id": "npc_0814",
+      "name": "gatsu",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "8b295dcd0d5e4e776cb6083c94b258bb2eb3805e"
     },
     {
       "id": "npc_0819",
