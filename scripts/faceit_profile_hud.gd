@@ -164,23 +164,83 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	var map_panel:=panel(ui,parent,words(ui,"MAP POOL · LAST 20 MATCHES","КАРТЫ · ПОСЛЕДНИЕ 20 МАТЧЕЙ"))
 	map_panel.name="ProfileHudMapPool"
 	Insights.map_cards(map_panel,p,ui.ui_language=="ru")
-	var account:=panel(ui,parent,words(ui,"ACCOUNT STATUS","СТАТУС АККАУНТА"))
-	var info:=HFlowContainer.new()
-	info.add_theme_constant_override("h_separation",14)
-	account.add_child(info)
-	var count:=label(ui,info,words(ui,"%d career matches","%d матчей за карьеру")%int(p["matches"]),15,WHITE,true)
-	count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var banned:=Moderation.banned(ui.career,str(p["id"]))
-	label(ui,account,words(ui,"● Matchmaking suspended","● Матчмейкинг заблокирован") if banned else words(ui,"● No active restriction","● Нет активной блокировки"),13,RED if banned else GREEN,true)
-	if banned:
-		var info := Moderation.ban_details(ui.career,str(p["id"]))
-		var expiry := int(info["until"])
-		var remaining := maxi(0,expiry-int(ui.career["day"]))
-		var reason := str(info.get("reason",""))
-		var labels := {"CHEATING":words(ui,"Cheating","Использование читов"),"SMURFING":words(ui,"Smurfing","Смурфинг"),"ACCOUNT BUYING":words(ui,"Account buying","Покупка аккаунта")}
-		label(ui,account,words(ui,"Reason: ","Причина: ")+str(labels.get(reason,words(ui,"Not available in history","Нет данных в истории"))),12,MUTED)
-		label(ui,account,words(ui,"Unban: %s · 00:00","Разблокировка: %s · 00:00")%BanCalendar.date_text(expiry),13,RED,true)
-		label(ui,account,words(ui,"Days remaining: %d","Осталось дней: %d")%remaining,12,MUTED)
+	account_status(ui,parent,p)
+
+# Restriction card is a real responsive Godot layout, not a screenshot.
+static func account_status(ui,parent: Control,p: Dictionary) -> void:
+	var sanction := Moderation.ban_details(ui.career,str(p["id"]))
+	var active := not sanction.is_empty()
+	var account := panel(ui,parent)
+	account.name="ProfileHudAccountStatus"
+	shell(ui,account,Color("#63323e") if active else Color("#29463d"),Color("#21191f") if active else Color("#14221f"),14)
+	account.add_theme_constant_override("separation",10)
+	var surface := account.get_parent().get_parent() as PanelContainer
+	var skin := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	skin.border_width_left=4
+	skin.border_color=Color("#b45465") if active else Color("#47836a")
+	surface.add_theme_stylebox_override("panel",skin)
+	var top := HFlowContainer.new()
+	top.add_theme_constant_override("h_separation",10)
+	account.add_child(top)
+	var symbol := label(ui,top,"!" if active else "✓",24,RED if active else GREEN,true)
+	symbol.custom_minimum_size=Vector2(42,42)
+	symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	symbol.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	symbol.add_theme_stylebox_override("normal",Finish.style(Color("#492630") if active else Color("#224537"),Color("#824252") if active else Color("#42785d"),8))
+	var heading := VBoxContainer.new()
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(heading)
+	label(ui,heading,words(ui,"FACEIT  /  ACCOUNT SECURITY","FACEIT  /  БЕЗОПАСНОСТЬ АККАУНТА"),11,MUTED,true)
+	var headline := label(ui,heading,words(ui,"Matchmaking suspended","Матчмейкинг заблокирован") if active else words(ui,"Account in good standing","Нет активных ограничений"),18,RED if active else GREEN,true)
+	headline.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if not active: return
+	var expiry := int(sanction["until"])
+	var today := int(ui.career["day"])
+	var remaining := maxi(0,expiry-today)
+	var started := int(sanction.get("started",0))
+	var reason := str(sanction.get("reason",""))
+	var reasons := {"CHEATING":words(ui,"Cheating","Использование читов"),"SMURFING":words(ui,"Smurfing","Смурфинг"),"ACCOUNT BUYING":words(ui,"Account buying","Покупка аккаунта"),"TOXICITY":words(ui,"Toxicity","Токсичное поведение"),"GRIEFING":words(ui,"Griefing","Саботаж матча")}
+	var reason_box := panel(ui,account)
+	shell(ui,reason_box,Color("#51343f"),Color("#2b2028"),9)
+	label(ui,reason_box,words(ui,"REASON FOR RESTRICTION","ПРИЧИНА БЛОКИРОВКИ"),10,MUTED,true)
+	var reason_label := label(ui,reason_box,str(reasons.get(reason,words(ui,"Unavailable in history","Нет данных в истории"))),16,WHITE,true)
+	reason_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var grid := HFlowContainer.new()
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	account.add_child(grid)
+	var date_tile := panel(ui,grid)
+	shell(ui,date_tile,Color("#51343f"),Color("#18171e"),10)
+	date_tile.get_parent().get_parent().custom_minimum_size.x=190
+	label(ui,date_tile,words(ui,"ACCESS RESTORED","РАЗБЛОКИРОВКА"),10,MUTED,true)
+	label(ui,date_tile,BanCalendar.date_text(expiry),25,WHITE,true).name="ProfileBanExpiry"
+	label(ui,date_tile,"00:00  ·  "+words(ui,"Game time","Игровое время"),11,MUTED)
+	var remaining_tile := panel(ui,grid)
+	shell(ui,remaining_tile,Color("#51343f"),Color("#18171e"),10)
+	remaining_tile.get_parent().get_parent().custom_minimum_size.x=140
+	label(ui,remaining_tile,words(ui,"TIME REMAINING","ОСТАЛОСЬ ДНЕЙ"),10,MUTED,true)
+	label(ui,remaining_tile,str(remaining),28,RED,true).name="ProfileBanRemaining"
+	label(ui,remaining_tile,words(ui,"Calendar days","Календарные дни"),11,MUTED)
+	if started>0 and expiry>started and today>=started:
+		var total := expiry-started
+		var elapsed := clampi(today-started,0,total)
+		var progress := HFlowContainer.new()
+		account.add_child(progress)
+		label(ui,progress,words(ui,"SUSPENSION PROGRESS","СРОК НАКАЗАНИЯ"),10,MUTED,true)
+		var progress_text := label(ui,progress,"%d / %d"%[elapsed,total],12,WHITE,true)
+		progress_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		progress_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var meter := Finish.meter(account,float(elapsed)/float(total),RED)
+		meter.custom_minimum_size.y=8
+		meter.name="ProfileBanProgress"
+		var dates := HFlowContainer.new()
+		account.add_child(dates)
+		label(ui,dates,words(ui,"Started: ","Начало: ")+BanCalendar.date_text(started),11,MUTED)
+		var end_label := label(ui,dates,words(ui,"Ends: ","Конец: ")+BanCalendar.date_text(expiry),11,MUTED)
+		end_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		end_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var foot := label(ui,account,words(ui,"Ranked matchmaking is unavailable until the restriction expires.","Рейтинговые матчи недоступны до окончания блокировки."),12,MUTED)
+	foot.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 static func tabs(ui,t: TabContainer) -> void:
 	for spec in [["tab_selected",Color("#30231d"),ORANGE],["tab_hovered",Color("#252c35"),Color("#685443")],["tab_unselected",Color("#1b2027"),Color("#343b45")]]:
