@@ -1688,16 +1688,21 @@ func _close_accept_dialog() -> void:
 	vote_map = null
 
 
-func _cancel_search() -> void:
-	if not match_busy or room_open:
+func _cancel_search(refresh: bool = true) -> void:
+	# Role selection has reserved players but has not started the match.
+	# A live match must settle rather than be silently cancelled.
+	if not match_busy or (room_open and not role_selecting):
 		return
 	queue_generation += 1
 	_close_accept_dialog()
 	SharedQueue.release_human(career)
 	pending_lobby = {}
 	match_busy = false
+	room_open = false
+	role_selecting = false
 	match_status = "Search cancelled. Ready to queue."
-	_show_page(active_page)
+	if refresh:
+		_show_page(active_page)
 
 
 func _decline_match(expired: bool = false) -> void:
@@ -3933,9 +3938,10 @@ func prepare_close() -> bool:
 		return true
 	clock_running = false
 	clock_accumulator = 0.0
-	# A queue search can be cancelled safely; a live result must settle first.
-	if match_busy and not room_open:
-		_cancel_search()
+	# Searches and unstarted role selection can be cancelled safely.
+	# Do not rebuild a page just before saving and quitting.
+	if match_busy and (not room_open or role_selecting):
+		_cancel_search(false)
 	if match_busy or activity_busy or planner_running:
 		close_requested = true
 		if planner_running:
