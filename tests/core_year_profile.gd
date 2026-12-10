@@ -29,9 +29,14 @@ func _run() -> void:
 	var clock := Clock.state(c)
 	clock["minute"] = 480
 	var started := Time.get_ticks_usec()
+	var profile := {"dm_us":0,"live_us":0,"midnight_us":0}
 	var progress := func(start: int, minutes: int, excluded: Array):
+		var dm_start := Time.get_ticks_usec()
 		var dm_occupied := DM.advance(c,start,minutes,excluded)
+		profile["dm_us"] += Time.get_ticks_usec()-dm_start
+		var live_start := Time.get_ticks_usec()
 		await live.advance(c,start,minutes,excluded+dm_occupied,self)
+		profile["live_us"] += Time.get_ticks_usec()-live_start
 	var samples: Array[int] = []
 	var save := Save.new()
 	save.save_path = "user://core_year_probe_%d.json"%started
@@ -39,7 +44,8 @@ func _run() -> void:
 	var initial_day := int(c["day"])
 	for i in range(days):
 		var t := Time.get_ticks_usec()
-		await Clock.advance(c,1440,true,[],self,progress)
+		var before: Dictionary = profile.duplicate()
+		await Clock.advance(c,1440,true,[],self,progress,profile)
 		Clock.complete_sleep(c,480)
 		assert(int(c["day"])==initial_day+i+1 and int(clock["minute"])==480,"Calendar did not advance one full day")
 		assert(int(c["living_world"]["last_day"])==int(c["day"]))
@@ -47,17 +53,29 @@ func _run() -> void:
 		var elapsed := Time.get_ticks_usec()-t
 		samples.append(elapsed)
 		var maps := int(live.state(c)["completed_maps"])
-		print("DAY %d elapsed_us=%d population=%d completed_live_maps=%d memory_bytes=%d" % [i+1,elapsed,c["faceit_players"].size(),maps,OS.get_static_memory_usage()])
-		if (i+1)%7==0 or i+1==days:
+		print("DAY %d elapsed_us=%d dm_us=%d live_us=%d midnight_us=%d population=%d completed_live_maps=%d completed_live_rounds=%d memory_bytes=%d" % [i+1,elapsed,int(profile["dm_us"])-int(before["dm_us"]),int(profile["live_us"])-int(before["live_us"]),int(profile["midnight_us"])-int(before["midnight_us"]),c["faceit_players"].size(),maps,int(live.state(c)["completed_rounds"]),OS.get_static_memory_usage()])
+		var budget_reached := budget>0 and Time.get_ticks_usec()-started>=budget*1000000
+		if (i+1)%7==0 or i+1==days or budget_reached:
 			var saved := Time.get_ticks_usec()
 			assert(save.queue_autosave(c))
+			var snapshot_us := Time.get_ticks_usec()-saved
 			assert(save._finish_autosave(true))
-			print("SAVE day=%d elapsed_us=%d" % [i+1,Time.get_ticks_usec()-saved])
+			var save_us := Time.get_ticks_usec()-saved
+			var file := FileAccess.open(save.save_path,FileAccess.READ)
+			assert(file!=null)
+			var bytes := file.get_length()
+			file.close()
+			var reload_start := Time.get_ticks_usec()
+			var restored: Dictionary = save._read(save.save_path)
+			assert(int(restored.get("day",-1))==int(c["day"]),"Checkpoint day mismatch")
+			assert(restored.get("faceit_players",[]).size()==c["faceit_players"].size(),"Checkpoint population mismatch")
+			print("SAVE day=%d snapshot_us=%d total_us=%d bytes=%d reload_us=%d" % [i+1,snapshot_us,save_us,bytes,Time.get_ticks_usec()-reload_start])
 		if budget>0 and Time.get_ticks_usec()-started>=budget*1000000: break
 	var total := 0
 	for us in samples: total+=us
 	samples.sort()
 	print("PROFILE_RESULT completed_days=%d target_days=%d total_us=%d mean_us=%d p95_us=%d max_us=%d" % [samples.size(),days,Time.get_ticks_usec()-started,roundi(float(total)/samples.size()),samples[floori(float(samples.size()-1)*0.95)],samples[-1]])
+	print("PROFILE_BREAKDOWN dm_us=%d live_us=%d midnight_us=%d" % [profile["dm_us"],profile["live_us"],profile["midnight_us"]])
 	for suffix in ["",".bak",".tmp"]:
 		var path: String = save.save_path+suffix
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
