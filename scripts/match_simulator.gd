@@ -95,6 +95,9 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	lobby = lobby.duplicate(true)
 	# Roll from the immutable lobby before attribute/role migration touches it.
 	grief_plan=RankedGrief.plan(lobby.get("ours",[])+lobby.get("theirs",[]),lobby,int(lobby.get("grief_day",career.get("day",1))),incident_seed)
+	# Older frozen LIVE/replay rooms retain their original warm-up policy.
+	var warmup_policy := int(lobby.get("warmup_policy",1 if lobby.has("round_balance_model") else RoundV4.WARMUP_POLICY))
+	if not lobby.is_empty(): lobby["warmup_policy"]=warmup_policy
 	round_balance_model = clampi(int(lobby.get("round_balance_model",ROUND_BALANCE_VERSION)),1,ROUND_BALANCE_VERSION)
 	if not lobby.is_empty(): lobby["round_balance_model"]=round_balance_model
 	rating_model_version = clampi(int(lobby.get("rating_model_version",RatingV2.CURRENT)),RatingV2.LEGACY,RatingV2.CURRENT)
@@ -109,7 +112,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		counter.resize(100)
 		counter.fill(0)
 	var career_motivation: float = DynamicCareer.modifier(career)
-	var warmup_bonus := Form.dm_warmup_bonus(career)
+	var warmup_bonus := RoundV4.warmup_bonus(Form.ensure(career),Form.dm_clock(career),warmup_policy)
 	var match_stamp := int(lobby.get("match_start",-1))
 	if round_balance_model>=RoundV4.VERSION and match_stamp<0 and (lobby.is_empty() or lobby.get("ours",[]).any(func(p): return str(p.get("id",""))=="you")):
 		match_stamp=Form.dm_clock(career)
@@ -181,7 +184,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		skill = Attributes.overall(development)
 		var condition: Dictionary = Form.ensure(career,"you") if current_human else Form.ensure(attribute_profile)
 		var participant_warmup := warmup_bonus if human else 0.0
-		if round_balance_model>=RoundV4.VERSION: participant_warmup=RoundV4.warmup_bonus(condition,match_stamp)
+		if round_balance_model>=RoundV4.VERSION: participant_warmup=RoundV4.warmup_bonus(condition,match_stamp,warmup_policy)
 		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
 		if round_balance_model>=RoundV4.VERSION: condition_power=Form.modifier(condition)+(career_motivation if human else 0.0)+participant_warmup
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
