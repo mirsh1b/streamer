@@ -149,6 +149,19 @@ static func _event_table(parent: Control,headers: Array,rows: Array,height: int)
 		for i in range(values.size()): item.set_text(i,str(values[i]))
 	parent.add_child(tree)
 
+# Wrapped labels only have their real height after layout. Fit the window
+# after two frames; measuring before popup overestimates text height.
+static func _fit_match_dialog(dialog: Window,scroll: ScrollContainer,content: Control,max_height: float) -> void:
+	var tree := dialog.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_instance_valid(dialog) or not dialog.visible or not is_instance_valid(scroll) or not is_instance_valid(content): return
+	scroll.custom_minimum_size.y=minf(content.get_combined_minimum_size().y+8.0,max_height)
+	await tree.process_frame
+	if not is_instance_valid(dialog) or not dialog.visible: return
+	dialog.reset_size()
+	dialog.move_to_center()
+
 static func _read_story(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
@@ -237,11 +250,9 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.canceled.connect(close)
 	dialog.close_requested.connect(close)
 	ui.add_child(dialog)
-	if match_event:
-		# Fit the complete table rather than forcing a fixed-height scrollbar.
-		# On small screens only the outer dialog can scroll.
-		scroll.custom_minimum_size.y=minf(content.get_combined_minimum_size().y+8.0,maxf(200.0,viewport.y-120.0))
 	dialog.popup_centered()
+	if match_event:
+		_fit_match_dialog(dialog,scroll,content,maxf(200.0,viewport.y-120.0))
 	ui._show_page("NEWS")
 
 static func _save_story(ui,row: Dictionary) -> void:

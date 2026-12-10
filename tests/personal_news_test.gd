@@ -175,7 +175,7 @@ func _run() -> void:
 	await process_frame
 	var event := game.find_child("NewsEventDialog",true,false) as AcceptDialog
 	assert(event!=null and event.visible)
-	for frame in range(3): await process_frame
+	for frame in range(6): await process_frame
 	var teams := event.find_child("NewsMatchTeams",true,false)
 	assert(teams is HBoxContainer)
 	var buttons := event.find_children("NewsMatchPlayer*","Button",true,false)
