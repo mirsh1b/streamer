@@ -432,7 +432,11 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else key)),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
-		button.add_theme_stylebox_override("normal",ui._make_style(Color("#292929") if selected else Color("#171717"),Color("#3a3a3a") if selected else Color("#171717"),3))
+		var nav_style: StyleBoxFlat=ui._make_style(Color("#28232a") if selected else Color("#171717"),Color("#70452e") if selected else Color("#171717"),5)
+		if selected:
+			nav_style.border_width_left=3
+			nav_style.border_color=ORANGE
+		button.add_theme_stylebox_override("normal",nav_style)
 		button.add_theme_color_override("font_color",ORANGE if selected else WHITE)
 		button.disabled = busy or (not logged_in and key!="PLAY")
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -639,7 +643,12 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 					delta = "%+d" % int(archived["delta"])
 		if map_name in Art.MAPS:
 			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
-		var result_label := line(ui,row,"W" if won else "L",12,Color("#61d66c") if won else Color("#f27479"),true)
+		var result_label := var result_chip:=PanelContainer.new()
+		result_chip.custom_minimum_size.x=74
+		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#173623") if won else Color("#401c20"),Color("#24482d") if won else Color("#642b31"),4))
+		row.add_child(result_chip)
+		var outcome:=line(ui,result_chip,words(ui,"WIN","ПОБЕДА") if won else words(ui,"LOSS","ПОРАЖЕНИЕ"),11,Color("#79cf98") if won else Color("#eb7878"),true)
+		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if hud: ProfileFinish.result_badge(result_label,won)
 		var desc := line(ui,row,("%s  %s" % [map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -659,7 +668,9 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 				l.autowrap_mode=TextServer.AUTOWRAP_OFF
 				l.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		if str(profile["id"])=="you":
-			var delta_label:=line(ui,row,delta,12,Color("#61d66c") if delta.begins_with("+") else MUTED)
+			var delta_label:=var change:=line(ui,row,delta+" ELO" if delta!="—" else delta,13,Color("#79cf98") if delta.begins_with("+") else Color("#eb7878") if delta.begins_with("-") else MUTED,true)
+			change.custom_minimum_size.x=64
+			change.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 			if hud: delta_label.custom_minimum_size.x=48
 		detail["map"] = map_name
 		detail["score"] = score
@@ -711,6 +722,11 @@ static func dashboard(ui) -> void:
 	nav.add_child(filler)
 	line(ui,nav,"5v5",13,MUTED,true)
 
+	var quick:=_flow(main)
+	for spec in [["LADDER",words(ui,"GLOBAL RANKING","ОБЩИЙ РЕЙТИНГ")],["FACEIT_SEASON",words(ui,"SEASON TOP 20","ТОП-20 СЕЗОНА")],["FACEIT_MONTHLY",words(ui,"MONTHLY LADDER","ЛАДДЕР МЕСЯЦА")],["LIVE",words(ui,"LIVE MATCHES","LIVE · МАТЧИ")]]:
+		var shortcut:=orange_button(ui,str(spec[1]),Callable(ui,"_show_page").bind(str(spec[0])),false)
+		shortcut.disabled=ui.match_busy or ui.activity_busy
+		quick.add_child(shortcut)
 	var play_row := _flow(main)
 	var queue := panel(ui,play_row,words(ui,"COMPETITIVE 5V5","СОРЕВНОВАТЕЛЬНЫЙ 5V5"),265)
 	var queue_frame := queue.get_parent().get_parent() as Control

@@ -119,7 +119,23 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		table.add_child(label)
 
 static func _metric(ui, parent: Control, name: String, value: String, note: String) -> void:
-	ui._add_stat_card(parent, name, value, note)
+	if not ui.faceit_workspace:
+		ui._add_stat_card(parent,name,value,note)
+		return
+	var card: VBoxContainer=ui._card(parent,name,"",0)
+	var accent:=Color("#ff9251") if name in ["ELO","YOUR ELO","PEAK ELO","GLOBAL RANK","LEADER ELO"] else Color("#8bc9ec")
+	var frame:=card.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",ui._make_style(Color("#19232f"),Color("#344354"),7))
+	var bar:=ColorRect.new()
+	bar.color=accent.darkened(0.2)
+	bar.custom_minimum_size.y=2
+	bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	card.add_child(bar)
+	card.move_child(bar,0)
+	card.add_child(ui._label(value,27,accent,true))
+	var caption: Label=ui._label(note,11,MUTED,false)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(caption)
 
 static func build_ladder(ui) -> void:
 	var career: Dictionary = ui.career
@@ -129,20 +145,22 @@ static func build_ladder(ui) -> void:
 		if entry["id"] == "you":
 			own_rank = int(entry["rank"])
 			break
-	var title: Label=ui._label("EU · "+ui._t("PLAYER RANKINGS"),17,WHITE,true)
+	var title: Label=ui._label("EU  /  "+("ОБЩИЙ РЕЙТИНГ" if ui.ui_language=="ru" else "GLOBAL RANKINGS"),22,Color("#ff9251"),true)
 	ui.page_container.add_child(title)
 	var overview := _grid(ui.page_container, 4 if Design.width(ui)>=740.0 else 2)
-	_metric(ui, overview, "GLOBAL RANK", "#%d" % own_rank, ui._t("of %d players") % rankings.size())
+	_metric(ui, overview, "GLOBAL RANK", ("#%d" % own_rank if own_rank>0 else "—"), ui._t("of %d players") % rankings.size())
 	_metric(ui, overview, "YOUR ELO", str(int(career["elo"])), "Live rating")
-	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()), "ELO rank percentile")
+	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()) if own_rank>0 else "—", "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])) if not rankings.is_empty() else "—", str(rankings[0]["name"]) if not rankings.is_empty() else "—")
 	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU · Матчи за карьеру · WR / K/D / HS / ADR / рейтинг за последние 20 матчей" if ui.ui_language=="ru" else "EU · Career matches · WR / K/D / HS / ADR / rating: last 20 matches", 0)
 	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var controls := _row(card)
+	controls.add_child(ui._label("ФИЛЬТР" if ui.ui_language=="ru" else "FILTER",11,MUTED,true))
 	_picker(ui, controls, ["ALL", "ROOKIE", "SEMI-PRO", "T3", "T2", "T1", "LVL 1", "LVL 2", "LVL 3", "LVL 4", "LVL 5", "LVL 6", "LVL 7", "LVL 8", "LVL 9", "LVL 10", "ELITE"], ui.ladder_filter, func(value: String):
 		ui.ladder_filter = value
 		ui.ladder_page = 0
 		ui._show_page("LADDER"))
+	controls.add_child(ui._label("СОРТИРОВКА" if ui.ui_language=="ru" else "SORT",11,MUTED,true))
 	_picker(ui, controls, ["ELO", "SEASON ELO", "RATING", "ADR", "WIN RATE", "MATCHES", "K/D", "HS %", "AVG KILLS"], ui.ladder_sort, func(value: String):
 		ui.ladder_sort = value
 		ui.ladder_page = 0
@@ -269,7 +287,7 @@ static func build_ladder(ui) -> void:
 		ui.ladder_filter = "ALL"
 		ui.ladder_search = ""
 		ui.ladder_sort = "ELO"
-		ui.ladder_page = floori(float(own_rank-1) / float(page_size))
+		ui.ladder_page = maxi(0,floori(float(own_rank-1) / float(page_size)))
 		ui._show_page("LADDER"), true))
 
 static func build_stats(ui) -> void:
@@ -296,6 +314,10 @@ static func build_stats(ui) -> void:
 	trend.add_child(graph)
 	graph.set_values(career.get("match_archive", []))
 	var cards := _grid(summary, 4 if Design.width(ui)>=740.0 else 2)
+	if ui.faceit_workspace:
+		var coverage: VBoxContainer=ui._card(summary,"ДАННЫЕ МАТЧЕЙ" if ui.ui_language=="ru" else "MATCH DATA","",0)
+		coverage.add_child(ui._label(("Подробная статистика: %d из %d матчей" if ui.ui_language=="ru" else "Detailed statistics: %d of %d matches")%[n,played],13,MUTED,false))
+		if played>0: coverage.add_child(ui._progress(clampf(100.0*float(n)/played,0,100),Color("#8bc9ec")))
 	_metric(ui, cards, "ELO", str(int(career["elo"])), "Current ladder rating")
 	_metric(ui, cards, "PEAK ELO", str(maxi(int(career["elo"]), int(career.get("peak_elo", 650)))), "Highest recorded")
 	_metric(ui, cards, "MATCHES", str(played), "%dW / %dL" % [wins, int(career["losses"])])
