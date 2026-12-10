@@ -71,11 +71,12 @@ static func metric(ui, parent: Control, heading: String, value: String, accent: 
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#101c29")
-	style.border_color = Color("#30485c")
-	style.set_border_width_all(1)
-	style.border_width_top = 2
-	style.set_corner_radius_all(8)
+	style.bg_color = Color("#2a3746")
+	style.border_color = Color("#3b4858")
+	style.set_border_width_all(0)
+	style.border_width_bottom = 1
+	style.border_width_left = 1
+	style.set_corner_radius_all(1)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
 	style.content_margin_top = 3
@@ -86,25 +87,26 @@ static func metric(ui, parent: Control, heading: String, value: String, accent: 
 	body.add_theme_constant_override("separation",2)
 	frame.add_child(body)
 	var label: Label = ui._label(heading,11,Color("#a5b8ce"),false)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(label)
 	var number: Label = ui._label(value,20,accent,true)
-	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if value.length()>14 else TextServer.AUTOWRAP_OFF
 	body.add_child(number)
 
 static func drill_header(ui, parent: Control, title: String, kind: String) -> void:
 	var frame := PanelContainer.new()
 	frame.clip_contents = true
-	frame.custom_minimum_size.y = 66
+	frame.custom_minimum_size.y = 44
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#0c1420")
-	style.set_corner_radius_all(8)
+	style.bg_color = Color("#2a3746")
+	style.set_corner_radius_all(1)
 	frame.add_theme_stylebox_override("panel",style)
 	parent.add_child(frame)
-	var art := banner(frame,kind,66)
-	art.custom_minimum_size.x = 170 if ui.get_viewport_rect().size.x>=1000.0 else 120
+	var art := banner(frame,kind,36)
+	art.custom_minimum_size.x = 96
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,8)
@@ -113,17 +115,17 @@ static func drill_header(ui, parent: Control, title: String, kind: String) -> vo
 	margin.add_child(row)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details.size_flags_stretch_ratio = 1.65
+	details.size_flags_stretch_ratio = 3.0
 	details.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(details)
-	var tag: Label = ui._label(("ФОКУС / %02d" if ui.ui_language=="ru" else "FOCUS / %02d") % (["AIM","UTILITY","MOVEMENT","GAME SENSE","CLUTCH","TEAM PLAY"].find(kind)+1),11,tint(kind),true)
+	var tag: Label = ui._label(("ФОКУС / %02d" if ui.ui_language=="ru" else "FOCUS / %02d") % (["AIM","UTILITY","MOVEMENT","GAME SENSE","CLUTCH","TEAM PLAY"].find(kind)+1),11,Color("#a4b1bf"),false)
 	details.add_child(tag)
 	var heading: Label = ui._label(title,17,Color("#eef5ff"),true)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(heading)
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	space.size_flags_stretch_ratio = 0.75
+	space.size_flags_stretch_ratio = 0.9
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(space)
 	for item in [margin,row,details]: item.mouse_filter = Control.MOUSE_FILTER_IGNORE

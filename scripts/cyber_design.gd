@@ -2,18 +2,18 @@ extends RefCounted
 
 const BaseUI = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
-const BG := Color("#0b111a")
-const PANEL := Color("#141e2a")
-const ALT := Color("#1b2836")
-const CYAN := Color("#64d9e3")
-const PINK := Color("#c58de6")
-const VIOLET := Color("#ad8dff")
-const GREEN := Color("#42e6ad")
-const RED := Color("#ff668b")
-const GOLD := Color("#ffd073")
-const WHITE := Color("#eef5ff")
-const MUTED := Color("#a5b8ce")
-const LINE := Color("#2b3c4d")
+const BG := Color("#171e27")
+const PANEL := Color("#222c38")
+const ALT := Color("#2a3746")
+const CYAN := Color("#8cb3d7")
+const PINK := Color("#bb9abb")
+const VIOLET := Color("#a69ac5")
+const GREEN := Color("#82bf92")
+const RED := Color("#e18486")
+const GOLD := Color("#d7b87a")
+const WHITE := Color("#e9edf2")
+const MUTED := Color("#a4b1bf")
+const LINE := Color("#3b4858")
 const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","CAREER","ROSTER","SCENE","TOURNAMENTS","PRO_STATS","AWARDS","INBOX","MENU"]
 const EXTERNAL_PAGES := ["FACEIT","AIM"]
 
@@ -42,14 +42,15 @@ static func surface_color(color: Color) -> Color:
 	if color == BaseUI.ACCENT:
 		return CYAN
 	if color == BaseUI.ACCENT_DARK:
-		return Color("#12323d")
+		return Color("#2e465d")
 	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
-	var style := BaseUI.surface(PANEL, LINE.lerp(color, 0.20) if not strong else LINE.lerp(color, 0.45), 10)
-	style.border_width_top = 2 if strong else 1
+	var style := BaseUI.surface(PANEL, LINE, 2)
+	style.border_width_top = 3 if strong else 1
+	if strong: style.border_color = LINE.lerp(color,0.28)
 	style.shadow_color = Color(0, 0, 0, 0.18)
-	style.shadow_size = 3 if strong else 0
+	style.shadow_size = 0
 	style.shadow_offset = Vector2.ZERO
 	style.content_margin_left = 0
 	style.content_margin_right = 0
@@ -58,7 +59,7 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	return style
 
 static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := BaseUI.surface(Color("#203b45") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 8)
+	var style := BaseUI.surface(Color("#30475e") if selected else (ALT if hover else Color.TRANSPARENT), CYAN.darkened(0.2) if selected else (LINE if hover else Color.TRANSPARENT), 2)
 	style.border_width_left = 3 if selected else 1
 	style.content_margin_left = 10
 	style.content_margin_right = 6
@@ -68,19 +69,19 @@ static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
 	return style
 
 static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
-	var normal := BaseUI.surface(color if primary else ALT, color if primary else LINE, 7)
-	var hover := BaseUI.surface(color.lightened(0.16) if primary else Color("#26384a"), color, 7)
+	var normal := BaseUI.surface(color.darkened(0.56) if primary else ALT, color.darkened(0.28) if primary else LINE, 2)
+	var hover := BaseUI.surface(color.darkened(0.42) if primary else Color("#34475b"), color, 2)
 	hover.shadow_color = Color.TRANSPARENT
 	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.4), 5))
-	button.add_theme_color_override("font_color", BG if primary else WHITE)
-	button.add_theme_color_override("font_hover_color", BG if primary else WHITE)
-	button.add_theme_color_override("font_pressed_color", BG if primary else WHITE)
+	button.add_theme_color_override("font_color", WHITE)
+	button.add_theme_color_override("font_hover_color", WHITE)
+	button.add_theme_color_override("font_pressed_color", WHITE)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.3))
-	var focus := BaseUI.surface(Color.TRANSPARENT,color.lightened(0.25),7)
+	var focus := BaseUI.surface(Color.TRANSPARENT,color.lightened(0.25),2)
 	focus.set_border_width_all(2)
 	button.add_theme_stylebox_override("focus",focus)
 
@@ -136,18 +137,20 @@ static func meter(ui, parent: Control, title: String, value: float, color: Color
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tile := BaseUI.surface(Color("#101c29"), LINE.lerp(color,0.22),8)
-	tile.border_width_top = 2
+	var tile := BaseUI.surface(ALT, LINE, 1)
+	tile.set_border_width_all(0)
+	tile.border_width_left = 1
+	tile.border_width_bottom = 1
 	frame.add_theme_stylebox_override("panel", tile)
 	parent.add_child(frame)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	frame.add_child(col)
-	var caption: Label = ui._label(title, 11, MUTED, false)
+	var caption: Label = ui._label(title, 12, MUTED, false)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(caption)
-	var number: Label = ui._label(value, 20, color, true)
+	var number: Label = ui._label(value, 21, color, true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.autowrap_mode = TextServer.AUTOWRAP_OFF if value.length()<=14 else TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(number)
@@ -156,29 +159,21 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size.y = 76
-	frame.add_theme_stylebox_override("panel", panel(CYAN, true))
+	frame.custom_minimum_size.y = 55
+	var skin := BaseUI.surface(PANEL, LINE, 1)
+	skin.border_width_bottom = 2
+	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)
-	var art := TextureRect.new()
-	art.texture = VisualKit.texture(str(ui.active_page))
-	art.custom_minimum_size.x = 240 if width(ui)>=1000.0 else (170 if width(ui)>=740.0 else 0)
-	art.visible = width(ui)>=740.0
-	art.size_flags_horizontal = Control.SIZE_SHRINK_END
-	frame.clip_contents = true
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(art)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 9)
-	if width(ui)>=740.0: margin.add_theme_constant_override("margin_right",250 if width(ui)>=1000.0 else 180)
+		margin.add_theme_constant_override("margin_" + edge, 6 if edge in ["top","bottom"] else 12)
 	frame.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	margin.add_child(box)
-	box.add_child(ui._label(kicker, 11, CYAN, true))
-	var title_label: Label = ui._label("//  " + str(ui._t(title)), 27, WHITE, true)
+	var section: Label = ui._label(kicker, 11, MUTED, false)
+	box.add_child(section)
+	var title_label: Label = ui._label(str(ui._t(title)), 24, WHITE, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_label)
 	if not description.is_empty():
@@ -187,11 +182,11 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 		box.add_child(detail)
 
 
-static var _neon_theme: Theme
+static var _editorial_theme: Theme
 
 static func page_theme() -> Theme:
-	if _neon_theme != null:
-		return _neon_theme
+	if _editorial_theme != null:
+		return _editorial_theme
 	var skin := BaseUI.make_theme().duplicate() as Theme
 	for kind in ["Button","OptionButton","LineEdit","CheckButton","Label","PopupMenu","ItemList"]:
 		skin.set_color("font_color",kind,WHITE)
@@ -199,37 +194,37 @@ static func page_theme() -> Theme:
 		skin.set_color("font_pressed_color",kind,CYAN)
 		skin.set_color("font_disabled_color",kind,MUTED.darkened(0.35))
 	for kind in ["Button","OptionButton"]:
-		skin.set_stylebox("normal",kind,BaseUI.surface(ALT,LINE,5))
-		skin.set_stylebox("hover",kind,BaseUI.surface(ALT.lightened(0.05),CYAN,5))
-		skin.set_stylebox("pressed",kind,BaseUI.surface(Color("#12323d"),CYAN,5))
-		skin.set_stylebox("focus",kind,BaseUI.surface(Color.TRANSPARENT,VIOLET,5))
+		skin.set_stylebox("normal",kind,BaseUI.surface(ALT,LINE,2))
+		skin.set_stylebox("hover",kind,BaseUI.surface(ALT.lightened(0.05),CYAN,2))
+		skin.set_stylebox("pressed",kind,BaseUI.surface(Color("#2e465d"),CYAN,2))
+		skin.set_stylebox("focus",kind,BaseUI.surface(Color.TRANSPARENT,VIOLET,2))
 	for kind in ["Button","OptionButton"]:
-		skin.set_stylebox("disabled",kind,BaseUI.surface(PANEL,LINE.darkened(0.35),5))
+		skin.set_stylebox("disabled",kind,BaseUI.surface(PANEL,LINE.darkened(0.35),2))
 	skin.set_stylebox("panel","PanelContainer",panel())
 	skin.set_stylebox("panel","Panel",panel())
-	skin.set_stylebox("background","ProgressBar",BaseUI.surface(ALT,LINE,4))
-	skin.set_stylebox("fill","ProgressBar",BaseUI.surface(CYAN,CYAN,4))
+	skin.set_stylebox("background","ProgressBar",BaseUI.surface(ALT,LINE,2))
+	skin.set_stylebox("fill","ProgressBar",BaseUI.surface(CYAN,CYAN,2))
 	skin.set_stylebox("panel","TabContainer",panel())
-	skin.set_stylebox("tab_selected","TabContainer",BaseUI.surface(Color("#12323d"),CYAN,4))
-	skin.set_stylebox("tab_unselected","TabContainer",BaseUI.surface(ALT,LINE,4))
-	skin.set_stylebox("tab_hovered","TabContainer",BaseUI.surface(ALT,VIOLET,4))
+	skin.set_stylebox("tab_selected","TabContainer",BaseUI.surface(Color("#2e465d"),CYAN,2))
+	skin.set_stylebox("tab_unselected","TabContainer",BaseUI.surface(ALT,LINE,2))
+	skin.set_stylebox("tab_hovered","TabContainer",BaseUI.surface(ALT,VIOLET,2))
 	skin.set_stylebox("separator","HSeparator",BaseUI.surface(LINE,LINE,0))
 	skin.set_stylebox("separator","VSeparator",BaseUI.surface(LINE,LINE,0))
-	skin.set_stylebox("normal","LineEdit",BaseUI.surface(BG,LINE,5))
-	skin.set_stylebox("focus","LineEdit",BaseUI.surface(BG,CYAN,5))
-	skin.set_stylebox("panel","ItemList",BaseUI.surface(BG,LINE,5))
-	skin.set_stylebox("selected","ItemList",BaseUI.surface(Color("#12323d"),CYAN.darkened(0.25),4))
-	skin.set_stylebox("selected_focus","ItemList",BaseUI.surface(Color("#12323d"),CYAN,4))
+	skin.set_stylebox("normal","LineEdit",BaseUI.surface(BG,LINE,2))
+	skin.set_stylebox("focus","LineEdit",BaseUI.surface(BG,CYAN,2))
+	skin.set_stylebox("panel","ItemList",BaseUI.surface(BG,LINE,2))
+	skin.set_stylebox("selected","ItemList",BaseUI.surface(Color("#2e465d"),CYAN.darkened(0.25),2))
+	skin.set_stylebox("selected_focus","ItemList",BaseUI.surface(Color("#2e465d"),CYAN,2))
 	skin.set_stylebox("panel","PopupMenu",panel(VIOLET))
-	skin.set_stylebox("hover","PopupMenu",BaseUI.surface(Color("#12323d"),CYAN,4))
+	skin.set_stylebox("hover","PopupMenu",BaseUI.surface(Color("#2e465d"),CYAN,2))
 	for kind in ["HScrollBar","VScrollBar"]:
-		skin.set_stylebox("scroll",kind,BaseUI.surface(BG,LINE.darkened(0.4),3))
-		skin.set_stylebox("grabber",kind,BaseUI.surface(LINE,LINE,3))
-		skin.set_stylebox("grabber_highlight",kind,BaseUI.surface(CYAN.darkened(0.42),CYAN,3))
-		skin.set_stylebox("grabber_pressed",kind,BaseUI.surface(CYAN.darkened(0.25),CYAN,3))
+		skin.set_stylebox("scroll",kind,BaseUI.surface(BG,LINE.darkened(0.4),2))
+		skin.set_stylebox("grabber",kind,BaseUI.surface(LINE,LINE,2))
+		skin.set_stylebox("grabber_highlight",kind,BaseUI.surface(CYAN.darkened(0.42),CYAN,2))
+		skin.set_stylebox("grabber_pressed",kind,BaseUI.surface(CYAN.darkened(0.25),CYAN,2))
 	BaseUI.apply_control_skin(skin, BG, ALT, LINE, CYAN, WHITE, MUTED)
-	_neon_theme = skin
-	return _neon_theme
+	_editorial_theme = skin
+	return _editorial_theme
 
 static var _profile_icon: Texture2D
 

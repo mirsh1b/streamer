@@ -1438,9 +1438,9 @@ func _build_training() -> void:
 		session_pages.append(sessions)
 	for index in range(session_pages.size()):
 		var training_row := GridContainer.new()
-		training_row.columns = 3 if CyberDesign.width(self)>=870.0 else (2 if CyberDesign.width(self)>=650.0 else 1)
+		training_row.columns = 1
 		training_row.add_theme_constant_override("h_separation", 10)
-		training_row.add_theme_constant_override("v_separation", 10)
+		training_row.add_theme_constant_override("v_separation", 4)
 		session_pages[index].add_child(training_row)
 		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
 			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),training_factor,training_reason)
@@ -1452,40 +1452,56 @@ func _build_training() -> void:
 
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
-	var card := CyberDesign.accent_card(self,parent,"","",VisualKit.tint(category))
+	var card := CyberDesign.accent_card(self,parent,"","",CyberDesign.LINE)
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
-	margin.add_theme_constant_override("margin_top",5)
-	margin.add_theme_constant_override("margin_bottom",5)
-	card.add_theme_constant_override("separation",4)
-	VisualKit.drill_header(self,card,title,category)
+	margin.add_theme_constant_override("margin_top",4)
+	margin.add_theme_constant_override("margin_bottom",4)
+	card.add_theme_constant_override("separation",3)
+	var wide := CyberDesign.width(self)>=850.0
+	var line := CyberDesign.row(card,wide,10)
+	var details := CyberDesign.column(line,3.0)
+	details.add_theme_constant_override("separation",2)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation",8)
+	details.add_child(heading)
+	var art := VisualKit.banner(heading,category,25)
+	art.custom_minimum_size.x = 67
+	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var title_label := _label(title,16,CyberDesign.WHITE,true)
+	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	heading.add_child(title_label)
 	var keys := PackedStringArray()
 	for key in Attributes.FOCUS[category]:
 		keys.append(_t(str(Attributes.LABELS[key])))
-	var target := _label(", ".join(keys), 13, VisualKit.tint(category), true)
+	var target := _label(", ".join(keys),12,CyberDesign.MUTED,false)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(target)
-	var description_label := _label(description, 12, MUTED, false)
+	details.add_child(target)
+	var description_label := _label(description,12,MUTED,false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(description_label)
-	var button := _button("START SESSION", Callable(self, "_train").bind(category), false)
-	button.name = "TrainingStart_" + category.replace(" ","_")
+	details.add_child(description_label)
+	var button := _button("START SESSION",Callable(self,"_train").bind(category),false)
+	button.name = "TrainingStart_"+category.replace(" ","_")
 	# Avoid six deep-copy forecasts while the calendar blocks training.
-	var forecast := Attributes.preview_training(career, category, factor) if reason.is_empty() else {"gain":0.0,"units":0.0}
-	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units", 0.0)) <= 0.00001
+	var forecast := Attributes.preview_training(career,category,factor) if reason.is_empty() else {"gain":0.0,"units":0.0}
+	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units",0.0))<=0.00001
 	button.tooltip_text = _t(description) if reason.is_empty() else _t(reason)+"\n"+_t(description)
-	button.custom_minimum_size.y = 32
-	CyberDesign.action(button,true,VisualKit.tint(category))
-	var filler := Control.new()
-	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(filler)
+	button.custom_minimum_size = Vector2(102 if wide else 0,32)
+	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	CyberDesign.action(button,true)
 	var estimates := HBoxContainer.new()
-	estimates.add_theme_constant_override("separation",6)
-	card.add_child(estimates)
-	VisualKit.metric(self,estimates,"≈ OVR", "+%.3f" % float(forecast.get("gain",0.0)),VisualKit.tint(category))
-	VisualKit.metric(self,estimates,"≈ XP", "%.2f" % float(forecast.get("units",0.0)),CyberDesign.WHITE)
-	card.add_child(button)
+	estimates.add_theme_constant_override("separation",5)
+	estimates.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	estimates.size_flags_stretch_ratio=1.0
+	estimates.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	line.add_child(estimates)
+	VisualKit.metric(self,estimates,"≈ OVR","+%.3f"%float(forecast.get("gain",0.0)),CyberDesign.CYAN)
+	VisualKit.metric(self,estimates,"≈ XP","%.2f"%float(forecast.get("units",0.0)),CyberDesign.WHITE)
+	line.add_child(button)
 
 
 func _tournament_day() -> void:

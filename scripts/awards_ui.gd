@@ -25,6 +25,45 @@ static func _row(ui, parent: Control, id: String, nickname: String, value: Strin
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(detail)
 
+static func ranking_cell(ui, parent: Control, value: String, extent: float, tint: Color, strong: bool=false) -> void:
+	var cell: Label = ui._label(value,13,tint,strong)
+	cell.custom_minimum_size.x=extent
+	cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	cell.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	parent.add_child(cell)
+
+static func ranking_row(ui, parent: Control, index: int, p: Dictionary) -> void:
+	var header := index<0
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var own := not header and str(p.get("id",""))=="you"
+	var skin := Layout.surface(Design.ALT if header or index%2==0 else Design.PANEL,Design.LINE,0)
+	skin.set_border_width_all(0)
+	skin.border_width_bottom=1
+	if own:
+		skin.border_width_left=3
+		skin.border_color=Design.CYAN
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",8)
+	frame.add_child(line)
+	ranking_cell(ui,line,"#" if header else str(index+1),28,Design.MUTED,true)
+	if header:
+		var name_label: Label=ui._label(_loc(ui,"PLAYER","ИГРОК"),12,Design.MUTED,true)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+	else:
+		var player: Button=ui._profile_button(str(p["id"]),str(p["name"]),27,100)
+		player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		player.clip_text=true
+		player.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.add_child(player)
+	var cells := [["RTG", "%.2f"%float(p.get("rating",0)),55],[ _loc(ui,"MAPS","КАРТЫ"),str(p.get("maps",0)),56],["MVP",str(p.get("mvps",0)),45],[_loc(ui,"TITLES","ТИТУЛЫ"),str(p.get("titles",0)),65],[_loc(ui,"PTS","ОЧКИ"),"%.1f"%float(p.get("score",0)),58]]
+	for i in range(cells.size()):
+		var spec: Array=cells[i]
+		ranking_cell(ui,line,str(spec[0] if header else spec[1]),float(spec[2]),Design.MUTED if header else (Design.CYAN if i==0 else Design.WHITE),header or i==0)
+
 static func build(ui) -> void:
 	var c: Dictionary = ui.career
 	var s := Awards.state(c)
@@ -76,10 +115,12 @@ static func build(ui) -> void:
 		Design.metric(ui,hero,_loc(ui,"MAPS","КАРТЫ"),str(leader["maps"]),Design.WHITE)
 		Design.metric(ui,hero,"MVP",str(leader["mvps"]),Design.GOLD)
 		Design.separator(top)
+		ranking_row(ui,top,-1,{})
 		var ranking_rows := Layout.bounded_list(top,340 if ui.get_viewport_rect().size.y>=820.0 else 200,"AnnualTopRows")
+		ranking_rows.add_theme_constant_override("separation",0)
 		for index in range(mini(20, rows.size())):
 			var p: Dictionary = rows[index]
-			_row(ui, ranking_rows, str(p["id"]), "#%02d  %s" % [index + 1, p["name"]], _loc(ui,"%.2f RTG · %d MAPS · %d MVP · %d TITLES · %.1f PTS","%.2f РЕЙТ. · %d КАРТ · %d MVP · %d ТИТУЛОВ · %.1f ОЧК.") % [p["rating"], p["maps"], p["mvps"], p["titles"], p["score"]], str(p["id"]) == "you" or index == 0)
+			ranking_row(ui,ranking_rows,index,p)
 	var annual := Design.accent_card(ui,rail,"ANNUAL HONORS","",Design.PINK)
 	Studio.feature(ui,annual,"MEDAL",_loc(ui,"ANNUAL HONORS","НАГРАДЫ СЕЗОНА"),str(year),true)
 	var archive: Dictionary = s["years"].get(key, {})

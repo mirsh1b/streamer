@@ -45,10 +45,10 @@ static func art(parent: Control, key: String, extent: Vector2 = Vector2(108,58))
 static func surface(tint: Color, fill: Color, strong: bool = false) -> StyleBoxFlat:
 	var skin := StyleBoxFlat.new()
 	skin.bg_color=fill
-	skin.border_color=tint.darkened(0.52)
+	skin.border_color=Color("#3b4858").lerp(tint,0.15)
 	skin.set_border_width_all(1)
 	skin.border_width_left=3 if strong else 1
-	skin.set_corner_radius_all(8)
+	skin.set_corner_radius_all(2)
 	skin.content_margin_left=8
 	skin.content_margin_right=8
 	skin.content_margin_top=4
@@ -59,18 +59,18 @@ static func feature(ui, parent: Control, key: String, title: String, subtitle: S
 	var frame := PanelContainer.new()
 	frame.name="StudioFeature_"+key
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel",surface(Color(str(TINT[key])),Color("#121c29"),true))
+	frame.add_theme_stylebox_override("panel",surface(Color(str(TINT[key])),Color("#2a3746"),true))
 	parent.add_child(frame)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
 	frame.add_child(row)
-	art(row,key,Vector2(82,45) if compact else Vector2(126,68))
+	art(row,key,Vector2(60,33) if compact else Vector2(82,45))
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	copy.alignment=BoxContainer.ALIGNMENT_CENTER
 	copy.add_theme_constant_override("separation",3)
 	row.add_child(copy)
-	var heading: Label=ui._label(title,20 if not compact else 16,Color(str(TINT[key])),true)
+	var heading: Label=ui._label(title,18 if not compact else 16,Color("#e9edf2"),true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	copy.add_child(heading)
 	var note: Label=ui._label(subtitle,12,Color("#a5b8ce"),false)
