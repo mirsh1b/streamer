@@ -17,6 +17,7 @@ const Portraits = preload("res://scripts/player_portraits.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
+const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
 const GREEN := Color("#82bf92")
@@ -55,6 +56,37 @@ static func label(ui, parent: Control, value: String, size: int = UISizes.FONT_B
 	Layout.readable_label(item)
 	return item
 
+static func profile_tab_skin(active: bool, hover: bool=false) -> StyleBoxFlat:
+	var fill := Color("#223447") if active else (Color("#202c39") if hover else Color.TRANSPARENT)
+	var skin := Layout.surface(fill,Color("#8cb3d7") if active else Color("#35414e"),3)
+	skin.set_border_width_all(0)
+	skin.border_width_bottom=2 if active else 1
+	skin.content_margin_left=12
+	skin.content_margin_right=12
+	skin.content_margin_top=5
+	skin.content_margin_bottom=5
+	return skin
+
+static func style_profile_nav(button: Button, active: bool) -> void:
+	button.add_theme_stylebox_override("normal",profile_tab_skin(active))
+	button.add_theme_stylebox_override("hover",profile_tab_skin(active,true))
+	button.add_theme_stylebox_override("pressed",profile_tab_skin(true))
+	button.add_theme_color_override("font_color",WHITE if active else MUTED)
+	button.add_theme_color_override("font_hover_color",WHITE)
+	button.add_theme_color_override("font_pressed_color",WHITE)
+	button.custom_minimum_size.y=30
+	Layout.fit_flow_button(button)
+
+static func style_subtabs(tabs: TabContainer) -> void:
+	tabs.add_theme_stylebox_override("tab_selected",profile_tab_skin(true))
+	tabs.add_theme_stylebox_override("tab_unselected",profile_tab_skin(false))
+	tabs.add_theme_stylebox_override("tab_hovered",profile_tab_skin(false,true))
+	tabs.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	tabs.add_theme_color_override("font_selected_color",WHITE)
+	tabs.add_theme_color_override("font_unselected_color",MUTED)
+	tabs.add_theme_color_override("font_hovered_color",WHITE)
+	tabs.add_theme_font_size_override("font_size",13)
+
 static func tab_bar(ui) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation",5)
@@ -66,6 +98,7 @@ static func tab_bar(ui) -> void:
 	if ui.has_meta("profile_match_return"): back.custom_minimum_size.x=130
 	back.name = "ProfileBack"
 	back.disabled = ui.match_busy or ui.activity_busy
+	if not ui.faceit_workspace: style_profile_nav(back,false)
 	row.add_child(back)
 	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
 	for key in tabs:
@@ -74,6 +107,7 @@ static func tab_bar(ui) -> void:
 		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
 		button.custom_minimum_size.x = 94
 		Layout.fit_flow_button(button)
+		if not ui.faceit_workspace: style_profile_nav(button,ui.profile_tab==key)
 		button.set_meta("profile_tab",key)
 		if key=="CHEMISTRY": button.name="ProfileChemistry"
 		row.add_child(button)
@@ -99,17 +133,120 @@ static func profile_stat(ui, parent: Control, title: String, value: String, tint
 	parent.add_child(column)
 	var caption := label(ui,column,title,11,MUTED)
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var number := label(ui,column,value,25,tint,true)
+	var number := label(ui,column,value,29 if ui.get_viewport_rect().size.y>=820.0 else 23,tint,true)
 	emphasize(number)
 
 static func profile_rule(parent: Control, vertical: bool=false) -> void:
 	var rule: Separator = VSeparator.new() if vertical else HSeparator.new()
 	var line := StyleBoxLine.new()
-	line.color=Color("#35414e")
+	line.color=Color("#3a4b5e")
 	line.thickness=1
 	line.vertical=vertical
 	rule.add_theme_stylebox_override("separator",line)
 	parent.add_child(rule)
+
+# Compact match desk built only from the public profile's recorded FACEIT history.
+# The same match-detail component is used in the full statistics view.
+static func overview_cell(ui, parent: Control, value: String, extent: float, tint: Color, strong: bool=false) -> Label:
+	var item := label(ui,parent,value,12,tint,strong)
+	item.custom_minimum_size.x=extent
+	item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	item.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	item.autowrap_mode=TextServer.AUTOWRAP_OFF
+	item.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	return item
+
+static func overview_panel(ui, parent: Control, title: String, subtitle: String) -> VBoxContainer:
+	var panel: VBoxContainer=ui._card(parent,"","",0)
+	var frame := panel.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",Layout.surface(Color("#182431"),Color("#303e4e"),5))
+	var padding := panel.get_parent() as MarginContainer
+	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,10)
+	panel.add_theme_constant_override("separation",5)
+	var heading := label(ui,panel,title,19,WHITE,true)
+	emphasize(heading)
+	label(ui,panel,subtitle,12,MUTED)
+	return panel
+
+static func match_desk(ui, parent: Control, p: Dictionary) -> void:
+	var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
+	var wide: bool=ui.page_scroll.size.x>=920.0
+	var roomy: bool=ui.get_viewport_rect().size.y>=820.0
+	var desk: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
+	desk.name="ProfileMatchDesk"
+	desk.add_theme_constant_override("separation",10)
+	parent.add_child(desk)
+	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
+	table.get_parent().get_parent().size_flags_stretch_ratio=1.35
+	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
+	var trend: Array=[]
+	for raw in history.slice(maxi(0,history.size()-20)):
+		if raw is Dictionary and (raw.get("rating") is int or raw.get("rating") is float) and is_finite(float(raw["rating"])) and float(raw["rating"])>=0.0:
+			trend.append(float(raw["rating"]))
+	var chart := Graph.new()
+	chart.name="OverviewRatingTrend"
+	chart.configure("RATING_TREND",trend,PackedStringArray([localized_text(ui,"No rated matches yet","Пока нет матчей с рейтингом"),localized_text(ui,"Older → newer","Раньше → позже")]))
+	chart.custom_minimum_size.y=130 if roomy else 92
+	chart.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	timeline.add_child(chart)
+	var headers := HBoxContainer.new()
+	headers.add_theme_constant_override("separation",6)
+	var header_map := label(ui,headers,localized_text(ui,"MAP","КАРТА"),11,MUTED)
+	header_map.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	overview_cell(ui,headers,localized_text(ui,"RESULT","ИТОГ"),60,MUTED)
+	overview_cell(ui,headers,"K / D",55,MUTED)
+	overview_cell(ui,headers,"RTG",46,MUTED)
+	overview_cell(ui,headers,"",12,MUTED)
+	var shown:=0
+	var row_limit:=4 if roomy else 2
+	for i in range(history.size()-1,maxi(-1,history.size()-20-1),-1):
+		if shown>=row_limit: break
+		if not history[i] is Dictionary: continue
+		var entry: Dictionary=history[i]
+		if not entry.has("map") or not (entry.has("kills") or entry.has("score") or entry.has("profile_match_id") or entry.has("prehistory_id")): continue
+		if shown==0: table.add_child(headers)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",6)
+		var map_name := str(entry.get("map","—"))
+		var thumb := TextureRect.new()
+		thumb.texture=Art.map_art(map_name)
+		thumb.custom_minimum_size=Vector2(48,24)
+		thumb.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		thumb.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.add_child(thumb)
+		var name_label := label(ui,row,map_name.capitalize(),13,WHITE,true)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var result_color:=MUTED if not entry.has("won") else (GREEN if bool(entry["won"]) else RED)
+		var outcome:=str(entry.get("score","—"))
+		if outcome=="—" and entry.has("won"): outcome=localized_text(ui,"Win","Победа") if bool(entry["won"]) else localized_text(ui,"Loss","Поражение")
+		overview_cell(ui,row,outcome,60,result_color,true)
+		overview_cell(ui,row,"%s / %s"%[str(entry.get("kills","—")),str(entry.get("deaths","—"))],55,WHITE)
+		var rating: Variant=entry.get("rating")
+		var valid_rating: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
+		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,GREEN if valid_rating and float(rating)>=1.0 else WHITE,true)
+		MatchDetails.wrap(ui,table,row,p,entry,i)
+		var button:=table.get_child(-1) as Button
+		button.name="ProfileOverviewMatch%d"%i
+		button.custom_minimum_size.y=32
+		button.add_theme_stylebox_override("normal",Layout.surface(Color("#223140") if shown%2==0 else Color("#1c2a38"),Color("#303e4e"),3))
+		button.add_theme_stylebox_override("hover",Layout.surface(Color("#30445b"),CYAN,3))
+		shown+=1
+	if shown==0:
+		headers.free()
+		var empty := label(ui,table,localized_text(ui,"No matches recorded yet.","В истории пока нет матчей."),14,WHITE,true)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		label(ui,table,localized_text(ui,"Results will appear after the first recorded game.","Результаты появятся после первой записанной игры."),12,MUTED)
+	if str(ui.profile_tab)!="FACEIT":
+		var all_matches: Button=ui._button(localized_text(ui,"Open statistics  ›","Открыть статистику  ›"),Callable(ui,"_set_profile_tab").bind("FACEIT"),false)
+		all_matches.name="ProfileOverviewStatistics"
+		all_matches.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		all_matches.custom_minimum_size.y=28
+		Layout.fit_flow_button(all_matches)
+		table.add_child(all_matches)
 
 static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int) -> void:
 	var id := str(p["id"])
@@ -118,11 +255,27 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
-	var skin := Layout.surface(Color("#1c2631"),Color("#35414e"),6)
-	skin.border_width_top=2
+	var skin := Layout.surface(Color("#182431"),Color("#303e4e"),5)
+	skin.border_width_top=1
 	identity_frame.add_theme_stylebox_override("panel",skin)
+	# A single subtle backdrop, not a collection of decorative cards.
+	var gradient := Gradient.new()
+	gradient.colors=PackedColorArray([Color("#22374b"),Color("#1c2a39"),Color("#182431")])
+	gradient.offsets=PackedFloat32Array([0.0,0.42,1.0])
+	var backdrop := GradientTexture2D.new()
+	backdrop.gradient=gradient
+	backdrop.width=256
+	backdrop.height=2
+	var wash := TextureRect.new()
+	wash.name="ProfileHeroBackdrop"
+	wash.texture=backdrop
+	wash.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	wash.stretch_mode=TextureRect.STRETCH_SCALE
+	wash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	identity_frame.add_child(wash)
+	identity_frame.move_child(wash,0)
 	var padding := panel.get_parent() as MarginContainer
-	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,12)
+	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,16 if edge in ["left","right"] else 12)
 	panel.add_theme_constant_override("separation",8)
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
 	var full_profile := str(ui.profile_tab) in ["ATTRIBUTES","FACEIT","SOCIAL"]
@@ -133,14 +286,14 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var identity_column := VBoxContainer.new()
 	identity_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity_column.size_flags_stretch_ratio=1.2 if three else 0.95
-	identity_column.add_theme_constant_override("separation",10)
+	identity_column.add_theme_constant_override("separation",6)
 	summary.add_child(identity_column)
-	section_heading(ui,identity_column,localized_text(ui,"PLAYER","ИГРОК"))
+	section_heading(ui,identity_column,localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА"))
 	profile_rule(summary,wide)
 	var performance := VBoxContainer.new()
 	performance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	performance.size_flags_stretch_ratio=1.0 if three else 1.15
-	performance.add_theme_constant_override("separation",7)
+	performance.add_theme_constant_override("separation",6 if ui.get_viewport_rect().size.y>=820.0 else 3)
 	summary.add_child(performance)
 	section_heading(ui,performance,"FACEIT")
 	var identity := HBoxContainer.new()
@@ -155,7 +308,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
-	var nickname := ProfileName.add(ui,details,p,str(p["name"]),30,WHITE,160.0)
+	var nickname := ProfileName.add(ui,details,p,str(p["name"]),34 if ui.get_viewport_rect().size.y>=820.0 else 29,WHITE,185.0)
 	emphasize(nickname)
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",7)
@@ -193,7 +346,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	else:
 		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
 	var ovr := Attributes.overall(development)
-	var skill_label := label(ui,details,"%.1f OVR" % ovr,23,WHITE,true)
+	var skill_label := label(ui,details,"%.1f OVR" % ovr,26,WHITE,true)
 	emphasize(skill_label)
 	if not bool(p.get("is_alias",false)):
 		var pro_level := Attributes.ProGame.level(development)
@@ -206,7 +359,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	performance.add_child(rating_row)
-	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),30,Color("#e8a66e"),true)
+	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),34 if ui.get_viewport_rect().size.y>=820.0 else 28,Color("#edb17b"),true)
 	emphasize(elo_label)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
@@ -217,12 +370,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_rule(performance)
-	section_heading(ui,performance,localized_text(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ")+" · "+str(int(recent["count"])))
+	section_heading(ui,performance,localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ")+" · "+str(int(recent["count"])))
 	var stats := GridContainer.new()
 	stats.name = "ProfilePerformanceMetrics"
 	stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
 	stats.add_theme_constant_override("h_separation",12)
-	stats.add_theme_constant_override("v_separation",7)
+	stats.add_theme_constant_override("v_separation",5 if ui.get_viewport_rect().size.y>=820.0 else 2)
 	performance.add_child(stats)
 	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
 	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
@@ -251,6 +404,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var note := label(ui,condition_panel,localized_text(ui,"Sleep restores freshness.","Сон восстанавливает свежесть."),11,MUTED)
 	note.tooltip_text=localized_text(ui,"Freshness = 100 − fatigue.","Свежесть = 100 − усталость.")
 	CharacterLinks.faceit_button(ui,performance,p)
+
+	if str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"] and not p.has("retired_day"):
+		match_desk(ui,parent,p)
 
 # The biography is a separate, compact, responsive card. Keep live stats and
 # the lifetime chronicle independent of this static background information.

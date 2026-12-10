@@ -1281,6 +1281,7 @@ static func profile(ui) -> void:
 			if id == "you":
 				var avatar_button: Button = ui._button("CHANGE AVATAR",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
 				avatar_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open
+				RuntimeUI.fit_flow_button(avatar_button)
 				controls.add_child(avatar_button)
 			else:
 				friendship_controls(ui,controls,id)
@@ -1370,6 +1371,7 @@ static func profile(ui) -> void:
 			scout_index = captions.size()
 			captions.append("Навыки игрока" if ui.ui_language=="ru" else "Scouting")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
+		if not ui.faceit_workspace: ProfileLayout.style_subtabs(views[0].get_parent() as TabContainer)
 		if ui.faceit_workspace: ProfileHUD.tabs(ui,views[0].get_parent() as TabContainer)
 		if scout_index>=0: _scouted_attributes(ui,views[scout_index],p,development,id)
 		overview=views[0]
@@ -1413,11 +1415,18 @@ static func profile(ui) -> void:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
 	if id=="you":
 		var role_panel: VBoxContainer = ui._card(left,"ИГРОВАЯ РОЛЬ" if ui.ui_language=="ru" else "PLAYING ROLE","",0)
-		role_panel.add_child(ui._label(Roles.Choice.title(str(ui.career["preferred_role"]),ui.ui_language=="ru")+" · "+str(ui.career["preferred_role"]),16,WHITE,true))
+		var role_row := HBoxContainer.new()
+		role_panel.add_child(role_row)
+		var role_name: Label=ui._label(Roles.Choice.title(str(ui.career["preferred_role"]),ui.ui_language=="ru")+" · "+str(ui.career["preferred_role"]),16,WHITE,true)
+		role_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		role_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		role_row.add_child(role_name)
 		var role_change: Button = ui._button("Сменить роль" if ui.ui_language=="ru" else "Change role",Callable(ui,"_open_role_choice").bind(false),false)
 		role_change.name = "CharacterChangeRole"
 		role_change.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-		role_panel.add_child(role_change)
+		RuntimeUI.fit_flow_button(role_change)
+		role_change.custom_minimum_size.y=30
+		role_row.add_child(role_change)
 	if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","CAREER"]:
 		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p))
 	# Above secondary reputation and activity panels; in FACEIT this is the

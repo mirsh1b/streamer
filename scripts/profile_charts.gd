@@ -38,6 +38,8 @@ func _draw() -> void:
 		_radar()
 	elif mode == "TREND":
 		_trend()
+	elif mode == "RATING_TREND":
+		_rating_trend()
 	else:
 		_gauge()
 
@@ -139,3 +141,38 @@ func _trend() -> void:
 	for point in points:
 		draw_circle(point, 2.3, CYAN, true, -1.0, true)
 	_center_text(captions[1] if captions.size() > 1 else "RECENT MATCHES", Vector2((left + right) * 0.5, size.y - 3), 10, MUTED)
+
+# Rating-only chart uses an explicit labelled local scale; other modes are unchanged.
+func _rating_trend() -> void:
+	if values.is_empty():
+		_center_text(captions[0] if not captions.is_empty() else "NO DATA",size*0.5,12,MUTED)
+		return
+	var left:=44.0
+	var right:=maxf(left+1.0,size.x-13.0)
+	var top:=10.0
+	var bottom:=maxf(top+1.0,size.y-24.0)
+	var low:=0.75
+	var high:=1.25
+	for value in values:
+		low=minf(low,floorf(value*4.0)/4.0)
+		high=maxf(high,ceilf(value*4.0)/4.0)
+	var span:=high-low
+	for i in range(5):
+		var ratio:=float(i)/4.0
+		var y:=lerpf(bottom,top,ratio)
+		draw_line(Vector2(left,y),Vector2(right,y),Color("#354758"),1.0,true)
+		draw_string(ThemeDB.fallback_font,Vector2(3,y+4.0),"%.2f"%lerpf(low,high,ratio),HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+	var reference:=lerpf(bottom,top,(1.0-low)/span)
+	for x in range(int(left),int(right),10):
+		draw_line(Vector2(x,reference),Vector2(minf(x+5.0,right),reference),Color("#718599"),1.0,true)
+	var points:=PackedVector2Array()
+	for i in range(values.size()):
+		var x: float=(left+right)*0.5 if values.size()==1 else lerpf(left,right,float(i)/float(values.size()-1))
+		points.append(Vector2(x,lerpf(bottom,top,(values[i]-low)/span)))
+	var tint:=Color("#8cb3d7")
+	if points.size()>1:
+		draw_polyline(points,tint,2.4,true)
+	for point in points:
+		draw_circle(point,4.0,Color("#182431"),true,-1.0,true)
+		draw_circle(point,2.6,tint,true,-1.0,true)
+	_center_text(captions[1] if captions.size()>1 else "RECENT MATCHES",Vector2((left+right)*0.5,size.y-5.0),11,MUTED)
