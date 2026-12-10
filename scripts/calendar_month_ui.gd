@@ -51,7 +51,7 @@ static func _margin(parent: Control, inset: int) -> MarginContainer:
 	parent.add_child(m)
 	return m
 
-static func _metric(parent: Control, caption: String, value: String, tint: Color) -> void:
+static func _metric(parent: Control, caption: String, value: String, tint: Color, value_name: String = "") -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := _surface(Color("#192635"),LINE.lerp(tint,0.22),8)
@@ -65,7 +65,9 @@ static func _metric(parent: Control, caption: String, value: String, tint: Color
 	var name_label := _label(caption,11,MUTED)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(name_label)
-	col.add_child(_label(value,21,tint))
+	var number := _label(value,21,tint)
+	if not value_name.is_empty(): number.name = value_name
+	col.add_child(number)
 
 static func _event_color(value: String) -> Color:
 	if value.begins_with("18:00"): return GOLD
@@ -119,7 +121,7 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	metrics.columns = 2
 	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(metrics)
-	_metric(metrics,"FACEIT",str(row.get("matches",0)),CYAN)
+	_metric(metrics,"FACEIT",str(row.get("matches",0)),CYAN,"CalendarPreviewMatches")
 	_metric(metrics,"AIM",str(row.get("aim",0)),VIOLET)
 	_metric(metrics,"ТРЕНИРОВКИ" if ru else "TRAINING",str(row.get("training",0)),INK)
 	_metric(metrics,"DM · МИН" if ru else "DM · MIN",str(row.get("dm",0)),VIOLET)
@@ -195,7 +197,7 @@ static func _day(grid: GridContainer, row: Dictionary, today: int, selected: int
 	var past := day<today
 	var weekend := int(row["weekday"])>=5
 	var current := day==today
-	var chosen := day==selected
+	var chosen := day==selected and not past
 	var bg := Color("#131f2c") if not weekend else Color("#132b2c")
 	if past: bg = Color("#121923")
 	if current: bg = Color("#172c34")
@@ -319,9 +321,16 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	var chosen_row: Dictionary = {}
 	for row in rows:
 		if int(row["day"])==selected: chosen_row=row
-	if not chosen_row.is_empty(): _preview(detail,chosen_row,ru,busy,callback)
+	if chosen_row.is_empty() or int(chosen_row.get("day",0))<today:
+		for row in rows:
+			if int(row["day"])==today:
+				chosen_row=row
+				selected=today
+				break
+	if not chosen_row.is_empty() and int(chosen_row["day"])>=today: _preview(detail,chosen_row,ru,busy,callback)
 	var group := ButtonGroup.new()
 	var select_day := func(day: int):
+		if busy or day<today: return
 		for row in rows:
 			if int(row["day"])==day:
 				_preview(detail,row,ru,busy,callback)

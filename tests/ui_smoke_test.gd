@@ -900,8 +900,37 @@ func _run() -> void:
 	var initial_matches := int(plan_count.value)
 	plan_count.value = 0 if initial_matches>0 else 1
 	assert(not game.get("planner_drafts").is_empty())
+	var changed_matches := int(plan_count.value)
+	var original_day := int(game.get("planner_day"))
+	var planner_snapshot: Dictionary = career["career_planner"].duplicate(true)
+	var drafts_snapshot: Dictionary = game.get("planner_drafts").duplicate(true)
+	var invalid_days := [int(career["day"])-1,month_bounds.y+1]
+	for invalid_day in invalid_days:
+		game.call("_remember_planner_draft",invalid_day,{"matches":4})
+		game.call("_save_planner_plan",invalid_day,{"matches":4},true)
+		game.call("_clear_planner_day",invalid_day)
+	assert(career["career_planner"]==planner_snapshot and game.get("planner_drafts")==drafts_snapshot,"Stale date callback changed plans")
+	game.set("planner_running",true)
+	game.call("_save_planner_plan",original_day,{"matches":4},true)
+	game.call("_clear_planner_day",original_day)
+	game.call("_remember_planner_draft",original_day,{"matches":4})
+	assert(career["career_planner"]==planner_snapshot and game.get("planner_drafts")==drafts_snapshot,"Planner lock failed")
+	game.set("planner_running",false)
+	game.call("_select_page_section","WEEK")
+	_press_named(calendar_body,"CalendarMonthDay%d"%original_day)
+	var preview := calendar_body.find_child("CalendarPreviewMatches",true,false) as Label
+	assert(is_instance_valid(preview) and int(preview.text)==changed_matches,"Month preview did not update from unsaved draft")
+	assert(int(game.get("planner_day"))==original_day)
+	game.call("_select_page_section","PLAN")
+	assert(is_instance_valid(plan_count),"Calendar refresh destroyed live plan editor")
 	plan_count.value = initial_matches
 	assert(game.get("planner_drafts").is_empty(),"Reverting schedule must clear its draft")
+	game.call("_select_page_section","WEEK")
+	_press_named(calendar_body,"CalendarMonthDay%d"%original_day)
+	preview=calendar_body.find_child("CalendarPreviewMatches",true,false) as Label
+	assert(is_instance_valid(preview) and int(preview.text)==initial_matches,"Reverted plan still appears in month preview")
+	game.call("_select_page_section","PLAN")
+	assert(career["career_planner"]==planner_snapshot,"Preview mutated stored plan")
 	_press_named(calendar_body,"CalendarStartSimulation")
 	assert(game.get("planner_running"))
 	_press_named(calendar_body,"CalendarStopSimulation")

@@ -22,7 +22,7 @@ static func _read_plan(picks: Array, matches: SpinBox, map_picker: OptionButton,
 	return Planner.clean_plan({"training":training,"matches":int(matches.value),"map":maps[clampi(map_picker.selected,0,maps.size()-1)],"dm_minutes":int(extra[0].value),"dm_weapon":Planner.DM.WEAPONS[extra[1].selected],"aim_duels":int(extra[2].value),"aim_mode":Planner.Aim.MODES[extra[3].selected]})
 
 static func _apply(ui, day: int, picks: Array, matches: SpinBox, map_picker: OptionButton,extra: Array, weekly: bool) -> void:
-	if not ui.activity_busy and not ui.match_busy:
+	if not ui.activity_busy and not ui.match_busy and not ui.planner_running:
 		ui._save_planner_plan(day,_read_plan(picks,matches,map_picker,extra),weekly)
 
 # A workload preview is descriptive only: rest, sleep and fixtures can

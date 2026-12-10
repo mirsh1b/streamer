@@ -965,6 +965,9 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		return
 	if section_key=="CALENDAR" and planner_running and id!="PLAN":
 		return
+	if section_key=="CALENDAR" and id=="WEEK" and not match_busy and not activity_busy and not planner_running:
+		if bool(get_meta("calendar_month_dirty",false)) or int(get_meta("calendar_month_rendered_day",-1))!=int(career["day"]):
+			_build_calendar_month(page_sections[id])
 	section_preferences[section_key]=id
 	if section_key=="MATCH":
 		room_details_open = id=="STATS"
@@ -4397,13 +4400,22 @@ func _calendar_sleep() -> void:
 	_finish_activity()
 
 
+# Old button callbacks must not edit a date that has elapsed or a date
+# outside the current month, even if a scene was rebuilt during a click.
+func _planner_date_editable(day: int) -> bool:
+	if career.is_empty() or match_busy or activity_busy or planner_running:
+		return false
+	var today := int(career["day"])
+	return day>=today and day<=Calendar.Dates.month_bounds(today).y
+
 func _remember_planner_draft(day: int, plan: Dictionary) -> void:
-	if not match_busy and not activity_busy:
+	if _planner_date_editable(day):
 		var cleaned := Planner.clean_plan(plan)
 		if cleaned == Planner.clean_plan(Planner.plan(career,day)):
 			planner_drafts.erase(str(day))
 		else:
 			planner_drafts[str(day)] = cleaned
+		set_meta("calendar_month_dirty",true)
 		_pause_clock(false)
 
 func _select_planner_day(day: int) -> void:
@@ -4417,7 +4429,7 @@ func _select_planner_day(day: int) -> void:
 
 
 func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
-	if match_busy or activity_busy:
+	if not _planner_date_editable(day):
 		return
 	_pause_clock(false)
 	Planner.set_plan(career,day,plan,weekly)
@@ -4429,7 +4441,7 @@ func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
 
 
 func _clear_planner_day(day: int) -> void:
-	if match_busy or activity_busy:
+	if not _planner_date_editable(day):
 		return
 	_pause_clock(false)
 	Planner.clear_date(career,day)
@@ -4642,66 +4654,15 @@ func _calendar_clock_revision() -> int:
 	# Rebuild only when a schedule, fixture, activity or action eligibility changes.
 	return hash([career.get("day"),Calendar.state(career).get("history",[]),Planner.state(career),planner_drafts,planner_day,calendar_week_offset,ContractData.state(career),Tournaments.state(career),Attributes.ensure(career).get("age"),Calendar.reason(career,"REST")])
 
-func _build_calendar() -> void:
-	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
-	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
-	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
-	var plan_page := _section_content("PLAN")
-	var today_page := _section_content("TODAY")
-	var week_page := _section_content("WEEK")
-	var history_page := _section_content("HISTORY")
-	var planning := HFlowContainer.new()
-	planning.add_theme_constant_override("h_separation",8)
-	planning.add_theme_constant_override("v_separation",8)
-	plan_page.add_child(planning)
-	var sim_column := VBoxContainer.new()
-	sim_column.custom_minimum_size.x = 340
-	sim_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	planning.add_child(sim_column)
-	PlannerUI.build_simulation(self,sim_column)
-	var planner_column := VBoxContainer.new()
-	planner_column.custom_minimum_size.x = 340
-	planner_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	planning.add_child(planner_column)
-	PlannerUI.build(self,planner_column)
+# Recreate only the month panel when a plan changes. The live editor and
+# its spin boxes remain mounted, preserving focus and unsaved draft values.
+func _build_calendar_month(week_page: Control) -> void:
+	for child in week_page.get_children():
+		week_page.remove_child(child)
+		child.queue_free()
+	set_meta("calendar_month_dirty",false)
+	set_meta("calendar_month_rendered_day",int(career["day"]))
 	var s := Calendar.state(career)
-	var summary := _card(today_page, "TODAY", "", 0)
-	calendar_status_label = _label("", 21, ACCENT, true)
-	summary.add_child(calendar_status_label)
-	calendar_progress_label = _label("", 14, TEXT, true)
-	summary.add_child(calendar_progress_label)
-	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
-	summary.add_child(calendar_energy_bar)
-	var condition := Form.ensure(career)
-	calendar_condition_label = _label("",12,MUTED,true)
-	calendar_condition_label.name = "CalendarCondition"
-	calendar_condition_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_condition_label)
-	calendar_fatigue_bar = _progress(float(condition["fatigue"]),RED)
-	summary.add_child(calendar_fatigue_bar)
-	calendar_recovery_label = _label("",12,MUTED,true)
-	calendar_recovery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_recovery_label)
-	calendar_counts_label = _label("",13,MUTED,true)
-	calendar_counts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_counts_label)
-	_refresh_clock()
-	var controls := HFlowContainer.new()
-	summary.add_child(controls)
-	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
-	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
-	controls.add_child(rest)
-	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
-	sleep.disabled = activity_busy or match_busy
-	controls.add_child(sleep)
-	var calendar_training := _button("TRAINING", Callable(self, "_open_career_page").bind("TRAINING"), false)
-	calendar_training.name = "CalendarOpenTraining"
-	calendar_training.disabled = match_busy or activity_busy
-	controls.add_child(calendar_training)
-	var calendar_faceit := _button("FACEIT", Callable(self, "_open_career_page").bind("FACEIT"), false)
-	calendar_faceit.name = "CalendarOpenFaceit"
-	calendar_faceit.disabled = match_busy or activity_busy
-	controls.add_child(calendar_faceit)
 	var today := int(career["day"])
 	var month_bounds := Calendar.Dates.month_bounds(today)
 	var development := Attributes.ensure(career)
@@ -4762,6 +4723,68 @@ func _build_calendar() -> void:
 				details.append("AIM · "+_t(str(scheduled["aim_mode"])))
 		rows.append({"day":day,"number":int(Calendar.Dates.date(day)["day"]),"weekday":Calendar.Dates.weekday(day),"short":Calendar.weekday_text(day,ui_language),"date":Calendar.display_date(day,ui_language),"events":events,"details":details,"matches":int(scheduled.get("matches",0)),"training":scheduled.get("training",[]).size(),"dm":int(scheduled.get("dm_minutes",0)),"aim":int(scheduled.get("aim_duels",0)),"workload":estimate,"draft":day>=today and planner_drafts.has(str(day))})
 	MonthUI.build(week_page,Calendar.Dates.month_title(today,ui_language),ui_language=="ru",today,planner_day,rows,match_busy or activity_busy or planner_running,CyberDesign.width(self),Callable(self,"_select_planner_day"))
+
+func _build_calendar() -> void:
+	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
+	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
+	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
+	var plan_page := _section_content("PLAN")
+	var today_page := _section_content("TODAY")
+	var week_page := _section_content("WEEK")
+	var history_page := _section_content("HISTORY")
+	var planning := HFlowContainer.new()
+	planning.add_theme_constant_override("h_separation",8)
+	planning.add_theme_constant_override("v_separation",8)
+	plan_page.add_child(planning)
+	var sim_column := VBoxContainer.new()
+	sim_column.custom_minimum_size.x = 340
+	sim_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	planning.add_child(sim_column)
+	PlannerUI.build_simulation(self,sim_column)
+	var planner_column := VBoxContainer.new()
+	planner_column.custom_minimum_size.x = 340
+	planner_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	planning.add_child(planner_column)
+	PlannerUI.build(self,planner_column)
+	var s := Calendar.state(career)
+	var summary := _card(today_page, "TODAY", "", 0)
+	calendar_status_label = _label("", 21, ACCENT, true)
+	summary.add_child(calendar_status_label)
+	calendar_progress_label = _label("", 14, TEXT, true)
+	summary.add_child(calendar_progress_label)
+	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
+	summary.add_child(calendar_energy_bar)
+	var condition := Form.ensure(career)
+	calendar_condition_label = _label("",12,MUTED,true)
+	calendar_condition_label.name = "CalendarCondition"
+	calendar_condition_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_condition_label)
+	calendar_fatigue_bar = _progress(float(condition["fatigue"]),RED)
+	summary.add_child(calendar_fatigue_bar)
+	calendar_recovery_label = _label("",12,MUTED,true)
+	calendar_recovery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_recovery_label)
+	calendar_counts_label = _label("",13,MUTED,true)
+	calendar_counts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_child(calendar_counts_label)
+	_refresh_clock()
+	var controls := HFlowContainer.new()
+	summary.add_child(controls)
+	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
+	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
+	controls.add_child(rest)
+	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
+	sleep.disabled = activity_busy or match_busy
+	controls.add_child(sleep)
+	var calendar_training := _button("TRAINING", Callable(self, "_open_career_page").bind("TRAINING"), false)
+	calendar_training.name = "CalendarOpenTraining"
+	calendar_training.disabled = match_busy or activity_busy
+	controls.add_child(calendar_training)
+	var calendar_faceit := _button("FACEIT", Callable(self, "_open_career_page").bind("FACEIT"), false)
+	calendar_faceit.name = "CalendarOpenFaceit"
+	calendar_faceit.disabled = match_busy or activity_busy
+	controls.add_child(calendar_faceit)
+	_build_calendar_month(week_page)
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
