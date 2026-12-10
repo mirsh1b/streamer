@@ -12,6 +12,7 @@ const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const ContractView = preload("res://scripts/darknet_contract_panel.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
+const MarketStatus = preload("res://scripts/darknet_market_status.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const BG := Color("#101116")
 const PANEL := Color("#191b22")
@@ -670,6 +671,9 @@ func _customer_order() -> void:
 
 func _boost() -> void:
 	_section(root_body,trn("Буст","Boost"),trn("Оформляй заказ или конкурируй за работу исполнителем.","Post an order or compete for work as an executor."))
+	var dashboard:=MarketStatus.new()
+	root_body.add_child(dashboard)
+	dashboard.setup(Service.state(c),int(c.get("day",1)),host.ui_language)
 	var tabs:=_flow(root_body)
 	var buy:=_button(tabs,trn("Заказать буст","Order boost"),_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
@@ -713,7 +717,7 @@ func _work() -> void:
 	_label(box,trn("Резерв заказчика · минимум 3 матча · риск блокировки. Оплата за реальный прогресс; при бане — возврат.","Customer escrow · minimum 3 maps · suspension risk. Payment for actual progress; ban means refund."),13,MUTED)
 	_label(box,trn("Исполнители планируют несколько матчей в свободные часы; при отставании увеличивают рабочую смену. Сон, работа и лимиты FACEIT сохраняются.","Workers plan multiple maps in their free hours and extend work shifts when behind schedule. Sleep, work and FACEIT limits remain."),12,MUTED)
 	_button(box,trn("Условия и риски","Terms and risks"),_view.bind("risks"))
-	_label(box,trn("NPC: %d в работе · %d в дуо · %d выполнено · %d сорвано","NPC: %d active · %d duo · %d completed · %d failed")%[s["npc_active"].size(),s["npc_helpers"].size(),s["npc_completed"],s["npc_failed"]],14,MUTED)
+	if not s["npc_helpers"].is_empty(): _label(box,trn("Совместных договоров NPC: %d","NPC duo contracts: %d")%s["npc_helpers"].size(),13,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)

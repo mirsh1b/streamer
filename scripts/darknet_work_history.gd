@@ -150,7 +150,9 @@ static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictio
 			if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
 	var a_used: Dictionary={}
 	var b_used: Dictionary={}
+	var paired_a_used: Dictionary={}
 	a_used[activity.week(day)]=activity.week_count(a,day)
+	paired_a_used[activity.week(day)]=activity.week_count(a,day)
 	b_used[activity.week(day)]=activity.week_count(b,day)
 	var solo:=0
 	var together:=0
@@ -165,13 +167,15 @@ static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictio
 		var qb: int=activity.daily_limit(b,at)-int(activity.count(b,at) if at==day else 0)
 		var a_left:=maxi(0,int(activity.weekly_limit(a))-int(a_used.get(wk,0)))
 		var b_left:=maxi(0,int(activity.weekly_limit(b))-int(b_used.get(wk,0)))
+		var paired_a_left:=maxi(0,int(activity.weekly_limit(a))-int(paired_a_used.get(wk,0)))
 		var a_maps:=maxi(0,mini(mini(qa,a_left),Shift.map_capacity(sa,[],false,budget)))
-		var shared:=maxi(0,mini(mini(mini(qa,qb),mini(a_left,b_left)),Shift.map_capacity(sa,sb,true,budget)))
+		var shared:=maxi(0,mini(mini(mini(qa,qb),mini(paired_a_left,b_left)),Shift.map_capacity(sa,sb,true,budget)))
 		solo+=a_maps
 		together+=shared
 		common_days+=int(shared>0)
 		a_used[wk]=int(a_used.get(wk,0))+a_maps
 		b_used[wk]=int(b_used.get(wk,0))+shared
+		paired_a_used[wk]=int(paired_a_used.get(wk,0))+shared
 	return common_days>=2 and together>=3 and together*5>=solo*3
 
 static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
