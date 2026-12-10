@@ -103,7 +103,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
-		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1)), "rows": rows})
+		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1)), "mvp_id":str(rows[int(result["mvp_index"])]["id"]) if result.has("mvp_index") else "", "rows": rows})
 		archive["rounds"] = int(archive["rounds"]) + rounds
 	return true
 

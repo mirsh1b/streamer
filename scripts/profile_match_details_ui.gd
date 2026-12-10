@@ -165,7 +165,7 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
 	_pass(row)
 
-static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color) -> void:
+static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="") -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	var box := _panel(parent,Color("#15171a"),Color("#35383d"))
 	var head := HBoxContainer.new()
@@ -180,7 +180,7 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	grid.add_theme_constant_override("v_separation",2)
 	box.add_child(grid)
 	var state := {"key":"kills","descending":true}
-	_fill_table(ui,window,grid,team,id,rounds,state,str(Analysis.best(board).get("id","")))
+	_fill_table(ui,window,grid,team,id,rounds,state,mvp)
 
 static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
@@ -330,15 +330,10 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var rating_row: Dictionary=entry.duplicate()
 	for player in card.get("scoreboard",[]):
 		if str(player["id"])==id: rating_row.merge(player,true);break
-	rating_row["name"]=str(profile.get("name",id))
-	var count:=int(rating_row.get("rounds",maxi(0,own+opponent)))
-	var parts: Array=[]
-	if RatingV2.version_of(rating_row)==RatingV2.CURRENT and count>0:
-		var evidence:=true
-		for field in ["kills","deaths","damage","kas"]+RatingV2.FIELDS:
-			if not RatingPanel._valid_number(rating_row.get(field)): evidence=false;break
-		if evidence: parts=RatingV2.components(rating_row,count)
-	var best_player:=Analysis.best(card.get("scoreboard",[]))
+	if not rating_row.has("name"): rating_row["name"]=str(profile.get("name",id))
+	var count:=RatingPanel.round_count(rating_row,maxi(0,own+opponent))
+	var parts:=RatingPanel.evidence(rating_row,count)
+	var best_player:=RatingPanel.best_recorded(card)
 	RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best_player.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 	if card.is_empty():
 		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
@@ -357,15 +352,15 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		var view := VBoxContainer.new()
 		body.add_child(view)
 		var group := ButtonGroup.new()
-		var best := Analysis.best(card["scoreboard"])
+		var best := best_player
 		var show_view := func(key: String):
 			for tab_button in group.get_buttons():
 				tab_button.set_pressed_no_signal(str(tab_button.name)=="ProfileMatchView_"+key)
 			Analysis.clear(view)
 			match key:
 				"TABLE":
-					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE)
-					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED)
+					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")))
+					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")))
 				"COMPARE": Analysis.comparison(ui,view,card["scoreboard"],id,rounds)
 				"ROUNDS": Analysis.rounds_view(ui,view,card,side)
 				"ELO": Analysis.elo_history(ui,view,card["scoreboard"],id)

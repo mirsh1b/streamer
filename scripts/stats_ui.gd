@@ -412,16 +412,11 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		if not Schema.valid_scoreboard_row(row):
 			return
 	var rounds: Array = result.get("rounds", [])
-	var mvp_index := int(result.get("mvp_index", -1))
+	var mvp_index := int(result.get("mvp_index", -1)) if not rounds.is_empty() and (not result.has("mvp") or not str(result["mvp"]).is_empty()) else -1
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
-	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %d.0" % [result.get("map", ""), rounds.size(),int(result.get("rating_model_version",1))], 0)
+	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %d.0" % [result.get("map", ""), rounds.size(),RatingPanel.version(result)], 0)
 	var own: Dictionary = players[0]
-	var parts: Array=[]
-	if Stats.RatingV2.version_of(own)==Stats.RatingV2.CURRENT and not rounds.is_empty():
-		var evidence:=true
-		for field in ["kills","deaths","damage","kas"]+Stats.RatingV2.FIELDS:
-			if not RatingPanel._valid_number(own.get(field)): evidence=false;break
-		if evidence: parts=Stats.RatingV2.components(own,rounds.size())
+	var parts:=RatingPanel.evidence(own,rounds.size())
 	RatingPanel.build(card,own,parts,rounds.size(),ui.ui_language=="ru",mvp_index==0)
 	var controls := _row(card)
 	controls.add_child(ui._label("SORT BY", 11, MUTED, true))

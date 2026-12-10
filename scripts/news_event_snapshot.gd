@@ -27,6 +27,9 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
 	if result.has("overtime_rules_version"): card["overtime_rules_version"] = int(result["overtime_rules_version"])
 	if result.has("rating_model_version"): card["rating_model_version"] = int(result["rating_model_version"])
+	var mvp: Variant=result.get("mvp_index",-1)
+	if (mvp is int or mvp is float) and is_finite(float(mvp)) and float(mvp)==floorf(float(mvp)) and float(mvp)>=0.0 and float(mvp)<rows.size() and a+b>0 and (not result.has("mvp") or not str(result["mvp"]).is_empty()):
+		card["mvp_id"]=str(rows[int(mvp)]["id"])
 	return card
 
 # Keep only one character per real round, not the event ledger.

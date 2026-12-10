@@ -67,6 +67,7 @@ func _execute(index: int) -> void:
 	output["round_balance_model"] = int(result["round_balance_model"])
 	output["rating_model_version"] = int(result["rating_model_version"])
 	if result.has("cs_meta_version"): output["cs_meta_version"]=int(result["cs_meta_version"])
+	output["mvp_index"] = int(result["mvp_index"])
 	if not _detailed: output["round_order"]=Snapshot.round_order(result)
 	_lock.lock()
 	_results[index] = output
