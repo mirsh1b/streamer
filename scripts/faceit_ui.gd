@@ -1,4 +1,5 @@
 extends RefCounted
+const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Sessions = preload("res://scripts/party_sessions.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -1186,7 +1187,9 @@ static func profile(ui) -> void:
 	compact_row.name = "ChronicleSocialHeader" if compact_history else "ProfileSocialHeader"
 	compact_row.add_theme_constant_override("h_separation",8)
 	compact_row.add_theme_constant_override("v_separation",4)
-	ui.page_container.add_child(compact_row)
+	var social_slot := ui.page_container.find_child("ProfileHudSocialSlot",true,false) as Control if ui.faceit_workspace else null
+	if social_slot!=null: social_slot.add_child(compact_row)
+	else: ui.page_container.add_child(compact_row)
 	var social_header: Control = compact_row
 	if id!="you":
 		var status := Rules.presence(ui.career,id,ui.party_ids)
@@ -1214,7 +1217,9 @@ static func profile(ui) -> void:
 	follower_row.add_child(inventory_button)
 	for control in social_header.get_children():
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if control is Button: control.custom_minimum_size.y = 30
+		if control is Button:
+			control.custom_minimum_size.y = 30
+			if social_slot!=null: ProfileHUD.button(ui,control)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	if ui.profile_tab=="MODES":
 		ModeStatsUI.build(ui,ui.page_container,p)
@@ -1255,6 +1260,7 @@ static func profile(ui) -> void:
 			scout_index = captions.size()
 			captions.append("Навыки игрока" if ui.ui_language=="ru" else "Scouting")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
+		if ui.faceit_workspace: ProfileHUD.tabs(ui,views[0].get_parent() as TabContainer)
 		if scout_index>=0: _scouted_attributes(ui,views[scout_index],p,development,id)
 		overview=views[0]
 		about=RuntimeUI.bounded_list(views[1],280,"ProfileAboutList")
@@ -1267,6 +1273,8 @@ static func profile(ui) -> void:
 			(views[0].get_parent() as TabContainer).current_tab=3
 	# Flow layout responds to the actual page width (not the whole window).
 	# Two columns on desktop, stacked when the sidebar or UI scaling leaves less space.
+	var hud_overview: bool=ui.faceit_workspace and str(ui.profile_tab)=="FACEIT" and not compact_history
+	if hud_overview: ProfileHUD.summary(ui,overview,recent)
 	var columns := HFlowContainer.new()
 	columns.name = "ProfileColumns"
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1286,7 +1294,10 @@ static func profile(ui) -> void:
 		(metrics if str(ui.profile_tab)!="SOCIAL" else analysis).add_child(right)
 	else:
 		columns.add_child(right)
-	if ui.faceit_workspace:
+	if hud_overview:
+		ProfileHUD.performance(ui,left,p)
+		Portal._history_list(ui,right,p,true)
+	elif ui.faceit_workspace:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
 		ProfileLayout.hero(ui,left,p,recent,development,rank)
@@ -1378,16 +1389,17 @@ static func profile(ui) -> void:
 		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+str(Moderation.ban_until(ui.career,id)),12,RED,true)
 	match str(ui.profile_tab):
 		"FACEIT":
-			var cards := GridContainer.new()
-			cards.columns = 3 if not ui.faceit_workspace and ui.page_scroll.size.x>=820.0 else 2
-			cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			right.add_child(cards)
-			ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
-			ui._add_stat_card(cards,"SEASON ELO","%+d" % Rules.season_gain(ui.career,p),"Current season gain")
-			ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Career total")
-			ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
-			ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
-			ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
+			if not hud_overview:
+				var cards := GridContainer.new()
+				cards.columns = 3 if not ui.faceit_workspace and ui.page_scroll.size.x>=820.0 else 2
+				cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				right.add_child(cards)
+				ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
+				ui._add_stat_card(cards,"SEASON ELO","%+d" % Rules.season_gain(ui.career,p),"Current season gain")
+				ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Career total")
+				ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
+				ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
+				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
 			ProfileLayout.history(ui,analysis,p)
 			_profile_matches(ui,analysis,p)
 			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
