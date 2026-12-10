@@ -1,4 +1,4 @@
-name: Prune extra automatic simulations
+name: Check duplicate manual simulations
 on:
   push:
     branches: [main]
@@ -6,67 +6,88 @@ on:
 
 permissions:
   actions: write
+  contents: read
 
 jobs:
   prune:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
     runs-on: streamer-windows-export
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
-      - name: Find and cancel superseded simulation runs
+      - name: Identify exact duplicate manual simulations
         shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $actions = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions"
+          $repo = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY"
           $workflows = @(
             'active-career-audit.yml', 'core-simulation-profile.yml',
             'darknet-180-audit.yml', 'darknet-360-audit.yml', 'darknet-endurance.yml',
             'darknet-live-year.yml', 'npc-performance-census.yml', 'npc-talent-tenure.yml'
           )
-          $waiting = @('queued', 'pending', 'waiting', 'requested')
-          $eligibleStatuses = @('in_progress') + $waiting
-          function Test-OrdinaryRun($run, $file) {
+          $statuses = @('in_progress', 'queued', 'pending', 'waiting', 'requested')
+
+          function Test-ManualRun($run, $file) {
             $run.path -eq ".github/workflows/$file" -and
               $run.head_repository.full_name -eq $env:GITHUB_REPOSITORY -and
               $run.head_branch -eq 'main' -and
-              $run.event -eq 'push' -and $run.run_attempt -eq 1 -and
-              $null -ne $run.head_commit.message -and
+              $run.event -eq 'workflow_dispatch' -and $run.run_attempt -eq 1 -and
+              $run.head_sha -match '^[a-f0-9]{40}$' -and $null -ne $run.head_commit.message -and
               $run.head_commit.message -notmatch '\[pin[-_]'
+          }
+
+          function Test-ParameterlessWorkflow($file, $sha) {
+            $entry = Invoke-RestMethod -Uri "$repo/contents/.github/workflows/${file}?ref=$sha" -Headers $headers -TimeoutSec 15
+            if ($entry.encoding -ne 'base64') { return $false }
+            $lines = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($entry.content)) -split '\r?\n'
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -notmatch '^  workflow_dispatch:[ \t]*(?:#[^\r\n]*)?$') { continue }
+              for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+                if ($lines[$j] -match '^\s*(?:#.*)?$') { continue }
+                return $lines[$j] -notmatch '^ {3,}'
+              }
+              return $true
+            }
+            return $false
           }
 
           $cancelled = 0
           $errors = 0
           foreach ($file in $workflows) {
             try {
-              $found = foreach ($status in $eligibleStatuses) {
+              $found = foreach ($status in $statuses) {
                 for ($page = 1; $page -le 10; $page++) {
-                  $reply = Invoke-RestMethod -Uri "$actions/workflows/$file/runs?branch=main&event=push&status=$status&per_page=100&page=$page" -Headers $headers -TimeoutSec 15
+                  $reply = Invoke-RestMethod -Uri "$repo/actions/workflows/$file/runs?branch=main&event=workflow_dispatch&status=$status&per_page=100&page=$page" -Headers $headers -TimeoutSec 15
                   $reply.workflow_runs
                   if ($reply.workflow_runs.Count -lt 100) { break }
                 }
               }
-              $ordinary = @($found | Where-Object { Test-OrdinaryRun $_ $file } | Sort-Object -Property id -Unique)
-              foreach ($phase in @('running', 'waiting')) {
-                $states = if ($phase -eq 'running') { @('in_progress') } else { $waiting }
-                $ordered = @($ordinary | Where-Object { $_.status -in $states } | Sort-Object run_number -Descending)
-                if ($ordered.Count -eq 0) { continue }
+              $all = @($found | Where-Object { $_ } | Sort-Object -Property id -Unique)
+              Write-Host "Manual runs ${file}: $($all.Count)"
+              foreach ($run in $all) { Write-Host "Manual run: $($run.id) $file $($run.status)" }
+              $groups = $all | Where-Object { (Test-ManualRun $_ $file) -and $_.actor.id } |
+                Group-Object -Property { "$($_.head_sha)/$($_.actor.id)" } |
+                Where-Object { $_.Count -gt 1 }
+              foreach ($group in $groups) {
+                $ordered = @($group.Group | Sort-Object -Property @{ Expression = { if ($_.status -eq 'in_progress') { 0 } else { 1 } } }, run_number)
                 $keep = $ordered[0]
-                Write-Host "Keeping ${file} [$phase]: $($keep.id)"
+                if (!(Test-ParameterlessWorkflow $file $keep.head_sha)) {
+                  Write-Host "Retaining manual runs with unverifiable inputs: $file"
+                  continue
+                }
                 foreach ($old in ($ordered | Select-Object -Skip 1)) {
-                  $current = Invoke-RestMethod -Uri "$actions/runs/$($old.id)" -Headers $headers -TimeoutSec 15
-                  if (!(Test-OrdinaryRun $current $file) -or $current.status -notin $states) { continue }
-                  $newer = Invoke-RestMethod -Uri "$actions/runs/$($keep.id)" -Headers $headers -TimeoutSec 15
-                  $newerViable = $newer.status -in $states -or
-                    ($phase -eq 'waiting' -and $newer.status -eq 'in_progress') -or
-                    ($newer.status -eq 'completed' -and $newer.conclusion -eq 'success')
-                  if (!$newerViable -or $newer.run_number -le $current.run_number -or !(Test-OrdinaryRun $newer $file)) { continue }
+                  $current = Invoke-RestMethod -Uri "$repo/actions/runs/$($old.id)" -Headers $headers -TimeoutSec 15
+                  $anchor = Invoke-RestMethod -Uri "$repo/actions/runs/$($keep.id)" -Headers $headers -TimeoutSec 15
+                  if (!(Test-ManualRun $current $file) -or !(Test-ManualRun $anchor $file) -or
+                      $current.status -notin $statuses -or $current.head_sha -ne $anchor.head_sha -or
+                      $current.actor.id -ne $anchor.actor.id -or
+                      ($anchor.status -notin $statuses -and $anchor.conclusion -ne 'success')) { continue }
                   try {
-                    Invoke-RestMethod -Method Post -Uri "$actions/runs/$($current.id)/cancel" -Headers $headers -TimeoutSec 15 | Out-Null
+                    Invoke-RestMethod -Method Post -Uri "$repo/actions/runs/$($current.id)/cancel" -Headers $headers -TimeoutSec 15 | Out-Null
                     $cancelled++
-                    Write-Host "Cancellation accepted: $($current.id) $file [$phase]"
+                    Write-Host "Cancellation accepted: $($current.id) $file duplicate of $($anchor.id)"
                   } catch {
                     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 409) { continue }
                     throw
