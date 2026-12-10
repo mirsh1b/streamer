@@ -22,7 +22,7 @@ static func style(bg: Color, edge: Color) -> StyleBoxFlat:
 	s.bg_color=bg
 	s.border_color=edge
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(8)
+	s.set_corner_radius_all(10)
 	s.content_margin_left=12
 	s.content_margin_right=12
 	s.content_margin_top=9
@@ -34,9 +34,69 @@ static func label(parent: Control, value: String, size: int=14, color: Color=INK
 	l.text=value
 	l.add_theme_color_override("font_color",color)
 	l.add_theme_font_size_override("font_size",size)
+	if size>=16: l.add_theme_font_override("font",heading_font())
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
+
+static var _heading: FontVariation
+static func heading_font() -> FontVariation:
+	if _heading==null:
+		_heading=FontVariation.new()
+		_heading.base_font=ThemeDB.fallback_font
+		_heading.variation_embolden=0.55
+	return _heading
+
+static func chip(parent: Control, value: String, tint: Color=MUTED) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	var box := style(tint.darkened(0.86),tint.darkened(0.60))
+	box.content_margin_left=8
+	box.content_margin_right=8
+	box.content_margin_top=3
+	box.content_margin_bottom=3
+	box.set_corner_radius_all(6)
+	frame.add_theme_stylebox_override("panel",box)
+	parent.add_child(frame)
+	label(frame,value,12,tint).autowrap_mode=TextServer.AUTOWRAP_OFF
+
+static func divider(parent: Control) -> void:
+	var sep := HSeparator.new()
+	var line := StyleBoxLine.new()
+	line.color=Color("#2b2e3b")
+	line.thickness=1
+	sep.add_theme_stylebox_override("separator",line)
+	sep.add_theme_constant_override("separation",10)
+	parent.add_child(sep)
+
+static func input_style(control: Control) -> void:
+	control.custom_minimum_size.y=38
+	control.add_theme_font_size_override("font_size",14)
+	control.add_theme_stylebox_override("normal",style(Color("#191c28"),Color("#343847")))
+	control.add_theme_stylebox_override("focus",style(Color("#1b1f2c"),PURPLE))
+
+static func role_color(role: String) -> Color:
+	match role.to_upper():
+		"AWP", "AWPER": return PURPLE
+		"IGL": return CYAN
+		"SUPPORT": return Color("#9dcc9a")
+		"ENTRY": return Color("#efad89")
+		_: return Color("#d9c17b")
+
+static func slots(parent: Control, count: int, accent: Color) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",4)
+	parent.add_child(row)
+	for i in range(5):
+		var slot := Panel.new()
+		slot.custom_minimum_size=Vector2(12,7)
+		var tone := accent if i<count else Color("#353847")
+		var skin := StyleBoxFlat.new()
+		skin.bg_color=tone
+		skin.set_corner_radius_all(3)
+		slot.add_theme_stylebox_override("panel",skin)
+		row.add_child(slot)
+	label(row,"%d/5"%count,12,MUTED)
 
 static func panel(parent: Control, bg: Color=Color("#121722"), ratio: float=1.0) -> VBoxContainer:
 	var p := PanelContainer.new()
@@ -56,8 +116,10 @@ static func button(ui, parent: Control, value: String, action: Callable, accent:
 	b.add_theme_font_size_override("font_size",14)
 	if parent is HBoxContainer: b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_stylebox_override("normal",style(accent.darkened(0.72) if active else Color("#1b2130"),accent if active else Color("#343c50")))
-	b.add_theme_stylebox_override("hover",style(Color("#2b3549"),accent))
+	b.add_theme_stylebox_override("normal",style(accent.darkened(0.64) if active else Color("#1a1d29"),accent.darkened(0.28) if active else Color("#303443")))
+	b.add_theme_stylebox_override("hover",style(accent.darkened(0.48) if active else Color("#272b3b"),accent))
+	b.add_theme_stylebox_override("pressed",style(accent.darkened(0.40),accent))
+	b.add_theme_stylebox_override("focus",style(Color(0,0,0,0),accent))
 	b.add_theme_color_override("font_color",INK)
 	b.add_theme_color_override("font_hover_color",INK)
 	b.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
@@ -76,12 +138,25 @@ static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
 	if id.is_empty(): return
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	row.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(36,36)))
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",9)
+	var portrait := PanelContainer.new()
+	portrait.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var portrait_style := style(Color("#242836"),Color("#3a4050"))
+	portrait_style.content_margin_left=2
+	portrait_style.content_margin_right=2
+	portrait_style.content_margin_top=2
+	portrait_style.content_margin_bottom=2
+	portrait.add_theme_stylebox_override("panel",portrait_style)
+	row.add_child(portrait)
+	portrait.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(44,44)))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(info)
 	var b := button(ui,info,str(p.get("name",id)),Callable(ui,"_open_profile").bind(id,"FACEIT"),CYAN)
-	b.custom_minimum_size.y=28
+	b.custom_minimum_size.y=24
+	b.add_theme_font_override("font",heading_font())
+	b.add_theme_font_size_override("font_size",15)
 	b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("hover",style(Color("#283345"),CYAN))
 	label(info,detail,12,MUTED)
@@ -107,7 +182,11 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		var names := [loc(ui,"#  общий","#  general"),loc(ui,"#  правила","#  rules"),loc(ui,"#  поиск-пати","#  looking-for-party"),loc(ui,"#  квалификация","#  qualifier")]
 		button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i).name="LinkChannel%d"%i
 	var body := panel(row,Color("#151a26"),1.55)
-	label(body,selected,24)
+	var channel_header := HBoxContainer.new()
+	body.add_child(channel_header)
+	var heading := label(channel_header,"#  "+selected,22)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chip(channel_header,"LINK",PURPLE)
 	var registered: bool=Channels.state(ui.career)["registered"]
 	var joined: bool=Channels.member(ui.career,selected)
 	label(body,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество LINK","Open LINK community"),13,CYAN if joined else MUTED)
@@ -142,7 +221,8 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		_:
 			general(ui,body,s,selected,joined)
 	var members := panel(row,Color("#111622"),0.95)
-	label(members,loc(ui,"УЧАСТНИКИ","MEMBERS"),14,MUTED)
+	label(members,loc(ui,"Участники","Members"),19)
+	divider(members)
 	var people: Array=groups[selected]
 	var ranked := people.duplicate()
 	ranked.sort_custom(func(a,b): return int(a["elo"])>int(b["elo"]))
@@ -201,6 +281,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	input.name="LinkPublicInput"
 	input.placeholder_text=loc(ui,"Написать в #общий…","Message #general…") if joined else loc(ui,"Вступи в сообщество, чтобы писать","Join the community to post")
 	input.max_length=300
+	input_style(input)
 	input.editable=joined and bool(Channels.state(ui.career)["registered"]) and not ui.match_busy and not ui.activity_busy and not ui.planner_running
 	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size.y=42
@@ -271,19 +352,35 @@ static func hq(ui, parent: Control) -> void:
 		for id in ["you"]+ui.party_ids:
 			var p := World.profile(ui.career,str(id))
 			if not p.is_empty(): players.append(p)
-	label(center,name,26,CYAN)
-	label(center,"%d/5 · %d Elo"%[players.size(),roundi(Pro.average(players))],17)
-	label(roster,loc(ui,"СОСТАВ","ROSTER")+" (%d)"%players.size(),16,MUTED)
+	var hero := panel(center,Color("#1b2531"))
+	var head := HBoxContainer.new()
+	hero.add_child(head)
+	var title := label(head,name,26)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chip(head,"ESPORTS HQ",CYAN)
+	var metrics := HBoxContainer.new()
+	hero.add_child(metrics)
+	for stat in [[str(players.size())+"/5",loc(ui,"Состав","Roster")],[str(roundi(Pro.average(players))),loc(ui,"Средний Elo","Average Elo")],[str(Sessions.state(ui.career)["plans"].size()),loc(ui,"Договорённости","Sessions")]]:
+		var tile := panel(metrics,Color("#151b26"))
+		label(tile,str(stat[0]),26,CYAN)
+		label(tile,str(stat[1]),12,MUTED)
+	label(roster,loc(ui,"Состав команды","Team roster"),20)
+	slots(roster,players.size(),CYAN)
+	divider(roster)
 	for p in players:
 		profile(ui,roster,p,"%s · %d Elo"%[str(p.get("role",p.get("preferred_role","—"))),int(p.get("elo",0))])
 	for i in range(players.size(),5):
-		var slot := panel(roster,Color("#181e2a"))
-		label(slot,loc(ui,"＋  Свободное место","＋  Open slot"),14,MUTED)
+		var slot := panel(roster,Color("#171a25"))
+		var empty := HBoxContainer.new()
+		slot.add_child(empty)
+		chip(empty,"+",CYAN)
+		label(empty,loc(ui,"Свободное место","Open slot"),14,MUTED)
 	if tag.is_empty():
 		label(center,loc(ui,"Ты пока не подписан в профессиональную команду.","You are not signed to a professional club yet."),14,MUTED)
 		button(ui,center,loc(ui,"Найти тиммейтов","Find teammates"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
 	var session := Sessions.state(ui.career)
-	label(center,loc(ui,"ДОГОВОРЁННОСТИ","UPCOMING SESSIONS"),15,MUTED)
+	divider(center)
+	label(center,loc(ui,"Совместные игры","Upcoming sessions"),20)
 	for id in session["plans"]:
 		var plan: Dictionary=session["plans"][id]
 		var p := World.profile(ui.career,str(id))
@@ -291,7 +388,10 @@ static func hq(ui, parent: Control) -> void:
 		var event := panel(center,Color("#192a35"))
 		label(event,str(p["name"])+" · "+Sessions.time_text(int(plan["at"])),18,CYAN)
 		label(event,loc(ui,"До %d матчей · по доступности NPC","Up to %d matches · subject to NPC availability")%int(plan.get("target",0)),13,MUTED)
-	if session["plans"].is_empty(): label(center,loc(ui,"Нет запланированных совместных игр.","No scheduled sessions."),15,MUTED)
+	if session["plans"].is_empty():
+		var empty := panel(center,Color("#191f2b"))
+		label(empty,loc(ui,"Нет запланированных игр","No scheduled sessions"),18)
+		label(empty,loc(ui,"Договорись с напарником заранее — время и доступность проверяются симуляцией.","Arrange a session with a teammate — timing and availability are checked by the simulation."),14,MUTED)
 	button(ui,center,loc(ui,"Договориться о тренировке или матчах","Schedule practice or games"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
 	button(ui,center,loc(ui,"Календарь карьеры","Career calendar"),Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
 
@@ -300,30 +400,37 @@ static func lfg(ui, parent: Control) -> void:
 	var body := panel(layout,Color("#151722"),2.3)
 	body.name="LinkLFGWorkspace"
 	var side := panel(layout,Color("#111622"),0.9)
-	label(side,loc(ui,"БЫСТРЫЙ ПОИСК","QUICK SEARCH"),17,RED)
-	label(body,"UNDERGROUND  /  LFG",24,RED)
+	label(side,loc(ui,"Быстрый поиск","Quick search"),20)
+	var top := HBoxContainer.new()
+	body.add_child(top)
+	var title := label(top,"UNDERGROUND",25)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chip(top,"LFG / FACEIT",RED)
 	label(body,loc(ui,"Реальные доступные группы · запрос вступления требует согласия","Real available groups · joining requires consent"),13,MUTED)
 	var tools := VBoxContainer.new()
 	side.add_child(tools)
 	var search := LineEdit.new()
 	search.name="LinkLFGSearch"
 	search.placeholder_text=loc(ui,"Ник игрока","Player nickname")
-	search.custom_minimum_size=Vector2(0,40)
+	input_style(search)
 	search.text=str(ui.get_meta("LinkLFGQuery",""))
 	tools.add_child(search)
 	label(tools,loc(ui,"Средний Elo группы","Average party Elo"),12,MUTED)
 	var elo := OptionButton.new()
 	for value in [0,1000,1500,2000,2500,3000]: elo.add_item(loc(ui,"Любой Elo","Any Elo") if value==0 else "%d+ Elo"%value,value)
 	elo.select(clampi(int(ui.get_meta("LinkLFGElo",0)),0,elo.item_count-1))
+	input_style(elo)
 	tools.add_child(elo)
 	label(tools,loc(ui,"Роль участника","Member role"),12,MUTED)
 	var role := OptionButton.new()
 	for value in ["ANY","RIFLER","AWP","SUPPORT","IGL","ENTRY"]: role.add_item(loc(ui,"Любая роль","Any role") if value=="ANY" else value)
 	role.select(clampi(int(ui.get_meta("LinkLFGRole",0)),0,role.item_count-1))
+	input_style(role)
 	tools.add_child(role)
 	button(ui,tools,loc(ui,"Обновить","Refresh"),Callable(ui,"_set_social_tab").bind("LFG"),RED)
-	label(side,loc(ui,"МОЯ ПАТИ","MY PARTY"),17,RED)
-	label(side,"%d/5"%(ui.party_ids.size()+1),22)
+	divider(side)
+	label(side,loc(ui,"Моя пати","My party"),20)
+	slots(side,ui.party_ids.size()+1,RED)
 	for id in ["you"]+ui.party_ids:
 		var p := World.profile(ui.career,str(id))
 		if not p.is_empty(): profile(ui,side,p,"%d Elo"%int(p.get("elo",0)))
@@ -356,7 +463,7 @@ static func lfg(ui, parent: Control) -> void:
 			if role.selected>0 and not g["players"].any(func(p): return str(p.get("preferred_role",""))==role.get_item_text(role.selected)): continue
 			count+=1
 			if count>40: continue
-			var card := panel(rows,Color("#1c202e"))
+			var card := panel(rows,Color("#191d29"))
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation",10)
 			card.add_child(line)
@@ -365,15 +472,20 @@ static func lfg(ui, parent: Control) -> void:
 			leader.size_flags_stretch_ratio=0.9
 			line.add_child(leader)
 			var first: Dictionary=g["players"][0]
-			profile(ui,leader,first,"%s · %d Elo"%[str(first.get("preferred_role","—")),int(first["elo"])])
+			profile(ui,leader,first,"LVL %d · %d Elo"%[Rules.level(int(first["elo"])),int(first["elo"])])
 			var info := VBoxContainer.new()
 			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			info.size_flags_stretch_ratio=1.1
 			line.add_child(info)
-			label(info,loc(ui,"Пати FACEIT · %d/5","FACEIT party · %d/5")%g["ids"].size(),16,INK)
+			label(info,loc(ui,"Группа FACEIT","FACEIT group"),16,INK)
+			var tags := HBoxContainer.new()
+			info.add_child(tags)
+			chip(tags,str(first.get("preferred_role","—")),role_color(str(first.get("preferred_role",""))))
+			chip(tags,"%d Elo"%g["avg"],MUTED)
 			var names := PackedStringArray()
 			for p in g["players"].slice(1): names.append(str(p["name"]))
-			label(info,", ".join(names)+" · %d Elo"%g["avg"],12,MUTED)
+			label(info,", ".join(names),12,MUTED)
+			slots(info,g["ids"].size(),RED)
 			var reason := str(g["reason"])
 			var ids: Array=g["ids"]
 			var join := button(ui,line,loc(ui,"Откликнуться","Request to join"),func():
