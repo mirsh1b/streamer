@@ -1,6 +1,8 @@
 extends SceneTree
 
 const UIStrings = preload("res://scripts/interface_ui.gd")
+const World = preload("res://scripts/faceit_world.gd")
+const RoundModel = preload("res://scripts/faceit_round_model.gd")
 const NeonSkin = preload("res://scripts/cyber_design.gd")
 const EloTrend = preload("res://scripts/elo_graph.gd")
 const FaceitSkin = preload("res://scripts/faceit_portal.gd")
@@ -747,6 +749,7 @@ func _run() -> void:
 	assert(int(career["matches"]) == 1 and int(career["elo"]) == settled_elo, "Repeated completion must not award Elo twice.")
 	assert(last_match["map"] in ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"], "Voted map was not used.")
 	assert(last_match["lobby"]["map_votes"].values().reduce(func(a, b): return a+b, 0) == 10)
+	assert(int(last_match["lobby"]["warmup_policy"])==RoundModel.WARMUP_POLICY)
 	assert(maxi(int(last_match["our_score"]), int(last_match["enemy_score"])) >= 13)
 	assert(game.get("room_open"), "Completed match room must remain visible.")
 	assert(last_match["lobby"]["ours"].size() == 5 and last_match["lobby"]["theirs"].size() == 5)
@@ -762,7 +765,7 @@ func _run() -> void:
 	_assert_page_theme(game,"FACEIT")
 	assert(game.get("room_open"),"Returning from report form lost the matchroom")
 	assert(last_match["lobby"]["ours"][1]["id"] == "npc_0000" and last_match["lobby"]["ours"][2]["id"] == "npc_0001")
-	assert(career["faceit_players"].size() == 1030)
+	assert(career["faceit_players"].size() == World.POPULATION)
 	assert(career["faceit_history"].size() == 1)
 	assert(int(saves.call("load_career")["matches"]) == 1, "Career was not saved.")
 	if DisplayServer.get_name() != "headless":

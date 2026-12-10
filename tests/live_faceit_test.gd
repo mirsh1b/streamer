@@ -61,6 +61,7 @@ func _initialize() -> void:
 	var game: Dictionary = games[0]
 	assert(int(game["lobby"]["overtime_rules_version"])==Live.Simulator.ScoreRules.CURRENT)
 	assert(int(game["lobby"]["rating_model_version"])==Live.Simulator.RatingV2.CURRENT)
+	assert(int(game["lobby"]["warmup_policy"])==Live.Simulator.RoundV4.WARMUP_POLICY)
 	var followed := str(game["lobby"]["ours"][0]["id"])
 	live.toggle_follow(c,followed)
 	assert(live.is_following(c,followed) and live.feed(c,"FOLLOWING").has(game))

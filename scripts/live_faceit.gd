@@ -255,7 +255,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if clock_driven:
 			lobby["auto_role_seed"] = seed_value
 		lobby["match_start"] = absolute
-		lobby["warmup_policy"] = 3
+		lobby["warmup_policy"] = Simulator.RoundV4.WARMUP_POLICY
 		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
 		lobby["rating_model_version"] = Simulator.RatingV2.CURRENT
 		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT

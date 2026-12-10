@@ -875,8 +875,8 @@ static func refresh(ui) -> void:
 	var warmup := root.find_child("DMWarmup",true,false) as Label
 	if is_instance_valid(warmup):
 		var bonus := Form.dm_warmup_bonus(c)
-		var remaining := maxi(0,100-(Form.dm_clock(c)-int(Form.ensure(c).get("dm_warmup",{}).get("end",-10000))))
-		warmup.text = localize(ui,"Разминка +%.2f / +2.00 · осталось %d мин · следующий матч","Warm-up +%.2f / +2.00 · %d min left · next match")%[bonus,remaining] if bonus>0.0 else localize(ui,"Разминка до +2.00 · 100 мин · 9–30 мин DM","Warm-up up to +2.00 · 100 min · 9–30 min DM")
+		var remaining := maxi(0,Form.RoundV4.WARMUP_WINDOW-(Form.dm_clock(c)-int(Form.ensure(c).get("dm_warmup",{}).get("end",-10000))))
+		warmup.text = localize(ui,"Разминка +%.2f / +%.2f · осталось %d мин · следующий матч","Warm-up +%.2f / +%.2f · %d min left · next match")%[bonus,Form.RoundV4.WARMUP_MAX,remaining] if bonus>0.0 else localize(ui,"Разминка до +%.2f · %d мин · 9–30 мин DM","Warm-up up to +%.2f · %d min · 9–30 min DM")%[Form.RoundV4.WARMUP_MAX,Form.RoundV4.WARMUP_WINDOW]
 	var gains := root.find_child("DMGains",true,false) as Label
 	var keys := DM.focus(ui.dm_weapon,ui.dm_style)
 	var lines: Array[String] = []

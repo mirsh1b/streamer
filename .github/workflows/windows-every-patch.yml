@@ -91,6 +91,10 @@ jobs:
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
+          # Verify round policy and legacy replay before exporting a release.
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-round-policy" timeout 240s godot --headless --path . --script res://tests/faceit_round_v4_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/round-policy.log"
+          grep -F 'PASS: fair warm-up' "$RUNNER_TEMP/nr-logs/round-policy.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$RUNNER_TEMP/nr-logs/round-policy.log"; then exit 1; fi
           # Fail early on the actual menu / first FACEIT result / exit-save path.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-friend-smoke" timeout 240s godot --headless --path . --script res://tests/friend_playtest_smoke.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/friend-playtest.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' "$RUNNER_TEMP/nr-logs/friend-playtest.log"; then exit 1; fi
