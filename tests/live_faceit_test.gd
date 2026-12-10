@@ -69,6 +69,9 @@ func _initialize() -> void:
 	var legacy_live := Live.new()
 	assert(legacy_live.engine(legacy_game).overtime_rules_version==Live.Simulator.ScoreRules.LEGACY)
 	assert(not legacy_game["lobby"].has("overtime_rules_version"), "Legacy replay must not mutate saved rooms.")
+	var mr12_game: Dictionary = copy.duplicate(true)
+	mr12_game["lobby"]["overtime_rules_version"] = Live.Simulator.ScoreRules.MR12
+	assert(Live.new().engine(mr12_game).overtime_rules_version==Live.Simulator.ScoreRules.MR12)
 	var lobby := World.make_lobby(c, [], "MIRAGE", 22, 999999)
 	assert(not lobby.is_empty())
 	for p in lobby["ours"] + lobby["theirs"]:

@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 
 const Art = preload("res://scripts/visual_assets.gd")
 const UI = preload("res://scripts/interface_ui.gd")
@@ -319,7 +320,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var summary := VBoxContainer.new()
 	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	hero.add_child(summary)
-	_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome,19,tint)
+	_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome+"  ·  "+MatchFormat.label(MatchFormat.version_of(card if not card.is_empty() else entry)),19,tint)
 	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",44,WHITE)
 	score_label.name="ProfileMatchScore"
 	var date_label := _label(ui,summary,_date_line(ui,card,entry),13,MUTED)

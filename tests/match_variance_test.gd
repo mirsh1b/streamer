@@ -69,7 +69,7 @@ func _initialize() -> void:
 				var id := str(p["id"])
 				best_by_id[id] = maxi(int(best_by_id.get(id,0)),k)
 				worst_by_id[id] = mini(int(worst_by_id.get(id,999)),k)
-				if rounds<=24:
+				if rounds<=Sim.ScoreRules.regulation(int(r.get("overtime_rules_version",Sim.ScoreRules.MR12))):
 					low_regular += int(k<=10)
 					high_regular += int(k>=40)
 					max_regular = maxi(max_regular,k)

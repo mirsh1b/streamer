@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
@@ -1328,7 +1329,7 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 	var tone := OpponentReactions.tone(Dialogue.style(id))
 	var compatible := _gap(c,p)<=party_gap(c) or mixed_friend_day(c,s,id)
 	var party_ok: bool = compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
-	var duel_ok: bool = Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=20 and float(stats["kpr"])>=0.95 and int(b["tension"])<75
+	var duel_ok: bool = Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=(25 if MatchFormat.version_of(result)>=MatchFormat.CURRENT else 20) and float(stats["kpr"])>=0.95 and int(b["tension"])<75
 	var duel_chance := 0.22+0.12*tone+minf(0.15,float(target["duels"])*0.025)
 	if Special.is_identity(id):
 		duel_chance=0.68

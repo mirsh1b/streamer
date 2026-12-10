@@ -24,7 +24,9 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var a := int(result.get("our_score",-1))
 	var b := int(result.get("enemy_score",-1))
 	if a<0 or b<0: return {}
-	return {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+	if result.has("overtime_rules_version"): card["overtime_rules_version"] = int(result["overtime_rules_version"])
+	return card
 
 # Keep only one character per real round, not the event ledger.
 static func round_order(result: Dictionary) -> String:
@@ -52,7 +54,7 @@ static func cup_card(cup: Dictionary) -> Array:
 		if maps is Array:
 			for m in maps.slice(0,5):
 				if m is Dictionary and m.has("map") and m.has("a") and m.has("b"):
-					series["maps"].append({"map":str(m["map"]).left(40),"a":int(m["a"]),"b":int(m["b"])})
+					series["maps"].append({"map":str(m["map"]).left(40),"a":int(m["a"]),"b":int(m["b"]),"overtime_rules_version":int(m.get("overtime_rules_version",2))})
 		result.append(series)
 	return result
 

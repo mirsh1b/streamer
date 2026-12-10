@@ -942,6 +942,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			var entry: Dictionary = p.duplicate(true)
 			entry["won"] = bool(result["won"]) == (int(p["team"]) == 0)
 			entry["rounds"] = result["rounds"].size()
+			entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 			entry["day"] = int(career.get("day",1))
 			entry["map"] = str(result.get("map",""))
 			entry["profile_match_id"] = match_id
@@ -1141,6 +1142,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var side := int(entry["team"])
 			entry["won"] = won == (side == 0)
 			entry["rounds"] = rounds
+			entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 			entry["map"] = result["map"]
 			entry["score"] = "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])] if side == 0 else "%d:%d" % [int(result["enemy_score"]), int(result["our_score"])]
 			entry["profile_match_id"] = match_id
@@ -1308,6 +1310,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["map"] = result["map"]
 		entry["day"] = day
 		entry["rounds"] = result["rounds"].size()
+		entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
 		entry["elo_delta"] = int(deltas.get(id,0))
 		entry["profile_match_id"] = match_id

@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const RoundChart = preload("res://scripts/faceit_live_chart.gd")
@@ -310,7 +311,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var final := bool(g.get("finished",false))
 	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
 	var metadata := row(main,6)
-	text(ui,metadata,status+"  ·  "+str(lobby["map"])+"  ·  BO1 / MR12",13,MUTED if final else ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	text(ui,metadata,status+"  ·  "+str(lobby["map"])+"  ·  BO1 / "+MatchFormat.label(MatchFormat.version_of(result)),13,MUTED if final else ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var hint := text(ui,metadata,loc(ui,"Сыграно раундов: %d","Rounds played: %d")%rounds.size(),12,MUTED)
 	hint.autowrap_mode=TextServer.AUTOWRAP_OFF
 	hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL

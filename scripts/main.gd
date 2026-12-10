@@ -47,6 +47,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const MatchIncidents = preload("res://scripts/match_incidents.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -1109,7 +1110,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	map_picker.select(maxi(0,VisualAssets.MAPS.find(selected_map)))
 	map_picker.item_selected.connect(_on_map_selected)
 	map_row.add_child(map_picker)
-	map_row.add_child(_label("EU CENTRAL · MR12 · 5V5",12,MUTED,true))
+	map_row.add_child(_label("EU CENTRAL · "+MatchFormat.label()+" · 5V5",12,MUTED,true))
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
 	find_match_button.name = "FindMatch"
@@ -1991,19 +1992,24 @@ func _confirm_roles() -> void:
 		room_stage = "WARMUP · %ds" % remaining
 		_update_room_score()
 		await _wait_room(1.0)
+	var format_version := MatchFormat.version_of(room_result)
+	var half_rounds := MatchFormat.half(format_version)
+	var regulation := MatchFormat.regulation(format_version)
 	while not room_simulator.finished:
-		if room_round == 12 or (room_round >= 24 and (room_round - 24) % 3 == 0):
-			room_stage = "HALFTIME · SIDE SWITCH" if room_round == 12 else ("OVERTIME · MR3" if room_round == 24 else "OVERTIME · SIDE SWITCH")
+		if room_round == half_rounds or MatchFormat.overtime_reset(room_round,format_version):
+			room_stage = "HALFTIME · SIDE SWITCH" if room_round == half_rounds else ("OVERTIME · MR3" if room_round == regulation else "OVERTIME · SIDE SWITCH")
 			_update_room_score()
 			await _wait_room(BREAK_SECONDS)
-			_advance_clock(5, true)
+			# MR15 uses the same three-minute round slot as background LIVE.
+			# The presentation break does not add a second clock charge.
+			if format_version < MatchFormat.CURRENT: _advance_clock(5, true)
 		room_stage = "LIVE"
 		_update_room_score()
 		await _wait_room(ROUND_SECONDS)
 		room_simulator.play_round(room_tactic, room_buy)
 		if not room_simulator.incident_pending.is_empty():
 			await _resolve_live_incident()
-		_advance_clock(2, true)
+		_advance_clock(MatchFormat.ROUND_MINUTES if format_version >= MatchFormat.CURRENT else 2, true)
 		room_round = room_result["rounds"].size()
 		_update_room_score()
 	_finish_match(room_result)
@@ -2342,7 +2348,7 @@ func _build_live_board(parent: Control) -> void:
 func _build_round_timeline(parent: Control) -> void:
 	var box := _match_panel(parent, "ROUND HISTORY · ORANGE / YOUR TEAM   ·   BLUE / OPPONENT")
 	room_timeline = GridContainer.new()
-	room_timeline.columns = 12
+	room_timeline.columns = MatchFormat.half(MatchFormat.version_of(room_result))
 	room_timeline.add_theme_constant_override("h_separation", 4)
 	room_timeline.add_theme_constant_override("v_separation", 4)
 	box.add_child(room_timeline)
@@ -2357,7 +2363,8 @@ func _refresh_round_timeline() -> void:
 		room_timeline.remove_child(child)
 		child.queue_free()
 	var rounds: Array = room_result.get("rounds", [])
-	var count := maxi(24, ceili(float(room_round)/6.0)*6)
+	var regulation := MatchFormat.regulation(MatchFormat.version_of(room_result))
+	var count := regulation + maxi(0, ceili(float(room_round-regulation)/6.0))*6
 	for i in range(count):
 		var resolved := i < mini(room_round,rounds.size())
 		var entry: Dictionary = rounds[i] if resolved else {}
@@ -2917,8 +2924,7 @@ func _update_room_score() -> void:
 		var hint_side := str(rounds[room_round-1].get("side","")) if match_busy and room_round>0 and room_round<=rounds.size() else ""
 		var upcoming := match_busy and room_simulator!=null and (room_stage.begins_with("HALFTIME") or room_stage.begins_with("OVERTIME"))
 		if upcoming:
-			var next_ct: bool = room_simulator.starts_ct if room_round<12 else not room_simulator.starts_ct
-			if room_round>=24: next_ct = not room_simulator.starts_ct if (room_round-24)%6<3 else room_simulator.starts_ct
+			var next_ct := MatchFormat.ct_side(room_simulator.starts_ct,room_round,room_simulator.overtime_rules_version)
 			hint_side = "CT" if next_ct else "T"
 		var hint := _room_position_hint(hint_side)
 		if upcoming and not hint.is_empty(): hint = ("Следующий раунд · " if ui_language=="ru" else "Next round · ")+hint

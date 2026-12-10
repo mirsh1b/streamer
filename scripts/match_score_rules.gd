@@ -1,16 +1,46 @@
 extends RefCounted
 
 const LEGACY := 1
-const CURRENT := 2
+const MR12 := 2
+const CURRENT := 3
+const ROUND_MINUTES := 3
 
-# MR12 regulation, followed by independent MR3 overtime blocks.
-# Retain the old rule only for replaying already persisted match rooms.
+static func half(version: int = CURRENT) -> int:
+	return 15 if version >= CURRENT else 12
+
+static func regulation(version: int = CURRENT) -> int:
+	return half(version) * 2
+
+static func label(version: int = CURRENT) -> String:
+	return "MR%d" % half(version)
+
+static func version_of(result: Dictionary) -> int:
+	return clampi(int(result.get("overtime_rules_version", MR12)), LEGACY, CURRENT)
+
+static func pistol(index: int, version: int = CURRENT) -> bool:
+	return index == 0 or index == half(version)
+
+static func overtime_reset(index: int, version: int = CURRENT) -> bool:
+	var limit := regulation(version)
+	return index >= limit and (index - limit) % 3 == 0
+
+static func ct_side(starts_ct: bool, index: int, version: int = CURRENT) -> bool:
+	if index < regulation(version):
+		return starts_ct if index < half(version) else not starts_ct
+	return not starts_ct if (index - regulation(version)) % 6 < 3 else starts_ct
+
+static func match_point(ours: int, rival: int, version: int = CURRENT) -> bool:
+	if rival <= ours: return false
+	if version < CURRENT: return rival >= 12
+	var h := half(version)
+	if ours < h: return rival >= h
+	return rival >= h + 3 * floori(float(ours - h) / 3.0) + 3
+
 static func finished(a: int, b: int, version: int = CURRENT) -> bool:
 	var high := maxi(a, b)
 	var low := mini(a, b)
-	if low < 12:
-		return high >= 13
-	if version == LEGACY:
-		return high >= 16 and high - low >= 2
-	var overtime_base := 12 + 3 * floori(float(low - 12) / 3.0)
+	var h := half(version)
+	if low < h: return high >= h + 1
+	if version == LEGACY: return high >= 16 and high - low >= 2
+	var overtime_base := h + 3 * floori(float(low - h) / 3.0)
 	return high >= overtime_base + 4

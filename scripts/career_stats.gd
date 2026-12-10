@@ -1,5 +1,6 @@
 extends RefCounted
 const RatingModel = preload("res://scripts/match_rating.gd")
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -21,6 +22,12 @@ static func safe_stats(value: Variant) -> Dictionary:
 	var bucket: Dictionary = value.duplicate() if value is Dictionary else {}
 	Schema.fill(bucket,empty_stats())
 	return bucket
+
+static func format_records(bucket: Dictionary) -> Dictionary:
+	# Before the first MR15 map, existing aggregate records belong to MR12.
+	if bucket.get("format_records") is Dictionary:
+		return bucket["format_records"]
+	return {"MR12":{"matches":int(bucket.get("matches",0)),"best_kills":int(bucket.get("best_kills",0)),"best_rating":float(bucket.get("best_rating",0.0))}}
 
 static func ratio(n: float, d: float) -> String:
 	return "%.2f" % (n / d) if d > 0 else "—"
@@ -105,11 +112,19 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	var map_data: Dictionary = maps.get(map_name, {}) if maps.get(map_name,{}) is Dictionary else {}
 	Schema.fill(map_data,empty_stats())
 	for bucket in [totals, map_data]:
+		var records := format_records(bucket)
+		var format := MatchFormat.label(MatchFormat.version_of(result))
+		var record: Dictionary = records.get(format,{"matches":0,"best_kills":0,"best_rating":0.0})
+		record["matches"] = int(record.get("matches",0))+1
+		record["best_kills"] = maxi(int(record.get("best_kills",0)),int(personal["kills"]))
+		record["best_rating"] = maxf(float(record.get("best_rating",0.0)),float(personal["rating"]))
+		records[format] = record
+		bucket["format_records"] = records
 		bucket["matches"] += 1
 		bucket["wins"] += int(bool(result["won"]))
 		bucket["rounds"] += result["rounds"].size()
 		bucket["round_wins"] += int(result["our_score"])
-		bucket["overtimes"] += int(result["rounds"].size() > 24)
+		bucket["overtimes"] += int(result["rounds"].size() > MatchFormat.regulation(MatchFormat.version_of(result)))
 		bucket["mvps"] += int(int(result.get("mvp_index", -1)) == 0)
 		for key in ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]:
 			bucket[key] += int(personal[key])

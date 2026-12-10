@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Calibrated against complete MR12 matches. Preserve component weights and
+# Per-round model shared by MR12 and MR15. Preserve component weights and
 # relative performances; do not normalize each lobby to a forced average.
 static func calculate(kills: float, deaths: float, assists: float, kast_fraction: float, rounds: float) -> float:
 	if rounds <= 0.0:

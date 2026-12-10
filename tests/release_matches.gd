@@ -33,15 +33,18 @@ func _initialize() -> void:
 		var a := int(r["our_score"])
 		var b := int(r["enemy_score"])
 		var rounds: Array = r["rounds"]
-		if a == b or maxi(a,b) < 13 or rounds.size() != a+b or rounds.size() > 220 or bool(r["won"]) != (a>b):
+		var version := Sim.ScoreRules.version_of(r)
+		var regulation := Sim.ScoreRules.regulation(version)
+		var half := Sim.ScoreRules.half(version)
+		if a == b or not Sim.ScoreRules.finished(a,b,version) or rounds.size() != a+b or bool(r["won"]) != (a>b):
 			push_error("Invalid match at seed %d: %d:%d" % [seed_value,a,b])
 			quit(1)
 			return
-		if rounds.size() <= 24 and maxi(a,b) != 13:
+		if rounds.size() <= regulation and maxi(a,b) != half+1:
 			push_error("Regulation scoring error")
 			quit(1)
 			return
-		if rounds.size() > 24 and (int(rounds[23]["our_score"]) != 12 or int(rounds[23]["enemy_score"]) != 12 or absi(a-b) < 2):
+		if rounds.size() > regulation and (int(rounds[regulation-1]["our_score"]) != half or int(rounds[regulation-1]["enemy_score"]) != half):
 			push_error("Overtime scoring error")
 			quit(1)
 			return
@@ -74,6 +77,10 @@ func _initialize() -> void:
 		var sum_a := 0
 		var sum_b := 0
 		for row in rounds:
+			if Sim.ScoreRules.finished(int(row["our_score"]),int(row["enemy_score"]),version) != (int(row["number"]) == rounds.size()):
+				push_error("Premature or delayed finish")
+				quit(1)
+				return
 			sum_a += int(row["our_kills"])
 			sum_b += int(row["enemy_kills"])
 		if sum_a!=kills[0] or sum_b!=kills[1]:

@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 
 const VARIANTS := 1536
 const OPENINGS = [[["Хорошая игра.","Респект за катку.","Слушай, круто сыграл.","Вот это матч.","Красиво было.","Давно такого не видел.","Отличная работа.","Привет, после катки."],["Good game.","Respect for that match.","Hey, great game.","What a match.","Nicely done.","Haven't seen that in a while.","Great work.","Hey, about that game."]],[["Ладно, признаю.","Нормально так.","Сильная катка.","Хороший уровень.","Есть за что уважать.","Интересно получилось.","Ну, сыграл ты мощно.","По делу скажу."],["Alright, I'll admit it.","Not bad at all.","Strong game.","Good level.","Credit where it's due.","That was interesting.","You played well.","Straight to the point."]],[["Ну ты и жёсткий.","Серьёзно, что за форма?","Ладно, засчитано.","Ого, разошёлся.","Неплохо, чемпион.","Ну ничего себе.","Сегодня твой день, да?","Ха, мощно."],["You're a menace.","Seriously, what's that form?","Fine, I'll give you that.","Wow, you went off.","Not bad, champ.","Well, damn.","Your day today, huh?","Ha, impressive."]]]
@@ -30,7 +31,10 @@ static func standout(result: Dictionary) -> Dictionary:
 	var deaths := int(row.get("deaths",0))
 	var rating := float(result.get("player_rating",row.get("rating",1.0)))
 	var kpr := float(kills)/rounds
-	var strong := rating>=1.35 and kills>=16 and kpr>=0.85
-	var exceptional := rating>=1.55 and kills>=20 and kpr>=1.0
+	# Preserve the rarity of social offers across longer regulation formats.
+	# This scales eligibility only, never actual kills or rating.
+	var mr15 := MatchFormat.version_of(result)>=MatchFormat.CURRENT
+	var strong := rating>=1.35 and kills>=(20 if mr15 else 16) and kpr>=0.85
+	var exceptional := rating>=1.55 and kills>=(25 if mr15 else 20) and kpr>=1.0
 	if not strong: return {}
 	return {"kills":kills,"deaths":deaths,"rating":rating,"kpr":kpr,"exceptional":exceptional}

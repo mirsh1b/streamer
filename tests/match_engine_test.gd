@@ -8,17 +8,26 @@ const ScoreRules = preload("res://scripts/match_score_rules.gd")
 
 func _initialize() -> void:
 	# Each tied MR3 block starts a new target, not a generic win-by-two.
-	assert(ScoreRules.finished(13,11) and not ScoreRules.finished(12,12))
-	assert(not ScoreRules.finished(17,15) and not ScoreRules.finished(18,16))
-	assert(ScoreRules.finished(19,15) and ScoreRules.finished(17,19))
+	assert(ScoreRules.finished(13,11,ScoreRules.MR12) and not ScoreRules.finished(12,12,ScoreRules.MR12))
+	assert(not ScoreRules.finished(17,15,ScoreRules.MR12) and not ScoreRules.finished(18,16,ScoreRules.MR12))
+	assert(ScoreRules.finished(19,15,ScoreRules.MR12) and ScoreRules.finished(17,19,ScoreRules.MR12))
 	assert(ScoreRules.finished(17,15,ScoreRules.LEGACY))
-	for base in range(12,208,3):
-		for offset in range(4):
-			assert(not ScoreRules.finished(base+3,base+offset))
-			assert(not ScoreRules.finished(base+offset,base+3))
-		for offset in range(3):
-			assert(ScoreRules.finished(base+4,base+offset))
-			assert(ScoreRules.finished(base+offset,base+4))
+	assert(ScoreRules.finished(16,14) and not ScoreRules.finished(15,15))
+	assert(not ScoreRules.finished(20,18) and ScoreRules.finished(22,20))
+	assert(ScoreRules.match_point(14,15) and not ScoreRules.match_point(15,17) and ScoreRules.match_point(16,18))
+	for version in [ScoreRules.MR12,ScoreRules.CURRENT]:
+		var half := ScoreRules.half(version)
+		for base in range(half,400,3):
+			for offset in range(4):
+				assert(not ScoreRules.finished(base+3,base+offset,version))
+				assert(not ScoreRules.finished(base+offset,base+3,version))
+			for offset in range(3):
+				assert(ScoreRules.finished(base+4,base+offset,version))
+				assert(ScoreRules.finished(base+offset,base+4,version))
+		for i in range(400):
+			assert(ScoreRules.ct_side(true,i,version)!=ScoreRules.ct_side(false,i,version))
+			assert(ScoreRules.pistol(i,version)==(i==0 or i==half))
+			assert(ScoreRules.overtime_reset(i,version)==(i>=2*half and (i-2*half)%3==0))
 	var career := GameData.fresh_career()
 	var simulator := MatchSimulator.new()
 	var rounds_checked := 0
@@ -27,7 +36,8 @@ func _initialize() -> void:
 	for seed_value in range(1, 121):
 		var result := simulator.simulate_match(career, "MIRAGE", seed_value)
 		assert(result["engine_version"] == 2)
-		if result["rounds"].size() > 24:
+		assert(result["overtime_rules_version"] == ScoreRules.CURRENT)
+		if result["rounds"].size() > ScoreRules.regulation():
 			overtime += 1
 		var board: Array = result["scoreboard"]
 		var totals: Array[Dictionary] = []
@@ -36,6 +46,7 @@ func _initialize() -> void:
 		var prior: Array[int] = [0, 0]
 		for entry in result["rounds"]:
 			var n := int(entry["number"])
+			assert(str(entry["side"]) == ("CT" if ScoreRules.ct_side(simulator.starts_ct,n-1) else "T"))
 			var alive: Array[bool] = [true, true, true, true, true, true, true, true, true, true]
 			var planted := false
 			var objective_ended := false
@@ -45,9 +56,9 @@ func _initialize() -> void:
 				assert(int(purchase["cash_before"]) - int(purchase["spent"]) == int(purchase["cash_after_buy"]))
 				assert(int(purchase["cash_after_buy"]) >= 0 and int(purchase["cash_end"]) <= 16000)
 				assert(int(purchase["utility"]) <= (3 if board[int(purchase["player"])]["role"]=="SUPPORT" else 2))
-				if n == 1 or n == 13:
+				if ScoreRules.pistol(n-1):
 					assert(int(purchase["cash_before"]) == 800 and purchase["weapon"] == "PISTOL")
-				if n >= 25 and (n - 25) % 3 == 0:
+				if ScoreRules.overtime_reset(n-1):
 					assert(int(purchase["cash_before"]) == 10000)
 			for event in entry["events"]:
 				var kind := str(event["type"])

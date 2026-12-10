@@ -224,6 +224,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	starts_ct = rng.randf() >= 0.5
 	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board}
 	result["round_balance_model"] = round_balance_model
+	result["overtime_rules_version"] = overtime_rules_version
 	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
@@ -267,7 +268,7 @@ func _auto_plan(side: int, pistol: bool) -> String:
 	if int(budget["ready"]) >= 3:
 		return "FULL"
 	var rival := 1 - side
-	if score[rival] >= 12 and score[rival] > score[side]:
+	if ScoreRules.match_point(score[side],score[rival],overtime_rules_version):
 		return "FORCE"
 	if int(budget["carried"]) >= 2 and int(budget["cash"]) >= 11000:
 		return "FORCE"
@@ -277,9 +278,9 @@ func economy_preview(side: int, requested: String = "AUTO") -> Dictionary:
 	if players.size() != 10 or finished:
 		return {}
 	var index: int = result["rounds"].size()
-	if index == 0 or index == 12:
+	if ScoreRules.pistol(index,overtime_rules_version):
 		return {"cash": 4000, "ready": 0, "carried": 0, "plan": "SAVE" if requested == "SAVE" else "PISTOL", "reset": true}
-	if index >= 24 and (index - 24) % 3 == 0:
+	if ScoreRules.overtime_reset(index,overtime_rules_version):
 		return {"cash": 50000, "ready": 5, "carried": 0, "plan": "FULL" if requested == "AUTO" else requested, "reset": true}
 	var budget := _team_budget(side)
 	budget["plan"] = _auto_plan(side, false) if requested == "AUTO" else requested
@@ -523,22 +524,21 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	if not BUY_MODES.has(buy_mode):
 		buy_mode = "AUTO"
 	var index: int = result["rounds"].size()
-	var our_ct := starts_ct if index < 12 else not starts_ct
-	if index >= 24:
-		our_ct = not starts_ct if (index - 24) % 6 < 3 else starts_ct
+	var our_ct := ScoreRules.ct_side(starts_ct,index,overtime_rules_version)
 	var ct_team := 0 if our_ct else 1
 	var t_team := 1 - ct_team
-	var pistol := index == 0 or index == 12
+	var pistol := ScoreRules.pistol(index,overtime_rules_version)
 	if pistol:
 		_reset_economy(800)
-	elif index >= 24 and (index - 24) % 3 == 0:
+	elif ScoreRules.overtime_reset(index,overtime_rules_version):
 		_reset_economy(10000)
 	var enemy_tactic: String = CSMeta.pick_tactic(meta_snapshot,rng)
 	var plans: Array[String] = [_auto_plan(0, pistol) if buy_mode == "AUTO" else buy_mode, _auto_plan(1, pistol)]
 	if pistol and buy_mode != "SAVE":
 		plans[0] = "PISTOL"
 	var budgets: Array = [_team_budget(0), _team_budget(1)]
-	var emergency := index >= MAX_REGULAR_OVERTIME_INDEX
+	# Only legacy replay retains the historical forced decider. MR15 always plays real rounds.
+	var emergency := overtime_rules_version < ScoreRules.CURRENT and index >= MAX_REGULAR_OVERTIME_INDEX
 	if emergency and decider_team < 0:
 		decider_team = 0 if our_elo >= enemy_elo else 1
 	var buys: Array = []

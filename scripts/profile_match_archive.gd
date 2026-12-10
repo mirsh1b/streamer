@@ -104,6 +104,7 @@ static func _prehistory(c: Dictionary,id: String) -> Dictionary:
 	var card := Snapshot.match_card({"map":game.get("map",""),"our_score":game.get("a",-1),"enemy_score":game.get("b",-1),"scoreboard":rows})
 	if not card.is_empty():
 		card["day"] = game.get("day",0)
+		if game.has("overtime_rules_version"): card["overtime_rules_version"] = int(game["overtime_rules_version"])
 		var order := Snapshot.round_order({"round_order":game.get("round_order",""),"our_score":card["our_score"],"enemy_score":card["enemy_score"]})
 		if not order.is_empty(): card["round_order"]=order
 	return card
