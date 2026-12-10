@@ -174,27 +174,14 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	VisualKit.metric(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
 	VisualKit.metric(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
 	VisualKit.metric(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
-	var gauges := VBoxContainer.new()
-	gauges.name="ProfileConditionRows"
-	gauges.add_theme_constant_override("separation",3)
+	var gauges := HBoxContainer.new()
+	gauges.add_theme_constant_override("separation",4)
 	performance.add_child(gauges)
 	var freshness := Form.freshness(condition)
 	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕНН."),float(condition["confidence"]),color(float(condition["confidence"]))]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",8)
-		gauges.add_child(row)
-		var caption := label(ui,row,str(item[0]),12,MUTED)
-		caption.custom_minimum_size.x=96
-		var value:=clampf(float(item[1]),0.0,100.0)
-		var tint: Color=item[2]
-		var bar: ProgressBar=ui._progress(value,tint)
-		bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		bar.custom_minimum_size.y=7
-		row.add_child(bar)
-		var number:=label(ui,row,"%d%%"%roundi(value),12,WHITE,true)
-		number.custom_minimum_size.x=38
-		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var gauge := Graph.new()
+		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
+		gauges.add_child(gauge)
 	label(ui,performance,localized_text(ui,"Freshness = 100 − fatigue. Sleep restores it.","Свежесть = 100 − усталость. Сон восстанавливает её."),11,MUTED)
 	CharacterLinks.faceit_button(ui,performance,p)
 
