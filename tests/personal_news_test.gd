@@ -85,11 +85,11 @@ func _run() -> void:
 	await process_frame
 	var layout := body.find_child("NewsroomLayout",true,false)
 	assert(layout is HBoxContainer)
-	var buttons := body.find_children("NewsSelect*","Button",true,false)
-	assert(not buttons.is_empty())
-	if buttons.size()>1:
-		var first_button := buttons[0] as Button
-		var second_button := buttons[1] as Button
+	var selection_buttons := body.find_children("NewsSelect*","Button",true,false)
+	assert(not selection_buttons.is_empty())
+	if selection_buttons.size()>1:
+		var first_button := selection_buttons[0] as Button
+		var second_button := selection_buttons[1] as Button
 		second_button.pressed.emit()
 		await process_frame
 		assert(body.find_child("NewsroomLayout",true,false)==layout,"Selection must retain the feed controls")
