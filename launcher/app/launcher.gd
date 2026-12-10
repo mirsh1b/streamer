@@ -367,47 +367,47 @@ func build() -> void:
 	repair.name = "Repair"
 	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4)).name = "Settings"
 	button("▤  История патчей",Rect2(902,483,188,49),show_tab.bind(1)).name = "PatchHistory"
-	panel(Rect2(40,562,1065,124),"121216")
-	label("Установлена",Rect2(64,570,143,36),17,MUTED)
-	installed_label = label("Не установлена",Rect2(217,568,300,38),14,WHITE,true)
+	panel(Rect2(40,553,1065,140),"121216")
+	label("Установлена",Rect2(64,560,143,40),17,MUTED)
+	installed_label = label("Не установлена",Rect2(217,560,300,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
-	label("Доступна",Rect2(64,608,143,36),17,MUTED)
-	available_label = label("—",Rect2(217,606,300,38),14,ORANGE,true)
+	label("Доступна",Rect2(64,607,143,40),17,MUTED)
+	available_label = label("—",Rect2(217,607,300,40),14,ORANGE,true)
 	available_label.name = "AvailableGameBuild"
 	for build_label in [installed_label,available_label]:
 		build_label.clip_text=true
 		build_label.add_theme_constant_override("line_spacing",0)
-	check_button = button("Проверить обновления",Rect2(64,646,220,30),check_remote)
+	check_button = button("Проверить обновления",Rect2(64,654,220,30),check_remote)
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
-	discard_patch = button("Выбрать новый патч",Rect2(293,646,220,30),discard_pending)
+	discard_patch = button("Выбрать новый патч",Rect2(293,654,220,30),discard_pending)
 	discard_patch.name = "DiscardPatch"
 	discard_patch.add_theme_font_size_override("font_size",14)
-	status = label("Готов к проверке",Rect2(526,574,568,32),17,WHITE,true)
+	status = label("Готов к проверке",Rect2(526,565,568,32),17,WHITE,true)
 	progress = ProgressBar.new()
-	progress.position = Vector2(526,616)
+	progress.position = Vector2(526,612)
 	progress.size = Vector2(488,15)
 	progress.show_percentage = false
 	progress.add_theme_stylebox_override("background",style(Color("29292d"),Color("29292d"),8))
 	progress.add_theme_stylebox_override("fill",style(ORANGE,ORANGE,8))
 	add_child(progress)
-	percent = label("0%",Rect2(1034,604,70,37),22,WHITE,true)
-	details = label("Сборки из GitHub Releases",Rect2(526,641,280,30),14,MUTED)
+	percent = label("0%",Rect2(1034,600,70,37),22,WHITE,true)
+	details = label("Сборки из GitHub Releases",Rect2(526,654,280,30),14,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
-	recovery_button = button("Папка игры",Rect2(812,646,180,30),launch_recovery)
+	recovery_button = button("Папка игры",Rect2(812,654,180,30),launch_recovery)
 	recovery_button.name = "LaunchRecovery"
 	recovery_button.add_theme_font_size_override("font_size",14)
-	var logs := button("Логи",Rect2(1002,646,92,30),show_download_log)
+	var logs := button("Логи",Rect2(1002,654,92,30),show_download_log)
 	logs.name = "DownloadLogs"
 	logs.add_theme_font_size_override("font_size",14)
 	logs.tooltip_text = "Причины ошибок загрузки и копирование диагностики"
-	panel(Rect2(40,693,1065,78),"111917","294337")
-	label("▣  Сервис обновлений",Rect2(64,702,310,30),20,WHITE,true)
-	connection = label("● Не проверен",Rect2(117,732,280,26),17,MUTED,true)
-	label("Локальные сохранения",Rect2(420,705,290,27),17,MUTED)
-	label("● Отдельно от установки",Rect2(420,733,300,25),17,GREEN)
-	label("Канал обновлений",Rect2(815,705,245,27),17,MUTED)
-	label("● Stable",Rect2(815,733,200,25),17,GREEN)
+	panel(Rect2(40,700,1065,78),"111917","294337")
+	label("▣  Сервис обновлений",Rect2(64,709,310,30),20,WHITE,true)
+	connection = label("● Не проверен",Rect2(117,739,280,26),17,MUTED,true)
+	label("Локальные сохранения",Rect2(420,712,290,27),17,MUTED)
+	label("● Отдельно от установки",Rect2(420,740,300,25),17,GREEN)
+	label("Канал обновлений",Rect2(815,712,245,27),17,MUTED)
+	label("● Stable",Rect2(815,740,200,25),17,GREEN)
 	panel(Rect2(40,786,1065,83),"181416","42251b")
 	label("ВРЕМЯ В ИГРЕ",Rect2(64,797,230,25),14,MUTED,true)
 	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)

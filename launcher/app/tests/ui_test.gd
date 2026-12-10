@@ -282,6 +282,23 @@ func run() -> void:
 	assert(app.installed_label.text=="EXE №259 · Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="EXE №260 · Stable №521\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Коммит: "+"b".repeat(40)))
 	assert(app.available_label.get_theme_color("font_color")==Color("ff5700"))
+	# Both version captions contain two lines. Keep their full rendered
+	# bounds separate from each other and the update controls.
+	for resolution in [Vector2i(1648,928),Vector2i(1280,721),Vector2i(960,540)]:
+		root.size=resolution
+		for frame in range(4): await process_frame
+		var installed_rect: Rect2=app.installed_label.get_global_rect()
+		var available_rect: Rect2=app.available_label.get_global_rect()
+		assert(app.installed_label.size.y>=app.installed_label.get_minimum_size().y)
+		assert(app.available_label.size.y>=app.available_label.get_minimum_size().y)
+		assert(available_rect.position.y-installed_rect.end.y>=6.0,"Build captions overlap")
+		assert(app.check_button.get_global_rect().position.y-available_rect.end.y>=6.0,"Update button overlaps build caption")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			assert(root.get_texture().get_image().save_png("user://build-spacing-%d.png"%resolution.x)==OK)
+	root.size=Vector2i(1648,928)
+	for frame in range(4): await process_frame
+	print("PASS: separate two-line build captions at 1648, 1280 and 960 widths")
 	var before_launches: int = app.launched.size()
 	await click("Play")
 	assert(app.local["commit"]=="a".repeat(40) and app.launched.size()==before_launches+1,"Play must not install a pending patch")
