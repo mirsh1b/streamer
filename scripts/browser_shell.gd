@@ -275,7 +275,7 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 # Site tabs own global navigation; the sidebar contains only local pages.
 static func local_pages(page: String) -> Array:
 	match str(ROUTES.get(page,"home")):
-		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"]
+		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"]
 		"team": return ["CAREER","ROSTER"]
 		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON"]
@@ -293,16 +293,19 @@ func _ensure(site: String) -> void:
 		state["tabs"][site] = {"history":[_default(site)],"index":0}
 		state["order"].append(site)
 
-# Keep a contiguous window containing the active site, without deleting hidden histories.
+# Four stable slots plus a fifth slot for an active overflow site.
 func visible_sites() -> Array:
 	var order: Array = state["order"]
-	var active_index := order.find(state["active"])
-	var start := clampi(active_index-MAX_VISIBLE_TABS+1,0,maxi(0,order.size()-MAX_VISIBLE_TABS))
-	var selected: Array = state.get("pinned",[]).duplicate()
+	var selected: Array = state.get("pinned", []).duplicate()
+	for id in order:
+		if selected.size() >= MAX_VISIBLE_TABS - 1: break
+		if not selected.has(id): selected.append(id)
+	selected = order.filter(func(id): return selected.has(id))
 	if not selected.has(state["active"]): selected.append(state["active"])
-	for id in order.slice(start,start+MAX_VISIBLE_TABS):
-		if selected.size()<MAX_VISIBLE_TABS and not selected.has(id): selected.append(id)
-	return order.filter(func(id): return selected.has(id))
+	for id in order:
+		if selected.size() >= MAX_VISIBLE_TABS: break
+		if not selected.has(id): selected.append(id)
+	return selected
 
 static func _clean_pins(raw: Variant, opened: Dictionary) -> Array:
 	var pins: Array = []
@@ -751,7 +754,7 @@ func _update(force: bool = false) -> void:
 			hidden_menu.add_item(tr_ui("Управление вкладками…","Manage tabs…"),MANAGE_TABS_ID)
 		overflow.visible = not _overflow_sites.is_empty()
 		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
-		skin_shortcut.visible = not visible_order.has("skins")
+		skin_shortcut.visible = not state["tabs"].has("skins")
 		for id in visible_order:
 			var tab_row := HBoxContainer.new()
 			tab_row.add_theme_constant_override("separation",0)
@@ -760,7 +763,9 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(74,34)
+			button.custom_minimum_size = Vector2(174,34)
+			button.clip_text = true
+			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else Art.nav_icon(str(SITES[id][0]))
 			button.add_theme_constant_override("icon_max_width",30 if id=="home" else 16)
 			if site==id:
@@ -771,7 +776,7 @@ func _update(force: bool = false) -> void:
 				button.add_theme_color_override("font_color",accent)
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
-			if id!="home" and site==id:
+			if id!="home":
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
 				close.custom_minimum_size = Vector2(24,34)
 				close.name = "BrowserClose_"+str(id)

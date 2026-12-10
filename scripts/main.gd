@@ -359,10 +359,15 @@ func _build_shell() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
+	var workspace := VBoxContainer.new()
+	workspace.name = "CareerWorkspace"
+	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	workspace.add_theme_constant_override("separation", 0)
+	add_child(workspace)
 	var shell := HBoxContainer.new()
-	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_theme_constant_override("separation", 0)
-	add_child(shell)
+	workspace.add_child(shell)
 
 	var sidebar := PanelContainer.new()
 	shell_sidebar = sidebar
@@ -455,7 +460,8 @@ func _build_shell() -> void:
 	main_column.add_theme_constant_override("separation", 0)
 	shell.add_child(main_column)
 	browser_shell = BrowserShell.new()
-	main_column.add_child(browser_shell)
+	workspace.add_child(browser_shell)
+	workspace.move_child(browser_shell, 0)
 	browser_shell.setup(self,browser_state)
 
 	var topbar := PanelContainer.new()
@@ -492,7 +498,8 @@ func _build_shell() -> void:
 	var time_panel := PanelContainer.new()
 	time_panel.name = "GlobalTimeControls"
 	time_panel.add_theme_stylebox_override("panel", _make_style(Color("#14191f"), Color("#354553"), 0))
-	main_column.add_child(time_panel)
+	workspace.add_child(time_panel)
+	workspace.move_child(time_panel, 1)
 	var time_margin := MarginContainer.new()
 	time_margin.add_theme_constant_override("margin_left", 12)
 	time_margin.add_theme_constant_override("margin_right", 12)
@@ -3584,7 +3591,7 @@ func _set_ui_preferences(language: String, scale: float, animations: bool, persi
 	get_window().content_scale_factor = ui_scale
 	# Keep match/dialog state; only replace the two shell controls.
 	for child in get_children():
-		if child is HBoxContainer or child is ColorRect:
+		if child.name == "CareerWorkspace" or child is HBoxContainer or child is ColorRect:
 			remove_child(child)
 			child.queue_free()
 	nav_buttons.clear()

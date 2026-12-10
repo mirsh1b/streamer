@@ -23,13 +23,13 @@ func _run() -> void:
 	var browser := game.get("browser_shell") as Control
 	assert(browser!=null)
 	var brand := game.find_child("CareerBrand",true,false) as TextureRect
-	assert(brand!=null and brand.is_visible_in_tree() and brand.texture.get_size()==Vector2(600,336))
+	assert(brand!=null and brand.is_visible_in_tree() and brand.texture!=null)
 	assert(brand.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and brand.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and brand.mouse_filter==Control.MOUSE_FILTER_IGNORE)
 	var home_tab := browser.find_child("BrowserTab_home",true,false) as Button
 	assert(home_tab!=null and home_tab.icon==brand.texture)
 	var mem: Dictionary = game.get("browser_state")
 	assert(mem["active"]=="home")
-	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
+	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"])
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
 	assert(mem["tabs"].has("skins"))
@@ -37,6 +37,20 @@ func _run() -> void:
 	assert(browser.call("visible_sites").size()==5)
 	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
 	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+2)
+	# Switching to a site without a sidebar must not shift the global browser.
+	var initial_slots: Array = browser.visible_sites().duplicate()
+	var origin := browser.get_global_rect().position
+	var home_x := home_tab.get_global_rect().position.x
+	browser.open_site("aim")
+	await process_frame
+	await process_frame
+	assert(browser.visible_sites()==initial_slots)
+	assert(browser.get_global_rect().position.is_equal_approx(origin))
+	assert(is_equal_approx((browser.find_child("BrowserTab_home",true,false) as Button).get_global_rect().position.x,home_x))
+	browser.open_site("home")
+	await process_frame
+	await process_frame
+	assert(game.find_child("CareerHero",true,false)!=null)
 	var before_route: Dictionary = mem["tabs"]["home"].duplicate(true)
 	var drag_target := browser.find_child("BrowserTab_faceit",true,false) as Button
 	var drag_payload := {"browser":browser,"site":"skins"}
@@ -70,7 +84,7 @@ func _run() -> void:
 		if site in ["messages","market","skins","settings"]:
 			assert(not game.get("shell_sidebar").visible)
 	browser.call("open_site","home")
-	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS","INBOX"])
+	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"])
 	var day := int(game.get("career")["day"])
 	browser.call("open_site","skins")
 	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))

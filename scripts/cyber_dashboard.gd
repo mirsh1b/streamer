@@ -22,7 +22,7 @@ static func overview(ui) -> void:
 	var c: Dictionary = ui.career
 	var root: Control = ui.page_container
 	var width := Design.width(ui)
-	Design.header(ui, root, "From faceit to legend / %s %02d" % [ui._t("SEASON"),Rules.season_number(c)], "OVERVIEW", "")
+	career_hero(ui, root)
 	var tabs := TabContainer.new()
 	tabs.name = "CyberOverview"
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -40,6 +40,7 @@ static func overview(ui) -> void:
 	var pair := Design.row(pages[0], wide)
 	identity(ui, pair)
 	today(ui, pair)
+	career_snapshot(ui, pages[0], wide)
 	var analytics := Design.row(pages[3], wide)
 	phase(ui, analytics)
 	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
@@ -65,6 +66,65 @@ static func overview(ui) -> void:
 	# can leave a stale scroll range even when the new content already fits.
 	tabs.minimum_size_changed.connect(scroll.queue_sort)
 	scroll.queue_sort.call_deferred()
+
+static func career_hero(ui, root: Control) -> void:
+	var frame := PanelContainer.new()
+	frame.name = "CareerHero"
+	frame.custom_minimum_size.y = 142 if ui.get_viewport_rect().size.y >= 820 else 86
+	frame.add_theme_stylebox_override("panel", Design.panel(Design.RED, true))
+	root.add_child(frame)
+	var art := TextureRect.new()
+	art.texture = preload("res://assets/career_room.webp")
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var art_row := HBoxContainer.new()
+	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_row.add_theme_constant_override("separation", 0)
+	frame.add_child(art_row)
+	var empty := Control.new()
+	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	empty.size_flags_stretch_ratio = 0.75
+	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_row.add_child(empty)
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art_row.add_child(art)
+	var margin := MarginContainer.new()
+	for edge in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, 10)
+	frame.add_child(margin)
+	var text := VBoxContainer.new()
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.add_theme_constant_override("separation", 5)
+	margin.add_child(text)
+	var ru: bool = ui.ui_language == "ru"
+	text.add_child(ui._label("FROM FACEIT TO LEGEND   /   %s %02d" % [ui._t("SEASON"), Rules.season_number(ui.career)], 12, Design.CYAN, true))
+	text.add_child(ui._label("Центр карьеры" if ru else "Career headquarters", 30, Design.WHITE, true))
+	var subtitle: Label = ui._label("Твой путь от новичка до легенды" if ru else "Your road from rookie to legend", 14, Design.MUTED, false)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(subtitle)
+
+static func career_snapshot(ui, parent: Control, wide: bool) -> void:
+	var c: Dictionary = ui.career
+	var ru: bool = ui.ui_language == "ru"
+	var row := Design.row(parent, wide)
+	var form := Design.accent_card(ui, row, "FORM" if not ru else "ФОРМА И МОТИВАЦИЯ", "", Design.VIOLET)
+	var f := FormModel.ensure(c)
+	var d := DynamicCareer.state(c)
+	Design.meter(ui, form, "FORM", float(f["form"]), Design.VIOLET)
+	Design.meter(ui, form, "MOTIVATION", float(d["motivation"]), Design.PINK)
+	Design.meter(ui, form, "CONFIDENCE", float(f["confidence"]), Design.CYAN)
+	var progress := Design.accent_card(ui, row, "ELO PROGRESSION", "", Design.GOLD)
+	var values := Design.row(progress, true)
+	Design.metric(ui, values, "ELO", str(int(c.get("elo", 650))), Design.GOLD)
+	var totals := Stats.safe_stats(c.get("stats_totals", {}))
+	Design.metric(ui, values, "MATCHES", str(int(totals["matches"])))
+	Design.metric(ui, values, "WIN RATE", Stats.percent(float(totals["wins"]), float(totals["matches"])), Design.GREEN)
+	if ui.get_viewport_rect().size.y >= 820:
+		var graph := Graph.new()
+		graph.language = str(ui.ui_language)
+		progress.add_child(graph)
+		graph.set_values(c.get("match_archive", []))
 
 static func identity(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
@@ -135,7 +195,6 @@ static func today(ui, parent: Control) -> void:
 	var buttons := HFlowContainer.new()
 	card.add_child(buttons)
 	jump(ui,buttons,"TRAINING","TRAINING")
-	jump(ui,buttons,"FACEIT","FACEIT")
 	jump(ui,buttons,"OPEN CALENDAR","CALENDAR",true)
 	var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),false)
 	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
