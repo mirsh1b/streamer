@@ -4,7 +4,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 func _initialize() -> void:
 	var hashes := {}
 	for id in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
-		var path := "res://assets/characters/"+id+".webp"
+		var path: String = "res://assets/characters/"+id+".webp"
 		var expected := load(path) as Texture2D
 		assert(expected!=null and expected.get_size()==Vector2(320,320))
 		var actual := Art.avatar(id)

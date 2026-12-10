@@ -1,4 +1,6 @@
 name: Windows launcher
+# Identify the exact source snapshot in the Actions queue.
+run-name: Windows launcher / ${{ github.sha }}
 on:
   push:
     branches: [main]
