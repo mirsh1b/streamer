@@ -8,7 +8,7 @@ const CYAN := Color("#55d8e8")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
-const Charts = preload("res://scripts/profile_charts.gd")
+const Insights = preload("res://scripts/faceit_profile_insights.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
@@ -92,8 +92,10 @@ static func panel(ui,parent: Control,title: String="",accent: Color=Color("#343b
 
 static func metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE,percentage: float=-1.0) -> void:
 	var tile:=panel(ui,parent,"",Color("#3c4a55") if tint==CYAN else Color("#303842"))
+	shell(ui,tile,Color("#3c4a55") if tint==CYAN else Color("#303842"),Color("#15191f"),8)
+	tile.add_theme_constant_override("separation",4)
 	var surface := tile.get_parent().get_parent() as PanelContainer
-	surface.custom_minimum_size=Vector2(125,80)
+	surface.custom_minimum_size=Vector2(125,70)
 	var style := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 	style.border_width_left=2
 	style.border_color=Color("#36818b") if tint==CYAN else Color("#39434e")
@@ -131,29 +133,36 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	label(ui,heading,words(ui,"RATING TREND","ДИНАМИКА РЕЙТИНГА"),13,WHITE,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(ui,heading,words(ui,"LAST 20 MATCHES","20 МАТЧЕЙ"),11,MUTED)
 	body.name="ProfileHudTrend"
-	var history: Array=p.get("history",[])
+	var history:=Insights.sample_history(p)
 	var values: Array=[]
-	for item in history.slice(maxi(0,history.size()-20)):
-		var value: Variant=item.get("rating")
-		if (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0: values.append(float(value))
-	var chart:=Charts.new()
-	chart.configure("TREND",values,PackedStringArray([words(ui,"NO DATA","НЕТ ДАННЫХ"),words(ui,"Recent matches","Последние матчи")]),CYAN)
-	chart.custom_minimum_size.y=116
+	for item in history:
+		var value:=Insights.rating_of(item)
+		if value>=0.0: values.append(value)
+	var chart:=Insights.new()
+	chart.name="ProfileHudRatingChart"
+	chart.configure(p,ui.ui_language=="ru")
 	body.add_child(chart)
 	if not values.is_empty():
 		var insight:=HFlowContainer.new()
 		insight.add_theme_constant_override("h_separation",12)
 		body.add_child(insight)
 		label(ui,insight,words(ui,"Best %.2f","Лучший %.2f")%float(values.max()),12,CYAN,true)
-		label(ui,insight,words(ui,"Latest %.2f","Последний %.2f")%float(values.back()),12,MUTED)
+		var last:=Insights.rating_of(history.back())
+		label(ui,insight,words(ui,"Latest ","Последний ")+("%.2f"%last if last>=0.0 else "—"),12,MUTED)
 	var form:=HFlowContainer.new()
 	form.add_theme_constant_override("h_separation",4)
 	body.add_child(form)
 	label(ui,form,words(ui,"FORM","ФОРМА"),11,MUTED,true)
 	for item in history.slice(maxi(0,history.size()-10)):
-		var won:=bool(item.get("won",false))
+		if not item is Dictionary or not item.get("won") is bool:
+			label(ui,form,"—",12,MUTED)
+			continue
+		var won:=bool(item["won"])
 		var tile:=label(ui,form,"W" if won else "L",12,GREEN if won else RED,true)
 		Finish.result_badge(tile,won)
+	var map_panel:=panel(ui,parent,words(ui,"MAP POOL · LAST 20 MATCHES","КАРТЫ · ПОСЛЕДНИЕ 20 МАТЧЕЙ"))
+	map_panel.name="ProfileHudMapPool"
+	Insights.map_cards(map_panel,p,ui.ui_language=="ru")
 	var account:=panel(ui,parent,words(ui,"ACCOUNT STATUS","СТАТУС АККАУНТА"))
 	var info:=HFlowContainer.new()
 	info.add_theme_constant_override("h_separation",14)
