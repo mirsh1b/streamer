@@ -23,6 +23,7 @@ func _initialize() -> void:
 	c["elo"]=1701
 	var rank := Fans.ranks(c)
 	assert(rank["you"]==300)
+	assert(Fans.match_ranks(c,result)=={"you":300})
 	var before := Respect.score(c,{},300,true)
 	var added := 0
 	for seed in range(200):
@@ -58,6 +59,7 @@ func _initialize() -> void:
 		Fans.observe(c,result,{"npc_0000":20},2)
 	assert(Fans.count(c,"npc_0000")>0)
 	assert(not Fans.follows(c,"npc_0000","you:main"))
+	_check_targeted_ranks()
 	print("PASS: follower gate at EU rank 300/301, strong results, unique real accounts, NPC matches, respect and save isolation")
 	# The rookie can send a request, but the star does not have to read it.
 	var rookie := Data.fresh_career()
@@ -78,3 +80,47 @@ func _initialize() -> void:
 	assert(Rules.request_rows(s,"IN").size()==1)
 	print("PASS: ignored star request remains pending 14 days, expires unread, incoming/outgoing separated")
 	quit(0)
+
+# Exact targeted ranks and graph evolution with ties, aliases, retired accounts
+# and changing Elo. Compare the original whole-ladder sort on every match.
+func _check_targeted_ranks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed=45102
+	var people: Array=[]
+	var aliases: Dictionary={}
+	for i in range(1200):
+		var id := "npc_%04d"%i
+		people.append({"id":id,"elo":800+25*(i%67)})
+		if i%13==0:
+			var aid := "npc_alt_%04d_1"%i
+			aliases[aid]={"id":aid,"owner":id,"elo":people.back()["elo"]}
+		if i%71==0: people.back()["retired_day"]=5
+	var c := {"elo":1875,"faceit_players":people,"faceit_accounts":{"npc":aliases},"npc_generations":{"retired":{"npc_0013":{}}}}
+	var other: Dictionary=c.duplicate(true)
+	var ids: Array=people.map(func(p):return p["id"])+aliases.keys()+["you"]
+	for trial in range(160):
+		var board: Array=[]
+		for i in range(10):
+			board.append({"id":ids[rng.randi_range(0,ids.size()-1)],"team":0 if i<5 else 1,"rating":rng.randf_range(0.65,2.1)})
+		board[0]["id"]="you"
+		if trial%5==0: board[0]["rating"]=1.30
+		var result := {"scoreboard":board,"won":trial%2==0,"seed":trial,"round_count":11 if trial%8==0 else 24}
+		var full := Fans.ranks(c)
+		var targeted := Fans.match_ranks(c,result)
+		var expected := {}
+		if int(result["round_count"])>=12:
+			for row in board:
+				if float(row["rating"])>=1.30 and full.has(row["id"]): expected[row["id"]]=full[row["id"]]
+		assert(targeted==expected)
+		assert(Fans.observe(c,result,full,12)==Fans.observe(other,result,targeted,12))
+		assert(Fans.graph(c)==Fans.graph(other))
+		var slot := rng.randi_range(0,people.size()-1)
+		people[slot]["elo"]=int(people[slot]["elo"])+25
+		other["faceit_players"][slot]["elo"]=people[slot]["elo"]
+	# Legacy duplicate IDs must still reproduce the sort's last visible rank.
+	people.append({"id":"npc_0066","elo":3000})
+	people.append({"id":"npc_0066","elo":2500})
+	var board: Array=[]
+	for i in range(10): board.append({"id":"npc_0066","rating":1.8})
+	assert(Fans.match_ranks(c,{"scoreboard":board,"round_count":24})=={"npc_0066":Fans.ranks(c)["npc_0066"]})
+	print("PASS exact targeted follower ranks, aliases, retired identities, tie breaks and graph evolution")

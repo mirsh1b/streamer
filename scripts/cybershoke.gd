@@ -17,6 +17,7 @@ const Schema = preload("res://scripts/save_schema.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const NPC_DM_LIMIT := 90
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT"]
+const CombatKernel = preload("res://scripts/dm_combat_kernel.gd")
 const CAPACITY := 20
 const PUBLIC_CAPACITY := 18
 # Individual preference, not a population quota. Professional schedules,
@@ -308,11 +309,7 @@ static func hit_chance(p: float, other: float, population: int = CAPACITY) -> fl
 	# Clear encounters reward mechanics; messy encounters are less predictable
 	# (spawn timing, existing damage, awkward angles, third-party fights).
 	# Even 1v1 DM has uneven spawns. More opponents increase uncertainty.
-	var gap := p-other
-	var clear := 1.0/(1.0+exp(-gap/25.0))
-	var messy := 1.0/(1.0+exp(-gap/110.0))
-	var contested := lerpf(0.45,0.55,clampf(float(population-2)/18.0,0.0,1.0))
-	return lerpf(clear,messy,contested)
+	return CombatKernel.hit_chance(p,other,population)
 
 static func npc_habit(p: Dictionary,day: int) -> String:
 	return Habits.habit(p,day,Activity.category(p) in Activity.PRO_KINDS)
@@ -1113,43 +1110,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	# kills from one selected opponent. Fractional events are unbiased.
 	var expected := float(n*minutes)*density*3.5
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
-	for i in range(events):
-		# Draw two distinct players with tempo-weighted contact probability.
-		# The server still produces the same number of events; kills and deaths
-		# remain conserved, and aggressive players expose themselves as well.
-		var a := _weighted_index(prefix,rng.randf()*total_weight)
-		var roll := rng.randf()*(total_weight-weights[a])
-		var left := prefix[a]-weights[a]
-		if roll>=left:
-			roll += weights[a]
-		var b := _weighted_index(prefix,roll)
-		if b==a:
-			b = (a+1)%n
-		var one: Dictionary = rows[a]
-		var two: Dictionary = rows[b]
-		var chance := hit_chance(float(fluctuating[one["id"]]),float(fluctuating[two["id"]]),n)
-		var winner: Dictionary = one if rng.randf()<chance else two
-		var loser: Dictionary = two if winner==one else one
-		counts[winner["id"]][0] += 1
-		counts[loser["id"]][1] += 1
-		if winner.get("habit","")=="TILT": winner["death_streak"]=0
-		if loser.get("habit","")=="TILT":
-			loser["death_streak"]=int(loser.get("death_streak",0))+1
-			loser["worst_streak"]=maxi(int(loser.get("worst_streak",0)),int(loser["death_streak"]))
-		var rhythm: Dictionary = winner.get("rhythm",{})
-		var hs := clampf(float(winner["hs_rate"])+float(rhythm.get("modifier",0.0))*0.002,0.03,0.90)
-		counts[winner["id"]][2] += int(rng.randf()<hs)
-		if connected and (winner["id"]=="you" or loser["id"]=="you"):
-			var other: Dictionary = loser if winner["id"]=="you" else winner
-			var contact := str(other["id"])
-			var encounter: Dictionary = encounters.get(contact,{"wins":0,"losses":0})
-			var result_key := "wins" if winner["id"]=="you" else "losses"
-			encounter[result_key] = int(encounter[result_key])+1
-			encounters[contact] = encounter
-			var own_win := int(winner["id"]=="you")
-			DuelStats.add_pair(slice_pairs,contact,own_win,1-own_win)
-	if connected:
-		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
+	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters)
 	for p in rows:
 		var count: Array = counts[p["id"]]
 		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1

@@ -18,21 +18,62 @@ static func count(c: Dictionary,id: String) -> int:
 static func bonus(c: Dictionary,id: String) -> float:
 	return minf(MAX_RESPECT,2.0*log(1.0+float(count(c,id))/5.0))
 
-static func ranks(c: Dictionary) -> Dictionary:
+static func _rank_entries(c: Dictionary) -> Array:
 	var entries: Array = []
 	var retired: Dictionary = c.get("npc_generations",{}).get("retired",{})
 	for p in c.get("faceit_players",[]):
 		if not p.has("retired_day") and not retired.has(str(p["id"])):
-			entries.append({"id":str(p["id"]),"elo":int(p["elo"])})
+			entries.append(p)
 	for a in c.get("faceit_accounts",{}).get("npc",{}).values():
 		if not retired.has(str(a.get("owner",""))):
-			entries.append({"id":str(a["id"]),"elo":int(a["elo"])})
+			entries.append(a)
 	entries.append({"id":"you","elo":int(c.get("elo",650))})
+	return entries
+
+static func ranks(c: Dictionary) -> Dictionary:
+	var entries := _rank_entries(c)
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		return int(a["elo"])>int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
 	var out := {}
 	for i in range(mini(TOP_LIMIT,entries.size())):
 		out[str(entries[i]["id"])]=i+1
+	return out
+
+# Exactly the same post-settlement ladder positions as ranks(), but only
+# for players whose performance can earn followers. Do not retain a cache
+# between matches: ELO and account ownership may change at every settlement.
+static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
+	var board: Array = result.get("scoreboard",[])
+	if board.size()!=10 or int(result.get("round_count",result.get("rounds",[]).size()))<12:
+		return {}
+	var wanted := {}
+	for row in board:
+		if not float(row.get("rating",0.0))<1.30:
+			wanted[str(row.get("id",""))]=true
+	if wanted.is_empty(): return {}
+	var entries := _rank_entries(c)
+	var targets := {}
+	for entry in entries:
+		var id := str(entry["id"])
+		if not wanted.has(id): continue
+		if targets.has(id):
+			# Malformed legacy duplicates retain the exact full-sort semantics.
+			var all := ranks(c)
+			var fallback := {}
+			for key in wanted:
+				if all.has(key): fallback[key]=all[key]
+			return fallback
+		targets[id]=int(entry["elo"])
+	var out := {}
+	for id in targets:
+		var elo := int(targets[id])
+		var rank := 1
+		for entry in entries:
+			var other := int(entry["elo"])
+			if other>elo or (other==elo and str(entry["id"])<str(id)):
+				rank+=1
+				if rank>TOP_LIMIT: break
+		if rank<=TOP_LIMIT: out[id]=rank
 	return out
 
 static func chance(rank: int,rating: float,won: bool,is_mvp: bool,rounds: int) -> float:
