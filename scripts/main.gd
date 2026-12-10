@@ -3756,6 +3756,9 @@ func _refresh_sleep_progress_ui() -> void:
 	if career.is_empty():
 		return
 	var s := Calendar.state(career)
+	# Update the global clock/progress without scanning or rebuilding controls.
+	var minute := int(s["minute"])
+	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING)
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.stamp(career) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
@@ -3944,15 +3947,7 @@ func _set_room_speed(speed: float) -> void:
 		option.select(ROOM_CLOCK_SPEEDS.find(speed))
 	_refresh_time_controls()
 
-func _refresh_time_controls() -> void:
-	if career.is_empty():
-		return
-	var minute := int(Calendar.state(career)["minute"])
-	var room_clock := _playing_room()
-	var busy := not startup_complete or activity_busy or planner_running or (match_busy and not room_clock) or (room_clock and room_quick_sim)
-	var running := not room_paused if room_clock else clock_running
-	var shown_speed := room_speed if room_clock else clock_speed
-	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
+func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> void:
 	if is_instance_valid(global_clock_status):
 		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
 		if room_clock:
@@ -3975,6 +3970,18 @@ func _refresh_time_controls() -> void:
 			global_clock_status.add_theme_color_override("font_color",status_color)
 		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
 		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.date_text(int(career["day"])), Calendar.clock_text(minute), status]
+
+
+func _refresh_time_controls() -> void:
+	if career.is_empty():
+		return
+	var minute := int(Calendar.state(career)["minute"])
+	var room_clock := _playing_room()
+	var busy := not startup_complete or activity_busy or planner_running or (match_busy and not room_clock) or (room_clock and room_quick_sim)
+	var running := not room_paused if room_clock else clock_running
+	var shown_speed := room_speed if room_clock else clock_speed
+	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
+	_refresh_global_time_status(minute,room_clock,night)
 	for index in range(clock_toggle_buttons.size()-1,-1,-1):
 		var button := clock_toggle_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():

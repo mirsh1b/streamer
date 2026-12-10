@@ -16,7 +16,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_morning_speed()
-	_test_ranked_queue_gate()
+	await _test_ranked_queue_gate()
+	await _test_same_tick_cleanup()
 	_test_deathmatch_gate()
 	print("PASS: next-morning speed and NPC eligibility equivalence")
 	quit()
@@ -54,11 +55,42 @@ func _test_ranked_queue_gate() -> void:
 			expected.append(id)
 	expected.sort()
 	var profile := {"population_checks":0,"intent_checks":0,"availability_checks":0}
-	Queue.refresh(actual_career,day,minute,busy_ids,excluded,null,profile)
+	var serial_career: Dictionary = base.duplicate(true)
+	Queue.refresh(serial_career,day,minute,busy_ids,excluded)
+	await Queue.refresh(actual_career,day,minute,busy_ids,excluded,self,profile)
+	assert(Queue.state(actual_career)==Queue.state(serial_career),"Cooperative and synchronous arrival ticks must publish the same queue")
+	assert(int(profile.get("queue_snapshot_copies",0))==2,"New cooperative ticks still protect the published queue")
 	var actual: Array = Queue.entries_of(actual_career).keys()
 	actual.sort()
 	assert(actual==expected,"Intent-first queue gate must preserve the exact FACEIT candidate set")
 	assert(int(profile.get("availability_checks",0))<int(profile.get("population_checks",0)),"Queue gate must avoid expensive availability checks for non-intending NPCs")
+
+
+func _test_same_tick_cleanup() -> void:
+	var minute := 19*60+5
+	var now := Queue.stamp(1,minute)
+	var base: Dictionary = {}
+	var queue := Queue.state(base)
+	queue["tick"] = floori(float(now)/Queue.STEP)
+	queue["human"] = {"phase":"OFFER","ids":["npc_0001"]}
+	queue["entries"] = {
+		"npc_0000":{"since":now-2,"until":now+10},
+		"npc_0001":{"since":now-2,"until":now+10},
+		"npc_0002":{"since":now-2,"until":now},
+		"npc_0003":"invalid",
+		"npc_0004":{"since":now-1,"until":now+8},
+		"npc_0005":{"since":now-1,"until":now+8}
+	}
+	var serial: Dictionary = base.duplicate(true)
+	var smooth: Dictionary = base.duplicate(true)
+	var profile := {"queue_snapshot_copies":0}
+	Queue.refresh(serial,1,minute,["npc_0004"],["npc_0000"])
+	await Queue.refresh(smooth,1,minute,["npc_0004"],["npc_0000"],self,profile)
+	assert(Queue.state(serial)==Queue.state(smooth),"Same-tick cleanup must preserve entries, cooldowns and counters")
+	assert(int(profile["queue_snapshot_copies"])==0,"Non-yielding cleanup must not copy the full queue")
+	var entries := Queue.entries_of(smooth)
+	assert(entries.size()==2 and entries.has("npc_0001") and entries.has("npc_0005"),"Preserve pending offers and valid idle entries; remove exclusions and expired rows")
+	assert(int(Queue.state(smooth)["withdrawn"])==2 and int(Queue.state(smooth)["cooldown"]["npc_0002"])==now+Queue.STEP)
 
 
 func _test_deathmatch_gate() -> void:

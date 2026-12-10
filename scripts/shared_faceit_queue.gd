@@ -82,20 +82,24 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# invalidates the staged refresh rather than overwriting invitations.
 	var now := stamp(day,minute)
 	var tick := floori(float(now)/STEP)
-	# Same-tick cleanup never yields: no conflict snapshot is needed. Keep
-	# the staged publication and all exclusion/expiry checks exactly as before.
-	var original := published.duplicate(true) if tree != null and int(published["tick"])!=tick else {}
-	var s := published.duplicate(true) if tree != null else published
+	# Same-tick cleanup is synchronous, so no reader can observe partial
+	# changes. Only stage a snapshot when the population scan can yield.
+	var staged := tree != null and int(published["tick"])!=tick
+	var original := published.duplicate(true) if staged else {}
+	var s := published.duplicate(true) if staged else published
 	var entries: Dictionary = s["entries"]
 	var cooldown: Dictionary = s["cooldown"]
 	var profile_enabled := not profile.is_empty()
+	if profile_enabled:
+		profile["queue_snapshot_copies"] = int(profile.get("queue_snapshot_copies",0))+(2 if staged else 0)
+	var reservations := reserved(c)
 	var busy := {}
-	for raw in busy_ids+excluded+reserved(c):
+	for raw in busy_ids+excluded+reservations:
 		busy[Accounts.owner_id(str(raw))] = true
 	# Immediate exclusion even between arrival ticks. Pending invitations
 	# remain queued until claimed; in ordinary play the clock is paused.
 	var human: Dictionary = s["human"]
-	var pending: Array = reserved(c) if human.get("phase","")=="OFFER" else []
+	var pending: Array = reservations if human.get("phase","")=="OFFER" else []
 	for id in busy:
 		if not id in pending: entries.erase(id)
 	# Expired or malformed entries cannot survive reload / time jumps.
@@ -104,7 +108,6 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		if not row is Dictionary or now<int(row.get("since",now+1)) or now>=int(row.get("until",0)):
 			_leave_owner(s,str(id),now,STEP)
 	if int(s["tick"])==tick:
-		if tree != null: published.assign(s)
 		return
 	if int(s["tick"])>tick:
 		entries.clear()

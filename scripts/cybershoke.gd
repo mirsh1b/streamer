@@ -441,7 +441,7 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute)
-	if camp_for(c,p,day) and minute>=19*60 and minute<21*60 and status not in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+	if minute>=19*60 and minute<21*60 and status not in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] and camp_for(c,p,day):
 		return false
 	if Activity.category(p) not in Activity.PRO_KINDS:
 		if status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]:
@@ -701,9 +701,10 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 					break
 				var p: Dictionary = camp[j] if j<camp.size() else players[(offset+j-camp.size())%players.size()]
 				var id := str(p["id"])
+				if used.has(id): continue
 				var chosen_map := camp_target(c,p,day,minute)
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
-				if used.has(id) or chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
+				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and tier(c)=="FREE") and not npc_pass(p)):
 					continue
 				if not wants(c,p,day,minute,bucket,busy_index) or Moderation.banned(c,id,day):
 					continue

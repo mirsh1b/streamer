@@ -157,6 +157,30 @@ func _run() -> void:
 	browser.call("open_site","aim")
 	assert(game.get("active_page")=="TRAINING")
 	game.set("match_busy",false)
+	# Sleep speed remains independently clickable while ordinary time is locked.
+	var saved_clock_speed: float = game.get("clock_speed")
+	game.set("activity_busy",true)
+	game.set("activity_name","END DAY / SLEEP")
+	game.set("activity_progress",12)
+	game.call("_refresh_time_controls")
+	var next_morning := game.find_child("GlobalNextMorning",true,false) as Button
+	assert(next_morning!=null and next_morning.disabled)
+	for speed in [2,3,1,3]:
+		var speed_button := game.find_child("GlobalMorningSpeed%d"%speed,true,false) as Button
+		assert(speed_button!=null and not speed_button.disabled)
+		speed_button.pressed.emit()
+		assert(float(game.get("morning_speed"))==float(speed))
+		assert(float(game.get("clock_speed"))==saved_clock_speed)
+		assert(speed_button.button_pressed)
+	game.set("activity_progress",37)
+	game.call("_refresh_sleep_progress_ui")
+	var time_status := game.get("global_clock_status") as Label
+	assert(time_status.text.contains("37%") and time_status.text.contains("×3"),"Global sleep progress must update without a page rebuild")
+	game.set("activity_busy",false)
+	game.set("activity_name","")
+	game.set("activity_progress",0)
+	game.call("_set_morning_speed",1.0)
+	game.call("_refresh_time_controls")
 	# Planner lock permits a stop request but never opens a page mid-activity.
 	game.set("planner_running",true)
 	game.set("activity_busy",true)
