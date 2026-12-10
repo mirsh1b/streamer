@@ -3,6 +3,7 @@ const Data = preload("res://scripts/game_data.gd")
 const A = preload("res://scripts/player_attributes.gd")
 const R = preload("res://scripts/role_system.gd")
 const W = preload("res://scripts/faceit_world.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -89,6 +90,7 @@ func _initialize() -> void:
 	# Stress migration with deliberately inflated legacy NPCs, then check every skill.
 	var perfect_slots := 0
 	var exceptional := 0
+	var special_count := 0
 	for p in c["faceit_players"]:
 		var profile: Dictionary = p["development"]
 		profile["talent_version"] = 1
@@ -103,17 +105,23 @@ func _initialize() -> void:
 	for p in c["faceit_players"]:
 		var profile := A.ensure(p)
 		var has_exceptional := false
+		var is_special := Special.is_identity(str(p["id"]))
+		special_count += int(is_special)
 		for key in A.MECHANICS+A.MENTAL:
 			var value := float(profile["attributes"][key])
 			assert(value<=A.attribute_limit(profile,key))
-			perfect_slots += int(value>=99.5)
+			if is_special:
+				assert(is_equal_approx(A.attribute_limit(profile,key),float(Special.CAPS[(A.MECHANICS+A.MENTAL).find(key)])))
+			else:
+				perfect_slots += int(value>=99.5)
 			has_exceptional = has_exceptional or value>=95.0
-		exceptional += int(has_exceptional)
+		exceptional += int(has_exceptional and not is_special)
 		for role in R.ROLES:
 			assert(float(p["role_skills"][role])<=A.role_limit(profile,role==p["preferred_role"]))
 		for map_name in A.MAPS:
 			assert(float(profile["maps"][map_name])<=A.map_limit(profile))
-	assert(perfect_slots==5 and exceptional<=25)
+	assert(special_count==1, "Expected exactly one EvilArthas exception")
+	assert(perfect_slots==5 and exceptional<=25, "Standard NPC balance: perfect=%d exceptional=%d"%[perfect_slots,exceptional])
 	var unique_names := {}
 	var signatures := {}
 	for p in c["faceit_players"]:
