@@ -1335,10 +1335,20 @@ static func save_preferences(language: String, scale: float, animations: bool, p
 	config.set_value("interface", "animations", animations)
 	return config.save(path)
 
+# Convert legacy dark grey surfaces only. Leave semantic/team colors alone.
+static func surface_tint(value: Color) -> Color:
+	if value.a<=0.0: return value
+	var high := maxf(value.r,maxf(value.g,value.b))
+	var low := minf(value.r,minf(value.g,value.b))
+	if high>0.32 or high-low>0.018: return value
+	var navy := Color("#090e17").lerp(Color("#304b68"),clampf(high/0.32,0.0,1.0))
+	navy.a=value.a
+	return navy
+
 static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = outline
+	style.bg_color = surface_tint(fill)
+	style.border_color = surface_tint(outline)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
 	style.content_margin_left = 5
@@ -1409,15 +1419,21 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 		theme.set_color("font_hovered_color", kind, text)
 		theme.set_color("font_disabled_color", kind, muted.darkened(0.3))
 	theme.set_stylebox("panel", "TabContainer", surface(bg, edge, 2))
-	theme.set_stylebox("panel", "AcceptDialog", surface(bg, edge, 2))
-	for item in ["embedded_border", "embedded_unfocused_border"]:
-		var original := ThemeDB.get_default_theme().get_stylebox(item,"Window") as StyleBoxFlat
-		if original!=null:
-			var frame := original.duplicate() as StyleBoxFlat
-			frame.bg_color = raised
-			frame.border_color = edge if item=="embedded_unfocused_border" else accent.darkened(0.35)
-			theme.set_stylebox(item,"Window",frame)
-	theme.set_color("title_color","Window",text)
+	for kind in ["AcceptDialog","ConfirmationDialog","PopupPanel"]:
+		theme.set_stylebox("panel",kind,surface(bg,edge,6))
+	for kind in ["Window","AcceptDialog","ConfirmationDialog","FileDialog","PopupPanel"]:
+		for item in ["embedded_border","embedded_unfocused_border"]:
+			var original: StyleBox=ThemeDB.get_default_theme().get_stylebox(item,"Window")
+			var frame := original.duplicate() as StyleBoxFlat if original is StyleBoxFlat else surface(raised,edge,6)
+			if not original is StyleBoxFlat:
+				frame.expand_margin_top=float(ThemeDB.get_default_theme().get_constant("title_height","Window"))
+				frame.expand_margin_left=4
+				frame.expand_margin_right=4
+				frame.expand_margin_bottom=4
+			frame.bg_color=raised
+			frame.border_color=edge if item=="embedded_unfocused_border" else accent.darkened(0.35)
+			theme.set_stylebox(item,kind,frame)
+		theme.set_color("title_color",kind,text)
 	theme.set_stylebox("panel","TooltipPanel",surface(raised,edge,5))
 	theme.set_color("font_color","TooltipLabel",text)
 	ControlFinish.polish(theme,bg,raised,edge,accent,text,muted)

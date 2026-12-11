@@ -7,11 +7,11 @@ const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
 const ResultBadge = preload("res://scripts/match_result_badge.gd")
 const Odds = preload("res://scripts/ui_match_odds.gd")
-const BG := Color("#171717")
-const EDGE := Color("#333333")
+const BG := Color("#0e1929")
+const EDGE := Color("#304b68")
 const ORANGE := Color("#ff5500")
-const WHITE := Color("#f1f1f1")
-const MUTED := Color("#a3a6ad")
+const WHITE := Color("#edf3fa")
+const MUTED := Color("#9cb1c8")
 const GREEN := Color("#2bd451")
 static var _avatar_material: ShaderMaterial
 static var _bold_font: SystemFont
@@ -75,11 +75,14 @@ static func action(parent: Control,caption: String,callback: Callable,primary: b
 	b.add_theme_font_override("font",bold())
 	b.custom_minimum_size.y=34
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	b.add_theme_stylebox_override("normal",UI.surface(ORANGE if primary else BG,ORANGE if primary else BG,3))
-	b.add_theme_stylebox_override("hover",UI.surface(Color("#e84e00") if primary else Color("#29221e"),ORANGE,3))
-	b.add_theme_stylebox_override("pressed",UI.surface(Color("#c84000") if primary else Color("#2e241d"),ORANGE,3))
+	b.add_theme_stylebox_override("normal",UI.surface(ORANGE if primary else BG,ORANGE if primary else EDGE,5))
+	b.add_theme_stylebox_override("hover",UI.surface(Color("#e84e00") if primary else Color("#23374f"),ORANGE,3))
+	b.add_theme_stylebox_override("pressed",UI.surface(Color("#c84000") if primary else Color("#293e58"),ORANGE,3))
 	b.add_theme_color_override("font_color",WHITE if primary else ORANGE)
 	b.add_theme_color_override("font_hover_color",WHITE)
+	b.add_theme_stylebox_override("disabled",UI.surface(Color("#101e30"),Color("#29425a"),5))
+	b.add_theme_color_override("font_disabled_color",Color("#8da3bc"))
+	UI.SurfaceDetails.action(b,ORANGE)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -106,7 +109,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	var sa := label(row,str(a),38)
 	sa.custom_minimum_size.x=54
 	sa.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#322820"),Broadcast.HOME,1,true))
+	sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#25334a"),Broadcast.HOME,1,true))
 	var mid := column(row,false)
 	mid.custom_minimum_size.x=158
 	for text in ["5v5 · EU",status,"Best of 1"]:
@@ -178,10 +181,10 @@ static func stat(parent: Control,value: String,caption: String) -> void:
 	amount.tooltip_text=value
 
 static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0) -> void:
-	var box := panel(parent,Color("#191919"))
+	var box := panel(parent,Color("#142337"))
 	var frame := box.get_parent() as PanelContainer
 	var is_self: bool=str(p.get("id",""))=="you"
-	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#302821") if is_self else Color("#1d2732"),Broadcast.team_tint(side),4,is_self))
+	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#23344a") if is_self else Color("#1d2732"),Broadcast.team_tint(side),4,is_self))
 	var row := horizontal(box,6)
 	var id := str(p.get("id",""))
 	row.add_child(avatar(ui,p,Vector2(40,40)))
@@ -253,7 +256,7 @@ static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) 
 	veto.disabled=votes.is_empty()
 	veto.tooltip_text=loc(ui,"Нет сохранённых голосов","No recorded votes") if votes.is_empty() else loc(ui,"Голоса за карту","Map votes")
 	for key in votes: label(veto_info,"%s  ·  %s"%[key,votes[key]],12,MUTED)
-	var map := panel(parent,Color("#222222"))
+	var map := panel(parent,Color("#17283d"))
 	var row := horizontal(map)
 	var picture:=Art.view(Art.map_art(map_name),Vector2(76,44))
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED

@@ -254,8 +254,7 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 	Matchroom.label(middle,loc(ui,"Сохранённый результат матча","Recorded match result"),12,Matchroom.MUTED)
 	if review.is_valid(): Matchroom.action(middle,loc(ui,"СМОТРЕТЬ РАУНДЫ","WATCH DEMO"),review)
 	else:
-		var demo := Matchroom.action(middle,loc(ui,"РАУНДЫ НЕ СОХРАНЕНЫ","DEMO UNAVAILABLE"),func(): pass)
-		demo.disabled=true
+		var notice := Matchroom.panel(middle,Color("#132237"))
+		Matchroom.label(notice,loc(ui,"◷  РАУНДЫ НЕ СОХРАНЕНЫ","◷  DEMO UNAVAILABLE"),13,Color("#aec2da"))
 	Matchroom.action(middle,loc(ui,"ТАБЛИЦА МАТЧА","SCOREBOARD"),func(): room.hide(); scoreboard.show(); stats_tab.set_pressed_no_signal(true),true)
-	Matchroom.action(middle,loc(ui,"НАЗАД К НОВОСТЯМ","BACK TO NEWS"),func(): dialog.hide(); dialog.queue_free())
 	build(ui,dialog,scoreboard,card,focus,width)

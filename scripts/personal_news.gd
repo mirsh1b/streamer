@@ -288,6 +288,15 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.canceled.connect(close)
 	dialog.close_requested.connect(close)
 	ui.add_child(dialog)
+	var back := dialog.get_ok_button()
+	back.custom_minimum_size=Vector2(154,34)
+	back.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	var footer_accent := Color("#ff641d") if match_event else Design.CYAN
+	back.add_theme_stylebox_override("normal",UI.surface(Color("#15263a"),Color("#365878"),6))
+	back.add_theme_stylebox_override("hover",UI.surface(Color("#223c57"),footer_accent,6))
+	back.add_theme_stylebox_override("pressed",UI.surface(Color("#1b3048"),footer_accent,6))
+	back.add_theme_color_override("font_color",Color("#edf3fa"))
+	back.add_theme_color_override("font_hover_color",Color("#edf3fa"))
 	dialog.popup_centered()
 	if match_event or cup_event:
 		_fit_match_dialog(dialog,scroll,content,maxf(200.0,viewport.y-120.0))
