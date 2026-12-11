@@ -7,6 +7,9 @@ const MIN_COMPRESS_BYTES := 1024 * 1024
 const LEGACY_MAX_RAW_BYTES := 512 * 1024 * 1024
 const CHUNK_MAGIC := "NRZ2"
 const CHUNK_BYTES := 8 * 1024 * 1024
+# Format selection threshold, not a save limit. Avoid a giant monolithic
+# compression/decompression allocation long before the legacy size guard.
+const CHUNKED_FROM_BYTES := 64 * 1024 * 1024
 const HEADER_BYTES := 76 # 4 magic, 8 uncompressed length, 64 ASCII SHA-256
 
 # Hash the UTF-8 bytes we already have, without another full String encoding.
@@ -71,16 +74,23 @@ static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 	return raw
 
 static func write_text(path: String, serialized: String) -> bool:
+	return not write_text_digest(path,serialized).is_empty()
+
+# Return the digest of the bytes actually serialized. The caller still verifies
+# the saved file independently, but no longer encodes a second huge string
+# merely to compute the expected checksum before calling this writer.
+static func write_text_digest(path: String, serialized: String) -> String:
 	var raw := serialized.to_utf8_buffer()
-	if raw.size()>LEGACY_MAX_RAW_BYTES: return _write_chunked(path,raw)
+	var digest := _raw_digest(raw)
+	if digest.length()!=64: return ""
+	if raw.size()>=CHUNKED_FROM_BYTES:
+		return digest if _write_chunked(path,raw,CHUNK_BYTES,digest) else ""
 	var packed := PackedByteArray()
-	if raw.size() >= MIN_COMPRESS_BYTES and raw.size() <= LEGACY_MAX_RAW_BYTES:
+	if raw.size() >= MIN_COMPRESS_BYTES:
 		packed = raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var use_compression := not packed.is_empty() and packed.size() + HEADER_BYTES < raw.size()
-	var digest := _raw_digest(raw) if use_compression else ""
-	if use_compression and digest.length() != 64: return false
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null: return false
+	if file == null: return ""
 	if use_compression:
 		file.store_buffer(MAGIC.to_ascii_buffer())
 		file.store_64(raw.size())
@@ -91,15 +101,15 @@ static func write_text(path: String, serialized: String) -> bool:
 	file.flush()
 	var success := file.get_error() == OK
 	file.close()
-	return success
+	return digest if success else ""
 
 
 # NRZ2 header: magic, total UTF-8 bytes (u64), SHA-256 (64 ASCII).
 # Each following frame: raw bytes (u32), stored bytes (u32; zero = plain),
 # then payload. Never trust a declared total as an allocation size.
-static func _write_chunked(path: String, raw: PackedByteArray, chunk_bytes: int = CHUNK_BYTES) -> bool:
+static func _write_chunked(path: String, raw: PackedByteArray, chunk_bytes: int = CHUNK_BYTES, known_digest: String="") -> bool:
 	if raw.is_empty() or chunk_bytes<=0 or chunk_bytes>CHUNK_BYTES: return false
-	var digest := _raw_digest(raw)
+	var digest := _raw_digest(raw) if known_digest.is_empty() else known_digest
 	if digest.length()!=64: return false
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	if file==null: return false
