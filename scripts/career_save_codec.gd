@@ -45,9 +45,10 @@ static func verify_digest(path: String, expected: String) -> bool:
 		var result := _read_chunked(file,expected,false)
 		file.close()
 		return not result.is_empty()
+	if magic==MAGIC:
+		return not _read_nrz1(file,expected).is_empty()
 	file.close()
-	if magic!=MAGIC: return FileAccess.get_sha256(path)==expected
-	return not _read_bytes(path,expected).is_empty()
+	return FileAccess.get_sha256(path)==expected
 
 static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -63,6 +64,11 @@ static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 		file.close()
 		if not expected.is_empty() and _raw_digest(plain)!=expected: return PackedByteArray()
 		return plain
+	return _read_nrz1(file,expected)
+
+# The caller has consumed the magic. This helper owns and closes the file,
+# avoiding a second open/read during NRZ1 checksum verification.
+static func _read_nrz1(file: FileAccess, expected: String) -> PackedByteArray:
 	if file.get_length() <= HEADER_BYTES:
 		file.close()
 		return PackedByteArray()
@@ -74,6 +80,8 @@ static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 	var packed := file.get_buffer(file.get_length() - HEADER_BYTES)
 	file.close()
 	var raw := packed.decompress(expected_size, FileAccess.COMPRESSION_ZSTD)
+	# Decompression has completed; release compressed bytes before hashing.
+	packed = PackedByteArray()
 	if raw.size() != expected_size or _raw_digest(raw) != digest: return PackedByteArray()
 	return raw
 
