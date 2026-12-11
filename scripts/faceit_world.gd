@@ -1439,15 +1439,19 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		persons[p["id"]] = p
 		if bool(p.get("faceit_no_account",false)) or excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
 			continue
-		if not Activity.commitment(career,p,day,0,true).is_empty():
+		if not Activity.commitment(career,p,day,1080,true).is_empty():
 			continue
 		if Activity.day_type(p,day) in ["LATE NIGHT","DAY LEAVE","MARATHON"]:
 			continue
-		if not Activity.can_play(career,p,day,0,true) or Form.background_rest(p,day):
+		# Offline day simulation respects the same autonomous ranked intent as
+		# the shared live queue. Availability alone is not consent to play FACEIT.
+		if not Activity.can_play(career,p,day,1080,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true,480,240)
-		else:
-			var profile:=Accounts.background_profile(career,p,day,aliases)
-			if not profile.is_empty(): players.append(profile)
+			continue
+		if not Activity.wants_ranked(p,day,1080):
+			continue
+		var profile:=Accounts.background_profile(career,p,day,aliases,1080)
+		if not profile.is_empty(): players.append(profile)
 	# Keep duo loans out of ordinary draws. A pair is admitted only together.
 	var duo_loans:=players.filter(func(p):return DarknetDuo.loan(p))
 	players=players.filter(func(p):return not DarknetDuo.loan(p))
@@ -1483,13 +1487,21 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 				var swap: Dictionary = group[i]
 				group[i] = group[j]
 				group[j] = swap
-		# Balance ordinary background matches too. An empty pinned-member list
-		# allows either team to receive any player; social parties stay together.
-		var balanced := NPCParties.balance(group,NPCParties.ids(party))
-		if balanced.size()==2 and balanced[0].size()==5 and balanced[1].size()==5:
-			group = balanced[0]+balanced[1]
-		else:
-			push_error("Could not balance background FACEIT lobby; preserving original split.")
+		# Background NPC matches use the same ranked team partitioner as
+		# player searches and autonomous LIVE searches. A real social/duo party
+		# remains pinned together; solo games use the selected NPC as anchor.
+		var fixed_allies: Array = party.duplicate()
+		if fixed_allies.is_empty(): fixed_allies.append(group[0])
+		var picked: Array = []
+		for member in group:
+			if not member in fixed_allies: picked.append(member)
+		var partition_rng := RandomNumberGenerator.new()
+		partition_rng.seed = int(rng.randi())
+		var ranked_teams := RankedPolicy.partition(fixed_allies,[],picked,partition_rng,true,22.0)
+		if ranked_teams.size()!=2 or ranked_teams[0].size()!=5 or ranked_teams[1].size()!=5:
+			push_error("Could not partition background FACEIT lobby with shared ranked policy.")
+			continue
+		group = ranked_teams[0]+ranked_teams[1]
 		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
