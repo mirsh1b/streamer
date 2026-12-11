@@ -327,9 +327,9 @@ static func npc_capacity_curves(c: Dictionary,person: Dictionary,day: int,days: 
 		var wk:=Activity.week(at)
 		var slots: Array=[]
 		var quota:=0
-		if not Activity.personal_day_off(p,at) and Activity.commitment(c,p,at,0,true).is_empty() and Activity.rating_reaction(p,at)!="REST":
-			var minute:=int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0
-			slots=Shift.slots_in_windows(Activity.forecast_ranked_windows(p,at,minute))
+		var minute:=int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0
+		slots=Work._slots(p,at,c,minute)
+		if not slots.is_empty():
 			quota=Activity.daily_limit(p,at)
 			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
 		var possible:=Shift.map_capacity(slots,[],false,540)
