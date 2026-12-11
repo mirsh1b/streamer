@@ -496,15 +496,25 @@ func feed(career: Dictionary, filter: String) -> Array:
 			"PROFESSIONALS","FOLLOWING":
 				for side in ["ours","theirs"]:
 					for p in lobby[side]:
-						if (not str(p.get("career_life",{}).get("club","")).is_empty() if filter=="PROFESSIONALS" else (not match_follow_uid(lobby,str(p["id"])).is_empty() and match_follow_uid(lobby,str(p["id"])) in followed)):
-							include=true
-							break
+						var id := str(p["id"])
+						var uid := match_follow_uid(lobby,id)
+						if uid.is_empty(): continue
+						if filter=="FOLLOWING":
+							include=uid in followed
+						else:
+							# Frozen public recognition, not the operator's private club.
+							var chat: Variant=lobby.get("_faceit_chat_v1",{}).get(id,{})
+							include=chat is Dictionary and bool(chat.get("pro",false)) and bool(chat.get("public_pro",false))
+						if include: break
 					if include: break
 			"FRIENDS":
 				# is_friend resolves due social requests as well as reading them.
 				# Retain its complete original traversal and side effects.
 				for p in lobby["ours"]+lobby["theirs"]:
-					if Rules.is_friend(career,str(p["id"])): include=true
+					var id := str(p["id"])
+					var friend := Rules.is_friend(career,id)
+					var uid := match_follow_uid(lobby,id)
+					if friend and not uid.is_empty() and current_follow_uid(career,id)==uid: include=true
 		if include and rows.size()<LIMIT: rows.append(game)
 		if filter!="FRIENDS" and rows.size()>=LIMIT: break
 	return rows

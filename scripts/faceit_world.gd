@@ -544,11 +544,15 @@ static func _seed_account_buyers(career: Dictionary, fresh: bool) -> void:
 			p["career_life"]["birth_day"] = p["development"]["birth_day"]
 	career["account_buyers_initialized"] = true
 
-static func potential_account_buyer(p: Dictionary, recent: Dictionary = {}) -> bool:
-	if not bool(p.get("account_buyer", false)) or int(p.get("elo", 0)) < ACCOUNT_BUYER_MIN_ELO:
-		return false
+# Presentation uses observable results, never the hidden purchased-account
+# flag. The internal matchmaking predicate retains its original criteria.
+static func public_rating_anomaly(p: Dictionary,recent: Dictionary={}) -> bool:
+	if int(p.get("elo",0))<ACCOUNT_BUYER_MIN_ELO: return false
 	var sample := stats(p) if recent.is_empty() else recent
-	return int(sample.get("count", 0)) >= 10 and float(sample.get("kd", 0.0)) <= 0.80 and (float(sample.get("adr", -1.0)) < 0.0 or float(sample["adr"]) <= 70.0)
+	return int(sample.get("count",0))>=10 and float(sample.get("kd",0.0))<=0.80 and (float(sample.get("adr",-1.0))<0.0 or float(sample["adr"])<=70.0)
+
+static func potential_account_buyer(p: Dictionary, recent: Dictionary = {}) -> bool:
+	return bool(p.get("account_buyer",false)) and public_rating_anomaly(p,recent)
 
 static func rare_account_buyer_roll(rng: RandomNumberGenerator) -> bool:
 	return rng.randf() < ACCOUNT_BUYER_CHANCE
@@ -884,6 +888,26 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 	out.sort()
 	return out
 
+# Public FACEIT friends only. Older person-level relationship ledgers
+# cannot be converted into a public list of account friendships.
+static func public_npc_friends(c: Dictionary,id: String) -> Array:
+	var profile := profile(c,id)
+	if profile.is_empty() or bool(profile.get("faceit_no_account",false)): return []
+	var social: Variant=profile.get("faceit_account_payload",{}).get("faceit_social",profile.get("faceit_social",{}))
+	if not social is Dictionary or not bool(social.get("friendship_v2",false)) or not social.get("friends") is Array: return []
+	return social["friends"].duplicate()
+
+static func recent_loss_streak(p: Dictionary) -> int:
+	var history: Variant=p.get("history",[])
+	if not history is Array: return 0
+	var losses:=0
+	for index in range(history.size()-1,-1,-1):
+		var row: Variant=history[index]
+		if not row is Dictionary or not row.get("won") is bool or row["won"]: break
+		losses+=1
+		if losses>=3: break
+	return losses
+
 static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -> Array:
 	var out: Array = []
 	for p in team:
@@ -892,6 +916,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 		var recent := stats(p)
 		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"_ac_model":AntiCheat.EFFECTS_VERSION,"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": recent, "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, recent), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 		out.back()["grief_protected"]=RankedGrief.protected_player(p)
+		out.back()["recent_loss_streak"]=recent_loss_streak(p)
 	return out
 
 static func _allocate(team: Array, total: int, cap: int, rng: RandomNumberGenerator, weighted: bool) -> Array:

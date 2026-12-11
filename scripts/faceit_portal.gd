@@ -460,15 +460,8 @@ static func _room_extras(ui,box: Control,p: Dictionary) -> void:
 	if visible: ui._add_prospect_badge(box,preload("res://scripts/player_attributes.gd").prospect_kind(p))
 	# Private psychology is not a public account flag. Use the actual
 	# account's recent loss streak as an observable warning instead.
-	var recent: Dictionary=World.stats(p)
-	var history: Array=p.get("history",[])
-	var losses:=0
-	for index in range(history.size()-1,-1,-1):
-		var row: Variant=history[index]
-		if not row is Dictionary or not row.has("won") or bool(row["won"]): break
-		losses+=1
-		if losses>=3: break
-	if losses>=3 and int(recent.get("count",0))>=3:
+	var losses := int(p.get("recent_loss_streak",World.recent_loss_streak(p)))
+	if losses>=3:
 		var tilt := line(ui,box,words(ui,"POSSIBLE TILT","ВОЗМОЖЕН ТИЛЬТ"),11,ORANGE,true)
 		tilt.name="TiltBadge"
 		tilt.tooltip_text=words(ui,"Three recent losses; possible tilt, not a confirmed mental state.","Три недавних поражения: возможный тильт, не подтверждённое состояние.")
@@ -1014,7 +1007,10 @@ static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dic
 	var status := panel(ui,parent,words(ui,"ACCOUNT STATUS","СТАТУС АККАУНТА"))
 	if Moderation.banned(ui.career,str(profile["id"])):
 		line(ui,status,words(ui,"MATCHMAKING SUSPENDED","МАТЧМЕЙКИНГ ЗАБЛОКИРОВАН"),14,Color("#f27479"),true)
-		line(ui,status,words(ui,"Until day","До дня")+": "+str(Moderation.ban_until(ui.career,str(profile["id"]))),12,MUTED)
+		# Person-wide enforcement is real, but the expiry is not evidence that
+		# this particular public account received the original sanction.
+		if str(profile["id"])=="you":
+			line(ui,status,words(ui,"Until day","До дня")+": "+str(Moderation.ban_until(ui.career,str(profile["id"]))),12,MUTED)
 	else:
 		line(ui,status,words(ui,"No active restriction","Нет активной блокировки"),13,Color("#61d66c"),true)
 	_history_list(ui,parent,profile)

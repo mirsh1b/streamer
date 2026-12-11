@@ -3469,8 +3469,8 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
 	if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,p):
 		_add_prospect_badge(card,Attributes.prospect_kind(p))
-	if bool(p.get("potential_account_buyer", false)):
-		var warning := _label(FaceitWorld.ACCOUNT_BUYER_LABEL, 11, Color("#f4bd63"), true)
+	if FaceitWorld.public_rating_anomaly(p,p.get("stats",{})):
+		var warning := _label("Необычные результаты · не доказательство" if ui_language=="ru" else "Unusual results · not proof", 11, Color("#f4bd63"), true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(warning)
 	if bool(p.get("potential_smurf", false)):

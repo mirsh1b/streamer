@@ -1563,7 +1563,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 # Public, account-scoped connection directory. Never resolve a hidden account
 # into its owner identity, or turn pending invitations into friendships.
 static func _profile_friend_ids(ui,id: String) -> Array:
-	var raw: Array=Rules.social(ui.career)["friends"].duplicate() if id=="you" else World.npc_friends(ui.career,id)
+	var raw: Array=Rules.social(ui.career)["friends"].duplicate() if id=="you" else World.public_npc_friends(ui.career,id)
 	var unique := {}
 	for member in raw:
 		var key := str(member)
@@ -2207,12 +2207,14 @@ static func profile(ui) -> void:
 			follow.disabled = ui.match_busy or ui.activity_busy
 			activity_card.add_child(follow)
 	# Public statistics may indicate an anomaly, not hidden purchase truth.
-	if id!="you" and int(p.get("elo",0))>=World.ACCOUNT_BUYER_MIN_ELO and int(recent.get("count",0))>=10 and float(recent.get("kd",0.0))<=0.80 and (float(recent.get("adr",-1.0))<0.0 or float(recent["adr"])<=70.0):
+	if id!="you" and World.public_rating_anomaly(p,recent):
 		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Unusual rating / recent results · not proof.","Необычное соотношение рейтинга и результатов · не доказательство."),12,Color("#f4bd63"),true)
 	if Accounts.suspected(p,recent):
 		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
 	if Moderation.banned(ui.career,id):
-		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id)),12,RED,true)
+		var suspension := ui._t("FACEIT matchmaking suspended.")
+		if id=="you": suspension+=" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id))
+		ProfileLayout.label(ui,left,suspension,12,RED,true)
 	match str(ui.profile_tab):
 		"FACEIT":
 			if not hud_overview:
@@ -2350,7 +2352,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		if not ui.social_notice.is_empty():
 			info.add_child(ui._label(ui.social_notice,12,MUTED,false))
 		var friends_card: VBoxContainer = ui._card(parent,"NPC FRIENDS","",0)
-		var friends := World.npc_friends(ui.career,id)
+		var friends := World.public_npc_friends(ui.career,id)
 		for member in friends:
 			friends_card.add_child(ui._profile_button(str(member),str(World.profile(ui.career,str(member)).get("name",member)),24))
 		if friends.is_empty():
