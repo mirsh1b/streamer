@@ -69,3 +69,68 @@ static func npc_author(id: String, person: Dictionary) -> Dictionary:
 
 static func npc_name(person: Dictionary) -> String:
 	return str(npc_identity(person).get("nickname",""))
+
+
+# Cosmetic evolution is person-local and independent of gameplay RNG. Defaults
+# match LINK's existing palette/cover/motif indices; old profiles remain valid.
+const LOOK_PALETTES := 8
+const LOOK_COVERS := 6
+const LOOK_MOTIFS := 5
+const LOOK_COOLDOWN := 60
+
+static func _look_index(raw: Variant,limit: int,fallback: int) -> int:
+	if not (raw is int or raw is float) or not is_finite(float(raw)) or float(raw)!=floorf(float(raw)): return fallback
+	return int(raw) if int(raw)>=0 and int(raw)<limit else fallback
+
+static func appearance(person: Dictionary,id: String) -> Dictionary:
+	var identity := npc_identity(person,id)
+	var uid := str(identity.get("link_uid",""))
+	if uid.is_empty(): return {"accent":0,"banner":0,"motif":0,"showcase":0,"updated":0}
+	var base := {"accent":posmod((uid+"/link-color-v1").hash(),LOOK_PALETTES),"banner":posmod((uid+"/link-cover-v1").hash(),LOOK_COVERS),"motif":posmod((uid+"/link-motif-v1").hash(),LOOK_MOTIFS),"showcase":posmod((uid+"/link-showcase-v1").hash(),5),"updated":0}
+	var stored: Variant=person.get(FIELD,{}).get("appearance",{})
+	if not stored is Dictionary or stored.get("version")!=1: return base
+	for entry in [["accent",LOOK_PALETTES],["banner",LOOK_COVERS],["motif",LOOK_MOTIFS],["showcase",5]]:
+		var key: String=entry[0]
+		base[key]=_look_index(stored.get(key),int(entry[1]),int(base[key]))
+	var updated: Variant=stored.get("updated",0)
+	if (updated is int or updated is float) and is_finite(float(updated)) and float(updated)==floorf(float(updated)) and float(updated)>0: base["updated"]=int(updated)
+	return base
+
+# Called by world settlement, never by profile rendering. Weekly staggered
+# observation uses only public club membership and official honor counters.
+# First observation establishes a baseline; it does not invent an old edit.
+static func review_appearance(person: Dictionary,honors: Dictionary,day: int) -> void:
+	if day<=0 or person.is_read_only() or bool(person.get("retired",false)) or person.has("retired_day"): return
+	var id := str(person.get("id",""))
+	var uid := uid_for(id)
+	if id=="you" or uid.is_empty() or posmod(day,7)!=posmod(uid.hash(),7): return
+	if not initialize_npc(person): return
+	var identity: Dictionary=person[FIELD]
+	if identity.is_read_only(): return
+	var state: Variant=identity.get("appearance",{})
+	if not state is Dictionary or state.get("version")!=1: state={}
+	var team := str(person.get("career_life",{}).get("club",""))
+	var titles := maxi(0,int(honors.get("titles",0)))
+	var mvps := maxi(0,int(honors.get("mvps",0)))
+	var top20 := maxi(0,int(honors.get("top20",0)))
+	var look := appearance(person,id)
+	var previous: Variant=state.get("observed")
+	var next := {"team":team,"titles":titles,"mvps":mvps,"top20":top20}
+	var changed := false
+	if previous is Dictionary and previous!=next and int(state.get("reviewed",0))<day:
+		var award := titles>int(previous.get("titles",titles)) or mvps>int(previous.get("mvps",mvps)) or top20>int(previous.get("top20",top20))
+		var moved := not team.is_empty() and team!=str(previous.get("team",team))
+		var eligible := int(look["updated"])==0 or day-int(look["updated"])>=LOOK_COOLDOWN
+		# Not everyone redesigns after an event. Stable per-event selection
+		# consumes no simulation RNG and cannot repeatedly roll on page open.
+		if eligible and (award or moved) and posmod((uid+"/look/"+str(day)+"/"+team).hash(),3)==0:
+			look["banner"]=posmod(int(look["banner"])+1+posmod((uid+"/cover/"+str(day)).hash(),LOOK_COVERS-1),LOOK_COVERS)
+			look["motif"]=posmod(int(look["motif"])+1+posmod((uid+"/motif/"+str(day)).hash(),LOOK_MOTIFS-1),LOOK_MOTIFS)
+			if award: look["showcase"]=4
+			look["updated"]=day
+			changed=true
+	if previous is Dictionary and previous==next and not changed: return
+	look["version"]=1
+	look["observed"]=next
+	look["reviewed"]=day
+	identity["appearance"]=look
