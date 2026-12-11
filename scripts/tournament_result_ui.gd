@@ -314,7 +314,7 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		if data.has("rating"): text(award,"%.2f RTG"%float(data["rating"]),17,GOLD)
 
 static func open_event(ui, data: Dictionary, series: Array, day: int) -> void:
-	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	if ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting: return
 	var old := ui.get_node_or_null("TournamentResultDialog") as Window
 	if is_instance_valid(old): return
 	var dialog := AcceptDialog.new()
