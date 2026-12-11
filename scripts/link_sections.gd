@@ -1568,9 +1568,14 @@ static func _calendar_faceit_matches(c: Dictionary,id: String,p: Dictionary,firs
 		if not history is Array: continue
 		for raw in history:
 			_calendar_add_match(out,indexes,raw,first,today)
-	# Public NPC scoreboards can outlive a short legacy history array. Recover
-	# only a row that is still present in the real archived scoreboard.
-	if id!="you":
+	# A real archived scoreboard can outlive a short legacy history array.
+	# For the human profile, only use this fallback when there is one owned
+	# FACEIT account, so results from separate accounts are never mixed.
+	var recover_archive:=id!="you"
+	if id=="you":
+		var inventory: Variant=c.get("faceit_accounts",{}).get("own",{})
+		recover_archive=inventory is Dictionary and inventory.size()<=1
+	if recover_archive:
 		var archive: Variant=c.get("profile_match_archive",{})
 		var maps: Variant=archive.get("maps",{}) if archive is Dictionary else {}
 		if maps is Dictionary:
