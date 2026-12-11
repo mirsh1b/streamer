@@ -1781,7 +1781,8 @@ func _run_match() -> void:
 		if not failure_reason.is_empty(): break
 		queue_search_info={"stamp":after,"radius":radius,"compatible":-1}
 		pending_lobby=FaceitWorld.search_shared(career,queued_party,queued_map,-1,radius,aim_busy_ids,queue_search_info)
-		queue_search_info["queued"]=SharedQueue.count(career)
+		# Keep the count captured before invitation decisions. If an NPC
+		# declines, the older compatible pool must not be shown as current.
 		if pending_lobby.get("ours",[]).size()==5 and pending_lobby.get("theirs",[]).size()==5:
 			if active_page=="FACEIT": _show_page("FACEIT")
 			_offer_match(token)
